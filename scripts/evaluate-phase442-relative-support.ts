@@ -29,7 +29,9 @@ const gates = JSON.parse(
   await readFile(resolve(cwd(), "docs/phase4.4.2/00-gates.json"), "utf8"),
 ) as {
   hypotheses: {
-    relativeSupport: (RelativeSupportFilterOptions & { id: string })[];
+    relativeSupport: ((Omit<RelativeSupportFilterOptions, "minimumRoleConfidence">) & {
+      id: string;
+    })[];
   };
 };
 const manifest = await loadHarmonySupportManifest(corpusDir);
@@ -40,7 +42,11 @@ const baselinePrimary = aggregateSupportRows(
 );
 const candidateResults = [];
 
-for (const options of gates.hypotheses.relativeSupport) {
+for (const registered of gates.hypotheses.relativeSupport) {
+  const options = {
+    ...registered,
+    minimumRoleConfidence: 0.65,
+  };
   const filter = relativeFilter(options);
   const rows = await evaluateSupportSplit(corpusDir, manifest, "dev", filter);
   const primary = aggregateSupportRows(
