@@ -18,6 +18,7 @@ import { sourceBasslineNoteFacts } from "../domain/sourceBassline";
 import type { VaultChordContextSnapshot } from "../features/bass-practice/domain";
 import { extractVoicing,setAllEligibleCardsToSource } from "../domain/voicing";
 import { isProgressionMidiExportEnabled } from "../midiExport/featureFlag";
+import { progressionName } from "./vault/progressionFacts";
 import type { AppCopy } from "../i18n";
 import type { ToastFn } from "../components/notifications";
 export { ProgressionWorkspacePage as ProgressionDetailView } from "./ProgressionWorkspacePage";
@@ -122,7 +123,7 @@ export function ProgressionAdvancedView(props:ProgressionDetailViewProps) {
   const [copiedChordDrip, triggerCopiedChordDrip] = useTransientFlag(1100);
   return <section className="lv-progression-subpanel" aria-label="MIDIと以前の操作">
     <PreviewSoundSelector value={previewSound} onChange={sound=>{controller.stop();setPreviewSound(sound);}} copy={copy}/>
-    {showMidiExport?<ProgressionMidiControl result={midiExport.result} disabledReason={midiExport.disabledReason} setToast={setToast} actions={midiExportActions}/>:null}
+    {showMidiExport?<ProgressionMidiControl progressionName={progressionName(idea,block)} result={midiExport.result} disabledReason={midiExport.disabledReason} setToast={setToast} actions={midiExportActions}/>:null}
     <SourceBasslineStatus block={block} progressionEdited={false}/>
     <p>元ファイル: {block.sourceFileName??block.origin??'Manual'}</p>
     <button type="button" className="lv-cw-btn" data-copied={copiedChordDrip?"true":undefined} onClick={()=>{void (async()=>{try{await navigator.clipboard.writeText(formatProgressionText(block.chords));triggerCopiedChordDrip();setToast('ChordDrip 用にコピーしました');}catch{setToast('コピーできませんでした','error');}})();}}><span className="lv-copy-icon" aria-hidden="true">{copiedChordDrip?<Check className="lv-copy-icon-ok" size={16}/>:<Copy size={16}/>}</span>ChordDrip 用にコピー</button>

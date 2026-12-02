@@ -2,12 +2,16 @@
  * P25-08 L1: Voicing Loop's 「形 ▼」 — one button for 基本 and the four K shapes, their two parts and ②'s order
  * (the mock `Source.dc.html`). It replaces 「基本 ▼」 and 「詳しい設定」.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { parseExtendedTextChordLabel } from "../../domain/extendedTextProgression";
 import {
   buildShapeVoicing, pickShapeForm, placementNotes,
-  type GeneratedShapeChoice, type GeneratedShapeOptions, type RootlessOrder, type VoicingShapeOptions,
+  type GeneratedShapeOptions, type RootlessOrder, type VoicingShapeOptions,
 } from "../../domain/voicingShapes";
+import {
+  TOPLINE_DESCRIPTION, TOPLINE_LABEL, type VoicingLoopShapeChoice, type VoicingLoopShapeOptions,
+} from "../../domain/voicingShapes/loopShape";
+import { optimizeToplineChords } from "../../domain/progressionVoicingPractice/topline";
 import { addedTensionDegree, buildBasicWithParts } from "../../domain/voicingShapes/basicParts";
 import { SEMI } from "../../domain/voicingShapes/recipe";
 import { requestedShapeName, SHAPE_LABEL } from "../../domain/voicingShapes/names";
@@ -16,12 +20,13 @@ import { resolveProgressionPracticeVoicings } from "../../domain/progressionVoic
 import { Presence } from "../../components/motion/Presence";
 import { Switch } from "../../components/ui/controls";
 
-const ITEMS: readonly (readonly [GeneratedShapeChoice, string, string])[] = [
+const ITEMS: readonly (readonly [VoicingLoopShapeChoice, string, string])[] = [
   ["basic", "基本", "今までどおりの自動の音(形を決めない)"],
   ["shell", "シェル", "ルートと 3・5・7。全部の土台"],
   ["rootless", "ルートレス A/B", "左手 4 音。ルートはベースに任せる"],
   ["triad", "シェル+上の三和音", "左手 2 音、右手は三和音 1 つ"],
   ["quartal", "4 度積み", "右手を 4 度で積む。浮いた響き"],
+  ["topline", TOPLINE_LABEL, TOPLINE_DESCRIPTION],
 ];
 const ORDERS: readonly (readonly [RootlessOrder, string])[] = [["auto", "自動"], ["A", "A"], ["B", "B"]];
 const EXAMPLE = parseExtendedTextChordLabel("Cmaj7")!;
@@ -29,7 +34,21 @@ const LOW = 36;
 const HIGH = 84;
 const pct = (note: number) => Math.round(((Math.min(HIGH, Math.max(LOW, note)) - LOW) / (HIGH - LOW)) * 1000) / 10;
 
-function exampleNotes(choice: GeneratedShapeChoice, options: GeneratedShapeOptions, basic: readonly number[]): number[] {
+/** TL-01: the menu's own name for a choice (the shared SHAPE_LABEL has no 「トップライン」). */
+function choiceLabel(choice: VoicingLoopShapeChoice): string {
+  return choice === "topline" ? TOPLINE_LABEL : SHAPE_LABEL[choice];
+}
+
+function menuShapeName(options: VoicingLoopShapeOptions): string {
+  if (options.shape !== "topline") return requestedShapeName(options as GeneratedShapeOptions);
+  return [TOPLINE_LABEL, ...(options.tension ? ["テンション"] : []), ...(options.spread ? ["広げる"] : [])].join(" + ");
+}
+
+function exampleNotes(choice: VoicingLoopShapeChoice, options: VoicingLoopShapeOptions, basic: readonly number[]): number[] {
+  if (choice === "topline") {
+    const picked = optimizeToplineChords([EXAMPLE], { tension: options.tension, spread: options.spread })[0];
+    return picked === undefined ? [] : [...picked.allNotes];
+  }
   if (choice === "basic") {
     const sorted = [...basic].sort((a, b) => a - b);
     const built = buildBasicWithParts(EXAMPLE, { left: sorted.slice(0, 1), right: sorted.slice(1) }, { tension: options.tension, spread: options.spread });
@@ -64,17 +83,29 @@ function addedName(): string | undefined {
 }
 
 export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
-  readonly value: GeneratedShapeOptions;
+  readonly value: VoicingLoopShapeOptions;
   /** 自動生成 is chosen (otherwise the button is faded and cannot open). */
   readonly enabled: boolean;
-  readonly onChange: (next: GeneratedShapeOptions) => void;
+  readonly onChange: (next: VoicingLoopShapeOptions) => void;
   /** P25-16 N7: 「なめらかにつなぐ」 lives at the bottom of this menu (L3: the same switch and the same memory). */
   readonly smooth: boolean;
   readonly onSmooth: (checked: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
+  /** TL-01: the menu never runs past the window's bottom (six choices at 1280×720); it scrolls inside instead. */
+  const [maxHeight, setMaxHeight] = useState<number>();
   const wrap = useRef<HTMLSpanElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const measure = () => {
+      const bottom = button.current?.getBoundingClientRect().bottom ?? 0;
+      setMaxHeight(Math.max(160, Math.floor(window.innerHeight - bottom - 6 - 12)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [open]);
   useEffect(() => { if (!enabled) setOpen(false); }, [enabled]);
   useEffect(() => {
     if (!open) return undefined;
@@ -91,34 +122,36 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
 
   const shape = value.shape;
   const basic = shape === "basic";
-  const tensionOk = basic || shape === "shell";
-  const spreadOk = basic || shape === "shell" || shape === "rootless";
+  const topline = shape === "topline";
+  const tensionOk = basic || shape === "shell" || topline;
+  const spreadOk = basic || shape === "shell" || shape === "rootless" || topline;
   const added = addedName();
   const items = useMemo(() => ITEMS.map(([id, label, desc]) => ({ id, label, desc, dots: exampleNotes(id, value, basicExampleNotes()) })), [value]);
   const parts = [value.tension && tensionOk ? "テンション" : "", value.spread && spreadOk ? "広げる" : ""].filter(Boolean);
-  const choose = (next: Partial<GeneratedShapeOptions>) => onChange({ ...value, ...next });
-  const tensionTip = !tensionOk ? `${SHAPE_LABEL[shape]} は、はじめからテンションが入っています`
+  const choose = (next: Partial<VoicingLoopShapeOptions>) => onChange({ ...value, ...next });
+  const tensionTip = !tensionOk ? `${choiceLabel(shape)} は、はじめからテンションが入っています`
     : added === undefined ? "コード名にもうテンションがあるので、足す音はありません"
     : `9・11・13 のうち、そのコードに合う音を 1 つ足す(例:Cmaj7 なら ${added.slice(1)})`;
-  const spreadTip = spreadOk ? "左手をルート+5 度に広げ、右手を上に離す" : "基本・シェル・ルートレスの時だけ使えます";
+  const spreadTip = spreadOk ? "左手をルート+5 度に広げ、右手を上に離す" : "基本・シェル・ルートレス・トップラインの時だけ使えます";
 
   return (
     <span ref={wrap} className="relative inline-flex" data-testid="voicing-loop-shape">
       <button ref={button} type="button" aria-haspopup="menu" aria-expanded={open} disabled={!enabled}
-        aria-label={`形: ${requestedShapeName(value)}`} title={enabled ? "自動生成で作る形" : "自動生成を選択すると設定できます"}
+        aria-label={`形: ${menuShapeName(value)}`} title={enabled ? "自動生成で作る形" : "自動生成を選択すると設定できます"}
         data-testid="voicing-loop-shape-button"
         onClick={() => { if (enabled) setOpen((current) => !current); }}
         style={{ height: 34, padding: "0 12px", border: "1px solid rgba(150,170,195,.28)", borderRadius: 8, background: "#111b2a",
           color: "#f2f6fc", fontSize: 12, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 8, opacity: enabled ? 1 : 0.4,
           cursor: enabled ? "pointer" : "not-allowed" }}>
         <span style={{ fontSize: 11, color: "#7f90aa" }}>{"形"}</span>
-        <span style={{ fontWeight: 700 }} data-testid="voicing-loop-shape-label">{SHAPE_LABEL[shape]}</span>
+        <span style={{ fontWeight: 700 }} data-testid="voicing-loop-shape-label">{choiceLabel(shape)}</span>
         {parts.length > 0 ? <span style={{ color: "#42d8c6" }}>{parts.map((part) => `+ ${part}`).join(" ")}</span> : null}
         <span aria-hidden="true" className="lv-motion-chevron" style={{ fontSize: 9, color: "#a5b2c6" }}>{"▼"}</span>
       </button>
       <Presence show={open} exitMs={120}>{(presence) => (
         <div role="group" aria-label="形" data-testid="voicing-loop-shape-menu" className="lv-motion-pop" data-presence={presence.state}
           onTransitionEnd={presence.onTransitionEnd} style={{ position: "absolute", left: 0, top: 40, zIndex: 30, width: 340, transformOrigin: "top left",
+          ...(maxHeight === undefined ? {} : { maxHeight, overflowY: "auto" as const, overscrollBehavior: "contain" as const }),
           maxWidth: "calc(100vw - 24px)", padding: 6, border: "1px solid rgba(150,170,195,.28)", borderRadius: 12, background: "#111b2a",
           boxShadow: "0 18px 48px rgba(0,0,0,.5)", whiteSpace: "normal" }}>
           {items.map((item) => {
@@ -159,13 +192,21 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
               })}
             </div>
           ) : null}
-          <div data-testid="voicing-loop-shape-smooth" style={{ margin: "4px 0 2px", padding: "8px 10px 4px", borderTop: "1px solid rgba(150,170,195,.14)" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 2px", cursor: "pointer" }}
-              title={"最後から先頭まで含む進行全体で、トップノートと内声のつながりを選びます。OFFでは各コード単体の代表候補を使います。"}>
-              <Switch checked={smooth} label={"進行に合わせてなめらかにつなぐ"} onChange={onSmooth} />
+          {/* TL-01: トップライン always joins the whole loop by its top line, so the switch is shown ON and locked.
+              The remembered value (`smooth`) is neither read nor written here; another shape shows it again. */}
+          <div data-testid="voicing-loop-shape-smooth" data-locked={topline ? "true" : undefined}
+            style={{ margin: "4px 0 2px", padding: "8px 10px 4px", borderTop: "1px solid rgba(150,170,195,.14)" }}>
+            <label style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 2px", cursor: topline ? "not-allowed" : "pointer", opacity: topline ? 0.55 : 1 }}
+              title={topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
+                : "最後から先頭まで含む進行全体で、トップノートと内声のつながりを選びます。OFFでは各コード単体の代表候補を使います。"}>
+              <Switch checked={topline ? true : smooth} label={"進行に合わせてなめらかにつなぐ"} disabled={topline}
+                onChange={(checked) => { if (!topline) onSmooth(checked); }} />
               <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#f2f6fc" }}>{"なめらかにつなぐ"}</span>
-                <span style={{ fontSize: 11, color: "#a5b2c6" }}>{"進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます"}</span>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "#f2f6fc" }}>{"なめらかにつなぐ"}
+                  {topline ? <span data-testid="voicing-loop-shape-smooth-auto" style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: "#42d8c6" }}>{"自動適用"}</span> : null}
+                </span>
+                <span style={{ fontSize: 11, color: "#a5b2c6" }}>{topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
+                  : "進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます"}</span>
               </span>
             </label>
           </div>

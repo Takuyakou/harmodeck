@@ -232,6 +232,10 @@ const DIATONIC: readonly { id: string; name: string; chords: readonly DegreeChor
     { degree: "IIIm7", quality: "min7", step: 3, alter: 0 }, { degree: "VIm7", quality: "min7", step: 6, alter: 0 },
     { degree: "IIm7", quality: "min7", step: 2, alter: 0 }, { degree: "V7sus4", quality: "sevenSus4", step: 5, alter: 0 },
     { degree: "V7", quality: "dom7", step: 5, alter: 0 }, { degree: "I6", quality: "six", step: 1, alter: 0 }] },
+  { id: "minor-251", name: "マイナー 2-5-1", chords: [
+    { degree: "IIø7", quality: "halfDim7", step: 2, alter: 0 },
+    { degree: "V7(♭9)", quality: "dom7_b9", step: 5, alter: 0 },
+    { degree: "Im7(9)", quality: "min7_9", step: 1, alter: 0 }] },
 ];
 
 // ---- stage 3: the tension shapes (the table is the data) ----------------------------------------------------------
@@ -263,13 +267,19 @@ const TENSION_ROWS: readonly TensionRow[] = [
   { degree: "VIm7(9)", suffix: "m7(9)", step: 6, alter: 0, left: 45, ...tension([[15, 2], [19, 4], [22, 6], [26, 1]], [[22, 6], [26, 1], [27, 2], [31, 4]]), formA: [60, 64, 67, 71], formB: [67, 71, 72, 76] },
   { degree: "VIm7(9,11)", suffix: "m7(9,11)", step: 6, alter: 0, left: 45, ...tension([[19, 4], [22, 6], [26, 1], [29, 3]], [[14, 1], [17, 3], [19, 4], [22, 6]]), formA: [64, 67, 71, 74], formB: [59, 62, 64, 67] },
   { degree: "VIIø7(11)", suffix: "ø7(11)", step: 7, alter: 0, left: 47, ...tension([[12, 0], [17, 3], [18, 4], [22, 6]], [[18, 4], [22, 6], [24, 0], [29, 3]]), formA: [59, 64, 65, 69], formB: [65, 69, 71, 76] },
-  { degree: "VIIø7(11,♭13)", suffix: "ø7(11,♭13)", step: 7, alter: 0, left: 47, ...tension([[10, 6], [15, 2], [17, 3], [20, 5]], [[17, 3], [20, 5], [22, 6], [27, 2]]), formA: [57, 62, 64, 67], formB: [64, 67, 69, 74] },
+  { degree: "VIIø7(♭13)", suffix: "ø7(♭13)", step: 7, alter: 0, left: 47, ...tension([[15, 2], [18, 4], [20, 5], [22, 6]], [[8, 5], [10, 6], [15, 2], [18, 4]]), formA: [62, 65, 67, 69], formB: [55, 57, 62, 65] },
+];
+const DOM_ALT_ROWS: readonly TensionRow[] = [
+  { degree: "V7(♭9)", suffix: "7(♭9)", step: 5, alter: 0, left: 43, ...tension([[16, 2], [19, 4], [22, 6], [25, 1]], [[22, 6], [25, 1], [28, 2], [31, 4]]), formA: [59, 62, 65, 68], formB: [65, 68, 71, 74] },
+  { degree: "V7(♭9,♭13)", suffix: "7(♭9,♭13)", step: 5, alter: 0, left: 43, ...tension([[16, 2], [20, 5], [22, 6], [25, 1]], [[22, 6], [25, 1], [28, 2], [32, 5]]), formA: [59, 63, 65, 68], formB: [65, 68, 71, 75] },
+  { degree: "V7(♯9,♭13)", suffix: "7(♯9,♭13)", step: 5, alter: 0, left: 43, ...tension([[16, 2], [20, 5], [22, 6], [27, 2]], [[22, 6], [27, 2], [28, 2], [32, 5]]), formA: [59, 63, 65, 70], formB: [65, 70, 71, 75] },
 ];
 
 const TENSION_GROUPS: readonly { id: string; name: string; rows: readonly TensionRow[] }[] = [
   { id: "tension-front", name: "I〜III の形", rows: TENSION_ROWS.slice(0, 5) },
   { id: "tension-back", name: "IV〜VII の形", rows: TENSION_ROWS.slice(5) },
   { id: "tension-all", name: "全部の形", rows: TENSION_ROWS },
+  { id: "tension-dom-alt", name: "ドミナントの変化形", rows: DOM_ALT_ROWS },
 ];
 
 // ---- stage 4: short modulating progressions -----------------------------------------------------------------------
@@ -330,6 +340,12 @@ const MICRO: readonly { id: string; name: string; chords: readonly MicroChord[] 
     { root: 7, quality: "min7_9", degree: "Vm7(9)", suffix: "m7(9)" },
     { root: 0, quality: "dom7_9_13", degree: "I7(9,13)", suffix: "7(9,13)" },
     { root: 0, quality: "dom7_9", degree: "I7(9)", suffix: "7(9)" }] },
+  { id: "micro-marusa", name: "丸サ進行・テンション実践", chords: [
+    { root: 5, quality: "maj7_9", degree: "IVΔ7(9)", suffix: "Δ7(9)" },
+    { root: 4, quality: "dom7_b9", degree: "III7(♭9)", suffix: "7(♭9)" },
+    { root: 9, quality: "min7_9", degree: "VIm7(9)", suffix: "m7(9)" },
+    { root: 7, quality: "min7_9", degree: "Vm7(9)", suffix: "m7(9)" },
+    { root: 0, quality: "dom7_9_13", degree: "I7(9,13)", suffix: "7(9,13)" }] },
 ];
 
 // ---- the C sets ---------------------------------------------------------------------------------------------------
@@ -432,7 +448,7 @@ export function buildDrillKeySet(setId: string, key: number): DrillKeySet {
     let right: number[];
     let label: string;
     if (set.stage === 3) {
-      const row = TENSION_ROWS.find((entry) => entry.degree === card.degree)!;
+      const row = [...TENSION_ROWS, ...DOM_ALT_ROWS].find((entry) => entry.degree === card.degree)!;
       const shift = drillKeyShift(key);
       shapeValue = card.form === "A" ? row.shapeA : row.shapeB;
       spelled = spellChord(key, row.step, row.alter, shapeValue);
@@ -486,6 +502,7 @@ export function drillShapeMatches(card: DrillJudgeCard, held: readonly number[])
   if (keys.length !== card.right.length + 1) return false;
   if (pc(keys[0]!) !== pc(card.rootPitchClass)) return false;
   if (keys[1]! <= keys[0]!) return false;
+  if (pc(keys[1]!) !== pc(card.right[0]!)) return false;
   const shapeIntervals = card.right.map((pitch) => pitch - card.right[0]!);
   const heldIntervals = keys.slice(1).map((pitch) => pitch - keys[1]!);
   return shapeIntervals.length === heldIntervals.length && shapeIntervals.every((interval, index) => interval === heldIntervals[index]);
@@ -503,6 +520,7 @@ export function drillMismatch(card: DrillJudgeCard, held: readonly number[], sus
   if (keys.length > required) return "extra";
   if (keys.length < required) return "missing";
   if (pc(keys[0]!) !== pc(card.rootPitchClass) || keys[1]! <= keys[0]!) return "left";
+  if (pc(keys[1]!) !== pc(card.right[0]!)) return "right";
   const shapeIntervals = card.right.map((pitch) => pitch - card.right[0]!);
   const heldIntervals = keys.slice(1).map((pitch) => pitch - keys[1]!);
   if (shapeIntervals.length !== heldIntervals.length || shapeIntervals.some((interval, index) => interval !== heldIntervals[index])) return "right";

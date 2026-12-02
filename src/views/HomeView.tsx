@@ -494,6 +494,7 @@ function TodayLoopCard({ entry, showDegrees, sound, onSwap, onPin, onVoicingLoop
           {midiExport ? (
             <ProgressionMidiControl
               label="MIDI を DAW へ"
+              progressionName={progressionName(idea, block)}
               result={midiExport.result}
               disabledReason={midiExport.disabledReason}
               setToast={(message, tone) => notify({ message, tone })}

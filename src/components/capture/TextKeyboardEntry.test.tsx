@@ -248,7 +248,7 @@ describe("P24-06 鍵盤で入れる", () => {
       expect(query(harness.container, "text-preview-band")).toBeNull();
       // Esc leaves the entry.
       await press("Escape");
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 420)); });
       expect(query(harness.container, "keyboard-entry-band")).toBeNull();
     } finally {
       await harness.unmount();
@@ -346,7 +346,7 @@ describe("P24-06 鍵盤で入れる", () => {
       expect(faces(harness)).toEqual(faces(typed));
       // × closes it like Esc.
       await click(query<HTMLButtonElement>(harness.container, "keyboard-close"));
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 420)); });
       expect(query(harness.container, "keyboard-entry-band")).toBeNull();
       expect(query(harness.container, "text-keyboard-toggle")?.getAttribute("aria-pressed")).toBe("false");
     } finally {

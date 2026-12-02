@@ -36,6 +36,7 @@ const vault: VaultFile = {
   app: "loopvault",
   fileVersion: 2,
   settings: { monthlyGoal: 1, language: "ja" },
+  folders: [],
   ideas: [{
     id: "33333333-3333-4333-8333-333333333333",
     title: "Idea",

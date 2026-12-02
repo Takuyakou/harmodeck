@@ -154,11 +154,11 @@ async function openBuiltinList(page:Page,mode='midi'){
  await expect(page.getByRole('heading',{name:'定番の進行',exact:true})).toBeVisible();
 }
 test.describe('§4 the grouped list',()=>{
- test('25 cards in the first 5 groups (6·6·4·5·4), then the 18 added in 4 more (P12.4-02), then the 2 of Original Practice (P12.5-02); degrees and the chord names of the chosen key change with the key',async({page})=>{
+ test('49 cards in the six groups (6·8·6·14·3·10), then the 2 of Original Practice (P12.5-02); degrees and the chord names of the chosen key change with the key',async({page})=>{
   await openBuiltinList(page);
-  await expect(page.locator('.dojo-builtin-card')).toHaveCount(45);
-  expect(await page.locator('.dojo-builtin-group').evaluateAll(gs=>gs.map(g=>g.querySelectorAll('.dojo-builtin-card').length))).toEqual([6,6,4,5,4,3,6,3,6,2]);
-  expect(await page.locator('.dojo-builtin-jump button').allTextContents()).toEqual(['基本 6','J-POP 6','ジャズ・ボサ 4','ネオソウル・Lo-fi 5','マイナー 4','ジャズ基礎 3','ジャズの仕掛け 6','ジャズ・フォーム 3','ネオソウル・ボサ・モーダル 6','Original Practice 2','Jazz Progressions 12']);
+  await expect(page.locator('.dojo-builtin-card')).toHaveCount(49);
+  expect(await page.locator('.dojo-builtin-group').evaluateAll(gs=>gs.map(g=>g.querySelectorAll('.dojo-builtin-card').length))).toEqual([6,8,6,14,3,10,2]);
+  expect(await page.locator('.dojo-builtin-jump button').allTextContents()).toEqual(['基本 6','J-POP 8','マイナー 6','ジャズ基礎・仕掛け 14','ジャズ・フォーム 3','ネオソウル・モーダル 10','Original Practice 2','Jazz Progressions 12']);
   const card=page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'王道進行',exact:true})});
   await expect(card.locator('.dojo-builtin-degrees')).toHaveText('Ⅳmaj7 – Ⅴ7 – Ⅲm7 – Ⅵm7');
   await expect(card.locator('.dojo-builtin-chords')).toHaveText('C：Fmaj7 → G7 → Em7 → Am7');
@@ -182,7 +182,7 @@ test.describe('§4 the grouped list',()=>{
   await openBuiltinList(page);
   const main=page.locator('#main-content');
   expect(await main.evaluate(e=>e.scrollTop)).toBe(0);
-  await page.getByRole('button',{name:'マイナー 4',exact:true}).click();
+  await page.getByRole('button',{name:'マイナー 6',exact:true}).click();
   await expect.poll(()=>main.evaluate(e=>e.scrollTop)).toBeGreaterThan(0);
   await expect(page.locator('#dojo-builtin-minor>h2')).toBeInViewport();
  });

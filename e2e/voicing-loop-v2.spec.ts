@@ -37,8 +37,8 @@ test("VL-03 seeks by card, overview, ruler, and shortcuts without previewing", a
   await page.keyboard.press("m");
   await expect(metronome).toHaveAttribute("aria-pressed", previousMetronome === "true" ? "false" : "true");
   await page.keyboard.press("r");
-  // P23-32 K3: the reference sound is a switch named 「お手本の音」.
-  await expect(workspace.getByRole("switch", { name: "お手本の音" })).toHaveAttribute("aria-checked", "false");
+  // P26 C12f: the reference sound is a named button.
+  await expect(workspace.getByRole("button", { name: "お手本の音" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("VL-03 rollback OFF retains the prior card audition path", async ({ page }) => {

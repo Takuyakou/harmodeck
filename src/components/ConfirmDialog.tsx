@@ -1,5 +1,6 @@
 import { useId, useRef } from "react";
 import { Modal } from "./Modal";
+import { Presence } from "./motion/Presence";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "./ui";
 import "./confirmDialog.css";
@@ -49,14 +50,14 @@ export function ConfirmDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   const id = useId();
 
-  if (!open) return null;
-
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
   // D4: with only 「取り消す」 and 「消える方」, the destructive one is the filled red button.
   const dangerIsPrimary = tone === "danger" && !secondaryLabel;
 
+  // P26 C12n: the window stays drawn for the 120ms leaving motion after `open` turns false.
   return (
+    <Presence show={open} exitMs={120}>{(presence) => (
     <Modal
       ariaLabelledBy={titleId}
       ariaDescribedBy={descriptionId}
@@ -65,6 +66,8 @@ export function ConfirmDialog({
       closeOnBackdrop={!busy}
       panelClassName="lv-confirm p-5"
       layerClassName="z-[70]"
+      presence={presence.state}
+      onPresenceTransitionEnd={presence.onTransitionEnd}
     >
       <div className="lv-confirm-head">
         <h2 id={titleId} className="lv-confirm-title">
@@ -79,19 +82,23 @@ export function ConfirmDialog({
         {description}
       </p>
       <div className="lv-confirm-actions">
-        <Button ref={cancelRef} variant="ghost" disabled={busy} onClick={onCancel}>
+        <Button ref={cancelRef} variant="ghost" className="lv-dlg-btn lv-dlg-back" disabled={busy} onClick={onCancel}>
           {cancelLabel}
           <kbd>Esc</kbd>
         </Button>
-        <span className="lv-confirm-spacer" />
         {secondaryLabel && onSecondary ? (
-          <Button variant={secondaryTone === "danger" ? "danger" : "neutral"} disabled={busy} onClick={onSecondary}>
+          <Button
+            variant={secondaryTone === "danger" ? "danger" : "neutral"}
+            className={secondaryTone === "danger" ? "lv-dlg-btn lv-dlg-danger" : "lv-dlg-btn"}
+            disabled={busy}
+            onClick={onSecondary}
+          >
             {secondaryLabel}
           </Button>
         ) : null}
         <Button
           variant={dangerIsPrimary ? "danger-solid" : "primary"}
-          className="font-semibold"
+          className={`lv-dlg-btn ${dangerIsPrimary ? "lv-dlg-danger-solid" : "lv-dlg-primary"}`}
           disabled={busy}
           onClick={onConfirm}
         >
@@ -100,5 +107,6 @@ export function ConfirmDialog({
         </Button>
       </div>
     </Modal>
+    )}</Presence>
   );
 }

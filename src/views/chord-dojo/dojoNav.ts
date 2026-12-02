@@ -9,6 +9,12 @@ export const HOME_NAME='今日の練習';
 export const HOME_BACK_LABEL='Chord Dojo';
 export type DojoPlace=
  |{screen:'home'|'master251'|'endless'|'ear'|'original'}
+ /** P27-01: the Harmony Lab map (the one list the home card opens). */
+ |{screen:'harmony-lab'}
+ /** P27-01: one drill of the Harmony Lab; `drillId` is the stable id, never the display name. */
+ |{screen:'harmony-lab-unit';unitId:string;drillId:string}
+ /** P27-01: the 5度圏 warm-up; without a key the screen picks today's recommendation. */
+ |{screen:'harmony-lab-cof';key?:number}
  /** `from`: the list a practice was opened from (its result goes back to that list too). */
  |{screen:'finish';from?:DojoChoice}
  |{screen:'choose';choose:DojoChoice}
@@ -18,10 +24,13 @@ export type DojoPlace=
  |{screen:'practice';from?:DojoChoice};
 export interface DojoParent{place:DojoPlace;label:string}
 const HOME:DojoParent={place:{screen:'home'},label:HOME_BACK_LABEL};
+const HARMONY_LAB:DojoParent={place:{screen:'harmony-lab'},label:'和声ラボ'};
 export function parentOf(place:DojoPlace):DojoParent|undefined{
  switch(place.screen){
   case 'home':return undefined;
   case 'choose':case 'master251':case 'ear':return HOME;
+  case 'harmony-lab':return HOME;
+  case 'harmony-lab-unit':case 'harmony-lab-cof':return HARMONY_LAB;
   case 'finish':return place.from?{place:{screen:'choose',choose:place.from},label:CHOICE_NAMES[place.from]}:HOME;
   case 'endless':case 'original':return {place:{screen:'choose',choose:'builtin-progressions'},label:CHOICE_NAMES['builtin-progressions']};
   case 'voicing-drill':return {place:{screen:'choose',choose:'voicing-drill'},label:CHOICE_NAMES['voicing-drill']};
@@ -29,4 +38,15 @@ export function parentOf(place:DojoPlace):DojoParent|undefined{
  }
 }
 /** Stable id of a place, for remembering which control opened it. */
-export const placeKey=(place:DojoPlace,endlessId?:string)=>place.screen==='choose'?`choose:${place.choose}`:place.screen==='endless'?`endless:${endlessId??''}`:place.screen==='original'?`original:${endlessId??''}`:place.screen==='voicing-drill'?`voicing-drill:${place.setId}`:place.screen;
+export const placeKey=(place:DojoPlace,endlessId?:string)=>{
+ switch(place.screen){
+  case 'choose':return `choose:${place.choose}`;
+  case 'endless':return `endless:${endlessId??''}`;
+  case 'original':return `original:${endlessId??''}`;
+  case 'voicing-drill':return `voicing-drill:${place.setId}`;
+  case 'harmony-lab-unit':return `harmony-lab-unit:${place.unitId}:${place.drillId}`;
+  case 'harmony-lab-cof':return `harmony-lab-cof:${place.key??''}`;
+  case 'harmony-lab':return 'harmony-lab';
+  default:return place.screen;
+ }
+};

@@ -132,7 +132,9 @@ describe("CaptureView helpers", () => {
 
   it("builds the initial save title in the documented priority order", () => {
     expect(captureSaveTitle(candidate(), "song.mid", "C major", appCopy.ja))
-      .toBe("song.mid · 1–4小節");
+      .toBe("song · 1–4小節");
+    expect(captureSaveTitle(candidate(), "song.midi", "C major", appCopy.ja))
+      .toBe("song · 1–4小節");
     expect(captureSaveTitle(candidate(), undefined, "C major", appCopy.ja))
       .toBe("C major · 1–4小節");
     expect(captureSaveTitle(candidate(), undefined, undefined, appCopy.ja))

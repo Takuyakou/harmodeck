@@ -941,10 +941,7 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
             </div>
           </div>
           <div className="ear-result-now">
-            {resultName ? <p className="ear-result-name" data-testid="ear-result-name"><small>この進行は</small> <b>{resultName}</b> <small>でした</small></p> : null}
-            {(keyName || degrees) ? (
-              <p className="ear-result-facts">{keyName ? `キー ${keyName}` : ""}{keyName && degrees ? " ・ " : ""}{degrees}</p>
-            ) : null}
+            <EarResultNowLines resultName={resultName} keyName={keyName} degrees={degrees} />
             <dl className="ear-summary" data-testid="ear-summary">
               <div className="ear-summary-card">
                 <dt title="最初の答えで合った(聴き直しは何回でもよい・ヒントなし)">一発</dt>
@@ -1036,5 +1033,16 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
         </div>
       </div>
     </div>
+  );
+}
+
+export function EarResultNowLines({ resultName, keyName, degrees }: { resultName: string | undefined; keyName: string; degrees: string }) {
+  return (
+    <>
+      {resultName ? <p className="ear-result-name" data-testid="ear-result-name"><small>この進行は</small> <b>{resultName}</b> <small>でした</small></p> : null}
+      {(keyName || degrees) ? (
+        <p className="ear-result-facts">{keyName ? `キー ${keyName}` : ""}{keyName && degrees ? " ・ " : ""}{degrees}</p>
+      ) : null}
+    </>
   );
 }

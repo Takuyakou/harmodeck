@@ -16,7 +16,7 @@ export function serializeProgressionMidi(model: ProgressionMidiModel): Uint8Arra
     absoluteMeta(0, 0, {
       meta: true,
       type: "trackName",
-      text: "Loop Vault Progression",
+      text: "HarmoDeck Progression",
     }),
     absoluteMeta(0, 1, {
       meta: true,
@@ -48,7 +48,7 @@ export function serializeProgressionMidi(model: ProgressionMidiModel): Uint8Arra
     absoluteNote(0, 0, {
       meta: true,
       type: "trackName",
-      text: "Loop Vault Chords",
+      text: "HarmoDeck Chords",
     }),
   ];
   let sequence = 1;

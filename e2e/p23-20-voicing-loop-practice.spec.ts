@@ -129,19 +129,26 @@ test("C1 + C5: the four sizes keep every part inside the window and the top band
   expect(narrowStrip.viewport[0]).toBeLessThanOrEqual(narrowStrip.viewport[1] + 1);
   await shoot(page, "practice-768x640-sidebar");
 
-  // L2: the two named checks keep a visible name, which the old band hid under 1500px.
-  const names = await page.getByTestId("voicing-loop-display-group").locator("label span").evaluateAll((nodes) =>
-    nodes.map((node) => ({ text: node.textContent, width: Math.round(node.getBoundingClientRect().width), clipped: getComputedStyle(node).clipPath })));
+  // L2: the named check keeps a visible name, which the old band hid under 1500px.
+  const names = await page.getByTestId("voicing-loop-display-group").getByRole("button", { name: "運指", exact: true }).evaluate((node) => ({
+    text: node.textContent,
+    width: Math.round(node.getBoundingClientRect().width),
+    clipped: getComputedStyle(node).clipPath,
+    fits: node.scrollWidth <= node.clientWidth + 1,
+  }));
   console.log("P2320-NAMES", JSON.stringify(names));
-  // P25-16 N7: 「なめらかにつなぐ」 moved into 「形 ▼」; 運指 keeps its visible name on the row.
-  expect(names.some((entry) => entry.text === "なめらかにつなぐ")).toBe(false);
-  expect(names.some((entry) => entry.text === "運指" && entry.width > 12 && entry.clipped === "none")).toBe(true);
+  // P25-16 N7: 「なめらかにつなぐ」 moved into 「形 ▼」; 運指 keeps its visible name on the row (C12f: a button now).
+  expect(names.text).toBe("運指");
+  expect(names.width).toBeGreaterThan(12);
+  expect(names.clipped).toBe("none");
+  expect(names.fits).toBe(true);
 });
 
 test("C1 + C2: the hand panels are five fixed slots whatever the chord uses", async ({ page }) => {
   test.setTimeout(240_000);
-  await openLoop(page, 1440, 900);
-  const geometry = (hand: "left" | "right") => page.getByTestId(`voicing-loop-${hand}-hand`).evaluate((panel) => {
+  for (const [width, height] of [[1440, 900], [960, 1032]] as const) {
+    await openLoop(page, width, height);
+    const geometry = (hand: "left" | "right") => page.getByTestId(`voicing-loop-${hand}-hand`).evaluate((panel) => {
     const slots = Array.from(panel.querySelectorAll<HTMLElement>('[data-testid="voicing-loop-hand-slot"]')).map((slot) => {
       const rect = slot.getBoundingClientRect();
       return {
@@ -200,7 +207,8 @@ test("C1 + C2: the hand panels are five fixed slots whatever the chord uses", as
       }
     }
   }
-  await shoot(page, "hands-1440x900");
+    await shoot(page, `hands-${width}x${height}`);
+  }
 });
 
 test("C1: the top band is two groups, the degree carries the role colour, and the next move is two boxes", async ({ page }) => {
@@ -212,9 +220,9 @@ test("C1: the top band is two groups, the degree carries the role colour, and th
     await expect(controls.getByRole("button", { name, exact: true })).toBeVisible();
   }
   await expect(controls.getByTestId("voicing-loop-shape-button")).toBeVisible();
-  // P23-32 T4 / P25-08 L3: the named checks are switches (role="switch"). P25-16 N7: 「なめらかにつなぐ」 is in 「形 ▼」 now.
+  // P25-16 N7: 「なめらかにつなぐ」 is in 「形 ▼」 now. P26 C12f: 運指 is a named button, not a switch.
   await expect(controls.getByRole("switch", { name: "進行に合わせてなめらかにつなぐ", exact: true })).toHaveCount(0);
-  await expect(controls.getByRole("switch", { name: "おすすめ運指を表示", exact: true })).toBeVisible();
+  await expect(controls.getByRole("button", { name: "運指", exact: true })).toBeVisible();
 
   // L3: the degree in the key, with the role's colour and its badge.
   const degree = page.getByTestId("voicing-loop-current-degree");

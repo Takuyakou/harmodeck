@@ -62,18 +62,49 @@ export const measureCardText: MeasureText = (text, px) => {
  * (the name, else the root, else nothing; spec v2.4 §6.2); bare ones show nothing.
  * P23-16 W7: in the browser the fit is measured (the shown name, ♯ ♭) instead of estimated.
  */
-export function cardLabel(label: string, widthPx: number, measure: MeasureText = measureCardText): { text: string; small?: true } {
+export function cardLabel(label: string, widthPx: number, measure: MeasureText = measureCardText, sparePx = 0): { text: string; small?: true } {
   const size = cardSize(widthPx);
   if (size === "bare") return { text: "" };
   const fits = (text: string, letters: CardSize = size) => {
     const drawn = measure(displayChordLabel(text), fontPx[letters]);
-    return drawn === undefined ? text.length * charPx[letters] + padPx[size] <= widthPx : drawn + measuredPadPx[size] <= widthPx;
+    return drawn === undefined ? text.length * charPx[letters] + padPx[size] + sparePx <= widthPx : drawn + measuredPadPx[size] + sparePx <= widthPx;
   };
   if (fits(label)) return { text: label };
   const root = /^[A-G][#b♯♭]?/.exec(label)?.[0] ?? label.slice(0, 1);
   if (size === "tiny") return { text: fits(root) ? root : "" };
   if (size === "full" && fits(label, "narrow")) return { text: label, small: true };
   return { text: `${root}…` };
+}
+
+/** The zoom choices, widest time range first. */
+export type WorkspaceZoom = "all" | "16" | "8" | "4" | "custom";
+
+/**
+ * P26 C6: the MIDI intake's opening zoom — the widest of 全体 / 16 / 8 / 4 小節 at which at least 80% of the cards
+ * show their whole name (no 「…」). The name wins; a degree or 「N拍」 that does not fit is left out, not widened for.
+ */
+export function bestInitialCardZoom(
+  cards: readonly { readonly name: { readonly label: string }; readonly duration: number }[],
+  viewportWidth: number,
+  meter: number,
+  minPx: number,
+  maxPx: number,
+  measure: MeasureText = measureCardText,
+): "all" | "16" | "8" | "4" {
+  if (!cards.length || viewportWidth <= 0) return "all";
+  const scaleFor = (option: "all" | "16" | "8" | "4") => Math.min(maxPx, Math.max(minPx, option === "all" ? minPx
+    : option === "16" ? viewportWidth / (16 * meter)
+      : option === "8" ? viewportWidth / (8 * meter)
+        : viewportWidth / (4 * meter)));
+  const fits = (option: "all" | "16" | "8" | "4") => {
+    const scale = scaleFor(option);
+    const named = cards.filter((card) => {
+      const label = cardLabel(card.name.label, card.duration * scale - 2, measure, 6);
+      return displayChordLabel(label.text) === displayChordLabel(card.name.label);
+    }).length;
+    return named / cards.length >= 0.8;
+  };
+  return (["all", "16", "8", "4"] as const).find(fits) ?? "4";
 }
 
 /** Following: past 80% of the view, jump so the playhead sits at 20%. Undefined = stay. */

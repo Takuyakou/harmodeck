@@ -11,6 +11,8 @@ export function BpmScrubField({
   dragLabel,
   label,
   labelStyle,
+  min = 30,
+  max = 240,
   onChange,
   value,
 }: {
@@ -24,6 +26,9 @@ export function BpmScrubField({
   readonly dragLabel: string;
   readonly label: string;
   readonly labelStyle?: CSSProperties;
+  /** V401-01-fix-1: 2-5-1 Master counts its own range (40–140); everything else keeps 30–240. */
+  readonly min?: number;
+  readonly max?: number;
   readonly onChange: (value: number) => void;
   readonly value: number;
 }) {
@@ -58,7 +63,7 @@ export function BpmScrubField({
 
   function apply(next: number, animate = false) {
     if (disabled || !Number.isFinite(next)) return;
-    const clamped = Math.max(30, Math.min(240, Math.round(next)));
+    const clamped = Math.max(min, Math.min(max, Math.round(next)));
     const gesture = gestureRef.current;
     const prev = gesture ? gesture.lastValue : valueRef.current;
     if (clamped === prev) return;
@@ -157,8 +162,8 @@ export function BpmScrubField({
           type="text"
           inputMode="numeric"
           role="spinbutton"
-          aria-valuemin={30}
-          aria-valuemax={240}
+          aria-valuemin={min}
+          aria-valuemax={max}
           aria-valuenow={value}
           value={editing ? draft : emptyWhenUnset ? "" : value}
           placeholder={emptyWhenUnset ? (unsetPlaceholder ?? "—") : undefined}
@@ -174,7 +179,7 @@ export function BpmScrubField({
             if (event.key === "ArrowUp" || event.key === "ArrowDown") {
               event.preventDefault();
               apply(value + (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 10 : 1));
-              setDraft(String(Math.max(30, Math.min(240, value + (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 10 : 1)))));
+              setDraft(String(Math.max(min, Math.min(max, value + (event.key === "ArrowUp" ? 1 : -1) * (event.shiftKey ? 10 : 1)))));
             } else if (event.key === "Enter") {
               finishEdit();
               inputRef.current?.blur();

@@ -50,7 +50,9 @@ import type {
   SongIdea,
   Status,
   VaultFile,
+  VaultFolder,
 } from "../domain/types";
+import { normalizeVaultOrder, placeAtGroupEnd, placeInVaultOrder, type VaultOrderKey } from "../domain/vaultOrder";
 import type { AnalyzeMidiOptions, MidiSongData, Voice } from "../domain/midi/types";
 import {
   ideaAnchor,
@@ -163,6 +165,8 @@ export type VaultMutationResult = boolean | "pending";
 
 export interface VaultStoreState {
   ideas: SongIdea[];
+  /** P26 C5 R18: the one-level folders the list draws above 未分類. */
+  folders: VaultFolder[];
   settings: VaultFile["settings"];
   analysis: AnalysisState;
   loadStatus: LoadStatus;
@@ -196,6 +200,13 @@ export interface VaultStoreState {
     blockId: string,
     changes: Partial<SavedProgressionBlock>,
   ) => VaultMutationResult;
+  /** P26 C5 R18: one-level folders. Empty/duplicate names are refused; a delete returns its blocks to 未分類. */
+  createFolder: (name: string) => { ok: true; id: string } | { ok: false; reason: "empty" | "duplicate" | "readonly" };
+  renameFolder: (id: string, name: string) => { ok: true } | { ok: false; reason: "empty" | "duplicate" | "missing" | "readonly" };
+  deleteFolder: (id: string) => VaultMutationResult;
+  moveProgressionToFolder: (ideaId: string, blockId: string, folderId: string | undefined) => VaultMutationResult;
+  /** P26 C8: 自分で並べた順 — put a progression just before / after another one. */
+  placeProgression: (ideaId: string, blockId: string, anchor: VaultOrderKey, edge: "before" | "after") => VaultMutationResult;
   duplicateProgressionBlock: (
     ideaId: string,
     blockId: string,
@@ -258,7 +269,8 @@ export function createVaultStore(
       changeRevision = 0;
       savedRevision = 0;
       set({
-        ideas: vault.ideas,
+        ideas: normalizeVaultOrder(vault.ideas),
+        folders: vault.folders,
         settings: vault.settings,
         quarantine,
         sizeRecovery,
@@ -354,6 +366,7 @@ export function createVaultStore(
             savedRevision = 0;
             set({
               ideas: vault.ideas,
+              folders: vault.folders,
               settings: vault.settings,
               sizeRecovery: false,
               unsaved: false,
@@ -379,6 +392,7 @@ export function createVaultStore(
       changeRevision += 1;
       set({
         ideas: vault.ideas,
+        folders: vault.folders,
         settings: vault.settings,
         unsaved: true,
         error: undefined,
@@ -699,6 +713,71 @@ export function createVaultStore(
         }), true);
       },
 
+      createFolder(name) {
+        const trimmed = name.trim();
+        if (!trimmed) return { ok: false as const, reason: "empty" as const };
+        if (get().folders.some((folder) => folder.name === trimmed)) return { ok: false as const, reason: "duplicate" as const };
+        const folder: VaultFolder = { id: idFactory(), name: trimmed, createdAt: now().toISOString() };
+        const result = applyVaultChange((vault) => ({ ...vault, folders: [...vault.folders, folder] }));
+        return result === false ? { ok: false as const, reason: "readonly" as const } : { ok: true as const, id: folder.id };
+      },
+
+      renameFolder(id, name) {
+        const trimmed = name.trim();
+        if (!trimmed) return { ok: false as const, reason: "empty" as const };
+        const folder = get().folders.find((entry) => entry.id === id);
+        if (!folder) return { ok: false as const, reason: "missing" as const };
+        if (get().folders.some((entry) => entry.id !== id && entry.name === trimmed)) return { ok: false as const, reason: "duplicate" as const };
+        if (trimmed === folder.name) return { ok: true as const };
+        const result = applyVaultChange((vault) => ({
+          ...vault,
+          folders: vault.folders.map((entry) => entry.id === id ? { ...entry, name: trimmed } : entry),
+        }));
+        return result === false ? { ok: false as const, reason: "readonly" as const } : { ok: true as const };
+      },
+
+      deleteFolder(id) {
+        return applyVaultChange((vault) => ({
+          ...vault,
+          folders: vault.folders.filter((folder) => folder.id !== id),
+          ideas: vault.ideas.map((idea) => ({
+            ...idea,
+            progressionBlocks: (idea.progressionBlocks ?? []).map((block) => {
+              if (block.folderId !== id) return block;
+              const next = { ...block };
+              delete next.folderId;
+              return next;
+            }),
+          })),
+        }), true);
+      },
+
+      moveProgressionToFolder(ideaId, blockId, folderId) {
+        if (folderId !== undefined && !get().folders.some((folder) => folder.id === folderId)) return false;
+        // P26 C8: the moved progression goes to the end of its new group in 自分で並べた順.
+        const known = new Set(get().folders.map((folder) => folder.id));
+        const inGroup = (block: SavedProgressionBlock) => (block.folderId && known.has(block.folderId) ? block.folderId : undefined) === folderId;
+        return applyVaultChange((vault) => ({
+          ...vault,
+          ideas: placeAtGroupEnd(vault.ideas.map((idea) => idea.id === ideaId
+            ? {
+                ...idea,
+                progressionBlocks: (idea.progressionBlocks ?? []).map((block) => {
+                  if (block.id !== blockId) return block;
+                  const next = { ...block };
+                  if (folderId === undefined) delete next.folderId;
+                  else next.folderId = folderId;
+                  return next;
+                }),
+              }
+            : idea), { ideaId, blockId }, inGroup),
+        }), true);
+      },
+
+      placeProgression(ideaId, blockId, anchor, edge) {
+        return applyVaultChange((vault) => ({ ...vault, ideas: placeInVaultOrder(vault.ideas, { ideaId, blockId }, anchor, edge) }));
+      },
+
       duplicateProgressionBlock(ideaId, blockId, draft) {
         const idea = get().ideas.find((entry) => entry.id === ideaId);
         const block = idea?.progressionBlocks?.find((entry) => entry.id === blockId);
@@ -983,6 +1062,7 @@ export function createVaultStore(
 export function initialState(): Pick<
   VaultStoreState,
   | "ideas"
+  | "folders"
   | "settings"
   | "analysis"
   | "loadStatus"
@@ -998,6 +1078,7 @@ export function initialState(): Pick<
 > {
   return {
     ideas: [],
+    folders: [],
     settings: createEmptyVault().settings,
     analysis: emptyAnalysisState(),
     loadStatus: "idle",
@@ -1077,6 +1158,7 @@ function currentVault(state: VaultStoreState): VaultFile {
     app: "loopvault",
     fileVersion: 2,
     settings: state.settings,
+    folders: state.folders,
     ideas: state.ideas,
   };
 }

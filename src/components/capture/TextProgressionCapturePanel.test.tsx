@@ -168,6 +168,9 @@ describe("TextProgressionCapturePanel", () => {
       expect([...toolbar.children].map((child) => child.getAttribute("aria-label") ?? child.className))
         .toEqual(["読み方の設定", "試聴", "lv-text-top-help"]);
       expect(help.closest(".lv-text-topgroup")).toBeNull();
+      // P26 C7j: the small heading texts are gone; the groups keep their aria-labels.
+      expect(toolbar.querySelector(".lv-text-toplabel")).toBeNull();
+      expect(toolbar.textContent).not.toContain("読み方の設定");
       await click(help);
       const face = document.querySelector<HTMLElement>('[data-testid="text-help-face"]')!;
       expect(face.getAttribute("role")).toBe("dialog");
@@ -562,7 +565,7 @@ describe("TextProgressionCapturePanel P23-33 automatic key", () => {
     expect((await keyOptions(harness)).find((option) => option.value === "auto")?.label).toBe("譜面: D マイナー");
     expect(bpmInput(harness).value).toBe("108");
     expect(harness.container.querySelector('[data-testid="text-progression-meter-value"]')?.textContent).toBe("4/4");
-    expect(harness.container.textContent).toContain("キー D マイナー");
+    expect(harness.container.querySelector('[data-testid="text-preview-count"]')?.textContent).toContain("10 小節 · 10 コード");
     // A changed time signature reaches the meter; the key and BPM stay as they were.
     await changeValue(input(harness), sheet("3/4"));
     expect(harness.container.querySelector('[data-testid="text-progression-meter-value"]')?.textContent).toBe("3/4");

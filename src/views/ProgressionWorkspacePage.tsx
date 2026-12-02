@@ -1,11 +1,11 @@
 import { Check, ChevronLeft, Copy, Pencil } from "lucide-react";
-import { FavoriteDots, Select, useTransientFlag } from "../components/ui";
+import { FavoriteDots, Popover, Select, useTransientFlag } from "../components/ui";
 import { FavoriteIcon } from "../components/icons";
 import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
 import { buildProgressionMidi } from "../domain/midiExport";
 import { displayKey } from "../domain/displayLabels";
 import { formatProgressionText } from "../domain/progressionText";
-import { classifyProgression, progressionTagLabel } from "../domain/progressionClassification/mod";
+import { classifyProgression, progressionTagLabel, suppressAutoTag } from "../domain/progressionClassification/mod";
 import { isProgressionMidiExportEnabled } from "../midiExport/featureFlag";
 import { displayChordLabel } from "../ui/chordText";
 import { progressionBars, progressionSourceKind, progressionSourceLabels } from "./vault/progressionFacts";
@@ -17,7 +17,7 @@ import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
 import { CorrectionWorkspace, type ProgressionWorkspaceOptions } from '../components/correction-workspace/CorrectionWorkspace';
 import { WorkspaceSaveForm } from '../components/correction-workspace/WorkspaceSaveForm';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { displayManualTag, ProgressionTagsEditor } from '../components/ProgressionTagsEditor';
+import { displayManualTag, ProgressionTagPills } from '../components/ProgressionTags';
 import { playbackController } from '../audio/playbackController';
 import { usePreviewSound } from '../components/PreviewSoundProvider';
 import { progressionToWorkspace,workspaceToProgression,progressionChanges,progressionChangeCount,progressionVersion,progressionName,orderedProgressions,splitProgressionMemo,editProgressionMemo } from '../domain/progressionWorkspace/progressionWorkspace';
@@ -37,7 +37,6 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
  const initial=useMemo(()=>{const m=progressionToWorkspace(base);m.bpm=base.bpm??idea.bpm;return m;},[base,idea.bpm]);
  const current=useRef(initial);
  const [more,setMore]=useState(false);
- const [tags,setTags]=useState(false);
  const [memoOpen,setMemoOpen]=useState(false);
  const [advanced,setAdvanced]=useState(false);
  const [songSettings,setSongSettings]=useState(false);
@@ -57,7 +56,7 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
    controller.stop();const saved=workspaceToProgression(base,model);setBase(saved);setRevision(v=>v+1);current.current=progressionToWorkspace(saved);setDirty(false);props.onDirtyChange?.(false);setToast('上書き保存しました','success');return true;
  },[base,controller,idea.id,props.updateProgressionBlock,props.onDirtyChange,setToast]);
  useEffect(()=>()=>controller.stop(),[controller]);
- useEffect(()=>dirty?registerCloseBlocker({title:'変更を保存しますか？',message:'保存して閉じるか、保存せずに閉じるか選んでください。',confirmLabel:'保存せずに閉じる',cancelLabel:'戻る',saveLabel:'保存して閉じる',onSave:()=>overwrite(current.current)}):undefined,[dirty,overwrite]);
+ useEffect(()=>dirty?registerCloseBlocker({title:'変更を保存しますか？',message:'保存して閉じるか、保存しないか選んでください。',confirmLabel:'保存しない',cancelLabel:'戻る',saveLabel:'保存して閉じる',onSave:()=>overwrite(current.current)}):undefined,[dirty,overwrite]);
  useEffect(()=>{props.onSaveReady?.(()=>overwrite(current.current));return ()=>props.onSaveReady?.(undefined);},[props.onSaveReady,overwrite]);
  const guard=(action:()=>void)=>{if(dirty)setLeave(()=>action);else action();};
  const ordered=orderedProgressions(idea.progressionBlocks??[]);
@@ -97,7 +96,18 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
    let midi:{result?:ReturnType<typeof buildProgressionMidi>;disabledReason?:string}|undefined;
    if(showMidi){try{midi={result:buildProgressionMidi(editing,{ideaBpm:idea.bpm})};}catch(error){midi={disabledReason:midiExportDisabledReason(error)};}}
    const autoTags=classifyProgression({block:editing,key});
-   const shownTags=[...[...autoTags.sourceTags,...autoTags.featureTags,...autoTags.useTags,...autoTags.moodTags].map(t=>({id:t.tagId,label:progressionTagLabel(t.tagId),mine:false})),...editing.tags.map(t=>({id:t,label:displayManualTag(t),mine:true}))];
+   // P26 C3 R9-3/R10: own tags first, then the automatic ones; three pills at rest and the rest behind ＋N.
+   const shownTags=[...editing.tags.map(t=>({id:t,label:displayManualTag(t),mine:true})),...[...autoTags.sourceTags,...autoTags.featureTags,...autoTags.useTags,...autoTags.moodTags].map(t=>({id:t.tagId,label:progressionTagLabel(t.tagId),mine:false}))];
+   const writeTags=(tags:string[],suppressed=editing.suppressedAutoTags)=>editMeta(model,{progressionTags:tags,progressionSuppressedAutoTags:suppressed},'タグを変更');
+   const removeTag=(tag:{id:string;mine:boolean})=>{
+    if(tag.mine) writeTags(editing.tags.filter(t=>t!==tag.id));
+    else writeTags(editing.tags,suppressAutoTag(editing.suppressedAutoTags,tag.id));
+   };
+   const addTag=(tag:string)=>{
+    if(!tag||editing.tags.includes(tag)||shownTags.some(t=>t.label===tag)) return false;
+    writeTags([...editing.tags,tag]);
+    return true;
+   };
    const saved=new Date(base.capturedAt);
    return <div className="lv-cw-file lv-progression-file">
     <div className="lv-progression-row">
@@ -108,7 +118,7 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
      <button type="button" className="lv-progression-icon lv-fav-btn" data-pop={favPop?"true":undefined} aria-label={block.pinned?'お気に入りから外す':'お気に入りに入れる'} aria-pressed={Boolean(block.pinned)} title="お気に入り" onClick={()=>{if(!block.pinned)triggerFavPop();else clearFavPop();props.updateProgressionBlock(idea.id,base.id,{pinned:!block.pinned});}}><FavoriteIcon size={16} fill={block.pinned?'currentColor':'none'}/><FavoriteDots/></button>
      <button type="button" className="lv-progression-icon" data-copied={copied?"true":undefined} aria-label="コードをコピー" title="コードをコピー" onClick={()=>copyChords(editing.chords)}><span className="lv-copy-icon" aria-hidden="true">{copied?<Check className="lv-copy-icon-ok" size={16}/>:<Copy size={16}/>}</span></button>
      <span className="lv-progression-spacer"/>
-     {midi?<ProgressionMidiControl label="MIDI を DAW へ" ariaLabel="MIDI を DAW へ" result={midi.result} disabledReason={midi.disabledReason} setToast={setToast} actions={props.midiExportActions}/>:null}
+     {midi?<ProgressionMidiControl label="MIDI を DAW へ" ariaLabel="MIDI を DAW へ" progressionName={name} result={midi.result} disabledReason={midi.disabledReason} setToast={setToast} actions={props.midiExportActions}/>:null}
      <button type="button" className="lv-progression-icon" aria-label="そのほか" aria-expanded={more} onClick={()=>setMore(v=>!v)}>⋯</button>
     </div>
     <div className="lv-progression-row lv-progression-row2">
@@ -119,12 +129,13 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
      {Number.isNaN(saved.getTime())?null:<span className="lv-progression-fact">{saved.getMonth()+1}/{saved.getDate()} に保存</span>}
      <PracticeProgressBadge block={base} effectiveKeySignature={key}/>
      <span className="lv-progression-cap">タグ</span>
-     <span className="lv-progression-tags" data-testid="progression-tags">{shownTags.map(t=><span key={`${t.mine}:${t.id}`} className="lv-progression-tag" data-mine={t.mine||undefined} title={t.mine?'自分で付けたタグ':'自動で付いたタグ'}>{t.label}</span>)}<button type="button" className="lv-progression-tag" data-add aria-expanded={tags} title="タグを足す・外す" onClick={()=>setTags(v=>!v)}>＋ タグ</button></span>
-     {memo.free||memo.codes.length||memoOpen
-       ?<label className="lv-progression-memo"><span className="lv-progression-cap">メモ</span><input aria-label="メモ" placeholder="メモを書く（あとで思い出すための一言）" autoFocus={memoOpen&&!memo.free} value={memo.free} onBlur={e=>{if(!e.currentTarget.value)setMemoOpen(false);}} onChange={e=>editMeta(model,{progressionMemo:editProgressionMemo(editing.memo,{free:e.target.value})},'メモを変更')}/>{memo.codes.length?<span className="lv-cw-muted lv-progression-memo-codes" data-selectable>{describeBlockMemo(memo.codes.join("; "))}</span>:null}</label>:<button type="button" className="lv-progression-tag" data-add data-testid="progression-memo-add" title="メモを書く" onClick={()=>setMemoOpen(true)}>＋ メモ</button>}
+     <ProgressionTagPills tags={shownTags} onRemove={removeTag} onAdd={addTag}/>
+     {memo.free||memoOpen
+       ?<label className="lv-progression-memo"><span className="lv-progression-cap">メモ</span><input aria-label="メモ" placeholder="メモを書く（あとで思い出すための一言）" autoFocus={memoOpen&&!memo.free} value={memo.free} onBlur={e=>{if(!e.currentTarget.value)setMemoOpen(false);}} onChange={e=>editMeta(model,{progressionMemo:editProgressionMemo(editing.memo,{free:e.target.value})},'メモを変更')}/></label>
+       :<button type="button" className="lv-progression-tag" data-add data-testid="progression-memo-add" title="メモを書く" onClick={()=>setMemoOpen(true)}>＋ メモ</button>}
+     {memo.codes.length?<Popover label="取り込みのメモ" className="lv-progression-memo-pop" openOnHover trigger={props=><button type="button" className="lv-progression-memo-pill" data-testid="progression-memo-codes" {...props}><span aria-hidden="true">●</span> 取り込みのメモ {memo.codes.length}</button>}><p className="lv-progression-memo-full">{describeBlockMemo(memo.codes.join("; "))}</p></Popover>:null}
      {ordered.length>1?<label className="lv-progression-selector">この曲の進行 {ordered.length}<Select aria-label="この曲の進行" value={base.id} onChange={e=>{const id=e.target.value;guard(()=>openProgression(idea.id,id));}}>{ordered.map(b=><option key={b.id} value={b.id}>{progressionName(b)}{b.memo?.includes('別の版')?'・別の版':''}</option>)}</Select></label>:null}
     </div>
-    {tags?<div className="lv-progression-pop lv-progression-tag-pop" role="dialog" aria-label="タグを足す・外す"><ProgressionTagsEditor block={editing} keySignature={key} onChange={c=>editMeta(model,{progressionTags:c.tags,progressionSuppressedAutoTags:c.suppressedAutoTags},'タグを変更')}/></div>:null}
     {more?<div className="lv-progression-pop lv-progression-more" role="group" aria-label="そのほかの操作">
       <button type="button" onClick={()=>{setMore(false);guard(()=>{const id=props.duplicateProgressionBlock(idea.id,base.id);if(id)openProgression(idea.id,id);});}}>複製する</button>
       <button type="button" aria-pressed={songSettings} onClick={()=>{setMore(false);setSongSettings(v=>!v);}}>この曲の情報を見る</button>
@@ -135,10 +146,10 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
   save:(model,range,reset)=><WorkspaceSaveForm progression={{base,model,range,onOverwrite:()=>overwrite(model),onVersion:(name,scope)=>version(model,name,scope),onDiscard:reset,changes:progressionChangeCount(base,model)}}/>,
  };
  const draft=workspaceToProgression(base,renderModel);
- return <div className="lv-capture-content lv-progression-page" data-progression-detail-view onKeyDownCapture={event=>{if(event.key==='Escape'&&(more||tags)){event.preventDefault();event.stopPropagation();setMore(false);setTags(false);}}}>
+ return <div className="lv-capture-content lv-progression-page" data-progression-detail-view onKeyDownCapture={event=>{if(event.key==='Escape'&&more){event.preventDefault();event.stopPropagation();setMore(false);}}}>
   <CorrectionWorkspace key={`${base.id}:${revision}`} model={initial} harmonyKey={block.detectedKey ?? idea.key} timeline={base.chords} fileName={progressionName(base)} previewSound={sound} controller={controller} fullSource={{kind:'detail',id:`idea:${idea.id}:progression:${base.id}`}} onPlaybackError={e=>setToast(e instanceof Error?e.message:'再生できません','error')} onChooseAnotherMidi={()=>undefined} blockCandidates={[]} save={{ideas:[],defaultNextAction:'',copy,titleFor:()=>'',onCreate:()=>undefined,onAppend:()=>false,onCopyMemo:()=>false}} progression={options} onDirtyChange={onDirtyChange} showDegrees={props.showRomanNumerals??true}/>
   {songSettings?<section className="lv-progression-subpanel" aria-label="この曲"><h3>この曲</h3><DetailView metadataOnly idea={idea} updateIdea={props.updateIdea??(()=>false)} removeProgressionBlock={()=>false} requestDelete={entry=>guard(()=>props.requestIdeaDelete?.(entry))} setToast={setToast} copy={copy}/></section>:null}
   {advanced?<ProgressionAdvancedView {...props} block={draft} onDirtyChange={undefined} updateProgressionBlock={(_idea,_block,changes)=>{const next={...draft,...changes};const converted=progressionToWorkspace(next);const changed=new Set(next.chords.flatMap((c,i)=>JSON.stringify(c.voicingMemory)!==JSON.stringify(draft.chords[i]?.voicingMemory)?[converted.cards[i]!.id]:[]));const model={...renderModel,notes:[...renderModel.notes.filter(n=>!changed.has(n.cardId)),...converted.notes.filter(n=>changed.has(n.cardId))],progressionVoicingMemories:{...renderModel.progressionVoicingMemories,...Object.fromEntries(next.chords.flatMap((c,i)=>changed.has(converted.cards[i]!.id)?[[converted.cards[i]!.id,c.voicingMemory]]:[]))}};editMeta(renderModel,model,'以前の操作で変更');return true;}}/>:null}
-  <ConfirmDialog open={Boolean(leave)} title="変更を保存しますか？" description="この進行には、まだ保存していない変更があります。保存せずに移ると、その変更は消えます。" confirmLabel="保存して移る" cancelLabel="戻る" secondaryLabel="保存せずに移る" secondaryTone="danger" onConfirm={()=>{if(overwrite(current.current)){const action=leave;setLeave(undefined);action?.();}}} onSecondary={()=>{props.onDirtyChange?.(false);const action=leave;setLeave(undefined);action?.();}} onCancel={()=>setLeave(undefined)}/>
+  <ConfirmDialog open={Boolean(leave)} title="変更を保存しますか？" description="この進行には、まだ保存していない変更があります。保存しないで移ると、その変更は消えます。" confirmLabel="保存して移る" cancelLabel="戻る" secondaryLabel="保存しない" secondaryTone="danger" onConfirm={()=>{if(overwrite(current.current)){const action=leave;setLeave(undefined);action?.();}}} onSecondary={()=>{props.onDirtyChange?.(false);const action=leave;setLeave(undefined);action?.();}} onCancel={()=>setLeave(undefined)}/>
  </div>;
 }

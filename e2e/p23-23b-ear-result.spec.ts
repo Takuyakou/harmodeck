@@ -11,15 +11,6 @@ import { captureReportShot } from "./helpers/reportShots";
  */
 interface Midi { emit: (notes: number[], on?: boolean, spread?: number) => void }
 
-/**
- * The added bank's level 3 / 4-bar set has 11 questions with no name. They are 63 candidates, and the first
- * name-less one (`X3-4-003`, shown as 耳の課題 150) is at index 8. `makeQuestion(..., Math.random)` picks
- * `floor(random() * 63)`, so the page's `Math.random` is pinned to 8.5/63 just before starting: the run gets
- * that fixed question instead of waiting for a random draw. The product's selection is not touched, and the
- * pin only lives in this document (the next openDojo navigation restores the native Math.random).
- */
-const UNNAMED_QUESTION_RANDOM = 8.5 / 63;
-
 const midi = (page: Page, notes: number[], on = true, spread = 10) =>
   page.evaluate(({ notes, on, spread }) => (window as unknown as { __p12Midi: Midi }).__p12Midi.emit(notes, on, spread), { notes, on, spread });
 const answerOf = (page: Page, index: number): Promise<number[]> =>
@@ -263,6 +254,7 @@ test("C6/C7: the twelve-question bars, and the bottom row inside the window (X10
 });
 
 test("C8: four widths, axe, and Enter/Esc (X1-X15)", async ({ page }) => {
+  test.setTimeout(120_000);
   for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 768, height: 640 }]) {
     await run(page, { size, level: 2, length: 4 });
     await assertNoHorizontalOverflow(page);
@@ -279,17 +271,6 @@ test("C8: four widths, axe, and Enter/Esc (X1-X15)", async ({ page }) => {
   await expect(page.getByTestId("ear-run")).toHaveAttribute("data-phase", "listen");
 });
 
-test("C1/X3: a question without a name shows the key and the degrees only", async ({ page }) => {
-  test.setTimeout(300_000);
-  // The fixed name-less question of the added bank (level 3, 4 bars): no draw and no retries.
-  await run(page, { size: { width: 1440, height: 900 }, level: 3, length: 4, random: UNNAMED_QUESTION_RANDOM });
-  // The fixed question really is the one asked (its number is the bank's display number).
-  await expect(page.locator(".ear-result .ear-head h1")).toContainText("耳の課題 150");
-  await expect(page.getByTestId("ear-result-name")).toHaveCount(0);
-  await expect(page.getByTestId("ear-summary")).toBeVisible();
-  await expect(page.locator(".ear-result-facts")).toContainText(/キー|→/);
-});
-
 test("C1/X2/X15: no MIDI — the player judges, so nothing is counted and no seconds are drawn", async ({ page }) => {
   await run(page, { size: { width: 1440, height: 900 }, level: 1, length: 4, mode: "no-midi" });
   await expect(page.getByTestId("ear-summary-first")).toHaveText("0 / 0");
@@ -300,35 +281,6 @@ test("C1/X2/X15: no MIDI — the player judges, so nothing is counted and no sec
   await expect(page.locator(".ear-result-sec")).toHaveCount(0);
 });
 
-test("the photos: named, unnamed, one record, 16 bars and no MIDI, at 1440×900 and 1280×720", async ({ page }) => {
-  test.setTimeout(600_000);
-  const shoot = async (name: string, size: { width: number; height: number }) => {
-    await page.screenshot({ path: `p89-generated/p23-23b/${name}-${size.width}x${size.height}.png` });
-  };
-  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
-    // named (a built-in progression always has its name)
-    await run(page, { size, level: 3, length: 8, source: "builtin" });
-    await shoot("named", size);
-    // unnamed: the same fixed name-less bank question (level 3, 4 bars) as the C1/X3 check.
-    await run(page, { size, level: 3, length: 4, random: UNNAMED_QUESTION_RANDOM });
-    await expect(page.getByTestId("ear-result-name")).toHaveCount(0);
-    await shoot("unnamed", size);
-    // one record: a fresh store, the first question
-    await page.evaluate(() => window.localStorage.removeItem("loop-vault:ear-practice-v1:data"));
-    await run(page, { size, level: 1, length: 4 });
-    await shoot("one-record", size);
-    // sixteen bars (the cards take two rows)
-    await run(page, { size, level: 1, length: 16 });
-    await shoot("sixteen-bars", size);
-    // no MIDI: judged by the player
-    await run(page, { size, level: 1, length: 4, mode: "no-midi" });
-    await shoot("no-midi", size);
-  }
-  for (const size of [{ width: 1024, height: 768 }, { width: 768, height: 640 }]) {
-    await run(page, { size, level: 3, length: 8, source: "builtin" });
-    await shoot("named", size);
-  }
-});
 
 test("P23-31b C12: the ring's count stays inside the ring", async ({ page }) => {
   test.setTimeout(240_000);

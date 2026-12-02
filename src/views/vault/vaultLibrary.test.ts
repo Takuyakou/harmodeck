@@ -26,7 +26,7 @@ const ideas = [
   makeIdea({ id: "d", title: "Memo only", progressionBlocks: [] }),
 ];
 const rows = buildVaultRows(ideas);
-const ids = (filters: VaultFilters, query = "", sort: "newest" | "name" | "length" | "practiced" = "newest") =>
+const ids = (filters: VaultFilters, query = "", sort: "newest" | "oldest" | "name" | "length" | "practiced" = "newest") =>
   queryVault(rows, filters, query, sort).rows.map(({ row }) => row.block.id);
 
 describe("Vault library", () => {
@@ -85,8 +85,9 @@ describe("Vault library", () => {
     expect(counts.favorite).toBe(1);
   });
 
-  it("sorts newest, by name, by length and by recent practice", () => {
+  it("sorts newest, oldest, by name, by length and by recent practice", () => {
     expect(ids(emptyVaultFilters, "", "newest")).toEqual(["251", "nokey", "axis"]);
+    expect(ids(emptyVaultFilters, "", "oldest")).toEqual(["axis", "nokey", "251"]);
     expect(ids(emptyVaultFilters, "", "name")).toEqual(["axis", "nokey", "251"]);
     expect(ids(emptyVaultFilters, "", "length")).toEqual(["251", "nokey", "axis"]);
     expect(ids(emptyVaultFilters, "", "practiced")).toEqual(["axis", "251", "nokey"]);

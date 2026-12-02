@@ -46,3 +46,28 @@ v1/v2 のファイルは**内容を変えずに残している**。hash:
 - P23-40 は **v3 だけ**を読む。v1/v2 の bank/policy を読み替えない。
 - v1/v2 pair の store を v3 合格へ自動変換しない。v1/v2 は正式凍結ではないため、移行対象の合格も存在しない。
 - 凍結後に bank/policy を変える場合は、この履歴に v4 として pair・hash・差分を追記し、v3 を `supersedes` に移す。黙って同じ pair の中身を変えない。
+
+## 6. P28-01 の教材改訂(S2:2026-12-01)
+
+- P28-01 の S2 で耳の進行を整理した(出題終了 104 本・空欄名の補完 18 本・基本 2 本の一般名化)。`inventory.json` はこの `name` を写すため、公開の表から再生成した。
+- 再生成後: `inventory.json` = `7761f9e88b52735f935af21b0f045debbbd2f14e67b3e06d043b6087b1bd039a`(413,761 bytes)。
+- **bank / policy は v3 のまま変えていない。** 再生成の前後で `bank-lv1-3-v3.json` / `policy-lv1-3-v3.json` の差分は 0 件(`b2f93c0d…`(100,951) / `36917cf4…`(4,690))。version pair(`p23-39.bank.lv1-3.v3+p23-39.policy.lv1-3.v3`)と `p23-39.contracts.v3` も据え置き。
+- 注: `freeze-manifest.json` の `artifacts` は、この再生成で実ファイルの値に合わせた(inventory の新しい hash / bytes のほか、policy の hash と `tests.result` のパスが古い記録のままだったため)。§1 の表の v3 列にある bank / policy の hash は凍結時の記録で、実ファイルの値は `freeze-manifest.json` を見る。
+
+## 7. P28-01 の教材改訂(S3:2026-12-01)
+
+- S3 で定番進行を 6 グループに統合した(後半 18 本の `group` の変更のみ。題・音・`pointCheck`・ID は不変)。`inventory.json` はこの `group` を写すため、公開の表から再生成した。
+- 再生成後: `inventory.json` = `01418ca0b52b00aad76386614154ab5b218293cf261d4ebc2d8d448e70724e0a`(413,705 bytes)。
+- **bank / policy は v3 のまま変えていない。** 再生成の前後で `bank-lv1-3-v3.json` / `policy-lv1-3-v3.json` の差分は 0 件(`b2f93c0d…`(100,951) / `36917cf4…`(4,690))。version pair(`p23-39.bank.lv1-3.v3+p23-39.policy.lv1-3.v3`)と `p23-39.contracts.v3` も据え置き。
+
+## 8. P28-02 の教材改訂(S4:2026-12-01)
+
+- S4 で耳の基本セット末尾へ 8 本(`L1-4-07`・`L3-4-07`〜`L3-4-12`・`L4-4-07`、表示番号 `458`〜`465`)を追加した。既存の `1`〜`60` / `101`〜`457` と退役 ID は変えていない。`inventory.json` はこの 8 本を写すため、公開の表から再生成した。
+- 再生成後: `inventory.json` = `6431287b83e48dec09a4c34dc4dd12cb770c4792e413be31c9fa075aa1a65342`(417,981 bytes)。
+- **bank / policy は v3 のまま変えていない。** 再生成の前後で `bank-lv1-3-v3.json` / `policy-lv1-3-v3.json` の差分は 0 件(`b2f93c0d…`(100,951) / `36917cf4…`(4,690))。version pair(`p23-39.bank.lv1-3.v3+p23-39.policy.lv1-3.v3`)と `p23-39.contracts.v3` も据え置き。
+
+## 9. P28-02 の教材改訂(S5:2026-12-01)
+
+- S5 で定番進行の後半 18 本に `pointText` と `pointCheck` を入れ、代表 6 本を `todayPool` に加え、新規 4 本(`jp-ouudou-pedal`・`jp-456`・`mn-fourth-cycle`・`jz-deceptive-return`)を末尾に足した(計 47 本)。既存 43 本の音・拍・ラベルは変えていない。`inventory.json` はこの 4 本を写すため、公開の表から再生成した。
+- 再生成後: `inventory.json` = `8e4e06f33899643570e6bb2286ae61711d3ef5dc7e420d284cc0164eaf2a8594`(428,228 bytes)。
+- **bank / policy は v3 のまま変えていない。** 再生成の前後で `bank-lv1-3-v3.json` / `policy-lv1-3-v3.json` の差分は 0 件(`b2f93c0d…`(100,951) / `36917cf4…`(4,690))。version pair(`p23-39.bank.lv1-3.v3+p23-39.policy.lv1-3.v3`)と `p23-39.contracts.v3` も据え置き。

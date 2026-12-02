@@ -11,8 +11,6 @@ import { captureReportShot } from "./helpers/reportShots";
 
 const TEAL = "rgb(66, 216, 198)";
 const RING = `${TEAL} 0px 0px 0px 1px inset`;
-const WELL = "rgb(12, 20, 30)";
-const LINE = "rgb(43, 60, 80)";
 const KEYS = {
   jazz: "loop-vault:jazz-progressions-v1:data",
   ear: "loop-vault:ear-practice-v1:data",
@@ -37,7 +35,7 @@ test("the guide is its own group under the four cards: where the course is, what
   // P23-67: 「順番に学ぶ」 stays (the guide's own heading, the only one on the home); 「よく使う練習」 is gone, so the right
   // column starts at the four cards' top.
   await expect(page.locator(".dojo-home-guide-group")).toContainText("順番に学ぶ");
-  await expect(page.locator(".dojo-home-p20-section-title")).toHaveText(["順番に学ぶ見本を見て弾き、Lv1 から段を進めます"]);
+  await expect(page.locator(".dojo-home-p20-section-title")).toHaveText(["順番に学ぶコードと和声を、基礎から順を追って学びます"]);
   const spacing = await page.evaluate(() => {
     const main = document.querySelector(".dojo-home-p20-main")!.getBoundingClientRect();
     const sub = document.querySelector(".dojo-home-p20-sub > :first-child")!.getBoundingClientRect();
@@ -57,17 +55,19 @@ test("the guide is its own group under the four cards: where the course is, what
   await expect(guide.locator(".dojo-home-guide-go")).toHaveCSS("background-color", TEAL);
   await expect(guide.locator(".dojo-home-chev")).toHaveCount(0);
   await expect(page.getByTestId("home-guide-count")).toHaveCount(0);
-  // The place: under the four cards, as wide as the two columns of cards; the right column starts at the first card.
+  // The place (P27-03-fix-2 F16): under the four cards, in 順番に学ぶ's left half, level with 和声ラボ.
   const box = (await guide.boundingBox())!;
   const ear = (await page.getByTestId("home-ear").boundingBox())!;
-  const drill = (await page.getByTestId("home-drill").boundingBox())!;
-  const standard = (await page.getByTestId("home-standard").boundingBox())!;
+  const pair = (await page.locator(".dojo-home-learn-pair").boundingBox())!;
+  const harmonyBox = (await page.getByTestId("home-harmony-lab").boundingBox())!;
   const today = (await page.getByTestId("home-today").boundingBox())!;
+  const standard = (await page.getByTestId("home-standard").boundingBox())!;
   expect(box.y).toBeGreaterThan(ear.y + ear.height);
-  expect(Math.round(box.x)).toBe(Math.round(ear.x));
-  expect(Math.round(box.x + box.width)).toBe(Math.round(drill.x + drill.width));
+  expect(Math.round(box.x)).toBe(Math.round(pair.x));
+  expect(Math.round(box.width)).toBe(Math.round((pair.width - 12) / 2));
+  expect(Math.round(harmonyBox.x)).toBe(Math.round(box.x + box.width + 12));
   expect(box.height).toBeGreaterThanOrEqual(130);
-  expect(box.height).toBeLessThanOrEqual(152);
+  expect(box.height).toBeLessThanOrEqual(240);
   expect(Math.abs(today.y - standard.y)).toBeLessThanOrEqual(1);
   expect(box.y + box.height).toBeLessThanOrEqual(900);
   await captureReportShot(page, "p23-47-fix-4-assets/dojo-home-1440.png");
@@ -124,16 +124,17 @@ test("定番の進行: its two lists are two rows — the name, the laps, one se
   await expect(page.locator("#dojo-builtin-jazz-progressions")).toBeInViewport();
 });
 
-test("2-5-1 Master: what 続きから opens next, the range line, no Form row; the next cell is outlined in the picture", async ({ page }) => {
+test("2-5-1 Master: the number and the picture stay; P27-02 takes the next/range lines off the home card", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojoHome(page);
   const card = page.getByTestId("home-master");
   await expect(card.locator(".dojo-home-form-row")).toHaveCount(0);
   await expect(card.locator(".dojo-home-p20-bar")).toHaveCount(0);
   await expect(card.locator(".dojo-home-p20-stat b")).toHaveText("0 / 48");
-  await expect(card.locator(".dojo-home-p20-stat")).toContainText("マスターしたマス");
-  await expect(page.getByTestId("home-master-next")).toHaveText("次Form A ・ C");
-  await expect(card.getByTestId("master-range-label")).toHaveText("学習順 A → B → C → D");
+  // P27-02: the home card drops the 「マスターしたマス」 label and the next/range lines (they stay off the compact row).
+  await expect(card.getByTestId("home-master-count")).toHaveText("0 / 48");
+  await expect(page.getByTestId("home-master-next")).toHaveCount(0);
+  await expect(card.getByTestId("master-range-label")).toHaveCount(0);
   await expect(page.getByTestId("home-master-art").locator("rect[data-next]")).toHaveCount(1);
   await expect(page.getByTestId("home-master-art").locator("rect[data-next]")).toHaveAttribute("stroke", /.+/);
   const master = (await card.boundingBox())!;
@@ -164,37 +165,36 @@ test("耳で弾く: the score on a 100-wide scale with the best mark; ボイシ�
 
   const drill = page.getByTestId("home-drill");
   await expect(page.getByTestId("home-drill-best")).toHaveText("まだ");
+  // P27-02: the drill card keeps no stage links (the stages are chosen inside the drill), so the group row is gone.
   const groups = drill.locator(".dojo-home-p20-stage-links .dojo-home-p20-link");
-  await expect(groups).toHaveText(["① 循環コード", "② ダイアトニック", "③ テンションの形", "④ 短い転調"]);
-  for (const group of await groups.all()) {
-    await expect(group).toHaveAttribute("aria-label", / \d+ 組$/);
-    await expect(group).toHaveCSS("text-decoration-line", "none");
-    await expect(group).toHaveCSS("background-color", WELL);
-  }
-  // At 1440 the four make two lines of two.
-  const tops = await groups.evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBe(2);
-  expect(tops[0]).toBe(tops[1]);
-  expect(tops[2]).toBe(tops[3]);
+  await expect(groups).toHaveCount(0);
+  await expect(drill).not.toContainText("① 循環コード");
 });
 
-test("the four cards line up: one height in a row, and the entries on the card's bottom line", async ({ page }) => {
+test("the four cards line up: one compact height in a row, and the entries on the cards that have them", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojoHome(page);
+  // P27-02: the four cards are the compact ~156px row (150–176), and only 2-5-1 Master and 耳で弾く carry a link row.
+  // P27-03-fix-3 G6: at 1440 and up the two rows stretch to the right column's height (187 at 1440×900).
   const cards = await page.evaluate(() => ["home-standard", "home-master", "home-ear", "home-drill"].map((id) => {
     const card = document.querySelector<HTMLElement>(`[data-testid=${id}]`)!;
     const box = card.getBoundingClientRect();
-    const links = card.querySelector<HTMLElement>(".dojo-home-p20-links")!.getBoundingClientRect();
-    return { id, height: Math.round(box.height), gap: Math.round(box.bottom - links.bottom) };
+    const links = card.querySelector<HTMLElement>(".dojo-home-p20-links");
+    return { id, height: Math.round(box.height), gap: links === null ? null : Math.round(box.bottom - links.getBoundingClientRect().bottom) };
   }));
   expect(cards[0]!.height).toBe(cards[1]!.height);
   expect(cards[2]!.height).toBe(cards[3]!.height);
   for (const card of cards) {
-    expect(card.height, `${card.id}: the card's height`).toBeGreaterThanOrEqual(214);
-    expect(card.height, `${card.id}: the card's height`).toBeLessThanOrEqual(224);
-    expect(card.gap, `${card.id}: the entries end at the card's bottom padding`).toBeGreaterThanOrEqual(11);
-    expect(card.gap, `${card.id}: the entries end at the card's bottom padding`).toBeLessThanOrEqual(15);
+    expect(card.height, `${card.id}: the card's height`).toBeGreaterThanOrEqual(150);
+    expect(card.height, `${card.id}: the card's height`).toBeLessThanOrEqual(188);
   }
+  // 定番の進行's two rows also carry the links class; ボイシングドリル has none.
+  expect(cards.filter((card) => card.gap !== null).map((card) => card.id)).toEqual(["home-standard", "home-master", "home-ear"]);
+  for (const card of cards.filter((item) => item.gap !== null)) {
+    expect(card.gap, `${card.id}: the entries stay inside the card`).toBeGreaterThanOrEqual(10);
+  }
+  const master = cards.find((card) => card.id === "home-master")!;
+  expect(master.gap, "2-5-1 Master: the entries end at the card's bottom padding").toBeLessThanOrEqual(16);
 });
 
 test("the right column: one stacked bar for today's four flows, the 12 keys counted by state, the two counts", async ({ page }) => {
@@ -221,11 +221,14 @@ test("the right column: one stacked bar for today's four flows, the 12 keys coun
   await expect(page.getByTestId("home-shape-counts")).toContainText("遅かった");
   await expect(page.getByTestId("home-shape-counts")).toContainText("まだ");
   await expect(page.getByTestId("home-shape")).not.toContainText("緑 = 合格");
-  // 自分の進行・登録した音: one line each — the name, what it is, the number.
+  // 自分の進行・登録した音 (P27-03-fix-2 F16): the name and the number on the first line, what it is on the second.
   for (const [id, count] of [["home-saved", "home-saved-count"], ["home-wanted", "home-wanted-count"]] as const) {
     const row = (await page.getByTestId(id).boundingBox())!;
-    expect(row.height, `${id} is one line`).toBeLessThanOrEqual(52);
+    expect(row.height, `${id} is two lines`).toBeLessThanOrEqual(76);
     await expect(page.getByTestId(count)).toHaveText(/^\d+$/);
+    const nameBox = (await page.getByTestId(id).getByRole("button", { name: id === "home-saved" ? "自分の進行" : "登録した音" }).boundingBox())!;
+    const whatBox = (await page.getByTestId(id).locator(".dojo-home-link-what").boundingBox())!;
+    expect(whatBox.y, `${id}: the description is under the name`).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
   }
   await expect(page.getByTestId("home-saved")).toContainText("Vault の進行で練習");
   await expect(page.getByTestId("home-wanted")).toContainText("使いたい音を覚える");
@@ -334,7 +337,7 @@ test("Bass Practice home: no explanation line, no 「聴いてまねる」 headi
   await captureReportShot(page, "p23-47-fix-4-assets/bass-home-1440.png");
 });
 
-test("Vault: the search, 「選ぶと鳴らす」 and the order are one row of the same dark controls", async ({ page }) => {
+test("Vault: the search, 「選ぶと鳴らす」 and the order are one row of the same dark controls (R19)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
   await page.locator('[data-nav="vault"]').click();
@@ -342,26 +345,22 @@ test("Vault: the search, 「選ぶと鳴らす」 and the order are one row of t
   const auto = page.getByRole("button", { name: "選ぶと鳴らす" });
   const sort = page.locator("#vault-sort");
   await expect(search).toBeVisible();
-  // One height, one corner, one dark well, one line — and no grey system box.
+  // R19: one 36px height, an 8px corner and the same dark well, with no grey system box.
   for (const control of [search, auto, sort]) {
-    expect(Math.round((await control.boundingBox())!.height)).toBe(40);
-    await expect(control).toHaveCSS("background-color", WELL);
-    await expect(control).toHaveCSS("border-top-color", LINE);
-    await expect(control).toHaveCSS("border-top-left-radius", "10px");
+    expect(Math.round((await control.boundingBox())!.height)).toBe(36);
+    await expect(control).toHaveCSS("background-color", "rgb(13, 21, 34)");
+    await expect(control).toHaveCSS("border-top-color", "rgba(148, 163, 184, 0.7)");
+    await expect(control).toHaveCSS("border-top-left-radius", "8px");
   }
-  await expect(sort).toHaveCSS("appearance", "none");
-  expect(await sort.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("svg");
-  // 選ぶと鳴らす is the app's switch: a track and a knob that slides when it is on.
+  // 選ぶと鳴らす is a small dot, not the R7 card-sound switch.
   const mark = auto.locator(".lv-vault-auto-mark");
-  const knob = () => mark.evaluate((element) => getComputedStyle(element, "::after").transform);
-  expect(Math.round((await mark.boundingBox())!.width)).toBe(32);
-  expect(Math.round((await mark.boundingBox())!.height)).toBe(18);
+  expect(Math.round((await mark.boundingBox())!.width)).toBe(8);
+  expect(Math.round((await mark.boundingBox())!.height)).toBe(8);
   await expect(auto).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(knob).toBe("none");
+  await expect(mark).toHaveCSS("background-color", "rgb(100, 116, 139)");
   await auto.click();
   await expect(auto).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(knob).toBe("matrix(1, 0, 0, 1, 14, 0)");
-  await expect(mark).toHaveCSS("background-color", "rgb(27, 106, 98)");
+  await expect(mark).toHaveCSS("background-color", "rgb(66, 216, 198)");
   await auto.click();
   await expect(auto).toHaveAttribute("aria-pressed", "false");
   // The 「/」 key hint shows while the box is empty and not focused.

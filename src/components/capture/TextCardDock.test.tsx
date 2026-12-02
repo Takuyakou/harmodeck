@@ -4,9 +4,9 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
-/** P25-16 N3: the band sinks out (140ms) before it is removed; jsdom sends no transitionend. */
+/** P25-16 N3 / P26 C7g: the content fades (90ms), then the band sinks out (140ms) before it is removed; jsdom sends no transitionend (fallback 230+80ms). */
 async function settleMotion() {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
 }
 
 const pianoMonitor = vi.hoisted(() => {
@@ -564,5 +564,70 @@ describe("V16・V17: the right side's three rows and 「最初から」", () => 
       expect(q<HTMLButtonElement>(h, "text-dock-approach")!.disabled).toBe(false);
       expect(q<HTMLButtonElement>(h, "text-dock-reset")!.disabled).toBe(true);
     } finally { await h.unmount(); }
+  });
+});
+
+describe("P26 1-5: the note names written in { } and added on the keyboard", () => {
+  const notesLine = (h: Harness) => q(h, "text-dock-notes")?.textContent ?? "";
+  it("shows a written C#4 as C♯4 (not D♭4) in the 「● 手で直した音」 line and on the key", async () => {
+    const h = await mount("| Dmaj13 {D2 A3 C#4 F#4 B4 E5} |");
+    try {
+      await click(cards(h)[0]!);
+      expect(q(h, "text-dock-source")?.textContent).toContain("手で直した音");
+      expect(notesLine(h)).toBe("D2 · A3 · C♯4 · F♯4 · B4 · E5");
+      expect(keyOf(h, 61).title).toMatch(/^C♯4 · /);
+    } finally { await h.unmount(); }
+  });
+
+  it("C10f: Key: D major Dmaj7 names the 7th C♯4, not the root's D♭4", async () => {
+    const h = await mount("Key: D major\n| Dmaj7 |");
+    try {
+      await click(cards(h)[0]!);
+      expect(q(h, "text-dock-notes")?.textContent).toContain("C♯4");
+      expect(q(h, "text-dock-notes")?.textContent).not.toContain("D♭4");
+    } finally { await h.unmount(); }
+  });
+
+  it("C10e: the octave marks stay C names even when the chord spells the C as B♯", async () => {
+    const h = await mount("| Dmaj13 {D2 A3 C#4 F#4 B4 E5} |");
+    try {
+      await click(cards(h)[0]!);
+      const octaves = [...dock(h)!.querySelectorAll<HTMLButtonElement>('[data-testid="text-dock-key"]')]
+        .filter((key) => Number(key.dataset.note) % 12 === 0)
+        .map((key) => {
+          const spans = [...key.querySelectorAll("span")];
+          return spans[spans.length - 1]?.textContent;
+        });
+      expect(octaves).toEqual(["C2", "C3", "C4", "C5", "C6"]);
+    } finally { await h.unmount(); }
+  });
+
+  it("shows a written Bb2 as B♭2 in a flat key", async () => {
+    const h = await mount("| B♭maj7 {Bb2 F3 A3 D4} |");
+    try {
+      await click(cards(h)[0]!);
+      expect(notesLine(h)).toBe("B♭2 · F3 · A3 · D4");
+      expect(keyOf(h, 46).title).toMatch(/^B♭2 · /);
+    } finally { await h.unmount(); }
+  });
+
+  it("names a note added on the keyboard by the key signature (♭ key ♭, ♯ key ♯)", async () => {
+    const flat = await mount("Key: Bb major\n| B♭maj7 {Bb2 F3 A3 D4} |");
+    try {
+      await click(cards(flat)[0]!);
+      // The chord's degree would spell this C♯4 (the 9th); the key signature makes it D♭4.
+      await click(keyOf(flat, 61));
+      expect(notesLine(flat)).toContain("D♭4");
+      expect(keyOf(flat, 61).title).toMatch(/^D♭4 · /);
+      expect(notesLine(flat)).toContain("B♭2");
+    } finally { await flat.unmount(); }
+    const sharp = await mount("Key: D major\n| Dmaj13 {D2 A3 C#4 F#4 B4 E5} |");
+    try {
+      await click(cards(sharp)[0]!);
+      // The chord's degree would spell this E♭4; the key signature makes it D♯4.
+      await click(keyOf(sharp, 63));
+      expect(notesLine(sharp)).toContain("D♯4");
+      expect(notesLine(sharp)).toContain("C♯4");
+    } finally { await sharp.unmount(); }
   });
 });

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { homeFixture } from "./helpers/p12DojoHome";
-import { openDojo } from "./helpers/p12";
+import { openDojo, waitForP104Fixture } from "./helpers/p12";
 import { assertNoHorizontalOverflow } from "./helpers/app";
 
 /**
@@ -68,7 +68,8 @@ test("C1/C2: the two columns, the resume band, the pictures and the right column
   // H4: four practice cards (P23-47-fix-4: the guide is its own wide card under them); the picture is 130 wide; the
   // title 17px; the big number 22px in the mono font; a chevron.
   await expect(home.locator(".dojo-home-p20-main > *")).toHaveCount(4);
-  await expect(home.locator(".dojo-home-p20-left > [data-testid=home-guide]")).toHaveCount(1);
+  // P27-03-fix-2 F16: the guide is in 順番に学ぶ's left half, not under the four cards' column.
+  await expect(home.locator(".dojo-home-learn .dojo-home-learn-pair > [data-testid=home-guide]")).toHaveCount(1);
   const standard = home.getByTestId("home-standard");
   const art = (await standard.locator(".dojo-home-art-box").boundingBox())!;
   expect(Math.round(art.width)).toBe(130);
@@ -98,16 +99,19 @@ test("C1/C2: the two columns, the resume band, the pictures and the right column
   const mastered = Number((await home.getByTestId("home-master").locator(".dojo-home-p20-stat b").innerText()).split("/")[0]!.trim());
   expect(states.master ?? 0).toBe(mastered);
 
-  // H6: the 2-5-1 card keeps its button, says what 続きから opens next, and keeps the range line.
-  // P23-47-fix-4: the Form A–D row is not on the home (Form is chosen inside 2-5-1 Master).
+  // H6: the 2-5-1 card keeps its button and its number; P27-02 takes the next/range lines off the home card.
+  // P23-47-fix-4: the Form A–D row is also not on the home (Form is chosen inside 2-5-1 Master).
   await expect(home.getByRole("button", { name: "2-5-1 Master 続きから" })).toBeVisible();
   await expect(home.getByTestId("home-master").locator(".master251-counts button")).toHaveCount(0);
-  await expect(home.getByTestId("home-master-next")).toHaveText(/^次(Form [A-D] ・ .+|復習 ・ .+|Mixed Test)$/);
-  await expect(home.getByTestId("home-master").getByTestId("master-range-label")).toBeVisible();
+  await expect(home.getByTestId("home-master-next")).toHaveCount(0);
+  await expect(home.getByTestId("home-master").getByTestId("master-range-label")).toHaveCount(0);
+  await expect(home.getByTestId("home-master-count")).toHaveText("0 / 48");
 
-  // H7: the right column's order and contents.
+  // H7 (P27-03-fix-2 F16): 自分の進行 | 登録した音 are one pair at the column's bottom.
   expect(await home.locator(".dojo-home-p20-sub > *").evaluateAll((elements) => elements.map((element) => element.getAttribute("data-testid"))))
-    .toEqual(["home-today", "home-shape", "home-saved", "home-wanted"]);
+    .toEqual(["home-today", "home-shape", "home-links-pair"]);
+  await expect(home.locator(".dojo-home-links-pair > [data-testid=home-saved]")).toHaveCount(1);
+  await expect(home.locator(".dojo-home-links-pair > [data-testid=home-wanted]")).toHaveCount(1);
   await expect(home.getByTestId("home-today")).toContainText("今日のおまかせ");
   await expect(home.getByTestId("home-today")).toContainText("目安");
   await expect(home.getByTestId("dojo-theme")).toBeVisible();
@@ -153,18 +157,15 @@ test("C3: every old entry is still on the home and pressable", async ({ page }) 
     ["Jazz Progressions", home.getByTestId("home-open-jazz")],
     ["Original Practice", home.getByTestId("home-open-original")],
     ["2-5-1 Master 続きから", home.getByRole("button", { name: "2-5-1 Master 続きから" })],
-    // P23-47-fix-4: Form A–D is not on the home; the card's three entries are.
-    ["新規学習", home.getByTestId("home-master").getByRole("button", { name: "新規学習", exact: true })],
-    ["復習", home.getByTestId("home-master").getByRole("button", { name: "復習", exact: true })],
-    ["Mixed Test", home.getByTestId("home-master").getByRole("button", { name: "Mixed Test", exact: true })],
+    // P29-01: Form A–D is not on the home; the card's three entries are its three tabs, plus 続きから.
+    ["まわす", home.getByTestId("home-master").getByRole("button", { name: "まわす", exact: true })],
+    ["つかむ", home.getByTestId("home-master").getByRole("button", { name: "つかむ", exact: true })],
+    ["ためす", home.getByTestId("home-master").getByRole("button", { name: "ためす", exact: true })],
+    ["続きから", home.getByTestId("master251-continue")],
     ["ガイド練習", home.getByTestId("home-guide").getByRole("button", { name: "ガイド練習", exact: true })],
     ["耳で弾く", home.getByTestId("ear-open")],
     ["記録を見る", home.getByTestId("home-ear-records")],
     ["ボイシングドリル", home.getByTestId("home-drill").getByRole("button", { name: "ボイシングドリル", exact: true })],
-    ["stage 1", home.getByTestId("home-drill-stage-1")],
-    ["stage 2", home.getByTestId("home-drill-stage-2")],
-    ["stage 3", home.getByTestId("home-drill-stage-3")],
-    ["stage 4", home.getByTestId("home-drill-stage-4")],
     ["今日のおまかせ 始める", home.getByTestId("practice-start")],
     ["中身を見る", home.getByTestId("home-today-details")],
     ["コードの型", home.getByTestId("home-shape").getByRole("button", { name: "型の一覧", exact: true })],
@@ -311,12 +312,15 @@ test("P23-31 C8: 続きから → the notice → the cards; the recents on one l
     expect(cards, `${size.width}: the four mock cards (the guide card is P23-38)`).toHaveLength(4);
     await expect(page.getByTestId("home-guide")).toBeVisible();
     for (const card of cards) {
-      expect(card.art.left - card.card.left, "the picture starts at the card's edge").toBeLessThanOrEqual(16);
-      expect(card.art.top - card.card.top, "the picture is at the top").toBeLessThanOrEqual(16);
-      expect(card.art.height, "the picture fills its row (P23-31b: 130×150 at least)").toBeGreaterThanOrEqual(150);
-      // P23-31b: the body starts at the card's top (12px in), and the last line stays inside the card.
+      // P27-03-fix-2 F16: a big window (1600×1000 and up) pads the card with 20px, so the picture keeps 20px there.
+      expect(card.art.left - card.card.left, "the picture starts at the card's edge").toBeLessThanOrEqual(21);
+      expect(card.art.top - card.card.top, "the picture is at the top").toBeLessThanOrEqual(21);
+      // P27-01: the second row is compact (156px), so its picture is 130×130 rather than 130×150.
+      expect(card.art.height, "the picture fills its row (P27-01: the 2nd row is 130×130)").toBeGreaterThanOrEqual(130);
+      // P23-31b: the body starts at the card's top (12px in; 20px on a big window, P27-03-fix-2 F16), and the last line
+      // stays inside the card.
       expect(card.body.left, "the body is to the right of the picture").toBeGreaterThan(card.art.right);
-      expect(card.body.top - card.card.top, "the words start at the card's top").toBeLessThanOrEqual(14);
+      expect(card.body.top - card.card.top, "the words start at the card's top").toBeLessThanOrEqual(21);
       expect(card.lastBottom, "the last line stays inside the card").toBeLessThanOrEqual(card.card.bottom);
       expect(card.chevron, "the title has its ›").not.toBeNull();
       expect(card.chevron!.left).toBeGreaterThan(card.body.right - 40);
@@ -419,11 +423,13 @@ test("P23-31b C1-C5: the four cards follow the mock at every size", async ({ pag
     expect(Math.abs(columns.subHeight - columns.natural), `${size.width}: the right column is not stretched`).toBeLessThanOrEqual(1);
 
     // C4 (P23-47-fix-4): the home's 2-5-1 card has no Form row, and no one-character column.
+    // P27-02: the card's 130×130 picture is drawn art; its cells are not a text column, so SVG shapes are skipped.
     const forms = await page.evaluate(() => {
       const card = document.querySelector<HTMLElement>("[data-testid='home-master']")!;
       return {
         count: card.querySelectorAll(".dojo-home-form-row > button").length,
         skinny: [...card.querySelectorAll<HTMLElement>("*")].filter((element) => {
+          if (element instanceof SVGElement) return false;
           const box = element.getBoundingClientRect();
           return box.width > 0 && box.width <= 16 && box.height >= 48;
         }).length,
@@ -470,4 +476,80 @@ test("P23-31b C8: no focus frame is drawn around the work area", async ({ page }
     const outline = await page.locator("#main-content").evaluate((element) => getComputedStyle(element).outlineStyle);
     expect(outline, `${nav}: no focus frame`).toBe("none");
   }
+});
+
+// ---- P20 layout and its photo: moved here from p12-dojo-home-layout (P26 B3). ----
+
+/** P20 replaced the old home: four practice cards, four small cards, a resume strip and a thin MIDI banner. */
+const SIZES = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080]] as const;
+for (const [width, height] of SIZES) {
+  test(`Chord Dojo home P20 fits ${width}x${height}`, async ({ browser }, info) => {
+    test.setTimeout(60_000);
+    const context = await browser.newContext({ viewport: { width, height }, baseURL: String(info.project.use.baseURL), locale: "ja-JP", timezoneId: "Asia/Tokyo", colorScheme: "dark" });
+    const page = await context.newPage();
+    try {
+      await page.addInitScript((file) => localStorage.setItem("loop-vault:chord-dojo-txt-jazz-v1:data", JSON.stringify(file)), homeFixture("many"));
+      await expect.poll(async () => { try { await page.goto("/?p12=no-midi&p104=theme"); return page.url().includes("p12="); } catch { return false; } }, { timeout: 30_000 }).toBe(true);
+      await waitForP104Fixture(page);
+      await page.locator('[data-nav="chord-dojo"]').click();
+      await expect(page.getByTestId("dojo-home")).toBeVisible();
+      await page.evaluate(async () => { await document.fonts.ready; await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))); });
+      const measured = await page.evaluate(() => {
+        const main = document.getElementById("main-content")!;
+        const home = document.querySelector("[data-testid=dojo-home]") as HTMLElement;
+        const rect = (element: Element | null) => element ? element.getBoundingClientRect() : null;
+        const boxes = [...document.querySelectorAll(".dojo-home-p20-main > *, .dojo-home-p20-sub > *")].map((element) => rect(element)!);
+        return {
+          scroll: main.scrollHeight - main.clientHeight,
+          scrollTop: main.scrollTop,
+          horizontal: document.documentElement.scrollWidth - innerWidth,
+          mainCards: document.querySelectorAll(".dojo-home-p20-main > *").length,
+          subCards: document.querySelectorAll(".dojo-home-p20-sub > *").length,
+          midiBanners: document.querySelectorAll("[data-testid=home-midi-banner]").length,
+          cardOverflow: boxes.some((box) => box.bottom > innerHeight + 1 && false),
+          // P29-01: the card's primary is the card title button; 続きから is a compact text line under the number.
+          primaryHeights: [...document.querySelectorAll("[data-testid=dojo-home] .dojo-home-p20-primary")].map((element) => Math.round(rect(element)!.height)),
+          overlapping: boxes.some((box, index) => boxes.some((other, otherIndex) => index < otherIndex && box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top)),
+          textOverflow: [...home.querySelectorAll<HTMLElement>("[data-testid=dojo-home] *")].filter((element) => element.getClientRects().length && getComputedStyle(element).textOverflow !== "ellipsis" && element.scrollWidth > element.clientWidth + 2).map((element) => ({ text: (element.textContent ?? "").slice(0, 40), className: element.className, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth })),
+        };
+      });
+      expect(measured.horizontal, "no horizontal overflow").toBe(0);
+      expect(measured.mainCards).toBe(4); // P23-47-fix-4: the guide is its own wide card under the four
+      expect(measured.subCards).toBe(3); // P27-03-fix-2 F16: 今日のおまかせ / コードの型 / 自分の進行|登録した音
+      expect(measured.midiBanners, "one MIDI banner").toBe(1);
+      expect(measured.scrollTop).toBe(0);
+      if (width >= 1440) expect(measured.scroll, "P23-38: the fifth card may need one short row; no more").toBeLessThanOrEqual(80);
+      // P23-41: the resume 続ける button uses the Voicing Loop canonical small size (36px); the other
+      // primaries stay at 44px or taller. The old 44px floor everywhere was the pre-P23-41 resume size.
+      expect(measured.primaryHeights.every((value) => value >= 36), `primary buttons are 36px or taller ${JSON.stringify(measured.primaryHeights)}`).toBe(true);
+      expect(measured.overlapping, "cards do not overlap").toBe(false);
+      expect(measured.textOverflow, `no clipped text inside the home ${JSON.stringify(measured.textOverflow)}`).toHaveLength(0);
+
+      const subBefore = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>(".dojo-home-p20-sub > *")].map((element) => [element.getAttribute("data-testid"), Math.round(element.getBoundingClientRect().height)])));
+      await page.screenshot({ path: `p89-generated/p20/home-${width}x${height}.png`, fullPage: true });
+      await page.getByTestId("home-today-details").click();
+      await expect(page.getByTestId("home-today-details-body")).toBeVisible();
+      const opened = await page.evaluate(() => {
+        const main = document.getElementById("main-content")!;
+        const heights = Object.fromEntries([...document.querySelectorAll<HTMLElement>(".dojo-home-p20-sub > *")].map((element) => [element.getAttribute("data-testid"), Math.round(element.getBoundingClientRect().height)]));
+        const clipped = [...document.querySelectorAll<HTMLElement>("[data-testid=home-today-details-body] *")].filter((element) => element.getClientRects().length && element.scrollWidth > element.clientWidth + 2).map((element) => ({ text: (element.textContent ?? "").slice(0, 60), className: element.className }));
+        return { scroll: main.scrollHeight - main.clientHeight, body: document.querySelector("[data-testid=home-today-details-body]")!.getBoundingClientRect().height, heights, clipped };
+      });
+      expect(opened.body).toBeGreaterThan(40);
+      expect(opened.heights["home-today"]).toBeGreaterThan(subBefore["home-today"]!);
+      for (const other of ["home-links-pair", "home-shape"]) expect(opened.heights[other], `${other} keeps its height`).toBe(subBefore[other]);
+      expect(opened.clipped, `long names are not clipped ${JSON.stringify(opened.clipped)}`).toHaveLength(0);
+      expect(opened.scroll).toBeGreaterThanOrEqual(0);
+      await page.screenshot({ path: `p89-generated/p20/home-${width}x${height}-details.png`, fullPage: true });
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+test("home 1440x900 with MIDI connected (photo)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDojo(page, "midi");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "p89-generated/p20/home-1440x900-midi.png", fullPage: true });
 });

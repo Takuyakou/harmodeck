@@ -66,7 +66,7 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
 
     // A2: favorite add sets data-pop="true"; remove does NOT set data-pop
     const row = page.locator(".lv-vault-row").first();
-    const favBtn = row.locator("button.lv-fav-btn");
+    const favBtn = row.locator("button.lv-vault-fav");
     await favBtn.click();
     await expect(favBtn).toHaveAttribute("data-pop", "true");
     await captureReportShot(page, "p23-58-assets/a2-favorite.png");
@@ -86,7 +86,7 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     await openApp(page);
     await saveTextProgression(page, "| C | Am | F | G |", "C major", "RM 進行");
     await openVault(page);
-    const favBtn = page.locator(".lv-vault-row").first().locator("button.lv-fav-btn");
+    const favBtn = page.locator(".lv-vault-row").first().locator("button.lv-vault-fav");
     await favBtn.click();
     await expect(favBtn).toHaveAttribute("data-pop", "true");
     const animName = await favBtn.locator("svg").first().evaluate((el) => getComputedStyle(el).animationName);
@@ -259,8 +259,8 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     expect(b1.mainScrollOverflow).toBe(0);
     await captureReportShot(page, "p23-58-assets/b1-after-1280.png");
 
-    // P23-59 S2b (merged here in P25 T3): the memo is folded, and the folded row gives the roll its height back —
-    // taller than P23-58's 163 px with the memo field shown, and taller than the same page with the memo opened.
+    // P23-59 S2b (merged here in P25 T3): the memo is folded and opened in place; R9-2 keeps it on the header's
+    // second line, so the roll keeps its height either way (no jump when the field comes and goes).
     const memoAdd = page.getByTestId("progression-memo-add");
     const memoInput = page.getByLabel("メモ", { exact: true });
     await expect(memoAdd).toBeVisible();
@@ -274,62 +274,65 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     await memoAdd.click();
     await expect(memoInput).toBeVisible();
     const openedRoll = await visibleRoll();
-    expect(b1.visibleRollHeight, "the folded memo leaves the roll taller than the opened memo").toBeGreaterThan(openedRoll);
+    expect(Math.abs(openedRoll - b1.visibleRollHeight), "the memo line keeps the roll's height").toBeLessThanOrEqual(5);
     await page.keyboard.press("Tab");
     await expect(memoAdd).toBeVisible();
     await expect(memoInput).toHaveCount(0);
     await expect.poll(visibleRoll).toBe(b1.visibleRollHeight);
 
-    // B2: Tags dialog
+    // B2: the input-only ＋ タグ (R10)
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByRole("button", { name: /＋ タグ/ }).click();
-    await expect(page.locator(".lv-tags-editor")).toBeVisible();
-    const b2Style = await page.locator(".lv-tags-editor .lv-tags-input").evaluate((el) => {
+    await page.getByTestId("progression-tag-add").click();
+    const b2Style = await page.getByRole("dialog", { name: "タグを足す" }).locator("input[aria-label='タグの名前']").evaluate((el) => {
       const s = getComputedStyle(el);
       const r = el.getBoundingClientRect();
       return { radius: s.borderTopLeftRadius, height: Math.round(r.height) };
     });
     expect(parseFloat(b2Style.radius)).toBeGreaterThanOrEqual(100);
-    expect(b2Style.height).toBe(34);
+    console.log("B2_TAG_INPUT:", JSON.stringify(b2Style));
+    expect(b2Style.height).toBe(28);
     await captureReportShot(page, "p23-58-assets/b2-tags-dialog.png");
 
     // B11 song page: open 「この曲の情報を見る」 or DetailView via 「そのほか」
     await page.keyboard.press("Escape");
 
-    // D1: progression save grid, menu alignment, and A3 save button width stability
+    // D1: the progression save (R9-6): one 40px column, the version below, 「変更を捨てる」 under it,
+    // and no ▾ menu; after saving the overwrite turns into the disabled outline without moving.
     await page.getByTestId("correction-card").first().click();
     await page.getByTestId("correction-name-candidates").getByRole("button").first().click();
     const saveForm = page.getByTestId("correction-save-form");
-    const primaryBtn = saveForm.locator('[data-kind="primary"]');
+    const primaryBtn = saveForm.locator(".lv-cw-save-primary");
     const versionBtn = saveForm.getByRole("button", { name: "別の版として保存", exact: true });
-    const moreSummary = saveForm.locator('summary[aria-label="保存のその他の操作"]');
+    const discardBtn = saveForm.getByRole("button", { name: "変更を捨てる", exact: true });
+    await expect(primaryBtn).toHaveAttribute("data-kind", "primary");
+    await expect(primaryBtn).toBeEnabled();
+    await expect(discardBtn).toBeVisible();
+    await expect(saveForm.locator('summary[aria-label="保存のその他の操作"]')).toHaveCount(0);
     const d1Boxes = await page.evaluate(() => {
       const form = document.querySelector('[data-testid="correction-save-form"]')!;
-      const p = form.querySelector<HTMLElement>('[data-kind="primary"]')!.getBoundingClientRect();
-      const v = form.querySelector<HTMLElement>('.lv-cw-save-actions > button:not([data-kind="primary"])')!.getBoundingClientRect();
-      const s = form.querySelector<HTMLElement>('summary[aria-label="保存のその他の操作"]')!.getBoundingClientRect();
+      const p = form.querySelector<HTMLElement>(".lv-cw-save-primary")!.getBoundingClientRect();
+      const v = form.querySelector<HTMLElement>(".lv-cw-save-version")!.getBoundingClientRect();
+      const d = form.querySelector<HTMLElement>(".lv-cw-save-discard")!.getBoundingClientRect();
+      const ps = getComputedStyle(form.querySelector<HTMLElement>(".lv-cw-save-primary")!);
       return {
-        primary: { left: Math.round(p.left), right: Math.round(p.right), top: Math.round(p.top), bottom: Math.round(p.bottom), width: Math.round(p.width) },
-        version: { left: Math.round(v.left), right: Math.round(v.right), top: Math.round(v.top), width: Math.round(v.width) },
-        summary: { left: Math.round(s.left), right: Math.round(s.right), top: Math.round(s.top), width: Math.round(s.width) },
+        primary: { left: Math.round(p.left), right: Math.round(p.right), top: Math.round(p.top), bottom: Math.round(p.bottom), width: Math.round(p.width), height: Math.round(p.height), radius: ps.borderTopLeftRadius },
+        version: { left: Math.round(v.left), top: Math.round(v.top), width: Math.round(v.width), height: Math.round(v.height) },
+        discard: { left: Math.round(d.left), top: Math.round(d.top), width: Math.round(d.width), height: Math.round(d.height) },
       };
     });
+    console.log("D1_SAVE:", JSON.stringify(d1Boxes));
+    expect(d1Boxes.primary.height).toBe(40);
+    expect(d1Boxes.primary.radius).toBe("10px");
+    expect(d1Boxes.version.height).toBe(40);
+    expect(d1Boxes.discard.height).toBe(32);
+    expect(d1Boxes.primary.width).toBe(d1Boxes.version.width);
     expect(Math.abs(d1Boxes.primary.left - d1Boxes.version.left)).toBeLessThanOrEqual(1);
-    expect(Math.abs(d1Boxes.primary.right - d1Boxes.summary.right)).toBeLessThanOrEqual(1);
     expect(d1Boxes.version.top).toBeGreaterThan(d1Boxes.primary.bottom);
-    expect(Math.abs(d1Boxes.version.top - d1Boxes.summary.top)).toBeLessThanOrEqual(1);
-    expect(d1Boxes.summary.width).toBe(34);
-    await moreSummary.click();
-    const menuBox = await saveForm.locator(".lv-cw-delete-menu").boundingBox();
-    const sumBox = await moreSummary.boundingBox();
-    expect(menuBox).not.toBeNull();
-    expect(sumBox).not.toBeNull();
-    expect(Math.abs((menuBox!.x + menuBox!.width) - (sumBox!.x + sumBox!.width))).toBeLessThanOrEqual(2);
-    expect(menuBox!.y).toBeGreaterThanOrEqual(0);
-    expect(menuBox!.y + menuBox!.height).toBeLessThanOrEqual(900);
-    await moreSummary.click();
+    expect(d1Boxes.discard.top).toBeGreaterThan(d1Boxes.version.top + d1Boxes.version.height - 1);
     await primaryBtn.click();
     await expect(primaryBtn).toBeDisabled();
+    await expect(primaryBtn).toHaveAttribute("data-kind", "secondary");
+    await expect(discardBtn).toHaveCount(0);
     const afterSaveBox = await primaryBtn.boundingBox();
     expect(Math.abs(afterSaveBox!.width - d1Boxes.primary.width)).toBeLessThanOrEqual(1);
     expect(await versionBtn.isVisible()).toBe(true);
@@ -345,19 +348,21 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     await page.getByTestId("pre-analysis-analyze").click();
     await expect(page.getByTestId("correction-workspace")).toBeVisible();
     const b4 = await page.evaluate(() => {
-      const total = document.querySelector(".lv-cw-time-total");
-      const totalRect = total?.getBoundingClientRect();
+      const position = document.querySelector("[data-testid='correction-position']");
+      const positionRect = position?.getBoundingClientRect();
       const groups = [...document.querySelectorAll(".lv-cw-bar .lv-cw-group")];
       const rows = new Set(groups.map((g) => Math.round(g.getBoundingClientRect().top))).size;
       return {
         rows,
-        totalVisible: Boolean(totalRect && totalRect.width > 0 && totalRect.height > 0),
-        totalText: total?.textContent,
+        positionVisible: Boolean(positionRect && positionRect.width > 0 && positionRect.height > 0),
+        positionText: position?.textContent,
       };
     });
     console.log("B4_FINAL:", JSON.stringify(b4));
     expect(b4.rows).toBe(1);
-    expect(b4.totalVisible).toBe(true);
+    // R9-10 made the bar tighter at 1440; the MIDI intake keeps its position, the 「／ N小節」 total steps aside.
+    expect(b4.positionVisible).toBe(true);
+    expect(b4.positionText).toContain("から");
     await captureReportShot(page, "p23-58-assets/b4-after-1440.png");
   });
 

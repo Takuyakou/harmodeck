@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
-import { dropMidi, openApp, openCapture, openVault, openRecommendedRanges } from "./helpers/app";
+import { dialogButtons, dropMidi, openApp, openCapture, openVault, openRecommendedRanges } from "./helpers/app";
 import { practiceFromVault } from "./helpers/practice";
 
 /** P10.0-06: saving from the correction workspace (spec v2.4 §10.1). */
@@ -31,6 +31,7 @@ test("P10.0-06 a segment band picks the range, saves to the Vault and stays on t
   await importScenario(page, "plain-8");
   // Correct one card first: add a note to the first card (nothing is selected on open, P10.1).
   await workspace(page).getByTestId("correction-card").first().click();
+  await workspace(page).getByTestId("correction-mode-edit").click();
   await workspace(page).getByTestId("correction-add-note").click();
   await workspace(page).getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(1).click();
 
@@ -94,6 +95,7 @@ test("P10.0-06 saving with a one-note card shows why and where; leaving with edi
   await importScenario(page, "plain-8");
   const cards = workspace(page).getByTestId("correction-card");
   await cards.nth(2).click();
+  await workspace(page).getByTestId("correction-mode-edit").click();
   const list = workspace(page).getByTestId("correction-note-list");
   const used = list.getByRole("button", { name: "外す" });
   while (await used.count() > 1) await used.first().click();
@@ -113,7 +115,7 @@ test("P10.0-06 saving with a one-note card shows why and where; leaving with edi
   const confirm = page.getByRole("dialog", { name: "保存していない変更があります" });
   await expect(confirm).toBeVisible();
   await expect(confirm).toContainText(`この曲で直した内容のうち、${edits} 件をまだ Vault に保存していません。このまま開くと、その変更は消えます。`);
-  await expect(confirm.getByRole("button", { name: "保存せずに開く" })).toBeVisible();
+  await expect(confirm.getByRole("button", { name: "保存しない" })).toBeVisible();
   await expect(confirm.getByRole("button", { name: "戻る" })).toBeFocused();
   await confirm.getByRole("button", { name: "戻る" }).click();
   await expect(workspace(page)).toBeVisible();
@@ -122,7 +124,15 @@ test("P10.0-06 saving with a one-note card shows why and where; leaving with edi
   const leave = page.getByRole("dialog", { name: "保存していない変更があります" });
   await expect(leave).toContainText("このまま移ると、その変更は消えます。");
   await expect(leave).not.toContainText(/破棄|直しがあります/);
-  await leave.getByRole("button", { name: "保存せずに移る" }).click();
+  // P26 C9d: 戻る outlined on the left, 保存しない filled red (the only way forward).
+  const looks = await dialogButtons(leave);
+  expect(looks.map((look) => look.text)).toEqual(["戻るEsc", "保存しない"]);
+  for (const look of looks) expect(look.visible, look.text).toBe(true);
+  expect(looks.map((look) => [look.border, look.background])).toEqual([
+    ["rgba(150, 170, 195, 0.28)", "rgba(0, 0, 0, 0)"],
+    ["rgb(238, 107, 115)", "rgb(238, 107, 115)"],
+  ]);
+  await leave.getByRole("button", { name: "保存しない" }).click();
   await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
 });
 
@@ -171,6 +181,12 @@ test("P10.2 addendum 2: ▾ 「区切りごとに保存…」 lists each set of 
   await expect(dialog).toContainText("と同じ");
   await expect(dialog.getByRole("button", { name: "戻る" })).toBeFocused();
   await expect(dialog.getByRole("radio", { name: /新しい曲（題名：long-64）/ })).toBeChecked();
+  // P26 C9d: 戻る has the back outline, 「n個を保存」 the teal fill.
+  const looks = (await dialogButtons(dialog)).filter((look) => look.text === "戻る" || look.text === "4個を保存");
+  expect(looks.map((look) => [look.text, look.border, look.background])).toEqual([
+    ["戻る", "rgba(150, 170, 195, 0.28)", "rgba(0, 0, 0, 0)"],
+    ["4個を保存", "rgb(66, 216, 198)", "rgb(66, 216, 198)"],
+  ]);
   await dialog.getByRole("button", { name: "4個を保存" }).click();
   await expect(dialog).toBeHidden();
   await expect(workspace(page).getByTestId("correction-notice")).toHaveText("4個の進行を保存しました");

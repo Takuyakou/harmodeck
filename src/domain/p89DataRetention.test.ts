@@ -27,6 +27,7 @@ function retentionVault() {
   return {
     app: "loopvault",
     fileVersion: 2,
+    // v3.3.0: a Vault without folders keeps v3.2.0's bytes (no `folders` key).
     settings: { monthlyGoal: 7, language: "en", showRomanNumerals: false },
     ideas: [
       {

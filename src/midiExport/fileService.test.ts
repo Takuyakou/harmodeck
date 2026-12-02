@@ -54,12 +54,13 @@ describe("Progression MIDI file service", () => {
     });
 
     await saveProgressionMidi(midi, saveDependencies);
-    await prepareProgressionDragFile(midi, { invoke: prepareInvoke });
+    await prepareProgressionDragFile(midi, "夜の進行.mid", { invoke: prepareInvoke });
 
     const saveBytes = vi.mocked(saveDependencies.invoke).mock.calls[0]?.[1]?.bytes;
     const dragBytes = prepareInvoke.mock.calls[0]?.[1]?.bytes;
     expect(saveBytes).toEqual(Array.from(midi.bytes));
     expect(dragBytes).toEqual(saveBytes);
+    expect(prepareInvoke.mock.calls[0]?.[1]?.fileName).toBe("夜の進行.mid");
   });
 
   it("sanitizes Windows file names without leaking arbitrary source text", () => {
@@ -67,6 +68,12 @@ describe("Progression MIDI file service", () => {
     expect(sanitizeProgressionMidiFileName("my: progression?  ")).toBe("my-progression.mid");
     expect(sanitizeProgressionMidiFileName("a".repeat(150))).toHaveLength(100);
     expect(ensureMidiExtension("clip.midi")).toBe("clip.midi");
+    // P26 C9f: a progression's name keeps its own letters; only what Windows refuses is replaced.
+    expect(sanitizeProgressionMidiFileName("夜の進行")).toBe("夜の進行.mid");
+    expect(sanitizeProgressionMidiFileName("A/B\\C*D\u0001E")).toBe("A-B-C-D-E.mid");
+    expect(sanitizeProgressionMidiFileName("区切り1（1〜70小節）...  ")).toBe("区切り1（1〜70小節）.mid");
+    expect(sanitizeProgressionMidiFileName("")).toBe("loop-vault-progression.mid");
+    expect(sanitizeProgressionMidiFileName("?*")).toBe("loop-vault-progression.mid");
   });
 
   it("does not mutate the saved progression when native writing fails", async () => {

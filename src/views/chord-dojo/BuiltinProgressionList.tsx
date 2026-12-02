@@ -21,7 +21,7 @@ const LIST_HELP='カードを押すと、上で選んだキーで ① から始�
 /** Scrolls a group to the top of the list, just under the sticky group row (its height changes with the width). */
 function scrollToGroup(id:string){
  const group=document.getElementById(id);if(!group)return;
- group.style.scrollMarginTop=`${(document.querySelector('.dojo-builtin-jump')?.getBoundingClientRect().height??0)+8}px`;
+ group.style.scrollMarginTop=`${(document.querySelector('.dojo-builtin-sticky')?.getBoundingClientRect().height??0)+8}px`;
  group.scrollIntoView({block:'start'});
 }
 
@@ -79,6 +79,8 @@ export function BuiltinProgressionList({root,onRoot,random,onRandom,stateLabel,r
  /** P22-01 §3-1-7: the standard progressions practised last (at most three), newest first. */
  const recent=recentEntries.filter(e=>e.kind==='standard'&&byId.has(e.id)).slice(0,3);
  return <div className="dojo-choose-page dojo-builtin-page">
+  {/* P27-03-fix-2 F17: the heading and the jump buttons are one band that stays on top while the list scrolls. */}
+  <div className="dojo-builtin-sticky">
   <div className="dojo-builtin-head">
    <DojoBackButton label={HOME_BACK_LABEL} onBack={onBack}/>
    <h1>定番の進行</h1>
@@ -90,6 +92,7 @@ export function BuiltinProgressionList({root,onRoot,random,onRandom,stateLabel,r
    <FnLegend/>
   </div>
   <nav className="dojo-builtin-jump" aria-label="まとまりへ移る">{BUILTIN_GROUPS.map(g=><button type="button" key={g.group} onClick={()=>scrollToGroup(`dojo-builtin-${g.group}`)}>{g.name} {g.ids.length}</button>)}<button type="button" onClick={()=>scrollToGroup('dojo-builtin-original')}>{ORIGINAL_GROUP_NAME} {ORIGINAL_IDS.length}</button><button type="button" onClick={()=>scrollToGroup('dojo-builtin-jazz-progressions')}>{JAZZ_PROGRESSIONS_GROUP_NAME} {JAZZ_PROGRESSIONS_ITEMS.length}</button></nav>
+  </div>
   {recent.length?<section className="dojo-builtin-group dojo-builtin-recent" data-testid="dojo-recent-row">
    <h2>最近やった</h2>
    <div className="dojo-list">{recent.map(entry=>{const b=byId.get(entry.id)!,key=entry.key??0,name=builtinDisplayName(b),randomKey=Boolean(entry.random)&&!isLong(b);

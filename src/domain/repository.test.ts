@@ -5,14 +5,17 @@ import {
   JsonVaultRepository,
   TEMP_DATA_PATH,
   backupFileName,
+  canonicalVaultJson,
   corruptFileName,
   createEmptyVault,
   mergeVaults,
   serializeVault,
+  usesFoldersOrOwnOrder,
   VaultRepositoryError,
   type VaultStorage,
 } from "./repository";
 import { progressionFingerprint } from "./practice";
+import { parseVaultFileJson } from "./schema";
 import { makeIdea } from "./testFactory";
 import type { SavedProgressionBlock } from "./types";
 
@@ -357,11 +360,33 @@ describe("JsonVaultRepository", () => {
     expect(storage.files.get(DATA_PATH)).toBe(original);
     expect(storage.files.has(TEMP_DATA_PATH)).toBe(false);
   });
+  it("v3.3.0: writes a Vault without folders or own order as v3.2.0 did, and one with them as v4", () => {
+    const plain = JSON.parse(canonicalVaultJson(createEmptyVault()));
+    expect(plain.fileVersion).toBe(2);
+    expect("folders" in plain).toBe(false);
+
+    const folder = { id: "22222222-2222-4222-8222-222222222222", name: "制作中", createdAt: "2026-11-01T00:00:00.000Z" };
+    const withFolder = canonicalVaultJson({ ...createEmptyVault(), folders: [folder] });
+    expect(JSON.parse(withFolder).fileVersion).toBe(4);
+    expect(JSON.parse(withFolder).folders).toEqual([folder]);
+    const readBack = parseVaultFileJson(withFolder);
+    expect(readBack.ok && readBack.vault.folders).toEqual([folder]);
+
+    // A row in a folder or with an own-order rank also needs v4 (the block fields v3.2.0's strict reader drops).
+    for (const field of [{ folderId: folder.id }, { vaultOrder: 1 }]) {
+      const block = { id: "44444444-4444-4444-8444-444444444444", ...field } as unknown as SavedProgressionBlock;
+      const vault = { ...createEmptyVault(), ideas: [makeIdea({ progressionBlocks: [block] })] };
+      expect(usesFoldersOrOwnOrder(vault)).toBe(true);
+      expect(JSON.parse(canonicalVaultJson(vault)).fileVersion).toBe(4);
+    }
+    expect(usesFoldersOrOwnOrder({ ...createEmptyVault(), ideas: [makeIdea()] })).toBe(false);
+  });
+
   it("reports future fileVersion without modifying data.json", async () => {
     const storage = new MemoryVaultStorage();
     const futureVault = JSON.stringify({
       ...createEmptyVault(),
-      fileVersion: 4,
+      fileVersion: 5,
     });
     storage.files.set(DATA_PATH, futureVault);
     const repo = new JsonVaultRepository(storage);

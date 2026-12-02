@@ -11,11 +11,13 @@ import {
   useState,
   type ButtonHTMLAttributes,
   type CSSProperties,
+  type FocusEvent,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
 } from "react";
+import { createPortal } from "react-dom";
 import { ChevronDownIcon } from "../icons";
 
 /** Hover / keyboard-focus tooltip (0.12 s). The child is described by the tip. */
@@ -179,22 +181,76 @@ export interface PopoverProps {
   label: string;
   className?: string;
   defaultOpen?: boolean;
+  /** Controlled open state (the caller closes it after adding a tag, for example). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** P26 C3 R9-2: a pill's full text shows on hover and on focus, not only on a press. */
+  openOnHover?: boolean;
+  /** P26 C7k: render in the top layer (portal to body, position: fixed) so a scrolling pane cannot clip it. */
+  topLayer?: boolean;
+}
+
+/**
+ * P26 C7k: where a top-layer panel goes. Below the trigger, left edges aligned, 6px apart; above the
+ * trigger when it does not fit below; kept 8px inside the window left and right.
+ */
+export function placeTopLayerPopover(
+  trigger: { top: number; bottom: number; left: number },
+  size: { width: number; height: number },
+  viewport: { width: number; height: number },
+): { top: number; left: number } {
+  const below = trigger.bottom + 6;
+  const top = below + size.height > viewport.height ? trigger.top - 6 - size.height : below;
+  const left = Math.max(8, Math.min(trigger.left, viewport.width - 8 - size.width));
+  return { top, left };
 }
 
 /** One button opens a small panel (e.g. volume). Esc or an outside click closes it and focus returns to the trigger. */
-export function Popover({ children, className = "", defaultOpen = false, label, trigger }: PopoverProps) {
-  const [open, setOpen] = useState(defaultOpen);
+export function Popover({ children, className = "", defaultOpen = false, label, trigger, open: controlledOpen, onOpenChange, openOnHover = false, topLayer = false }: PopoverProps) {
+  const [innerOpen, setInnerOpen] = useState(defaultOpen);
+  const open = controlledOpen ?? innerOpen;
+  const setOpen = (next: boolean | ((current: boolean) => boolean)) => {
+    const value = typeof next === "function" ? next(open) : next;
+    if (controlledOpen === undefined) setInnerOpen(value);
+    onOpenChange?.(value);
+  };
   const id = useId();
   const anchorRef = useRef<HTMLSpanElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null);
 
   useEffect(() => {
     if (!open) return undefined;
     function onPointerDown(event: PointerEvent) {
-      if (!anchorRef.current?.contains(event.target as Node)) setOpen(false);
+      const target = event.target as Node;
+      if (!anchorRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
     }
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (!open || !topLayer) { setPlace(null); return undefined; }
+    const anchor = anchorRef.current?.querySelector<HTMLElement>("[aria-controls]") ?? anchorRef.current;
+    const panel = panelRef.current;
+    if (anchor && panel) {
+      setPlace(placeTopLayerPopover(
+        anchor.getBoundingClientRect(),
+        { width: panel.offsetWidth, height: panel.offsetHeight },
+        { width: window.innerWidth, height: window.innerHeight },
+      ));
+    }
+    const close = (event: Event) => {
+      if (event.type === "scroll" && panelRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, true);
+      window.removeEventListener("resize", close);
+    };
+  }, [open, topLayer]);
 
   function onKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
     if (event.key !== "Escape" || !open) return;
@@ -204,12 +260,36 @@ export function Popover({ children, className = "", defaultOpen = false, label, 
   }
 
   return (
-    <span ref={anchorRef} className="lv-popover-anchor" onKeyDown={onKeyDown}>
+    <span
+      ref={anchorRef}
+      className="lv-popover-anchor"
+      onKeyDown={onKeyDown}
+      {...(openOnHover ? {
+        onPointerEnter: () => setOpen(true),
+        onPointerLeave: () => setOpen(false),
+        onFocus: () => setOpen(true),
+        onBlur: (event: FocusEvent<HTMLSpanElement>) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false); },
+      } : {})}
+    >
       {trigger({ "aria-expanded": open, "aria-controls": id, onClick: () => setOpen((current) => !current) })}
-      {open ? (
+      {open && !topLayer ? (
         <div id={id} role="dialog" aria-label={label} className={`lv-popover ${className}`}>
           {children}
         </div>
+      ) : null}
+      {open && topLayer ? createPortal(
+        <div
+          ref={panelRef}
+          id={id}
+          role="dialog"
+          aria-label={label}
+          className={`lv-popover ${className}`}
+          data-top-layer=""
+          style={{ position: "fixed", top: place?.top ?? 0, left: place?.left ?? 0, right: "auto" }}
+        >
+          {children}
+        </div>,
+        document.body,
       ) : null}
     </span>
   );

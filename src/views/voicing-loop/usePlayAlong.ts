@@ -16,19 +16,23 @@ import {
 export const PLAY_ALONG_KEY = "lv-voicing-loop-play-along";
 export const PLAY_ALONG_MODE_KEY = "lv-voicing-loop-play-along-mode";
 
-/** I2: the switch and the judgement, kept on this PC (unreadable → OFF, コード一致). */
+// P26 C12g: the old remembered switch is removed when the app starts; 弾き合わせ always begins OFF.
+try { window.localStorage.removeItem(PLAY_ALONG_KEY); } catch { /* storage may be unavailable */ }
+
+/** P26 C12g: the judgement kind is kept on this PC; the switch itself is never remembered (unreadable → OFF, コード一致). */
 export function readPlayAlongPreference(): { readonly on: boolean; readonly mode: PlayAlongMode } {
   try {
+    // A key left by an older version is cleared here too (startup removes it as well).
+    window.localStorage.removeItem(PLAY_ALONG_KEY);
     return {
-      on: window.localStorage.getItem(PLAY_ALONG_KEY) === "on",
+      on: false,
       mode: window.localStorage.getItem(PLAY_ALONG_MODE_KEY) === "exact" ? "exact" : "chord",
     };
   } catch { return { on: false, mode: "chord" }; }
 }
 
-export function writePlayAlongPreference(on: boolean, mode: PlayAlongMode): void {
+export function writePlayAlongPreference(mode: PlayAlongMode): void {
   try {
-    window.localStorage.setItem(PLAY_ALONG_KEY, on ? "on" : "off");
     window.localStorage.setItem(PLAY_ALONG_MODE_KEY, mode);
   } catch { /* the setting only lives for this session */ }
 }

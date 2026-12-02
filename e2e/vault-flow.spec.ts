@@ -75,7 +75,7 @@ test("検索・絞り込み・並び替えを組み合わせられる", async ({
   await expect(page.locator(".lv-vault-row")).toHaveCount(1);
   await expect((await facet("取り込み元")).getByRole("button", { name: /テキスト/ })).toBeDisabled();
   await expect((await facet("長さ")).getByRole("button", { name: /5〜8小節/ })).toBeDisabled();
-  await filters.getByRole("button", { name: "すべて外す" }).click();
+  await filters.getByRole("button", { name: "条件をリセット" }).click();
   await expect(page.locator(".lv-vault-row")).toHaveCount(1);
 
   await page.getByRole("textbox", { name: /検索/ }).fill("6-4-5");
@@ -124,7 +124,7 @@ test("P8.9-09b Vault row chords are one band: length-wide frames, merged repeats
     expect(band.outside, `${width} outside`).toBe(0);
     // P24-fix-1: the save keeps one card per attack again, so the row merges the three written bars into one
     // frame with ×3 (the original check of this stage).
-    expect(band.first[1], `${width} merged`).toMatch(/^E♭add9\/G×3/);
+    expect(band.first[1], `${width} merged`).toMatch(/^E♭add9\/G[^×]*×3/);
     expect(band.degrees, `${width} degrees`).toBe(band.count);
     expect(band.more, `${width} more`).toMatch(/^\+\d+小節$/);
   }

@@ -6,6 +6,8 @@ import {
 import { optimizeShapeProgression } from "../voicingShapes/optimize";
 import { buildBasicWithParts } from "../voicingShapes/basicParts";
 import { usedShapeName } from "../voicingShapes/names";
+import type { VoicingLoopShapeOptions } from "../voicingShapes/loopShape";
+import { optimizeToplineChords, type ToplineOptions } from "./topline";
 import { build as buildRecipe } from "../voicingShapes/recipe";
 import { recChordOf } from "../voicingShapes";
 import { textProgressionVoicingNotes } from "../textProgressionVoicing";
@@ -68,7 +70,7 @@ export interface ResolveProgressionPracticeVoicingsOptions {
    * P25-08 L1: the 「形」 chosen for 自動生成 (`basic-full`). 基本 keeps today's rules (its parts follow K11);
    * the four K shapes are built by `buildShapeVoicing` (K3 / K6). Absent = today's behaviour.
    */
-  readonly generatedShape?: GeneratedShapeOptions;
+  readonly generatedShape?: GeneratedShapeOptions | VoicingLoopShapeOptions;
 }
 
 /**
@@ -111,6 +113,10 @@ export function resolveProgressionPracticeVoicings(
 
   const octave = options.octaveShift ?? 0;
   const shape = selection === "basic-full" ? options.generatedShape : undefined;
+  // TL-01: 「トップライン」 (Voicing Loop only) always optimizes the whole loop's top line itself.
+  if (shape !== undefined && shape.shape === "topline") {
+    return applyOctaveShift(resolveToplineVoicings(snapshot, { tension: shape.tension, spread: shape.spread }), octave);
+  }
   if (shape !== undefined && shape.shape !== "basic") {
     return applyOctaveShift(
       resolveShapeVoicings(snapshot, shape as VoicingShapeOptions, options.lessonProgressionOptimization ?? true),
@@ -843,6 +849,34 @@ function resolveShapeVoicings(
         leftHandNotes: Object.freeze([...placement.left]),
         rightHandNotes: Object.freeze([...placement.right]),
         ...(form === "A" || form === "B" ? { variant: form } : {}),
+        addedColorDegrees: added,
+        notes: noteFacts(event.chord, midiNotes, added),
+      }),
+    });
+  }));
+}
+
+/** TL-01: 「トップライン」 — the top line first, the chord under it (`topline.ts`). */
+function resolveToplineVoicings(
+  snapshot: ProgressionVoicingPracticeSnapshot,
+  options: ToplineOptions,
+): ProgressionPracticeVoicingPlan {
+  const chords = snapshot.events.map((event) => asChordSymbol(event.chord));
+  const picked = optimizeToplineChords(chords, options);
+  return freezePlan(snapshot, snapshot.events.map((event, index) => {
+    const candidate = picked[index];
+    if (candidate === undefined) return unsupportedRule(event.id);
+    const midiNotes = Object.freeze([...candidate.allNotes]);
+    const added = Object.freeze(candidate.addedTension === undefined ? [] : [candidate.addedTension]);
+    return freezeResolution({
+      eventId: event.id,
+      status: "SUPPORTED" as const,
+      ...(candidate.fellBack ? { autoFallbackTitle: `この形では作れないため「${usedShapeName("shell")}」で鳴らしています` } : {}),
+      voicing: freezeVoicing({
+        origin: "basic-full",
+        midiNotes,
+        leftHandNotes: Object.freeze([...candidate.left]),
+        rightHandNotes: Object.freeze([...candidate.right]),
         addedColorDegrees: added,
         notes: noteFacts(event.chord, midiNotes, added),
       }),

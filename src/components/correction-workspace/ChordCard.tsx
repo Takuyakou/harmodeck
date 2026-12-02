@@ -49,13 +49,16 @@ export function ChordCard({
 }: ChordCardProps) {
   const width = card.duration * pxPerBeat - 2;
   const size = cardSize(width);
-  const label = cardLabel(card.name.label, width);
+  // 6px of spare beyond the frame and the padding: the canvas measure can sit a few pixels under the drawn width
+  // (the ♭ / ♯ glyphs come from another face), so a name only stays at 16px when it clearly fits.
+  const label = cardLabel(card.name.label, width, undefined, 6);
   const review = card.reviewReasons.length > 0;
   return (
     <button
       type="button"
       className="lv-cw-card"
       data-size={size === "full" ? undefined : size}
+      data-fn={harmony?.role || undefined}
       data-review={review || undefined}
       data-edited={card.edited || undefined}
       data-name-unreadable={card.nameUnreadable || undefined}
@@ -76,7 +79,6 @@ export function ChordCard({
       onClick={onClick}
       onDoubleClick={onDoubleClick}
     >
-      <span className="lv-cw-card-name" data-full-name={card.name.label} data-small={label.small}>{displayChordLabel(label.text)}</span>
       <span className="lv-cw-card-sub">
         {review ? <span className="lv-cw-flag" aria-hidden="true" /> : null}
         {harmony ? (
@@ -87,9 +89,10 @@ export function ChordCard({
         ) : null}
         {/* P10.2 §1.1: a card exactly one bar long does not say 「4拍」. */}
         {Math.abs(card.duration - meter) > 1e-6 ? <span>{formatBeats(card.duration)}拍</span> : null}
-        {progression && change ? <span className="lv-cw-change">{change}</span> : null}
         {card.attacks > 1 ? <span className="lv-cw-x">×{card.attacks}</span> : null}
+        {progression && change ? <span className="lv-cw-change">{change}</span> : null}
       </span>
+      <span className="lv-cw-card-name" data-full-name={card.name.label} data-small={label.small}>{displayChordLabel(label.text)}</span>
     </button>
   );
 }

@@ -154,8 +154,8 @@ describe("ProgressionVoicingTransport", () => {
     for (let i = 0; i < 10; i++) { await runtime.restart(); expect(toneMock.activeScheduleIds.size).toBe(initialSchedules); }
     expect(toneMock.instruments).toHaveLength(2);
     expect(toneMock.gains[0]!.gain.setValueAtTime.mock.calls.some(([value, time]) => value === 0 && time === 1)).toBe(false);
-    // P24-01 H-3: a cancel path (pause/restart) fades over PREVIEW_STOP_FADE_SECONDS (15ms).
-    expect(toneMock.gains[0]!.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 1.015);
+    // P24-01 H-3: a cancel path (pause/restart) fades over PREVIEW_STOP_FADE_SECONDS (30ms).
+    expect(toneMock.gains[0]!.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 1.03);
     runtime.stop(); expect(toneMock.activeScheduleIds.size).toBe(0);
   });
 
@@ -339,7 +339,9 @@ describe("ProgressionVoicingTransport", () => {
         } else runtime.stop();
         expect(toneMock.activeScheduleIds.size).toBeLessThanOrEqual(131);
         // P24-01 H-3: up to MAX_FADING_INSTRUMENTS outputs may be fading after a stop.
-        expect(toneMock.activeInstruments.size).toBeLessThanOrEqual(8);
+        // 30ms fade / 80ms retire (P26 C2 R8): the current voicing + click synth + 2 audition banks +
+        // 2 retiring audition banks + MAX_FADING_INSTRUMENTS retiring voicing outputs.
+        expect(toneMock.activeInstruments.size).toBeLessThanOrEqual(1 + 1 + 2 + 2 + MAX_FADING_INSTRUMENTS);
       }
       runtime.stop();
       expect(toneMock.activeScheduleIds.size).toBe(0);
@@ -560,8 +562,8 @@ describe("ProgressionVoicingTransport", () => {
     expect(instrument.triggerAttack).not.toHaveBeenCalled();
     expect(instrument.triggerAttackRelease).not.toHaveBeenCalled();
     expect(toneMock.gains[0]!.gain.setValueAtTime.mock.calls.some(([value]) => value === 1)).toBe(true);
-    // P24-01 H-3: the cancel path fades over 15ms instead of 3ms.
-    expect(toneMock.gains[0]!.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, 1.065);
+    // P24-01 H-3: the cancel path fades over 30ms instead of 3ms.
+    expect(toneMock.gains[0]!.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, 1.08);
   });
 
   it("advances all-rest clock and silences unsupported boundaries without fabricating fallback attacks", async () => {
@@ -1456,7 +1458,7 @@ describe("P24-01 H-3: a stop fades out instead of cutting the wave", () => {
       const gain = toneMock.gains[0]!;
       const instrument = toneMock.instruments[0]!;
       runtime.stop();
-      expect(gain.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 1.015);
+      expect(gain.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 1.03);
       expect(instrument.dispose).not.toHaveBeenCalled();
       vi.advanceTimersByTime(PREVIEW_STOP_RETIRE_MS - 1);
       expect(instrument.dispose).not.toHaveBeenCalled();
@@ -1490,6 +1492,33 @@ describe("P24-01 H-3: a stop fades out instead of cutting the wave", () => {
     await runtime.start({ snapshot, plan, bpm: 80, countInBars: 0, metronomeEnabled: false, onTransportBeat: vi.fn() });
     toneMock.scheduled[0]!.callback(1);
     expect(first.triggerAttackRelease.mock.calls.length).toBe(attacksAfterStop);
+    runtime.stop();
+  });
+
+  it("sounds the whole reference voicing when no part is asked for", async () => {
+    const runtime = new ProgressionVoicingTransportV2();
+    await runtime.start({ snapshot, plan, bpm: 80, countInBars: 0, metronomeEnabled: false, onTransportBeat: vi.fn() });
+    toneMock.oneShots.find((item) => item.at === "0i")!.callback(1);
+    expect(toneMock.instruments[0]!.triggerAttackRelease).toHaveBeenCalledTimes(1);
+    expect(toneMock.instruments[0]!.triggerAttackRelease.mock.calls[0]![0]).toEqual(["C3", "G3", "B3"]);
+    runtime.stop();
+  });
+
+  it("sounds only the lowest note when the bass part is asked for", async () => {
+    const runtime = new ProgressionVoicingTransportV2();
+    await runtime.start({ snapshot, plan, bpm: 80, countInBars: 0, metronomeEnabled: false, referencePart: "bass", onTransportBeat: vi.fn() });
+    toneMock.oneShots.find((item) => item.at === "0i")!.callback(1);
+    expect(toneMock.instruments[0]!.triggerAttackRelease).toHaveBeenCalledTimes(1);
+    expect(toneMock.instruments[0]!.triggerAttackRelease.mock.calls[0]![0]).toEqual(["C3"]);
+    runtime.stop();
+  });
+
+  it("sounds the notes above the bass when the upper part is asked for", async () => {
+    const runtime = new ProgressionVoicingTransportV2();
+    await runtime.start({ snapshot, plan, bpm: 80, countInBars: 0, metronomeEnabled: false, referencePart: "upper", onTransportBeat: vi.fn() });
+    toneMock.oneShots.find((item) => item.at === "0i")!.callback(1);
+    expect(toneMock.instruments[0]!.triggerAttackRelease).toHaveBeenCalledTimes(1);
+    expect(toneMock.instruments[0]!.triggerAttackRelease.mock.calls[0]![0]).toEqual(["G3", "B3"]);
     runtime.stop();
   });
 });

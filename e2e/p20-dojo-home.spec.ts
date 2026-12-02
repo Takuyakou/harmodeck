@@ -86,13 +86,15 @@ test("the first card of a practice records it, and Enter resumes it when nothing
   await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible();
 });
 
-test("focus returns to the drill stage chip that opened it", async ({ page }) => {
+test("focus returns to the drill card that opened its list", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "no-midi");
-  await page.getByTestId("home-drill-stage-2").click();
+  // P27-01: the four stage links left the home card; the card itself opens the list now.
+  const drillCard = page.getByTestId("home-drill").getByRole("button", { name: "ボイシングドリル", exact: true });
+  await drillCard.click();
   await expect(page.getByTestId("drill-list")).toBeVisible();
   await page.getByRole("button", { name: "Chord Dojoへ戻る" }).click();
-  await expect(page.getByTestId("home-drill-stage-2")).toBeFocused();
+  await expect(drillCard).toBeFocused();
 });
 
 test("a broken recent entry is dropped, the valid one is shown, and a broken record file reads as —", async ({ page }) => {

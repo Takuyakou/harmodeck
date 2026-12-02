@@ -62,15 +62,24 @@ describe("CaptureView text progression entry", () => {
       expect(save?.disabled).toBe(false);
       await act(async () => save?.click());
       expect(mounted.createIdeaFromTextProgression).toHaveBeenCalledOnce();
-      // P25 V27: the panel under the preview is gone; the bottom-right notice is the only word.
-      const notices = mounted.notifications.getSnapshot();
-      const last = notices[notices.length - 1]!;
-      expect(last).toMatchObject({ tone: "info", message: "進行をVaultに保存しました。この進行は Voicing Loop では練習できません。" });
-      expect(last.action).toBeUndefined();
+      // P26 C12y: the save button's own 「保存しました」 is the only notice.
+      expect(mounted.notifications.getSnapshot()).toHaveLength(0);
       expect(mounted.container.textContent).not.toContain("練習制限");
       expect(mounted.container.textContent).not.toContain("invalid-timing");
       expect(mounted.container.textContent).not.toContain("保存した進行を" + "練習できます");
       expect(mounted.container.textContent).not.toContain("進行エディタで開く");
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
+  it("C12y: a failed text save still says so", async () => {
+    const mounted = await renderCapture("text", true);
+    try {
+      await setInput(mounted.container.querySelector<HTMLTextAreaElement>('[data-testid="text-progression-input"]'), "| Cmaj7 |");
+      await act(async () => mounted.container.querySelector<HTMLButtonElement>("[data-testid='text-progression-save']")?.click());
+      expect(mounted.setToast).toHaveBeenCalledWith(appCopy.ja.capture.createFailed, "error");
+      expect(mounted.notifications.getSnapshot()).toHaveLength(0);
     } finally {
       await mounted.unmount();
     }
@@ -216,19 +225,15 @@ describe("CaptureView text progression entry", () => {
       expect(mounted.analyzeMidiBytes).not.toHaveBeenCalled();
       expect(mounted.clearAnalysis).not.toHaveBeenCalled();
 
-      const notices = mounted.notifications.getSnapshot();
-      const last = notices[notices.length - 1]!;
-      expect(last).toMatchObject({ tone: "success", message: appCopy.ja.capture.savedToVault });
-      expect(last.action?.label).toBe("Voicing Loopで練習");
-      await act(async () => last.action?.onClick());
-      expect(mounted.openSavedTextProgressionPractice).toHaveBeenCalledWith({ ideaId: "text-idea", blockId: "text-block" });
+      // P26 C12y: no toast and no practice action after a text save.
+      expect(mounted.notifications.getSnapshot()).toHaveLength(0);
       expect(mounted.container.textContent).not.toContain("保存した進行を" + "練習できます");
       expect(mounted.container.textContent).not.toContain("進行エディタで開く");
     } finally { await mounted.unmount(); }
   });
 });
 
-async function renderCapture(initialInputMode: "midi" | "text" = "midi") {
+async function renderCapture(initialInputMode: "midi" | "text" = "midi", saveFails = false) {
   const stop = vi.fn();
   const driver: PlaybackAudioDriver = {
     playChord: vi.fn(async (_chord, _sound, callbacks) => callbacks.onStarted?.()),
@@ -242,11 +247,12 @@ async function renderCapture(initialInputMode: "midi" | "text" = "midi") {
   const createIdeaFromDraft = vi.fn(() => "midi-idea");
   let savedTextDraft: TextProgressionIdeaDraft | undefined;
   const createIdeaFromTextProgression = vi.fn((draft: TextProgressionIdeaDraft) => {
+    if (saveFails) return undefined;
     savedTextDraft = draft;
     return { ideaId: "text-idea", blockId: "text-block" };
   });
   const appendBlockToIdea = vi.fn(() => true);
-  const openSavedTextProgressionPractice = vi.fn();
+  const setToast = vi.fn();
   const notifications = createNotificationStore();
   const container = document.createElement("div");
   document.body.append(container);
@@ -265,9 +271,8 @@ async function renderCapture(initialInputMode: "midi" | "text" = "midi") {
           createIdeaFromTextProgression={createIdeaFromTextProgression}
           appendBlockToIdea={appendBlockToIdea}
           appendTextProgressionToIdea={vi.fn(() => true)}
-          openSavedTextProgressionPractice={openSavedTextProgressionPractice}
           updateIdea={vi.fn()}
-          setToast={vi.fn()}
+          setToast={setToast}
           copy={appCopy.ja}
           showRomanNumerals
           controller={controller}
@@ -283,8 +288,8 @@ async function renderCapture(initialInputMode: "midi" | "text" = "midi") {
     createIdeaFromDraft,
     createIdeaFromTextProgression,
     appendBlockToIdea,
-    openSavedTextProgressionPractice,
     notifications,
+    setToast,
     controller,
     stop,
     toggle,

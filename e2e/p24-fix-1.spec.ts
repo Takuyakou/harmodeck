@@ -51,19 +51,17 @@ test("3: the two headings and the save row keep only the useful words", async ({
   // The preview heading: the count only (no status chip).
   await expect(capture.getByTestId("text-preview-count")).toHaveText("2 小節 · 3 コード");
   await expect(capture.getByText("エラーなし", { exact: true })).toHaveCount(0);
-  // The save row's summary: bars, written chords, key; no annotation count and no BPM dash.
-  const summary = capture.getByTestId("text-progression-capability-summary");
-  await expect(summary).toContainText("2 小節 · 3 コード · キー");
-  await expect(summary).not.toContainText("注記");
-  await expect(summary).not.toContainText("BPM");
-  await expect(summary).not.toContainText("4/4");
-  // BPM appears only when the field has a value; the meter only when it is not 4/4.
+  // P26 R6: the preview count carries the bars and chords; the save row's summary is gone.
+  const count = capture.getByTestId("text-preview-count");
+  await expect(count).toHaveText("2 小節 · 3 コード");
+  // BPM is not in the count; the meter is shown only when it is not 4/4.
   const bpm = capture.locator(".lv-text-toolbar-bpm input");
   await bpm.fill("96");
   await bpm.press("Enter");
-  await expect(summary).toContainText("· BPM 96");
+  await expect(bpm).toHaveValue("96");
+  await expect(count).toHaveText("2 小節 · 3 コード");
   await chooseTextSetting(capture, "text-progression-meter", "3/4");
-  await expect(summary).toContainText("· 3/4");
+  await expect(count).toHaveText("2 小節 · 3 コード · 3/4");
   await chooseTextSetting(capture, "text-progression-meter", "4/4");
   // 「保存できます」 is gone; the errors show only the count line.
   await expect(capture.locator(".lv-text-save-reason")).toHaveCount(0);

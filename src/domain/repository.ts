@@ -308,6 +308,7 @@ export function createEmptyVault(): VaultFile {
     app: "loopvault",
     fileVersion: 2,
     settings: { monthlyGoal: 1, language: "ja", showRomanNumerals: true },
+    folders: [],
     ideas: [],
   };
 }
@@ -321,8 +322,25 @@ export function serializeVault(vault: VaultFile): string {
 export function canonicalVaultJson(vault: VaultFile): string {
   // A v3 envelope makes every older reader reject the entire export before it
   // can quarantine individual altered ideas. Internal state stays normalized v2.
-  const fileVersion = hasAlteredClassification(vault.ideas) ? 3 : 2;
-  return `${JSON.stringify({ ...vault, fileVersion }, null, 2)}\n`;
+  // v3.3.0: folders (P26 C5) and the own order (P26 C8) are fields v3.2.0's strict reader cannot read. A vault that
+  // uses them is written as v4, which v3.2.0 opens read-only as "saved by a newer version" instead of failing to load;
+  // a vault without them is written exactly as v3.2.0 wrote it (no `folders` key), so v3.2.0 still opens it.
+  const { folders, ...withoutFolders } = vault;
+  const fileVersion = usesFoldersOrOwnOrder(vault) ? 4 : hasAlteredClassification(vault.ideas) ? 3 : 2;
+  const body = folders.length > 0 ? { ...withoutFolders, folders } : withoutFolders;
+  return `${JSON.stringify({ ...body, fileVersion }, null, 2)}\n`;
+}
+
+/** v3.3.0: a folder, a row in a folder or a row with an own-order rank (the fields v3.2.0 cannot read). */
+export function usesFoldersOrOwnOrder(vault: VaultFile): boolean {
+  return vault.folders.length > 0 || hasKey(vault.ideas, "folderId") || hasKey(vault.ideas, "vaultOrder");
+}
+
+function hasKey(value: unknown, key: string): boolean {
+  if (!value || typeof value !== "object") return false;
+  if (Array.isArray(value)) return value.some((item) => hasKey(item, key));
+  const record = value as Record<string, unknown>;
+  return record[key] !== undefined || Object.values(record).some((item) => hasKey(item, key));
 }
 
 export function hasAlteredClassification(value: unknown): boolean {
@@ -380,6 +398,7 @@ export function mergeVaults(current: VaultFile, incoming: VaultFile): VaultFile 
     app: "loopvault",
     fileVersion: 2,
     settings: incoming.settings ?? current.settings,
+    folders: [...new Map([...current.folders, ...incoming.folders].map((folder) => [folder.id, folder])).values()],
     ideas: [...ideasById.values()].sort((a, b) =>
       b.updatedAt.localeCompare(a.updatedAt),
     ),

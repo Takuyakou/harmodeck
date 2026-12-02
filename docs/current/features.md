@@ -1,6 +1,6 @@
 # 機能(画面ごと)
 
-Loop Vault の画面ごとの機能です。画面の名前はサイドバー(`src/components/AppShell.tsx`)に合わせ、Vault の中で開く進行エディタも 1 つの画面として書きます。画面上部の帯(試聴の音色・BPM・メトロノーム・音量・MIDI の状態)は、どの画面でも同じです。
+HarmoDeck（旧称 Loop Vault）の画面ごとの機能です。画面の名前はサイドバー(`src/components/AppShell.tsx`)に合わせ、Vault の中で開く進行エディタも 1 つの画面として書きます。画面上部の帯(試聴の音色・BPM・メトロノーム・音量・MIDI の状態)は、どの画面でも同じです。
 
 ## ホーム
 
@@ -46,7 +46,7 @@ Loop Vault の画面ごとの機能です。画面の名前はサイドバー(`s
 
 - 最初は「練習する進行」の一覧です。前回の記録があれば上に「続きから」が出て、すべて/お気に入り/最近使ったの絞り込みと、タイトル・コード・キーの検索ができます(`src/views/voicing-loop/VoicingLoopPicker.tsx`)。
 - 行を選ぶと右にキー・BPM・小節数・コード・保存日などが出て、Space で試聴、選んだ行をもう一度押すか Enter で練習を始めます(`src/views/voicing-loop/VoicingLoopPicker.tsx`)。
-- 練習では音の出どころを保存した音・元MIDI・カスタム・自動生成から選び、自動生成では「形 ▼」で基本・シェル・ルートレス A/B・シェル+上の三和音・4 度積み、部品でテンションを足す・広げるを付けられます。「この進行を元MIDIに」でカードをまとめて切り替えられます(`src/views/ProgressionVoicingPracticeView.tsx`、`src/views/voicing-loop/ShapeMenu.tsx`)。
+- 練習では音の出どころを保存した音・元MIDI・カスタム・自動生成から選び、自動生成では「形 ▼」で基本・シェル・ルートレス A/B・シェル+上の三和音・4 度積み・トップライン(「なめらかにつなぐ」自動適用)、部品でテンションを足す・広げるを付けられます。「この進行を元の音に」でカードをまとめて切り替えられます(`src/views/ProgressionVoicingPracticeView.tsx`、`src/views/voicing-loop/ShapeMenu.tsx`)。
 - 「覚える」(押さえ方を表示)と「思い出す」(コード名だけ)を切り替えられ、おすすめ運指の表示・手での編集・保存・おすすめに戻すができます(`src/views/ProgressionVoicingPracticeView.tsx`)。
 - 進行の帯ではカードを押してその場へ移り、右クリックで区間 A/B を付けてその区間だけを繰り返せます。全体図・追従・8/12/16 の表示倍率も使えます(`src/views/ProgressionVoicingPracticeView.tsx`)。
 - 再生は開始・一時停止・最初から・停止、キー移調・オクターブ ±2・カウントイン・お手本の音を設定できます。MIDI 鍵盤をつなぐと「弾き合わせ」が使え、コード一致/押さえ方どおりの 2 通りで合っている音と達成を出します(`src/views/ProgressionVoicingPracticeView.tsx`、`src/views/voicing-loop/usePlayAlong.ts`)。
@@ -54,7 +54,9 @@ Loop Vault の画面ごとの機能です。画面の名前はサイドバー(`s
 
 ## Chord Dojo
 
-- ホームには「続きから」、定番の進行(Jazz Progressions・Original Practice)、2-5-1 Master、耳で弾く、ボイシングドリル、ガイド練習、型の一覧、自分の進行、登録した音が並びます(`src/views/chord-dojo/DojoHome.tsx`)。
+- ホームには「続きから」、定番の進行(Jazz Progressions・Original Practice)、2-5-1 Master、耳で弾く、ボイシングドリル、順番に学ぶ（ガイド練習・和声ラボ・5 度圏ウォームアップ）、型の一覧、自分の進行、登録した音が並びます(`src/views/chord-dojo/DojoHome.tsx`)。
+- 2-5-1 Master は「まわす / つかむ / ためす」の 3 タブ構成で、共通トランスポート・大きめ鍵盤・大譜表を見ながら Form A〜D × 12 キーを反復できます(`src/views/chord-dojo/Master251View.tsx`)。
+- 和声ラボは 4 トラック・17 ユニット・56 小課題を聴き比べと 12 キーの弾き直しで学び、5 度圏ウォームアップは共通ステージで日課として回せます(`src/views/chord-dojo/HarmonyLabView.tsx`、`src/views/chord-dojo/CircleWarmupView.tsx`)。
 - 進行の練習は「① 見て弾く → ② 覚えて弾く → ③ テンポで弾く」の順で、鍵盤の図・運指・コードごとのカードを見ながら弾きます(`src/views/chord-dojo/ChordDojoView.tsx`、`src/components/practice/PracticeKeyboard.tsx`)。
 - MIDI 鍵盤をつなぐと弾いた音で自動判定し、つないでいない時は「答えを見る」から「弾けた/まだ」で自分で判定します(`src/views/chord-dojo/ChordDojoView.tsx`)。
 - ③ はテンポで通し、コードごとの合否と「x/y 合いました」を出します(`src/views/chord-dojo/ChordDojoView.tsx`)。

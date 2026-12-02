@@ -105,15 +105,19 @@ test("P17-01 notes and cards: clicking another card drops the note selection, th
   await expect(cards(page)).toHaveCount(7);
 });
 
-test("P17-01 right panel: the delete stays in view with a review row at 1280x720 and 1440x900", async ({ page }) => {
+test("P17-01/R9-5 right panel: the delete is the last card action and comes fully into view at 1280x720 and 1440x900", async ({ page }) => {
   for (const [width, height] of [[1280, 720], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
     await importScenario(page, "melody-track-8");
     await workspace(page).locator('[data-testid="correction-card"][data-review]').first().click();
     await expect(workspace(page).getByTestId("correction-review-reason").first()).toBeVisible();
-    const summary = workspace(page).locator(".lv-cw-danger-menu > summary");
+    const actions = workspace(page).getByTestId("correction-card-actions");
+    const summary = actions.locator(".lv-cw-danger-menu > summary");
     await expect(summary).toBeVisible();
+    expect(await actions.evaluate((element) => element.lastElementChild?.tagName)).toBe("DETAILS");
+    await summary.scrollIntoViewIfNeeded();
     await expect(summary).toBeInViewport({ ratio: 1 });
+    await expect(summary).toContainText("Del");
   }
 });
 

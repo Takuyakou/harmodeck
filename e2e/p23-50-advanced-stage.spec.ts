@@ -177,3 +177,87 @@ test("free practice is the same stage: the verdict under the chord, no MIDI box 
   await assertNoHorizontalOverflow(page);
   await captureReportShot(page, "p23-50-assets/free-lv2-768.png");
 });
+
+// ---- P24-04 advanced break: moved here from p24-04-advanced-break (P26 B3). ----
+
+/**
+ * P24-04: the advanced course's break screen now says what the first wrong answer was and offers the
+ * same compare panel as Lv1–3. The words come from the stored evidence only; nothing here changes a result.
+ */
+const P2404_AT = "2026-11-22T00:00:00.000Z";
+const P2404_ATTEMPT = "p24-04-advanced";
+const P2404_ITEMS = [
+  "lv4-sd-C-a", "lv4-sd-C-b", "lv4-sd-Cm-a", "lv4-sd-Cm-b", "lv4-sd-Fmaj7-a",
+  "lv4-sd-Fmaj7-b", "lv4-sd-G7-a", "lv4-sd-G7-b", "lv4-sd-Am7-a", "lv4-sd-Am7-b",
+  "lv4-sd-Bm7b5-a", "lv4-sd-Bm7b5-b", "lv4-sd-Cmaj7-a", "lv4-sd-Cmaj7-b", "lv4-sd-Ebm7-a",
+  "lv4-sd-Ebm7-b", "lv4-sd-F-a", "lv4-sd-F-b", "lv4-sd-Bb7-a", "lv4-sd-Bb7-b",
+] as const;
+
+const p2404Emit = (page: Page, notes: number[], on = true) =>
+  page.evaluate(({ notes, on }) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit(notes, on), { notes, on });
+
+function p2404BasicStore() {
+  const trials: unknown[] = [];
+  for (const level of [1, 2, 3]) {
+    for (const [ids, block, at] of [
+      [[...BANK.sets[String(level)]!.name.sameDay, ...(BANK.sets[String(level)]!.ear?.items ?? [])], "sameDay", "2026-11-01T00:00:00.000Z"],
+      [BANK.sets[String(level)]!.name.delay, "delay", P2404_AT],
+    ] as const) {
+      const attemptId = `p24-04-basic-${level}-${block}`;
+      for (const id of ids) {
+        const item = BANK.items.find((entry) => entry.id === id)!;
+        trials.push({
+          trialId: `${attemptId}:${id}`, attemptId, block, itemId: id, level,
+          quality: item.quality, root: item.root, result: "correct", sealedNotes: item.referenceNotes,
+          speedMs: 1000, hintUsed: false, selfConfirmed: false, midiConfirmed: true, startedAt: at, sealedAt: at,
+        });
+      }
+    }
+  }
+  return {
+    app: "loopvault-guided-course", fileVersion: 1, schema: "loopvault-guided-course", version: 1,
+    bankVersion: BANK.version, policyVersion: BANK.policyVersion, pairId: BANK.pairId, trials,
+  };
+}
+
+function p2404AdvancedStore() {
+  // Four questions of the first round are already answered; the second one missed the written bass of G/B.
+  const trials = P2404_ITEMS.slice(0, 4).map((id, index) => ({
+    trialId: `${P2404_ATTEMPT}:${id}`, attemptId: P2404_ATTEMPT, block: "sameDay", setId: "sameDay", itemId: id, level: 4,
+    result: index === 1 ? "wrong" : "correct", steps: [],
+    sealedNotes: index === 1 ? [48, 62, 67] : [],
+    speedMs: 1200, hintUsed: false, selfConfirmed: false, midiConfirmed: true, practice: false,
+    startedAt: P2404_AT, sealedAt: P2404_AT,
+  }));
+  return {
+    schema: "loopvault-guided-course-advanced", version: 1, bankVersion: "p23-45.advanced.v1",
+    attempts: [{ level: 4, block: "sameDay", setId: "sameDay", attemptId: P2404_ATTEMPT, startedAt: P2404_AT, mode: "midi", practice: false, itemIds: [...P2404_ITEMS] }],
+    active: P2404_ATTEMPT,
+    trials,
+  };
+}
+
+test("P24-04: the Lv4 break names the written bass and offers the compare", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(({ basic, advanced }) => {
+    localStorage.setItem("loop-vault:guided-course-v1:data", JSON.stringify(basic));
+    localStorage.setItem("loop-vault:guided-course-advanced-v1:data", JSON.stringify(advanced));
+  }, { basic: p2404BasicStore(), advanced: p2404AdvancedStore() });
+  await openDojo(page, "midi");
+  await page.locator('[data-focus-key="home:guide:open"]').click();
+  await expect(page.getByTestId("course-map")).toBeVisible();
+  await page.getByTestId("course-map-go").click();
+  await expect(page.getByTestId("advanced-prompt")).toBeVisible();
+  // Answer the fifth question (any notes) and stop at the round break.
+  await p2404Emit(page, [60, 63, 67]);
+  await page.waitForTimeout(300);
+  await p2404Emit(page, [60, 63, 67], false);
+  await page.waitForTimeout(400);
+  await page.getByTestId("advanced-next").click();
+  await expect(page.getByTestId("course-break")).toBeVisible();
+  await expect(page.getByTestId("course-break-tip")).toContainText("B");
+  await expect(page.getByTestId("course-break-play-answer")).toBeVisible();
+  await expect(page.getByTestId("course-break-play-played")).toBeVisible();
+  await page.screenshot({ path: "p89-generated/P24-04/F-lv4-slash-bass-break.png" });
+});

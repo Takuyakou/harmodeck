@@ -5,6 +5,8 @@ import { emptyJazzRecords, jazzRecordsSchema, type JazzRecords } from "../../dom
 import { emptyOriginalRecords, originalRecordsSchema, type OriginalRecords } from "../../domain/chordDojo/originalRecords";
 import { emptyDrillRecords, parseDrillRecords, type VoicingDrillRecords } from "../../domain/chordDojo/voicingDrillRecords";
 import { earChordRecordSchema, type EarChordRecord } from "../../domain/earPractice/earRecords";
+import { parseHarmonyLab } from "../../domain/harmonyLab/records";
+import { emptyHarmonyLabFile, type HarmonyLabFile } from "../../domain/harmonyLab/types";
 
 /**
  * P20: the home's read-only view of the practice files. It never uses the repositories that recover or quarantine a
@@ -18,9 +20,11 @@ export interface HomeRecords {
   readonly original: HomeRecordsState<OriginalRecords>;
   readonly drill: HomeRecordsState<VoicingDrillRecords>;
   readonly ear: HomeRecordsState<readonly EarChordRecord[]>;
+  /** P27-01: read only here; the Harmony Lab screens keep their own repository. */
+  readonly harmony: HomeRecordsState<HarmonyLabFile>;
 }
 
-const readDocument = async (namespace: "jazz-progressions" | "original-practice" | "voicing-drill" | "ear-practice") => {
+const readDocument = async (namespace: "jazz-progressions" | "original-practice" | "voicing-drill" | "ear-practice" | "harmony-lab") => {
   try {
     const storage = isTauri()
       ? new TauriPracticeStorage(undefined, namespace)
@@ -64,6 +68,13 @@ async function loadEar(): Promise<HomeRecordsState<readonly EarChordRecord[]>> {
   });
   return { state: "ready", file: records };
 }
+/** P27-01: the Harmony Lab file is only read here (no recovery, no repair); a future or broken file reads as an error. */
+async function loadHarmony(): Promise<HomeRecordsState<HarmonyLabFile>> {
+  const document = await readDocument("harmony-lab");
+  if (!document) return { state: "ready", file: emptyHarmonyLabFile() };
+  const parsed = parseHarmonyLab(document.contents);
+  return parsed.ok ? { state: "ready", file: parsed.file } : { state: "error" };
+}
 
 /**
  * P23-47-fix-4: the last read, kept for this app session. Opening the Chord Dojo again shows it at once (no "—"
@@ -73,15 +84,15 @@ let lastRecords: HomeRecords | undefined;
 
 export function useHomeRecords(): HomeRecords {
   const [records, setRecords] = useState<HomeRecords>(() => lastRecords ?? {
-    jazz: { state: "loading" }, original: { state: "loading" }, drill: { state: "loading" }, ear: { state: "loading" },
+    jazz: { state: "loading" }, original: { state: "loading" }, drill: { state: "loading" }, ear: { state: "loading" }, harmony: { state: "loading" },
   });
   useEffect(() => {
     let alive = true;
     // P20 e2e: a test-set session flag delays the reads so the loading state can be observed. Production is 0.
     const delay = Number(window.sessionStorage.getItem("p20-home-read-delay") ?? 0);
     const ready = delay > 0 ? new Promise<void>((resolve) => setTimeout(resolve, delay)) : Promise.resolve();
-    void ready.then(() => Promise.all([loadJazz(), loadOriginal(), loadDrill(), loadEar()])).then(([jazz, original, drill, ear]) => {
-      lastRecords = { jazz, original, drill, ear };
+    void ready.then(() => Promise.all([loadJazz(), loadOriginal(), loadDrill(), loadEar(), loadHarmony()])).then(([jazz, original, drill, ear, harmony]) => {
+      lastRecords = { jazz, original, drill, ear, harmony };
       if (alive) setRecords(lastRecords);
     });
     return () => { alive = false; };

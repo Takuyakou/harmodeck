@@ -32,11 +32,11 @@ async function assertCaptureNoPageOverflow(page: Page) {
 test("P8.8.6 the shared status keeps empty, valid, invalid, and explicit BPM", async ({ page }) => {
   await openTextCapture(page);
   const rows = await capture(page);
-  const summary = rows.locator("[data-text-status-summary]");
-  // fix-1 item 3: no annotation count, no meter 4/4, no BPM dash; the chords and the key stay.
-  const emptySummary = "0 小節 · 0 コード · キー 未確定";
+  const count = rows.getByTestId("text-preview-count");
+  // P26 R6: the save row's summary is gone; the preview's count and the key field carry the same facts.
   await rows.getByTestId("text-progression-input").fill("");
-  await expect(summary).toHaveText(emptySummary);
+  await expect(count).toHaveText("0 小節 · 0 コード");
+  await expect(rows.getByTestId("text-progression-key")).toHaveAttribute("data-value", "auto");
   // P24-05: the empty screen shows no 「why it cannot be saved」 sentence (the design asks for none).
   await expect(rows.locator(".lv-text-save-reason")).toHaveCount(0);
   await expect(rows.getByTestId("text-progression-save")).toBeDisabled();
@@ -45,11 +45,10 @@ test("P8.8.6 the shared status keeps empty, valid, invalid, and explicit BPM", a
   await expect(rows.locator(".lv-text-toolbar-bpm input")).toHaveAttribute("placeholder", "120");
   await expect(rows.locator(".lv-text-toolbar-bpm")).not.toContainText("試聴");
   await rows.getByTestId("text-progression-input").fill("| Cmaj7 Dm7 |");
-  await expect(summary).toContainText("1 小節 · 2 コード · キー 未確定");
+  await expect(count).toHaveText("1 小節 · 2 コード");
   const bpm = rows.locator(".lv-text-toolbar-bpm input");
   await bpm.fill("120");
   await bpm.press("Enter");
-  await expect(summary).toContainText("BPM 120");
   await expect(bpm).toHaveValue("120");
   await expect(rows.locator(".lv-text-toolbar-bpm")).not.toContainText("試聴");
   await rows.getByTestId("text-progression-input").fill("| Cmaj7 ??? |");
@@ -74,7 +73,7 @@ test("P8.8.6 the shell keeps one toolbar, one footer and no legacy Capture UI", 
     await expect(rows.locator("[data-testid='legacy-text-key-block'], [data-testid='legacy-text-bpm-block'], [data-testid='legacy-text-conversion-panel'], [data-testid='legacy-text-availability-grid'], [data-testid='text-local-metronome']")).toHaveCount(0);
     // P24-05: the old 「変換前に修正」 list is gone; the one list is the shell's error list.
     await expect(rows.getByText("変換前に修正", { exact: true })).toHaveCount(0);
-    await expect(rows.locator("[data-text-status-summary]")).toHaveCount(1);
+    await expect(rows.getByTestId("text-preview-count")).toHaveCount(1);
   }
 });
 
@@ -119,7 +118,7 @@ test("P8.8.6 long charts keep the outer shell fixed at every required viewport",
     await page.setViewportSize({ width, height });
     for (const barCount of [70, 150, 200]) {
       await rows.getByTestId("text-progression-input").fill(Array.from({ length: barCount }, () => "| C Dm F G |").join("\n"));
-      await expect(rows.locator("[data-text-status-summary]")).toContainText(`${barCount} 小節`);
+      await expect(rows.getByTestId("text-preview-count")).toContainText(`${barCount} 小節`);
       await assertCaptureNoPageOverflow(page);
       const scroller = rows.getByTestId("standard-text-preview-scroll");
       const dimensions = await scroller.evaluate(element => ({ client: element.clientHeight, scroll: element.scrollHeight }));

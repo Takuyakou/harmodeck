@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { dateKey, emptyStore, type DojoStore, type Task } from "../src/domain/chordDojo/store";
-import { emptyMaster, targetForCell, type CellKey } from "../src/domain/master251/model";
+import { emptyMaster, type CellKey } from "../src/domain/master251/model";
+import { playFirstChord } from "./helpers/master251Loop";
 
 /**
  * P14 §2 (E2E 1–9) and §4: the app-wide MIDI connection and the header panel.
@@ -332,12 +333,14 @@ test.describe("modes follow the shared state", () => {
     await expect(dojoButton).toBeFocused();
   });
 
-  test("MIDI 設定 in Master pauses, opens the panel, and returns focus to the button on Escape", async ({ page }) => {
+  test("MIDI 設定 in Master stops the loop, opens the panel, and returns focus to the button on Escape", async ({ page }) => {
     await startMaster(page);
-    const button = page.locator(".master251-midi");
+    await page.getByTestId("master251-play").click();
+    await expect(page.getByTestId("master251")).toHaveAttribute("data-phase", "playing");
+    const button = page.getByTestId("master251-midi");
     await button.click();
     await expect(panel(page)).toBeVisible();
-    await expect(page.getByTestId("master251")).toHaveAttribute("data-phase", "paused");
+    await expect(page.getByTestId("master251")).toHaveAttribute("data-phase", "idle");
     await page.keyboard.press("Escape");
     await expect(button).toBeFocused();
   });
@@ -376,28 +379,33 @@ test.describe("a drop in the middle of a practice (5.1)", () => {
     await expect(page.getByTestId("midi-required-notice")).toHaveCount(0);
   });
 
-  test("Master pauses on a drop and starts the same cell again once MIDI is back and every key is up", async ({ page }) => {
+  test("Master interrupts the lap on a drop, writes nothing from it, and plays a full lap once MIDI is back", async ({ page }) => {
     await startMaster(page);
     const master = page.getByTestId("master251");
+    await page.getByTestId("master251-play").click();
+    await expect(master).toHaveAttribute("data-phase", "playing");
     await midi(page).unplug();
-    await expect(master).toHaveAttribute("data-phase", "paused");
+    // P29-01 §1-2: a lost connection interrupts the lap, so it is never handed to the record.
+    await expect(master).toHaveAttribute("data-phase", "idle");
     await expect(master.getByTestId("midi-required-notice")).toContainText("MIDI が外れました。つなぎ直すと、この課題から続けます。");
+    await page.waitForTimeout(1500);
+    expect(await page.evaluate((key) => Object.values(JSON.parse(localStorage.getItem(key)!).master251.cells).reduce((sum: number, cell) => sum + (cell as { attempts: number }).attempts, 0), DOJO_KEY)).toBe(0);
     await midi(page).plug();
-    await expect(master).not.toHaveAttribute("data-phase", "paused", { timeout: 10_000 });
+    await expect(master).toHaveAttribute("data-phase", "idle", { timeout: 10_000 });
     await expect(master).toHaveAttribute("data-cell", "A:0");
   });
 
-  test("a pause by the person is not resumed by MIDI coming back", async ({ page }) => {
+  test("a loop stopped by the person is not restarted by MIDI coming back", async ({ page }) => {
     await startMaster(page);
     const master = page.getByTestId("master251");
-    await page.locator(".master251-midi").click();
-    await expect(master).toHaveAttribute("data-phase", "paused");
+    await page.getByTestId("master251-midi").click();
+    await expect(master).toHaveAttribute("data-phase", "idle");
     await page.keyboard.press("Escape");
     await midi(page).unplug();
     await midi(page).plug();
     await expect(chip(page)).toHaveAttribute("data-midi-kind", "connected", { timeout: 10_000 });
     await page.waitForTimeout(1000);
-    await expect(master).toHaveAttribute("data-phase", "paused");
+    await expect(master).toHaveAttribute("data-phase", "idle");
   });
 });
 
@@ -451,10 +459,11 @@ test.describe("real input reaches the screens (7)", () => {
   test("2-5-1 Master: the first chord is judged from real input", async ({ page }) => {
     await startMaster(page);
     const master = page.getByTestId("master251");
-    await expect(master).toHaveAttribute("data-chord-index", "0");
-    await page.waitForTimeout(500);
-    await emit(page, [...targetForCell("A:0").chords[0].notes]);
-    await expect(master).toHaveAttribute("data-chord-index", "1");
+    await page.getByTestId("master251-play").click();
+    await expect(master).toHaveAttribute("data-phase", "playing");
+    // The loop judges inside the ii window: the card marks itself the moment the chord settles.
+    await playFirstChord(page);
+    await expect(master.getByTestId("master251-chord-0")).toHaveAttribute("data-hit", "true");
   });
 
   test("Voicing Loop: a pressed key shows as held on the keyboard", async ({ page }) => {

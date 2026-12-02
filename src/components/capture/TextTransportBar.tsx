@@ -10,6 +10,8 @@ interface Props {
   readonly sourceMatches: boolean;
   readonly primaryTestId?: string;
   readonly frozenTestId?: string;
+  /** P26 C12r: remembers the loop choice across a rebuilt transport. */
+  readonly onLoop?: (loop: boolean) => void;
 }
 
 function isEditing(target: EventTarget | null): boolean {
@@ -21,7 +23,7 @@ function isEditing(target: EventTarget | null): boolean {
  * P23-17 V5: the text intake's transport is the shared `PlaybackRow` (pausable: ▶/Ⅱ, ■, |◀, ↻).
  * The test ids, the words, the Space key, the disabled rules and the frozen notice stay exactly as they were.
  */
-export function TextTransportBar({ transport, state, snapshot, disabled, sourceMatches,
+export function TextTransportBar({ transport, state, snapshot, disabled, sourceMatches, onLoop,
   primaryTestId = "text-transport-primary", frozenTestId = "text-transport-frozen" }: Props) {
   const primary = () => {
     if (disabled) return;
@@ -52,7 +54,7 @@ export function TextTransportBar({ transport, state, snapshot, disabled, sourceM
       onStop={() => transport.stop()}
       onBeginning={() => transport.beginning()}
       loop={state.loop}
-      onLoop={(loop) => transport.setLoop(loop)}
+      onLoop={onLoop ?? ((loop) => transport.setLoop(loop))}
       primaryProps={{ "data-testid": primaryTestId }}
       stopProps={{ "data-testid": "text-transport-stop" }}
       beginningProps={{ "data-testid": "text-transport-beginning" }}

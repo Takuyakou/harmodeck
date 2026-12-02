@@ -148,6 +148,17 @@
       min-width: 2rem;
       padding-inline: 0;
     }
+
+    /* P26 C12f: the two named buttons keep their words in the 42px bar at 768. */
+    .lv-vl-transport .lv-vl-transport-primary > .lv-choice {
+      min-height: 28px;
+      padding-inline: 0.125rem;
+      font-size: 0.625rem;
+    }
+
+    .lv-vl-transport .lv-vl-transport-primary {
+      column-gap: 2px;
+    }
   }
 }
 
@@ -250,7 +261,9 @@
   }
 
   .lv-vl-picker-grid {
+    /* C10a: the row keeps the workspace's height even though the preview is self-start (its own height). */
     grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: minmax(0, 1fr);
   }
 
   /* L4: below 1024px the chosen progression goes under the list (not a stacked window). The two cards keep
@@ -350,6 +363,9 @@
     background: var(--lv-surface);
   }
 
+  .lv-vl-preview-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 8px 12px 12px; border-top: 1px solid rgb(30 41 59 / 90%); }
+  .lv-vl-preview-actions .lv-vl-preview-practice { width: 100%; }
+
   .lv-vl-preview-chip {
     border: 1px solid var(--lv-border-strong);
     border-radius: 4px;
@@ -359,48 +375,6 @@
     line-height: 1.6;
     white-space: nowrap;
   }
-
-  .lv-vl-preview-chords {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .lv-vl-preview-chord {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1px;
-    border: 1px solid var(--lv-border);
-    border-top: 2px solid var(--lv-vl-row-fn, var(--lv-border-strong));
-    border-radius: 6px;
-    background: var(--lv-surface-raised);
-    padding: 4px 6px;
-    text-align: left;
-  }
-
-  .lv-vl-preview-chord:hover {
-    border-color: var(--lv-accent);
-  }
-
-  .lv-vl-preview-chord small {
-    color: var(--lv-vl-row-fn, var(--lv-text-muted));
-    font-size: 9.5px;
-    font-weight: 700;
-  }
-
-  .lv-vl-preview-chord b {
-    min-width: 0;
-    overflow: hidden;
-    color: var(--lv-text);
-    font-size: 13px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .lv-vl-preview-chord[data-fn="T"] { --lv-vl-row-fn: var(--lv-fn-t); }
-  .lv-vl-preview-chord[data-fn="SD"] { --lv-vl-row-fn: var(--lv-fn-sd); }
-  .lv-vl-preview-chord[data-fn="SDm"] { --lv-vl-row-fn: var(--lv-fn-sdm); }
-  .lv-vl-preview-chord[data-fn="D"] { --lv-vl-row-fn: var(--lv-fn-d); }
 
   .lv-vl-preview-facts {
     grid-template-columns: auto minmax(0, 1fr);
@@ -576,7 +550,6 @@
 .lv-vl-seg {display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--lv-bg);}
 .lv-vl-seg .lv-choice {height:28px;min-height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;font-size:12.5px;}
 .lv-vl-seg .lv-choice[aria-pressed="true"] {background:var(--lv-accent-soft);color:var(--lv-accent);font-weight:700;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--lv-accent) 45%, transparent);}
-.lv-vl-switch {display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--lv-text-secondary);white-space:nowrap;}
 .lv-vl-rule-info {display:inline-grid;place-items:center;width:20px;height:20px;border:1px solid var(--lv-border-strong);border-radius:50%;font-size:11px;color:var(--lv-text-muted);cursor:help;}
 .lv-vl-then {margin-top:auto;padding-top:10px;border-top:1px solid var(--lv-border);}
 [data-testid="voicing-loop-detail"] {flex:1 1 auto;min-height:110px;display:flex;flex-direction:column;}

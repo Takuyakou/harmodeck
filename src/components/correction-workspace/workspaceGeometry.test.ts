@@ -3,10 +3,9 @@ import { buildScenarioMidi, p10Scenario } from "../../testing/p10SyntheticSongs"
 import { analyzeScenario } from "../../testing/p10SyntheticCapture";
 import { buildCorrectionModel } from "../../domain/correction/correctionModel";
 import { reviewThresholds } from "../../domain/correction/reviewThresholds";
-import { cardLabel, cardSize, followScrollLeft, leftCardInView, overlaps, playheadBeatAt, visibleBeatRange, zoomScrollLeft } from "./workspaceGeometry";
+import { bestInitialCardZoom, cardLabel, cardSize, followScrollLeft, leftCardInView, overlaps, playheadBeatAt, visibleBeatRange, zoomScrollLeft } from "./workspaceGeometry";
 
-describe("workspace geometry (P10.0-05)", () => {
-  it("draws the visible beats plus one view each side, clamped at both ends", () => {
+describe("workspace geometry (P10.0-05)", () => {  it("draws the visible beats plus one view each side, clamped at both ends", () => {
     // 16 bars of 4/4 in 640px → 10px a beat; the view shows 64 beats.
     expect(visibleBeatRange(0, 640, 10, 1200)).toEqual({ from: 0, to: 128 });
     expect(visibleBeatRange(6400, 640, 10, 1200)).toEqual({ from: 576, to: 768 });
@@ -106,5 +105,22 @@ describe("where the song starts with no card selected (P10.2 §3)", () => {
     expect(leftCardInView(cards, 10.5, 11.5)?.id).toBe("c"); // a rest at the left edge
     expect(leftCardInView(cards, 17, 20)).toBeUndefined();
     expect(leftCardInView(cards, 0, 0)?.id).toBe("a"); // before the view is measured
+  });
+});
+
+describe("P26 C6: the MIDI intake's opening scale", () => {
+  const cards = Array.from({ length: 8 }, () => ({ name: { label: "Ebmaj7b5" }, duration: 4 }));
+  const measure = (text: string, px: number) => text.length * px * 0.6;
+
+  it("takes the widest scale where 80% of the names are whole", () => {
+    // 1600 / 32 beats = 50px a beat: every 4-beat card is 198px wide, so 全体 shows every name.
+    expect(bestInitialCardZoom(cards, 1600, 4, 1600 / 32, 1600 / 8, measure)).toBe("all");
+    // 480px: 全体 and 16/8 are too narrow; only 4 bars (30px a beat) keeps the whole 「Ebmaj7b5」.
+    expect(bestInitialCardZoom(cards, 480, 4, 480 / 32, 480 / 8, measure)).toBe("4");
+  });
+
+  it("counts a root-only tiny card as not showing the name", () => {
+    const narrow = Array.from({ length: 10 }, () => ({ name: { label: "Ebmaj7b5" }, duration: 1 }));
+    expect(bestInitialCardZoom(narrow, 320, 4, 320 / 128, 320 / 8, measure)).toBe("4");
   });
 });

@@ -167,7 +167,8 @@ export const goldenCases: readonly GoldenCase[] = [
   { entry: "vault", case: "v3-read-as-v3", input: JSON.stringify(vaultV3) },
   { entry: "vault", case: "v3-quarantines-a-broken-idea", input: JSON.stringify(vaultV3Quarantine) },
   { entry: "vault", case: "v1-quarantines-a-source-bassline", input: JSON.stringify(vaultV1WithSourceBassline) },
-  { entry: "vault", case: "future-version", input: JSON.stringify({ ...vaultV2, fileVersion: 4 }) },
+  // v3.3.0: fileVersion 4 is the Vault with folders / own order, so the first unknown one is 5.
+  { entry: "vault", case: "future-version", input: JSON.stringify({ ...vaultV2, fileVersion: 5 }) },
   { entry: "vault", case: "invalid-json", input: "{\"app\":\"loopvault\"," },
   { entry: "vault", case: "missing-app", input: JSON.stringify({ fileVersion: 2, settings: { monthlyGoal: 1 }, ideas: [] }) },
   { entry: "vault", case: "unknown-settings-key", input: JSON.stringify({ ...vaultV2, settings: { monthlyGoal: 1, extra: true } }) },

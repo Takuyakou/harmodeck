@@ -21,10 +21,10 @@
 
 - `npm run build` — `tsc && vite build`。型検査が通ってから Vite が `dist/` を作る(`package.json`)。Tauri はこの `dist/` を読む(`src-tauri/tauri.conf.json` の `frontendDist` が `../dist`)。
 - `npm run tauri -- build` — `beforeBuildCommand` の `npm run build` の後に Rust を release でビルドし、配布物を作る。`bundle.targets` が `all` なので、NSIS の `setup.exe` と MSI が出る(`src-tauri/tauri.conf.json`)。
-- 出力は `src-tauri/target/` の下。exe の名前は `loop-vault`(`src-tauri/Cargo.toml` の `package.name`)、インストーラーは `target/release/bundle/` に出る。
+- 出力は `src-tauri/target/` の下。exe の名前は `HarmoDeck.exe`(`src-tauri/Cargo.toml` の `[[bin]]` / `src-tauri/tauri.conf.json` の `mainBinaryName`)、インストーラーは `target/release/bundle/` に出る。
 - インストーラーを作らず exe だけ作る時は `npm run tauri -- build --no-bundle`(README の「ビルド」)。
 - 出力はリポジトリに入れない。`.gitignore` が `dist/`・`target/`・`src-tauri/target/` を除外し、`npm run check:staged` も `src-tauri/target` を拒む(`scripts/check-staged-files.mjs`)。
-- 配布するファイルの名前は `Loop.Vault_<version>_x64-setup.exe`・`Loop.Vault_<version>_x64_en-US.msi`・`loop-vault.exe`・`SHA256SUMS`(README の「ダウンロードするファイル」)。
+- 配布するファイルの名前は `HarmoDeck_<version>_x64-setup.exe`・`HarmoDeck_<version>_x64_en-US.msi`・`HarmoDeck.exe`・`SHA256SUMS`(README の「ダウンロードするファイル」)。
 
 ## テストの組
 
@@ -40,6 +40,7 @@
 | `npm run test:full` | merge candidate 用。型検査・lint・docs/AI/privacy・production build・Vitest 全件・Playwright の core を、キャッシュを使わず新しい状態で全部。 | 統合の前。 |
 | `npm run test:full:all` | FULL に extended の E2E も足す(light 全件と heavy の 2 回)。 | 時間をかけて全部見る時。 |
 | `npm run test:e2e:extended` | extended の E2E だけ(archive/sweep の light と heavy)。 | FULL の後に重い所だけ確かめる時。 |
+| `npm run test:archive` | `scripts/archive/**` と影研究のテストだけ(`vitest.archive.config.ts`。`npm test`・`test:fast`・`test:full`・`test:full:all` からは外してある)。 | 昔の評価用の道具を、直した時に確かめる時。 |
 
 パスはリポジトリからの相対で、複数渡せる。
 
@@ -53,6 +54,7 @@ npm run test:ui -- e2e/voicing-loop-v2.spec.ts
 - UI はパスが無ければ決まった 9 本。`--changed` を付けると差分から選ぶ(`run.mjs`)。
 - `--explain` で、どのファイルを持ち主の契約として選んだかを全部出す。
 - `--fresh` で PASS キャッシュを使わない。FULL・FULL-ALL・extended は初めからキャッシュを使わない(`scripts/test-dx/cache.mjs` の `cacheEnabled`)。
+- 新しい E2E は、版ごとの `p26-*.spec.ts` のようなファイルを増やさず、その機能の既存の持ち主の spec へ足す。持ち主が無い時だけ新しい spec を作る。
 - FULL は、ESLint・class と source の lint・アプリと E2E の型検査・phase docs と AI handoff と docs layout と privacy の検査・production build・ランナーの Node テストを並べ、その後に Vitest 全件、Playwright の core、`git diff --check`、追跡 PNG の検査を行う(`run.mjs` の `runFull`)。0 件で通ることはない(`finishStep`)。
 
 ブラウザのテスト(`scripts/run-playwright-visual-tests.mjs`)は、アプリの型検査 → fixture の `vite build` → Playwright の順に走る。

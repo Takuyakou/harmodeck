@@ -24,7 +24,7 @@ test("Final Capture empty and populated states follow the single-toolbar contrac
   await expect(empty).not.toContainText("書き方の早見");
   // fix-1 item 3: the status chip and the empty BPM are gone from the two headings; the summary keeps
   // the bar count, the chords and the key only.
-  await expect(capture.getByTestId("text-progression-capability-summary")).toContainText("キー 未確定");
+  await expect(capture.getByTestId("text-progression-key")).toHaveAttribute("data-value", "auto");
   await expect(capture.getByTestId("text-progression-save")).toBeDisabled();
   // P24-05: the empty screen deliberately shows no reason sentence.
   await expect(capture.locator("#text-progression-save-reason")).toHaveCount(0);
@@ -74,10 +74,10 @@ test("Final Capture keeps transport states, BPM provenance and offline font acce
   await capture.getByTestId("text-progression-input").fill("| C Dm F G |");
   const bpm = capture.getByTestId("text-progression-bpm");
   await expect(bpm).toHaveValue("");
-  await expect(capture.getByTestId("text-progression-capability-summary")).not.toContainText("BPM");
+  await expect(capture.getByTestId("text-preview-count")).not.toContainText("BPM");
   await bpm.fill("120");
   await bpm.press("Enter");
-  await expect(capture.getByTestId("text-progression-capability-summary")).toContainText("BPM 120");
+  await expect(bpm).toHaveValue("120");
   const primary = capture.getByTestId("text-transport-primary");
   const name = capture.getByTestId("text-progression-name");
   const save = capture.getByTestId("text-progression-save");
@@ -94,9 +94,10 @@ test("Final Capture keeps transport states, BPM provenance and offline font acce
     }
   });
   const loop = capture.getByTestId("text-transport-loop");
-  await expect(loop).toHaveAttribute("aria-pressed", "false");
-  await loop.click();
+  // P26 C12r: the text intake starts looping.
   await expect(loop).toHaveAttribute("aria-pressed", "true");
+  await loop.click();
+  await expect(loop).toHaveAttribute("aria-pressed", "false");
   await expect(loop).not.toContainText("ON");
   const metro = page.getByTestId("global-metronome");
   await metro.click();

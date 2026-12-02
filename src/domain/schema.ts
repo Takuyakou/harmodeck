@@ -294,12 +294,24 @@ export const savedTextSourceSchema: z.ZodType<SavedTextSourceV1> = z.object({
   }).strict()).min(1).max(EXTENDED_TEXT_LIMITS.maxHarmonicSpans),
 }).strict();
 
+export const vaultFolderSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().min(1).max(40),
+    createdAt: isoDateSchema,
+  })
+  .strict();
+
 export const savedProgressionBlockSchema = z
   .object({
     id: z.string().uuid(),
     origin: z.literal("live-midi").optional(),
     confidence: z.number().min(0).max(1).optional(),
     pinned: z.boolean().default(false),
+    /** P26 C5 R18: one-level folder; missing means 未分類. */
+    folderId: z.string().uuid().optional(),
+    /** P26 C8: rank in 自分で並べた順; missing means never ordered. */
+    vaultOrder: z.number().finite().optional(),
     sourceAssetId: z.string().uuid().optional(),
     sourceFileName: z.string().optional(),
     sourceFingerprint: z.string().optional(),
@@ -372,6 +384,7 @@ export const vaultFileSchema: z.ZodType<VaultFile, unknown> = z
     app: z.literal("loopvault"),
     fileVersion: z.literal(2),
     settings: vaultSettingsSchema,
+    folders: z.array(vaultFolderSchema).default([]),
     ideas: z.array(songIdeaSchema),
   })
   .strict();
@@ -379,8 +392,9 @@ export const vaultFileSchema: z.ZodType<VaultFile, unknown> = z
 const vaultEnvelopeSchema = z
   .object({
     app: z.literal("loopvault"),
-    fileVersion: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    fileVersion: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
     settings: vaultSettingsSchema,
+    folders: z.array(z.unknown()).optional(),
     ideas: z.array(z.unknown()),
   })
   .strict();
@@ -417,7 +431,7 @@ export type VaultParseResult =
     };
 
 export function parseVaultFileJson(raw: string): VaultParseResult {
-  return parseVaultFileJsonWithMaximumVersion(raw, 3);
+  return parseVaultFileJsonWithMaximumVersion(raw, 4);
 }
 
 /** Compatibility evidence for the supported v1.1.0 TypeScript reader path. */
@@ -427,7 +441,7 @@ export function parseVaultFileJsonAsLegacyV1(raw: string): VaultParseResult {
 
 function parseVaultFileJsonWithMaximumVersion(
   raw: string,
-  maximumVersion: 1 | 2 | 3,
+  maximumVersion: 1 | 2 | 3 | 4,
 ): VaultParseResult {
   let parsed: unknown;
 
@@ -479,10 +493,18 @@ function parseVaultFileJsonWithMaximumVersion(
     });
   });
 
+  const folders = (envelope.data.folders ?? []).flatMap((folder, index) => {
+    const parsedFolder = vaultFolderSchema.safeParse(folder);
+    if (parsedFolder.success) return [parsedFolder.data];
+    quarantine.push({ index, value: folder, issues: parsedFolder.error.issues });
+    return [];
+  });
+
   const vault = normalizeVaultPracticeCompatibility({
     app: envelope.data.app,
     fileVersion: 2,
     settings: envelope.data.settings,
+    folders,
     ideas,
   });
   return { ok: true, vault, quarantine };

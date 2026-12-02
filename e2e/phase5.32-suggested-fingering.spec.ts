@@ -25,8 +25,8 @@ test("P5.32 shows the resolved two-hand plan, edits personal fingering, and pres
   await expect(workspace.getByTestId("voicing-loop-current-degree")).toHaveText("Ⅰmaj7");
   await expect(workspace.getByTestId("voicing-loop-next-degree")).toHaveText("Ⅱm7");
   await expect(workspace.getByTestId("voicing-loop-event-degree")).toHaveText(["Ⅰ", "Ⅱ"]);
-  // P23-32 T4: 「おすすめ運指を表示」 is a switch now.
-  await expect(workspace.getByRole("switch", { name: "おすすめ運指を表示" })).toHaveAttribute("aria-checked", "true");
+  // P26 C12f: 「運指」 is a named button now.
+  await expect(workspace.getByRole("button", { name: "運指", exact: true })).toHaveAttribute("aria-pressed", "true");
   // P23-20 L1: the note and the chord tone sit in each used slot card; the finger names are the card heads.
   await expect(workspace.getByTestId("voicing-loop-left-hand").locator(".voicing-hand-slot-pitch").first()).not.toBeEmpty();
   await expect(workspace.getByTestId("voicing-loop-left-hand").locator(".voicing-hand-slot-degree").first()).not.toBeEmpty();
@@ -73,17 +73,17 @@ test("P5.32 shows the resolved two-hand plan, edits personal fingering, and pres
     .getByRole("button", { name: "キャンセル", exact: true }).click();
   await expect(workspace.getByTestId("voicing-loop-right-hand")).toContainText("おすすめ");
 
-  // P23-32 T4: 「おすすめ運指を表示」 is a switch now (aria-checked, not a checkbox).
-  const fingeringSwitch = workspace.getByRole("switch", { name: "おすすめ運指を表示" });
+  // P26 C12f: 「運指」 is a named button now (aria-pressed, not a checkbox).
+  const fingeringSwitch = workspace.getByRole("button", { name: "運指", exact: true });
   await fingeringSwitch.click();
-  await expect(fingeringSwitch).toHaveAttribute("aria-checked", "false");
+  await expect(fingeringSwitch).toHaveAttribute("aria-pressed", "false");
   // P23-20 L1: with the fingering hidden the cards keep the notes and tones, and their finger names go away.
   await expect(workspace.getByTestId("voicing-loop-current-voicing").locator(".voicing-hand-slot-finger").first()).toHaveText("");
   await expect(workspace.getByTestId("voicing-loop-current-voicing").locator(".voicing-hand-slot-pitch").first()).not.toBeEmpty();
   await expect(workspace.getByTestId("voicing-loop-current-voicing").locator(".voicing-hand-slot-degree").first()).not.toBeEmpty();
   await expect(workspace.locator("[data-finger-label]")).toHaveCount(0);
   await fingeringSwitch.click();
-  await expect(fingeringSwitch).toHaveAttribute("aria-checked", "true");
+  await expect(fingeringSwitch).toHaveAttribute("aria-pressed", "true");
 
   await page.getByLabel("カウントイン").selectOption("0");
   await workspace.getByRole("button", { name: /開始/ }).click();

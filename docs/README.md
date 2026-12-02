@@ -1,6 +1,6 @@
-# Loop Vault のドキュメント
+# HarmoDeck のドキュメント
 
-Loop Vault の設計と記録の案内です。最初にここを開いてください。
+HarmoDeck（旧称 Loop Vault）の設計と記録の案内です。最初にここを開いてください。
 (English: this is the index of the design documents. The documents are written in Japanese.)
 
 ## どこに何があるか

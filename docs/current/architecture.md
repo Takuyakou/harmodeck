@@ -1,8 +1,8 @@
-# アーキテクチャ(v3.2.0)
+# アーキテクチャ(v4.0.0)
 
 ## フォルダの役割
 
-Loop Vault は Tauri v2 のデスクトップアプリです。画面の切り替えは `src/App.tsx` の `AppView` で行い、ネイティブ側は `src-tauri/` にあります(`src/components/AppShell.tsx:28-35`)。Live MIDI のミニウィンドウだけは別の WebView です(`src/main.tsx:10-22`)。
+HarmoDeck（旧称 Loop Vault）は Tauri v2 のデスクトップアプリです(保存先のアプリディレクトリ名は互換性維持のため `loopvault` を継続)。画面の切り替えは `src/App.tsx` の `AppView` で行い、ネイティブ側は `src-tauri/` にあります(`src/components/AppShell.tsx:28-35`)。Live MIDI のミニウィンドウだけは別の WebView です(`src/main.tsx:10-22`)。
 
 - **`src/domain/`** — 計算の本体。コード名の解釈と表記(`chords.ts`、`chordIdentity.ts`)、MIDI の解析(`midi/`)、テキストの取り込み(`textProgression.ts`、`textNormalize.ts`、`txtJazzParser*`)、ボイシング(`voicing/`、`voicingRules/`、`voicingShapes/`、`voicingPractice/`)、進行の編集・分類・練習(`progressionEditing/`、`progressionClassification/`、`progressionVoicingPractice/`、`practice/`)、保存形式(`repository.ts`、`schema.ts`、`types.ts`)。React と Tone の import は 0 件で、入出力はプレーンなデータです。Chord Dojo と Ear Practice の記録のように、保存アダプタを domain の中に持つ所もあります(`chordDojo/storage.ts`、`earPractice/earRecordRepository.ts`)。
 - **`src/views/`** — 画面。`HomeView.tsx`、`CaptureView.tsx`、`VaultView.tsx`、`DetailView.tsx`、`ProgressionDetailView.tsx`、`SettingsView.tsx`、`ProgressionVoicingPracticeView.tsx` と、`chord-dojo/`、`ear-practice/`、`capture/`、`home/`、`vault/`、`voicing-loop/` の各画面。Vault に関わる画面は、`src/App.tsx` が購読した状態と操作を props で受け取ります(`src/App.tsx:952-1220`)。画面専用のフックと描画部品も同じフォルダに置きます(`home/timelinePlayhead.ts`、`vault/vaultLibrary.ts`)。

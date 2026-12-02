@@ -21,15 +21,15 @@ test("VL-12 Space shortcut respects native controls and keeps keyboard focus vis
   await expect(workspace.getByRole("button", { name: "一時停止" })).toBeVisible();
   await page.keyboard.press("Space");
   await expect(workspace.getByRole("button", { name: "再開" })).toBeVisible();
-  // P25 V25-8: Space on a control of the bar (the お手本の音 switch) starts / pauses the transport and does not press
+  // P25 V25-8: Space on a control of the bar (the お手本の音 button) starts / pauses the transport and does not press
   // the control; Enter presses it.
-  const reference = workspace.getByRole("switch", { name: "お手本の音" });
+  const reference = workspace.getByRole("button", { name: "お手本の音" });
   await reference.focus();
   await page.keyboard.press("Space");
-  await expect(reference).toHaveAttribute("aria-checked", "true");
+  await expect(reference).toHaveAttribute("aria-pressed", "true");
   await expect(workspace.getByRole("button", { name: "一時停止" })).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(reference).toHaveAttribute("aria-checked", "false");
+  await expect(reference).toHaveAttribute("aria-pressed", "false");
   const timeline = workspace.getByTestId("voicing-loop-timeline-viewport");
   await timeline.focus();
   expect(await timeline.evaluate((node) => getComputedStyle(node).outlineStyle)).not.toBe("none");

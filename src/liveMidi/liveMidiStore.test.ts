@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { makeChordSymbol } from "../domain/chords";
+import { createLiveNoteState } from "../domain/liveMidi";
 import type { LiveMidiServiceSnapshot } from "./liveMidiService";
 import { createLiveMidiStore, type LiveMidiServicePort } from "./liveMidiStore";
 import type { LiveMidiDevice, RawLiveMidiEventBatch } from "./types";
@@ -128,6 +130,53 @@ describe("Live MIDI store", () => {
     epochMs = 1_450;
     scheduled?.callback();
     expect(store.getState().history.map((entry) => entry.label)).toEqual(["C"]);
+  });
+
+  it("drops one chord of the trail and empties the big chord only while no key is down", async () => {
+    const mock = service();
+    const store = createLiveMidiStore({
+      service: mock.value,
+      loadPreferences: () => ({}),
+      savePreferences: vi.fn(),
+      setInterval: (() => 1) as never,
+      clearInterval: vi.fn(),
+    });
+    const entries = [
+      { id: "one", chord: makeChordSymbol(0, "maj"), label: "C", notes: [60, 64, 67], startedAtMs: 0, committedAtMs: 0 },
+      { id: "two", chord: makeChordSymbol(7, "maj"), label: "G", notes: [55, 59, 62], startedAtMs: 20, committedAtMs: 20 },
+    ];
+    const confirmed = {
+      kind: "chord" as const,
+      chord: makeChordSymbol(7, "maj"),
+      alternatives: [],
+      label: "G",
+      notes: [55, 59, 62],
+      noteNames: ["G", "B", "D"],
+      bass: 7,
+    };
+    store.setState({ historyState: { entries }, history: entries, confirmedChord: confirmed });
+
+    // V401-01: the × of one chip drops that chord only.
+    store.getState().removeHistoryEntry("one");
+    expect(store.getState().history.map((entry) => entry.label)).toEqual(["G"]);
+    expect(store.getState().historyState.entries.map((entry) => entry.id)).toEqual(["two"]);
+
+    // With no key down the big chord goes back to its first state as well.
+    store.getState().clearSession();
+    expect(store.getState().history).toEqual([]);
+    expect(store.getState().confirmedChord.kind).toBe("empty");
+    expect(store.getState().provisionalChord).toBeUndefined();
+
+    // While a key is still down only the trail empties; the chord stays where it is.
+    store.setState({
+      historyState: { entries },
+      history: entries,
+      confirmedChord: confirmed,
+      notes: { ...createLiveNoteState(), held: new Map([["0:60", { count: 1, velocity: 100, sinceMs: 0, lastEventMs: 0 }]]) },
+    });
+    store.getState().clearSession();
+    expect(store.getState().history).toEqual([]);
+    expect(store.getState().confirmedChord.label).toBe("G");
   });
 
   it("stores a preferred device from settings without opening it", async () => {

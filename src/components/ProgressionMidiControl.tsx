@@ -9,6 +9,7 @@ import { FileMusic, GripVertical } from "lucide-react";
 import type { ProgressionMidiExportResult } from "../domain/midiExport";
 import {
   prepareProgressionDragFile,
+  sanitizeProgressionMidiFileName,
   saveProgressionMidi,
   type PreparedProgressionMidiDragFile,
   type ProgressionMidiSaveResult,
@@ -20,11 +21,15 @@ import {
 import { Button } from "./ui";
 
 const DRAG_THRESHOLD_PX = 6;
+/** P26 R14: the fixed ghost is ~154px wide; keep that plus an 8px margin inside the window. */
+const GHOST_VIEWPORT_WIDTH = 176;
+const GHOST_VIEWPORT_HEIGHT = 52;
 
 export interface ProgressionMidiControlActions {
   save(result: ProgressionMidiExportResult): Promise<ProgressionMidiSaveResult>;
   prepare(
     result: ProgressionMidiExportResult,
+    fileName?: string,
   ): Promise<PreparedProgressionMidiDragFile>;
   startDrag(
     prepared: PreparedProgressionMidiDragFile,
@@ -40,6 +45,8 @@ interface ProgressionMidiControlProps {
   label?: string;
   /** P23-15b N2: the name this control goes by where it is used; the long sentence by default. */
   ariaLabel?: string;
+  /** P26 C9f: the DAW receives `<name>.mid` (sanitised); the drag label shows that name. */
+  progressionName?: string;
 }
 
 interface PointerGesture {
@@ -48,6 +55,7 @@ interface PointerGesture {
   startY: number;
   held: boolean;
   dragStarted: boolean;
+  target: HTMLButtonElement;
   prepared: Promise<
     | { ok: true; artifact: PreparedProgressionMidiDragFile }
     | { ok: false; error: unknown }
@@ -67,11 +75,18 @@ export function ProgressionMidiControl({
   setToast,
   label,
   ariaLabel,
+  progressionName,
 }: ProgressionMidiControlProps) {
   const [state, setState] = useState<
     "idle" | "preparing" | "dragging" | "saving"
   >("idle");
+  // P26 R14 A: a small MIDI ghost follows the pointer while the native drag is prepared/under way.
+  const [ghost, setGhost] = useState<{ x: number; y: number }>();
   const [inlineError, setInlineError] = useState<string>();
+  // P26 C9f: the name of the file the DAW receives, once the prepare call has answered.
+  const [preparedName, setPreparedName] = useState<string>();
+  const fileName = sanitizeProgressionMidiFileName(progressionName ?? "");
+  const dragFileName = preparedName ?? fileName;
   const statusId = useId();
   const gesture = useRef<PointerGesture>();
   const suppressClick = useRef(false);
@@ -80,11 +95,10 @@ export function ProgressionMidiControl({
   const tooltip = "ドラッグしてDAWへ。クリックしてMIDIファイルとして保存";
   const statusText = state === "preparing"
     ? ("MIDIを準備中")
-    : state === "dragging"
-      ? ("DAWへドラッグ中")
-      : state === "saving"
-        ? ("保存先を選択中")
-        : undefined;
+    : state === "saving"
+      ? ("保存先を選択中")
+      : undefined;
+  const dragging = state === "preparing" || state === "dragging";
 
   async function save() {
     if (!result || disabledReason || state !== "idle") return;
@@ -106,8 +120,11 @@ export function ProgressionMidiControl({
 
   function beginPointerGesture(event: ReactPointerEvent<HTMLButtonElement>) {
     if (!result || disabledReason || state !== "idle" || event.button !== 0) return;
-    const prepared = actions.prepare(result).then(
-      (artifact) => ({ ok: true as const, artifact }),
+    const prepared = actions.prepare(result, fileName).then(
+      (artifact) => {
+        setPreparedName(artifact.fileName);
+        return { ok: true as const, artifact };
+      },
       (error: unknown) => ({ ok: false as const, error }),
     );
     gesture.current = {
@@ -116,6 +133,7 @@ export function ProgressionMidiControl({
       startY: event.clientY,
       held: true,
       dragStarted: false,
+      target: event.currentTarget,
       prepared,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -126,9 +144,12 @@ export function ProgressionMidiControl({
     if (
       !current
       || current.pointerId !== event.pointerId
-      || current.dragStarted
       || !current.held
     ) {
+      return;
+    }
+    if (current.dragStarted) {
+      setGhost({ x: event.clientX, y: event.clientY });
       return;
     }
     const distance = Math.hypot(
@@ -138,6 +159,7 @@ export function ProgressionMidiControl({
     if (distance < DRAG_THRESHOLD_PX) return;
     current.dragStarted = true;
     suppressClick.current = true;
+    setGhost({ x: event.clientX, y: event.clientY });
     setState("preparing");
     setInlineError(undefined);
     void runNativeDrag(current);
@@ -154,20 +176,33 @@ export function ProgressionMidiControl({
       return;
     }
     setState("dragging");
+    // P26 C7c: once the OS drag starts, pointer moves stop; hide the in-app ghost and let the dashed button
+    // carry the state until the drop resolves.
+    // P26 C7i: the gesture ends here too, since the OS drag may swallow the pointerup; a later pointermove
+    // must not bring the ghost back.
+    finishGesture(current);
+    setGhost(undefined);
     try {
       const dragResult = await actions.startDrag(prepared.artifact);
       if (dragResult.status === "error") {
         showDragError();
         return;
       }
-      if (dragResult.status === "dropped") {
-        setToast("MIDIをDAWへ渡しました。", "success");
-      }
     } catch {
       showDragError();
       return;
     } finally {
+      finishGesture(current);
+      setGhost(undefined);
       setState("idle");
+    }
+  }
+
+  function finishGesture(current: PointerGesture) {
+    current.held = false;
+    if (gesture.current === current) gesture.current = undefined;
+    if (current.target.hasPointerCapture?.(current.pointerId)) {
+      current.target.releasePointerCapture(current.pointerId);
     }
   }
 
@@ -182,18 +217,19 @@ export function ProgressionMidiControl({
     if (gesture.current?.pointerId === event.pointerId) {
       gesture.current.held = false;
     }
+    setGhost(undefined);
     if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-2" data-midi-export-control>
+    <div className="flex min-w-0 items-center gap-2" data-midi-export-control data-dragging={dragging ? "true" : undefined}>
       <Button
         type="button"
         variant="secondary"
         size="sm"
-        className="cursor-grab active:cursor-grabbing"
+        className="lv-midi-export-button cursor-grab active:cursor-grabbing"
         aria-label={ariaLabel ?? accessibleName}
         aria-describedby={statusId}
         title={disabledReason ?? tooltip}
@@ -230,8 +266,21 @@ export function ProgressionMidiControl({
         aria-live="polite"
         role={inlineError ? "alert" : "status"}
       >
-        {inlineError ?? statusText ?? disabledReason}
+        {inlineError ?? (dragging ? "" : statusText ?? disabledReason)}
       </span>
+      {ghost ? (
+        <span
+          className="lv-midi-drag-ghost"
+          style={{
+            left: typeof window === "undefined" ? ghost.x + 14 : Math.max(8, Math.min(ghost.x + 14, window.innerWidth - GHOST_VIEWPORT_WIDTH)),
+            top: typeof window === "undefined" ? ghost.y + 12 : Math.max(8, Math.min(ghost.y + 12, window.innerHeight - GHOST_VIEWPORT_HEIGHT)),
+          }}
+          aria-hidden="true"
+        >
+          <span className="lv-midi-drag-ghost-badge">MIDI</span>
+          <span className="lv-midi-drag-ghost-name" data-testid="midi-drag-ghost-name">{dragFileName}</span>
+        </span>
+      ) : null}
     </div>
   );
 }

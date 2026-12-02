@@ -8,6 +8,7 @@ import {
   liveChordHistoryDeadline,
   provisionalChordReadyAt,
   reduceLiveNoteState,
+  soundingNotes,
   stabilizeLiveChord,
   updateLiveChordHistory,
   detectionKey,
@@ -64,6 +65,8 @@ export interface LiveMidiStoreState {
   setShowHistory: (show: boolean) => void;
   setAlwaysOnTop: (alwaysOnTop: boolean) => void;
   clearSession: () => void;
+  /** V401-01: drop one chord of the trail (the × on a chip), keeping the rest. */
+  removeHistoryEntry: (id: string) => void;
   resetLatencyMetrics: () => void;
 }
 
@@ -226,7 +229,19 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
 
     clearSession() {
       historySequence = 0;
-      set({ historyState: createLiveChordHistoryState(), history: [] });
+      // V401-01: with no key down the big chord is cleared too, so the window is empty as it was on the first open.
+      // While the player still holds a chord only the trail empties and the chord stays where it is.
+      const keyDown = soundingNotes(get().notes).length > 0;
+      set({
+        historyState: createLiveChordHistoryState(),
+        history: [],
+        ...(keyDown ? {} : { confirmedChord: emptyLiveChordDetection(), provisionalChord: undefined }),
+      });
+    },
+
+    removeHistoryEntry(id) {
+      const entries = get().historyState.entries.filter((entry) => entry.id !== id);
+      set({ historyState: { ...get().historyState, entries }, history: entries });
     },
 
     resetLatencyMetrics() {

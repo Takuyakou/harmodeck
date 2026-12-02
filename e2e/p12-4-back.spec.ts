@@ -161,12 +161,17 @@ test.describe('Esc steps one level outward',()=>{
   await expect(page.getByRole('button',{name:'定番の進行',exact:true})).toBeFocused();
  });
 
- test('2-5-1 Master: the first Esc pauses, the second goes back',async({page})=>{
+ test('2-5-1 Master: the first Esc stops playback, the second goes back',async({page})=>{
   await open(page);
   await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();
   await expect(page.getByTestId('master251')).toBeVisible();
+  await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','idle');
+  await page.getByTestId('master251-play').click();
+  await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','playing');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.locator('body').press('Escape');
-  await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','paused');
+  await expect(page.getByTestId('master251')).toBeVisible();
+  await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','idle');
   await page.locator('body').press('Escape');
   await expect(top(page)).toBeVisible();
  });

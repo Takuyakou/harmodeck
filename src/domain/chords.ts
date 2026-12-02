@@ -324,7 +324,16 @@ function parseChordLabelWithPolicy(label: string, allowExtendedText: boolean): C
 
   let altered = false;
   let aliasTensions: Tension[] = [];
+  /** P26 C12p: a written minor 6/9 keeps its own spelling in the label (`Am6/9`, not `Am6(9)`). */
+  let typedLabel: string | undefined;
   if (allowExtendedText) {
+    // P26 R16: a minor triad with an added 9 (no 7th) — `madd9`, `m(add9)`, `madd2`, `m(add2)`.
+    rest = rest.replace(/^(?:m|min)(?:add9|\(add9\)|add2|\(add2\))$/i, "m(9)");
+    // P26 C12p: a minor 6/9 — `Am6/9`, `Cm6/9` (the fraction's bass was already taken off above).
+    if (/^(?:m|min|-)6\/9$/i.test(rest)) {
+      typedLabel = trimmed;
+      rest = "m6(9)";
+    }
     if (/^(?:7alt|7\(alt\)|alt)$/i.test(rest)) {
       altered = true;
       rest = "7";
@@ -381,7 +390,7 @@ function parseChordLabelWithPolicy(label: string, allowExtendedText: boolean): C
   const semantic = allowExtendedText
     ? applyTextSemanticPolicy(symbol, writtenQuality, parenthesized.tensions) : symbol;
   if (!allowExtendedText) return { ...semantic, label: labelFromSymbol(semantic) };
-  return { ...semantic, label: keepTypedBass(formatTextChordSymbol(semantic), semantic, bassMatch?.[1]) };
+  return { ...semantic, label: typedLabel ?? keepTypedBass(formatTextChordSymbol(semantic), semantic, bassMatch?.[1]) };
 }
 
 /** Text-only semantic repair; the legacy Product/MIDI parser is untouched. */

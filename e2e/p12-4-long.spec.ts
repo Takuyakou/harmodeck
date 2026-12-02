@@ -69,14 +69,19 @@ test.describe('the list',()=>{
  });
 });
 
-/** From the list: the card's key is chosen, the pass is "see → memorize → recall". Leaves the page in the recall pass. */
-async function openFromList(page:Page,title:string,id:string,key:number){
+/** From the list: the card's key is chosen and the practice opens at its first pass. */
+async function startFromList(page:Page,title:string,key:number){
  await openDojo(page);
  await page.getByRole('button',{name:'定番の進行',exact:true}).click();
  const target=card(page,title);
  await target.getByLabel(`${title}のキー`).selectOption(String(key));
  await target.getByRole('button', { name: / を練習する$/ }).click();
  await expect(page.locator('[data-dojo-screen=practice]')).toBeVisible();
+}
+
+/** From the list: the card's key is chosen, the pass is "see → memorize → recall". Leaves the page in the recall pass. */
+async function openFromList(page:Page,title:string,id:string,key:number){
+ await startFromList(page,title,key);
  const count=expected[id]![key]!.notes.length;
  await expect(page.locator('.dojo-chord-cards>button')).toHaveCount(count);
  await playChords(page,id,key,count-1);
@@ -91,7 +96,7 @@ test.describe('playing one key through',()=>{
  // P23-49: each test plays a whole form through MIDI (about 28 seconds alone). Under FULL's parallel load the 30-second
  // budget ran out (P23-48-fix-1). test.slow() gives the long scenario three times the budget; no check is changed.
  test.slow();
- test('playing every chord to the end records the key, and then waits: no key follows by itself',async({page})=>{
+ test('playing every chord to the end records the key, waits, and 同じキーでもう一度 starts another pass',async({page})=>{
   const count=await openFromList(page,'マイナーブルース','jf-minor-blues',F);
   await playChords(page,'jf-minor-blues',F,count-1);
   const last=expected['jf-minor-blues']![F]!.notes[count-1]!;
@@ -105,14 +110,7 @@ test.describe('playing one key through',()=>{
   await expect(page.getByTestId('keydone-same')).toBeVisible();
   await expect(page.getByTestId('keydone-next')).toBeVisible();
   await expect(page.getByTestId('dojo-keydone').locator('.dojo-key-status')).toHaveCount(6);
- });
-
- test('"同じキーでもう一度" starts another pass; the back button goes to the list',async({page})=>{
-  const count=await openFromList(page,'マイナーブルース','jf-minor-blues',F);
-  await playChords(page,'jf-minor-blues',F,count-1);
-  const last=expected['jf-minor-blues']![F]!.notes[count-1]!;
-  await emit(page,last);await emit(page,last,false);
-  await expect(page.getByTestId('dojo-keydone')).toBeVisible({timeout:10000});
+  // 「同じキーでもう一度」 starts another pass; the back button goes to the list (P26 B4: one full play for both checks).
   await page.getByTestId('keydone-same').click();
   await expect(page.locator('[data-dojo-screen=practice]')).toBeVisible();
   await expect(page.locator('.dojo-chord-cards>button')).toHaveCount(count);
@@ -133,7 +131,7 @@ test.describe('playing one key through',()=>{
  });
 
  test('a pass stopped half way does not record the key',async({page})=>{
-  await openFromList(page,'ジャズブルース','jf-jazz-blues',F);
+  await startFromList(page,'ジャズブルース',F);
   await playChords(page,'jf-jazz-blues',F,4);
   await page.getByTestId('dojo-back').click();
   await expect(card(page,'ジャズブルース')).toBeVisible();
@@ -143,7 +141,8 @@ test.describe('playing one key through',()=>{
 
  test('the card being played stays in view when the form wraps onto several rows',async({page})=>{
   await page.setViewportSize({width:768,height:640});
-  const count=await openFromList(page,'ジャズブルース','jf-jazz-blues',F);
+  await startFromList(page,'ジャズブルース',F);
+  const count=expected['jf-jazz-blues']![F]!.notes.length;
   await playChords(page,'jf-jazz-blues',F,count-2);
   await expect(page.locator('.dojo-chord-cards>button[data-current=true]')).toBeInViewport();
  });

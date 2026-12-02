@@ -71,7 +71,7 @@ describe("TitleBar", () => {
     await act(async () => root.render(<TitleBar onSearch={vi.fn()} />));
     const bar = container.querySelector("[data-titlebar]")!;
     expect(bar.hasAttribute("data-tauri-drag-region")).toBe(true);
-    expect(bar.textContent).toContain("Loop Vault");
+    expect(bar.textContent).toContain("HarmoDeck");
     for (const control of container.querySelectorAll("button")) {
       expect(control.hasAttribute("data-tauri-drag-region")).toBe(false);
     }

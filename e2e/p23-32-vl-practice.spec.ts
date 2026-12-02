@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { assertNoHorizontalOverflow } from "./helpers/app";
 
@@ -235,6 +235,196 @@ test("P23-32 C6: the bar keeps three state words and no BPM / range clear / MIDI
   }
 });
 
+/** P26 C12f: 運指・お手本の音・弾き合わせ are named buttons that stay readable on the one transport line. */
+test("C12f: the three named buttons keep their words at 1440×900, 1280×720 and 1024×720", async ({ page }) => {
+  test.setTimeout(240_000);
+  const OUT12 = "p89-generated/P26-C12";
+  mkdirSync(OUT12, { recursive: true });
+  const measured: Array<Record<string, unknown>> = [];
+  const face = (button: Locator) => button.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return {
+      pressed: element.getAttribute("aria-pressed") === "true",
+      color: style.color,
+      backgroundColor: style.backgroundColor,
+      borderColor: style.borderColor,
+    };
+  });
+  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 720]] as const) {
+    await openLoop(page, width, height);
+    const workspace = page.getByTestId("voicing-loop-workspace");
+    await workspace.getByTestId("voicing-loop-event").nth(1).click({ button: "right" });
+    await workspace.getByTestId("voicing-loop-event").nth(3).click({ button: "right" });
+    await expect(workspace.getByTestId("voicing-loop-range-chip")).toContainText("2〜4");
+
+    for (const name of ["運指", "お手本の音", "弾き合わせ"] as const) {
+      const button = workspace.getByRole("button", { name, exact: true });
+      await expect(button, `${width}: ${name}`).toBeVisible();
+      const letters = await button.evaluate((element) => ({
+        text: element.textContent,
+        width: element.getBoundingClientRect().width,
+        height: element.getBoundingClientRect().height,
+        fits: element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1,
+      }));
+      expect(letters.text).toBe(name);
+      expect(letters.width).toBeGreaterThan(0);
+      expect(letters.fits, `${width}: ${name} letters are not cut`).toBe(true);
+    }
+
+    // Pressing swaps aria-pressed and the chosen face. The face fades in (the shared button transition), so the colour is
+    // read after it settles.
+    const fingering = workspace.getByRole("button", { name: "運指", exact: true });
+    const before = await face(fingering);
+    await fingering.click();
+    await page.waitForTimeout(250);
+    const after = await face(fingering);
+    expect(after.pressed).toBe(!before.pressed);
+    expect(after.backgroundColor).not.toBe(before.backgroundColor);
+    expect(after.color).not.toBe(before.color);
+    await fingering.click();
+    await page.waitForTimeout(250);
+    expect((await face(fingering)).pressed).toBe(before.pressed);
+    const reference = workspace.getByRole("button", { name: "お手本の音", exact: true });
+    await reference.click();
+    await expect(reference).toHaveAttribute("aria-pressed", "false");
+    await reference.click();
+    await expect(reference).toHaveAttribute("aria-pressed", "true");
+    const playAlong = workspace.getByRole("button", { name: "弾き合わせ", exact: true });
+    await expect(playAlong).toHaveAttribute("aria-pressed", "false");
+    await expect(playAlong).toBeDisabled();
+    expect(await playAlong.getAttribute("title")).toContain("MIDI 未接続");
+
+    // One line, no sideways overflow, the same frame height as before.
+    const transport = workspace.getByTestId("voicing-loop-transport");
+    const row = workspace.getByTestId("voicing-loop-transport-primary");
+    const box = (await transport.boundingBox())!;
+    const layout = await row.evaluate((element) => {
+      const round = (value: number) => Math.round(value * 10) / 10;
+      const own = element.getBoundingClientRect();
+      return {
+        scrollWidth: element.scrollWidth,
+        clientWidth: element.clientWidth,
+        scrollHeight: element.scrollHeight,
+        clientHeight: element.clientHeight,
+        rowTop: round(own.top),
+        rowBottom: round(own.bottom),
+        childTops: [...element.children].map((child) => round(child.getBoundingClientRect().top)),
+      };
+    });
+    measured.push({ size: `${width}x${height}`, transportHeight: box.height, ...layout });
+    expect(layout.scrollWidth, `${width}: no sideways overflow`).toBeLessThanOrEqual(layout.clientWidth + 1);
+    expect(layout.scrollHeight, `${width}: one line`).toBeLessThanOrEqual(layout.clientHeight + 1);
+    for (const top of layout.childTops) {
+      expect(top, `${width}: every child stays on the row`).toBeGreaterThanOrEqual(layout.rowTop - 0.5);
+      expect(top).toBeLessThanOrEqual(layout.rowBottom + 0.5);
+    }
+    expect(Math.round(box.height), `${width}: the row height does not change`).toBe(height <= 760 ? 42 : 48);
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: `${OUT12}/voicing-loop-lower-row-${width}x${height}.png` });
+  }
+  console.log("C12F_MEASURED", JSON.stringify(measured));
+});
+
+/** P26 C12i: changing only the source keeps the card, inside a range too, and stops on it while playing. */
+test("C12i: a source switch keeps card 3, with a range and while playing", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?p527Status=p11-saved");
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('[data-nav="voicing-loop"]').click();
+  await expect(page.getByTestId("voicing-loop-left-hand")).toBeVisible();
+  const position = page.getByTestId("voicing-loop-position-metric");
+  const cards = page.getByTestId("voicing-loop-event");
+  const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("button", { name, exact: true });
+  await cards.nth(2).click();
+  await expect(position).toContainText("3 / 8");
+  for (const name of ["自動生成", "元MIDI", "カスタム", "保存した音", "元MIDI"]) {
+    await source(name).click();
+    await expect(position, name).toContainText("3 / 8");
+  }
+
+  // 範囲 2〜4: the card and the range both stay.
+  await cards.nth(1).click({ button: "right" });
+  await cards.nth(3).click({ button: "right" });
+  await expect(page.getByTestId("voicing-loop-range-chip")).toContainText("2〜4");
+  await source("自動生成").click();
+  await expect(position).toContainText("3 / 8");
+  await expect(page.getByTestId("voicing-loop-range-chip")).toContainText("2〜4");
+  await page.getByTestId("voicing-loop-range-chip").click();
+  await expect(page.getByTestId("voicing-loop-range-chip")).toHaveCount(0);
+
+  // Playing on card 3: the switch stops and the card stays (count-in first, since changing it starts from card 1).
+  await page.getByLabel("カウントイン").selectOption("0");
+  await cards.nth(2).click();
+  await expect(position).toContainText("3 / 8");
+  await page.getByRole("button", { name: "開始", exact: true }).click();
+  await expect(page.getByTestId("voicing-loop-transport")).toContainText("再生中");
+  await source("元MIDI").click();
+  await expect(page.getByTestId("voicing-loop-transport")).toContainText("停止中");
+  await expect(position).toContainText("3 / 8");
+});
+
+/** P26 C12j: the key list under 「?」 at the controls row's right end. */
+test("C12j: the ? sits at the row's right end and opens the key list like 形 ▼", async ({ page }) => {
+  test.setTimeout(180_000);
+  const measured: Array<Record<string, unknown>> = [];
+  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 720]] as const) {
+    await openLoop(page, width, height);
+    const button = page.getByTestId("voicing-loop-shortcuts-button");
+    await expect(button, `${width}: ?`).toBeVisible();
+    const geometry = await page.evaluate(() => {
+      const rowElement = document.querySelector<HTMLElement>("[data-testid='voicing-loop-controls-row']")!;
+      const buttonElement = document.querySelector<HTMLElement>("[data-testid='voicing-loop-shortcuts-button']")!;
+      const rowBox = rowElement.getBoundingClientRect();
+      const buttonBox = buttonElement.getBoundingClientRect();
+      return {
+        rowHeight: Math.round(rowBox.height),
+        rightGap: Math.round(rowBox.right - buttonBox.right),
+        topGap: Math.round(buttonBox.top - rowBox.top),
+        overflow: rowElement.scrollWidth - rowElement.clientWidth,
+        childTops: [...rowElement.children].map((child) => Math.round(child.getBoundingClientRect().top)),
+      };
+    });
+    measured.push({ size: `${width}x${height}`, ...geometry });
+    expect(Math.abs(geometry.rightGap), `${width}: right end`).toBeLessThanOrEqual(2);
+    expect(geometry.overflow, `${width}: no sideways overflow`).toBeLessThanOrEqual(0);
+    // The row is one line at 1440 and 1280. At 1024 the pane is 912px, under the app's 960px breakpoint,
+    // so the existing layout already wraps the source group onto its own line (the ? joins the last line).
+    if (width >= 1280) expect(geometry.rowHeight, `${width}: one row`).toBeLessThanOrEqual(40);
+
+    await button.click();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    const box = page.getByTestId("voicing-loop-shortcuts");
+    await expect(box).toBeVisible();
+    await expect(box.locator(":scope > div > div")).toHaveCount(9);
+    const text = await box.innerText();
+    for (const key of ["Space", "Esc", "← / →", "Home / End", "F", "M", "R", "右クリック(カード・進行の帯)", "Shift + 右クリック"]) {
+      expect(text, `${width}: ${key}`).toContain(key);
+    }
+    expect(text).toContain("文字を入れる欄にいる時と、運指の編集・まとめて変える窓が開いている時は、キー操作は効きません。");
+    await button.click();
+    await expect(box).toHaveCount(0);
+
+    // Outside and Esc close it; Esc leaves the playback running and returns focus to the button.
+    await button.click();
+    await expect(box).toBeVisible();
+    await page.locator("body").click({ position: { x: 4, y: 4 } });
+    await expect(box).toHaveCount(0);
+    await page.getByLabel("カウントイン").selectOption("0");
+    await page.getByRole("button", { name: "開始", exact: true }).click();
+    await expect(page.getByTestId("voicing-loop-transport")).toContainText("再生中");
+    await button.click();
+    await expect(box).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(box).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect(page.getByTestId("voicing-loop-transport")).toContainText("再生中");
+    await page.getByRole("button", { name: "停止", exact: true }).click();
+    await expect(page.getByTestId("voicing-loop-transport")).toContainText("停止中");
+  }
+  console.log("C12J_MEASURED", JSON.stringify(measured));
+});
+
 /** C7: axe has no serious/critical finding, and Space still runs the transport. */
 test("P23-32 C7: axe is clean at 1440×900 and Space runs the transport", async ({ page }) => {
   test.setTimeout(180_000);
@@ -254,3 +444,167 @@ test("P23-32 C7: axe is clean at 1440×900 and Space runs the transport", async 
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("voicing-loop-transport")).toContainText("停止中");
 });
+
+// ---- P25 V6/V7/V10 steady checks: moved here from p25-v-steady (P26 B3). ----
+
+/**
+ * P25 V6・V7・V10 (V0): a switch in Voicing Loop moves nothing else. Before and after each switch the parts below keep
+ * their `getBoundingClientRect` (差 0.5px 未満). Each switch prints one line `V… <switch> @<w>x<h>: max drift …px`.
+ */
+type Box = { readonly left: number; readonly top: number; readonly width: number; readonly height: number };
+type Boxes = Record<string, Box>;
+
+const V6_PARTS = {
+  "今のコード": "[data-testid='voicing-loop-current-panel']",
+  "次": "[data-testid='voicing-loop-next-panel']",
+  "進行": "[data-testid='voicing-loop-timeline']",
+  "鍵盤": "[data-testid='voicing-loop-detail']",
+  "下の帯": "[data-testid='voicing-loop-transport']",
+};
+
+async function steadyOpenLoop(page: Page, width: number, height: number, query = "p527Status=p533-rules", midi = false) {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width, height });
+  await page.goto(`/?${query}${midi ? "&p12=midi" : ""}`);
+  await page.evaluate(() => { localStorage.removeItem("loop-vault:voicing-loop-shape:v1"); localStorage.removeItem("lv-voicing-loop-play-along"); });
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  await page.locator('[data-nav="voicing-loop"]').click();
+  if (midi) await page.evaluate(async () => { await (window as unknown as { __p12Midi: { connect: () => Promise<void> } }).__p12Midi.connect(); });
+  await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
+  await settle(page);
+}
+
+/** Past every motion (the longest is 260ms) and two frames. */
+const settle = (page: Page) => page.waitForTimeout(400);
+
+function measure(page: Page, parts: Record<string, string>): Promise<Boxes> {
+  return page.evaluate((entries) => Object.fromEntries(entries.flatMap(([name, selector]) =>
+    [...document.querySelectorAll(selector)].map((node, index, all) => {
+      const rect = node.getBoundingClientRect();
+      return [all.length > 1 ? `${name}${index + 1}` : name, { left: rect.left, top: rect.top, width: rect.width, height: rect.height }];
+    }))), Object.entries(parts));
+}
+
+function drift(before: Boxes, after: Boxes, keys: readonly (keyof Box)[]): { readonly max: number; readonly worst: string } {
+  let max = 0;
+  let worst = "-";
+  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const a = before[name];
+    const b = after[name];
+    if (!a || !b) return { max: Number.POSITIVE_INFINITY, worst: `${name} ${a ? "gone" : "came"}` };
+    for (const key of keys) {
+      const value = Math.abs(a[key] - b[key]);
+      if (value > max) { max = value; worst = `${name}.${key} ${a[key].toFixed(1)}→${b[key].toFixed(1)}`; }
+    }
+  }
+  return { max, worst };
+}
+
+async function steady(page: Page, label: string, parts: Record<string, string>, keys: readonly (keyof Box)[], change: () => Promise<void>) {
+  const before = await measure(page, parts);
+  await change();
+  await settle(page);
+  const after = await measure(page, parts);
+  const result = drift(before, after, keys);
+  console.log(`${label} @${page.viewportSize()!.width}x${page.viewportSize()!.height}: max drift ${result.max.toFixed(2)}px (${result.worst})`);
+  expect(result.max, `${label}: ${result.worst}`).toBeLessThan(0.5);
+}
+
+/** A click as the user's: no scrolling first (Playwright would scroll a low window's workspace to reach a part). */
+const press = (target: ReturnType<Page["locator"]>) => target.evaluate((node) => (node as HTMLElement).click());
+
+const shapeMenu = (page: Page) => page.getByTestId("voicing-loop-shape-menu");
+async function openShapeMenu(page: Page) {
+  if (await page.getByTestId("voicing-loop-shape-button").getAttribute("aria-expanded") !== "true") {
+    await press(page.getByTestId("voicing-loop-shape-button"));
+  }
+  await expect(shapeMenu(page)).toHaveAttribute("data-presence", "shown");
+  await settle(page);
+}
+
+for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
+  test(`V6: the sources, the shapes and their parts move nothing at ${width}x${height}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await steadyOpenLoop(page, width, height);
+    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("button", { name, exact: true });
+    for (const name of ["元MIDI", "カスタム", "自動生成", "元MIDI", "自動生成"]) {
+      await steady(page, `V6 出どころ → ${name}`, V6_PARTS, ["top", "height"], () => press(source(name)));
+    }
+    for (const shape of ["shell", "rootless", "triad", "quartal", "basic", "shell"]) {
+      await steady(page, `V6 形 → ${shape}`, V6_PARTS, ["top", "height"], async () => {
+        await openShapeMenu(page);
+        await press(shapeMenu(page).locator(`[data-shape="${shape}"]`));
+      });
+    }
+    // V14 (N3 の 3): 運指 ON/OFF fades only the finger words; the columns and the keyboard stay.
+    const fingering = page.getByRole("button", { name: "運指", exact: true });
+    for (const label of ["運指 OFF", "運指 ON"]) await steady(page, `V6 ${label}`, V6_PARTS, ["top", "height"], () => press(fingering));
+    // Inside the open menu: the parts, ②'s order and なめらかにつなぐ. The menu stays open and where it is.
+    await openShapeMenu(page);
+    const menuParts = { ...V6_PARTS, "形 ▼": "[data-testid='voicing-loop-shape-menu']" };
+    const toggles: [string, () => Promise<void>][] = [
+      ["テンション ON", () => press(shapeMenu(page).getByTestId("voicing-loop-shape-tension"))],
+      ["広げる ON", () => press(shapeMenu(page).getByTestId("voicing-loop-shape-spread"))],
+      ["テンション OFF", () => press(shapeMenu(page).getByTestId("voicing-loop-shape-tension"))],
+      ["広げる OFF", () => press(shapeMenu(page).getByTestId("voicing-loop-shape-spread"))],
+      ["なめらかにつなぐ OFF", () => press(shapeMenu(page).getByRole("switch", { name: "進行に合わせてなめらかにつなぐ" }))],
+      ["なめらかにつなぐ ON", () => press(shapeMenu(page).getByRole("switch", { name: "進行に合わせてなめらかにつなぐ" }))],
+    ];
+    for (const [label, change] of toggles) {
+      await steady(page, `V6 ${label}`, menuParts, ["left", "top"], change);
+      await expect(shapeMenu(page)).toHaveAttribute("data-presence", "shown");
+    }
+    await press(shapeMenu(page).locator('[data-shape="rootless"]'));
+    await openShapeMenu(page);
+    for (const order of ["A", "B", "auto"]) {
+      await steady(page, `V6 ルートレスの並び → ${order}`, menuParts, ["left", "top"],
+        () => press(shapeMenu(page).getByRole("group", { name: "ルートレスの並び" }).locator(`[data-order="${order}"]`)));
+      await expect(shapeMenu(page)).toHaveAttribute("data-presence", "shown");
+    }
+  });
+
+  test(`V6: 保存した音 ⇄ 元MIDI ⇄ 自動生成 move nothing at ${width}x${height}`, async ({ page }) => {
+    await steadyOpenLoop(page, width, height, "p527Status=p11-saved");
+    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("button", { name, exact: true });
+    for (const name of ["元MIDI", "保存した音", "自動生成", "保存した音"]) {
+      await steady(page, `V6 出どころ → ${name}`, V6_PARTS, ["top", "height"], () => press(source(name)));
+    }
+  });
+
+  test(`V7: 覚える ⇄ 思い出す keeps the hands' place, the keyboard, the progression and the band at ${width}x${height}`, async ({ page }) => {
+    await steadyOpenLoop(page, width, height);
+    const learn = page.getByRole("button", { name: "覚える（Voicing表示）" });
+    const recall = page.getByRole("button", { name: "思い出す（コード名のみ）" });
+    const parts = { ...V6_PARTS, "左右の欄": "[data-testid='voicing-loop-current-hands']" };
+    for (let round = 0; round < 2; round += 1) {
+      await steady(page, "V7 覚える → 思い出す", parts, ["top", "height"], () => press(recall));
+      await expect(page.getByTestId("voicing-loop-current-voicing")).toHaveCount(0);
+      await expect(page.getByTestId("voicing-loop-current-recall")).toContainText("思い出して弾く");
+      await steady(page, "V7 思い出す → 覚える", parts, ["top", "height"], () => press(learn));
+      await expect(page.getByTestId("voicing-loop-current-voicing")).toBeVisible();
+    }
+  });
+}
+
+for (const [width, height] of [[768, 640], [1024, 768], [1440, 900]] as const) {
+  test(`V10: 弾き合わせ ON/OFF moves no word of the progress row, no key and no card at ${width}x${height}`, async ({ page }) => {
+    await steadyOpenLoop(page, width, height, "p527Status=p533-rules", true);
+    const toggle = page.getByRole("button", { name: "弾き合わせ", exact: true });
+    const parts = {
+      "進行の行": ".lv-vl-timeline-head > *, [data-testid='voicing-loop-status'] > *",
+      "凡例": "[data-testid='voicing-loop-keyboard-legend'] > *",
+      "試聴": ".lv-vl-legend-row > button",
+      "鍵盤": "[data-testid='voicing-loop-detail'] [data-keyboard-event-index]",
+      "カード": "[data-testid='voicing-loop-event']",
+    };
+    for (let round = 0; round < 2; round += 1) {
+      await steady(page, "V10 弾き合わせ ON", parts, ["left", "top", "width", "height"], () => press(toggle));
+      await expect(page.getByTestId("voicing-loop-play-along-judge")).toBeVisible();
+      await expect(page.getByTestId("voicing-loop-play-along-count")).toBeVisible();
+      await steady(page, "V10 弾き合わせ OFF", parts, ["left", "top", "width", "height"], () => press(toggle));
+      await expect(page.getByTestId("voicing-loop-play-along-judge")).toBeHidden();
+      await expect(page.getByTestId("voicing-loop-play-along-count")).toBeHidden();
+    }
+  });
+}

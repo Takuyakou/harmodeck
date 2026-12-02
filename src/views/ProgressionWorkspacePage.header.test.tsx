@@ -130,10 +130,12 @@ describe("P23-15 progression page header", () => {
     expect(memo.querySelector<HTMLInputElement>("input[aria-label='メモ']")?.value).toBe("自由メモ");
   });
 
-  it("H7: the import notes stay inside the memo", async () => {
+  it("H7/R9-2: the import notes are a pill; the whole text opens from it", async () => {
     const m = await mount();
-    const codes = m.head().querySelector(".lv-progression-memo .lv-progression-memo-codes");
-    expect(codes?.textContent).toBeTruthy();
+    const codes = m.head().querySelector("[data-testid='progression-memo-codes']");
+    expect(codes?.textContent).toContain("取り込みのメモ");
+    expect(codes?.textContent).toContain("●");
+    expect(codes?.closest(".lv-popover-anchor")).not.toBeNull();
   });
 
   it("C2: one progression → no 「この曲の進行」; two → 「この曲の進行 2」 and choosing one opens it", async () => {
@@ -199,12 +201,15 @@ describe("P23-15 progression page header", () => {
     expect(m.title()).toBe("朝のループ（1〜4小節）");
   });
 
-  it("C4: a tag added and the memo written are kept by 保存 and shown again when the page opens with the saved block", async () => {
+  it("C4/R10: a tag added with the input-only ＋ タグ and the memo written are kept by 保存 and shown again", async () => {
     const m = await mount();
     await m.click("＋ タグ");
-    const tagInput = m.container.querySelector<HTMLInputElement>("[role='dialog'][aria-label='タグを足す・外す'] input[name='progression-tag']")!;
+    const tagInput = document.querySelector<HTMLInputElement>("input[aria-label='タグの名前']")!;
     await type(tagInput, "夜");
-    await act(async () => tagInput.form!.requestSubmit());
+    await act(async () => {
+      tagInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(m.container.querySelector("[data-testid='progression-tags']")?.textContent).toContain("夜");
     await type(m.container.querySelector<HTMLInputElement>("input[aria-label='メモ']")!, "サビ前に");
     await m.click("上書き保存");
     const changes = vi.mocked(m.props.updateProgressionBlock).mock.calls[0]![2];

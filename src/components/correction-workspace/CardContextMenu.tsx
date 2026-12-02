@@ -62,12 +62,18 @@ export function CardContextMenu(props: CardContextMenuProps) {
     };
     const onScroll = () => closeRef.current();
     document.addEventListener("pointerdown", onPointer, true);
-    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("scroll", onScroll);
     window.addEventListener("resize", onScroll);
+    // P26 R11: the wheel outside the menu closes it; scrolling inside the workspace does not.
+    const onWheel = (event: WheelEvent) => {
+      if (!ref.current?.contains(event.target as Node)) closeRef.current();
+    };
+    document.addEventListener("wheel", onWheel, true);
     return () => {
       document.removeEventListener("pointerdown", onPointer, true);
-      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      document.removeEventListener("wheel", onWheel, true);
     };
   }, []);
 
@@ -178,12 +184,18 @@ export function BarContextMenu(props: {
     };
     const onScroll = () => closeRef.current();
     document.addEventListener("pointerdown", onPointer, true);
-    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("scroll", onScroll);
     window.addEventListener("resize", onScroll);
+    // P26 R11: the wheel outside the menu closes it; scrolling inside the workspace does not.
+    const onWheel = (event: WheelEvent) => {
+      if (!ref.current?.contains(event.target as Node)) closeRef.current();
+    };
+    document.addEventListener("wheel", onWheel, true);
     return () => {
       document.removeEventListener("pointerdown", onPointer, true);
-      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      document.removeEventListener("wheel", onWheel, true);
     };
   }, []);
 

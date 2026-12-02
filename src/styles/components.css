@@ -248,6 +248,8 @@
     display: inline-flex;
   }
 
+  .lv-card-preview-sound { gap: 8px; }
+
   .lv-popover {
     position: absolute;
     top: calc(100% + 6px);
@@ -659,42 +661,21 @@
    is `--lv-cw-insp` (340 px, 300 px under 1440, and the form drops below the editor under 1220). */
 :root:has(.lv-cw-save) { --lv-toast-offset-bottom: 76px; --lv-toast-insp: 340px; }
 @media (max-width: 1439px) { :root:has(.lv-cw-save) { --lv-toast-insp: 300px; } }
+/* P26 C3: the detail page keeps its 340px panel at 1280, so the toast follows that column too. */
+@media (min-width: 1220px) { :root:has([data-progression-detail-view] .lv-cw-save) { --lv-toast-insp: 340px; } }
 @media (max-width: 1219px) { :root:has(.lv-cw-save) { --lv-toast-insp: 0px; } }
 :root:has(.lv-cw-save) { --lv-toast-left: calc(var(--lv-sidebar-wide) + (100vw - var(--lv-sidebar-wide) - var(--lv-toast-insp, 0px)) / 2); }
 :root:has(.lv-cw-save):has(.lv-sidebar[data-sidebar="collapsed"]) { --lv-toast-left: calc(var(--lv-sidebar-narrow) + (100vw - var(--lv-sidebar-narrow) - var(--lv-toast-insp, 0px)) / 2); }
-/* P23-59-fix-1: the progression page keeps the workspace at its own width instead of filling the page,
-   so from 1220px up the formula above runs past the editor column there (at 1920 it would reach the save
-   form again). Cap it at the editor column's own centre: the menu's edge + the page padding (24px) + half
-   the editor (716px — the column keeps that width with the menu open or collapsed; only its left edge
-   moves, so 358px serves both states; measured at 1440×900). The capture workspace fills the page, so
-   there the formula already lands on the column and the cap is not used. A longer progression makes the
-   editor wider, which only moves its centre further right, so the cap never leaves the column. */
-@media (min-width: 1220px) {
-  :root:has([data-progression-detail-view] .lv-cw-save) { --lv-toast-left: min(calc(var(--lv-sidebar-wide) + (100vw - var(--lv-sidebar-wide) - var(--lv-toast-insp, 0px)) / 2), calc(var(--lv-sidebar-wide) + 24px + 358px)); }
-  :root:has([data-progression-detail-view] .lv-cw-save):has(.lv-sidebar[data-sidebar="collapsed"]) { --lv-toast-left: min(calc(var(--lv-sidebar-narrow) + (100vw - var(--lv-sidebar-narrow) - var(--lv-toast-insp, 0px)) / 2), calc(var(--lv-sidebar-narrow) + 24px + 358px)); }
-}
-:root:has(.lv-cw-save) .lv-toast-stack:not(.lv-toast-stack-dialog) {
-  right: auto;
-  left: var(--lv-toast-left);
-  transform: translateX(-50%);
-}
 
 /* P23-59-fix-1: with the Vault's preview open the toast would sit over the practice entries on the right
-   (VL・CD・BP), so it goes to the centre of the list column instead. The preview column is 340px (300px
-   under 1100px of content, and it drops under the list under 900px), with a 20px gap. */
-:root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 360px; }
-@media (max-width: 1379px) { :root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 320px; } }
-@media (max-width: 1179px) { :root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 0px; } }
-:root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 360px; }
-@media (max-width: 1211px) { :root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 320px; } }
+   (VL・CD・BP), so it goes to the centre of the list column instead. The preview column is 348px
+   with a 16px gap (it drops under the list under 1024px). */
+:root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 364px; }
+@media (max-width: 1023px) { :root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 0px; } }
+:root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 364px; }
 @media (max-width: 1011px) { :root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 0px; } }
 :root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-left: calc(var(--lv-sidebar-wide) + (100vw - var(--lv-sidebar-wide) - var(--lv-toast-insp, 0px)) / 2); }
 :root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-left: calc(var(--lv-sidebar-narrow) + (100vw - var(--lv-sidebar-narrow) - var(--lv-toast-insp, 0px)) / 2); }
-:root:has(.lv-vault-layout[data-preview="true"]) .lv-toast-stack:not(.lv-toast-stack-dialog) {
-  right: auto;
-  left: var(--lv-toast-left);
-  transform: translateX(-50%);
-}
 
 /* P23-59: the analysis card sits at the bottom centre of the content, clear of the right column's
    form; while it shows, the toast stack sits above it (the card is 108px high and the gap 12px). */
@@ -782,3 +763,18 @@ button.lv-resume-go.lv-resume-go .lv-resume-go-key {
 @media (prefers-reduced-motion: reduce) {
   .lv-select-menu, .lv-text-setting-menu, .lv-select-menu[data-presence], .lv-text-setting-menu[data-presence] { transition: none; transform: none; }
 }
+
+/* P26 R14 A: the MIDI-to-DAW button and the small file ghost that follows the pointer. */
+.lv-midi-export-button { padding: 9px 12px; border: 1px solid #35506f; border-radius: 9px; background: #1b4b63; color: #eafffb; font-size: 12px; gap: 5px; }
+.lv-midi-export-button:hover:not(:disabled) { background: #1f566f; border-color: #4a6f91; color: #ffffff; }
+.lv-midi-export-button svg { width: 16px; height: 16px; }
+[data-midi-export-control][data-dragging] .lv-midi-export-button { opacity: .45; border-style: dashed; }
+.lv-midi-drag-ghost { position: fixed; z-index: 20; display: inline-flex; pointer-events: none; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid #58a6c8; border-radius: 9px; background: #1d3b55; box-shadow: 0 10px 28px rgb(0 0 0 / 45%); color: #eafffb; font-size: 12px; white-space: nowrap; }
+/* P26 C9f: the ghost stays within 154px; a long file name ends in … (beats the row's flex:none on its children). */
+.lv-midi-drag-ghost { max-width: 154px; }
+/* P26 C12a: the Vault's row ghost uses the same name line. */
+.lv-midi-drag-ghost > .lv-midi-drag-ghost-name { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.lv-midi-drag-ghost-badge { padding: 2px 4px; border: 1px solid #4c8aa6; border-radius: 4px; color: #9fe7ff; font-size: 10px; }
+.lv-midi-export-button.lv-button-secondary { color: #eafffb; }
+.lv-midi-export-button.lv-button-secondary:hover:not(:disabled) { color: #ffffff; }
+.lv-midi-export-button.lv-button-secondary { border-radius: 9px; gap: 5px; padding: 9px 12px; }

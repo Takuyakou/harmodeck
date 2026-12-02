@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const tone = vi.hoisted(() => {
   class AudioNode {
@@ -39,11 +39,17 @@ vi.mock("tone", () => ({
 }));
 
 import { createMidiInputPianoMonitor } from "./midiInputPianoMonitor";
+import { setMidiMonitorMuted } from "./midiMonitorMutePreference";
 
 beforeEach(() => {
   tone.samplers.length = 0;
   tone.loaded.mockClear();
   tone.start.mockClear();
+  setMidiMonitorMuted(false);
+});
+
+afterEach(() => {
+  setMidiMonitorMuted(false);
 });
 
 describe("MIDI input piano monitor", () => {
@@ -81,6 +87,28 @@ describe("MIDI input piano monitor", () => {
     await expect(createMidiInputPianoMonitor()).rejects.toThrow("decode failed");
     expect(tone.samplers[0]?.dispose).toHaveBeenCalledOnce();
   });
+  it("stays silent while the MIDI keyboard sound is muted, cuts what was sounding and plays again when unmuted", async () => {
+    const monitor = await createMidiInputPianoMonitor();
+    const sampler = tone.samplers[0]!;
+
+    monitor.updateNotes([60, 64]);
+    expect(sampler.triggerAttack).toHaveBeenCalledTimes(2);
+    expect(sampler.releaseAll).not.toHaveBeenCalled();
+
+    // Turning the switch off cuts the notes that are sounding right now.
+    setMidiMonitorMuted(true);
+    expect(sampler.releaseAll).toHaveBeenCalledOnce();
+
+    monitor.updateNotes([60, 64, 67]);
+    expect(sampler.triggerAttack).toHaveBeenCalledTimes(2);
+
+    setMidiMonitorMuted(false);
+    monitor.updateNotes([60, 64, 67]);
+    expect(sampler.triggerAttack).toHaveBeenCalledTimes(5);
+    expect(sampler.triggerAttack).toHaveBeenLastCalledWith("G4", 12.5, 0.68);
+    monitor.dispose();
+  });
+
   it("loads only bundled Salamander samples and never creates a synth fallback", async () => {
     const monitor = await createMidiInputPianoMonitor();
     const sampler = tone.samplers[0]!;

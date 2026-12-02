@@ -4,6 +4,8 @@
   .lv-cw {
     --lv-cw-keys: 84px;
     --lv-cw-insp: 340px;
+    /* P26 C9l: one height for the 区切り row and the empty row beside it (the detail page is 8px, the intake 20px). */
+    --lv-cw-chips-h: 20px;
     display: grid;
     min-width: 0;
     /* No overflow clipping here: the narrow-screen inspector is position: sticky. */
@@ -72,8 +74,10 @@
   }
 
   /* P23-59-fix-1 3b: the buttons take the banner's amber, not the app's teal. */
-  .lv-cw-suggestion .lv-cw-btn[data-kind="accent"] { border-color: rgb(242 193 78 / 55%); background: transparent; color: var(--lv-warning); font-weight: 600; }
-  .lv-cw-suggestion .lv-cw-btn[data-kind="accent"]:hover:not(:disabled) { border-color: var(--lv-warning); background: rgb(242 193 78 / 12%); color: var(--lv-warning); }
+  .lv-cw-suggestion .lv-cw-btn[data-kind="accent"],
+  .lv-cw-reason .lv-cw-btn[data-kind="accent"] { border-color: rgb(242 193 78 / 55%); background: transparent; color: var(--lv-warning); font-weight: 600; }
+  .lv-cw-suggestion .lv-cw-btn[data-kind="accent"]:hover:not(:disabled),
+  .lv-cw-reason .lv-cw-btn[data-kind="accent"]:hover:not(:disabled) { border-color: var(--lv-warning); background: rgb(242 193 78 / 12%); color: var(--lv-warning); }
   .lv-cw-suggestion .lv-cw-btn:not([data-kind]) { border-color: rgb(255 255 255 / 16%); background: transparent; color: var(--lv-text-secondary); }
   .lv-cw-suggestion .lv-cw-btn:not([data-kind]):hover:not(:disabled) { border-color: rgb(255 255 255 / 28%); background: rgb(255 255 255 / 6%); color: var(--lv-text); }
 
@@ -156,7 +160,7 @@
      (about 1100px) only the marks (|◀ ↻) and 「共通 BPM」 are shown; the buttons' names stay the full words. */
   .lv-cw-word-short { display: none; }
   .lv-cw-word-short::before { content: attr(data-text); }
-  @container (max-width: 1090px) {
+  @container (max-width: 1180px) {
     .lv-cw-bar .lv-cw-time-total { display: none; }
     .lv-cw-bar .lv-cw-time { min-width: 4em; }
   }
@@ -171,6 +175,10 @@
   .lv-cw-range-chip-clear { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 10px; background: rgb(66 216 198 / 20%); color: var(--lv-text); }
   .lv-cw-range-chip-clear:hover { background: rgb(66 216 198 / 35%); }
   .lv-cw-chip-short { display: none; }
+  .lv-cw-save .lv-cw-range-chip { justify-self: start; min-width: 0; max-width: 100%; margin-left: 0; overflow: hidden; }
+  .lv-cw-save .lv-cw-range-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .lv-cw-save .lv-cw-range-chip .lv-cw-chip-long { display: inline; }
+  .lv-cw-save .lv-cw-range-chip .lv-cw-chip-short { display: none; }
   /* The long words need about 1080px inside the bar, or about 1240px with the review buttons. */
   @container (max-width: 1095px) {
     .lv-cw-chip-long { display: none; }
@@ -185,13 +193,19 @@
      playhead and the notice still say where it is) and the counts shrink. Every button stays. 1440 and 1920 keep
      the width they had (1126px and 1606px inside the bar), so nothing changes there. */
   @container (max-width: 1000px) {
-    .lv-cw-bar .lv-cw-group { padding: 0 3px; }
+    .lv-cw-bar .lv-cw-group { padding: 0 3px; gap: 3px; }
+    .lv-cw-bar { padding: 6px 8px; }
+    .lv-cw-bar .lv-playback-row { gap: 2px; }
+    .lv-cw-bar .lv-cw-nav-word { display: none; }
+    .lv-cw-bar .lv-card-preview-sound { gap: 4px; }
+    .lv-cw-bar .lv-cw-tempo-choice-cell { padding: 0 6px; }
     .lv-cw-bar .lv-cw-seg button { padding: 0 5px; }
     .lv-cw-bar .lv-cw-seg small { display: none; }
     .lv-cw-bar .lv-cw-btn { padding-inline: 4px; }
     .lv-cw-bar .lv-cw-time { display: none; }
     .lv-cw-bar .lv-cw-nav-count { font-size: 10px; }
-    .lv-cw-bar .lv-cw-range-chip { margin-left: 4px; padding: 0 2px 0 6px; }
+    .lv-cw-bar .lv-cw-range-chip { margin-left: 2px; padding: 0 2px 0 6px; }
+    .lv-cw-bar .lv-cw-group[aria-label="要確認"] .lv-cw-icon { min-width: 24px; padding-inline: 2px; }
     .lv-cw-bar .lv-cw-notice { flex: 1 1 0px; }
   }
   /* P5.26.1: a very narrow bar wraps the lead group (and what is inside a group) instead of pushing the page sideways. */
@@ -205,6 +219,8 @@
     .lv-cw-bar { position: static; }
   }
   .lv-cw-bar .lv-cw-notice { flex: 1 1 40px; min-width: 0; height: 20px; padding-left: 10px; overflow: hidden; line-height: 20px; text-overflow: ellipsis; white-space: nowrap; }
+  /* P26 C3: an empty notice takes no room, so the tool row keeps one line at 1280 with the range chip. */
+  .lv-cw-bar .lv-cw-notice:empty { display: none; }
   .lv-cw-nav-count { color: var(--lv-text-secondary); font-size: var(--lv-text-12); white-space: nowrap; }
   .lv-cw-nav-count span { color: var(--lv-warning); font-family: var(--font-mono, ui-monospace, monospace); }
   /* P10.2 §1: one switch for 表示 and one for the mode. */
@@ -231,7 +247,8 @@
   .lv-cw-seg-toggle { width: 100%; }
   .lv-cw-seg-toggle:hover { color: var(--lv-text); }
 
-  .lv-cw-keys { position: relative; border-top: 1px solid var(--lv-border); border-bottom: 1px solid var(--lv-border); }
+  /* P26 C9l: overflow hidden keeps the last key's sub-pixel tail out of the body's scroll height. */
+  .lv-cw-keys { position: relative; overflow: hidden; border-top: 1px solid var(--lv-border); border-bottom: 1px solid var(--lv-border); }
   .lv-cw-key { position: absolute; left: 34px; right: 0; border-bottom: 1px solid #8a97aa; background: #c9d3e0; }
   .lv-cw-key[data-black] { right: 16px; border-bottom: 0; background: #1a2436; }
   .lv-cw-oct { position: absolute; left: -30px; top: 50%; color: var(--lv-text-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px; transform: translateY(-50%); }
@@ -273,10 +290,17 @@
     overflow: hidden;
     padding: 8px; /* P23-16 W7: 8px a side, so 「E♭maj7」 fits a one-bar card at 1280 (cardLabel measures with this padding). */
     border: 1px solid var(--lv-border-strong);
+    /* P26 C3 R9-4: the card's face starts with the role's 2px line and its degree, then the large name. */
+    border-top-width: 2px;
     border-radius: 8px;
     background: var(--lv-surface);
     text-align: left;
   }
+
+  .lv-cw-card[data-fn="T"] { border-top-color: var(--lv-fn-t); }
+  .lv-cw-card[data-fn="SD"] { border-top-color: var(--lv-fn-sd); }
+  .lv-cw-card[data-fn="SDm"] { border-top-color: var(--lv-fn-sdm); }
+  .lv-cw-card[data-fn="D"] { border-top-color: var(--lv-fn-d); }
 
   .lv-cw-card:hover { background: var(--lv-surface-raised); }
   .lv-cw-card-name { overflow: hidden; font-size: var(--lv-text-16); font-weight: 700; text-overflow: clip; white-space: nowrap; }
@@ -284,9 +308,14 @@
   .lv-cw-card-name[data-small] { font-size: var(--lv-text-13); line-height: 1.6; }
   .lv-cw-card-sub { display: flex; align-items: center; gap: 6px; color: var(--lv-text-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--lv-text-11); white-space: nowrap; }
   .lv-cw-flag { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--lv-warning); }
-  .lv-cw-card[data-review] { border-color: rgb(242 193 78 / 60%); }
+  /* P26 C3 R9-4: 要確認 is the 7px dot only; a yellow border cannot be told from SD's yellow. */
   /* P10.2 §5: the selected card is the frame only; the sounding card looks like Voicing Loop's current card. */
   .lv-cw-card[aria-pressed="true"] { border: 2px solid var(--lv-accent); }
+  /* R9-4: the selected card keeps its role's line on the top edge of the accent frame. */
+  .lv-cw-card[aria-pressed="true"][data-fn="T"] { border-top-color: var(--lv-fn-t); }
+  .lv-cw-card[aria-pressed="true"][data-fn="SD"] { border-top-color: var(--lv-fn-sd); }
+  .lv-cw-card[aria-pressed="true"][data-fn="SDm"] { border-top-color: var(--lv-fn-sdm); }
+  .lv-cw-card[aria-pressed="true"][data-fn="D"] { border-top-color: var(--lv-fn-d); }
   /* P10.2 addendum 1 §1.2: the cards inside the decided range are a little lighter. */
   .lv-cw-card[data-in-range] { background: var(--lv-surface-raised); }
   .lv-cw-card[data-in-range] .lv-cw-card-name { color: var(--lv-text); }
@@ -317,13 +346,14 @@
   .lv-cw-card[data-start-cue]::before { content: "▶ ここから"; position: absolute; top: -9px; left: 6px; z-index: 2; padding: 0 5px; border-radius: 3px; background: var(--lv-bg); color: var(--lv-accent); font-size: 10px; line-height: 1.6; white-space: nowrap; pointer-events: none; }
   .lv-cw-card[data-size="narrow"] { padding: 8px 5px; }
   .lv-cw-card[data-size="narrow"] .lv-cw-card-name { font-size: var(--lv-text-13); }
+  /* P26 C6: in the MIDI intake the whole name comes first; where the degree / 「N拍」 do not fit, they are left out. */
+  .lv-cw:not([data-progression]) .lv-cw-card[data-size="narrow"] .lv-cw-card-sub > span:not(.lv-cw-flag) { display: none; }
   .lv-cw-card[data-size="tiny"] { padding: 8px 2px; border-radius: 5px; }
   .lv-cw-card[data-size="tiny"] .lv-cw-card-name { font-size: 10px; }
   .lv-cw-card[data-size="tiny"] .lv-cw-card-sub span:not(.lv-cw-flag),
   .lv-cw-card[data-size="bare"] .lv-cw-card-sub,
   .lv-cw-card[data-size="bare"] .lv-cw-card-name { display: none; }
   .lv-cw-card[data-size="bare"] { padding: 0; border-radius: 3px; }
-  .lv-cw-card[data-size="bare"][data-review] { background: var(--lv-warning-soft); }
 
   /* P23-14: the degree and the role colour on a card. The colour is on the degree text and the small dot only. */
   .lv-cw-harmony { display: inline-flex; min-width: 0; align-items: center; gap: 4px; color: var(--lv-text-secondary); }
@@ -333,7 +363,6 @@
   .lv-cw-harmony[data-fn="SD"] { color: var(--lv-fn-sd); }
   .lv-cw-harmony[data-fn="SDm"] { color: var(--lv-fn-sdm); }
   .lv-cw-harmony[data-fn="D"] { color: var(--lv-fn-d); }
-  .lv-cw-card[data-size="narrow"] .lv-cw-harmony-degree { display: none; }
 
   .lv-cw-roll {
     overflow: hidden;
@@ -359,10 +388,17 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px 14px;
-    padding: 0 16px 0 calc(var(--lv-cw-keys) + 16px);
+    padding: 0 16px;
     color: var(--lv-text-muted);
     font-size: var(--lv-text-11);
   }
+
+  /* P26 C9k: the roll's 縦に縮める / 縦に広げる, at the left end of the legend row (22px buttons fit its 28px). */
+  .lv-cw-legend-lead { display: inline-flex; flex: none; align-items: center; gap: 12px; }
+  .lv-cw-roll-zoom { display: inline-flex; flex: none; gap: 3px; }
+  .lv-cw-roll-zoom button { width: 22px; height: 22px; border: 1px solid rgb(150 170 195 / 28%); border-radius: 6px; background: #111b2a; color: #f2f6fc; font-size: 13px; line-height: 1; }
+  .lv-cw-roll-zoom button:hover:not(:disabled) { border-color: rgb(66 216 198 / 55%); }
+  .lv-cw-roll-zoom button:disabled { opacity: 0.45; cursor: default; }
 
   .lv-cw-legend i { display: inline-block; width: 16px; height: 5px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
   .lv-cw-legend i[data-kind="harmony"] { background: var(--lv-accent); }
@@ -434,6 +470,9 @@
   .lv-cw-add-row button, .lv-cw-addable { padding: 3px 0; border: 1px solid var(--lv-border-strong); border-radius: 4px; background: var(--lv-surface); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--lv-text-12); }
   .lv-cw-addable { margin-right: 4px; padding: 1px 6px; }
   .lv-cw-nlist { display: grid; gap: 2px; }
+  /* P26 C3 R9-7: the notes field keeps a cap; a list that continues is faded at its bottom edge. */
+  .lv-cw-nlist { max-height: 148px; overflow-y: auto; }
+  .lv-cw-nlist[data-overflow] { mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent 100%); }
   .lv-cw-nrow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 2px 0; font-size: var(--lv-text-12); }
   .lv-cw-nrow:not([data-used]) { color: var(--lv-text-muted); }
   .lv-cw-nrow-pitch { font-family: var(--font-mono, ui-monospace, monospace); font-weight: 700; }
@@ -452,7 +491,9 @@
   .lv-cw-handle::after { position: absolute; top: 20%; bottom: 20%; left: var(--lv-cw-handle-mid, 3px); width: 2px; border-radius: 1px; background: var(--lv-border-strong); content: ""; opacity: 0; }
   .lv-cw-cards:hover .lv-cw-handle::after, .lv-cw-handle:active::after { opacity: 1; }
   .lv-cw-handle:hover::after, .lv-cw-handle:active::after { background: var(--lv-accent); }
-  .lv-cw-chips { position: relative; height: 20px; }
+  .lv-cw-chips { position: relative; height: var(--lv-cw-chips-h); }
+  /* The left column's empty row under コード: the same height as the chips row, so the keys and the roll start together. */
+  .lv-cw-chips-spacer { height: var(--lv-cw-chips-h); }
   .lv-cw-chip { position: absolute; top: 2px; height: 16px; padding: 0 7px; transform: translateX(-50%); border: 1px solid var(--lv-warning); border-radius: 999px; background: var(--lv-surface); color: var(--lv-warning); font-size: var(--lv-text-11); line-height: 14px; white-space: nowrap; }
   .lv-cw-chip:hover { background: var(--lv-warning-soft); }
 
@@ -472,12 +513,19 @@
   .lv-cw-save-name input { min-width: 0; height: 30px; flex: 1 1 auto; padding: 0 8px; border: 1px solid var(--lv-border-strong); border-radius: var(--lv-radius-sm); background: var(--lv-bg); color: var(--lv-text); font-size: var(--lv-text-13); }
   .lv-cw-save-name input:focus { border-color: var(--lv-accent); outline: none; }
   .lv-cw-save-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  /* P23-58-fix-1 D1: the progression page's save row: overwrite on its own line, then the version and its menu. */
-  .lv-cw-save[data-mode="progression"] .lv-cw-save-actions { display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 8px; }
-  .lv-cw-save[data-mode="progression"] .lv-cw-save-actions > [data-kind="primary"] { grid-column: 1 / -1; width: 100%; min-width: 0; }
-  .lv-cw-save[data-mode="progression"] .lv-cw-save-actions > button { width: 100%; }
-  .lv-cw-save[data-mode="progression"] .lv-cw-save-actions > details > summary { display: flex; width: 34px; justify-content: center; padding: 0; list-style: none; }
-  .lv-cw-save[data-mode="progression"] .lv-cw-save-actions > details > summary::-webkit-details-marker { display: none; }
+  /* P26 C3 R9-6: the progression page's save: 40px buttons, the overwrite filled only with changes, no ▾ menu,
+      and 「変更を捨てる」 as a quiet 32px line under them. */
+  .lv-cw-save[data-mode="progression"] .lv-cw-save-actions { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 8px; }
+  .lv-cw-save-primary, .lv-cw-save-version { display: inline-flex; width: 100%; height: 40px; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; font-size: 13px; }
+  .lv-cw-save-primary[data-kind="primary"] { border: 1px solid var(--lv-accent); background: var(--lv-accent); color: var(--lv-text-on-accent); font-weight: 700; }
+  .lv-cw-save-primary[data-kind="secondary"], .lv-cw-save-version { border: 1px solid var(--lv-border-strong); background: transparent; color: var(--lv-text); }
+  .lv-cw-save-primary:disabled { opacity: .45; cursor: default; }
+  .lv-cw-save-version:hover { border-color: var(--lv-accent); color: var(--lv-accent); }
+  .lv-cw-save-discard { justify-self: start; height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; color: var(--lv-text-muted); font-size: var(--lv-text-12); }
+  .lv-cw-save-discard:hover { border-color: var(--lv-danger); color: var(--lv-danger); }
+  /* R9-5: the card's delete is a trash icon + Del at the end of the card's actions; no ▶ / ▾ marker. */
+  .lv-cw-insp-delete > summary { display: inline-flex; list-style: none; align-items: center; gap: 4px; }
+  .lv-cw-insp-delete > summary::-webkit-details-marker { display: none; }
   .lv-cw-details summary { cursor: pointer; color: var(--lv-text-secondary); font-size: var(--lv-text-12); }
   /* P10.2 addendum 1 §2: 「おすすめの範囲」 on top of the panel; the heading row opens it. */
   .lv-cw-reco { display: flex; flex: none; flex-direction: column; border-bottom: 1px solid var(--lv-border-strong); }
@@ -511,6 +559,16 @@
 
   .lv-cw-tempo { display: inline-flex; align-items: center; gap: 4px; color: var(--lv-text-secondary); font-size: var(--lv-text-12); white-space: nowrap; }
   .lv-cw-tempo-box { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 5px; border: 1px solid var(--lv-border-strong); border-radius: 6px; background: var(--lv-surface); cursor: ns-resize; }
+  /* P26 C3 R9-10: the 曲 / 共通 segment; the song's BPM keeps the editable field inside it. */
+  .lv-cw-tempo-choice { display: inline-flex; height: 30px; overflow: hidden; border: 1px solid var(--lv-border-strong); border-radius: 8px; background: var(--lv-surface); }
+  .lv-cw-tempo-choice-cell { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-right: 1px solid var(--lv-border-strong); color: var(--lv-text-secondary); font-size: var(--lv-text-11); white-space: nowrap; }
+  .lv-cw-tempo-choice > :last-child { border-right: 0; }
+  .lv-cw-tempo-choice [data-selected] { background: var(--lv-accent-soft); color: var(--lv-accent); }
+  .lv-cw-tempo-choice-label { color: inherit; font-size: inherit; }
+  .lv-cw-tempo-choice b { color: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; font-weight: 700; }
+  .lv-cw-tempo[data-bare] .lv-cw-tempo-box { height: auto; border: 0; background: transparent; padding: 0; }
+  .lv-cw-tempo[data-bare] input { width: 3ch; color: inherit; font-size: 12px; }
+  .lv-cw-tempo[data-bare] i { display: none; }
   .lv-cw-tempo-box[data-editing] { border-color: var(--lv-accent); cursor: text; }
   .lv-cw-tempo-box i { color: var(--lv-text-muted); font-size: var(--lv-text-11); font-style: normal; }
   .lv-cw-tempo input { width: 3.2ch; padding: 0; border: 0; background: transparent; color: var(--lv-text); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--lv-text-13); text-align: right; cursor: inherit; }
@@ -615,6 +673,11 @@
 
 /* P10.4 changes are scoped to the saved progression workspace. */
 .lv-progression-page { display:flex;flex-direction:column;min-width:0; }
+/* P26 C3 R9-1: the detail page's workspace takes the whole width (the MIDI capture keeps its own). */
+.lv-progression-page > .lv-cw { align-self:stretch; }
+/* R9/§9.13: the detail page keeps the right panel at 340px at 1280 too (the inspector drops below the
+   timeline under 1220, where the single-column layout takes over). */
+@media (min-width:1220px) { .lv-progression-page > .lv-cw { --lv-cw-insp:340px; } }
 /* P23-15: the header — row 1 back / title / ♥ / copy / MIDI / ⋯, row 2 facts / tags / memo / other progressions. */
 /* contain: a long title must not widen the workspace's grid column; it ends in … instead. */
 .lv-cw-file.lv-progression-file { contain:inline-size;container-type:inline-size;position:relative;z-index:calc(var(--lv-z-sticky) + 1);flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:8px; }
@@ -633,14 +696,29 @@
 .lv-progression-icon[aria-pressed=true] { color:var(--lv-accent); }
 .lv-progression-spacer { flex:1 1 0; }
 .lv-progression-row [data-midi-export-control],.lv-progression-row [data-midi-export-control] * { flex:none;white-space:nowrap; }
+/* P26 C9f: the detail's 「MIDI を DAW へ」 takes the Vault preview button's colours, height, corner and size (vault.css). */
+.lv-progression-page .lv-midi-export-button { height:36px;border-width:1px;border-color:rgba(71,85,105,.8);border-radius:8px;background:#101929;color:#e2eaf4;font-size:12px; }
+.lv-progression-page .lv-midi-export-button:hover:not(:disabled) { border-color:#64748b;background:#101929;color:#ffffff; }
 .lv-progression-fact { flex:none;padding:2px 8px;border-radius:6px;background:var(--lv-surface-raised);color:var(--lv-text-secondary);font-size:12px;white-space:nowrap; }
 .lv-progression-fact[data-kind=source] { padding:1px 6px;border:1px solid var(--lv-border-strong);background:none;font-size:10.5px;font-weight:700; }
 .lv-progression-cap { flex:none;margin-left:6px;color:var(--lv-text-muted);font-size:11px;letter-spacing:.06em; }
 .lv-progression-tags { display:flex;flex-wrap:wrap;align-items:center;gap:4px; }
-.lv-progression-tag { padding:1px 9px;border:1px solid var(--lv-border-strong);border-radius:11px;color:var(--lv-text-secondary);font-size:11.5px;white-space:nowrap; }
-.lv-progression-tag[data-mine] { border-color:var(--lv-accent);color:var(--lv-text); }
-.lv-progression-tag[data-add] { border-style:dashed;color:var(--lv-text-muted); }
-.lv-progression-tag[data-add]:hover,.lv-progression-tag[data-add][aria-expanded=true] { border-color:var(--lv-accent);color:var(--lv-text); }
+/* P26 C3 R9-3/R10: the shared tag pill (24px, #111b2b), the ✖ that appears on hover/focus, and the two add pills. */
+.lv-progression-tag { display:inline-flex;height:24px;align-items:center;gap:4px;padding:0 8px;border:1px solid var(--lv-border);border-radius:999px;background:#111b2b;color:var(--lv-text);font-size:11px;white-space:nowrap; }
+.lv-progression-tag[data-mine] { border-color:var(--lv-accent); }
+.lv-tag-x { display:inline-flex;width:0;height:13px;flex:none;align-items:center;justify-content:center;overflow:hidden;border-radius:50%;color:var(--lv-text-muted);opacity:0;transition:width 120ms var(--lv-ease-standard),opacity 120ms var(--lv-ease-standard); }
+.lv-tag-x svg { width:13px;height:13px; }
+.lv-progression-tag:hover .lv-tag-x,.lv-progression-tag:focus-within .lv-tag-x { width:13px;opacity:1; }
+.lv-tag-x:hover { color:var(--lv-text); }
+.lv-tag-x:focus-visible { outline:1px solid var(--lv-accent);outline-offset:1px; }
+.lv-progression-tag.lv-tag-more { background:rgb(30 41 59 / 90%);color:var(--lv-text-secondary); }
+.lv-progression-tag[data-add] { border-style:dashed;border-color:var(--lv-border-strong);background:transparent;color:var(--lv-accent); }
+.lv-progression-tag[data-add]:hover,.lv-progression-tag[data-add][aria-expanded=true] { border-color:var(--lv-accent);color:var(--lv-accent); }
+.lv-tag-pop { width:min(320px,calc(100vw - 32px)); padding:10px; }
+.lv-tag-pop-list { display:flex;flex-wrap:wrap;gap:6px; }
+.lv-tag-add-pop { padding:8px; }
+.lv-tag-add-pop .lv-tag-add-input { width:200px;height:28px;padding:0 8px;border:1px solid var(--lv-border-strong);border-radius:999px;background:var(--lv-surface);color:var(--lv-text);font-size:12px; }
+.lv-tag-add-pop .lv-tag-add-input:focus { border-color:var(--lv-accent);outline:none; }
 .lv-progression-selector { display:flex;flex:none;align-items:center;gap:6px;color:var(--lv-text-secondary);font-size:12px;white-space:nowrap; }
 .lv-progression-pop { position:absolute;z-index:20;padding:6px;border:1px solid var(--lv-border-strong);border-radius:12px;background:var(--lv-surface);box-shadow:0 14px 34px rgb(0 0 0 / 55%); }
 .lv-progression-more { top:48px;right:10px;display:flex;min-width:220px;flex-direction:column; }
@@ -652,7 +730,11 @@
 .lv-progression-memo { display:flex;min-width:160px;flex:1 1 200px;align-items:center;gap:6px; }
 .lv-progression-memo .lv-progression-cap { margin-left:0; }
 .lv-progression-file .lv-progression-memo input { flex:1;height:28px;font-size:12.5px; }
-.lv-progression-memo-codes { flex:none;font-size:11.5px;white-space:nowrap; }
+/* P26 C3 R9-2: the import note is one pill; the whole text opens in a 320px popover on hover or focus. */
+.lv-progression-memo-pill { display:inline-flex;height:24px;max-width:280px;flex:none;align-items:center;gap:4px;padding:0 8px;overflow:hidden;border:1px solid var(--lv-border);border-radius:999px;background:var(--lv-surface-raised);color:var(--lv-text-secondary);font-size:11px;text-overflow:ellipsis;white-space:nowrap; }
+.lv-progression-memo-pill:hover,.lv-progression-memo-pill[aria-expanded=true] { border-color:var(--lv-border-strong);color:var(--lv-text); }
+.lv-progression-memo-pop { width:320px; }
+.lv-progression-memo-full { max-height:220px;overflow-y:auto;color:var(--lv-text);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere; }
 .lv-progression-subpanel { width:100%;padding:12px;display:flex;flex-wrap:wrap;gap:10px;border:1px solid var(--lv-border);background:var(--lv-surface); }
 .lv-progression-subpanel label { display:flex;align-items:center;gap:6px; }
 .lv-progression-version-name { display:flex;flex-direction:column;gap:6px;margin-top:16px; }
@@ -660,8 +742,6 @@
 .lv-cw-insert { position:absolute;top:34px;width:18px;height:18px;z-index:9;background:var(--lv-bg);border:1px solid var(--lv-border);border-radius:50%;font-size:12px;opacity:0; }
 .lv-cw-insert:hover,.lv-cw-insert:focus-visible,.lv-cw-cards:hover .lv-cw-insert { opacity:1; }
 .lv-cw-delete-menu { display:flex;flex-direction:column;gap:5px;margin:5px 0; }
-.lv-cw-save[data-mode="progression"] .lv-cw-save-actions > details { position:relative; }
-.lv-cw-save[data-mode="progression"] .lv-cw-save-actions > details > .lv-cw-delete-menu { position:absolute; right:0; bottom:calc(100% + 4px); z-index:20; min-width:220px; margin:0; padding:6px; border:1px solid var(--lv-border); border-radius:8px; background:var(--lv-surface); box-shadow:0 12px 32px rgb(0 0 0 / 45%); }
 .lv-cw[data-progression] .lv-cw-range-handle { position:absolute;top:0;font-size:10px;color:inherit;pointer-events:auto;touch-action:none;cursor:ew-resize;background:transparent; }
 .lv-cw-range-handle[data-end=a] { left:-5px; }.lv-cw-range-handle[data-end=b] { right:-5px; }
 /* P23-16 W7: the progression page fills the main area (its two-row header included) and never makes the page scroll;
@@ -676,10 +756,19 @@
   .lv-progression-page .lv-cw-work { min-height:0; }
   .lv-progression-page .lv-cw-body { min-height:120px; }
   /* P23-58 B1: give the piano roll >= 160px visible height at 1280x720 without vertical page scroll. */
-  .lv-progression-page .lv-cw-chips { height: 8px; }
-  .lv-progression-page .lv-cw-legend { flex-wrap: nowrap; gap: 4px 10px; font-size: 11px; white-space: nowrap; }
+  .lv-progression-page .lv-cw { --lv-cw-chips-h: 8px; }
+  .lv-progression-page .lv-cw-legend { height: 28px; align-items: center; flex-wrap: nowrap; gap: 12px; font-size: 11px; white-space: nowrap; }
+  .lv-progression-page .lv-cw-legend > span { display: inline-flex; align-items: center; gap: 4px; }
+  /* P26 C9k: the lead keeps 12px between the −/+ and 「使っている和音の音」 (the span rule above is 4px for swatch + words). */
+  .lv-progression-page .lv-cw-legend > .lv-cw-legend-lead { gap: 12px; }
   .lv-progression-page .lv-cw-cards { height: 76px; }
   .lv-progression-page .lv-cw-card { height: 52px; }
+}
+/* P26 C3: the 340px panel leaves 660px at 1280; the long parenthetical would be cut at the right edge. */
+.lv-cw-legend-short { display: none; }
+@media (max-width: 1439px) {
+  .lv-cw-legend-long { display: none; }
+  .lv-cw-legend-short { display: inline; }
 }
 @media(max-width:959px) { .lv-progression-file { gap:6px; }.lv-progression-memo { flex-basis:100%; } }
 
@@ -706,7 +795,9 @@
 .lv-cw-insp-name-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; }
 .lv-cw-insp-delete { position:relative; flex:none; }
 .lv-cw-insp-delete > summary { white-space:nowrap; }
-.lv-cw-insp-delete > .lv-cw-delete-menu { position:absolute; right:0; top:calc(100% + 4px); z-index:20; min-width:250px; padding:6px; border:1px solid var(--lv-border); border-radius:8px; background:var(--lv-surface); box-shadow:0 12px 32px rgb(0 0 0 / 45%); }
+/* R9-5: the delete sits at the end of the card's actions; its four modes open in place, inside the panel's
+   scroll area (a popup would be clipped by the scroll container and could sit under the sticky tool row). */
+.lv-cw-insp-delete > .lv-cw-delete-menu { position:static; min-width:250px; margin-top:4px; padding:6px; border:1px solid var(--lv-border); border-radius:8px; background:var(--lv-surface); box-shadow:0 12px 32px rgb(0 0 0 / 45%); }
 /* P23-15b N2/N3/N4: a narrow header keeps ‹ Vault and the title on the first line, hides the MIDI label's words
    (the name stays), and folds the buttons to a second line. The pseudo-element is the full-width break; the
    order puts every button after the title on the second line, as one group. */
@@ -724,23 +815,5 @@
   .lv-progression-selector > select { min-width:120px;max-width:100%; }
 }
 
-/* P23-58 B2: the tag window in the current look (pill chips like .lv-progression-tag). */
-.lv-tags-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-@media (max-width: 640px) { .lv-tags-editor { grid-template-columns: 1fr; } }
-.lv-tags-title { margin: 0 0 8px; color: var(--lv-text-muted); font-size: 12px; font-weight: 700; }
-.lv-tags-add { display: flex; gap: 6px; }
-.lv-tags-editor .lv-tags-input { flex: 1; min-width: 0; height: 34px; padding: 0 12px; border: 1px solid var(--lv-border-strong); border-radius: 999px; background: var(--lv-surface); color: var(--lv-text); font-size: 13px; }
-.lv-tags-editor .lv-tags-input:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: 1px; }
-.lv-tags-add-btn { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: var(--lv-surface-raised); color: var(--lv-text-secondary); }
-.lv-tags-add-btn:hover:not(:disabled) { color: var(--lv-text); }
-.lv-tags-add-btn:disabled { opacity: .4; }
-.lv-tags-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.lv-tag-chip { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 2px 0 11px; border: 1px solid var(--lv-border-strong); border-radius: 14px; color: var(--lv-text-secondary); font-size: 12px; white-space: nowrap; }
-.lv-tag-chip[data-kind="auto"] { border-color: color-mix(in srgb, var(--lv-accent) 45%, transparent); background: color-mix(in srgb, var(--lv-accent) 10%, transparent); color: var(--lv-text); }
-.lv-tag-chip[data-kind="off"] { gap: 4px; padding: 0 10px 0 11px; border-style: dashed; color: var(--lv-text-muted); }
-.lv-tag-chip[data-kind="off"]:hover { color: var(--lv-text); }
-.lv-tag-x { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; color: var(--lv-text-muted); }
-.lv-tag-x:hover { background: var(--lv-surface-raised); color: var(--lv-text); }
-.lv-tags-empty { color: var(--lv-text-muted); font-size: 12.5px; }
 .lv-tags-suppressed { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--lv-border); }
 .lv-tags-sub { margin: 0; color: var(--lv-text-muted); font-size: 12px; }

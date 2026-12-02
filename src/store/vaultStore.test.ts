@@ -338,6 +338,80 @@ describe("vault store", () => {
     expect(store.getState().ideas.map((idea) => idea.id)).toEqual(["idea-1", "idea-3"]);
   });
 
+  it("P26 C5: creates, renames and deletes one-level folders and keeps the rows on delete", async () => {
+    const repository = new FakeRepository();
+    const child = {
+      id: "block-1",
+      summaryText: "Child",
+      chords: [],
+      tags: [],
+      capturedAt: now.toISOString(),
+      analyzerVersion: "test",
+    };
+    const idea = makeIdea({ id: generatedId, progressionBlocks: [child] });
+    repository.loadResult = {
+      vault: { ...createEmptyVault(), ideas: [idea] },
+      quarantine: [],
+      created: false,
+    };
+    let next = 0;
+    const store = createVaultStore({
+      repository,
+      now: () => now,
+      idFactory: () => `00000000-0000-4000-8000-${String(++next).padStart(12, "0")}`,
+    });
+    await store.getState().initialize();
+
+    const a = store.getState().createFolder(" 制作中 ");
+    const b = store.getState().createFolder("練習");
+    expect(a.ok && b.ok).toBe(true);
+    if (!a.ok || !b.ok) return;
+    expect(store.getState().folders.map((folder) => folder.name)).toEqual(["制作中", "練習"]);
+    expect(store.getState().createFolder("制作中")).toEqual({ ok: false, reason: "duplicate" });
+    expect(store.getState().createFolder("  ")).toEqual({ ok: false, reason: "empty" });
+    expect(store.getState().renameFolder(b.id, "制作中")).toEqual({ ok: false, reason: "duplicate" });
+    expect(store.getState().renameFolder(b.id, "練習 B")).toEqual({ ok: true });
+
+    expect(store.getState().moveProgressionToFolder(idea.id, child.id, a.id)).toBe(true);
+    expect(store.getState().ideas[0]!.progressionBlocks![0]!.folderId).toBe(a.id);
+    expect(store.getState().moveProgressionToFolder(idea.id, child.id, "00000000-0000-4000-8000-00000000ffff")).toBe(false);
+    expect(store.getState().deleteFolder(a.id)).toBe(true);
+    expect(store.getState().folders.map((folder) => folder.name)).toEqual(["練習 B"]);
+    // The progression stays and returns to 未分類.
+    expect(store.getState().ideas[0]!.progressionBlocks).toHaveLength(1);
+    expect(store.getState().ideas[0]!.progressionBlocks![0]!.folderId).toBeUndefined();
+    await store.getState().flush();
+    expect(repository.saved[repository.saved.length - 1]!.folders.map((folder) => folder.name)).toEqual(["練習 B"]);
+  });
+
+  it("P26 C8: renumbers missing ranks on load, places a progression, and a folder move goes to the folder's end", async () => {
+    const repository = new FakeRepository();
+    const blockOf = (id: string, day: number, vaultOrder?: number) => ({
+      id, summaryText: id, chords: [], tags: [], analyzerVersion: "test",
+      capturedAt: `2026-11-0${day}T00:00:00.000Z`, ...(vaultOrder === undefined ? {} : { vaultOrder }),
+    });
+    const idea = makeIdea({ id: generatedId, progressionBlocks: [blockOf("a", 1, 0), blockOf("b", 2, 1), blockOf("c", 3)] });
+    repository.loadResult = { vault: { ...createEmptyVault(), ideas: [idea] }, quarantine: [], created: false };
+    let next = 0;
+    const store = createVaultStore({ repository, now: () => now, idFactory: () => `00000000-0000-4000-8000-${String(++next).padStart(12, "0")}` });
+    await store.getState().initialize();
+    const ranks = () => Object.fromEntries(store.getState().ideas[0]!.progressionBlocks!.map((block) => [block.id, block.vaultOrder]));
+    // c had no rank: it counts as newly saved and goes on top.
+    expect(ranks()).toEqual({ c: 0, a: 1, b: 2 });
+
+    expect(store.getState().placeProgression(idea.id, "c", { ideaId: idea.id, blockId: "b" }, "after")).toBe(true);
+    expect(ranks()).toEqual({ a: 0, b: 1, c: 2 });
+
+    const folder = store.getState().createFolder("制作中");
+    if (!folder.ok) throw new Error("folder");
+    store.getState().moveProgressionToFolder(idea.id, "c", folder.id);
+    store.getState().moveProgressionToFolder(idea.id, "a", folder.id);
+    // a goes after c, the folder's last progression.
+    expect(ranks()).toEqual({ b: 0, c: 1, a: 2 });
+    await store.getState().flush();
+    expect(repository.saved[repository.saved.length - 1]!.ideas[0]!.progressionBlocks!.map((block) => block.vaultOrder)).toEqual([2, 0, 1]);
+  });
+
   it("treats a child commit after its parent commit as already deleted", async () => {
     const repository = new FakeRepository();
     const child = {

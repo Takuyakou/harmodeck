@@ -8,16 +8,20 @@ import { ORIGINAL_IDS } from "../../domain/chordDojo/originalPractice";
 import { DRILL_KEY_NAMES, drillSetById, drillSetRevision } from "../../domain/chordDojo/voicingDrill";
 import { drillEntryFor } from "../../domain/chordDojo/voicingDrillRecords";
 import { formatDrillSeconds } from "../../domain/chordDojo/voicingDrillProgress";
-import type { PracticeChoice } from "../../domain/master251/scheduler";
 import { withCells } from "../../domain/master251/model";
 import { masterProgressForRange } from "../../domain/master251/register";
 import type { DojoStore, ItemRecord, Task } from "../../domain/chordDojo/store";
 import { DojoKeyGrid } from "./DojoKeyGrid";
 import { keyDisplay } from "./presentation";
-import { Master251Card } from "./Master251View";
-import { completionOf, drillStageCounts, earHomeScore, newestDrillBest } from "./dojoHomeProgress";
+import { Master251Card, type Master251Open } from "./Master251View";
+import { completionOf, earHomeScore, newestDrillBest } from "./dojoHomeProgress";
 import { DOJO_STAGE_LABEL, dojoRecentLabels, dojoRecentStore, dojoRecentTitle, relativeDayLabel, type DojoRecentEntry } from "./dojoRecent";
-import { useHomeRecords } from "./useHomeRecords";
+import { useHomeRecords, type HomeRecordsState } from "./useHomeRecords";
+import type { HarmonyLabFile, HarmonyLabResumeTarget } from "../../domain/harmonyLab/types";
+import { harmonyPracticeLabel, harmonyTrackLabel, harmonyUnitLabel } from "./harmony-lab/harmonyLabSession";
+import { getHarmonyUnit, getDrillMeta, getUnitsByTrack } from "../../domain/harmonyLab/curriculum/allUnits";
+import { unitNumber } from "../../domain/harmonyLab/curriculum/catalog";
+import type { TrackId } from "../../domain/harmonyLab/types";
 import "./dojoHome.css";
 import { StandardArt, EarArt, DrillArt, ChevronRight } from "./dojoHomeArt";
 
@@ -46,7 +50,7 @@ export interface DojoHomeProps {
   readonly onStandard: () => void;
   readonly onJazz: () => void;
   readonly onOriginal: () => void;
-  readonly onMaster: (choice?: PracticeChoice) => void;
+  readonly onMaster: (choice?: Master251Open) => void;
   readonly onEar: (records?: boolean) => void;
   readonly onDrill: (stage?: 1 | 2 | 3 | 4) => void;
   /** P23-40: the guided course summary behind the same home card (no material selection). */
@@ -67,6 +71,10 @@ export interface DojoHomeProps {
   readonly onShape: () => void;
   readonly onWanted: (task: Task) => void;
   readonly onResume: (entry: DojoRecentEntry) => void;
+  /** P27-01: the 和声ラボ card — its title opens the map, its resume opens the drill, its CoF button the warm-up. */
+  readonly onHarmonyLab: () => void;
+  readonly onHarmonyLabResume: (target?: HarmonyLabResumeTarget) => void;
+  readonly onHarmonyLabCof: () => void;
   readonly onChangeBudget: (minutes: number) => void;
   readonly onChangeReviewLimit: (limit: number) => void;
   /** The source progression changed or disappeared; shown in the one home banner. */
@@ -75,13 +83,90 @@ export interface DojoHomeProps {
 
 const shortFlow = ["復習", "型", "登録した音", "進行"];
 
-/** P23-31b Z3: the short visible names of the drill's four stages (the aria-label/title keeps the long ones). */
-const DRILL_STAGE_SHORT: Record<1 | 2 | 3 | 4, string> = {
-  1: "① 循環コード",
-  2: "② ダイアトニック",
-  3: "③ テンションの形",
-  4: "④ 短い転調",
+/** P27-03: the Harmony Lab's four tracks, all open (17 units / 56 small tasks). */
+const HARMONY_TRACKS: readonly { readonly id: TrackId; readonly label: string; readonly name: string }[] = [
+  { id: "T1", label: "Track 1", name: "基本終止" },
+  { id: "T2", label: "Track 2", name: "転回と借用" },
+  { id: "T3", label: "Track 3", name: "転調と旋法" },
+  { id: "T4", label: "Track 4", name: "ジャズ和声" },
+];
+
+const harmonyKeysDone = (file: HarmonyLabFile | undefined, unitId: string, drillId: string): number => {
+  const record = file?.units[unitId]?.drills[drillId];
+  if (!record) return 0;
+  return new Set([...record.guidedDoneKeys, ...record.recallDoneKeys]).size;
 };
+
+/**
+ * P27-02/P27-03: the 和声ラボ card directly under ガイド練習. It has the same rhythm as ガイド練習 (a one-line head with
+ * the right-edge mint CTA), four real track tiles (all open, each with its own unit/small-task progress), the 5度圏 row,
+ * and both the 5度圏 and 全17ユニット一覧 links. Everything it says about the resumed practice comes from
+ * `HarmonyLabFile.lastResume` alone, so the card and the screen it opens cannot disagree.
+ */
+function HarmonyLabCard(props: {
+  readonly harmony: HomeRecordsState<HarmonyLabFile>;
+  readonly onOpen: () => void;
+  readonly onResume: (target?: HarmonyLabResumeTarget) => void;
+  readonly onCof: () => void;
+}) {
+  const file = props.harmony.state === "ready" ? props.harmony.file : undefined;
+  const resume = file?.lastResume;
+  const tracks = HARMONY_TRACKS.map((track) => {
+    const units = getUnitsByTrack(track.id);
+    const drills = units.flatMap((unit) => unit.drills);
+    let doneDrills = 0;
+    let doneUnits = 0;
+    for (const unit of units) {
+      let unitDone = 0;
+      for (const drill of unit.drills) {
+        if (harmonyKeysDone(file, drill.unitId, drill.drillId) > 0) { doneDrills += 1; unitDone += 1; }
+      }
+      if (unitDone === unit.drills.length) doneUnits += 1;
+    }
+    const range = units.length ? `Unit ${unitNumber(units[0]!.unitId)}〜${unitNumber(units[units.length - 1]!.unitId)}` : "";
+    return { ...track, units: units.length, drills: drills.length, doneUnits, doneDrills, range };
+  });
+  const resumeUnit = resume ? getHarmonyUnit(resume.unitId) : undefined;
+  const resumeDrill = resume ? getDrillMeta(resume.unitId, resume.drillId) : undefined;
+  const resumeRecord = resume && file ? file.units[resume.unitId]?.drills[resume.drillId] : undefined;
+  const resumeKeys = resumeRecord?.recallDoneKeys.length ?? 0;
+  const resumeKeyGoal = resumeDrill?.defaultKeys.length ?? 3;
+  const firstUnit = getUnitsByTrack("T1")[0];
+  const resumeText = resume
+    ? harmonyPracticeLabel(resume)
+    : firstUnit ? `${harmonyUnitLabel(firstUnit.unitId)}「主要三和音」から始められます` : "Unit 1 から始められます";
+  return <article className="dojo-home-p20-card dojo-home-harmony" data-testid="home-harmony-lab" data-loading={props.harmony.state === "loading" ? "true" : undefined}>
+    <div className="dojo-home-guide-head">
+      <h2><button type="button" className="dojo-card-primary" aria-label="和声ラボ" data-focus-key="home:harmony-lab:open" onClick={props.onOpen}>和声ラボ</button></h2>
+      <div className="dojo-home-harmony-actions">
+        <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-cof" data-focus-key="home:harmony-lab:cof" onClick={props.onCof}>5度圏ウォームアップ →</button>
+        <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-map" data-focus-key="home:harmony-lab:map" onClick={props.onOpen}>全17ユニット一覧 →</button>
+        <button type="button" className="dojo-home-harmony-go" data-testid="home-harmony-lab-resume" data-focus-key="home:harmony-lab:resume"
+          aria-label={resume ? "和声ラボを続きから" : "和声ラボを始める"}
+          onClick={() => props.onResume(resume)}>{resume ? "続きから" : "始める"}</button>
+      </div>
+    </div>
+    <p className="dojo-home-harmony-line">
+      <span className="dojo-home-harmony-badge">A/B 聴き比べ × 実技</span>
+      <span className="dojo-home-harmony-desc">和声を、聴き比べて弾いて確かめる</span>
+      <b className="dojo-home-harmony-now">{resumeUnit ? harmonyTrackLabel(resumeUnit.trackId) : "Track 1"}</b>
+      <span className="dojo-home-harmony-resume-text" data-testid="home-harmony-lab-resume-text">{resumeText}</span>
+      {resume ? <span className="dojo-home-harmony-keys" data-testid="home-harmony-resume-keys">記憶 {resumeKeys}/{resumeKeyGoal}</span> : null}
+    </p>
+    <ol className="dojo-home-harmony-tracks" aria-label="和声ラボの4トラック">
+      {tracks.map((track) => <li key={track.id} data-state="open" data-track={track.id} title={`${track.label} · ${track.name}：${track.range}・ユニット ${track.doneUnits}/${track.units}・小課題 ${track.doneDrills}/${track.drills}`}>
+        <span className="dojo-home-harmony-track-head">
+          <b>{track.label}</b>
+          <em data-testid={`home-harmony-track-${track.id}`} title={`${track.label}：ユニット ${track.doneUnits}/${track.units} に着手`}>ユニット {track.doneUnits}/{track.units}</em>
+        </span>
+        <span className="dojo-home-harmony-track-bar" aria-hidden="true"><i style={{ width: `${track.units ? Math.round(track.doneUnits / track.units * 100) : 0}%` }} /></span>
+        <span className="dojo-home-harmony-track-name">{track.name}
+          <span className="dojo-home-harmony-keys" data-testid={track.id === "T1" ? "home-harmony-mastery" : `home-harmony-drills-${track.id}`}>小課題 {track.doneDrills}/{track.drills}</span>
+        </span>
+      </li>)}
+    </ol>
+  </article>;
+}
 
 /**
  * P23-47-fix-4: the course's nine stops, in order. `short` is what the home's rail shows (two short lines at most; the
@@ -146,16 +231,16 @@ function GuideCard(props: DojoHomeProps & { readonly rolled?: RolledHomeStats })
   return <article className="dojo-home-p20-card dojo-home-guide" data-testid="home-guide" data-wide="true">
     <div className="dojo-home-guide-head">
       <h2><button type="button" className="dojo-card-primary" aria-label="ガイド練習" data-focus-key="home:guide:open" onClick={props.onGuide}>ガイド練習</button></h2>
-      <p className="dojo-home-p20-desc">コードを、名前・耳・進行の中で弾けるようにします</p>
-      <div className="dojo-home-guide-now">
-        <b data-testid="home-guide-material">{levelText}</b>
-        {resume
-          ? <span data-testid="home-guide-status" data-rolled={props.rolled?.guideRemaining ? "true" : undefined}>{status}</span>
-          : <span data-testid="home-guide-hint">{course?.hint ?? "最初の響き C を見本で聴けます"}</span>}
-        {/* The whole card is the button (its name opens it); this is what pressing it does, drawn as the filled button. */}
-        <span className="dojo-home-guide-go" aria-hidden="true">{resume ? "続きから" : done ? "開く" : "始める"}</span>
-      </div>
+      {/* The whole card is the button (its name opens it); this is what pressing it does, drawn as the filled button. */}
+      <span className="dojo-home-guide-go" aria-hidden="true">{resume ? "続きから" : done ? "開く" : "始める"}</span>
     </div>
+    {/* F16: what the practice is, then where it stands, on the one line under the title. */}
+    <p className="dojo-home-guide-line">
+      コードを、名前・耳・進行の中で弾けるようにします · <b data-testid="home-guide-material">{levelText}</b>{" "}
+      {resume
+        ? <span data-testid="home-guide-status" data-rolled={props.rolled?.guideRemaining ? "true" : undefined}>{status}</span>
+        : <span data-testid="home-guide-hint">{course?.hint ?? "最初の響き C を見本で聴けます"}</span>}
+    </p>
     <ol className="dojo-home-guide-rail" aria-label="ガイド練習の段">
       {GUIDE_STOPS.map((item, index) => {
         const state = done || index + 1 < stop ? "done" : index + 1 === stop ? "now" : "todo";
@@ -384,14 +469,10 @@ export function DojoHome(props: DojoHomeProps) {
               </div>
               {drill && !drillError ? <p className="dojo-home-p20-next" data-testid="home-drill-which">{drillSetById(drill.setId)?.name ?? drill.setId}・{DOJO_STAGE_LABEL[drill.stage]}・{DRILL_KEY_NAMES[drill.key]}</p> : null}
               {drillError ? <span className="dojo-home-p20-small-warn">記録を読めませんでした</span> : null}
-              <div className="dojo-home-p20-links dojo-home-p20-stage-links">{drillStageCounts.map((stage) => <button type="button" className="dojo-home-p20-link" key={stage.stage} data-testid={`home-drill-stage-${stage.stage}`} data-focus-key={`home:drill:stage:${stage.stage}`} data-focus-fallback="home:drill:open" aria-label={`${stage.label} ${stage.count} 組`} title={`${stage.label} ${stage.count} 組`} onClick={() => props.onDrill(stage.stage)}>{DRILL_STAGE_SHORT[stage.stage]}</button>)}</div>
             </div>
           </article>
 
         </div>
-        {/* P23-47-fix-4: the guided course is its own group under the four cards (Bass Practice's 「弾いて確かめる」). */}
-        <div className="dojo-home-p20-section-title dojo-home-guide-group">順番に学ぶ<span className="dojo-home-p20-hint">見本を見て弾き、Lv1 から段を進めます</span></div>
-        <GuideCard {...props} rolled={rolled} />
       </div>
 
       <aside className="dojo-home-p20-sub">
@@ -442,25 +523,36 @@ export function DojoHome(props: DojoHomeProps) {
           </p>
         </section>
 
-        <section className="dojo-home-p20-mini" data-testid="home-saved">
-          <div className="dojo-home-one-line">
-            <h3><button type="button" className="dojo-card-primary" aria-label="自分の進行" data-focus-key="home:saved" onClick={props.onSaved}>自分の進行</button></h3>
-            <span className="dojo-home-one-line-what">Vault の進行で練習</span>
-            <span className="dojo-home-one-line-count"><b data-testid="home-saved-count" data-zero={progressions.length === 0 || undefined}>{progressions.length}</b> 件</span>
-            <ChevronRight />
-          </div>
-        </section>
+        <div className="dojo-home-links-pair" data-testid="home-links-pair">
+          <section className="dojo-home-p20-mini" data-testid="home-saved">
+            <div className="dojo-home-link-row">
+              <h3><button type="button" className="dojo-card-primary" aria-label="自分の進行" data-focus-key="home:saved" onClick={props.onSaved}>自分の進行</button></h3>
+              <span className="dojo-home-link-count"><b data-testid="home-saved-count" data-zero={progressions.length === 0 || undefined}>{progressions.length}</b> 件</span>
+              <ChevronRight />
+            </div>
+            <small className="dojo-home-link-what">Vault の進行で練習</small>
+          </section>
 
-        <section className="dojo-home-p20-mini" data-testid="home-wanted">
-          <div className="dojo-home-one-line">
-            <h3><button type="button" className="dojo-card-primary" aria-label="登録した音" data-focus-key="home:voicing" onClick={props.onVoicing}>登録した音</button></h3>
-            <span className="dojo-home-one-line-what">使いたい音を覚える</span>
-            <span className="dojo-home-one-line-count"><b data-testid="home-wanted-count" data-zero={wanted.length === 0 || undefined}>{wanted.length}</b> 個</span>
-            <ChevronRight />
-          </div>
-          {wanted.length ? <div className="dojo-home-p20-wanted">{wanted.slice(0, 2).map((item) => <button type="button" className="dojo-home-p20-link" key={item.task.key} data-testid="home-wanted-item" data-focus-key={`home:wanted:${item.task.key}`} data-focus-fallback="home:voicing" onClick={() => props.onWanted(item.task)}><span>{item.label}</span><small>{item.days === undefined ? "未練習" : `${item.days}日前`}</small></button>)}</div> : null}
-        </section>
+          <section className="dojo-home-p20-mini" data-testid="home-wanted">
+            <div className="dojo-home-link-row">
+              <h3><button type="button" className="dojo-card-primary" aria-label="登録した音" data-focus-key="home:voicing" onClick={props.onVoicing}>登録した音</button></h3>
+              <span className="dojo-home-link-count"><b data-testid="home-wanted-count" data-zero={wanted.length === 0 || undefined}>{wanted.length}</b> 個</span>
+              <ChevronRight />
+            </div>
+            <small className="dojo-home-link-what">使いたい音を覚える</small>
+            {wanted.length ? <div className="dojo-home-p20-wanted">{wanted.slice(0, 2).map((item) => <button type="button" className="dojo-home-p20-link" key={item.task.key} data-testid="home-wanted-item" data-focus-key={`home:wanted:${item.task.key}`} data-focus-fallback="home:voicing" onClick={() => props.onWanted(item.task)}><span>{item.label}</span><small>{item.days === undefined ? "未練習" : `${item.days}日前`}</small></button>)}</div> : null}
+          </section>
+        </div>
       </aside>
+
+      {/* F16: the second tier — 順番に学ぶ across the page, ガイド練習 and 和声ラボ side by side. */}
+      <div className="dojo-home-learn">
+        <div className="dojo-home-p20-section-title dojo-home-guide-group">順番に学ぶ<span className="dojo-home-p20-hint">コードと和声を、基礎から順を追って学びます</span></div>
+        <div className="dojo-home-learn-pair">
+          <GuideCard {...props} rolled={rolled} />
+          <HarmonyLabCard harmony={records.harmony} onOpen={props.onHarmonyLab} onResume={props.onHarmonyLabResume} onCof={props.onHarmonyLabCof} />
+        </div>
+      </div>
     </div>
   </div>;
 }

@@ -1,5 +1,18 @@
 # README用スクリーンショット
 
+## v3.3.0 用画像（2026-11-30 撮影）
+
+`README.md` および `README.en.md` 用の 3 枚を、2026-11-30 に、local `release/v3.3.0`（`9fdc1599` のツリー）の production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。
+専用の新しいブラウザコンテキスト（`1440×900`・ダークテーマ・`ja-JP`）とメモリ内 Vault を使い、通常の操作（テキスト入力で合成の進行を 4 件保存・フォルダ「制作中」を作る・Vault の行を選んでプレビューを開く・Voicing Loop で弾く・Chord Dojo を開く）だけで表示しています。実 Vault・個人 MIDI・録音・機器 ID・個人パスは一切使用していません。知らせ（トースト）は閉じ、Chord Dojo は MIDI の知らせの帯を閉じてから撮りました。
+
+| 画像 | 内容 |
+| --- | --- |
+| [v3-chord-dojo.png](v3-chord-dojo.png) | Chord Dojo ホーム（4 つの練習・右の列・下の「順番に学ぶ」とガイド練習・和声ラボ） |
+| [v3-vault.png](v3-vault.png) | Vault 画面（フォルダ「制作中」と合成の進行 4 件・右の欄のプレビュー） |
+| [v3-voicing-loop.png](v3-voicing-loop.png) | Voicing Loop の練習画面（Cmaj7–Am7–Fmaj7–G7 の同じ並び） |
+
+---
+
 ## v3.0.0 用画像（2026-11-22 撮影）
 
 `README.md` および `README.en.md` 用の画像は 2026-11-22 に、local `master`（`0b7180c5`）の production frontend ビルド（`dist/`）を Playwright で起動して撮影しました。

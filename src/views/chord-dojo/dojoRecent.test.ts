@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DOJO_RECENT_KEY, DOJO_RECENT_MAX, createDojoRecentStore, readDojoRecent, type DojoRecentStorage } from "./dojoRecent";
+import { allHarmonyDrills } from "../../domain/harmonyLab/curriculum/allUnits";
+import { DOJO_RECENT_KEY, DOJO_RECENT_MAX, createDojoRecentStore, dojoRecentLabels, readDojoRecent, type DojoRecentStorage } from "./dojoRecent";
 
 const memory = (initial?: string): DojoRecentStorage & { value?: string; failWrite?: boolean } => {
   const store = {
@@ -74,5 +75,45 @@ describe("P20 recent practices", () => {
     store.getState().remember({ kind: "drill", id: "tension-all", key: 12, stage: "see", at: at(1) });
     expect(store.getState().entries).toEqual([]);
     expect(storage.value).toBeUndefined();
+  });
+
+  it("resolves every Harmony Lab unit and small task across all four tracks", () => {
+    const drills = allHarmonyDrills();
+    expect(drills).toHaveLength(56);
+    for (const drill of drills) {
+      const labels = dojoRecentLabels({ kind: "harmony-lab", id: `${drill.unitId}:${drill.drillId}`, key: 0, stage: "see", at: at(1) });
+      expect(labels.exists, `${drill.unitId}:${drill.drillId} opens`).toBe(true);
+      expect(labels.item).toContain(`Unit `);
+    }
+    // An unknown unit/drill still stays closed.
+    expect(dojoRecentLabels({ kind: "harmony-lab", id: "not-a-unit:not-a-drill", key: 0, stage: "recall", at: at(1) }).exists).toBe(false);
+  });
+
+  it("reads the new 2-5-1 Master shape (tab, Form, range, route) and the old one", () => {
+    const storage = memory();
+    const store = createDojoRecentStore(storage);
+    store.getState().remember({ kind: "master", id: "master251", master: { tab: "turn", form: "B", range: "original", routeId: "down" }, at: at(1) });
+    expect(store.getState().entries[0]!.master).toEqual({ tab: "turn", form: "B", range: "original", routeId: "down" });
+    expect(storage.value).toContain("\"tab\":\"turn\"");
+    // The old shape (kind, form, scope) still reads and opens on its Form.
+    const old = memory(JSON.stringify({ version: 1, entries: [{ kind: "master", id: "master251", master: { kind: "review", form: "C", scope: "all" }, at: at(2) }] }));
+    expect(readDojoRecent(old)[0]!.master).toEqual({ kind: "review", form: "C", scope: "all" });
+    expect(readDojoRecent(old)[0]!.master).not.toHaveProperty("tab");
+  });
+
+  it("shows まわす · Form B · 4度1周 (もしくは つかむ · Form A) for the new 2-5-1 Master choice", () => {
+    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { tab: "turn", form: "B", range: "original", routeId: "fourth" }, at: at(1) }).item).toBe("まわす · Form B · 4度1周");
+    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { tab: "grab", form: "A", range: "octave-down", routeId: "fourth" }, at: at(1) }).item).toBe("つかむ · Form A");
+    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { kind: "learning", form: "A" }, at: at(1) }).item).toBe("Form A・学習");
+  });
+
+  it("drops a 2-5-1 Master entry with an unknown route", () => {
+    const storage = memory(JSON.stringify({ version: 1, entries: [
+      { kind: "master", id: "master251", master: { tab: "turn", form: "A", range: "original", routeId: "zigzag" }, at: at(1) },
+      { kind: "master", id: "master251", master: { kind: "learning", form: "A" }, at: at(2) },
+    ] }));
+    const entries = readDojoRecent(storage);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]!.master).toEqual({ kind: "learning", form: "A" });
   });
 });

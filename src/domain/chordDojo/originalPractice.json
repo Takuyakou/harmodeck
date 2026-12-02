@@ -2,7 +2,7 @@
   "version": 2,
   "category": "original-practice",
   "categoryTitle": "Original Practice",
-  "note": "MIDI の1〜4小節目から機械的に作成。5小節目は1小節目と音の高さ・発音タイミング・音価が同一(ベロシティのみ僅かに異なる)のため除外し、4小節ループとする。expectedPitches は MIDI ノート番号(参照キー E♭)で、判定の正。struck はそのカードで新しく弾く音(カード切替後にすべて押し直す必要がある)。heldFromPrevious は前のカードから押さえたままでよい音(expectedPitches に含む)。音名は読みやすさのための表記。",
+  "note": "経過和音の動きと保持・再打鍵の感覚を比べるために練習用に設計した独自ボイシング。expectedPitches は MIDI ノート番号（参照キー E♭）で判定の正、struck は各カードで新しく弾く音、heldFromPrevious は前のカードから押さえたままでよい音を示す。",
   "progressions": [
     {
       "id": "op-traditional-passing",
@@ -52,50 +52,50 @@
             {
               "name": "F2",
               "pitch": 41,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "C3",
               "pitch": 48,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 70
+              "velocity": 78
             },
             {
               "name": "Ab3",
               "pitch": 56,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
               "velocity": 78
             },
             {
               "name": "C4",
               "pitch": 60,
-              "offsetBeats": 0.029,
-              "durationBeats": 3.771,
+              "offsetBeats": 0.02,
+              "durationBeats": 3.78,
               "velocity": 78
             },
             {
               "name": "Eb4",
               "pitch": 63,
-              "offsetBeats": 0.06,
-              "durationBeats": 3.74,
+              "offsetBeats": 0.04,
+              "durationBeats": 3.76,
               "velocity": 78
             },
             {
               "name": "G4",
               "pitch": 67,
-              "offsetBeats": 0.09,
-              "durationBeats": 3.71,
+              "offsetBeats": 0.06,
+              "durationBeats": 3.74,
               "velocity": 78
             },
             {
               "name": "Bb4",
               "pitch": 70,
-              "offsetBeats": 0.121,
-              "durationBeats": 3.679,
+              "offsetBeats": 0.08,
+              "durationBeats": 3.72,
               "velocity": 78
             }
           ]
@@ -136,43 +136,43 @@
             {
               "name": "Bb2",
               "pitch": 46,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "F3",
               "pitch": 53,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 70
+              "velocity": 78
             },
             {
               "name": "Ab3",
               "pitch": 56,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
               "velocity": 78
             },
             {
               "name": "Eb4",
               "pitch": 63,
-              "offsetBeats": 0.029,
-              "durationBeats": 1.771,
+              "offsetBeats": 0.02,
+              "durationBeats": 1.78,
               "velocity": 78
             },
             {
               "name": "F4",
               "pitch": 65,
-              "offsetBeats": 0.06,
-              "durationBeats": 1.74,
+              "offsetBeats": 0.04,
+              "durationBeats": 1.76,
               "velocity": 78
             },
             {
               "name": "Bb4",
               "pitch": 70,
-              "offsetBeats": 0.09,
-              "durationBeats": 1.71,
+              "offsetBeats": 0.06,
+              "durationBeats": 1.74,
               "velocity": 78
             }
           ]
@@ -216,29 +216,29 @@
             {
               "name": "Ab3",
               "pitch": 56,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
               "velocity": 78
             },
             {
               "name": "C4",
               "pitch": 60,
-              "offsetBeats": 0.029,
-              "durationBeats": 1.771,
+              "offsetBeats": 0.02,
+              "durationBeats": 1.78,
               "velocity": 78
             },
             {
               "name": "D4",
               "pitch": 62,
-              "offsetBeats": 0.06,
-              "durationBeats": 1.74,
+              "offsetBeats": 0.04,
+              "durationBeats": 1.76,
               "velocity": 78
             },
             {
               "name": "F4",
               "pitch": 65,
-              "offsetBeats": 0.09,
-              "durationBeats": 1.71,
+              "offsetBeats": 0.06,
+              "durationBeats": 1.74,
               "velocity": 78
             }
           ]
@@ -279,43 +279,43 @@
             {
               "name": "Eb2",
               "pitch": 39,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "Bb2",
               "pitch": 46,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 70
+              "velocity": 78
             },
             {
               "name": "G3",
               "pitch": 55,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
               "velocity": 78
             },
             {
               "name": "Bb3",
               "pitch": 58,
-              "offsetBeats": 0.029,
-              "durationBeats": 3.771,
+              "offsetBeats": 0.02,
+              "durationBeats": 3.78,
               "velocity": 78
             },
             {
               "name": "D4",
               "pitch": 62,
-              "offsetBeats": 0.06,
-              "durationBeats": 3.74,
+              "offsetBeats": 0.04,
+              "durationBeats": 3.76,
               "velocity": 78
             },
             {
               "name": "F4",
               "pitch": 65,
-              "offsetBeats": 0.09,
-              "durationBeats": 3.71,
+              "offsetBeats": 0.06,
+              "durationBeats": 3.74,
               "velocity": 78
             }
           ]
@@ -353,37 +353,37 @@
             {
               "name": "Eb2",
               "pitch": 39,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
-              "velocity": 72
+              "velocity": 78
             },
             {
               "name": "G3",
               "pitch": 55,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "Bb3",
               "pitch": 58,
-              "offsetBeats": 0.029,
-              "durationBeats": 1.771,
-              "velocity": 75
+              "offsetBeats": 0.02,
+              "durationBeats": 1.78,
+              "velocity": 78
             },
             {
               "name": "D4",
               "pitch": 62,
-              "offsetBeats": 0.06,
-              "durationBeats": 1.74,
-              "velocity": 75
+              "offsetBeats": 0.04,
+              "durationBeats": 1.76,
+              "velocity": 78
             },
             {
               "name": "F4",
               "pitch": 65,
-              "offsetBeats": 0.09,
-              "durationBeats": 1.71,
-              "velocity": 75
+              "offsetBeats": 0.06,
+              "durationBeats": 1.74,
+              "velocity": 78
             }
           ]
         },
@@ -423,44 +423,44 @@
             {
               "name": "E2",
               "pitch": 40,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "G3",
               "pitch": 55,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
-              "velocity": 80
+              "velocity": 78
             },
             {
               "name": "Bb3",
               "pitch": 58,
-              "offsetBeats": 0.029,
-              "durationBeats": 1.771,
-              "velocity": 80
+              "offsetBeats": 0.02,
+              "durationBeats": 1.78,
+              "velocity": 78
             },
             {
               "name": "Db4",
               "pitch": 61,
-              "offsetBeats": 0.06,
-              "durationBeats": 1.74,
-              "velocity": 80
+              "offsetBeats": 0.04,
+              "durationBeats": 1.76,
+              "velocity": 78
             },
             {
               "name": "E4",
               "pitch": 64,
-              "offsetBeats": 0.09,
-              "durationBeats": 1.71,
-              "velocity": 80
+              "offsetBeats": 0.06,
+              "durationBeats": 1.74,
+              "velocity": 78
             },
             {
               "name": "G4",
               "pitch": 67,
-              "offsetBeats": 0.121,
-              "durationBeats": 1.679,
-              "velocity": 80
+              "offsetBeats": 0.08,
+              "durationBeats": 1.72,
+              "velocity": 78
             }
           ]
         }
@@ -514,50 +514,50 @@
             {
               "name": "F2",
               "pitch": 41,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "C3",
               "pitch": 48,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 70
+              "velocity": 78
             },
             {
               "name": "Ab3",
               "pitch": 56,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
               "velocity": 78
             },
             {
               "name": "C4",
               "pitch": 60,
-              "offsetBeats": 0.029,
-              "durationBeats": 3.771,
+              "offsetBeats": 0.02,
+              "durationBeats": 3.78,
               "velocity": 78
             },
             {
               "name": "Eb4",
               "pitch": 63,
-              "offsetBeats": 0.06,
-              "durationBeats": 3.74,
+              "offsetBeats": 0.04,
+              "durationBeats": 3.76,
               "velocity": 78
             },
             {
               "name": "G4",
               "pitch": 67,
-              "offsetBeats": 0.09,
-              "durationBeats": 3.71,
+              "offsetBeats": 0.06,
+              "durationBeats": 3.74,
               "velocity": 78
             },
             {
               "name": "Bb4",
               "pitch": 70,
-              "offsetBeats": 0.121,
-              "durationBeats": 3.679,
+              "offsetBeats": 0.08,
+              "durationBeats": 3.72,
               "velocity": 78
             }
           ]
@@ -598,43 +598,43 @@
             {
               "name": "Bb2",
               "pitch": 46,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "F3",
               "pitch": 53,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 70
+              "velocity": 78
             },
             {
               "name": "Ab3",
               "pitch": 56,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
               "velocity": 78
             },
             {
               "name": "Eb4",
               "pitch": 63,
-              "offsetBeats": 0.029,
-              "durationBeats": 1.771,
+              "offsetBeats": 0.02,
+              "durationBeats": 1.78,
               "velocity": 78
             },
             {
               "name": "F4",
               "pitch": 65,
-              "offsetBeats": 0.06,
-              "durationBeats": 1.74,
+              "offsetBeats": 0.04,
+              "durationBeats": 1.76,
               "velocity": 78
             },
             {
               "name": "Bb4",
               "pitch": 70,
-              "offsetBeats": 0.09,
-              "durationBeats": 1.71,
+              "offsetBeats": 0.06,
+              "durationBeats": 1.74,
               "velocity": 78
             }
           ]
@@ -678,29 +678,29 @@
             {
               "name": "Ab3",
               "pitch": 56,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
               "velocity": 78
             },
             {
               "name": "C4",
               "pitch": 60,
-              "offsetBeats": 0.029,
-              "durationBeats": 1.771,
+              "offsetBeats": 0.02,
+              "durationBeats": 1.78,
               "velocity": 78
             },
             {
               "name": "D4",
               "pitch": 62,
-              "offsetBeats": 0.06,
-              "durationBeats": 1.74,
+              "offsetBeats": 0.04,
+              "durationBeats": 1.76,
               "velocity": 78
             },
             {
               "name": "F4",
               "pitch": 65,
-              "offsetBeats": 0.09,
-              "durationBeats": 1.71,
+              "offsetBeats": 0.06,
+              "durationBeats": 1.74,
               "velocity": 78
             }
           ]
@@ -741,43 +741,43 @@
             {
               "name": "Eb2",
               "pitch": 39,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "Bb2",
               "pitch": 46,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
-              "velocity": 70
+              "velocity": 78
             },
             {
               "name": "G3",
               "pitch": 55,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 3.8,
               "velocity": 78
             },
             {
               "name": "Bb3",
               "pitch": 58,
-              "offsetBeats": 0.029,
-              "durationBeats": 3.771,
+              "offsetBeats": 0.02,
+              "durationBeats": 3.78,
               "velocity": 78
             },
             {
               "name": "D4",
               "pitch": 62,
-              "offsetBeats": 0.06,
-              "durationBeats": 3.74,
+              "offsetBeats": 0.04,
+              "durationBeats": 3.76,
               "velocity": 78
             },
             {
               "name": "F4",
               "pitch": 65,
-              "offsetBeats": 0.09,
-              "durationBeats": 3.71,
+              "offsetBeats": 0.06,
+              "durationBeats": 3.74,
               "velocity": 78
             }
           ]
@@ -815,37 +815,37 @@
             {
               "name": "Eb2",
               "pitch": 39,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
-              "velocity": 72
+              "velocity": 78
             },
             {
               "name": "G3",
               "pitch": 55,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
-              "velocity": 75
+              "velocity": 78
             },
             {
               "name": "Bb3",
               "pitch": 58,
-              "offsetBeats": 0.029,
-              "durationBeats": 1.771,
-              "velocity": 75
+              "offsetBeats": 0.02,
+              "durationBeats": 1.78,
+              "velocity": 78
             },
             {
               "name": "D4",
               "pitch": 62,
-              "offsetBeats": 0.06,
-              "durationBeats": 1.74,
-              "velocity": 75
+              "offsetBeats": 0.04,
+              "durationBeats": 1.76,
+              "velocity": 78
             },
             {
               "name": "F4",
               "pitch": 65,
-              "offsetBeats": 0.09,
-              "durationBeats": 1.71,
-              "velocity": 75
+              "offsetBeats": 0.06,
+              "durationBeats": 1.74,
+              "velocity": 78
             }
           ]
         },
@@ -885,44 +885,44 @@
             {
               "name": "E2",
               "pitch": 40,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
-              "velocity": 76
+              "velocity": 78
             },
             {
               "name": "G3",
               "pitch": 55,
-              "offsetBeats": 0.0,
+              "offsetBeats": 0,
               "durationBeats": 1.8,
-              "velocity": 82
+              "velocity": 78
             },
             {
               "name": "C4",
               "pitch": 60,
-              "offsetBeats": 0.029,
-              "durationBeats": 1.771,
-              "velocity": 82
+              "offsetBeats": 0.02,
+              "durationBeats": 1.78,
+              "velocity": 78
             },
             {
               "name": "D4",
               "pitch": 62,
-              "offsetBeats": 0.06,
-              "durationBeats": 1.74,
-              "velocity": 82
+              "offsetBeats": 0.04,
+              "durationBeats": 1.76,
+              "velocity": 78
             },
             {
               "name": "E4",
               "pitch": 64,
-              "offsetBeats": 0.09,
-              "durationBeats": 1.71,
-              "velocity": 82
+              "offsetBeats": 0.06,
+              "durationBeats": 1.74,
+              "velocity": 78
             },
             {
               "name": "G4",
               "pitch": 67,
-              "offsetBeats": 0.121,
-              "durationBeats": 1.679,
-              "velocity": 82
+              "offsetBeats": 0.08,
+              "durationBeats": 1.72,
+              "velocity": 78
             }
           ]
         }

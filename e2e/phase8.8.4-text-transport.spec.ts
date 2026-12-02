@@ -18,9 +18,10 @@ test("P8.8.4 Standard score seeks exact attacks and supports Pause/Resume/Stop a
   await expect(primary).toHaveAttribute("data-transport-variant", "primary");
   await expect(capture.getByTestId("text-transport-stop")).toHaveAttribute("data-transport-variant", "neutral");
   await expect(capture.getByTestId("text-transport-beginning")).toHaveAttribute("data-transport-variant", "neutral");
-  await expect(capture.getByTestId("text-transport-loop")).toHaveAttribute("data-transport-variant", "loop-off");
-  await capture.getByTestId("text-transport-loop").click();
+  // P26 C12r: the text intake starts looping.
   await expect(capture.getByTestId("text-transport-loop")).toHaveAttribute("data-transport-variant", "loop-on");
+  await capture.getByTestId("text-transport-loop").click();
+  await expect(capture.getByTestId("text-transport-loop")).toHaveAttribute("data-transport-variant", "loop-off");
   await capture.getByTestId("text-transport-loop").click();
   await primary.click();
   await expect(primary).toContainText(/一時停止/);

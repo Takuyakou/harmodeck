@@ -23,6 +23,7 @@ import {
 } from "../../i18n";
 import { ArrowLeft, ArrowRight, Play, X } from "lucide-react";
 import { Modal } from "../Modal";
+import "../confirmDialog.css";
 import { ChordStructureEditor } from "./ChordStructureEditor";
 
 type QuickApplySource = Extract<
@@ -340,10 +341,18 @@ export function QuickChordEditor({
           <p className="mt-3 text-sm leading-6 text-[var(--lv-text-secondary)]">
             {text.unsavedDescription}
           </p>
-          <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <div className="lv-dialog-actions">
             <button
               type="button"
-              className="px-3 py-2 text-sm text-red-200"
+              className="lv-dlg-btn lv-dlg-back"
+              onClick={() => setCloseConfirmationOpen(false)}
+            >
+              {text.continueEditing}
+            </button>
+            <span className="lv-dialog-spacer" />
+            <button
+              type="button"
+              className="lv-dlg-btn lv-dlg-danger"
               onClick={() => {
                 setCloseConfirmationOpen(false);
                 onClose();
@@ -353,14 +362,7 @@ export function QuickChordEditor({
             </button>
             <button
               type="button"
-              className="lv-button-secondary px-3 py-2 text-sm"
-              onClick={() => setCloseConfirmationOpen(false)}
-            >
-              {text.continueEditing}
-            </button>
-            <button
-              type="button"
-              className="lv-button-primary px-3 py-2 text-sm font-semibold"
+              className="lv-dlg-btn lv-dlg-primary"
               onClick={applyAndClose}
             >
               {text.applyAndClose}

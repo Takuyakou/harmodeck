@@ -5,10 +5,9 @@ import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readBoundedMidiPath } from "./storage/boundedMidiReader";
 import {
-  lazy,
-  Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -131,10 +130,7 @@ const P527_E2E_FIXTURE = import.meta.env.VITE_P527_E2E_FIXTURE === "1"
   && new URLSearchParams(window.location.search).get("p528Direct") !== "1"
   ? progressionVoicingPracticeE2eFixture(window.location.search)
   : undefined;
-const BassPracticeView = lazy(async () => {
-  const module = await import("./features/bass-practice/ui/BassPracticeModeView");
-  return { default: module.BassPracticeModeView };
-});
+type BassPracticeViewComponent = typeof import("./features/bass-practice/ui/BassPracticeModeView")["BassPracticeModeView"];
 
 /**
  * Chord Context is a transient handoff only. Generic navigation never resumes it:
@@ -232,6 +228,12 @@ function App() {
   const appendBlockToIdea = useStore(defaultVaultStore, (state) => state.appendBlockToIdea);
   const appendTextProgressionToIdea = useStore(defaultVaultStore, (state) => state.appendTextProgressionToIdea);
   const updateProgressionBlock = useStore(defaultVaultStore, (state) => state.updateProgressionBlock);
+  const folders = useStore(defaultVaultStore, (state) => state.folders);
+  const createFolder = useStore(defaultVaultStore, (state) => state.createFolder);
+  const renameFolder = useStore(defaultVaultStore, (state) => state.renameFolder);
+  const deleteFolder = useStore(defaultVaultStore, (state) => state.deleteFolder);
+  const moveProgressionToFolder = useStore(defaultVaultStore, (state) => state.moveProgressionToFolder);
+  const placeProgression = useStore(defaultVaultStore, (state) => state.placeProgression);
   const duplicateProgressionBlock = useStore(defaultVaultStore, (state) => state.duplicateProgressionBlock);
   const removeProgressionBlock = useStore(defaultVaultStore, (state) => state.removeProgressionBlock);
   const analyzeMidiBytes = useStore(defaultVaultStore, (state) => state.analyzeMidiBytes);
@@ -253,6 +255,8 @@ function App() {
     setPendingProgressionLeave,
     requestProgressionLeave,
     navigateTo,
+    openVaultFromNav,
+    vaultRowRef,
     openDetail: openIdeaDetail,
     openProgression,
   } = useAppNavigation({
@@ -267,6 +271,9 @@ function App() {
   const [practiceSessionGeneration, setPracticeSessionGeneration] = useState(0);
   const [practiceData, setPracticeData] = useState<PracticeDataSnapshot>(DISABLED_PRACTICE_DATA);
   const [practiceMode, setPracticeMode] = useState<PracticeWorkspaceMode>("chord-dojo");
+  // P26 C12h: Bass Practice is still a late chunk, but once it has arrived it renders without a Suspense
+  // fallback, so switching to it never paints「Degree Echoを読み込んでいます…」.
+  const [BassPracticeView, setBassPracticeView] = useState<BassPracticeViewComponent>();
   const [captureInitialInputMode, setCaptureInitialInputMode] = useState<"midi" | "text">("midi");
   const [liveMidiSettingsOpen, setLiveMidiSettingsOpen] = useState(false);
   const [practiceTarget, setPracticeTarget] = useState<{ ideaId: string; blockId: string }>();
@@ -292,7 +299,12 @@ function App() {
   const webLiveMidiPreviewRef = useRef<HTMLDivElement>(null);
   useReserveBottomSpace(webLiveMidiPreviewRef, webLiveMidiPreviewOpen);
   const mainContentRef = useRef<HTMLElement>(null);
-  const previousViewRef = useRef(view);
+  /** P26 C12h: Vault/Capture/... and each of the practice's three screens is its own fade. */
+  const [textCaptureFromVoicingLoop, setTextCaptureFromVoicingLoop] = useState(false);
+  // P26 C12y-fix: leaving the capture screen forgets where the text input was opened from.
+  useEffect(() => { if (view !== "capture") setTextCaptureFromVoicingLoop(false); }, [view]);
+    const viewFadeKey = view === "practice" ? `practice:${practiceMode}` : view;
+  const previousViewRef = useRef(viewFadeKey);
   const miniWindowControllerRef = useRef<MiniWindowController | undefined>(undefined);
   const [standardTitleBar] = useState(() => loadUseStandardTitleBar());
   useEffect(() => {
@@ -434,6 +446,22 @@ function App() {
     if (error && loadStatus === "ready") notifications.notify({ tone: "error", message: error });
   }, [error, loadStatus, notifications]);
 
+  // P26 C12h: load Bass Practice's part in the background a second after the app opens, so its first visit
+  // does not show a loading frame.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void import("./features/bass-practice/ui/BassPracticeModeView")
+        .then((module) => setBassPracticeView(() => module.BassPracticeModeView))
+        .catch(() => undefined);
+      // C12h item 4: the Dojo reads its record before the first visit, so its first frame is the screen, not a
+      // hidden loading shell.
+      void import("./domain/chordDojo/runtime")
+        .then(({ dojoStore }) => dojoStore.getState().initialize())
+        .catch(() => undefined);
+    }, 1_000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     void initialize();
     const unlistenBrowser = registerBrowserCloseGuard(defaultVaultStore);
@@ -468,16 +496,25 @@ function App() {
     if (view !== "practice") setVoicingPracticeHandoff(undefined);
   }, [view]);
 
-  useEffect(() => {
-    if (previousViewRef.current === view) return undefined;
-    previousViewRef.current = view;
-    const frame = window.requestAnimationFrame(() => {
-      mainContentRef.current?.scrollTo({ top: 0, left: 0 });
-      mainContentRef.current?.focus({ preventScroll: true });
-      fadeInView(mainContentRef.current);
-    });
+  // P26 C12h: the fade starts in the layout phase, so the new screen's first frame is already at opacity 0
+  // (starting it in requestAnimationFrame let one opaque frame show first). Moving between the practice's
+  // three screens fades too, since they share the same `view`.
+  useLayoutEffect(() => {
+    const previousKey = previousViewRef.current;
+    if (previousKey === viewFadeKey) return undefined;
+    previousViewRef.current = viewFadeKey;
+    // P26 C12h-fix: between the practice's three screens only the content fades; the focus stays where it is
+    // (the tab the arrow key moved to, or the sidebar item).
+    const practiceModeOnly = previousKey.startsWith("practice:") && viewFadeKey.startsWith("practice:");
+    mainContentRef.current?.scrollTo({ top: 0, left: 0 });
+    // P26 C12m: at 1024 and up the Vault's list zone (or its virtual list) is the scroller instead of the page.
+    mainContentRef.current?.querySelector<HTMLElement>(".lv-vault-list-zone")?.scrollTo({ top: 0, left: 0 });
+    mainContentRef.current?.querySelector<HTMLElement>(".lv-vault-list[data-virtualized]")?.scrollTo({ top: 0, left: 0 });
+    fadeInView(mainContentRef.current);
+    if (practiceModeOnly) return undefined;
+    const frame = window.requestAnimationFrame(() => mainContentRef.current?.focus({ preventScroll: true }));
     return () => window.cancelAnimationFrame(frame);
-  }, [view]);
+  }, [viewFadeKey]);
 
   useEffect(() => {
     if (!webLiveMidiPreviewOpen) return undefined;
@@ -524,6 +561,8 @@ function App() {
             defaultLiveMidiStore.getState().setShowHistory(command.show);
           } else if (command.type === "clear-history") {
             defaultLiveMidiStore.getState().clearSession();
+          } else if (command.type === "remove-history-entry") {
+            defaultLiveMidiStore.getState().removeHistoryEntry(command.id);
           }
         },
       );
@@ -555,9 +594,11 @@ function App() {
     });
   }
 
-  function openTextProgressionInput() {
+  /** P26 C12y-fix: `fromVoicingLoop` only from Voicing Loop's 「テキストで入力」; its save goes back to Voicing Loop. */
+  function openTextProgressionInput(fromVoicingLoop = false) {
     requestProgressionLeave(() => {
       setCaptureInitialInputMode("text");
+      setTextCaptureFromVoicingLoop(fromVoicingLoop);
       setView("capture");
     });
   }
@@ -603,7 +644,7 @@ function App() {
   useEffect(()=>{
     if(import.meta.env.VITE_P527_E2E_FIXTURE!=="1" || loadStatus!=="ready" || p104Seeded.current || !new URLSearchParams(window.location.search).has("p104"))return;
     p104Seeded.current=true;
-    void import("./testing/p104ProgressionE2eFixture").then(({p104Ideas})=>{defaultVaultStore.setState({ideas:p104Ideas(new URLSearchParams(window.location.search).get("p104")==="long",new URLSearchParams(window.location.search).get("p104")==="text")});});
+    void import("./testing/p104ProgressionE2eFixture").then(({p104Ideas,p104Folders})=>{defaultVaultStore.setState({ideas:p104Ideas(new URLSearchParams(window.location.search).get("p104")==="long",new URLSearchParams(window.location.search).get("p104")==="text"),folders:p104Folders()});});
   },[loadStatus]);
   function openDetail(id:string) {
     const idea=ideas.find(entry=>entry.id===id);
@@ -864,7 +905,7 @@ function App() {
       <AppShell
         view={view}
         vaultCount={vaultProgressionCount}
-        setView={navigateTo}
+        setView={(next) => (next === "library" ? openVaultFromNav() : navigateTo(next))}
         openLiveMidi={() => requestProgressionLeave(() => { void enterLiveMidiMode(); })}
         openMidiSettings={() => setLiveMidiSettingsOpen(true)}
         openVoicingLoop={openDirectVoicingLoop}
@@ -900,7 +941,7 @@ function App() {
         ) : undefined}
       >
         <h1 ref={undoFallbackFocusRef} tabIndex={-1} className="sr-only">
-          Loop Vault
+          HarmoDeck
         </h1>
         <main
           id="main-content"
@@ -913,7 +954,7 @@ function App() {
               : "overflow-y-auto py-5"
           }`}
         >
-        <div className={`mx-auto flex w-full min-w-0 flex-col ${view === "practice" && practiceMode === "chord-dojo" ? "max-w-none" : "max-w-[1680px]"} ${
+        <div className={`mx-auto flex w-full min-w-0 flex-col ${view === "practice" && practiceMode === "chord-dojo" ? "max-w-none" : "max-w-[1680px]"} ${view === "library" ? "h-full min-h-0" : ""} ${
           view === "practice" ? "h-full min-h-0" : "min-h-full"
         }`}>
         {view === "settings" ? (
@@ -972,9 +1013,16 @@ function App() {
                 openDetail={openDetail}
                 openProgression={openProgression}
                 openCapture={() => navigateTo("capture")}
-                openTextCapture={openTextProgressionInput}
+                openTextCapture={() => openTextProgressionInput()}
                 updateIdea={updateIdea}
                 updateProgressionBlock={updateProgressionBlock}
+                folders={folders}
+                createFolder={createFolder}
+                renameFolder={renameFolder}
+                deleteFolder={deleteFolder}
+                moveProgressionToFolder={moveProgressionToFolder}
+                placeProgression={placeProgression}
+                requestDeleteProgression={requestProgressionDelete}
                 setToast={setToast}
                 copy={copy}
                 showRomanNumerals={settings.showRomanNumerals ?? true}
@@ -983,6 +1031,7 @@ function App() {
                 openBassPractice={bassPracticeEnabled ? openBassPracticeFromVault : undefined}
                 keyRequest={vaultKeyRequest}
                 onKeyRequestDone={clearVaultKeyRequest}
+                chosenRowRef={vaultRowRef}
                 onAddSamples={addSampleProgressions}
               />
             ) : null}
@@ -1000,6 +1049,7 @@ function App() {
               >
                 <CaptureView
                   initialInputMode={captureInitialInputMode}
+                  onPracticeSavedText={textCaptureFromVoicingLoop ? openProgressionVoicingPractice : undefined}
                   onOpenLiveMidi={() => requestProgressionLeave(() => { void enterLiveMidiMode(); })}
                   ideas={visibleIdeas}
                   analysis={analysis}
@@ -1032,7 +1082,6 @@ function App() {
                       previousIds,
                     ) ?? false;
                   }}
-                  openSavedTextProgressionPractice={openProgressionVoicingPractice}
                   updateIdea={updateIdea}
                   setToast={setToast}
                   copy={copy}
@@ -1086,8 +1135,8 @@ function App() {
                   onModeChange={mode=>{if(mode==='chord-dojo')setPracticeTarget(undefined);setDojoRecentResume(undefined);setBassPracticeInitialMode(undefined);setPracticeMode(mode);}}
                   bassPracticeAvailable={bassPracticeEnabled}
                   bassPractice={(
-                    <Suspense fallback={<p role="status" className="py-8 text-sm text-[var(--lv-text-secondary)]">Degree Echoを読み込んでいます…</p>}>
-                      {practiceData.status === "ready" ? <BassPracticeView
+                    BassPracticeView ? (
+                      practiceData.status === "ready" ? <BassPracticeView
                         key={practiceSession.id}
                         {...(bassPracticeInitialMode ? { initialMode: bassPracticeInitialMode } : {})}
                         homeRequest={bassHomeRequest}
@@ -1176,8 +1225,8 @@ function App() {
                           error={practiceData.error}
                           onRetry={() => practiceControllerRef.current?.retryLoad() ?? Promise.reject(new Error("Practice recovery is not ready."))}
                         />
-                      ) : <p role="status" className="py-8 text-sm text-[var(--lv-text-secondary)]">Practice progressを読み込んでいます…</p>}
-                    </Suspense>
+                      ) : <p role="status" className="py-8 text-sm text-[var(--lv-text-secondary)]">Practice progressを読み込んでいます…</p>
+                    ) : <p role="status" className="py-8 text-sm text-[var(--lv-text-secondary)]">Degree Echoを読み込んでいます…</p>
                   )}
                   chordDojo={(
                     <ChordDojoView
@@ -1203,17 +1252,18 @@ function App() {
                         const saved = updateProgressionBlock(reference.ideaId, reference.blockId, { pinned });
                         return saved === "pending" ? true : saved;
                       }}
-                      onEnterText={openTextProgressionInput}
+                      onEnterText={() => openTextProgressionInput(true)}
                       onImportMidi={() => navigateTo("capture")}
                       showDegrees={settings.showRomanNumerals ?? true}
                       onOpenInVault={(reference) => openProgression(reference.ideaId, reference.blockId)}
                       onBackToPicker={() => setVoicingPracticeHandoff(undefined)}
+                      setToast={setToast}
                     />
                   )}
               />
             ) : null}
             {view === "detail" && !selectedIdea ? (
-              <FirstCaptureGuide className="mx-auto mt-6 w-full max-w-2xl" onMidi={() => navigateTo("capture")} onText={openTextProgressionInput} onSamples={addSampleProgressions} />
+              <FirstCaptureGuide className="mx-auto mt-6 w-full max-w-2xl" onMidi={() => navigateTo("capture")} onText={() => openTextProgressionInput()} onSamples={addSampleProgressions} />
             ) : null}
           </>
         ) : (
@@ -1255,9 +1305,9 @@ function App() {
         title={view === "capture" ? UNSAVED_TITLE : "変更を保存しますか？"}
         description={view === "capture"
           ? unsavedMessage(captureWorkspaceDirty, "移る")
-          : "この進行には、まだ保存していない変更があります。保存せずに移ると、その変更は消えます。"}
-        confirmLabel={view === "capture" ? "保存せずに移る" : "保存して移る"}
-        secondaryLabel={view === "progression-detail" ? "保存せずに移る" : undefined}
+          : "この進行には、まだ保存していない変更があります。保存しないで移ると、その変更は消えます。"}
+        confirmLabel={view === "capture" ? "保存しない" : "保存して移る"}
+        secondaryLabel={view === "progression-detail" ? "保存しない" : undefined}
         onSecondary={view === "progression-detail" ? () => { const action=pendingProgressionLeave;setPendingProgressionLeave(undefined);setProgressionDetailDirty(false);action?.(); } : undefined}
         secondaryTone="danger"
         cancelLabel="戻る"

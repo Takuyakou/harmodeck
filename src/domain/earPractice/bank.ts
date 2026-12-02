@@ -18,6 +18,8 @@ export interface BankProgression {
   displayNumber: number;
   /** The progressions of the first set (benchmark questions are chosen from these) or the added set. */
   set: "core" | "extra";
+  /** No longer asked (the number and the record of past answers stay). */
+  retired?: boolean;
 }
 
 export interface BenchmarkEntry {
@@ -27,7 +29,7 @@ export interface BenchmarkEntry {
 }
 
 interface RawProgression {
-  id: string; level: number; length: number; mode: string; name: string; bars: string[][];
+  id: string; level: number; length: number; mode: string; name: string; bars: string[][]; retired?: boolean;
 }
 
 const numbers = (displayData as { numbers: Record<string, number> }).numbers;
@@ -45,6 +47,7 @@ function load(data: { progressions: RawProgression[] }, set: "core" | "extra"): 
       bars: raw.bars,
       displayNumber,
       set,
+      ...(raw.retired ? { retired: true } : {}),
     };
   });
 }

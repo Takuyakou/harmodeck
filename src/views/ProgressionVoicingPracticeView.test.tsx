@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, type ReactNode } from "react";
+import { act, useState, type ReactNode } from "react";
 import { parseChordLabel } from "../domain/chords";
 import { buildShapeVoicing } from "../domain/voicingShapes";
 import { usedShapeName } from "../domain/voicingShapes/names";
@@ -1059,11 +1059,11 @@ describe("ProgressionVoicingPracticeView", () => {
   it("defaults reference sound on, passes session state to Start, and keeps visual transport available off", async () => {
     const runtime = new FakeTransport();
     const container = await renderView(runtime, { "basic-full": snapshot("basic-full") }, "basic-full");
-    // P23-32 K3: the reference sound is a switch with the visible name 「お手本の音」.
-    const referenceSound = controlSwitch(container, "お手本の音");
-    expect(referenceSound.getAttribute("aria-checked")).toBe("true");
+    // P26 C12f: the reference sound is a named button with the visible name 「お手本の音」.
+    const referenceSound = controlButton(container, "お手本の音");
+    expect(referenceSound.getAttribute("aria-pressed")).toBe("true");
     await act(async () => referenceSound.click());
-    expect(referenceSound.getAttribute("aria-checked")).toBe("false");
+    expect(referenceSound.getAttribute("aria-pressed")).toBe("false");
     expect(runtime.setReferenceSoundEnabled).toHaveBeenCalledWith(false);
 
     await act(async () => button(container, "開始").click());
@@ -1494,8 +1494,10 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(container.querySelector("[data-testid='voicing-loop-right-hand']")?.textContent).toContain("おすすめ");
     await act(async () => button(document.body, "キャンセル").click());
 
-    const toggle = controlSwitch(container, "おすすめ運指を表示");
+    const toggle = controlButton(container, "運指");
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
     await act(async () => toggle.click());
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
     await settleMotion();
     expect(container.querySelector("[data-testid='voicing-loop-current-voicing']")?.textContent)
       .not.toContain("FINGER");
@@ -1910,8 +1912,8 @@ describe("P25-11 I: 弾き合わせ in Voicing Loop", () => {
   it("is off by default and cannot be turned on without a MIDI keyboard", async () => {
     window.localStorage.removeItem("lv-voicing-loop-play-along");
     const container = await renderView(new FakeTransport(), { "basic-full": snapshot("basic-full") }, "basic-full");
-    const toggle = controlSwitch(container, "弾き合わせ");
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    const toggle = controlButton(container, "弾き合わせ");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
     expect(toggle.disabled).toBe(true);
     // P25-16 N4: 「MIDI 未接続」 follows the key and bars in the head, not the band at the bottom.
     const noMidi = container.querySelector("[data-testid='voicing-loop-play-along-no-midi']");
@@ -1923,14 +1925,15 @@ describe("P25-11 I: 弾き合わせ in Voicing Loop", () => {
     expect(countShown(container)).toBe("false");
   });
 
-  it("turns on: judgement buttons, the legend's two marks, green / red keys, the card's ✓ and the count; then remembers", async () => {
+  it("turns on: judgement buttons, the legend's two marks, green / red keys, the card's ✓ and the count; the kind stays, the switch does not", async () => {
     await connected(async () => {
       const runtime = new FakeTransport();
       const container = await renderView(runtime, { "basic-full": snapshot("basic-full") }, "basic-full");
-      const toggle = controlSwitch(container, "弾き合わせ");
+      const toggle = controlButton(container, "弾き合わせ");
       expect(toggle.disabled).toBe(false);
       await act(async () => toggle.click());
-      expect(window.localStorage.getItem("lv-voicing-loop-play-along")).toBe("on");
+      // P26 C12g: the switch itself is never written back.
+      expect(window.localStorage.getItem("lv-voicing-loop-play-along")).toBeNull();
       const judge = container.querySelector("[role='group'][aria-label='判定']")!;
       expect(Array.from(judge.querySelectorAll("button"), (entry) => [entry.textContent, entry.getAttribute("aria-pressed")]))
         .toEqual([["コード一致", "true"], ["押さえ方どおり", "false"]]);
@@ -1955,16 +1958,18 @@ describe("P25-11 I: 弾き合わせ in Voicing Loop", () => {
       expect(window.localStorage.getItem("lv-voicing-loop-play-along-mode")).toBe("exact");
       await act(async () => root?.unmount()); root = undefined;
       const reopened = await renderView(new FakeTransport(), { "basic-full": snapshot("basic-full") }, "basic-full");
-      expect(controlSwitch(reopened, "弾き合わせ").getAttribute("aria-checked")).toBe("true");
+      // C12g: a new open starts off; the judgement kind is still 完全一致.
+      expect(controlButton(reopened, "弾き合わせ").getAttribute("aria-pressed")).toBe("false");
+      await act(async () => controlButton(reopened, "弾き合わせ").click());
       expect(reopened.querySelector("[role='group'][aria-label='判定'] button[aria-pressed='true']")?.textContent).toBe("押さえ方どおり");
     });
   });
 
   it("marks a card ✓ when its chord is pressed while it plays, and shows nothing when MIDI goes away", async () => {
     await connected(async () => {
-      window.localStorage.setItem("lv-voicing-loop-play-along", "on");
       const runtime = new FakeTransport();
       const container = await renderView(runtime, { "basic-full": snapshot("basic-full") }, "basic-full");
+      await act(async () => controlButton(container, "弾き合わせ").click());
       await act(async () => button(container, "開始").click());
       // Past the one-bar count-in (results are settled only while the card plays).
       await act(async () => runtime.options?.onTransportBeat(4.1, 1e6));
@@ -1981,8 +1986,163 @@ describe("P25-11 I: 弾き合わせ in Voicing Loop", () => {
       expect(container.querySelector("[data-testid='voicing-loop-play-along-mark']")).toBeNull();
       expect(container.querySelector("[data-play-along]")).toBeNull();
       expect(legend(container)).toContain("押鍵中");
-      expect(controlSwitch(container, "弾き合わせ").getAttribute("aria-checked")).toBe("true");
+      expect(controlButton(container, "弾き合わせ").getAttribute("aria-pressed")).toBe("true");
     });
+  });
+
+  it("C12g: the old stored switch is removed at start, going home turns it off and the next open starts off", async () => {
+    await connected(async () => {
+      window.localStorage.setItem("lv-voicing-loop-play-along", "on");
+      const runtime = new FakeTransport();
+      const Harness = () => {
+        const [practice, setPractice] = useState(true);
+        return (
+          <>
+            <button type="button" onClick={() => setPractice(true)}>open-practice</button>
+            <ProgressionVoicingPracticeView
+              snapshots={practice ? { "basic-full": snapshot("basic-full") } : undefined}
+              initialSelection="basic-full"
+              vaultProgressions={[]}
+              onSelectProgression={vi.fn(() => true)}
+              onEnterText={vi.fn()}
+              onBackToPicker={() => setPractice(false)}
+              transportFactory={() => runtime}
+            />
+          </>
+        );
+      };
+      const container = document.createElement("div");
+      document.body.append(container);
+      root = createRoot(container);
+      await act(async () => root?.render(
+        <MetronomeProvider><PreviewSoundProvider><Harness /></PreviewSoundProvider></MetronomeProvider>,
+      ));
+      // The stored "on" is gone and the switch starts off.
+      expect(window.localStorage.getItem("lv-voicing-loop-play-along")).toBeNull();
+      const toggle = () => controlButton(container, "弾き合わせ");
+      expect(toggle().getAttribute("aria-pressed")).toBe("false");
+      await act(async () => toggle().click());
+      expect(toggle().getAttribute("aria-pressed")).toBe("true");
+
+      // Back to the progression list (the practice's home) turns it off.
+      await act(async () => button(container, "練習する進行").click());
+      expect(container.querySelector("[data-testid='voicing-loop-progression-list']")).not.toBeNull();
+      // Opening the same progression again starts off.
+      await act(async () => button(container, "open-practice").click());
+      expect(container.querySelector("[data-testid='voicing-loop-progression-list']")).toBeNull();
+      expect(toggle().getAttribute("aria-pressed")).toBe("false");
+    });
+  });
+});
+
+describe("P26 C12i: switching the source keeps the chosen card", () => {
+  function fourEvents(selection: ProgressionVoicingSelection): ProgressionVoicingPracticeSnapshot {
+    const base = snapshot(selection);
+    const labels = ["Cmaj7", "Dm7", "Em7", "Fmaj7"];
+    const voicing = selection === "source-midi" || selection === "custom" || selection === "saved"
+      ? { kind: selection, midiNotes: [48, 55, 59], bassNote: 48 }
+      : undefined;
+    const events = labels.map((label, index) => ({
+      id: `event-${index}`,
+      startBeat: index * 2,
+      durationBeats: 2,
+      chord: parseChordLabel(label)!,
+      ...(voicing ? { voicing: { ...voicing, midiNotes: [48 + index, 55 + index, 59 + index] } } : {}),
+    }));
+    return {
+      ...base,
+      fingerprint: `fixture-${selection}-four`,
+      lengthBeats: 8,
+      events,
+      spans: events.map((_, index) => ({ kind: "chord" as const, eventIndex: index, startBeat: index * 2, durationBeats: 2 })),
+    };
+  }
+  const position = (container: HTMLElement) => container.querySelector("[data-testid='voicing-loop-position-metric']")?.textContent ?? "";
+
+  it("元MIDI ⇄ 自動生成 ⇄ カスタム・保存した音 and a range keep card 3; playing stops on card 3", async () => {
+    const runtime = new SeekingTransport();
+    const container = await renderView(runtime, {
+      "source-midi": fourEvents("source-midi"),
+      "basic-full": fourEvents("basic-full"),
+      custom: fourEvents("custom"),
+      saved: fourEvents("saved"),
+    }, "source-midi");
+    const card = (index: number) => container.querySelectorAll<HTMLButtonElement>("[data-testid='voicing-loop-event']")[index]!;
+    await act(async () => card(2).click());
+    expect(position(container)).toContain("3 / 4");
+
+    await act(async () => button(container, "自動生成").click());
+    expect(position(container)).toContain("3 / 4");
+    await act(async () => button(container, "元MIDI").click());
+    expect(position(container)).toContain("3 / 4");
+    await act(async () => button(container, "カスタム").click());
+    expect(position(container)).toContain("3 / 4");
+    await act(async () => button(container, "保存した音").click());
+    expect(position(container)).toContain("3 / 4");
+
+    // Range 2〜4: card 3 stays and the range stays.
+    await act(async () => card(1).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+    await act(async () => card(3).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+    expect(container.querySelector("[data-testid='voicing-loop-range-chip']")?.textContent).toContain("2〜4");
+    await act(async () => button(container, "自動生成").click());
+    expect(position(container)).toContain("3 / 4");
+    expect(container.querySelector("[data-testid='voicing-loop-range-chip']")?.textContent).toContain("2〜4");
+
+    // While playing on card 3, a source switch stops the transport at card 3.
+    await act(async () => button(container, "開始").click());
+    expect(runtime.start).toHaveBeenCalled();
+    await act(async () => button(container, "元MIDI").click());
+    expect(runtime.stop).toHaveBeenCalled();
+    expect(position(container)).toContain("3 / 4");
+  });
+
+  it("another progression or a count-in change starts from the first card", async () => {
+    const runtime = new SeekingTransport();
+    const first = fourEvents("source-midi");
+    const other = {
+      ...fourEvents("source-midi"),
+      fingerprint: "fixture-other",
+      source: { kind: "vault" as const, reference: { ideaId: "idea-2", blockId: "block-2" } },
+    };
+    const Harness = () => {
+      const [showOther, setShowOther] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setShowOther(true)}>other-progression</button>
+          <ProgressionVoicingPracticeView
+            snapshots={{ "source-midi": showOther ? other : first }}
+            initialSelection="source-midi"
+            vaultProgressions={[]}
+            onSelectProgression={vi.fn(() => true)}
+            onEnterText={vi.fn()}
+            transportFactory={() => runtime}
+          />
+        </>
+      );
+    };
+    const container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => root?.render(
+      <MetronomeProvider><PreviewSoundProvider><Harness /></PreviewSoundProvider></MetronomeProvider>,
+    ));
+    const card = (index: number) => container.querySelectorAll<HTMLButtonElement>("[data-testid='voicing-loop-event']")[index]!;
+    await act(async () => card(2).click());
+    expect(position(container)).toContain("3 / 4");
+
+    // Another progression: card 1.
+    await act(async () => button(container, "other-progression").click());
+    expect(position(container)).toContain("1 / 4");
+
+    // Count-in: card 1 as well.
+    await act(async () => card(2).click());
+    expect(position(container)).toContain("3 / 4");
+    const countIn = container.querySelector<HTMLSelectElement>("#voicing-loop-count-in")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(countIn, "0");
+      countIn.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(position(container)).toContain("1 / 4");
   });
 });
 
@@ -2489,7 +2649,9 @@ describe("P23-06 the app-wide BPM", () => {
     expect(preview.querySelector("[data-testid='voicing-loop-preview-roll'] [data-testid='home-loop-roll']")).not.toBeNull();
     const audition = preview.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-preview-audition']")!;
     expect(audition.disabled).toBe(false);
-    expect(audition.querySelector("kbd")?.textContent).toBe("Space");
+    expect(audition.querySelector("kbd")).toBeNull();
+    expect(audition.className).toContain("lv-vault-preview-play-button");
+    expect(audition.textContent).toBe("再生");
     const facts = preview.querySelector("[data-testid='voicing-loop-preview-facts']")!;
     expect(facts.textContent).toContain("最後に練習");
     expect(facts.textContent).toContain("まだ");
@@ -2499,12 +2661,20 @@ describe("P23-06 the app-wide BPM", () => {
     expect(facts.textContent).toContain("保存した日");
     expect(facts.textContent).toContain("1/1");
     const practice = preview.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-preview-practice']")!;
-    expect(practice.textContent).toBe("この進行で練習するEnter");
+    expect(practice.textContent).toBe("この進行で練習する");
     expect(practice.className).toContain("lv-button-primary");
     await act(async () => practice.click());
     expect(onSelectProgression).toHaveBeenCalledWith(candidate.sourceReference);
-    await act(async () => preview.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-preview-open']")!.click());
+    const open = preview.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-preview-open']")!;
+    expect(open.textContent).toContain("開いて編集");
+    await act(async () => open.click());
     expect(onOpenInVault).toHaveBeenCalledWith(candidate.sourceReference);
+    // C9n: the actions follow the facts; the practice comes first, then the Vault's DAW drag and copy.
+    const actions = preview.querySelector<HTMLElement>(".lv-vl-preview-actions")!;
+    expect(actions.firstElementChild?.getAttribute("data-testid")).toBe("voicing-loop-preview-practice");
+    expect(actions.querySelector("[data-midi-export-control]")).not.toBeNull();
+    expect(actions.textContent).toContain("コードをコピー");
+    expect(chordCards[0]!.classList.contains("lv-progression-chord")).toBe(true);
 
     // L9: Space, Enter and the arrows inside the search box belong to the box, not to the picker.
     const search = container.querySelector<HTMLInputElement>("#voicing-loop-progression-search")!;
@@ -2526,6 +2696,21 @@ describe("P23-06 the app-wide BPM", () => {
     expect(empty.querySelector("[data-testid='voicing-loop-progression-row']")).toBeNull();
     expect(empty.querySelector("[data-testid='voicing-loop-preview']")).toBeNull();
     expect(empty.textContent).toContain("まだ進行がありません");
+  });
+
+  it("C9n: every chord is drawn (no 8-card limit) through the Vault's shared card part", async () => {
+    const labels = ["Cmaj7", "Am7", "Dm7", "G7", "Em7", "A7", "Fmaj7", "Bb7", "Cmaj7", "G7", "C6"];
+    const candidate = {
+      ...vaultCandidate(0), chordLabels: labels, chordCount: labels.length,
+      chordRoles: labels.map(() => "T"), chordDegrees: labels.map(() => "Ⅰ"),
+      block: savedBlock(labels),
+    };
+    const container = await renderView(new FakeTransport(), undefined, "source-midi", false,
+      { onSelectProgression: vi.fn(() => true), onEnterText: vi.fn() }, [candidate]);
+    const cards = Array.from(container.querySelectorAll<HTMLButtonElement>("[data-testid='voicing-loop-preview-chord']"));
+    expect(cards).toHaveLength(labels.length);
+    expect(cards.every((card) => card.classList.contains("lv-progression-chord"))).toBe(true);
+    expect(cards[0]!.querySelector("small")?.textContent).toBe("Ⅰ");
   });
 });
 
@@ -2665,11 +2850,19 @@ function usedCells(container: ParentNode, testId: string, row: "finger" | "pitch
   return handCells(container, testId, row).filter((cell) => cell.used).map((cell) => cell.text);
 }
 
-/** P23-32 T4/K3: the two named settings and the reference sound are switches (a button with `role="switch"`). */
+/** The shape menu's own switch (a button with `role="switch"`). */
 function controlSwitch(container: ParentNode, label: string): HTMLButtonElement {
   const found = Array.from(container.querySelectorAll<HTMLButtonElement>("button[role='switch']"))
     .find((entry) => entry.getAttribute("aria-label") === label || entry.parentElement?.textContent?.includes(label));
   if (!found) throw new Error(`Switch not found: ${label}`);
+  return found;
+}
+
+/** P26 C12f: 運指・お手本の音・弾き合わせ are named buttons (aria-pressed), not switches. */
+function controlButton(container: ParentNode, label: string): HTMLButtonElement {
+  const found = Array.from(container.querySelectorAll<HTMLButtonElement>("button"))
+    .find((entry) => entry.getAttribute("aria-label") === label || entry.textContent?.trim() === label);
+  if (!found) throw new Error(`Button not found: ${label}`);
   return found;
 }
 

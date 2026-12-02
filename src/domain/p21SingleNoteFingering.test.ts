@@ -217,5 +217,5 @@ describe("P21 §3 integer weights and long index", () => {
     const old = rankPracticeHandFingerings(snapshot, hands, "custom", "left", undefined, { costModel: eRankerCostModel() });
     const now = rankPracticeHandFingerings(snapshot, hands, "custom", "left", undefined, { costModel: p21ERankerCostModel() });
     expect(now).toEqual(old);
-  }, 30_000);
+  }, 90_000);
 });

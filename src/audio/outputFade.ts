@@ -13,10 +13,10 @@ export const AUDITION_ATTACK_SECONDS = 0.005;
 export const AUDITION_RETIRE_MS = 24;
 
 /** How long a preview that is stopped takes to fade out, and how long its instrument is kept (it is thrown away by a timer, so that it is thrown away even if the audio clock has stopped). */
-export const PREVIEW_STOP_FADE_SECONDS = 0.015;
-export const PREVIEW_STOP_RETIRE_MS = 40;
+export const PREVIEW_STOP_FADE_SECONDS = 0.03;
+export const PREVIEW_STOP_RETIRE_MS = 80;
 /** How many instruments may be fading out at once: a burst of stops throws the oldest away at once. */
-export const MAX_FADING_INSTRUMENTS = 2;
+export const MAX_FADING_INSTRUMENTS = 4;
 
 /** Preserve the current value while retriggering; never jump a sounding gain to zero. */
 export function rampOutputGain(output: Gain, value: 0 | 1, start: number, end: number, cancel = false): void {

@@ -117,6 +117,48 @@ test("P23-31 C9: the fixture's keyed rows show degrees and role colours; the key
   }, role);
   expect(painted.width).toBe("2px");
   expect(painted.actual).toBe(painted.expected);
+
+  // C9n: the degree takes that same one function colour (the old card used a second shade).
+  const degreeColour = await first.locator("small").evaluate((element) => getComputedStyle(element).color);
+  expect(degreeColour).toBe(painted.expected);
+});
+
+test("C9n: practice → DAW → 開いて編集 + コードをコピー (no Enter/Space), and the play button keeps its face", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openPicker(page, [1440, 900]);
+  const preview = page.getByTestId("voicing-loop-preview");
+  const actions = preview.locator(".lv-vl-preview-actions");
+  await expect(actions).toBeVisible();
+  const kinds = await actions.evaluate((element) => [...element.children].map((child) => {
+    if (child.matches("[data-midi-export-control]")) return "daw";
+    if (child.matches("[data-testid='voicing-loop-preview-practice']")) return "practice";
+    if (child.matches(".lv-vault-preview-two")) return "two";
+    return child.className;
+  }));
+  expect(kinds).toEqual(["practice", "daw", "two"]);
+  await expect(preview.locator("kbd")).toHaveCount(0);
+  await expect(page.getByTestId("voicing-loop-preview-practice")).toHaveText("この進行で練習する");
+  await expect(page.getByTestId("voicing-loop-preview-audition")).toContainText("再生");
+  await expect(page.getByTestId("voicing-loop-preview-open")).toContainText("開いて編集");
+  await expect(actions).toContainText("コードをコピー");
+  const layout = await preview.evaluate((element) => {
+    const facts = element.querySelector(".lv-vl-preview-facts")!.getBoundingClientRect();
+    const group = element.querySelector<HTMLElement>(".lv-vl-preview-actions")!;
+    const style = getComputedStyle(group);
+    return { margin: style.marginTop, border: style.borderTopWidth, gap: group.getBoundingClientRect().top - facts.bottom };
+  });
+  expect(layout.margin).toBe("12px");
+  expect(layout.border).toBe("1px");
+  expect(layout.gap).toBeGreaterThanOrEqual(12);
+  const audition = page.getByTestId("voicing-loop-preview-audition");
+  const before = (await audition.boundingBox())!;
+  expect(Math.round(before.height)).toBe(32);
+  await audition.click();
+  await expect(audition).toHaveAttribute("aria-pressed", "true");
+  await expect(audition).toContainText("停止");
+  const during = (await audition.boundingBox())!;
+  expect(during.width).toBeCloseTo(before.width, 1);
+  expect(during.height).toBeCloseTo(before.height, 1);
 });
 
 test("P23-31 C9: a saved progression's degrees and role colours agree with the Vault's chips", async ({ page }) => {
@@ -367,6 +409,121 @@ test("P23-29 photos: no 続きから, a search and the unavailable row at 1440x9
     expect(await page.getByTestId("voicing-loop-current-panel").count()).toBe(0);
     await shoot(page, `unavailable-${width}x${height}`);
   }
+});
+
+test("C10a: the right column ends with its actions at 1440 and 1280 (no empty stretch)", async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const [width, height] of [[1440, 900], [1280, 720]] as const) {
+    await openPicker(page, [width, height]);
+    const gap = await page.getByTestId("voicing-loop-preview").evaluate((pane) => {
+      const actions = pane.querySelector<HTMLElement>(".lv-vl-preview-actions")!;
+      return Math.abs(pane.getBoundingClientRect().bottom - actions.getBoundingClientRect().bottom);
+    });
+    expect(gap, `${width}x${height}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("C10b: the Voicing Loop's DAW, 開いて編集 and コードをコピー take the Vault's faces", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openRealPicker(page, "C10b Match Target");
+  const read = () => page.evaluate(() => {
+    const pane = document.querySelector<HTMLElement>("[data-testid='voicing-loop-preview'], [data-testid='vault-preview']")!;
+    const styleOf = (element: Element | null) => {
+      if (!element) return null;
+      const style = getComputedStyle(element);
+      return { height: style.height, background: style.backgroundColor, borderTop: style.borderTopColor, radius: style.borderRadius, fontSize: style.fontSize, fontWeight: style.fontWeight };
+    };
+    const midi = pane.querySelector<HTMLElement>(".lv-midi-export-button");
+    const buttons = [...pane.querySelectorAll<HTMLElement>(".lv-vault-preview-two button")];
+    const open = buttons.find((button) => button.textContent?.includes("開いて編集")) ?? null;
+    const copy = buttons.find((button) => button.textContent?.includes("コードをコピー")) ?? null;
+    const group = pane.querySelector<HTMLElement>(".lv-vault-preview-actions, .lv-vl-preview-actions")!;
+    const groupStyle = getComputedStyle(group);
+    const inner = group.clientWidth - parseFloat(groupStyle.paddingLeft) - parseFloat(groupStyle.paddingRight);
+    return { midi: styleOf(midi), open: styleOf(open), copy: styleOf(copy), midiWidth: midi?.getBoundingClientRect().width ?? 0, inner };
+  });
+  const vl = await read();
+  await page.locator('[data-nav="vault"]').click();
+  const row = page.locator(".lv-vault-row").filter({ hasText: "C10b Match Target" }).first();
+  await expect(row).toBeVisible();
+  const preview = page.getByTestId("vault-preview");
+  if (!(await preview.isVisible())) await row.locator(".lv-vault-progression").click();
+  await expect(preview).toBeVisible();
+  const vault = await read();
+  for (const key of ["midi", "open", "copy"] as const) {
+    expect(vl[key], `Voicing Loop ${key}`).toEqual(vault[key]);
+  }
+  expect(Math.abs(vl.midiWidth - vl.inner), "Voicing Loop DAW width").toBeLessThanOrEqual(2);
+  expect(Math.abs(vault.midiWidth - vault.inner), "Vault DAW width").toBeLessThanOrEqual(2);
+});
+
+test("C10c: the VL play button takes the Vault's red stop face while it plays", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openPicker(page, [1440, 900]);
+  const button = page.getByTestId("voicing-loop-preview-audition");
+  const before = (await button.boundingBox())!;
+  expect(await button.locator('[data-testid="playing-mark"]').count()).toBe(0);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  // The button's colour transition settles before the reading.
+  await page.waitForTimeout(300);
+  const colours = await button.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { color: style.color, border: style.borderTopColor };
+  });
+  expect(colours).toEqual({ color: "rgb(254, 205, 211)", border: "rgba(251, 113, 133, 0.55)" });
+  expect(await button.locator('[data-testid="playing-mark"]').count()).toBe(0);
+  await expect(button).toContainText("停止");
+  const during = (await button.boundingBox())!;
+  expect(during.width).toBeCloseTo(before.width, 1);
+  expect(during.height).toBeCloseTo(before.height, 1);
+});
+
+test("C12k: the Vault and the Voicing Loop show the same 再生 button under the roll", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openRealPicker(page, "C12k same button");
+  const face = async (paneId: string) => {
+    const pane = page.getByTestId(paneId);
+    await expect(pane, paneId).toBeVisible();
+    const roll = pane.locator(".lv-home-roll");
+    await expect(roll, `${paneId}: roll`).toBeVisible();
+    const rollBottom = await roll.evaluate((element) => element.getBoundingClientRect().bottom);
+    const play = pane.locator(".lv-vault-preview-play");
+    const button = play.locator(".lv-vault-preview-play-button");
+    const read = await button.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return {
+        height: style.height, fontSize: style.fontSize, background: style.backgroundColor, border: style.borderTopColor,
+        text: element.textContent, pressed: element.getAttribute("aria-pressed"),
+      };
+    });
+    return { ...read, gap: (await button.evaluate((element) => element.getBoundingClientRect().top)) - rollBottom, button };
+  };
+
+  const voicing = await face("voicing-loop-preview");
+  expect(voicing.text).toBe("再生");
+  expect(voicing.gap).toBeGreaterThanOrEqual(8);
+  expect(voicing.gap).toBeLessThanOrEqual(12);
+  await voicing.button.click();
+  await expect(voicing.button).toHaveAttribute("aria-pressed", "true");
+  await expect(voicing.button).toContainText("停止");
+  await voicing.button.click();
+  await expect(voicing.button).toHaveAttribute("aria-pressed", "false");
+
+  await page.locator('[data-nav="vault"]').click();
+  const vault = await face("vault-preview");
+  expect(vault.text).toBe("再生");
+  expect(vault.gap).toBeGreaterThanOrEqual(8);
+  expect(vault.gap).toBeLessThanOrEqual(12);
+  expect({ height: vault.height, fontSize: vault.fontSize, background: vault.background, border: vault.border })
+    .toEqual({ height: voicing.height, fontSize: voicing.fontSize, background: voicing.background, border: voicing.border });
+  await vault.button.click();
+  await expect(vault.button).toHaveAttribute("aria-pressed", "true");
+  await expect(vault.button).toContainText("停止");
+  await vault.button.click();
+  await expect(vault.button).toHaveAttribute("aria-pressed", "false");
 });
 
 test("P23-29 photos: a starred row at 1440x900 and 1280x720", async ({ page }) => {

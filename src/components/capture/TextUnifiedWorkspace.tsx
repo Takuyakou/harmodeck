@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { TextTransport, TextTransportState } from "../../audio/textTransport";
 import type { TextProgressionEvent, TextProgressionParseResult } from "../../domain/textProgression";
 import type { UnifiedDiagnostic, UnifiedTextResult } from "../../domain/textUnified";
@@ -10,6 +10,7 @@ import type { PreviewHarmony } from "./TextPreviewBar";
 import { displayKey } from "../../domain/displayLabels";
 import { displayChordLabel, splitChordLabel } from "../../ui/chordText";
 import { STANDARD_TEXT_PLACEHOLDER } from "./textIntakeExamples";
+import { CardPreviewSoundSwitch } from "../CardPreviewSoundSwitch";
 
 /** P23-17 V4/C10: the example in the empty input; it must read with no errors. */
 export { STANDARD_TEXT_PLACEHOLDER };
@@ -24,6 +25,10 @@ interface Props {
   readonly result: TextProgressionParseResult;
   readonly unified: UnifiedTextResult;
   readonly disabled: boolean;
+  /** P26 R6: 4/4 is omitted from the preview count; another meter is shown after the chord count. */
+  readonly meter?: string;
+  /** P26 R3: the empty face waits only when the keyboard band has just closed. */
+  readonly emptyFaceDelay?: boolean;
   readonly editorSelection: { readonly start: number; readonly end: number };
   readonly editorRef?: { current: HTMLTextAreaElement | null };
   readonly onEditorSelection: (start: number, end: number) => void;
@@ -98,7 +103,7 @@ export interface HeldPreviewCard {
  * (two top groups, the input on the left, one card face per bar on the right, the chosen card's row below).
  */
 export function TextUnifiedWorkspace({
-  input, result, unified, disabled, editorSelection, editorRef, onEditorSelection,
+  input, result, unified, disabled, meter = "4/4", emptyFaceDelay = false, editorSelection, editorRef, onEditorSelection,
   onInput, onSelectEvent, onSeekBar, transport, transportState, harmonyFor, selectedSourceStart, selectedCardStart, onSelectCardStart, onCardHover, onCardMenu,
   hints, appliedKey, appliedBpm, onApplyKey, onApplyBpm, onReadAsCode, hiddenLines,
   onMoveDiagnostic, onFixDiagnostic, fixOf, locationOf,
@@ -109,6 +114,16 @@ export function TextUnifiedWorkspace({
   const editor = editorRef ?? textareaRef;
   /** Under 899px only one pane fits; the two tabs are the old P23-17 way of choosing it. */
   const [visiblePane, setVisiblePane] = useState<"input" | "preview">("input");
+  /** P26 R2: the editor's height once the person drags the splitter; undefined = fill the pane as before. */
+  const [editorHeight, setEditorHeight] = useState<number>();
+  const inputPaneRef = useRef<HTMLElement>(null);
+  const splitterDrag = useRef<{ y: number; height: number }>();
+  const maxEditorHeight = () => Math.min(640, Math.max(160, (inputPaneRef.current?.clientHeight ?? 640) - 100));
+  const setEditorFromPointer = (clientY: number) => {
+    const drag = splitterDrag.current;
+    if (drag === undefined) return;
+    setEditorHeight(Math.max(120, Math.min(maxEditorHeight(), drag.height + drag.y - clientY)));
+  };
   /** P24-06: whether each pane is being read away from its end (then adding does not move it). */
   const [editorAway, setEditorAway] = useState(false);
   const [previewAway, setPreviewAway] = useState(false);
@@ -130,6 +145,9 @@ export function TextUnifiedWorkspace({
   /** P25 V23: the dotted ＋ belongs to the very last group only (a chart can have several headings). */
   const lastGroupIndex = previewItems.reduce((last, item, index) => item.kind === "group" ? index : last, -1);
   const errors = unified.diagnostics.filter((diagnostic) => diagnostic.severity === "ERROR");
+  useEffect(() => {
+    setEditorHeight((current) => errors.length > 0 ? current ?? 190 : undefined);
+  }, [errors.length]);
   const skipped = unified.normalized.skipped;
   const changes = unified.normalized.changes;
   const readableBars = previewItems.reduce((total, item) => item.kind === "group"
@@ -197,8 +215,11 @@ export function TextUnifiedWorkspace({
           className="lv-button-secondary lv-choice px-3 py-2" onClick={() => setVisiblePane("preview")}>{"プレビュー"}</button>
       </div>
       <div className="lv-text-intake-grid">
-        <section className={"lv-text-intake-pane relative min-w-0 border-r border-[var(--lv-border)]"
+        <section ref={inputPaneRef}
+          className={"lv-text-intake-pane relative min-w-0 border-r border-[var(--lv-border)]"
           + (visiblePane === "input" ? " lv-text-intake-pane-active" : "")}
+          data-editor-height={editorHeight === undefined ? undefined : "fixed"}
+          style={editorHeight === undefined ? undefined : { "--text-editor-height": `${editorHeight}px` } as CSSProperties}
           aria-label={"元テキストの入力"}>
           <div className="lv-text-unified-head flex items-center gap-2.5 border-b border-[var(--lv-border)] px-3.5"
             style={{ flex: "none", height: 34 }}>
@@ -244,6 +265,7 @@ export function TextUnifiedWorkspace({
             )}
           </div>
           <TextUnifiedEditor input={input} disabled={disabled}
+            emptyFaceDelay={emptyFaceDelay}
             placeholder={keyboardOn ? "" : STANDARD_TEXT_PLACEHOLDER} suppressEmptyFace={keyboardOn}
             normalized={unified.normalized} diagnostics={unified.diagnostics} slots={unified.slots}
             {...(selectedRange === undefined ? {} : { selectedRange })}
@@ -289,6 +311,28 @@ export function TextUnifiedWorkspace({
             </div>
           ) : null}
           {errors.length > 0 ? (
+            <div className="lv-text-intake-splitter" role="separator" aria-label="入力欄の高さ"
+              aria-orientation="horizontal" aria-valuemin={120} aria-valuemax={maxEditorHeight()}
+              aria-valuenow={editorHeight ?? 190} tabIndex={0} data-testid="text-intake-splitter"
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                splitterDrag.current = { y: event.clientY, height: editorHeight ?? 190 };
+                event.currentTarget.setPointerCapture?.(event.pointerId);
+              }}
+              onPointerMove={(event) => setEditorFromPointer(event.clientY)}
+              onPointerUp={() => { splitterDrag.current = undefined; }}
+              onPointerCancel={() => { splitterDrag.current = undefined; }}
+              onDoubleClick={() => setEditorHeight(190)}
+              onKeyDown={(event) => {
+                if (event.key === "ArrowUp") { event.preventDefault(); setEditorHeight((height) => Math.min(maxEditorHeight(), (height ?? 190) + 24)); }
+                else if (event.key === "ArrowDown") { event.preventDefault(); setEditorHeight((height) => Math.max(120, (height ?? 190) - 24)); }
+                else if (event.key === "Home") { event.preventDefault(); setEditorHeight(120); }
+                else if (event.key === "End") { event.preventDefault(); setEditorHeight(maxEditorHeight()); }
+                else if (event.key === "Escape") { event.preventDefault(); setEditorHeight(190); }
+              }} />
+          ) : null}
+          {errors.length > 0 ? (
             <DiagnosticList diagnostics={errors} locationOf={locationOf} fixOf={fixOf}
               onMove={onMoveDiagnostic} onFix={onFixDiagnostic} />
           ) : null}
@@ -299,12 +343,12 @@ export function TextUnifiedWorkspace({
           <div className="lv-text-unified-head flex items-center gap-2.5 border-b border-[var(--lv-border)] px-3.5"
             style={{ flex: "none", height: 34 }}>
             <h2 style={{ margin: 0, flex: "none", whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, color: "#a5b2c6" }}>{"プレビュー"}</h2>
-            <span style={{ flex: "none", whiteSpace: "nowrap", fontSize: 11, color: "#7f90aa" }}>{"カードを選ぶと鳴ります"}</span>
+            <span style={{ flex: "none", whiteSpace: "nowrap", fontSize: 11, color: "#7f90aa" }}><CardPreviewSoundSwitch /></span>
             <span style={{ flex: 1 }} />
             <span style={{ flex: "none", whiteSpace: "nowrap", fontSize: 12, color: "#a5b2c6" }} data-testid="text-preview-count">
               {errors.length > 0
                 ? `${unified.bars.length} 小節のうち ${readableBars} 小節は読めています`
-                : `${unified.bars.length} 小節 · ${codeCount} コード`}
+                : `${unified.bars.length} 小節 · ${codeCount} コード${meter === "4/4" ? "" : ` · ${meter}`}`}
             </span>
           </div>
           <div className="lv-text-preview-scroll" data-testid="standard-text-preview-scroll"

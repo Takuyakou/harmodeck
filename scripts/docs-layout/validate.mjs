@@ -37,7 +37,7 @@ const ROOT_ALLOWED = new Set([
   "AGENTS.md", "CHANGELOG.md", "CLAUDE.md", "LICENSE", "README.en.md", "README.md",
   "docs", "e2e", "eslint.config.js", "index.html", "package-lock.json", "package.json",
   "playwright.config.ts", "postcss.config.js", "public", "scripts", "src", "src-tauri",
-  "tailwind.config.js", "tsconfig.e2e.json", "tsconfig.json", "tsconfig.node.json", "vite.config.ts",
+  "tailwind.config.js", "tsconfig.e2e.json", "tsconfig.json", "tsconfig.node.json", "vite.config.ts", "vitest.archive.config.ts",
 ]);
 // Template strings that deliberately do not name a real path (at most five).
 const PATH_EXCEPTIONS = ["docs/phaseX.Y", "docs/phaseX.Y/README.md", "docs/CURRENT_STATE.md", "docs/phase"];

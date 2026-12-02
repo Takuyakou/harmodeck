@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { sectionMemo, type SectionSaveRow } from "../../domain/correction/sectionSave";
 import type { SongIdea } from "../../domain/types";
 import { Modal } from "../Modal";
+import "../confirmDialog.css";
 import { Button, Select } from "../ui";
 import type { SaveReady } from "./WorkspaceSaveForm";
 import { rangeLabel } from "./WorkspaceSaveForm";
@@ -102,9 +103,9 @@ export function SectionSaveDialog({ rows, ideas, ideaTitle, onCreate, onAppend, 
         </fieldset>
         <p className="lv-cw-muted">保存すると、外した音は戻せなくなります</p>
         <div className="lv-dialog-actions">
-          <Button ref={backRef} variant="neutral" onClick={onClose}>戻る</Button>
+          <Button ref={backRef} variant="neutral" className="lv-dlg-btn lv-dlg-back" onClick={onClose}>戻る</Button>
           <span className="lv-dialog-spacer" />
-          <Button variant="primary" className="font-semibold" disabled={!canSave} onClick={save} data-testid="correction-section-save-confirm">{chosen.length}個を保存</Button>
+          <Button variant="primary" className="lv-dlg-btn lv-dlg-primary" disabled={!canSave} onClick={save} data-testid="correction-section-save-confirm">{chosen.length}個を保存</Button>
         </div>
       </div>
     </Modal>

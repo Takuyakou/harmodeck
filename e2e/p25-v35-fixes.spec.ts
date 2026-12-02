@@ -45,9 +45,25 @@ test("V35 the opened list slides in, fades out, and skips the motion when asked"
   const early = await list.getAttribute("data-presence");
   expect(["enter", "shown"]).toContain(early);
   await expect(list).toHaveAttribute("data-presence", "shown", { timeout: 300 });
+  // C11b: the 「exit」 frame is read as it happens (the text key list's way), not by waiting a fixed 150ms;
+  // under load a late frame would otherwise run past it.
+  const observing = await page.evaluate(() => {
+    const node = document.querySelector<HTMLElement>("#lv-select-menu");
+    if (node === null) return false;
+    const values: string[] = [];
+    Object.assign(window, { __c11SelectPresence: values });
+    const observer = new MutationObserver(() => {
+      const value = node.getAttribute("data-presence");
+      if (value !== null && values[values.length - 1] !== value) values.push(value);
+    });
+    observer.observe(node, { attributes: true, attributeFilter: ["data-presence"] });
+    return true;
+  });
+  expect(observing).toBe(true);
   await page.keyboard.press("Escape");
-  await expect(list).toHaveAttribute("data-presence", "exit", { timeout: 150 });
-  await expect(list).toHaveCount(0, { timeout: 400 });
+  await expect(list).toHaveCount(0, { timeout: 1000 });
+  const presence = await page.evaluate(() => (window as typeof window & { __c11SelectPresence?: string[] }).__c11SelectPresence ?? []);
+  expect(presence).toContain("exit");
 
   // With reduced motion the list goes at once (no leaving motion is left to watch).
   await page.emulateMedia({ reducedMotion: "reduce" });

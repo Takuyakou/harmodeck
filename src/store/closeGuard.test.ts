@@ -40,6 +40,7 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 function state(overrides: Partial<VaultStoreState>): VaultStoreState {
   return {
     ideas: [],
+    folders: [],
     settings: { monthlyGoal: 1, language: "ja" },
     analysis: { status: "idle" },
     loadStatus: "ready",
@@ -57,6 +58,11 @@ function state(overrides: Partial<VaultStoreState>): VaultStoreState {
     deleteIdea: () => false,
     appendBlockToIdea: () => false,
     updateProgressionBlock: () => false,
+    createFolder: () => ({ ok: false as const, reason: "readonly" as const }),
+    renameFolder: () => ({ ok: false as const, reason: "readonly" as const }),
+    deleteFolder: () => false,
+    moveProgressionToFolder: () => false,
+    placeProgression: () => false,
     duplicateProgressionBlock: () => undefined,
     removeProgressionBlock: () => false,
     analyzeMidiBytes: () => undefined,
@@ -242,7 +248,7 @@ describe("close guards", () => {
     const requests: CloseDialogRequest[] = [];
     let answer = false;
     const unhost = registerCloseDialogHost(async (request) => { requests.push(request); return answer; });
-    const blocker = { title: "保存していない変更があります", message: "N 件", confirmLabel: "保存せずに閉じる", cancelLabel: "戻る" };
+    const blocker = { title: "保存していない変更があります", message: "N 件", confirmLabel: "保存しない", cancelLabel: "戻る" };
     const cleanupBlocker = registerCloseBlocker(blocker);
     await registerTauriCloseGuard(storeFrom(() => state({ unsaved: false })));
 

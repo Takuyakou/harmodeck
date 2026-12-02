@@ -53,6 +53,7 @@ function vault(overrides: Partial<VaultFile> = {}): VaultFile {
     app: "loopvault",
     fileVersion: 2,
     settings: { monthlyGoal: 1, language: "ja" },
+    folders: [],
     ideas: [idea()],
     ...overrides,
   };
@@ -531,5 +532,55 @@ describe("parseVaultFileJson", () => {
 
     expect(result.vault.settings.language).toBe("ja");
     expect(result.vault.settings.showRomanNumerals).toBe(true);
+  });
+});
+
+describe("P26 C5 folders", () => {
+  it("defaults folders to an empty list and keeps a block's folderId", () => {
+    const parsed = vaultFileSchema.safeParse({
+      app: "loopvault",
+      fileVersion: 2,
+      settings: { monthlyGoal: 1, language: "ja" },
+      ideas: [],
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.folders).toEqual([]);
+
+    const folder = { id: "22222222-2222-4222-8222-222222222222", name: "制作中", createdAt: "2026-11-01T00:00:00.000Z" };
+    const block = { id: "33333333-3333-4333-8333-333333333333", summaryText: "C", chords: [], tags: [], capturedAt: timestamp, analyzerVersion: "test" };
+    const withFolder = vaultFileSchema.safeParse({
+      ...vault(),
+      folders: [folder],
+      ideas: [idea({ progressionBlocks: [{ ...block, folderId: folder.id }] })],
+    });
+    expect(withFolder.success).toBe(true);
+    if (withFolder.success) {
+      expect(withFolder.data.folders[0]!.name).toBe("制作中");
+      expect(withFolder.data.ideas[0]!.progressionBlocks?.[0]?.folderId).toBe(folder.id);
+    }
+  });
+
+  it("refuses a folder without a name or with a non-uuid id", () => {
+    const badName = vaultFileSchema.safeParse({ ...vault(), folders: [{ id: "22222222-2222-4222-8222-222222222222", name: "", createdAt: "2026-11-01T00:00:00.000Z" }] });
+    expect(badName.success).toBe(false);
+    const badId = vaultFileSchema.safeParse({ ...vault(), folders: [{ id: "folder-1", name: "制作中", createdAt: "2026-11-01T00:00:00.000Z" }] });
+    expect(badId.success).toBe(false);
+  });
+});
+
+describe("P26 C8 vaultOrder", () => {
+  const block = { id: "33333333-3333-4333-8333-333333333333", summaryText: "C", chords: [], tags: [], capturedAt: timestamp, analyzerVersion: "test" };
+  it("reads a progression with and without vaultOrder", () => {
+    const without = parseVaultFileJson(JSON.stringify(vault({ ideas: [idea({ progressionBlocks: [block] })] })));
+    expect(without.ok && without.quarantine).toEqual([]);
+    if (without.ok) expect(without.vault.ideas[0]!.progressionBlocks![0]!.vaultOrder).toBeUndefined();
+    const ordered = parseVaultFileJson(JSON.stringify(vault({ ideas: [idea({ progressionBlocks: [{ ...block, vaultOrder: 3 }] })] })));
+    expect(ordered.ok && ordered.quarantine).toEqual([]);
+    if (ordered.ok) expect(ordered.vault.ideas[0]!.progressionBlocks![0]!.vaultOrder).toBe(3);
+  });
+
+  it("refuses a vaultOrder that is not a number", () => {
+    const parsed = vaultFileSchema.safeParse(vault({ ideas: [idea({ progressionBlocks: [{ ...block, vaultOrder: "1" as unknown as number }] })] }));
+    expect(parsed.success).toBe(false);
   });
 });

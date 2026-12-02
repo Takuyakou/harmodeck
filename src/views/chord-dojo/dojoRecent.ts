@@ -5,6 +5,9 @@ import { JAZZ_PROGRESSIONS_GROUP_NAME, jazzItemOf } from "../../domain/chordDojo
 import { ORIGINAL_GROUP_NAME, ORIGINAL_IDS, originalTitle, originalTonicOf } from "../../domain/chordDojo/originalPractice";
 import { CURRICULUM, NAMES, PRESETS, SUFFIX, shapeKey } from "../../domain/chordDojo/recipes";
 import { DRILL_KEY_NAMES, drillSetById } from "../../domain/chordDojo/voicingDrill";
+import { unitNumber } from "../../domain/harmonyLab/curriculum/catalog";
+import { getDrillMeta } from "../../domain/harmonyLab/curriculum/allUnits";
+import { MASTER251_ROUTE_IDS, MASTER251_ROUTE_LABELS, type Master251RouteId } from "../../domain/master251/loopPrefs";
 
 /**
  * P20: the last practices the player actually started, for 「続きから」. This is a small setting of this PC only
@@ -16,14 +19,24 @@ export const DOJO_RECENT_KEY = "loop-vault:dojo-recent:v1";
 export const DOJO_RECENT_VERSION = 1;
 export const DOJO_RECENT_MAX = 3;
 
-export const DOJO_RECENT_KINDS = ["standard", "jazz", "original", "master", "ear", "drill", "saved", "voicing", "shape", "today"] as const;
+export const DOJO_RECENT_KINDS = ["standard", "jazz", "original", "master", "ear", "drill", "saved", "voicing", "shape", "today", "harmony-lab"] as const;
 export type DojoRecentKind = (typeof DOJO_RECENT_KINDS)[number];
 
-export interface DojoMasterChoice {
+export interface DojoMasterChoiceOld {
   readonly kind: "learning" | "review" | "mixed";
   readonly form: "A" | "B" | "C" | "D";
   readonly scope?: "all" | "A" | "B" | "C" | "D";
 }
+
+/** P29-01: 続きから keeps the tab, Form, range and route. */
+export interface DojoMasterChoiceNew {
+  readonly tab: "turn" | "grab" | "test";
+  readonly form: "A" | "B" | "C" | "D";
+  readonly range: "original" | "octave-down";
+  readonly routeId: Master251RouteId;
+}
+
+export type DojoMasterChoice = DojoMasterChoiceOld | DojoMasterChoiceNew;
 
 export interface DojoRecentEntry {
   readonly kind: DojoRecentKind;
@@ -36,11 +49,19 @@ export interface DojoRecentEntry {
   readonly at: string;
 }
 
-const masterSchema = z.object({
+const masterSchemaOld = z.object({
   kind: z.enum(["learning", "review", "mixed"]),
   form: z.enum(["A", "B", "C", "D"]),
   scope: z.enum(["all", "A", "B", "C", "D"]).optional(),
 }).strict();
+/** P29-01: written from now on; the old shape above still reads (it opens まわす on its Form). */
+const masterSchemaNew = z.object({
+  tab: z.enum(["turn", "grab", "test"]),
+  form: z.enum(["A", "B", "C", "D"]),
+  range: z.enum(["original", "octave-down"]),
+  routeId: z.enum(MASTER251_ROUTE_IDS),
+}).strict();
+const masterSchema = z.union([masterSchemaOld, masterSchemaNew]);
 
 export const dojoRecentEntrySchema = z.object({
   kind: z.enum(DOJO_RECENT_KINDS),
@@ -60,6 +81,11 @@ export const dojoRecentEntrySchema = z.object({
   }
   if (entry.kind === "jazz" || entry.kind === "drill") {
     if (!entry.stage) invalid("this practice needs its stage");
+  }
+  if (entry.kind === "harmony-lab") {
+    if (entry.key === undefined || entry.key < 0 || entry.key > 11) invalid("the Harmony Lab needs a key 0-11");
+    if (!entry.id.includes(":")) invalid("the Harmony Lab needs unitId:drillId");
+    if (!entry.stage) invalid("the Harmony Lab needs its mode");
   }
   if (entry.kind === "master" && !entry.master) invalid("Master needs its choice");
 });
@@ -141,7 +167,14 @@ export function createDojoRecentStore(storage: DojoRecentStorage | undefined = d
 
 /** P22-03 §1: the words the Chord Dojo home and the Home both use for a remembered practice. */
 export const DOJO_STAGE_LABEL: Record<"see" | "recall", string> = { see: "① 見て弾く", recall: "② 覚えて弾く" };
-const DOJO_MODE_LABEL: Record<NonNullable<DojoRecentEntry["master"]>["kind"], string> = { learning: "学習", review: "復習", mixed: "Mixed Test" };
+const DOJO_MODE_LABEL: Record<DojoMasterChoiceOld["kind"], string> = { learning: "学習", review: "復習", mixed: "Mixed Test" };
+const MASTER_TAB_LABEL: Record<DojoMasterChoiceNew["tab"], string> = { turn: "まわす", grab: "つかむ", test: "ためす" };
+/** P29-01: `まわす · Form B · 4度1周` (the route is only shown for まわす). */
+export function masterChoiceLabel(choice: DojoMasterChoice): string {
+  if (!("tab" in choice)) return `Form ${choice.form}・${DOJO_MODE_LABEL[choice.kind]}`;
+  const route = choice.tab === "turn" ? ` · ${MASTER251_ROUTE_LABELS[choice.routeId]}` : "";
+  return `${MASTER_TAB_LABEL[choice.tab]} · Form ${choice.form}${route}`;
+}
 
 /** 今日 / 昨日 / N日前 */
 export function relativeDayLabel(at: string, now: number = Date.now()): string {
@@ -187,7 +220,7 @@ export function dojoRecentLabels(entry: DojoRecentEntry, context: DojoRecentLabe
     case "original":
       return { practice: ORIGINAL_GROUP_NAME, ...(ORIGINAL_IDS.includes(entry.id) ? { item: originalTitle(entry.id) } : {}), ...(entry.key !== undefined ? { key: NAMES[originalTonicOf(entry.key)] } : {}), exists: ORIGINAL_IDS.includes(entry.id) };
     case "master":
-      return { practice: "2-5-1 Master", ...(entry.master ? { item: `Form ${entry.master.form}・${DOJO_MODE_LABEL[entry.master.kind]}` } : {}), exists: true };
+      return { practice: "2-5-1 Master", ...(entry.master ? { item: masterChoiceLabel(entry.master) } : {}), exists: true };
     case "ear":
       return { practice: "耳で弾く", exists: true };
     case "drill": {
@@ -208,6 +241,18 @@ export function dojoRecentLabels(entry: DojoRecentEntry, context: DojoRecentLabe
     }
     case "today":
       return { practice: "今日のおまかせ", exists: true };
+    case "harmony-lab": {
+      // P27-03: any of all four tracks' 56 drills opens; a unit/drill this version does not have stays closed.
+      const [unitId, drillId] = entry.id.split(":");
+      const drill = unitId !== undefined && drillId !== undefined ? getDrillMeta(unitId, drillId) : undefined;
+      return {
+        practice: "和声ラボ",
+        ...(drill && unitId ? { item: `Unit ${unitNumber(unitId)}・${drill.title}` } : {}),
+        ...(entry.stage ? { stage: entry.stage === "recall" ? "見本なし" : "ガイド" } : {}),
+        ...(entry.key !== undefined ? { key: NAMES[entry.key] } : {}),
+        exists: Boolean(drill),
+      };
+    }
   }
 }
 

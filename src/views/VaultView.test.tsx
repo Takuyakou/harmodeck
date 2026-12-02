@@ -101,7 +101,7 @@ afterEach(() => {
 });
 
 describe("VaultView", () => {
-  it("shows new Dojo state and hides legacy level coverage", async () => {
+  it("hides the Chord Dojo progress and legacy level coverage in the Vault preview (R19)", async () => {
     const practiced: SavedProgressionBlock = {
       ...progressionBlock,
       detectedKey: "C major",
@@ -115,10 +115,11 @@ describe("VaultView", () => {
     const dojo=emptyStore();dojo.progressions[vaultKey(practiced)]={...emptyItem(),state:"provisional"};dojoStore.setState({file:dojo,ready:true});
     const idea = makeIdea({ id: "idea-coverage", progressionBlocks: [practiced] });
     const view = await renderVault({ ideas: [idea] });
-    const badge = view.container.querySelector<HTMLElement>("[data-practice-state]");
-    expect(badge?.textContent).toContain("仮の合格");
-    expect(badge?.textContent).not.toContain("L4");
-    expect(badge?.className).toContain("max-w-full");
+    expect(view.container.querySelector("[data-practice-state]")).toBeNull();
+    const preview = view.container.querySelector<HTMLElement>("[data-testid='vault-preview']")!;
+    expect(preview.textContent).not.toContain("仮の合格");
+    expect(preview.textContent).not.toContain("L4");
+    expect(preview.textContent).toContain("今週");
 
     const changed={...practiced,chords:practiced.chords.map(c=>({...c,chord:{...c.chord,root:2}}))};
     await view.rerender({ideas:[{...idea,progressionBlocks:[changed]}]});
@@ -185,7 +186,7 @@ describe("VaultView", () => {
     expect(view.container.querySelector("[role='status']")?.textContent).toBe("1 / 3件");
     expect((await option("長さ", "〜4小節")).disabled).toBe(true);
 
-    await act(async () => buttonByText(facets(view.container), "すべて外す")!.click());
+    await act(async () => buttonByText(facets(view.container), "条件をリセット")!.click());
     expect(view.container.querySelectorAll(".lv-vault-row")).toHaveLength(3);
     expect(view.container.querySelector("[role='status']")?.textContent).toBe("3件");
 
@@ -214,15 +215,17 @@ describe("VaultView", () => {
     await view.unmount();
   });
 
-  it("sorts by the four orders and keeps filters for the session and the sort within the launch", async () => {
+  it("sorts by the five orders and keeps filters for the session and the sort within the launch", async () => {
     const ideas = [
       makeIdea({ id: "long", title: "Bee", progressionBlocks: [chordBlock("l", ["C"], { lengthBars: 16, capturedAt: "2026-07-01T00:00:00.000Z", practice: { schemaVersion: 1, progressionFingerprint: "x", lastPracticedAt: "2026-07-20T00:00:00.000Z" } })] }),
       makeIdea({ id: "short", title: "Ant", progressionBlocks: [chordBlock("s", ["G"], { lengthBars: 4, capturedAt: "2026-07-10T00:00:00.000Z", pinned: true })] }),
     ];
     const view = await renderVault({ ideas });
     const sort = view.container.querySelector<HTMLSelectElement>("#vault-sort")!;
-    expect([...sort.options].map((option) => option.textContent)).toEqual(["新しい順", "名前順", "長さ順", "最近練習した順"]);
+    expect([...sort.options].map((option) => option.textContent)).toEqual(["新しい順", "古い順", "名前順", "長さ順", "最近練習した順", "自分で並べた順"]);
     expect(rowNames(view.container)).toEqual(["Ant", "Bee"]);
+    await setSelectValue(sort, "oldest");
+    expect(rowNames(view.container)).toEqual(["Bee", "Ant"]);
     await setSelectValue(sort, "practiced");
     expect(rowNames(view.container)).toEqual(["Bee", "Ant"]);
     await setSelectValue(sort, "length");
@@ -347,6 +350,23 @@ describe("VaultView", () => {
     await view.unmount();
   });
 
+  it("C9i: 日付 → 開いて編集 → ♥ の順で、鉛筆は行を選ばずに進行の詳細を開く", async () => {
+    const first = makeIdea({ id: "idea-c9i-first", progressionBlocks: [{ ...progressionBlock, id: "block-c9i-first" }] });
+    const second = makeIdea({ id: "idea-c9i-second", progressionBlocks: [{ ...progressionBlock, id: "block-c9i-second" }] });
+    const openProgression = vi.fn();
+    const view = await renderVault({ ideas: [first, second], openProgression });
+    const row = view.container.querySelectorAll<HTMLElement>(".lv-vault-row")[1]!;
+    const buttons = [...row.querySelectorAll<HTMLButtonElement>(".lv-vault-actions button")];
+    expect(buttons.map((button) => button.getAttribute("aria-label")))
+      .toEqual([appCopy.ja.library.openProgression, "開いて編集", appCopy.ja.library.addFavorite]);
+    expect(row.getAttribute("data-selected")).not.toBe("true");
+    await act(async () => buttons[1]!.click());
+    expect(openProgression).toHaveBeenCalledTimes(1);
+    expect(openProgression).toHaveBeenCalledWith("idea-c9i-second", "block-c9i-second");
+    expect(row.getAttribute("data-selected")).not.toBe("true");
+    await view.unmount();
+  });
+
   it("labels row actions in Japanese and keeps selection when favorite and copy are clicked", async () => {
     const firstIdea = makeIdea({ id: "idea-selected", progressionBlocks: [{ ...progressionBlock, id: "block-selected", capturedAt: "2026-07-16T00:00:00.000Z" }] });
     const secondIdea = makeIdea({ id: "idea-actions", progressionBlocks: [{ ...progressionBlock, id: "block-actions", pinned: false }] });
@@ -361,11 +381,11 @@ describe("VaultView", () => {
     expect(view.container.querySelector('[role="status"][aria-live="polite"]')?.textContent).toBe("2件");
     const favorite = view.container.querySelectorAll<HTMLButtonElement>(`[aria-label="${appCopy.ja.library.addFavorite}"]`)[1]!;
     expect(favorite.title).toBe(appCopy.ja.library.addFavorite);
-    // P23-10 V3: a row's right has ♥ and 「開く ›」 only; copying is the chosen progression's 「コードをコピー」 (and C).
+    // P23-10 V3 + P26 C9i: a row's right is 日付 → 開いて編集 → ♥; copying is the chosen progression's 「コードをコピー」 (and C).
     const rows = view.container.querySelectorAll<HTMLElement>(".lv-vault-row");
     for (const row of rows) {
       expect([...row.querySelectorAll(".lv-vault-actions button")].map((button) => button.getAttribute("aria-label")))
-        .toEqual([appCopy.ja.library.addFavorite, appCopy.ja.library.openProgression]);
+        .toEqual([appCopy.ja.library.openProgression, "開いて編集", appCopy.ja.library.addFavorite]);
     }
     const copyButton = buttonByText(view.container.querySelector("[data-testid='vault-preview']")!, "コードをコピー")!;
     await act(async () => {
@@ -396,10 +416,9 @@ describe("VaultView", () => {
     expect(row.querySelector(".lv-vault-progression")?.getAttribute("aria-current")).toBe("true");
     expect(row.querySelector(".lv-vault-progression-primary")?.textContent).toBe("Night bridge");
     // P23-10 V2: the 58px row keeps the source, key and bars; BPM, date and tags are in the chosen progression's contents.
-    expect(row.querySelector(".lv-vault-progression-secondary")?.textContent).toBe("MIDIDマイナー · 4小節");
+    expect(row.querySelector(".lv-vault-progression-secondary")?.textContent).toBe("MIDIDマイナー · 4小節 · 124 BPM");
     const preview = view.container.querySelector<HTMLElement>("[data-testid='vault-preview']")!;
-    expect([...preview.querySelectorAll(".lv-vault-preview-meta span")].map((part) => part.textContent))
-      .toEqual(["Dマイナー", "124 BPM", "4小節", "MIDI", "7月15日に保存"]);
+    expect(preview.querySelector(".lv-vault-preview-meta")?.textContent).toBe("Dマイナー · 124 BPM · 4小節 · MIDI");
     expect(preview.textContent).toContain("bridge");
     expect(preview.textContent).toContain("bright");
     expect(row.querySelector(".lv-vault-chip")?.textContent).toBe("Cmaj7♭Ⅶmaj7");
@@ -422,7 +441,7 @@ describe("VaultView", () => {
     expect(chips().map((chip) => chip.textContent)).toEqual(["Dm7×3", "G7", "Cmaj7", "HiddenChord6"]);
     expect(chips()[0]?.getAttribute("aria-label")).toBe("Dm7 を試聴");
     expect(chips()[3]?.getAttribute("title")).toBe("HiddenChord6");
-    expect(chips()[0]?.getAttribute("title")).toBeNull();
+    expect(chips()[0]?.getAttribute("title")).toBe("Dm7");
 
     const toggle = vi.spyOn(playbackController, "toggle").mockResolvedValue(undefined);
     await act(async () => chips()[1]?.click());

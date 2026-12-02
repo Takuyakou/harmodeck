@@ -98,8 +98,8 @@ describe("P19 voicing drill record reading", () => {
 describe("P19 voicing drill content revision", () => {
   it("has a stable revision for every set, told apart between sets", () => {
     const revisions = DRILL_SETS.map((set) => drillSetRevision(set.id));
-    expect(revisions).toHaveLength(20);
-    expect(new Set(revisions).size).toBe(20);
+    expect(revisions).toHaveLength(23);
+    expect(new Set(revisions).size).toBe(23);
     expect(drillSetRevision("cycle-a")).toBe(revisions[0]);
     expect(drillSetRevision("cycle-a")).toBe(drillSetRevision("cycle-a"));
     expect(() => drillSetRevision("missing")).toThrow();
