@@ -140,7 +140,10 @@ Available under **Assets** on the [latest release](https://github.com/Takuyakou/
 
 ---
 
-## Architecture & engineering highlights
+## Architecture
+
+<details>
+<summary>Open architecture & tech stack</summary>
 
 | Layer | Stack |
 | --- | --- |
@@ -156,6 +159,8 @@ Available under **Assets** on the [latest release](https://github.com/Takuyakou/
 - **Work shared with AI**: The author owns the requirements, the final calls and the acceptance criteria; design drafts, task instructions, implementation and verification are shared with AI. Test and check gates are set first, and only work that passes them goes in.
 
 See [docs/README.md](docs/README.md) for the design documents and records.
+
+</details>
 
 ## Development & build
 
