@@ -1,5 +1,25 @@
 # README用スクリーンショット
 
+## v4.0.0 用画像（2026-12-02 撮影）
+
+`README.md` および `README.en.md` 用の静止画 6 枚とデモ GIF を、2026-12-02 に、local `release/v4.0.0`（`ec7fb8ba` のツリー、`master` `dffff0a8`）の production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。左上のアプリ名は **HarmoDeck**、ヘッダーの MIDI ミュートボタン・2-5-1 Master の「まわす／つかむ／ためす」・Vault 右の欄のゴミ箱など、v4.0.0 の画面です。
+
+専用の新しいブラウザコンテキスト（`1440×900`・ダークテーマ・`ja-JP`・`Asia/Tokyo`）とメモリ内 Vault を使い、通常の操作（テキスト入力で合成の進行 4 件「練習用の進行 A〜D」を保存・フォルダ「制作中」を作って 4 件を移す・Vault の行を選んで右の欄のプレビューを開く・そこから「Voicing Loop で弾く」・合成の 8 小節 MIDI（和音＋ベース）を取り込んで解析し「1〜4 小節」の保存範囲を選ぶ）だけで表示しています。実 Vault・個人 MIDI・録音・機器 ID・個人パスは一切使用していません。知らせ（トースト）と Chord Dojo の MIDI の帯は閉じてから撮りました。
+
+| 画像 | 内容 |
+| --- | --- |
+| [v3-home.png](v3-home.png) | ホーム画面（今日のループ、続きから、最近入れた進行、取り込む・練習・自分の引き出し） |
+| [v3-voicing-loop.png](v3-voicing-loop.png) | Voicing Loop の練習画面（Cmaj7–Am7–Fmaj7–G7 の同じ並び。現在/次/その次、左右の運指、進行タイムライン、88 鍵盤） |
+| [v3-vault.png](v3-vault.png) | Vault 画面（フォルダ「制作中」と合成の進行 4 件・右の欄のプレビューとゴミ箱・DAW 書き出し） |
+| [v3-correction-workspace.png](v3-correction-workspace.png) | 進行エディタ（合成 MIDI 8 小節の解析後。コードカード、ピアノロール、おすすめの範囲（1〜4 小節）、Vault への保存） |
+| [v3-chord-dojo.png](v3-chord-dojo.png) | Chord Dojo ホーム（定番の進行、2-5-1 Master、耳で弾く、ボイシングドリル、ガイド練習、和声ラボ） |
+| [v3-bass-practice.png](v3-bass-practice.png) | Bass Practice ホーム（度数・リズム・ルートの動き・コード進行のベース、MIDI のベースライン、楽器・指板設定） |
+| [v3-demo.gif](v3-demo.gif) | デモ（テキストからカードを作って「ルートレス」に変えて保存 → Vault から Voicing Loop で再生 → Chord Dojo の 1 問。960px・15fps・音なし・7.61MB） |
+
+デモ GIF は `npm run build` の後に `node scripts/demo/record-demo.mjs` で録り直しました（v4.0.0 で保存後の導線が Vault 経由になったため、この手順に合わせてスクリプトも更新しています）。撮影に使った Playwright のスクリプトはリポジトリに入れていません（`p89-generated/` は git の対象外です）。
+
+---
+
 ## v3.3.0 用画像（2026-11-30 撮影）
 
 `README.md` および `README.en.md` 用の 3 枚を、2026-11-30 に、local `release/v3.3.0`（`9fdc1599` のツリー）の production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。

@@ -1,4 +1,4 @@
-/* global console, fetch, setTimeout, document */
+/* global console, setTimeout, document */
 // P25-15 (M8): records the README demo GIF with the app's own Playwright video recording.
 //
 //   node scripts/demo/record-demo.mjs
@@ -13,6 +13,7 @@
 //   3. look at docs/images/v3-demo.gif and commit it with the README change
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, statSync } from "node:fs";
+import { get as requestGet } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -40,21 +41,26 @@ function hasFfmpeg() {
 }
 
 function startPreview() {
-  const child = spawn("npm", ["run", "preview", "--", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
-    cwd: root, shell: true, stdio: "ignore",
+  // The vite CLI itself (no npm/shell wrapper), so `kill()` really stops the server.
+  const viteBin = join(root, "node_modules", "vite", "bin", "vite.js");
+  return spawn(process.execPath, [viteBin, "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort"], {
+    cwd: root,
+    stdio: "ignore",
   });
-  return child;
 }
 
 async function waitForServer(timeoutMs = 30_000) {
   const deadline = Date.now() + timeoutMs;
+  const probe = () => new Promise((done) => {
+    const request = requestGet(baseURL, (response) => {
+      response.resume();
+      done(response.statusCode === 200);
+    });
+    request.on("error", () => done(false));
+    request.setTimeout(2000, () => { request.destroy(); done(false); });
+  });
   while (Date.now() < deadline) {
-    try {
-      const response = await fetch(baseURL);
-      if (response.ok) return;
-    } catch {
-      // not up yet
-    }
+    if (await probe()) return;
     await wait(250);
   }
   throw new Error(`the preview server did not start on ${baseURL}`);
@@ -104,25 +110,32 @@ async function main() {
     await wait(1400);
     await capture.getByTestId("text-progression-name").fill("デモの進行");
     await capture.getByTestId("text-progression-save").click();
-    await page.getByRole("button", { name: "Voicing Loopで練習", exact: true }).waitFor();
-    await wait(1000);
+    // v4.0.0 saves with a short 「保存しました」 notice; wait for it so the GIF shows the save.
+    await wait(2600);
 
-    // Scene 2: Voicing Loop — open the saved progression and play it (playhead, fingerings, keyboard).
-    await page.getByRole("button", { name: "Voicing Loopで練習", exact: true }).click();
+    // Scene 2: Voicing Loop — open the saved progression from the Vault and play it.
+    await page.locator('[data-nav="vault"]').click();
+    await wait(1200);
+    const savedRow = page.locator(".lv-vault-row").filter({ hasText: "デモの進行" }).first();
+    // A click on the row that is already chosen opens the progression page, so choose it only when it is not chosen.
+    if (await savedRow.getAttribute("data-selected") !== "true") await savedRow.locator(".lv-vault-progression").click();
+    await wait(900);
+    await page.getByRole("button", { name: /Voicing Loop で弾く/ }).first().click();
     const workspace = page.getByTestId("voicing-loop-workspace");
     await workspace.waitFor();
-    await page.getByLabel("カウントイン").selectOption("0");
+    await wait(1200);
     await page.getByRole("button", { name: "開始", exact: true }).click();
-    await wait(9200);
+    await wait(7200);
     await page.getByRole("button", { name: "停止", exact: true }).click().catch(() => undefined);
 
     // Scene 3: Chord Dojo — one question from today's practice.
     await page.locator('[data-nav="chord-dojo"]').click();
     await page.getByTestId("practice-start").click();
-    await wait(8200);
+    await wait(6800);
 
     const video = page.video();
-    await context.close();    await browser.close();
+    await context.close();
+    await browser.close();
     const webm = await video.path();
     const gifArgs = (width) => [
       "-y", "-i", webm,
@@ -144,7 +157,10 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+main().then(
+  () => process.exit(0),
+  (error) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  },
+);
