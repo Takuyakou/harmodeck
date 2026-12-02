@@ -114,6 +114,14 @@ describe("music keyboard visual state", () => {
     expect(pianoKeyVisualState(62, input)).toBe("idle");
   });
 
+  it("never draws a still-held key from the previous card as foreign, and returns to foreign once released", () => {
+    const carry = new Set([65, 60]);
+    expect(pianoKeyVisualState(65, { ...input, carryNotes: carry })).toBe("held-correct");
+    expect(pianoKeyVisualState(60, { ...input, carryNotes: carry })).toBe("guide-and-held");
+    // After the note-off, the same key pressed again is judged against the new card again.
+    expect(pianoKeyVisualState(65, input)).toBe("held-foreign");
+  });
+
   it("creates unique absolute-note display state using existing pitch-class requirements", () => {
     expect(createKeyboardDisplayState(
       [72, 60, 61, 60],

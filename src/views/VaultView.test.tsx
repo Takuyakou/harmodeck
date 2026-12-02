@@ -62,7 +62,6 @@ async function renderVault(overrides: Partial<Props> = {}) {
   const root = createRoot(container);
   const props: Props = {
     ideas: [],
-    openDetail: vi.fn(),
     openCapture: vi.fn(),
     updateIdea: vi.fn(),
     updateProgressionBlock: vi.fn(),
@@ -127,10 +126,8 @@ describe("VaultView", () => {
     await view.unmount();
   });
 
-  it("lists progressions only, with Ideas without one grouped at the end", async () => {
-    const openDetail = vi.fn();
+  it("lists progressions only — an Idea without a progression has no row of its own", async () => {
     const view = await renderVault({
-      openDetail,
       ideas: [
         makeIdea({ id: "with", title: "With progression", progressionBlocks: [progressionBlock] }),
         makeIdea({ id: "memo-1", title: "Memo only", progressionBlocks: [] }),
@@ -139,12 +136,9 @@ describe("VaultView", () => {
     });
     expect(view.container.querySelectorAll(".lv-vault-row")).toHaveLength(1);
     expect(view.container.querySelector("[role='group'][aria-label='Vault']")).toBeNull();
-    const group = view.container.querySelector("[data-testid='vault-orphan-ideas']")!;
-    const toggle = buttonByText(group, "進行のない曲（2件）")!;
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    await act(async () => toggle.click());
-    await act(async () => buttonByText(group, "Memo only")!.click());
-    expect(openDetail).toHaveBeenCalledWith("memo-1");
+    // V410-01: the 進行のない曲 panel is gone; only progressions are listed.
+    expect(view.container.querySelector("[data-testid='vault-orphan-ideas']")).toBeNull();
+    expect(view.container.textContent).not.toContain("Memo only");
     await view.unmount();
   });
 
@@ -254,7 +248,7 @@ describe("VaultView", () => {
       document.body.append(container);
       const root = createRoot(container);
       await act(async () => root.render(
-        <Fresh ideas={ideas} openDetail={vi.fn()} openCapture={vi.fn()} updateIdea={vi.fn()} updateProgressionBlock={vi.fn()} setToast={vi.fn()} copy={appCopy.ja} showRomanNumerals={false} />,
+        <Fresh ideas={ideas} openCapture={vi.fn()} updateIdea={vi.fn()} updateProgressionBlock={vi.fn()} setToast={vi.fn()} copy={appCopy.ja} showRomanNumerals={false} />,
       ));
       return { container, root };
     };
@@ -287,6 +281,36 @@ describe("VaultView", () => {
     await view.unmount();
   });
 
+  it("pins and unpins from the preview head with the list row's toggle", async () => {
+    const block = { ...progressionBlock, id: "preview-pin-block", pinned: false };
+    const idea = makeIdea({ id: "idea-preview-pin", progressionBlocks: [block] });
+    const updateProgressionBlock = vi.fn(() => true);
+    const view = await renderVault({ ideas: [idea], updateProgressionBlock });
+    const pin = view.container.querySelector<HTMLButtonElement>("[data-testid='vault-preview-pin']")!;
+    expect(pin.getAttribute("aria-pressed")).toBe("false");
+    expect(pin.getAttribute("aria-label")).toBe(appCopy.ja.library.addFavorite);
+    await act(async () => pin.click());
+    expect(updateProgressionBlock).toHaveBeenCalledWith(idea.id, block.id, { pinned: true });
+    await view.unmount();
+  });
+
+  it("keeps an already open folder shown without replaying its opening motion", async () => {
+    window.localStorage.setItem("loop-vault:vault-folders-open:v1", JSON.stringify(["folder-open"]));
+    const idea = makeIdea({
+      id: "idea-folder",
+      progressionBlocks: [{ ...chordBlock("block-folder", ["C"]), folderId: "folder-open" }],
+    });
+    const view = await renderVault({
+      ideas: [idea],
+      folders: [{ id: "folder-open", name: "夜のフォルダ", createdAt: "2026-07-15T00:00:00.000Z" } as never],
+    });
+    const drawer = view.container.querySelector<HTMLElement>(".lv-folder-drawer");
+    expect(drawer).not.toBeNull();
+    // V410-01: returning to the Vault with this folder open shows it as it is, without the entering motion.
+    expect(drawer!.dataset.presence).toBe("shown");
+    await view.unmount();
+  });
+
   it("opens from the localized chevron without changing keyboard selection", async () => {
     const openProgression = vi.fn();
     const view = await renderVault({
@@ -298,7 +322,7 @@ describe("VaultView", () => {
     });
     const openButtons = view.container.querySelectorAll<HTMLButtonElement>('[aria-label="進行を開く"]');
     expect(openButtons).toHaveLength(2);
-    expect(openButtons[1].title).toBe("進行を開く");
+    expect(openButtons[1].getAttribute("aria-label")).toBe("進行を開く");
     await act(async () => openButtons[1].click());
     expect(openProgression).toHaveBeenLastCalledWith("idea-second", "block-second");
 
@@ -370,17 +394,19 @@ describe("VaultView", () => {
   it("labels row actions in Japanese and keeps selection when favorite and copy are clicked", async () => {
     const firstIdea = makeIdea({ id: "idea-selected", progressionBlocks: [{ ...progressionBlock, id: "block-selected", capturedAt: "2026-07-16T00:00:00.000Z" }] });
     const secondIdea = makeIdea({ id: "idea-actions", progressionBlocks: [{ ...progressionBlock, id: "block-actions", pinned: false }] });
-    const openDetail = vi.fn();
+    const openProgression = vi.fn();
     const updateProgressionBlock = vi.fn();
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    const view = await renderVault({ ideas: [firstIdea, secondIdea], openDetail, updateProgressionBlock });
+    const view = await renderVault({ ideas: [firstIdea, secondIdea], openProgression, updateProgressionBlock });
 
     expect(view.container.querySelector('label[for="vault-search"]')?.textContent).toContain("進行を検索");
     expect(view.container.querySelector('label[for="vault-sort"]')?.textContent).toContain("並び順");
     expect(view.container.querySelector('[role="status"][aria-live="polite"]')?.textContent).toBe("2件");
     const favorite = view.container.querySelectorAll<HTMLButtonElement>(`[aria-label="${appCopy.ja.library.addFavorite}"]`)[1]!;
-    expect(favorite.title).toBe(appCopy.ja.library.addFavorite);
+    // V410-01: the Windows title is gone; the shared hover chip carries the same words.
+    expect(favorite.getAttribute("title")).toBeNull();
+    expect(favorite.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe(appCopy.ja.library.addFavorite);
     // P23-10 V3 + P26 C9i: a row's right is 日付 → 開いて編集 → ♥; copying is the chosen progression's 「コードをコピー」 (and C).
     const rows = view.container.querySelectorAll<HTMLElement>(".lv-vault-row");
     for (const row of rows) {
@@ -398,7 +424,7 @@ describe("VaultView", () => {
     await act(async () => {
       document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     });
-    expect(openDetail).toHaveBeenLastCalledWith(firstIdea.id);
+    expect(openProgression).toHaveBeenLastCalledWith(firstIdea.id, "block-selected");
     await view.unmount();
   });
 
@@ -467,7 +493,6 @@ describe("VaultView", () => {
           <GlobalPreviewSoundSelector copy={appCopy.ja} />
           <VaultView
             ideas={[makeIdea({ progressionBlocks: [progressionBlock] })]}
-            openDetail={vi.fn()}
             openCapture={vi.fn()}
             updateIdea={vi.fn()}
             updateProgressionBlock={vi.fn()}

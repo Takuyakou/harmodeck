@@ -115,14 +115,9 @@ test("C1/C6/C7/C8: the card list is gone, the chosen card's band, the save line 
   await capture.getByTestId("text-progression-bpm").fill("96"); await capture.getByTestId("text-progression-bpm").press("Enter");
   await expect(capture.getByTestId("text-progression-save")).toBeEnabled();
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText("保存しました")).toBeVisible();
-
-  // V14: after the save, clearing the input returns the key, the BPM and the name to their first values.
-  await fill(page, "");
-  // P23-33: the key field's first value is 「自動」 now (it used to be the empty 未確定).
-  await expect(capture.getByTestId("text-progression-key")).toHaveAttribute("data-value","auto");
-  await expect(capture.getByTestId("text-progression-bpm")).toHaveValue("");
-  await expect(capture.getByTestId("text-progression-name")).toHaveValue("テキスト進行");
+  // V410-01: the save lands in the Vault with the new progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.getByTestId("vault-preview")).toContainText("新しい進行");
 });
 
 test("C2/C3: the playback row and the try-out speed (V5, V6)", async ({ page }) => {
@@ -254,7 +249,7 @@ test("K1: standard text C Am F G C infers C major automatically and keeps it aft
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("自動: C メジャー");
   await capture.getByTestId("text-progression-name").fill("K1 自動通常");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
 
   const detail = await kOpenSaved(page, "K1 自動通常");
   await expect(detail.locator(".lv-progression-fact").first()).toHaveText("Cメジャー");
@@ -272,9 +267,9 @@ test("K2: the one grammar reads the extended chart and keeps its automatic key a
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("\u81ea\u52d5: C \u30e1\u30b8\u30e3\u30fc");
   await capture.getByTestId("text-progression-name").fill("K2 \u81ea\u52d5\u62e1\u5f35");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/\u4fdd\u5b58\u3057\u307e\u3057\u305f/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
 
-  const detail = await kOpenSaved(page, "K2 \u81ea\u52d5\u62e1\u5f35");
+  const detail = await kOpenSaved(page, "K2 自動拡張");
   await expect(detail.locator(".lv-progression-fact").first()).toHaveText("C\u30e1\u30b8\u30e3\u30fc");
 
   const detailAfterNav = await kLeaveAndReopen(page, "K2 \u81ea\u52d5\u62e1\u5f35");
@@ -290,7 +285,7 @@ test("K3: manually chosen A minor is preserved without being overwritten by auto
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("A マイナー");
   await capture.getByTestId("text-progression-name").fill("K3 手動キー");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
 
   const detail = await kOpenSaved(page, "K3 手動キー");
   await expect(detail.locator(".lv-progression-fact").first()).toHaveText("Aマイナー");
@@ -313,7 +308,7 @@ test("K4: an undecidable C F# Bb E Ab stays 自動: 未確定 and saves without 
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("自動: 未確定");
   await capture.getByTestId("text-progression-name").fill("K4 未確定");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
 
   const detail = await kOpenSaved(page, "K4 未確定");
   await expect(detail.locator(".lv-progression-fact").first()).toHaveText("キー未設定");
@@ -431,8 +426,11 @@ async function v26SaveOnce(page: Page, text: string) {
   const capture = page.getByTestId("text-progression-capture");
   await capture.getByTestId("text-progression-name").fill("P25 V26 保存");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.getByText("保存しました", { exact: true })).toBeVisible();
-  await capture.getByTestId("text-progression-input").fill(text);
+  // V410-01: the save goes to the Vault; come back to the text reader for the measurement.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
+  await page.getByTestId("text-progression-capture").getByTestId("text-progression-input").fill(text);
 }
 
 const V26_TEXT = "| Fmaj7 | E7 | Am7 | C7 |";
@@ -506,11 +504,14 @@ test("V29 the palette's chord names are never cut and every chip stays inside", 
   const text = "| Fmaj7 | E7 | Am7 | C7 |";
   const capture = await v26TextCapture(page, 1440, 900, text);
   for (let index = 1; index <= 3; index += 1) {
-    await capture.getByTestId("text-progression-name").fill(`P25 V29 丸サ ${index}`);
-    await capture.getByTestId("text-progression-save").click();
-    // P26 C12y: the save button's 「保存しました」 is the only notice.
-    await expect(capture.getByTestId("text-progression-save")).toContainText("保存しました");
-    await capture.getByTestId("text-progression-input").fill(text);
+    const reader = page.getByTestId("text-progression-capture");
+    await reader.getByTestId("text-progression-name").fill(`P25 V29 丸サ ${index}`);
+    await reader.getByTestId("text-progression-save").click();
+    // V410-01: each save lands in the Vault; come back to the reader for the next one.
+    await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+    await page.locator('[data-nav="capture"]').click();
+    await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
+    await page.getByTestId("text-progression-capture").getByTestId("text-progression-input").fill(text);
   }
   const close = page.locator(".lv-toast-close");
   while (await close.count() > 0) await close.first().click();

@@ -47,7 +47,9 @@ test("P8.8.4 Standard primary Vault save (P25-03 C12: no Draft path)", async ({ 
   await expect(capture.getByTestId("text-progression-convert")).toHaveCount(0);
   await capture.getByTestId("text-progression-name").fill("Public text chart");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   await expect(page.getByTestId("manual-candidate-editor")).toHaveCount(0);
 });
 

@@ -69,7 +69,7 @@ export function MasterVolumeKnob({ value, onChange, label }: {
   const style = { "--lv-knob-value": normalized / 100 } as CSSProperties;
   return (
     <div
-      className="lv-volume-knob"
+      className="lv-volume-knob lv-tip-host"
       role="slider"
       tabIndex={0}
       aria-label={label}
@@ -91,7 +91,7 @@ export function MasterVolumeKnob({ value, onChange, label }: {
     >
       <span className="lv-volume-knob-arc" aria-hidden="true" />
       <span className="lv-volume-knob-line" aria-hidden="true" />
-      <span className="lv-volume-knob-tip" aria-hidden="true" data-volume-tooltip>{`音量 ${normalized}%`}</span>
+      <span className="lv-tip lv-tip-bottom lv-tip-knob" aria-hidden="true" data-tip={`音量 ${normalized}%`} data-volume-tooltip />
     </div>
   );
 }

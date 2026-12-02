@@ -1,43 +1,36 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
-import type { SongIdea } from "../domain/types";
 import type { AppCopy } from "../i18n";
-import { Check, ChevronDown, Save } from "lucide-react";
-import { Button, Select, useSaveButtonState } from "./ui";
-
-type SavePanel = "new" | "append" | "memo";
+import { Check, ChevronDown, Save, X } from "lucide-react";
+import { Button, HoverTip, useSaveButtonState } from "./ui";
+import { Presence } from "./motion/Presence";
 
 interface SaveProgressionPopoverProps {
   initialTitle: string;
-  ideas: SongIdea[];
   defaultNextAction: string;
   copy: AppCopy;
   requestOpen?: () => boolean;
+  /** V410-01: a new save is not a human's explicit verification any more (`userVerified: false`). */
   onCreate: (title: string, nextAction: string, userVerified: boolean) => boolean;
-  onAppend: (ideaId: string, userVerified: boolean) => boolean;
-  onCopyMemo: (ideaId: string) => boolean;
   onSaved: () => void;
   /** A line under the dialog's title (the correction workspace: what saving makes final). */
   note?: string;
   /** The primary button's words (default 「Vaultに保存」). */
   primaryLabel?: string;
-  /** The ▾ menu also offers 「新しいIdeaとして保存」 first (the correction workspace). */
-  menuIncludesNew?: boolean;
-  /** Extra items at the end of the ▾ menu, after a rule (the correction workspace: 区切りごとに保存…). */
+  /** V410-01: only shown when the song has separators (「区切りごとに保存（n個）」). */
   menuExtras?: readonly { label: ReactNode; onSelect: () => void; testId?: string }[];
-  /** Whether the ▾ menu may open (default: `requestOpen`). */
-  requestMenu?: () => boolean;
   /** P23-16 W3: the title kept by the screen (the save box's 名前); the dialog's title field edits the same value. */
   title?: string;
   onTitleChange?: (title: string) => void;
-  /** P23-16 W3: the primary button cannot be pressed (an empty name); the reason is its title. */
+  /** P23-16 W3: the primary button cannot be pressed (an empty name); the reason is its hover chip. */
   primaryDisabledReason?: string;
 }
 
-const inputClass = "w-full rounded border border-[var(--lv-border-strong)] bg-[var(--lv-bg)] px-3 py-2 text-sm text-[var(--lv-text)] outline-none focus:border-teal-400";
+const inputClass = "lv-save-input w-full rounded border border-[var(--lv-border-strong)] bg-[var(--lv-bg)] px-3 py-2 text-sm text-[var(--lv-text)] outline-none";
 const floatingGutter = 8;
 const menuWidth = 224;
 const panelWidth = 352;
+const EXIT_MS = 120;
 
 interface FloatingPosition {
   left: number;
@@ -58,38 +51,30 @@ function initialFloatingPosition(): FloatingPosition {
 
 export function SaveProgressionPopover({
   initialTitle,
-  ideas,
   defaultNextAction,
   copy,
   requestOpen,
   onCreate,
-  onAppend,
-  onCopyMemo,
   onSaved,
   note,
   primaryLabel,
-  menuIncludesNew = false,
   menuExtras = [],
-  requestMenu = requestOpen,
   title: heldTitle,
   onTitleChange,
   primaryDisabledReason,
 }: SaveProgressionPopoverProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const saveBtn = useSaveButtonState();
-  const [panel, setPanel] = useState<SavePanel>();
   const [ownTitle, setOwnTitle] = useState(initialTitle);
   const title = heldTitle ?? ownTitle;
   const setTitle = (next: string) => { if (onTitleChange) onTitleChange(next); else setOwnTitle(next); };
-  const [ideaId, setIdeaId] = useState("");
-  const [userVerified, setUserVerified] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const primaryButtonRef = useRef<HTMLButtonElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLFormElement>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLFormElement | null>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const ideaSelectRef = useRef<HTMLSelectElement>(null);
   const restoreFocusRef = useRef<HTMLButtonElement>();
   const componentId = useId();
   const menuId = `${componentId}-menu`;
@@ -97,7 +82,8 @@ export function SaveProgressionPopover({
   const panelId = `${componentId}-panel`;
   const panelTitleId = `${componentId}-panel-title`;
 
-  const isOpen = menuOpen || Boolean(panel);
+  const isOpen = menuOpen || panelOpen;
+  const hasMenu = menuExtras.length > 0;
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -128,45 +114,48 @@ export function SaveProgressionPopover({
     };
   }, [isOpen]);
 
+  const updateFloatingPosition = useCallback(() => {
+    const anchor = rootRef.current;
+    const floating = menuOpen ? menuRef.current : panelRef.current;
+    if (!anchor || !floating) return;
+
+    const next = calculateFloatingPosition(
+      anchor,
+      floating,
+      menuOpen ? menuWidth : panelWidth,
+    );
+    setFloatingPosition((current) => sameFloatingPosition(current, next) ? current : next);
+  }, [menuOpen]);
+
   useEffect(() => {
     if (!isOpen) return undefined;
-
-    const updatePosition = () => {
-      const anchor = rootRef.current;
-      const floating = menuOpen ? menuRef.current : panelRef.current;
-      if (!anchor || !floating) return;
-
-      const next = calculateFloatingPosition(
-        anchor,
-        floating,
-        menuOpen ? menuWidth : panelWidth,
-      );
-      setFloatingPosition((current) => sameFloatingPosition(current, next) ? current : next);
-    };
-
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, { capture: true, passive: true });
+    updateFloatingPosition();
+    window.addEventListener("resize", updateFloatingPosition);
+    window.addEventListener("scroll", updateFloatingPosition, { capture: true, passive: true });
     return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
+      window.removeEventListener("resize", updateFloatingPosition);
+      window.removeEventListener("scroll", updateFloatingPosition, true);
     };
-  }, [isOpen, menuOpen, panel]);
+  }, [isOpen, menuOpen, panelOpen, updateFloatingPosition]);
 
-  useEffect(() => {
-    if (menuOpen) {
-      menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
-    } else if (panel === "new") {
-      titleInputRef.current?.focus();
-      titleInputRef.current?.select();
-    } else if (panel) {
-      ideaSelectRef.current?.focus();
-    }
-  }, [menuOpen, panel]);
+  // The popover mounts inside Presence one render after `open`, so the node's own ref places it and takes focus.
+  const attachMenu = useCallback((node: HTMLDivElement | null) => {
+    menuRef.current = node;
+    if (!node) return;
+    updateFloatingPosition();
+    node.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+  }, [updateFloatingPosition]);
+  const attachPanel = useCallback((node: HTMLFormElement | null) => {
+    panelRef.current = node;
+    if (!node) return;
+    updateFloatingPosition();
+    titleInputRef.current?.focus();
+    titleInputRef.current?.select();
+  }, [updateFloatingPosition]);
 
   function close(restoreFocus: boolean) {
     setMenuOpen(false);
-    setPanel(undefined);
+    setPanelOpen(false);
     if (restoreFocus) {
       restoreFocusRef.current?.focus();
     }
@@ -176,38 +165,22 @@ export function SaveProgressionPopover({
     if (requestOpen && !requestOpen()) return;
     restoreFocusRef.current = primaryButtonRef.current ?? undefined;
     if (heldTitle === undefined) setOwnTitle(initialTitle);
-    setIdeaId("");
-    setUserVerified(false);
     setMenuOpen(false);
-    setPanel("new");
+    setPanelOpen(true);
   }
 
   function toggleMenu() {
-    if (!menuOpen && requestMenu && !requestMenu()) return;
+    if (!menuOpen && requestOpen && !requestOpen()) return;
     restoreFocusRef.current = menuButtonRef.current ?? undefined;
-    setPanel(undefined);
+    setPanelOpen(false);
     setMenuOpen((open) => !open);
   }
 
-  function openDestination(nextPanel: Exclude<SavePanel, "new">) {
-    setMenuOpen(false);
-    setIdeaId("");
-    setUserVerified(false);
-    setPanel(nextPanel);
-  }
-
   function save() {
-    let saved = false;
-    if (panel === "new" && title.trim()) {
-      // P8.9-04: the next-action field is gone from the UI; new Ideas still get the default (data-retention contract).
-      saved = onCreate(title.trim(), defaultNextAction.trim(), userVerified);
-    } else if (panel === "append" && ideaId) {
-      saved = onAppend(ideaId, userVerified);
-    } else if (panel === "memo" && ideaId) {
-      saved = onCopyMemo(ideaId);
-    }
-
-    if (saved) {
+    if (!title.trim()) return;
+    // P8.9-04: the next-action field is gone from the UI; new Ideas still get the default (data-retention contract).
+    // V410-01: the 確認済み checkbox is gone, so this is explicitly a save without a human's confirmation.
+    if (onCreate(title.trim(), defaultNextAction.trim(), false)) {
       saveBtn.succeed();
       onSaved();
       close(true);
@@ -225,15 +198,7 @@ export function SaveProgressionPopover({
     save();
   }
 
-  const canSave = panel === "new" ? title.trim().length > 0 : ideaId.length > 0;
-  const panelTitle = panel === "new"
-    ? copy.capture.createIdea
-    : panel === "append"
-      ? copy.capture.appendIdea
-      : copy.capture.copyMemo;
-  const primaryExpanded = panel === "new";
-  const secondaryPanelOpen = panel === "append" || panel === "memo";
-  const secondaryExpanded = menuOpen || secondaryPanelOpen;
+  const canSave = title.trim().length > 0;
 
   return (
     <div ref={rootRef} className="relative inline-flex" data-save-progression-root>
@@ -241,160 +206,130 @@ export function SaveProgressionPopover({
         ref={primaryButtonRef}
         variant="primary"
         size="sm"
-        className="min-h-10 rounded-r-none px-3"
+        className={`min-h-10 px-3 lv-tip-host ${hasMenu ? "rounded-r-none" : ""}`}
         data-save-state={saveBtn.state}
         aria-haspopup="dialog"
-        aria-controls={primaryExpanded ? panelId : undefined}
-        aria-expanded={primaryExpanded}
+        aria-controls={panelOpen ? panelId : undefined}
+        aria-expanded={panelOpen}
         disabled={Boolean(primaryDisabledReason)}
-        title={primaryDisabledReason}
         onClick={openNew}
       >
         {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
           : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
           : <><Save aria-hidden="true" size={16} />{primaryLabel ?? copy.capture.saveToVault}</>}
+        {primaryDisabledReason ? <HoverTip placement="top">{primaryDisabledReason}</HoverTip> : null}
       </Button>
-      <Button
-        ref={menuButtonRef}
-        variant="primary"
-        size="sm"
-        className="min-h-10 rounded-l-none border-l border-stone-950/30 !px-2"
-        aria-label={copy.capture.saveMenu}
-        title={copy.capture.saveMenu}
-        aria-haspopup={secondaryPanelOpen ? "dialog" : "menu"}
-        aria-controls={menuOpen ? menuId : secondaryPanelOpen ? panelId : undefined}
-        aria-expanded={secondaryExpanded}
-        onClick={toggleMenu}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            if (!menuOpen) toggleMenu();
-          }
-        }}
-      >
-        <ChevronDown aria-hidden="true" size={16} />
-      </Button>
-
-      {menuOpen ? (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
+      {hasMenu ? (
+        <Button
+          ref={menuButtonRef}
+          variant="primary"
+          size="sm"
+          className="min-h-10 rounded-l-none border-l border-stone-950/30 !px-2 lv-tip-host"
           aria-label={copy.capture.saveMenu}
-          className="fixed z-40 overflow-y-auto border border-[var(--lv-border-strong)] bg-[var(--lv-surface)] p-1 shadow-xl"
-          style={floatingPosition}
+          aria-haspopup="menu"
+          aria-controls={menuOpen ? menuId : undefined}
+          aria-expanded={menuOpen}
+          onClick={toggleMenu}
           onKeyDown={(event) => {
-            const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
-            const index = items.indexOf(document.activeElement as HTMLButtonElement);
-            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            if (event.key === "ArrowDown") {
               event.preventDefault();
-              const direction = event.key === "ArrowDown" ? 1 : -1;
-              items[(index + direction + items.length) % items.length]?.focus();
+              if (!menuOpen) toggleMenu();
             }
           }}
         >
-          {menuIncludesNew ? (
-            <button
-              type="button"
-              role="menuitem"
-              className="block w-full px-3 py-2 text-left text-sm hover:bg-[var(--lv-surface-raised)] focus:bg-[var(--lv-surface-raised)]"
-              onClick={openNew}
-            >
-              {copy.capture.createIdea}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            role="menuitem"
-            className="block w-full px-3 py-2 text-left text-sm hover:bg-[var(--lv-surface-raised)] focus:bg-[var(--lv-surface-raised)]"
-            onClick={() => openDestination("append")}
-          >
-            {copy.capture.appendIdea}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="block w-full px-3 py-2 text-left text-sm hover:bg-[var(--lv-surface-raised)] focus:bg-[var(--lv-surface-raised)]"
-            onClick={() => openDestination("memo")}
-          >
-            {copy.capture.copyMemo}
-          </button>
-          {menuExtras.length ? <div role="separator" className="my-1 border-t border-[var(--lv-border-strong)]" /> : null}
-          {menuExtras.map((item, index) => (
-            <button
-              key={index}
-              type="button"
-              role="menuitem"
-              className="block w-full px-3 py-2 text-left text-sm hover:bg-[var(--lv-surface-raised)] focus:bg-[var(--lv-surface-raised)]"
-              data-testid={item.testId}
-              onClick={() => { setMenuOpen(false); item.onSelect(); }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+          <ChevronDown aria-hidden="true" size={16} />
+          <HoverTip placement="top">{copy.capture.saveMenu}</HoverTip>
+        </Button>
       ) : null}
 
-      {panel ? (
-        <form
-          ref={panelRef}
-          id={panelId}
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby={panelTitleId}
-          className="fixed z-50 overflow-y-auto border border-[var(--lv-border-strong)] bg-[var(--lv-surface)] p-4 shadow-xl"
-          style={floatingPosition}
-          onSubmit={(event) => {
-            event.preventDefault();
-            save();
-          }}
-          onKeyDown={handleFormKeyDown}
-        >
-          <h3 id={panelTitleId} className="text-base font-semibold">{panelTitle}</h3>
-          {note ? <p className="mt-1 text-xs text-[var(--lv-text-muted)]" data-testid="save-progression-note">{note}</p> : null}
-
-          {panel === "new" ? (
-            <div className="mt-4 grid gap-3">
-              <label className="text-xs font-semibold uppercase text-[var(--lv-text-muted)]">
-                {copy.common.title}
-                <input ref={titleInputRef} name="progression-title" autoComplete="off" className={`${inputClass} mt-2`} value={title} onChange={(event) => setTitle(event.target.value)} />
-              </label>
-            </div>
-          ) : (
-            <label className="mt-4 block text-xs font-semibold uppercase text-[var(--lv-text-muted)]">
-              {copy.capture.destination}
-              <Select ref={ideaSelectRef} name="progression-destination" wrapperClassName="mt-2 w-full" className="w-full" value={ideaId} onChange={(event) => setIdeaId(event.target.value)}>
-                <option value="">{copy.capture.chooseIdea}</option>
-                {ideas.map((idea) => <option key={idea.id} value={idea.id}>{idea.title}</option>)}
-              </Select>
-            </label>
-          )}
-
-          {panel !== "memo" ? (
-            <label className="mt-4 flex cursor-pointer items-start gap-3 border border-[var(--lv-border)] bg-[var(--lv-bg)] p-3 text-sm">
-              <input className="mt-1" type="checkbox" checked={userVerified} onChange={(event) => setUserVerified(event.target.checked)} />
-              <span>
-                <strong className="block text-[var(--lv-text-secondary)]">{copy.capture.verified}</strong>
-                <span className="mt-1 block text-[var(--lv-text-muted)]">{copy.capture.verifiedHelp}</span>
-              </span>
-            </label>
-          ) : null}
-
-          <div className="mt-4 flex justify-end gap-2">
-            <button type="button" className="rounded border border-[var(--lv-border-strong)] px-3 py-2 text-sm" onClick={() => close(true)}>
-              {copy.common.cancel}
-            </button>
-            <button
-              type="submit"
-              disabled={!canSave}
-              className="inline-flex items-center gap-2 rounded bg-[var(--lv-accent)] px-3 py-2 text-sm font-semibold text-stone-950 disabled:cursor-not-allowed disabled:bg-stone-700 disabled:text-[var(--lv-text-muted)]"
-            >
-              <Save aria-hidden="true" size={16} />
-              {copy.capture.save}
-            </button>
+      <Presence show={menuOpen} exitMs={EXIT_MS}>
+        {(presence) => (
+          <div
+            ref={attachMenu}
+            id={menuId}
+            role="menu"
+            aria-label={copy.capture.saveMenu}
+            className="lv-save-menu fixed z-40 overflow-y-auto p-1"
+            style={floatingPosition}
+            data-presence={presence.state}
+            onTransitionEnd={presence.onTransitionEnd}
+            onKeyDown={(event) => {
+              const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+              const index = items.indexOf(document.activeElement as HTMLButtonElement);
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                const direction = event.key === "ArrowDown" ? 1 : -1;
+                items[(index + direction + items.length) % items.length]?.focus();
+              }
+            }}
+          >
+            {menuExtras.map((item, index) => (
+              <button
+                key={index}
+                type="button"
+                role="menuitem"
+                className="lv-save-menu-item"
+                data-testid={item.testId}
+                onClick={() => { setMenuOpen(false); item.onSelect(); }}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-        </form>
-      ) : null}
+        )}
+      </Presence>
+
+      <Presence show={panelOpen} exitMs={EXIT_MS}>
+        {(presence) => (
+          <form
+            ref={attachPanel}
+            id={panelId}
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby={panelTitleId}
+            className="lv-save-panel fixed z-50 overflow-y-auto"
+            style={floatingPosition}
+            data-presence={presence.state}
+            onTransitionEnd={presence.onTransitionEnd}
+            onSubmit={(event) => {
+              event.preventDefault();
+              save();
+            }}
+            onKeyDown={handleFormKeyDown}
+          >
+            <div className="lv-save-panel-head">
+              <h3 id={panelTitleId}>{copy.capture.createIdea}</h3>
+              <button type="button" className="lv-save-close lv-tip-host" aria-label="閉じる" onClick={() => close(true)}>
+                <X aria-hidden="true" size={16} />
+                <HoverTip end>閉じる</HoverTip>
+              </button>
+            </div>
+            {note ? <p className="lv-save-note" data-testid="save-progression-note">{note}</p> : null}
+
+            <label className="lv-save-field">
+              {copy.common.title}
+              <input
+                ref={titleInputRef}
+                name="progression-title"
+                autoComplete="off"
+                className={`${inputClass} mt-2`}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </label>
+
+            <div className="lv-save-actions">
+              <button type="button" className="lv-save-cancel" onClick={() => close(true)}>
+                {copy.common.cancel}
+              </button>
+              <button type="submit" disabled={!canSave} className="lv-save-submit">
+                <Save aria-hidden="true" size={16} />
+                {copy.capture.save}
+              </button>
+            </div>
+          </form>
+        )}
+      </Presence>
     </div>
   );
 }

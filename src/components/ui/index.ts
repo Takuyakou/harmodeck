@@ -38,3 +38,5 @@ export { ResumeBand } from "./ResumeBand";
 export { ResumeGoButton } from "./ResumeGoButton";
 export type { ResumeGoButtonProps } from "./ResumeGoButton";
 export { SelectMenuHost } from "./SelectMenuHost";
+export { HoverTip } from "./HoverTip";
+export type { HoverTipProps } from "./HoverTip";

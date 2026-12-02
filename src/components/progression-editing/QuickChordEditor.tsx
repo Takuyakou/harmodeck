@@ -1,10 +1,12 @@
 import { displayChordLabel } from "../../ui/chordText";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type TransitionEvent as ReactTransitionEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import { formatChordSymbol, formatTextChordSymbol, makeChordSymbol } from "../../domain/chords";
@@ -23,6 +25,7 @@ import {
 } from "../../i18n";
 import { ArrowLeft, ArrowRight, Play, X } from "lucide-react";
 import { Modal } from "../Modal";
+import { Presence } from "../motion/Presence";
 import "../confirmDialog.css";
 import { ChordStructureEditor } from "./ChordStructureEditor";
 
@@ -34,6 +37,9 @@ type QuickApplySource = Extract<
 interface QuickChordEditorProps {
   slot: EditableChordSlot;
   anchorElement: HTMLElement;
+  /** V410-01: the card's place in the progression (「3 / 8」 in the header). */
+  slotIndex?: number;
+  slotCount?: number;
   resetLabel?: string;
   candidates?: readonly QuickChordCandidate[];
   onPreview: (chord: ChordSymbol) => void;
@@ -43,20 +49,22 @@ interface QuickChordEditorProps {
     selection?: QuickCandidateSelectionMetadata,
   ) => void;
   onReset: () => void;
-  /** P24-07: only the screens that can show an inspector pass this; the button is hidden otherwise. */
-  onOpenInspector?: () => void;
   onClose: () => void;
 }
+
+/** The panel's leaving motion (the CSS below uses the same 120ms). */
+const EXIT_MS = 120;
 
 export function QuickChordEditor({
   slot,
   anchorElement,
+  slotIndex,
+  slotCount,
   resetLabel,
   candidates: providedCandidates,
   onPreview,
   onApply,
   onReset,
-  onOpenInspector,
   onClose,
 }: QuickChordEditorProps) {
   const text = quickChordEditorCopy.ja;
@@ -66,8 +74,23 @@ export function QuickChordEditor({
   const [selectedCandidate, setSelectedCandidate] = useState<QuickChordCandidate>();
   const [position, setPosition] = useState({ left: 8, top: 8, width: 320 });
   const [closeConfirmationOpen, setCloseConfirmationOpen] = useState(false);
+  // V410-01: the panel stays drawn for its 120ms leaving motion; the caller unmounts it afterwards.
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const candidates = providedCandidates ?? analyzerQuickCandidates(slot.alternatives);
   const hasDraftChanges = !chordsEqual(draftChord, slot.currentChord);
+
+  const close = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setCloseConfirmationOpen(false);
+    setClosing(true);
+    closeTimer.current = setTimeout(() => onCloseRef.current(), EXIT_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   useLayoutEffect(() => {
     function updatePosition() {
@@ -98,26 +121,26 @@ export function QuickChordEditor({
 
   useEffect(() => {
     function handleOutsideMouseDown(event: MouseEvent) {
-      if (closeConfirmationOpen || panelRef.current?.contains(event.target as Node)) return;
+      if (closingRef.current || closeConfirmationOpen || panelRef.current?.contains(event.target as Node)) return;
       if (hasDraftChanges) {
         event.preventDefault();
         event.stopPropagation();
         setCloseConfirmationOpen(true);
         return;
       }
-      onClose();
+      close();
     }
 
     document.addEventListener("mousedown", handleOutsideMouseDown, true);
     return () => document.removeEventListener("mousedown", handleOutsideMouseDown, true);
-  }, [closeConfirmationOpen, hasDraftChanges, onClose]);
+  }, [closeConfirmationOpen, hasDraftChanges, close]);
 
   function requestClose() {
     if (hasDraftChanges) {
       setCloseConfirmationOpen(true);
       return;
     }
-    onClose();
+    close();
   }
 
   function applyAndClose() {
@@ -132,7 +155,7 @@ export function QuickChordEditor({
       : undefined;
     if (selection) onApply(draftChord, source, selection);
     else onApply(draftChord, source);
-    onClose();
+    close();
   }
 
   function chooseCandidate(candidate: QuickChordCandidate) {
@@ -155,6 +178,7 @@ export function QuickChordEditor({
   }
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (closingRef.current) return;
     if (event.key === "Escape") {
       event.preventDefault();
       requestClose();
@@ -167,7 +191,7 @@ export function QuickChordEditor({
     if (isTextControl(event.target)) return;
 
     const number = Number(event.key);
-    if (number >= 1 && number <= 5) {
+    if (number >= 1 && number <= 9) {
       const candidate = candidates[number - 1];
       if (candidate) {
         event.preventDefault();
@@ -187,43 +211,43 @@ export function QuickChordEditor({
     } else if (event.key.toLowerCase() === "u") {
       event.preventDefault();
       onReset();
-      onClose();
-    } else if (event.key.toLowerCase() === "e" && onOpenInspector !== undefined) {
-      event.preventDefault();
-      onOpenInspector();
-      onClose();
+      close();
     } else if (event.key === "Enter") {
       event.preventDefault();
       applyAndClose();
     }
   }
 
-  const panel = (
+  const panel = (presenceState: string, onTransitionEnd: (event: ReactTransitionEvent<HTMLElement>) => void) => (
     <div
       ref={panelRef}
       role="dialog"
       aria-modal="true"
       aria-label={text.title}
       tabIndex={-1}
-      className="fixed z-50 max-h-[calc(100vh-1rem)] overflow-y-auto border border-[var(--lv-border-strong)] bg-[var(--lv-surface)] p-4 shadow-2xl outline-none"
+      className="lv-quick-chord fixed z-50 max-h-[calc(100vh-1rem)] overflow-y-auto outline-none"
       style={position}
       onKeyDown={handleKeyDown}
       data-quick-chord-editor
+      data-presence={presenceState}
+      onTransitionEnd={onTransitionEnd}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase text-[var(--lv-text-muted)]">{text.title}</p>
-          <p className="mt-1 truncate text-xl font-semibold text-teal-100">{draftChord.label}</p>
+      <div className="lv-quick-chord-head">
+        <p className="lv-quick-chord-title">{text.title}</p>
+        <div className="lv-quick-chord-head-right">
+          {slotIndex !== undefined && slotCount ? (
+            <span className="lv-quick-chord-pos" data-testid="quick-chord-position">{slotIndex + 1} / {slotCount}</span>
+          ) : null}
+          <button
+            type="button"
+            className="lv-quick-chord-close"
+            onClick={requestClose}
+            aria-label={text.close}
+            title={text.close}
+          >
+            <X aria-hidden="true" size={16} />
+          </button>
         </div>
-        <button
-          type="button"
-          className="grid h-8 w-8 place-items-center"
-          onClick={requestClose}
-          aria-label={text.close}
-          title={text.close}
-        >
-          <X aria-hidden="true" size={16} />
-        </button>
       </div>
 
       {candidates.length > 0 ? (
@@ -254,20 +278,30 @@ export function QuickChordEditor({
         </div>
       ) : null}
 
-      <div className="mt-4 grid grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-2">
+      <div className="lv-quick-chord-stage">
         <button
           type="button"
-          className="grid h-9 w-9 place-items-center border border-[var(--lv-border-strong)]"
+          className="lv-quick-chord-arrow"
           onClick={() => shiftRoot(-1)}
           aria-label={text.previousRoot}
           title={text.previousRoot}
         >
           <ArrowLeft aria-hidden="true" size={16} />
         </button>
-        <p className="text-center text-sm font-semibold">{draftChord.label}</p>
+        <div className="lv-quick-chord-stage-main">
+          <span className="lv-quick-chord-name" data-testid="quick-chord-name">{displayChordLabel(draftChord.label)}</span>
+          <button
+            type="button"
+            className="lv-button-secondary lv-quick-chord-preview"
+            onClick={() => onPreview(draftChord)}
+          >
+            <Play aria-hidden="true" size={16} />
+            {text.preview}
+          </button>
+        </div>
         <button
           type="button"
-          className="grid h-9 w-9 place-items-center border border-[var(--lv-border-strong)]"
+          className="lv-quick-chord-arrow"
           onClick={() => shiftRoot(1)}
           aria-label={text.nextRoot}
           title={text.nextRoot}
@@ -285,52 +319,37 @@ export function QuickChordEditor({
         }}
       />
 
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--lv-border)] pt-4">
+      <div className="lv-quick-chord-foot">
         <button
           type="button"
-          className="lv-button-secondary inline-flex items-center gap-2 px-3 py-2 text-sm"
-          onClick={() => onPreview(draftChord)}
-        >
-          <Play aria-hidden="true" size={16} />
-          {text.preview}
-        </button>
-        <button
-          type="button"
-          className="lv-button-primary px-3 py-2 text-sm font-semibold"
-          onClick={applyAndClose}
-        >
-          {text.apply}
-        </button>
-        <button
-          type="button"
-          className="px-2 py-2 text-sm text-[var(--lv-text-secondary)]"
+          className="lv-quick-chord-reset"
           onClick={() => {
             onReset();
-            onClose();
+            close();
           }}
         >
           {resetLabel ?? text.reset}
         </button>
-        {onOpenInspector === undefined ? null : (
-          <button
-            type="button"
-            className="ml-auto px-2 py-2 text-sm text-[var(--lv-text-secondary)]"
-            onClick={() => {
-              onOpenInspector();
-              onClose();
-            }}
-          >
-            {text.detail}
-          </button>
-        )}
+        <button
+          type="button"
+          className="lv-button-primary lv-quick-chord-apply"
+          onClick={applyAndClose}
+        >
+          {text.apply}
+        </button>
       </div>
     </div>
   );
 
   return (
     <>
-      {createPortal(panel, document.body)}
-      {closeConfirmationOpen ? (
+      {createPortal(
+        <Presence show={!closing} exitMs={EXIT_MS}>
+          {(presence) => panel(presence.state, presence.onTransitionEnd)}
+        </Presence>,
+        document.body,
+      )}
+      {closeConfirmationOpen && !closing ? (
         <Modal
           ariaLabel={text.unsavedTitle}
           onClose={() => setCloseConfirmationOpen(false)}
@@ -353,10 +372,7 @@ export function QuickChordEditor({
             <button
               type="button"
               className="lv-dlg-btn lv-dlg-danger"
-              onClick={() => {
-                setCloseConfirmationOpen(false);
-                onClose();
-              }}
+              onClick={close}
             >
               {text.discardAndClose}
             </button>
@@ -403,11 +419,11 @@ function CandidateGroup({
               data-quick-candidate
               data-candidate-source={candidate.primarySource}
               data-candidate-sources={candidate.sources.join(",")}
-              className={`border px-2 py-2 text-left text-sm ${draftChord.label === candidate.chord.label ? "border-teal-300 bg-teal-300/10" : "border-[var(--lv-border-strong)]"}`}
+              className={`lv-quick-chord-candidate border px-2 py-2 text-left text-sm ${draftChord.label === candidate.chord.label ? "border-teal-300 bg-teal-300/10" : "border-[var(--lv-border-strong)]"}`}
               onClick={() => onChoose(candidate)}
               title={descriptions.join(" / ")}
             >
-              <span className="mr-1 text-[var(--lv-text-muted)]">{index + 1}</span>
+              {index < 9 ? <span className="mr-1 text-[var(--lv-text-muted)]">{index + 1}</span> : null}
               {displayChordLabel(candidate.chord.label)}
               <span className="ml-2 text-[10px] text-teal-200">
                 {candidate.sources.map((source) => sourceLabel(source, text)).join("+")}

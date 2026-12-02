@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Progression Detail Chord Context handoff", () => {
   // P23-15 H2 (B): practice is no longer opened from this page (the Vault preview, Home, the finder and each
   // practice's 「Vault から選ぶ」 open it). The snapshot itself is checked in chordContextSnapshot.test.ts.
-  it("the page has no practice buttons and no practice section select, even in the ⋯ menu", async () => {
+  it("the page has no practice buttons and no practice section select (the ⋯ menu is gone)", async () => {
     const idea = makeIdea({ id: "idea-context", progressionBlocks: [block] });
     const openPractice = vi.fn();
     const openVoicingPractice = vi.fn();
@@ -65,7 +65,6 @@ describe("Progression Detail Chord Context handoff", () => {
       );
     });
 
-    await act(async()=>container.querySelector<HTMLButtonElement>('button[aria-label="そのほか"]')!.click());
     const names = [...container.querySelectorAll<HTMLButtonElement>("button")].map((button) => button.textContent?.trim());
     expect(names).not.toContain("Bass Practice");
     expect(names).not.toContain("Voicing Loop");

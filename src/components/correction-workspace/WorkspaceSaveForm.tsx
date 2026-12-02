@@ -1,18 +1,16 @@
 import { displayChordLabel } from "../../ui/chordText";
 import { useRef, useState, type ReactNode } from "react";
 import { useReserveBottomSpace } from "../notifications";
-import { Check } from "lucide-react";
-import { useSaveButtonState } from "../ui";
+import { Check, Save } from "lucide-react";
+import { Button, HoverTip, useSaveButtonState } from "../ui";
 import type { CorrectionModel } from "../../domain/correction/correctionModel";
 import { buildSaveCandidate, cardsInRange, type SaveCandidateResult, type SaveProblem, type SaveRange } from "../../domain/correction/saveCandidate";
 import { screenToSource } from "../../domain/correction/barMap";
 import type { ChordTimelineItem, ProgressionBlockCandidate, SongIdea } from "../../domain/types";
 import type { AppCopy } from "../../i18n";
 import { Modal } from "../Modal";
-import { ConfirmDialog } from "../ConfirmDialog";
 import { progressionName,changedProgressionCards } from "../../domain/progressionWorkspace/progressionWorkspace";
 import type { SavedProgressionBlock } from "../../domain/types";
-import { SaveProgressionPopover } from "../SaveProgressionPopover";
 
 export type SaveReady = Extract<SaveCandidateResult, { ok: true }>;
 
@@ -45,7 +43,7 @@ export const rangeLabel = (range: SaveRange) => range.startBar === range.endBar 
  * Spec v2.4 §10.1: the save form for the chosen range, pinned to the bottom of the right
  * panel (P10.2 §10.3): the range and 範囲を外す, the names, the new song's name (P23-16 W3), Vault に保存 and 「おすすめの範囲」.
  */
-function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGoToCard, onSaved, whole = false, menuExtras, rangeChip }: {
+function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGoToCard, onSaved, whole = false, rangeChip }: {
   /** C9c: the chosen range's chip (× drops it), right above 名前. */
   rangeChip?: ReactNode;
   model: CorrectionModel;
@@ -57,10 +55,9 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
   onSaved: () => void;
   /** P10.2 addendum 2 §1: no range chosen — the whole song is saved (「曲全体を保存」). */
   whole?: boolean;
-  /** P10.2 addendum 2 §2.1: more ▾ items (区切りごとに保存…). */
-  menuExtras?: readonly { label: ReactNode; onSelect: () => void; testId?: string }[];
 }) {
   const [problems, setProblems] = useState<SaveProblem[]>();
+  const saveBtn = useSaveButtonState();
   // P26 C12o: the toast sits above the save buttons (not the whole panel).
   const actionsRef = useRef<HTMLDivElement>(null);
   useReserveBottomSpace(actionsRef, true, true);
@@ -83,6 +80,18 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
   if (nameRange !== key) { setNameRange(key); setTypedName(undefined); } // another range: its own offered name
   const offeredName = preview.ok ? actions.titleFor(preview.candidate) : rangeLabel(range);
   const name = typedName ?? offeredName;
+  // V410-01-fix-1: one click saves with the name already in the form; the popover no longer asks a second time.
+  const blockedReason = !name.trim()
+    ? "名前を入れると保存できます"
+    : problems?.length ? "直す所があります" : undefined;
+  const saveNow = () => {
+    const ready = check();
+    if (!ready) return;
+    if (actions.onCreate(ready, name.trim(), actions.defaultNextAction, false)) {
+      saveBtn.succeed();
+      onSaved();
+    }
+  };
   return (
     <section className="lv-cw-save" aria-label="保存" data-testid="correction-save-form" data-whole={whole || undefined}>
       <div className="lv-cw-row-between">
@@ -118,41 +127,27 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
         </details>
       ) : null}
       {rangeChip}
-      <label className="lv-cw-save-name">
-        <span>名前</span>
-        <input name="workspace-save-name" aria-label="新しい曲の名前" autoComplete="off" maxLength={80} value={name} onChange={(event) => setTypedName(event.target.value)} data-testid="correction-save-name" />
-      </label>
       <div ref={actionsRef} className="lv-cw-save-actions">
-      <span title={SAVE_NOTE}>
-      <SaveProgressionPopover
-        key={rangeKey(range)}
-        initialTitle={offeredName}
-        title={name}
-        onTitleChange={setTypedName}
-        primaryLabel={whole ? "曲全体を保存" : "Vault に保存"}
-        {...(name.trim() ? {} : { primaryDisabledReason: "名前を入れると保存できます" })}
-        ideas={actions.ideas}
-        defaultNextAction={actions.defaultNextAction}
-        copy={actions.copy}
-        requestOpen={() => Boolean(check())}
-        onCreate={(title, nextAction, userVerified) => {
-          const ready = check();
-          return ready ? Boolean(actions.onCreate(ready, title, nextAction, userVerified)) : false;
-        }}
-        onAppend={(ideaId, userVerified) => {
-          const ready = check();
-          return ready ? actions.onAppend(ready, ideaId, userVerified) : false;
-        }}
-        onCopyMemo={(ideaId) => {
-          const ready = check();
-          return ready ? actions.onCopyMemo(ready.candidate, ideaId) : false;
-        }}
-        onSaved={onSaved}
-        note={SAVE_NOTE}
-        menuIncludesNew
-        {...(menuExtras?.length ? { menuExtras, requestMenu: () => true } : {})}
-      />
-      </span>
+        <span className="sr-only" data-testid="save-progression-note">{SAVE_NOTE}</span>
+        <label className="lv-cw-save-name">
+          <span>名前</span>
+          <input name="workspace-save-name" aria-label="新しい曲の名前" autoComplete="off" maxLength={80} value={name} onChange={(event) => setTypedName(event.target.value)} data-testid="correction-save-name" />
+        </label>
+        <Button
+          type="button"
+          variant="primary"
+          className="lv-cw-save-primary lv-tip-host"
+          data-kind="primary"
+          data-save-state={saveBtn.state}
+          data-testid="correction-save-direct"
+          disabled={Boolean(blockedReason)}
+          onClick={saveNow}
+        >
+          {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
+            : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
+            : <><Save aria-hidden="true" size={16} />{whole ? "曲全体を保存" : "Vault に保存"}</>}
+          <HoverTip placement="top">{blockedReason ?? SAVE_NOTE}</HoverTip>
+        </Button>
       </div>
     </section>
   );
@@ -245,12 +240,17 @@ export function RecommendedRanges({ candidates, open, onToggle, current, saved, 
 interface ProgressionSaveOptions {
   base: SavedProgressionBlock; model: CorrectionModel; range?: SaveRange; changes:number;
   onOverwrite:()=>boolean;onVersion:(name:string,range?:SaveRange)=>boolean;onDiscard:()=>void;
+  /** V410-01: the card chosen in the workspace; 「このカードを元に戻す」 works on it. */
+  selectedCardId?: string;
+  /** V410-01: back to the saved name and notes of the chosen card (the inspector's copy moved here). */
+  onResetSelected?:()=>void;
 }
 export function WorkspaceSaveForm(props:Parameters<typeof CaptureWorkspaceSaveForm>[0]|{progression:ProgressionSaveOptions}) {
   return 'progression' in props ? <ProgressionSaveForm options={props.progression}/> : <CaptureWorkspaceSaveForm {...props}/>;
 }
+/** V410-01: two rows — the state and the card's own reset, then the versions and the overwrite save. */
 function ProgressionSaveForm({options:o}:{options:ProgressionSaveOptions}) {
-  const [version,setVersion]=useState(false),[discard,setDiscard]=useState(false);
+  const [version,setVersion]=useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
   useReserveBottomSpace(actionsRef, true, true);
   const saveBtn = useSaveButtonState();
@@ -259,27 +259,29 @@ function ProgressionSaveForm({options:o}:{options:ProgressionSaveOptions}) {
   const [name,setName]=useState('');
   const openVersion=()=>{setScope(o.range?'range':'whole');setName(defaultName(Boolean(o.range)));setVersion(true);};
   const changed=changedProgressionCards(o.base,o.model);
+  const selectedChanged=Boolean(o.selectedCardId&&o.onResetSelected&&changed.some(c=>c.id===o.selectedCardId));
   const dirty=o.changes>0;
   return <section className="lv-cw-save" data-mode="progression" aria-label="保存" data-testid="correction-save-form">
-    <h4 className="lv-cw-h4">保存 <span className="lv-cw-muted">{dirty?`変更 ${o.changes}（まだ保存していない）`:'変更はありません'}</span></h4>
-    <p className="lv-cw-save-names">{changed.map(c=>c.name.label).join('  ')}</p>
-    {/* R9-6: 「上書き保存」 is filled only once there is something to save; otherwise it is an outline and disabled. */}
-    <div ref={actionsRef} className="lv-cw-save-actions">
+    <div className="lv-cw-save-state-row">
+      <span className="lv-cw-save-state" data-dirty={dirty||undefined}>
+        <span className="lv-cw-save-dot" aria-hidden="true" />
+        {dirty?`未保存の変更 ${o.changes} 件`:'保存済み'}
+      </span>
+      {selectedChanged?<button type="button" className="lv-cw-save-card-reset lv-tip-host" data-testid="progression-reset-card" onClick={()=>o.onResetSelected?.()}>このカードを元に戻す<HoverTip placement="top">このカードを保存した時のコード名・音に戻す</HoverTip></button>:null}
+    </div>
+    <div ref={actionsRef} className="lv-cw-save-actions lv-cw-save-actions-2">
+      <button type="button" className="lv-cw-save-version" onClick={openVersion}>別の版として保存</button>
       <button type="button" className="lv-cw-save-primary" data-kind={dirty?'primary':'secondary'} data-save-state={saveBtn.state} disabled={!dirty} onClick={()=>{if(o.onOverwrite())saveBtn.succeed();}}>
         {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
           : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
           : "上書き保存"}
       </button>
-      <button type="button" className="lv-cw-save-version" onClick={openVersion}>別の版として保存</button>
     </div>
-    {/* R9-6: 「変更を捨てる」 only while there are changes, just under the save buttons. */}
-    {dirty ? <button type="button" className="lv-cw-save-discard" onClick={()=>setDiscard(true)}>変更を捨てる</button> : null}
     {version?<Modal ariaLabel="別の版として保存" onClose={()=>setVersion(false)} panelClassName="w-full max-w-md p-5">
       <h2 className="text-xl font-semibold">別の版として保存</h2><p className="mt-3 text-sm">同じ曲の中にコピーを作ります。元の進行（{progressionName(o.base)}）はそのまま残ります。</p>
       {o.range?<fieldset className="mt-3"><legend>保存する範囲</legend>{(['whole','range'] as const).map(value=><label key={value} className="lv-cw-check"><input type="radio" name="version-scope" checked={scope===value} onChange={()=>{setScope(value);setName(defaultName(value==='range'));}}/>{value==='whole'?`この進行の全部（${o.base.startBar??o.base.chords[0]?.bar??1}〜${o.base.endBar??Math.ceil(o.model.totalBeats/o.model.context.meter)}小節）`:`選んだ範囲だけ（${rangeLabel(o.range!)}）`}</label>)}</fieldset>:null}
       <label className="lv-progression-version-name">名前<input aria-label="別の版の名前" value={name} onChange={e=>setName(e.target.value)}/></label>
       <div className="mt-4 flex justify-end gap-2"><button type="button" className="lv-cw-btn" onClick={()=>setVersion(false)}>戻る</button><button type="button" className="lv-cw-btn" data-kind="primary" disabled={!name.trim()} onClick={()=>{if(o.onVersion(name.trim(),scope==='range'?o.range:undefined))setVersion(false);}}>保存</button></div>
     </Modal>:null}
-    <ConfirmDialog open={discard} title="変更を捨てますか？" description={`変更 ${o.changes} を捨てて、保存してある状態に戻しますか。`} confirmLabel="変更を捨てる" cancelLabel="戻る" tone="danger" changeCount={o.changes} onCancel={()=>setDiscard(false)} onConfirm={()=>{setDiscard(false);o.onDiscard();}}/>
   </section>;
 }

@@ -12,43 +12,11 @@ const mocks = vi.hoisted(() => ({
   openFileDialog: vi.fn(),
   saveFileDialog: vi.fn(),
   revealItemInDir: vi.fn(async () => undefined),
-  deleteAnalysisFeedback: vi.fn(async () => undefined),
-  exportAnalysisFeedback: vi.fn(async () => 0),
-  deleteLabelCorrectionLog: vi.fn(async () => undefined),
-  exportLabelCorrectionLog: vi.fn(async () => 0),
-  deleteRoleCorrectionLog: vi.fn(async () => undefined),
-  exportRoleCorrectionLog: vi.fn(async () => 0),
-  deleteDifferenceReviews: vi.fn(async () => undefined),
-  deletePromotedCorrections: vi.fn(async () => undefined),
-  deleteRealEvaluationData: vi.fn(async () => undefined),
-  openRealEvaluationFolder: vi.fn(async () => undefined),
-  rebuildLocalMidiSourceIndex: vi.fn(async () => 0),
 }));
 
 vi.mock("@tauri-apps/api/path", () => ({ appDataDir: mocks.appDataDir }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ open: mocks.openFileDialog, save: mocks.saveFileDialog }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: mocks.revealItemInDir }));
-vi.mock("../storage/analysisFeedbackStorage", () => ({
-  deleteAnalysisFeedback: mocks.deleteAnalysisFeedback,
-  exportAnalysisFeedback: mocks.exportAnalysisFeedback,
-  isAnalysisFeedbackEnabled: () => true,
-  setAnalysisFeedbackEnabled: vi.fn(),
-}));
-vi.mock("../storage/labelCorrectionLogStorage", () => ({
-  deleteLabelCorrectionLog: mocks.deleteLabelCorrectionLog,
-  exportLabelCorrectionLog: mocks.exportLabelCorrectionLog,
-}));
-vi.mock("../storage/roleCorrectionLogStorage", () => ({
-  deleteRoleCorrectionLog: mocks.deleteRoleCorrectionLog,
-  exportRoleCorrectionLog: mocks.exportRoleCorrectionLog,
-}));
-vi.mock("../storage/realEvaluationStorage", () => ({
-  deleteDifferenceReviews: mocks.deleteDifferenceReviews,
-  deletePromotedCorrections: mocks.deletePromotedCorrections,
-  deleteRealEvaluationData: mocks.deleteRealEvaluationData,
-  openRealEvaluationFolder: mocks.openRealEvaluationFolder,
-  rebuildLocalMidiSourceIndex: mocks.rebuildLocalMidiSourceIndex,
-}));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -122,9 +90,10 @@ describe("Settings P23-26 C2: every setting that was there is still there", () =
       "settings-live-midi",
       "settings-data",
       "settings-about",
-      "settings-developer",
     ];
     for (const id of ids) expect(document.querySelector(`#${id}`), id).not.toBeNull();
+    // V410-01: the 「開発者向け」 tab is gone; the build information lives in このアプリについて.
+    expect(document.querySelector("#settings-developer")).toBeNull();
 
     // 表示: 度数の表示・標準のタイトルバー
     expect(document.querySelector("[data-testid='settings-show-degrees']")).not.toBeNull();
@@ -142,12 +111,9 @@ describe("Settings P23-26 C2: every setting that was there is still there", () =
     // このアプリについて: 形式の情報とピアノの音の帰属
     expect(document.querySelector("#settings-about [data-testid='loop-vault-format-info']")).not.toBeNull();
     expect(document.querySelector("#settings-about [data-testid='piano-sample-attribution']")).not.toBeNull();
-    // 開発者向け: 開くと今の項目がそのまま出る
-    const developer = document.querySelector<HTMLButtonElement>("#settings-developer button[aria-expanded]")!;
-    await act(async () => developer.click());
-    expect(document.querySelector("[data-testid='loop-vault-build-info']")).not.toBeNull();
-    expect(document.querySelector("[data-testid='stored-api-key-removal']")).not.toBeNull();
-    expect(text()).toContain(appCopy.ja.settingsUi.analysis);
+    // V410-01: the build information moved here; no stored API key means no removal block.
+    expect(document.querySelector("#settings-about [data-testid='loop-vault-build-info']")).not.toBeNull();
+    expect(document.querySelector("[data-testid='stored-api-key-removal']")).toBeNull();
     await mounted.unmount();
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { allHarmonyDrills, getDrillSpec } from "../curriculum/allUnits";
 import type { HarmonyKey, HarmonyStepSpec } from "../types";
 
@@ -28,7 +28,7 @@ function everyChord(unitId: string, drillId: string, key: HarmonyKey): Located[]
 describe("P27-03-fix-2 F1: chord register in every drill and key", () => {
   it("keeps every chord (examples included) in 40..62 / split hands / top ≤ 88", () => {
     const drills = allHarmonyDrills();
-    expect(drills).toHaveLength(56);
+    expect(drills).toHaveLength(64);
     let checked = 0;
     for (const drill of drills) {
       for (const key of KEYS) {

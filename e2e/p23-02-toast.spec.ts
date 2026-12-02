@@ -80,26 +80,6 @@ test("C12o: every screen's toast sits at the right bottom, and above the save ro
   expect(dojo.right).toBeCloseTo(vault.right, 0);
   expect(voicing.right).toBeCloseTo(vault.right, 0);
   expect(capture.right).toBeCloseTo(vault.right, 0);
-
-  // The save toast sits at least 8px above the row of save buttons.
-  await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-progression").first().click();
-  await expect(page.locator("[data-progression-detail-view]")).toBeVisible();
-  const memoButton = page.getByTestId("progression-memo-add");
-  if (await memoButton.isVisible()) await memoButton.click();
-  await page.getByLabel("メモ", { exact: true }).fill("C12o の知らせ位置");
-  await page.getByRole("button", { name: "上書き保存", exact: true }).click();
-  const saveToast = page.locator(".lv-toast").filter({ hasText: "上書き保存しました" }).first();
-  await expect(saveToast).toBeVisible();
-  await page.waitForTimeout(300);
-  const saved = await saveToast.evaluate((element) => {
-    const box = element.getBoundingClientRect();
-    const actions = document.querySelector('[data-testid="correction-save-form"] .lv-cw-save-actions')!.getBoundingClientRect();
-    return { right: innerWidth - box.right, above: actions.top - box.bottom };
-  });
-  console.log("C12O_EDITOR", JSON.stringify(saved));
-  expect(Math.abs(saved.right - 16), "editor: right edge").toBeLessThanOrEqual(1);
-  expect(saved.above, "editor: above the save row").toBeGreaterThanOrEqual(8);
 });
 
 test("a favourite on the Home says nothing in the corner", async ({ page }) => {
@@ -126,9 +106,9 @@ test("the undo toast after deleting a progression stays on one line (P23-03 M10)
   for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
     await page.setViewportSize(size);
     await page.locator('[data-nav="vault"]').click();
-    await page.locator(".lv-vault-progression").first().click();
-    await page.getByRole("button", { name: "そのほか", exact: true }).click();
-    await page.getByRole("button", { name: "この進行を削除…", exact: true }).click();
+    // V410-01 S3-4: the saved progression is already chosen in the Vault's preview.
+    await page.getByTestId("vault-preview-delete").click();
+    await page.getByRole("dialog").getByRole("button", { name: "進行を削除" }).click();
     const toast = page.locator(".lv-toast").filter({ hasText: "保存したコード進行を削除しました" });
     await expect(toast).toBeVisible();
     const height = await toast.locator(".lv-toast-message").evaluate((element) => element.getBoundingClientRect().height);

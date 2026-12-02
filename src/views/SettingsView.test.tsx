@@ -15,17 +15,6 @@ const mocks = vi.hoisted(() => ({
   saveFileDialog: vi.fn(),
   appDataDir: vi.fn(async () => "C:/LoopVault/"),
   revealItemInDir: vi.fn(async () => undefined),
-  deleteAnalysisFeedback: vi.fn(async () => undefined),
-  exportAnalysisFeedback: vi.fn(async () => 2),
-  deleteLabelCorrectionLog: vi.fn(async () => undefined),
-  exportLabelCorrectionLog: vi.fn(async () => 3),
-  deleteRoleCorrectionLog: vi.fn(async () => undefined),
-  exportRoleCorrectionLog: vi.fn(async () => 4),
-  deleteDifferenceReviews: vi.fn(async () => undefined),
-  deletePromotedCorrections: vi.fn(async () => undefined),
-  deleteRealEvaluationData: vi.fn(async () => undefined),
-  openRealEvaluationFolder: vi.fn(async () => undefined),
-  rebuildLocalMidiSourceIndex: vi.fn(async () => 0),
 }));
 
 vi.mock("@tauri-apps/api/path", () => ({ appDataDir: mocks.appDataDir }));
@@ -34,27 +23,6 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
   save: mocks.saveFileDialog,
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ revealItemInDir: mocks.revealItemInDir }));
-vi.mock("../storage/analysisFeedbackStorage", () => ({
-  deleteAnalysisFeedback: mocks.deleteAnalysisFeedback,
-  exportAnalysisFeedback: mocks.exportAnalysisFeedback,
-  isAnalysisFeedbackEnabled: () => true,
-  setAnalysisFeedbackEnabled: vi.fn(),
-}));
-vi.mock("../storage/labelCorrectionLogStorage", () => ({
-  deleteLabelCorrectionLog: mocks.deleteLabelCorrectionLog,
-  exportLabelCorrectionLog: mocks.exportLabelCorrectionLog,
-}));
-vi.mock("../storage/roleCorrectionLogStorage", () => ({
-  deleteRoleCorrectionLog: mocks.deleteRoleCorrectionLog,
-  exportRoleCorrectionLog: mocks.exportRoleCorrectionLog,
-}));
-vi.mock("../storage/realEvaluationStorage", () => ({
-  deleteDifferenceReviews: mocks.deleteDifferenceReviews,
-  deletePromotedCorrections: mocks.deletePromotedCorrections,
-  deleteRealEvaluationData: mocks.deleteRealEvaluationData,
-  openRealEvaluationFolder: mocks.openRealEvaluationFolder,
-  rebuildLocalMidiSourceIndex: mocks.rebuildLocalMidiSourceIndex,
-}));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
@@ -72,30 +40,23 @@ afterEach(() => {
 });
 
 describe("SettingsView sections", () => {
-  it("is a screen with five sections and keeps the developer section collapsed initially", async () => {
+  it("is a screen with four sections and no developer section", async () => {
     const mounted = await renderSettings();
     expect(document.querySelector('[role="dialog"]')).toBeNull();
-    // P23-26 S1 (B): 表示 / MIDI 入力 / データ / このアプリについて / 開発者向け.
+    // V410-01: 表示 / MIDI 入力 / データ / このアプリについて.
     const headings = [...screen().querySelectorAll("h2")].map((heading) => heading.textContent);
-    expect(headings).toEqual(["表示", "MIDI 入力", "データ", "このアプリについて", "開発者向け"]);
+    expect(headings).toEqual(["表示", "MIDI 入力", "データ", "このアプリについて"]);
     const sectionNav = screen().querySelector('nav[aria-label="設定の欄"]')!;
     expect([...sectionNav.querySelectorAll("button")].map((button) => button.textContent))
-      .toEqual(["表示", "MIDI 入力", "データ", "このアプリについて", "開発者向け"]);
-    for (const id of ["settings-general", "settings-audio-midi", "settings-live-midi", "settings-data", "settings-about", "settings-developer"]) {
+      .toEqual(["表示", "MIDI 入力", "データ", "このアプリについて"]);
+    for (const id of ["settings-general", "settings-audio-midi", "settings-live-midi", "settings-data", "settings-about"]) {
       expect(screen().querySelector(`#${id}`)).not.toBeNull();
     }
-
-    const disclosure = developerToggle();
-    expect(disclosure?.getAttribute("aria-expanded")).toBe("false");
-    expect(screen()?.textContent).not.toContain(appCopy.ja.settingsUi.correctionTitle);
-    await click(disclosure);
-    expect(disclosure?.getAttribute("aria-expanded")).toBe("true");
-    expect(screen()?.textContent).toContain(appCopy.ja.settingsUi.correctionTitle);
-    // P8.9-03: the AI settings are gone; only removing a stored API key stays, disabled without a key.
-    expect(screen()?.querySelector("#settings-ai")).toBeNull();
-    const removeKey = findButton("保存した API キーを削除", screen());
-    expect(removeKey?.closest("#settings-analysis-content")).not.toBeNull();
-    expect(removeKey?.disabled).toBe(true);
+    expect(screen().querySelector("#settings-developer")).toBeNull();
+    expect(screen().querySelector("#settings-analysis-content")).toBeNull();
+    // The old AI block is gone; the key removal only appears when a key is really registered.
+    expect(screen().querySelector("#settings-ai")).toBeNull();
+    expect(screen().querySelector("[data-testid='stored-api-key-removal']")).toBeNull();
     await mounted.unmount();
   });
 
@@ -109,31 +70,6 @@ describe("SettingsView sections", () => {
     expect(text).not.toMatch(/Build commit|Backup \/ Restore|Pre-Analysis|Export|Import|Accuracy First\b(?!）)/);
     expect(screen()?.querySelector("#settings-about [data-testid='piano-sample-attribution']")?.textContent)
       .toContain("Salamander Grand Piano V3 by Alexander Holm");
-    await mounted.unmount();
-  });
-
-  it("switches Stable and Accuracy First feature sets without enabling A1 in Stable", async () => {
-    const mounted = await renderSettings();
-    await click(developerToggle());
-    const scope = screen();
-    const r2 = checkboxForLabel(appCopy.ja.settingsUi.melodyContaminationFilter, scope);
-    const union = checkboxForLabel(appCopy.ja.settingsUi.accuracyCandidateUnion, scope);
-    const e1 = checkboxForLabel(appCopy.ja.settingsUi.observedFlatNineCandidate, scope);
-
-    expect(r2?.checked).toBe(false);
-    expect(r2?.disabled).toBe(true);
-    expect(union?.checked).toBe(false);
-    expect(union?.disabled).toBe(true);
-    expect(e1?.checked).toBe(true);
-
-    await click(findButton(appCopy.ja.settingsUi.accuracyProfile, scope));
-    expect(r2?.checked).toBe(true);
-    expect(r2?.disabled).toBe(false);
-    expect(union?.checked).toBe(true);
-    expect(union?.disabled).toBe(false);
-
-    await click(r2);
-    expect(r2?.checked).toBe(false);
     await mounted.unmount();
   });
 
@@ -171,20 +107,17 @@ describe("SettingsView sections", () => {
     await mounted.unmount();
   });
 
-  it("shows build identity and the current pre-analysis rollback state", async () => {
+  it("shows the build identity inside this app section without the old rollback state", async () => {
     const mounted = await renderSettings();
-    expect(document.querySelector("[data-testid='loop-vault-build-info']")).toBeNull();
-    await click(developerToggle());
     const buildInfo = document.querySelector("[data-testid='loop-vault-build-info']");
-    expect(buildInfo?.closest("#settings-developer")).not.toBeNull();
+    expect(buildInfo?.closest("#settings-about")).not.toBeNull();
 
     expect(buildInfo?.textContent).toContain("アプリ版:");
     expect(buildInfo?.textContent).toContain("ビルドのコミット:");
     expect(buildInfo?.textContent).toContain("ビルド日時:");
-    expect(buildInfo?.textContent).toContain("解析前のパート選択: ON");
-
-    await click(checkboxForLabel("解析前のパート選択を有効にする", screen()));
-    expect(buildInfo?.textContent).toContain("解析前のパート選択: OFF");
+    // V410-01: the pre-analysis rollback switch is gone with the developer section.
+    expect(buildInfo?.textContent).not.toContain("解析前のパート選択");
+    expect(screen().querySelector("#settings-developer")).toBeNull();
 
     await mounted.unmount();
   });
@@ -202,32 +135,6 @@ describe("SettingsView sections", () => {
     expect(screen()?.textContent).toContain("data-backup-6.json");
     await clickButton(appCopy.ja.settingsUi.showLatestFive, screen());
     expect(screen()?.textContent).not.toContain("data-backup-6.json");
-    await mounted.unmount();
-  });
-
-  it("exports and clears the local label correction log", async () => {
-    mocks.saveFileDialog.mockResolvedValue("C:/exports/label-corrections.jsonl");
-    const mounted = await renderSettings();
-    await click(developerToggle());
-
-    await clickButton(appCopy.ja.settingsUi.exportAnalysisFeedback, screen());
-    expect(mocks.exportAnalysisFeedback)
-      .toHaveBeenCalledWith("C:/exports/label-corrections.jsonl");
-    await clickButton(appCopy.ja.settingsUi.exportCorrectionLog, screen());
-    expect(mocks.exportLabelCorrectionLog)
-      .toHaveBeenCalledWith("C:/exports/label-corrections.jsonl");
-    await clickButton("役割修正ログを書き出す", screen());
-    expect(mocks.exportRoleCorrectionLog)
-      .toHaveBeenCalledWith("C:/exports/label-corrections.jsonl");
-
-    await clickButton(appCopy.ja.settingsUi.deleteCorrectionLog, screen());
-    expect(mocks.deleteAnalysisFeedback).not.toHaveBeenCalled();
-    expect(mocks.deleteLabelCorrectionLog).not.toHaveBeenCalled();
-    expect(mocks.deleteRoleCorrectionLog).not.toHaveBeenCalled();
-    await clickButton(appCopy.ja.settingsUi.delete, confirmDialog());
-    expect(mocks.deleteAnalysisFeedback).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteLabelCorrectionLog).toHaveBeenCalledTimes(1);
-    expect(mocks.deleteRoleCorrectionLog).toHaveBeenCalledTimes(1);
     await mounted.unmount();
   });
 });
@@ -279,7 +186,7 @@ describe("SettingsView confirmations", () => {
     await mounted.unmount();
   });
 
-  it("confirms backup restore and destructive evaluation deletion", async () => {
+  it("confirms backup restore", async () => {
     const restoreBackup = vi.fn(async () => undefined);
     const refreshBackups = vi.fn(async () => undefined);
     const mounted = await renderSettings({ restoreBackup, refreshBackups });
@@ -289,12 +196,6 @@ describe("SettingsView confirmations", () => {
     await clickButton(appCopy.ja.settingsUi.restore, confirmDialog());
     expect(restoreBackup).toHaveBeenCalledWith("data-backup.json");
     expect(refreshBackups).toHaveBeenCalled();
-
-    await click(developerToggle());
-    await clickButton(appCopy.ja.settingsUi.deleteEvaluation, screen());
-    expect(mocks.deleteRealEvaluationData).not.toHaveBeenCalled();
-    await clickButton(appCopy.ja.settingsUi.delete, confirmDialog());
-    expect(mocks.deleteRealEvaluationData).toHaveBeenCalledTimes(1);
     await mounted.unmount();
   });
 
@@ -378,19 +279,9 @@ function confirmDialog() {
   return document.querySelector<HTMLElement>('[role="dialog"]')!;
 }
 
-function developerToggle() {
-  return screen().querySelector<HTMLButtonElement>("#settings-developer button[aria-expanded]")!;
-}
-
 function findButton(label: string, scope: ParentNode = document) {
   return [...scope.querySelectorAll<HTMLButtonElement>("button")]
     .find((candidate) => candidate.textContent?.includes(label));
-}
-
-function checkboxForLabel(label: string, scope: ParentNode = document) {
-  return [...scope.querySelectorAll<HTMLLabelElement>("label")]
-    .find((candidate) => candidate.textContent?.includes(label))
-    ?.querySelector<HTMLInputElement>('input[type="checkbox"]');
 }
 
 async function clickButton(label: string, scope: ParentNode = document) {

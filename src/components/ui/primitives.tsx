@@ -88,7 +88,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       {...props}
       ref={ref}
       aria-label={label}
-      title={styled ? title : (title ?? label)}
+      title={styled ? title : (title === "" ? undefined : (title ?? label))}
       className={`h-10 min-h-10 w-10 shrink-0 !px-0 ${styled ? "lv-tooltip-host" : ""} ${className}`}
     >
       {children}

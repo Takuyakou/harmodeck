@@ -13,7 +13,9 @@ async function saveText(page: Page, text: string, key: string, name: string) {
   await chooseTextSetting(capture, "text-progression-key", key);
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText("保存しました")).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 }
 
 const settle = (page: Page) => page.evaluate(() => Promise.all((document.getElementById("main-content")?.getAnimations() ?? [])

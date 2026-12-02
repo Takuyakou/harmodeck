@@ -190,14 +190,16 @@ test("C12y: a text save says 保存しました in the button and shows no toast
   await chooseTextSetting(capture, "text-progression-key", "C major");
   await capture.getByTestId("text-progression-name").fill("C12y 練習できる進行");
   await save.click();
-  await expect(save).toContainText("保存しました");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
   await expect(page.locator(".lv-toast")).toHaveCount(0);
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 
   // A practice-incompatible text also saves without a toast.
   await inputOf(page).fill("| C Dm G7 F Am |");
   await capture.getByTestId("text-progression-name").fill("C12y 練習できない進行");
   await save.click();
-  await expect(save).toContainText("保存しました");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
   await expect(page.locator(".lv-toast")).toHaveCount(0);
 });
 
@@ -268,7 +270,9 @@ test("7: 3/4 can be chosen and saved", async ({ page }) => {
   await expect(capture.getByTestId("extended-text-bar")).toHaveCount(2);
   await expect(capture.getByTestId("text-progression-save")).toBeEnabled();
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.getByText("保存しました")).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 });
 
 test("8: P25-03 C12: 「音を細かく直す」 is gone for every way of writing", async ({ page }) => {
@@ -711,8 +715,7 @@ test("V37 the braces set the card's notes, travel to the Vault, and a bad brace 
   await editor.fill(V37_SHEET);
   await capture.getByTestId("text-progression-name").fill("P25 V37 braces");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByTestId("text-progression-save")).toContainText("保存しました");
-  await page.locator('[data-nav="vault"]').click();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
   await expect(page.locator(".lv-vault-row").filter({ hasText: "P25 V37 braces" })).toHaveCount(1);
 });
 

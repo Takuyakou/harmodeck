@@ -80,6 +80,8 @@ export interface RawDrill {
   readonly baseKey: HarmonyKey;
   readonly steps: readonly RawStep[];
   readonly examples: readonly RawExample[];
+  /** V410-01: move the whole phrase's bass by an octave where needed, so a descending line never jumps. */
+  readonly bassEnvelope?: "phrase";
 }
 
 export interface RawUnit {
@@ -144,13 +146,16 @@ export function toStep(
   tonality: HarmonyTonality,
   delta: number,
   previous?: HarmonyStepSpec,
+  bassOffset = 0,
 ): HarmonyStepSpec {
   const shifted = raw.notes.map((note) => note + delta).sort((left, right) => left - right);
   const lhCount = raw.lhCount ?? 1;
-  const lift = shifted[0]! < 40;
-  const notes = lift ? shifted.map((note, index) => (index < lhCount ? note + 12 : note)) : shifted;
-  const lifted = new Map(lift ? shifted.slice(0, lhCount).map((note, index) => [note, notes[index]!]) : []);
-  const finalOf = (midi: number) => lifted.get(midi + delta) ?? midi + delta;
+  const lift = bassOffset === 0 && shifted[0]! < 40;
+  const bassShift = (lift ? 12 : 0) + bassOffset;
+  const notes = shifted.map((note, index) => (index < lhCount ? note + bassShift : note));
+  const shiftedBass = new Map<number, number>();
+  if (bassShift !== 0) shifted.slice(0, lhCount).forEach((note, index) => shiftedBass.set(note, notes[index]!));
+  const finalOf = (midi: number) => shiftedBass.get(midi + delta) ?? midi + delta;
   const shiftPc = (value: number) => pc(value + delta);
   const root = shiftPc(raw.rootPc);
   const bass = shiftPc(raw.bassPc ?? raw.rootPc);
@@ -208,22 +213,33 @@ export function toStep(
 }
 
 /** A run of raw steps at one key; each chord sees the one before it (the motion badge's "から"). */
-function stepsOf(raw: readonly RawStep[], key: HarmonyKey, tonality: HarmonyTonality, delta: number): HarmonyStepSpec[] {
+function stepsOf(raw: readonly RawStep[], key: HarmonyKey, tonality: HarmonyTonality, delta: number, bassOffset = 0): HarmonyStepSpec[] {
   const steps: HarmonyStepSpec[] = [];
-  for (const step of raw) steps.push(toStep(step, key, tonality, delta, steps[steps.length - 1]));
+  for (const step of raw) steps.push(toStep(step, key, tonality, delta, steps[steps.length - 1], bassOffset));
   return steps;
+}
+
+/** V410-01: the octave that keeps the whole phrase's bass between 40 and 62 (0 when it already is). */
+function phraseBassOffset(raw: readonly RawStep[], delta: number): number {
+  const basses = raw.flatMap((step) => step.notes.slice(0, step.lhCount ?? 1).map((note) => note + delta));
+  if (!basses.length) return 0;
+  for (const offset of [0, 12, -12]) {
+    if (basses.every((bass) => bass + offset >= 40 && bass + offset <= 62)) return offset;
+  }
+  return 0;
 }
 
 function specOf(unit: RawUnit, raw: RawDrill, key?: HarmonyKey): DrillSpec {
   const target = key ?? raw.meta.defaultKeys[0]!;
   const delta = bassForTonic(target) - bassForTonic(raw.baseKey);
   const tonality = raw.meta.tonality;
+  const phrase = raw.bassEnvelope === "phrase";
   return {
     unit: { ...unit.meta, drills: unit.drills.map((drill) => drill.meta) },
     meta: raw.meta,
-    steps: stepsOf(raw.steps, target, tonality, delta),
+    steps: stepsOf(raw.steps, target, tonality, delta, phrase ? phraseBassOffset(raw.steps, delta) : 0),
     examples: raw.examples.map((example) => {
-      const exampleSteps = stepsOf(example.steps, target, tonality, delta);
+      const exampleSteps = stepsOf(example.steps, target, tonality, delta, phrase ? phraseBassOffset(example.steps, delta) : 0);
       const cNotes = example.steps.flatMap((step) => cNotesOf(step.notes, delta, target));
       const noteNames = exampleSteps.flatMap((step) => [...step.noteNames]);
       return {

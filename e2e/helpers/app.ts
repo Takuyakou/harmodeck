@@ -87,14 +87,13 @@ export async function chooseFirstCandidate(page: Page): Promise<void> {
   await expect(workspace.getByTestId("correction-save-form")).toBeVisible();
 }
 
-/** 「Vault に保存」 in the save form, then the title, then 保存. */
+/** V410-01-fix-1: fill the form's name once, then the direct save button saves and opens the Vault. */
 export async function saveChosenRange(page: Page, title: string): Promise<void> {
-  await page.getByTestId("correction-save-form").getByRole("button", { name: /Vault に保存/, exact: true }).click();
-  const form = page.locator('form[role="dialog"]:has(input[name="progression-title"])');
-  await expect(form).toBeVisible();
-  await form.locator('input[name="progression-title"]').fill(title);
-  await form.getByRole("button", { name: /保存/, exact: true }).click();
-  await expect(form).toBeHidden();
+  const form = page.getByTestId("correction-save-form");
+  await form.getByTestId("correction-save-name").fill(title);
+  await form.getByTestId("correction-save-direct").click();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
 export async function saveFirstCandidate(page: Page): Promise<void> {

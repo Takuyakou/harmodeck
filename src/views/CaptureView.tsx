@@ -38,7 +38,7 @@ import {
 } from "../components/capture/TextProgressionCapturePanel";
 import { textProgressionDraftSavePayload } from "../domain/textProgressionDraft";
 import type { TasteBlock } from "../domain/nextChordSuggestions/tasteProfile";import { PreAnalysisWorkspace } from "../components/pre-analysis/PreAnalysisWorkspace";
-import { Button, StatusMessage } from "../components/ui";
+import { Button, LoadingState, StatusMessage } from "../components/ui";
 import { useWorkspaceBassline } from "./capture/workspaceBassline";
 import { useCaptureIntake } from "./capture/useCaptureIntake";
 import { useCaptureSave } from "./capture/useCaptureSave";
@@ -264,6 +264,8 @@ export function CaptureView(props: CaptureViewProps) {
     mountedRef: captureViewMountedRef,
     // P25-03 C12: the text draft screen is gone, so a new analysis has nothing of it to drop.
     onAnalysisReset: () => undefined,
+    // A drop on the result is a new song, not another part added to the pre-analysis session behind it.
+    appendDrops: analysis.result === undefined,
   });
   const { persistenceError, saveNew, appendExisting } = useCaptureSave({
     analysis,
@@ -461,7 +463,7 @@ export function CaptureView(props: CaptureViewProps) {
       return (
         <CaptureModeFrame stage="pre-analysis" value={captureInputMode}
           disabled={false} onChange={changeCaptureInputMode}>
-          <div data-capture-midi-drop-zone {...dropHandlers}>
+          <div data-capture-midi-drop-zone {...dropHandlers} className={analysisProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={analysisProgress ? true : undefined}>
           {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
           <PreAnalysisWorkspace
             session={preAnalysisSession}
@@ -516,13 +518,14 @@ export function CaptureView(props: CaptureViewProps) {
             }}
           />
           </div>
+          {analysisProgress ? <CaptureAnalysisProgress stage={analysisProgress} copy={copy} /> : null}
         </CaptureModeFrame>
       );
     }
     return (
       <CaptureModeFrame stage="empty" value={captureInputMode}
         disabled={false} onChange={changeCaptureInputMode}>
-        <div data-capture-midi-drop-zone {...dropHandlers}>
+        <div data-capture-midi-drop-zone {...dropHandlers} className={analysisProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={analysisProgress ? true : undefined}>
         <CaptureEntry
           state={isDraggingMidi
             ? "over"
@@ -537,6 +540,7 @@ export function CaptureView(props: CaptureViewProps) {
           onOpenLiveMidi={props.onOpenLiveMidi}
         />
         </div>
+        {analysisProgress ? <CaptureAnalysisProgress stage={analysisProgress} copy={copy} /> : null}
       </CaptureModeFrame>
     );
   }
@@ -553,7 +557,7 @@ export function CaptureView(props: CaptureViewProps) {
         {analysisProgress ? (
           <CaptureAnalysisProgress stage={analysisProgress} copy={copy} />
         ) : null}
-        <div className="lv-capture-content grid gap-5" data-capture-midi-drop-zone {...dropHandlers}>
+        <div className={`lv-capture-content grid gap-5${analysisProgress ? " lv-cw-analysis-blocked" : ""}`} data-capture-midi-drop-zone {...dropHandlers} aria-hidden={analysisProgress ? true : undefined}>
           {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
           <CorrectionWorkspace
             key={workspaceDatasetKey}
@@ -580,7 +584,7 @@ export function CaptureView(props: CaptureViewProps) {
               onCreate: (ready, title, nextAction, userVerified, extra) => {
                 const sourceBassline = workspaceBassline.forSave(ready.candidate, ready.crossesCut ? null : ready.sourceBars);
                 if (sourceBassline === null) return undefined;
-                return saveNew(ready.candidate, title, nextAction, userVerified, ready.original, ready.editable, [], ready.userEdited, sourceBassline, { stayOnCapture: true, ...(ready.bpm !== undefined ? { bpm: ready.bpm } : {}), ...(extra?.memoNote ? { memoNote: extra.memoNote } : {}), ...(ready.removedBars.length ? { removedBars: ready.removedBars } : {}) });
+                return saveNew(ready.candidate, title, nextAction, userVerified, ready.original, ready.editable, [], ready.userEdited, sourceBassline, { ...(ready.bpm !== undefined ? { bpm: ready.bpm } : {}), ...(extra?.memoNote ? { memoNote: extra.memoNote } : {}), ...(ready.removedBars.length ? { removedBars: ready.removedBars } : {}) });
               },
               onAppend: (ready, ideaId, userVerified, extra) => {
                 const sourceBassline = workspaceBassline.forSave(ready.candidate, ready.crossesCut ? null : ready.sourceBars);
@@ -647,17 +651,17 @@ export function CaptureAnalysisProgress({
   copy: AppCopy;
 }) {
   return (
-    <div
-      className="lv-analysis-progress z-50 w-[min(24rem,calc(100vw-3rem))] border border-cyan-400/40 bg-[var(--lv-surface)] p-4 shadow-2xl"
-      role="status"
-      aria-live="polite"
-      data-analysis-progress={stage}
-      data-testid="capture-analysis-progress"
-    >
-      <p className="text-sm font-semibold text-cyan-100">{analysisProgressLabel(stage, copy)}</p>
-      <p className="mt-1 text-xs text-[var(--lv-text-muted)]">{copy.capture.analyzingDetail}</p>
-      <div className="mt-3 h-1.5 overflow-hidden bg-cyan-950" role="progressbar" aria-label={copy.capture.analysisProgress}>
-        <div className="h-full w-1/2 animate-pulse bg-cyan-300" />
+    <div className="lv-capture-analysis-cover">
+      <div
+        className="lv-startup"
+        role="status"
+        aria-live="polite"
+        data-analysis-progress={stage}
+        data-testid="capture-analysis-progress"
+      >
+        <img src="/loop-vault-icon.svg" alt="" width="56" height="56" className="lv-startup-logo" />
+        <LoadingState label={analysisProgressLabel(stage, copy)} description={copy.capture.analyzingDetail} />
+        <span className="lv-startup-loading-bar" aria-hidden="true"><i /></span>
       </div>
     </div>
   );

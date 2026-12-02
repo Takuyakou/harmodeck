@@ -30,7 +30,6 @@ async function renderVault(blocks: SavedProgressionBlock[]) {
   await act(async () => root.render(
     <VaultView
       ideas={blocks.map((entry) => makeIdea({ id: `idea-${entry.id}`, title: `曲 ${entry.id}`, progressionBlocks: [entry] }))}
-      openDetail={vi.fn()}
       openCapture={vi.fn()}
       updateIdea={vi.fn()}
       updateProgressionBlock={vi.fn()}

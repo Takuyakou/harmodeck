@@ -36,7 +36,9 @@ async function saveProgression(page: Page, bpm?: string) {
   await capture.getByTestId("text-progression-name").fill("P23-05 の進行");
   if (bpm) await capture.getByTestId("text-progression-bpm").fill(bpm);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText("保存しました")).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 }
 
 async function openVoicingLoop(page: Page) {

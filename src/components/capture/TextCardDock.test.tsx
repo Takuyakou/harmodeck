@@ -555,8 +555,10 @@ describe("V16・V17: the right side's three rows and 「最初から」", () => 
       expect(reset.disabled).toBe(true);
       expect(reset.previousElementSibling?.getAttribute("aria-label")).toBe("元に戻す");
       const approach = q<HTMLButtonElement>(h, "text-dock-approach")!;
-      expect(approach.textContent).toBe("前のコードに近づけるS");
-      expect(approach.getAttribute("title")).toBe("1 つ前のカードの音から、なるべく動かない転回と高さにします (S)");
+      expect(approach.textContent).toContain("前のコードに近づけるS");
+      // V410-01: the long sentence is the shared hover chip now, not the Windows title.
+      expect(approach.getAttribute("title")).toBeNull();
+      expect(approach.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("1 つ前のカードの音から、なるべく動かない転回と高さにします (S)");
       expect(approach.disabled).toBe(true);
       await click(dock(h)!.querySelector('[aria-label="転回を上げる"]'));
       expect(q<HTMLButtonElement>(h, "text-dock-reset")!.disabled).toBe(false);

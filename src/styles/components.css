@@ -92,6 +92,227 @@
     position: relative;
   }
 
+  /* V410-01: one hover chip for every control, replacing the Windows `title`. The host carries
+     `lv-tip-host`; the chip sits 6px below it (or above with `lv-tip-top`), fades fast, and ignores the pointer. */
+  .lv-tip-host {
+    position: relative;
+  }
+
+  .lv-tip {
+    position: absolute;
+    z-index: 50;
+    padding: 4px 8px;
+    border: 1px solid var(--lv-border-strong);
+    border-radius: var(--lv-radius-sm);
+    background: var(--lv-surface-raised);
+    color: var(--lv-text);
+    font-size: var(--lv-text-11);
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard);
+  }
+
+  /* The words are not in the DOM text: a button's own label must not gain the chip's sentence. */
+  .lv-tip::after {
+    content: attr(data-tip);
+  }
+
+  .lv-tip-top {
+    bottom: calc(100% + var(--lv-tip-gap, 6px));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .lv-tip-bottom {
+    top: calc(100% + var(--lv-tip-gap, 6px));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .lv-tip-end.lv-tip-top,
+  .lv-tip-end.lv-tip-bottom {
+    right: 0;
+    left: auto;
+    transform: none;
+  }
+
+  .lv-tip-start.lv-tip-top,
+  .lv-tip-start.lv-tip-bottom {
+    right: auto;
+    left: 0;
+    transform: none;
+  }
+
+  /* The 22px knob sits centred in a 30px row, so its chip needs 4px more to share the header's tip line. */
+  .lv-tip-knob {
+    --lv-tip-gap: 10px;
+  }
+
+  .lv-tip-host:hover > .lv-tip,
+  .lv-tip-host:focus-visible > .lv-tip,
+  .lv-tip-host[data-dragging] > .lv-tip {
+    opacity: 1;
+  }
+
+  /* V410-01: the save popover and its ▾ menu — 14px / 12px corners, a soft 3D shadow, a × in the head and a
+     footer rule. Both fade and rise in 160ms and leave in 120ms (immediate under prefers-reduced-motion). */
+  .lv-save-panel {
+    padding: 16px;
+    border: 1px solid var(--lv-border-strong);
+    border-radius: 14px;
+    background: var(--lv-surface);
+    box-shadow: 0 20px 44px rgb(0 0 0 / 52%), 0 2px 8px rgb(0 0 0 / 35%);
+    transform-origin: top right;
+    transition: opacity 160ms var(--lv-ease-out), transform 160ms var(--lv-ease-out);
+  }
+
+  .lv-save-panel[data-presence="enter"] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+
+  .lv-save-panel[data-presence="exit"] {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(5px) scale(0.98);
+    transition-duration: 120ms;
+  }
+
+  .lv-save-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .lv-save-panel-head h3 {
+    margin: 0;
+    color: var(--lv-text);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .lv-save-close {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--lv-text-muted);
+  }
+
+  .lv-save-close:hover,
+  .lv-save-close:focus-visible {
+    background: var(--lv-surface-raised);
+    color: var(--lv-text);
+  }
+
+  .lv-save-note {
+    margin: 4px 0 0;
+    color: var(--lv-text-muted);
+    font-size: 12px;
+  }
+
+  .lv-save-field {
+    display: block;
+    margin-top: 16px;
+    color: var(--lv-text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+
+  .lv-save-input:focus-visible {
+    border-color: var(--lv-accent);
+    outline: 2px solid var(--lv-focus);
+    outline-offset: 1px;
+  }
+
+  .lv-save-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--lv-border);
+  }
+
+  .lv-save-cancel,
+  .lv-save-submit {
+    display: inline-flex;
+    height: 36px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+
+  .lv-save-cancel {
+    border: 1px solid var(--lv-border-strong);
+    background: transparent;
+    color: var(--lv-text-secondary);
+  }
+
+  .lv-save-cancel:hover {
+    background: var(--lv-surface-raised);
+    color: var(--lv-text);
+  }
+
+  .lv-save-submit {
+    border: 1px solid var(--lv-accent);
+    background: var(--lv-accent);
+    color: #152023;
+    font-weight: 600;
+  }
+
+  .lv-save-submit:disabled {
+    cursor: not-allowed;
+    border-color: var(--lv-border-strong);
+    background: var(--lv-surface-raised);
+    color: var(--lv-text-muted);
+  }
+
+  .lv-save-menu {
+    border: 1px solid var(--lv-border-strong);
+    border-radius: 12px;
+    background: var(--lv-surface);
+    box-shadow: 0 20px 44px rgb(0 0 0 / 52%), 0 2px 8px rgb(0 0 0 / 35%);
+    transform-origin: top right;
+    transition: opacity 160ms var(--lv-ease-out), transform 160ms var(--lv-ease-out);
+  }
+
+  .lv-save-menu[data-presence="enter"] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+
+  .lv-save-menu[data-presence="exit"] {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(5px) scale(0.98);
+    transition-duration: 120ms;
+  }
+
+  .lv-save-menu-item {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    border-radius: 6px;
+    text-align: left;
+    font-size: 14px;
+  }
+
+  .lv-save-menu-item:hover,
+  .lv-save-menu-item:focus-visible {
+    background: var(--lv-surface-raised);
+  }
+
   .lv-segmented {
     position: relative;
     display: inline-flex;
@@ -677,20 +898,21 @@
 :root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-left: calc(var(--lv-sidebar-wide) + (100vw - var(--lv-sidebar-wide) - var(--lv-toast-insp, 0px)) / 2); }
 :root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-left: calc(var(--lv-sidebar-narrow) + (100vw - var(--lv-sidebar-narrow) - var(--lv-toast-insp, 0px)) / 2); }
 
-/* P23-59: the analysis card sits at the bottom centre of the content, clear of the right column's
-   form; while it shows, the toast stack sits above it (the card is 108px high and the gap 12px). */
-.lv-analysis-progress {
-  position: fixed;
-  bottom: 24px;
-  left: var(--lv-toast-left, calc(var(--lv-sidebar-wide) + (100vw - var(--lv-sidebar-wide)) / 2));
-  transform: translateX(-50%);
+/* V410-01-fix-2: reading/analysing a MIDI covers the main capture area with the app's startup screen
+   (sidebar, title bar and the capture tabs stay); the old floating card and its toast offsets are gone. */
+.lv-capture-mode-content { position: relative; }
+.lv-capture-analysis-cover {
+  position: absolute;
+  z-index: 40;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--lv-bg);
 }
-:root:has(.lv-sidebar[data-sidebar="collapsed"]) .lv-analysis-progress {
-  left: var(--lv-toast-left, calc(var(--lv-sidebar-narrow) + (100vw - var(--lv-sidebar-narrow)) / 2));
-}
-:root:has(.lv-cw-save) .lv-analysis-progress { bottom: 76px; }
-:root:has(.lv-analysis-progress) { --lv-toast-offset-bottom: 144px; }
-:root:has(.lv-cw-save):has(.lv-analysis-progress) { --lv-toast-offset-bottom: 196px; }
+.lv-capture-analysis-cover .lv-startup { min-height: 0; padding: 0; }
+.lv-cw-analysis-blocked { pointer-events: none; user-select: none; }
 
 /* P24-02 I-1: the single 「続ける Enter」 for the three homes. The two-step class beats the
    .dojo button rule (0,1,1) without touching any other button, and the screens only set the two
@@ -778,3 +1000,8 @@ button.lv-resume-go.lv-resume-go .lv-resume-go-key {
 .lv-midi-export-button.lv-button-secondary { color: #eafffb; }
 .lv-midi-export-button.lv-button-secondary:hover:not(:disabled) { color: #ffffff; }
 .lv-midi-export-button.lv-button-secondary { border-radius: 9px; gap: 5px; padding: 9px 12px; }
+/* V410-02/REL-06: on a narrow page the hover chips sit on the host's right edge, so a chip never widens the
+   page column. `start` chips already open to the right. */
+@media (max-width: 640px) {
+  .lv-tip:not(.lv-tip-start) { left: auto; right: 0; transform: none; }
+}

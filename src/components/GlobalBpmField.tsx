@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { ChevronsUpDown } from "lucide-react";
 import { GLOBAL_BPM_MAX, GLOBAL_BPM_MIN } from "../audio/globalBpmPreference";
 import { useGlobalBpm } from "./GlobalBpmProvider";
-import { Button } from "./ui/primitives";
+import { Button, HoverTip } from "./ui";
 
-const PRESETS = [60, 80, 100, 120, 140] as const;
+const PRESETS = [40, 60, 80, 100, 120, 140] as const;
 /** A press that moves less than this is a click. */
 const DRAG_START_PX = 3;
 /** Each this many pixels up (down) while dragging is +1 (−1). */
@@ -153,19 +153,19 @@ export function GlobalBpmField() {
       {showSong ? (
         <button
           type="button"
-          className="lv-global-bpm-song"
+          className="lv-global-bpm-song lv-tip-host"
           data-testid="global-bpm-song"
-          title="押すと、この曲の BPM にします"
           aria-label={`曲の BPM ${songBpm} に合わせる`}
           onClick={() => setBpm(songBpm)}
         >
           曲 {songBpm}
+          <HoverTip placement="top">押すと、この曲の BPM にします</HoverTip>
         </button>
       ) : null}
 
       <div
         ref={valueRef}
-        className="lv-global-bpm-value"
+        className="lv-global-bpm-value lv-tip-host"
         role="spinbutton"
         tabIndex={0}
         data-testid="global-bpm-value"
@@ -175,7 +175,6 @@ export function GlobalBpmField() {
         aria-valuenow={bpm}
         aria-haspopup="dialog"
         data-open={open || undefined}
-        title="ホイール・上下ドラッグで変更。押すと一覧。ダブルクリックで入力"
         onPointerDown={startDrag}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}
@@ -210,6 +209,8 @@ export function GlobalBpmField() {
           <b key={roll ? `roll-${roll.tick}` : "idle"} className="lv-global-bpm-number" data-roll={roll?.dir}>{bpm}</b>
         )}
         <span className="lv-global-bpm-arrows" aria-hidden="true"><ChevronsUpDown size={16} /></span>
+        {/* V410-01: the shared hover chip; hidden while the list is open or a number is being typed. */}
+        {open || editing ? null : <HoverTip>上下ドラッグ・ホイールでBPMを変更</HoverTip>}
       </div>
 
       {open ? (
@@ -230,11 +231,13 @@ export function GlobalBpmField() {
                 {preset}
               </Button>
             ))}
+            <Button variant="neutral" size="sm" aria-label="10 下げる" onClick={() => nudgeBpm(-10)}>−10</Button>
             <Button variant="neutral" size="sm" aria-label="5 下げる" onClick={() => nudgeBpm(-5)}>−5</Button>
             <Button variant="neutral" size="sm" aria-label="5 上げる" onClick={() => nudgeBpm(5)}>+5</Button>
+            <Button variant="neutral" size="sm" aria-label="10 上げる" onClick={() => nudgeBpm(10)}>+10</Button>
           </div>
           <p className="lv-global-bpm-hint">
-            ホイール：1 ずつ（Shift で 5 ずつ）／上下にドラッグ／ダブルクリックで数字を入力。<br />この値はアプリ全体で 1 つ。閉じても残ります。
+            ホイール：1 ずつ（Shift で 5 ずつ）／上下にドラッグ／ダブルクリックで数字を入力。
           </p>
         </div>
       ) : null}

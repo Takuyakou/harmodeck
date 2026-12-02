@@ -20,7 +20,9 @@ async function homeWithTwoFiveOne(page: Page, text = "| Dm7 | G7 | Cmaj7 |") {
   await chooseTextSetting(capture, "text-progression-key", "C major");
   await capture.getByTestId("text-progression-name").fill("2-5-1 の帯");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   await page.locator('[data-nav="home"]').click();
   await expect(page.getByTestId("home-today-loop")).toBeVisible();
   await page.mouse.move(2, 2);

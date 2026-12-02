@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { appCopy } from "../i18n";
@@ -37,12 +37,9 @@ describe("SaveProgressionPopover", () => {
       root.render(
         <SaveProgressionPopover
           initialTitle="18-19 bars"
-          ideas={[]}
           defaultNextAction="Create a bass loop"
           copy={appCopy.ja}
           onCreate={() => true}
-          onAppend={() => true}
-          onCopyMemo={() => true}
           onSaved={vi.fn()}
         />,
       );
@@ -76,6 +73,9 @@ describe("SaveProgressionPopover", () => {
     await act(async () => {
       outside.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
     });
+    // V410-01: the panel keeps its 120ms leaving motion before it leaves the DOM.
+    expect(form.getAttribute("data-presence")).toBe("exit");
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 260)); });
     expect(document.body.contains(form)).toBe(false);
 
     await act(async () => root.unmount());
@@ -90,12 +90,9 @@ describe("SaveProgressionPopover", () => {
       root.render(
         <SaveProgressionPopover
           initialTitle="1-4 bars"
-          ideas={[]}
           defaultNextAction={appCopy.ja.capture.defaultNextAction}
           copy={appCopy.ja}
           onCreate={onCreate}
-          onAppend={() => true}
-          onCopyMemo={() => true}
           onSaved={vi.fn()}
         />,
       );
@@ -108,6 +105,44 @@ describe("SaveProgressionPopover", () => {
     expect(form.textContent).not.toContain(appCopy.ja.capture.nextAction);
     await act(async () => form.requestSubmit());
     expect(onCreate).toHaveBeenCalledWith("1-4 bars", appCopy.ja.capture.defaultNextAction, false);
+    await act(async () => root.unmount());
+  });
+
+  it("V410-01: one save button without separators, and only 区切りごとに保存 in the ▾ menu with them", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const render = async (menuExtras: ComponentProps<typeof SaveProgressionPopover>["menuExtras"]) => act(async () => {
+      root.render(
+        <SaveProgressionPopover
+          initialTitle="1-4 bars"
+          defaultNextAction={appCopy.ja.capture.defaultNextAction}
+          copy={appCopy.ja}
+          onCreate={() => true}
+          onSaved={vi.fn()}
+          menuExtras={menuExtras}
+        />,
+      );
+    });
+    await render(undefined);
+    expect(container.querySelector(`[aria-label="${appCopy.ja.capture.saveMenu}"]`)).toBeNull();
+    await render([{ label: "区切りごとに保存（3個）", onSelect: vi.fn(), testId: "sections" }]);
+    const menuButton = container.querySelector<HTMLButtonElement>(`[aria-label="${appCopy.ja.capture.saveMenu}"]`)!;
+    expect(menuButton).not.toBeNull();
+    await act(async () => menuButton.click());
+    const items = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
+    expect(items.map((item) => item.textContent)).toEqual(["区切りごとに保存（3個）"]);
+    // The old destinations are gone.
+    expect(document.body.textContent).not.toContain(appCopy.ja.capture.appendIdea);
+    expect(document.body.textContent).not.toContain(appCopy.ja.capture.copyMemo);
+    await act(async () => items[0]!.click());
+    const saveButton = [...container.querySelectorAll<HTMLButtonElement>("button")]
+      .find((button) => button.textContent?.trim() === appCopy.ja.capture.saveToVault)!;
+    await act(async () => saveButton.click());
+    const form = document.querySelector<HTMLFormElement>('form[role="dialog"]')!;
+    // No 確認済み checkbox: a new save is explicitly unverified.
+    expect(form.querySelector('input[type="checkbox"]')).toBeNull();
+    expect(form.textContent).not.toContain(appCopy.ja.capture.verified);
     await act(async () => root.unmount());
   });
 });

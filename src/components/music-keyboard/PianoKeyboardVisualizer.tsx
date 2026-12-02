@@ -53,6 +53,8 @@ export interface PianoKeyboardVisualizerProps {
    * pressed keys are wrong. Absent: the picture is exactly what it was.
    */
   foreignNotes?: readonly number[];
+  /** V410-01-fix-1: still-held notes from the previous card; drawn as held, never as foreign. */
+  carryNotes?: readonly number[];
 }
 
 const copy = {
@@ -104,6 +106,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   foreignNotes,
   resultMarks,
   playAlongMarks,
+  carryNotes,
 }: PianoKeyboardVisualizerProps) {
   const text = copy.ja;
   const range = useMemo(
@@ -133,6 +136,10 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   const forcedForeign = useMemo(
     () => (foreignNotes && foreignNotes.length ? new Set(foreignNotes) : undefined),
     [foreignNotes],
+  );
+  const carry = useMemo(
+    () => (carryNotes && carryNotes.length ? new Set(carryNotes) : undefined),
+    [carryNotes],
   );
   const outside = useMemo(
     () => notesOutsideKeyboardRange([...display.heldNotes, ...display.sustainedNotes], range),
@@ -243,6 +250,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                   sustainedNotes: sustained,
                   allowedPitchClasses: allowed,
                   ...(forcedForeign ? { foreignNotes: forcedForeign } : {}),
+                  ...(carry ? { carryNotes: carry } : {}),
                 })}
                 showCLabel={showCLabels}
                 guideBass={showGuide && guideBassNote === key.note}
@@ -278,6 +286,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                   sustainedNotes: sustained,
                   allowedPitchClasses: allowed,
                   ...(forcedForeign ? { foreignNotes: forcedForeign } : {}),
+                  ...(carry ? { carryNotes: carry } : {}),
                 })}
                 showCLabel={showCLabels}
                 guideBass={showGuide && guideBassNote === key.note}

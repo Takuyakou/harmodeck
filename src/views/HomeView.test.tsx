@@ -140,7 +140,7 @@ describe("HomeView", () => {
     const openVoicingLoop = vi.fn();
     const { container } = await renderHome(homeIdeas(6), { openProgression, openVoicingLoop });
     const rows = Array.from(container.querySelectorAll("[data-testid='home-recent-row']"));
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(3);
     expect(rows[0].textContent).toContain("Idea · 6");
     await act(async () => (rows[0] as HTMLElement).click());
     expect(openProgression).toHaveBeenCalledWith("idea", "block-6");

@@ -29,8 +29,8 @@ test("the one text screen saves a public synthetic score and opens Voicing Loop"
   await expect(input).toHaveValue(raw);
   await intake.getByTestId("text-progression-name").fill("P8.8 extended text");
   await intake.getByTestId("text-progression-save").click();
-  // P26 C12y: no notice after a save from 取り込む; the saved text opens from the Vault's 「Voicing Loop で弾く」.
-  await expect(intake.getByTestId("text-progression-save")).toContainText("保存しました");
+  // V410: a successful save lands in the Vault with the new progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
   await openSavedProgressionInVoicingLoop(page, "P8.8 extended text");
   await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
   expect(errors).toEqual([]);

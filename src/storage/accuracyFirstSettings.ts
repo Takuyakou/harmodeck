@@ -60,12 +60,17 @@ export const defaultAccuracyFirstFeatureFlags: AccuracyFirstFeatureFlags = {
   ...analysisProfileFeatureDefaults[defaultAnalysisProfile],
 };
 
+/**
+ * V410-01: the developer experiment panel is gone from the product. Analysis always runs the Stable profile,
+ * whatever an older build saved (an environment that once switched to Accuracy First is no longer stuck on it).
+ * The storage key and its shape stay as they were so an older build can still read what this one writes.
+ */
 export function getAnalysisProfileSettings(): AnalysisProfileSettings {
-  const persisted = readPersistedSettings();
+  const pinned = defaultPersistedSettings();
   return {
-    profile: persisted.profile,
-    flags: resolveFlags(persisted),
-    analyzerMode: analyzerModeByProfile[persisted.profile],
+    profile: pinned.profile,
+    flags: resolveFlags(pinned),
+    analyzerMode: analyzerModeByProfile[pinned.profile],
   };
 }
 
@@ -84,6 +89,10 @@ export function getAnalysisProfileAnalyzeOptions(): Pick<
   };
 }
 
+/**
+ * V410-01: legacy writers. They keep the documented storage shape (so the value survives a version rollback)
+ * but the readers above pin Stable, so nothing written here changes the analysis any more.
+ */
 export function setAnalysisProfile(profile: AnalysisProfile): void {
   const current = readPersistedSettings();
   writePersistedSettings({ ...current, profile });

@@ -8,7 +8,7 @@ import { usePreviewSound } from "../components/PreviewSoundProvider";
 import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
 import { ProgressionChordCards } from "../components/ProgressionChordCards";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { Button, EmptyState, FavoriteDots, Popover, useTransientFlag } from "../components/ui";
+import { Button, EmptyState, FavoriteDots, HoverTip, Popover, useTransientFlag } from "../components/ui";
 import { Presence } from "../components/motion/Presence";
 import { displayKey } from "../domain/displayLabels";
 import { LoopRoll } from "./home/LoopRoll";
@@ -35,7 +35,6 @@ import { useVaultKeyboardSelection } from "./vault/useVaultKeyboardSelection";
 import { loadOpenFolders, saveOpenFolders } from "./vault/folderOpenState";
 import { useVaultLibraryFilters } from "./vault/useVaultLibraryFilters";
 import {
-  ideasWithoutProgressions,
   lengthBucketLabels,
   lengthBuckets,
   sourceKinds,
@@ -63,7 +62,7 @@ const GHOST_MARGIN_WIDTH = 176;
 const GHOST_MARGIN_HEIGHT = 52;
 
 export function VaultView({
-  ideas, storedIdeas = ideas, openDetail, openProgression, openCapture, openTextCapture, updateProgressionBlock, setToast, copy, showRomanNumerals,
+  ideas, storedIdeas = ideas, openProgression, openCapture, openTextCapture, updateProgressionBlock, setToast, copy, showRomanNumerals,
   openVoicingLoop, openChordDojo, openBassPractice, keyRequest, onKeyRequestDone, onAddSamples,
   folders = [], createFolder = () => ({ ok: false as const, reason: "readonly" as const }), renameFolder = () => ({ ok: false as const, reason: "readonly" as const }),
   deleteFolder = () => false, moveProgressionToFolder = () => false, placeProgression = () => false, chosenRowRef,
@@ -71,7 +70,6 @@ export function VaultView({
 }: {
   ideas: SongIdea[];
   storedIdeas?: SongIdea[];
-  openDetail: (id: string) => void;
   openProgression?: (ideaId: string, blockId: string) => void;
   openCapture: () => void;
   openTextCapture?: () => void;
@@ -109,8 +107,6 @@ export function VaultView({
   const library = useVaultLibraryFilters(ideas, progressionIndex);
   const { visible, query, setQuery } = library;
   const [autoPlay, setAutoPlay] = useState(false);
-  const orphans = useMemo(() => ideasWithoutProgressions(ideas)
-    .filter((idea) => !query.trim() || idea.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [ideas, query]);
 
   // P26 R13: leaving the Vault fades its own preview out (100ms) instead of leaving it sounding.
   useEffect(() => () => { playbackController.stop(0.1); }, []);
@@ -132,9 +128,8 @@ export function VaultView({
   }, [copy.toast.chordPreviewFailed, previewSound, setToast]);
 
   const openEntry = useCallback(({ row }: Entry) => {
-    if (openProgression) openProgression(row.idea.id, row.block.id);
-    else openDetail(row.idea.id);
-  }, [openDetail, openProgression]);
+    openProgression?.(row.idea.id, row.block.id);
+  }, [openProgression]);
 
   const togglePin = useCallback(({ row }: Entry) => {
     const block = storedIdeas.find((idea) => idea.id === row.idea.id)
@@ -758,7 +753,6 @@ export function VaultView({
             <FirstCaptureGuide onMidi={openCapture} onText={openTextCapture} {...(onAddSamples ? { onSamples: onAddSamples } : {})} />
           )}
 
-          {orphans.length && library.activeCount === 0 ? <OrphanIdeas ideas={orphans} openDetail={openDetail} /> : null}
           {filtered ? null : <p className="mt-3 text-xs text-[var(--lv-text-muted)]">{copy.library.shortcuts}</p>}
         </div>
 
@@ -778,6 +772,7 @@ export function VaultView({
             onUpdateBlock={(changes) => { updateProgressionBlock(previewEntry.row.idea.id, previewEntry.row.block.id, changes); }}
             setToast={setToast}
             onPreviewError={(error) => setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed)}
+            onPin={() => togglePin(previewEntry)}
             {...(requestDeleteProgression ? { onDelete: () => setDeleteProgressionTarget(previewEntry) } : {})}
           />
         ) : null}
@@ -908,29 +903,6 @@ function FacetMenu({ name, values, selected, onToggle }: {
   );
 }
 
-function OrphanIdeas({ ideas, openDetail }: { ideas: SongIdea[]; openDetail: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <section className="lv-vault-orphans" aria-label="進行のない曲" data-testid="vault-orphan-ideas">
-      <button type="button" className="lv-vault-orphans-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <ChevronRight aria-hidden="true" size={16} className={open ? "rotate-90" : ""} />
-        進行のない曲（{ideas.length}件）
-      </button>
-      {open ? (
-        <ul className="lv-vault-orphans-list">
-          {ideas.map((idea) => (
-            <li key={idea.id}>
-              <button type="button" className="lv-vault-orphan" onClick={() => openDetail(idea.id)}>
-                <span className="min-w-0 flex-1 truncate">{idea.title || "無題の曲"}</span>
-                <span className="text-[11px] text-[var(--lv-text-muted)]">{formatDate(idea.updatedAt)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
-  );
-}
 
 /** P26 C5 R18: the list mixes 48px folder rows, 58px progression rows and the 未分類 heading. */
 export type VaultListItem =
@@ -1016,7 +988,7 @@ function FolderDrawer({ open, children }: { open: boolean; children: ReactNode }
   const lastRows = useRef<ReactNode>(children);
   if (open) lastRows.current = children;
   return (
-    <Presence show={open} exitMs={180}>
+    <Presence show={open} exitMs={180} animateInitial={false}>
       {(presence) => (
         <div className="lv-folder-drawer" data-presence={presence.state} onTransitionEnd={presence.onTransitionEnd}>
           <div className="lv-folder-drawer-inner">{lastRows.current}</div>
@@ -1225,6 +1197,16 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
   const meta = [row.key ? keyName(row.key) : "キーなし", `${row.bars}小節`, row.bpm ? `${row.bpm} BPM` : undefined].filter(Boolean).join(" · ");
   const pinned = Boolean(row.block.pinned);
   const [favPop, triggerFavPop, clearFavPop] = useTransientFlag(300);
+  // V410-01-fix-2: the row's chips flip below when the row is at the top of the scrolled list zone.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [tipPlacement, setTipPlacement] = useState<"top" | "bottom">("top");
+  const aimTip = () => {
+    const element = rowRef.current;
+    if (!element) return;
+    const zone = element.closest(".lv-vault-list-zone")?.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    setTipPlacement((zone ? box.top - zone.top : box.top) < 36 ? "bottom" : "top");
+  };
   // V2: the first click chooses the row (its contents show on the right); a click on the chosen row, or a double click, opens it.
   const press = (event: MouseEvent) => {
     if (suppressClick?.current) { suppressClick.current = false; return; }
@@ -1237,6 +1219,9 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
   const bandWidth = width ? Math.max(120, width - titleWidth - 227) : undefined;
   return (
     <div
+      ref={rowRef}
+      onPointerEnter={aimTip}
+      onFocus={aimTip}
       data-selected={selected}
       data-playing={playing}
       data-row-id={row.id}
@@ -1257,13 +1242,13 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
       <div className="lv-vault-play" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
         <button
           type="button"
-          className="lv-vault-play-button"
+          className="lv-vault-play-button lv-tip-host"
           aria-label={playing ? copy.common.stop : copy.common.preview}
           aria-pressed={playing}
-          title={playing ? copy.common.stop : copy.common.preview}
           onClick={() => void playbackController.toggle(source, requestOf(row, previewSound)).catch(onPreviewError)}
         >
           {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
+          <HoverTip placement={tipPlacement}>{playing ? copy.common.stop : copy.common.preview}</HoverTip>
         </button>
       </div>
       <button
@@ -1302,38 +1287,39 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
         onPreviewError={onPreviewError}
       />
       <div className="lv-vault-actions" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-        <button
-          type="button"
-          className="lv-vault-date"
-          aria-label={copy.library.openProgression}
-          title={copy.library.openProgression}
-          onClick={(event) => {
-            if (event.detail > 1) return;
-            onOpen();
-          }}
-        >
-          {formatDate(row.block.capturedAt)}
-        </button>
+        <span className="lv-vault-date-host lv-tip-host">
+          <button
+            type="button"
+            className="lv-vault-date"
+            aria-label={copy.library.openProgression}
+            onClick={(event) => {
+              if (event.detail > 1) return;
+              onOpen();
+            }}
+          >
+            {formatDate(row.block.capturedAt)}
+          </button>
+          <HoverTip placement={tipPlacement}>{copy.library.openProgression}</HoverTip>
+        </span>
         {/* P26 C9i: the date, then 開いて編集, then ♥. The pencil opens the detail without choosing the row. */}
         <button
           type="button"
-          className="lv-vault-edit"
+          className="lv-vault-edit lv-tip-host"
           aria-label="開いて編集"
-          title="開いて編集"
           onClick={(event) => {
             if (event.detail > 1) return;
             onOpen();
           }}
         >
           <Pencil size={16} />
+          <HoverTip placement={tipPlacement} end>開いて編集</HoverTip>
         </button>
         <button
           type="button"
-          className="lv-vault-fav"
+          className="lv-vault-fav lv-tip-host"
           data-pop={favPop ? "true" : undefined}
           aria-pressed={pinned}
           aria-label={pinned ? copy.library.removeFavorite : copy.library.addFavorite}
-          title={pinned ? copy.library.removeFavorite : copy.library.addFavorite}
           onClick={() => {
             if (!pinned) triggerFavPop();
             else clearFavPop();
@@ -1342,6 +1328,7 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
         >
           <FavoriteIcon size={16} fill={pinned ? "currentColor" : "none"} />
           <FavoriteDots />
+          <HoverTip placement={tipPlacement} end>{pinned ? copy.library.removeFavorite : copy.library.addFavorite}</HoverTip>
         </button>
       </div>
     </div>
@@ -1408,7 +1395,7 @@ function ChordBand({ row, match, width, current, degrees, roles, label, sound, o
 }
 
 /** V2・V7・V8: the chosen progression's contents on the right. */
-function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen, onCopy, onVoicingLoop, onChordDojo, onBassPractice, onUpdateBlock, setToast, onPreviewError, onDelete }: {
+function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen, onCopy, onVoicingLoop, onChordDojo, onBassPractice, onUpdateBlock, setToast, onPreviewError, onDelete, onPin }: {
   entry: Entry;
   folder?: VaultFolder;
   fading?: boolean;
@@ -1425,6 +1412,8 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
   onPreviewError: (error: unknown) => void;
   /** V401-01: 進行を削除 beside the folder tag. */
   onDelete?: () => void;
+  /** V410-01: the same favourite toggle as the list row. */
+  onPin?: () => void;
 }) {
   const { row } = entry;
   const source = sourceOf(row);
@@ -1475,22 +1464,37 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
     `${row.bars}小節`,
     progressionSourceLabels[row.source],
   ].join(" · ");
+  const pinned = Boolean(row.block.pinned);
   return (
     <aside className="lv-vault-preview" aria-label="選んだ進行" data-testid="vault-preview" data-fading={fading || undefined}>
       <div className="lv-vault-preview-body">
         <div className="lv-vault-preview-head">
           <h2 className="lv-vault-preview-title" title={row.name}>{row.name}</h2>
           <span className="lv-vault-preview-folder" data-none={folder ? undefined : true}>{folder?.name ?? "未分類"}</span>
+          {onPin ? (
+            <button
+              type="button"
+              className="lv-vault-preview-pin lv-tip-host"
+              data-testid="vault-preview-pin"
+              aria-pressed={pinned}
+              aria-label={pinned ? "お気に入りを外す" : "お気に入りに追加"}
+              onClick={onPin}
+            >
+              <FavoriteIcon size={16} fill={pinned ? "currentColor" : "none"} />
+              <HoverTip end>{pinned ? "お気に入りを外す" : "お気に入りに追加"}</HoverTip>
+            </button>
+          ) : null}
           {onDelete ? (
             <button
               type="button"
-              className="lv-vault-preview-delete"
+              className="lv-vault-preview-delete lv-tip-host"
               data-testid="vault-preview-delete"
               aria-label="この進行を削除"
-              title="この進行を削除"
               onClick={onDelete}
             >
               <Trash2 aria-hidden="true" size={16} />
+              {/* V410-01: the shared chip, right-aligned so it stays inside the pane. */}
+              <HoverTip end>このコード進行を削除する</HoverTip>
             </button>
           ) : null}
         </div>
@@ -1542,8 +1546,9 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
           />
         ) : null}
         <div className="lv-vault-preview-two">
-          <Button variant="neutral" onClick={onOpen} title="進行のページを開きます。コード名・音・タグ・メモを直して保存できます">
+          <Button variant="neutral" className="lv-tip-host" onClick={onOpen}>
             <Pencil aria-hidden="true" size={16} />開いて編集
+            <HoverTip placement="top">進行のページを開きます。コード名・音・タグ・メモを直して保存できます</HoverTip>
           </Button>
           <Button
             variant="neutral"

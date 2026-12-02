@@ -18,6 +18,18 @@ describe("Progression MIDI file service", () => {
 
     expect(result).toEqual({ status: "cancelled" });
     expect(dependencies.invoke).not.toHaveBeenCalled();
+    expect(DEFAULT_PROGRESSION_MIDI_FILE_NAME).toBe("harmodeck-progression.mid");
+    expect(dependencies.showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({
+      defaultPath: DEFAULT_PROGRESSION_MIDI_FILE_NAME,
+    }));
+  });
+
+  it("uses the progression's own name as the save dialog's default file name", async () => {
+    const dependencies = dependenciesWith(null);
+    await saveProgressionMidi(exportResult(), dependencies, "夜の進行.mid");
+    expect(dependencies.showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({
+      defaultPath: "夜の進行.mid",
+    }));
   });
 
   it.each([
@@ -64,7 +76,7 @@ describe("Progression MIDI file service", () => {
   });
 
   it("sanitizes Windows file names without leaking arbitrary source text", () => {
-    expect(sanitizeProgressionMidiFileName("CON")).toBe("loop-vault-progression.mid");
+    expect(sanitizeProgressionMidiFileName("CON")).toBe("harmodeck-progression.mid");
     expect(sanitizeProgressionMidiFileName("my: progression?  ")).toBe("my-progression.mid");
     expect(sanitizeProgressionMidiFileName("a".repeat(150))).toHaveLength(100);
     expect(ensureMidiExtension("clip.midi")).toBe("clip.midi");
@@ -72,8 +84,8 @@ describe("Progression MIDI file service", () => {
     expect(sanitizeProgressionMidiFileName("夜の進行")).toBe("夜の進行.mid");
     expect(sanitizeProgressionMidiFileName("A/B\\C*D\u0001E")).toBe("A-B-C-D-E.mid");
     expect(sanitizeProgressionMidiFileName("区切り1（1〜70小節）...  ")).toBe("区切り1（1〜70小節）.mid");
-    expect(sanitizeProgressionMidiFileName("")).toBe("loop-vault-progression.mid");
-    expect(sanitizeProgressionMidiFileName("?*")).toBe("loop-vault-progression.mid");
+    expect(sanitizeProgressionMidiFileName("")).toBe("harmodeck-progression.mid");
+    expect(sanitizeProgressionMidiFileName("?*")).toBe("harmodeck-progression.mid");
   });
 
   it("does not mutate the saved progression when native writing fails", async () => {

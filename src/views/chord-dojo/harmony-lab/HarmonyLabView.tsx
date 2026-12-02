@@ -1,5 +1,5 @@
 /**
- * P27-01/P27-02/P27-03: the Harmony Lab stage for every drill of all four tracks (17 units, 56 drills). One
+ * P27-01/P27-02/P27-03: the Harmony Lab stage for every drill of all four tracks (19 units, 64 drills). One
  * `getDrillSpec` call gives the steps, the A/B(/C) examples, the principle, the default keys and the drill's own
  * tonality; the cards, the staff, the keyboard, the sound and the judgement all read that one source. Unit 2 adds the
  * メジャー/マイナー × 形 1〜3 tabs, the other units their small-task tabs, and every unit a 「次へ」 that opens the next
@@ -34,11 +34,12 @@ import { useDojoFingering } from "../useDojoFingering";
 import type { FingeringChord } from "../fingering";
 import { ComparePanel } from "./ComparePanel";
 import { PracticeCard } from "../PracticeFrame";
+import { HoverTip } from "../../../components/ui";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
 import { useCardStrip } from "./harmonyLabStrip";
 import {
   chordSymbolOfStep, harmonyDrillTabLabel, harmonyDrillTitle, harmonyStepFunctions, harmonyTrackLabel, harmonyUnitLabel, harmonyUnitTitle,
-  newHarmonyAttemptId, nextHarmonyStep, useLowWindow,
+  isCarryRelease, newHarmonyAttemptId, nextHarmonyStep, useLowWindow,
 } from "./harmonyLabSession";
 import { VoiceLeadingFeedback, type HarmonyFeedbackStatus } from "./VoiceLeadingFeedback";
 import "./harmonyLab.css";
@@ -142,6 +143,11 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   // card it was judged against (and the same card is never advanced twice).
   const voice = useRef<VoiceLeadingSession>(createVoiceLeadingSession());
   const heldRef = useRef<Set<number>>(new Set());
+  /** V410-01: keys still held from the card just passed; releasing them is not a wrong answer on the next card. */
+  const carryNotes = useRef<Set<number>>(new Set());
+  // The keyboard is a separate component: it needs the carried keys as state, not only the judge's ref.
+  const [carryNoteList, setCarryNoteList] = useState<readonly number[]>([]);
+  const syncCarryNotes = useCallback(() => setCarryNoteList([...carryNotes.current].sort((left, right) => left - right)), []);
   const settleTimer = useRef<ReturnType<typeof setTimeout>>();
   const stepIndexRef = useRef(0);
   const completeRef = useRef(false);
@@ -170,7 +176,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     }).then((loaded) => { if (alive) { setFile(loaded); setError(undefined); } })
       .catch(() => { if (alive) setError("和声ラボの記録を読めませんでした。この記録はそのまま残しています。"); });
     return () => { alive = false; };
-  }, [entry.drillId, entry.key, entry.mode, entry.unitId]);
+  }, [entry.drillId, entry.key, entry.mode, entry.unitId, syncCarryNotes]);
 
   useEffect(() => {
     heldRef.current = new Set(heldNotes(defaultLiveMidiStore.getState().notes));
@@ -181,15 +187,19 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   useEffect(() => {
     if (connected) return;
     heldRef.current.clear();
+    carryNotes.current.clear();
+    syncCarryNotes();
     startCard(voice.current, []);
     setResult(undefined);
-  }, [connected]);
+  }, [connected, syncCarryNotes]);
 
   const restart = useCallback(() => {
     audio.stop();
     clearSettle();
     voice.current = createVoiceLeadingSession();
     heldRef.current = new Set(heldNotes(defaultLiveMidiStore.getState().notes));
+    carryNotes.current.clear();
+    syncCarryNotes();
     startCard(voice.current, [...heldRef.current]);
     stepIndexRef.current = 0;
     completeRef.current = false;
@@ -204,10 +214,12 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     missedCard.current = -1;
     setCountdown("idle");
     countdownStopped.current = false;
-  }, [audio, clearSettle]);
+  }, [audio, clearSettle, syncCarryNotes]);
 
   const finish = useCallback(() => {
     if (recordedRef.current) return;
+    carryNotes.current.clear();
+    syncCarryNotes();
     recordedRef.current = true;
     runtimeHarmonyLabRepository().recordDrillCompletion({
       unitId: entry.unitId, drillId: entry.drillId, key: entry.key, mode: entry.mode, assisted: assistedRef.current,
@@ -221,7 +233,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       setRecorded(false);
       setError("記録を保存できませんでした。もう一度お試しください。");
     });
-  }, [entry.drillId, entry.key, entry.mode, entry.unitId]);
+  }, [entry.drillId, entry.key, entry.mode, entry.unitId, syncCarryNotes]);
 
   /** One judgement of the physically held keys; returns it (undefined when there was nothing to say). */
   const judgeNow = useCallback((nowMs: number): { readonly status: string; readonly advance: boolean } | undefined => {
@@ -229,6 +241,11 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     if (!current || completeRef.current) return undefined;
     const held = [...heldRef.current].sort((left, right) => left - right);
     if (!held.length) { setResult(undefined); return undefined; }
+    // V410-01: while only the previous card's keys are still coming up, the next card is not judged nor shown red.
+    if (isCarryRelease(held, carryNotes.current)) {
+      setResult(undefined);
+      return undefined;
+    }
     const judgement = judgeVoiceLeading(voice.current, current, held, strictnessRef.current, nowMs, { keyPc: entry.key, tonality });
     if (judgement.advance) {
       if (judgement.hint !== undefined) setLastHint(judgement.hint);
@@ -245,6 +262,9 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       } else {
         stepIndexRef.current = next;
         setAttempt((state) => ({ ...state, stepIndex: next }));
+        // Keep the notes the player has not lifted yet: their release belongs to the card that was just passed.
+        carryNotes.current = new Set(held);
+        syncCarryNotes();
         startCard(voice.current, [...heldRef.current]);
       }
       return judgement;
@@ -258,7 +278,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     }
     setResult(judgement);
     return judgement;
-  }, [entry.key, finish, tonality]);
+  }, [entry.key, finish, syncCarryNotes, tonality]);
 
   useEffect(() => {
     const unsubscribe = liveMidiService.subscribeBatches((batch) => {
@@ -273,6 +293,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
           changed = true;
         } else if (up) {
           heldRef.current.delete(event.data1);
+          if (carryNotes.current.delete(event.data1)) syncCarryNotes();
           noteOff(voice.current, event.data1);
           changed = true;
         }
@@ -515,12 +536,11 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       </div>}
       <button
         type="button"
-        className="hl-toggle"
+        className="hl-toggle lv-tip-host"
         data-testid="harmony-lab-strictness-toggle"
         aria-pressed={strictness === "voice-leading"}
-        title="声部どおり / コード一致 を切り替えます"
         onClick={() => setStrictness((current) => current === "voice-leading" ? "chord-match" : "voice-leading")}
-      >{strictness === "voice-leading" ? "声部どおり" : "コード一致"}</button>
+      >{strictness === "voice-leading" ? "声部どおり" : "コード一致"}<HoverTip placement="bottom">声部どおり / コード一致 を切り替えます</HoverTip></button>
       <button
         type="button"
         className="hl-toggle"
@@ -530,12 +550,11 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       >運指 {fingeringOn ? "ON" : "OFF"}</button>
       <button
         type="button"
-        className="hl-toggle hl-staff-toggle"
+        className="hl-toggle hl-staff-toggle lv-tip-host"
         data-testid="harmony-lab-staff-toggle"
         aria-pressed={staffVisible}
-        title="大譜表を表示 / 非表示にします"
         onClick={() => setStaffVisible((visible) => !visible)}
-      >大譜表 {staffVisible ? "ON" : "OFF"}</button>
+      >大譜表 {staffVisible ? "ON" : "OFF"}<HoverTip placement="bottom">大譜表を表示 / 非表示にします</HoverTip></button>
       {entry.mode === "recall" ? <button
         type="button"
         className="hl-toggle"
@@ -617,12 +636,11 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
           <button type="button" className="hl-quiet" data-testid="harmony-lab-again" onClick={restart}>もう一度</button>
           {autoStep ? <button
             type="button"
-            className="hl-toggle"
+            className="hl-toggle lv-tip-host"
             data-testid="harmony-lab-auto"
             aria-pressed={auto}
-            title="クリアすると、少し待って次のキーへ自動で進みます"
             onClick={() => { const next = !auto; if (next) countdownStopped.current = false; setAuto(next); writeFlowAuto(next); }}
-          >自動で次へ {auto ? "ON" : "OFF"}</button> : null}
+          >自動で次へ {auto ? "ON" : "OFF"}<HoverTip placement="bottom">クリアすると、少し待って次のキーへ自動で進みます</HoverTip></button> : null}
           {flowStep.kind === "done" ? <span className="hl-clear-detail">和声ラボの最後の小課題です</span> : <button
             type="button"
             className="hl-continue"
@@ -718,9 +736,10 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
         requiredPitchClasses={revealed && step ? [...step.requiredPcs] : []}
         interactionMode={revealed ? "practice" : "neutral-monitor"}
         level={revealed ? 1 : 2}
-        matchState={result ? (result.advance ? "match" : "wrong") : "empty"}
+        matchState={result?.advance ? "match" : result?.status === "wrong" ? "wrong" : "empty"}
         concealNoteNames={!revealed}
         {...(fingerLabels === undefined ? {} : { fingerLabels })}
+        carryNotes={carryNoteList}
         dojoHeight={keyHeight}
         {...(keyExtra > 0 ? { markScale: tallMarkScale(keyHeight * 128 / 150) } : {})}
       />

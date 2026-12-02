@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Pencil } from "lucide-react";
 import { FavoriteIcon, PlayIcon, SearchIcon, StopIcon } from "../../components/icons";
-import { Button, EmptyState, FavoriteDots, ResumeBand, ResumeGoButton, Surface, useTransientFlag } from "../../components/ui";
+import { Button, EmptyState, FavoriteDots, HoverTip, ResumeBand, ResumeGoButton, Surface, useTransientFlag } from "../../components/ui";
 import { ProgressionChordCards } from "../../components/ProgressionChordCards";
 import { ProgressionMidiControl } from "../../components/ProgressionMidiControl";
 import type { ToastFn } from "../../components/notifications/notificationStore";
@@ -482,7 +482,7 @@ function PickerPreview({
         <Button variant="primary" className="lv-vl-preview-practice" data-testid="voicing-loop-preview-practice" onClick={onPractice}>{text.practiceThis}</Button>
         {midiExport ? <ProgressionMidiControl label="MIDI を DAW へドラッグ" progressionName={candidate.title} result={midiExport.result} disabledReason={midiExport.disabledReason} setToast={toast} /> : null}
         <div className="lv-vault-preview-two">
-          {onOpenInVault ? <Button variant="neutral" data-testid="voicing-loop-preview-open" onClick={onOpenInVault} title="進行のページを開きます。コード名・音・タグ・メモを直して保存できます"><Pencil aria-hidden="true" size={16} />開いて編集</Button> : null}
+          {onOpenInVault ? <Button variant="neutral" className="lv-tip-host" data-testid="voicing-loop-preview-open" onClick={onOpenInVault}><Pencil aria-hidden="true" size={16} />開いて編集<HoverTip placement="top">進行のページを開きます。コード名・音・タグ・メモを直して保存できます</HoverTip></Button> : null}
           <Button variant="neutral" data-copied={copied ? "true" : undefined} onClick={() => { void copy().then((ok) => { if (ok !== false) triggerCopied(); }); }} disabled={!block}>
             <span className="lv-copy-icon" aria-hidden="true">{copied ? <Check className="lv-copy-icon-ok" size={16} /> : <Copy size={16} />}</span>
             コードをコピー

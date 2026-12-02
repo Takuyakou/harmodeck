@@ -14,7 +14,7 @@ import { ChordCardMark, cardResult } from "../../../components/practice/ChordCar
 import { PracticeKeyboard } from "../../../components/practice/PracticeKeyboard";
 import {
   COF_FRESHNESS_MARK, COF_KEY_SIGNATURES, COF_ORDER, COF_SCALE_FINGERINGS, cofCompletion, cofKeyFreshness, cofScaleFingerLabels,
-  cofStep1Guide, cofStep2Chords, cofStep3Cadence, judgeCofStep1, judgeCofStep2, judgeCofStep3,
+  cofStep1Guide, cofStep2BassFinger, cofStep2Chords, cofStep3BassFinger, cofStep3Cadence, judgeCofStep1, judgeCofStep2, judgeCofStep3,
   startCofPartial, startCofSession, type CofFingeringHand, type CofResult, type CofSession,
 } from "../../../domain/harmonyLab/circleOfFifths";
 import {
@@ -32,6 +32,7 @@ import { DojoBackButton } from "../DojoBackButton";
 import { useDojoFingering } from "../useDojoFingering";
 import type { FingeringChord } from "../fingering";
 import { PracticeCard } from "../PracticeFrame";
+import { HoverTip } from "../../../components/ui";
 import { tallMarkScale, useStageFit } from "../tallKeyHeight";
 import { nextCofKey } from "./cofFlow";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
@@ -280,8 +281,19 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const fingeringLabels = useMemo(() => {
     if (session.step === 1) return cofScaleFingerLabels(key, rootMidi, hand);
     if (!chordFingeringOn) return undefined;
-    return chordFingerPlans[session.subIndex]?.labels;
-  }, [chordFingeringOn, chordFingerPlans, hand, key, rootMidi, session.step, session.subIndex]);
+    const plan = chordFingerPlans[session.subIndex];
+    if (!plan) return undefined;
+    // V410-01: keep the chord's right-hand labels, but give the left-hand bass the musical fingering instead of L5.
+    if (session.step === 2 || session.step === 3) {
+      const chord = session.step === 2 ? step2[session.subIndex] : step3[session.subIndex];
+      const bass = chord?.lhNotes[0];
+      const finger = session.step === 2 ? cofStep2BassFinger(key, session.subIndex) : cofStep3BassFinger(key, session.subIndex);
+      const labels = new Map(plan.labels);
+      if (bass !== undefined) labels.set(bass, `L${finger}`);
+      return labels;
+    }
+    return plan.labels;
+  }, [chordFingeringOn, chordFingerPlans, hand, key, rootMidi, session.step, session.subIndex, step2, step3]);
 
   const guideNotes = session.step === 1
     ? step1Notes
@@ -462,12 +474,11 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
               return <li key={step} data-done={done || undefined} data-current={current || undefined} aria-current={current ? "step" : undefined}>
                 {current ? <span className="hl-cof-dot">{body}</span> : <button
                   type="button"
-                  className="hl-cof-dot"
+                  className="hl-cof-dot lv-tip-host"
                   data-testid={`cof-partial-${step}`}
-                  title="ここから部分練習（記録対象外）"
                   aria-label={`ステップ ${step} ${STEP_NAMES[step - 1]}：ここから部分練習（記録対象外）`}
                   onClick={() => startPartial(step)}
-                >{body}</button>}
+                >{body}<HoverTip placement="bottom">ここから部分練習（記録対象外）</HoverTip></button>}
               </li>;
             })}
           </ol>
@@ -519,12 +530,11 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
           {partialPass ? null : <button type="button" className="hl-quiet" data-testid="cof-again" onClick={() => startSession(key)}>もう一度</button>}
           {autoStep ? <button
             type="button"
-            className="hl-toggle"
+            className="hl-toggle lv-tip-host"
             data-testid="cof-auto"
             aria-pressed={auto}
-            title="完走すると、少し待って次のキーへ自動で進みます"
             onClick={() => { const on = !auto; if (on) countdownStopped.current = false; setAuto(on); writeFlowAuto(on); }}
-          >自動で次へ {auto ? "ON" : "OFF"}</button> : null}
+          >自動で次へ {auto ? "ON" : "OFF"}<HoverTip placement="bottom">完走すると、少し待って次のキーへ自動で進みます</HoverTip></button> : null}
           {!partialPass && !next.due ? <span className="hl-clear-detail">12キーすべて7日以内です</span> : null}
           <button
             type="button"

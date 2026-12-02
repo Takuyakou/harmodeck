@@ -2,7 +2,6 @@
 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  analysisProfileFeatureDefaults,
   defaultAccuracyFirstFeatureFlags,
   getAccuracyFirstFeatureFlags,
   getAnalysisProfileAnalyzeOptions,
@@ -28,17 +27,22 @@ describe("analysis profile settings", () => {
     });
   });
 
-  it("enables conservative A1 and Candidate Union only in Accuracy First", () => {
+  it("keeps Stable after an older build switched to Accuracy First", () => {
+    // V410-01: the experiment panel is gone; a former opt-in must not survive the upgrade.
     setAnalysisProfile("accuracy-first");
-    expect(getAccuracyFirstFeatureFlags())
-      .toEqual(analysisProfileFeatureDefaults["accuracy-first"]);
+    expect(getAnalysisProfileSettings()).toEqual({
+      profile: "stable",
+      analyzerMode: "phase4-v1",
+      flags: defaultAccuracyFirstFeatureFlags,
+    });
+    expect(getAccuracyFirstFeatureFlags()).toEqual(defaultAccuracyFirstFeatureFlags);
     expect(getAnalysisProfileAnalyzeOptions()).toEqual({
       mode: "phase4-v1",
-      accuracyFirst: analysisProfileFeatureDefaults["accuracy-first"],
+      accuracyFirst: defaultAccuracyFirstFeatureFlags,
     });
   });
 
-  it("round-trips independent rollback flags without enabling Stable-only defaults", () => {
+  it("ignores rollback flags saved by an older build", () => {
     setAnalysisProfile("accuracy-first");
     setAccuracyFirstFeatureFlags({
       bassCompanionCandidates: true,
@@ -46,12 +50,7 @@ describe("analysis profile settings", () => {
       enableObservedFlatNineDominantCandidate: false,
       enableAccuracyCandidateUnion: false,
     });
-    expect(getAccuracyFirstFeatureFlags()).toEqual({
-      bassCompanionCandidates: true,
-      melodyContaminationFilter: false,
-      enableObservedFlatNineDominantCandidate: false,
-      enableAccuracyCandidateUnion: false,
-    });
+    expect(getAccuracyFirstFeatureFlags()).toEqual(defaultAccuracyFirstFeatureFlags);
 
     setAnalysisProfile("stable");
     setAccuracyFirstFeatureFlags({
@@ -60,29 +59,20 @@ describe("analysis profile settings", () => {
       enableObservedFlatNineDominantCandidate: true,
       enableAccuracyCandidateUnion: true,
     });
-    expect(getAccuracyFirstFeatureFlags()).toEqual({
-      bassCompanionCandidates: false,
-      melodyContaminationFilter: false,
-      enableObservedFlatNineDominantCandidate: true,
-      enableAccuracyCandidateUnion: false,
-    });
+    expect(getAccuracyFirstFeatureFlags()).toEqual(defaultAccuracyFirstFeatureFlags);
   });
 
-  it("migrates the legacy accuracy-first payload and old E1 key", () => {
+  it("adopts Stable from the legacy accuracy-first payload and old E1 key saved", () => {
     localStorage.setItem("loopvault.accuracyFirstFeatures", JSON.stringify({
       bassCompanionCandidates: true,
       melodyContaminationFilter: false,
       observedFlatNineDominantCandidate: false,
       enableAccuracyCandidateUnion: false,
     }));
-    expect(getAnalysisProfileSettings()).toMatchObject({
-      profile: "accuracy-first",
-      flags: {
-        bassCompanionCandidates: true,
-        melodyContaminationFilter: false,
-        enableObservedFlatNineDominantCandidate: false,
-        enableAccuracyCandidateUnion: false,
-      },
+    expect(getAnalysisProfileSettings()).toEqual({
+      profile: "stable",
+      analyzerMode: "phase4-v1",
+      flags: defaultAccuracyFirstFeatureFlags,
     });
   });
 

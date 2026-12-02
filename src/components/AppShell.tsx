@@ -171,10 +171,9 @@ export function AppShell({
           <div className="lv-sidebar-footer">
             <button
               type="button"
-              className="lv-sidebar-toggle"
+              className="lv-sidebar-toggle lv-tip-host"
               onClick={toggleCollapsed}
               aria-label={collapsed ? "サイドバーを広げる" : "サイドバーを狭める"}
-              title={collapsed ? "サイドバーを広げる" : "サイドバーを狭める"}
               aria-expanded={!collapsed}
               data-sidebar-toggle
             >

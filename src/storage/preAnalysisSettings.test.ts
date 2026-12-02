@@ -75,25 +75,41 @@ describe("pre-analysis source selection settings", () => {
     })).toBe(true);
   });
 
-  it("can always show the preparation screen in Stable", () => {
+  it("keeps the preparation screen on regardless of an older always-show setting", () => {
     setPreAnalysisSourceSelectionSettings({
       enablePreAnalysisSourceSelection: true,
       alwaysShowPreAnalysis: true,
     });
     expect(shouldOpenPreAnalysis("stable")).toBe(true);
+    expect(getPreAnalysisSourceSelectionSettings()).toEqual(
+      defaultPreAnalysisSourceSelectionSettings,
+    );
   });
 
-  it("provides an immediate rollback flag", () => {
+  it("ignores the stored rollback flag", () => {
     setPreAnalysisSourceSelectionSettings({
       enablePreAnalysisSourceSelection: false,
       alwaysShowPreAnalysis: true,
     });
-    expect(shouldOpenPreAnalysis("accuracy-first")).toBe(false);
-    expect(shouldOpenPreAnalysis("stable")).toBe(false);
+    expect(shouldOpenPreAnalysis("accuracy-first")).toBe(true);
+    expect(shouldOpenPreAnalysis("stable")).toBe(true);
     expect(getPreAnalysisSourceSelectionSettings()).toEqual({
-      enablePreAnalysisSourceSelection: false,
-      alwaysShowPreAnalysis: true,
+      enablePreAnalysisSourceSelection: true,
+      alwaysShowPreAnalysis: false,
     });
+  });
+
+  it("pins the part selection from an older experiment state saved directly", () => {
+    // An environment that once turned the feature off (the value old builds wrote).
+    localStorage.setItem("loopvault.preAnalysisSourceSelection", JSON.stringify({
+      version: 1,
+      enablePreAnalysisSourceSelection: false,
+      alwaysShowPreAnalysis: false,
+    }));
+    expect(getPreAnalysisSourceSelectionSettings()).toEqual(
+      defaultPreAnalysisSourceSelectionSettings,
+    );
+    expect(shouldOpenPreAnalysis("stable")).toBe(true);
   });
 
   it("rejects invalid local data", () => {

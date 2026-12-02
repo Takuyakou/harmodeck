@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   clampWindowBounds,
   MiniWindowController,
+  showMainThenCloseMini,
   type LiveMidiWindowAdapter,
   type LiveMidiWindowHandle,
   type MonitorWorkArea,
@@ -79,5 +80,21 @@ describe("MiniWindowController", () => {
     await controller.showMain();
     expect(test.adapter.showMain).toHaveBeenCalledOnce();
     expect(test.counts().destroyCount).toBe(0);
+  });
+});
+
+describe("V410-01 showMainThenCloseMini", () => {
+  it("closes the mini window only after the main window came forward", async () => {
+    const showMain = vi.fn(async () => undefined);
+    const closeMini = vi.fn(async () => undefined);
+    expect(await showMainThenCloseMini({ showMain }, closeMini)).toBe(true);
+    expect(closeMini).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the mini window open when the main window cannot come forward", async () => {
+    const showMain = vi.fn(async () => { throw new Error("denied"); });
+    const closeMini = vi.fn(async () => undefined);
+    expect(await showMainThenCloseMini({ showMain }, closeMini)).toBe(false);
+    expect(closeMini).not.toHaveBeenCalled();
   });
 });

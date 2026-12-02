@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+﻿import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoHorizontalOverflow } from "./helpers/app";
 import { openDojo, type MidiControl } from "./helpers/p12";
@@ -15,7 +15,7 @@ import {
  * keeps ガイド練習 and 和声ラボ on one screen at 1440×900.
  * P27-02 Phase 1b: the compact home row, the 12 keys on their own line, the 5度圏 Step 1 row, and Track 1's four units
  * (map, small-task tabs, Unit 2's six forms, Unit 3's nine chords, Unit 4's A/B/C minors) at 1280×720 and 960×720.
- * P27-03: all four tracks (17 units, 56 small tasks) are open; the map is a four-column card grid; the stage carries the
+ * P27-03: all four tracks (19 units, 64 small tasks) are open; the map is a four-column card grid; the stage carries the
  * grand-staff toggle, the folding principle, the per-card voice-move badges and the hand-coloured keyboard; the 5度圏
  * screen carries the ring SVG, the signature bar and the 1-2-3 step dots.
  */
@@ -416,7 +416,7 @@ test("P27-02 §5-2-1: the home at 1440×900 — equal compact rows, the mint CTA
   const card = await boxOf(page, "home-harmony-lab");
   const button = await boxOf(page, "home-harmony-lab-resume");
   expect(Math.abs(button.x + button.width - (card.x + card.width - 17)), "the CTA sits at the card's right edge").toBeLessThanOrEqual(2);
-  await expect(page.getByTestId("home-harmony-lab-cof")).toContainText("5度圏ウォームアップ →");
+  await expect(page.getByTestId("home-harmony-lab-cof")).toContainText("5度圏ウォームアップ");
 
   // No vertical scroll: ガイド練習 and 和声ラボ both end inside 900.
   expect(await page.evaluate(() => document.getElementById("main-content")!.scrollTop)).toBe(0);
@@ -638,11 +638,11 @@ test("P27-03 §5-1: the home at 1440×900 opens all four tracks and both links",
   for (const track of ["T1", "T2", "T3", "T4"] as const) {
     await expect(page.getByTestId(`home-harmony-track-${track}`), `${track} has a real progress`).toContainText("ユニット 0/");
   }
-  // Control ⑥: 全17ユニット一覧 stands next to 5度圏ウォームアップ.
+  // Control ⑥: 全ユニット一覧 stands next to 5度圏ウォームアップ.
   const cof = await boxOf(page, "home-harmony-lab-cof");
   const map = await boxOf(page, "home-harmony-lab-map");
   await expect(page.getByTestId("home-harmony-lab-map")).toBeVisible();
-  await expect(page.getByTestId("home-harmony-lab-map")).toHaveText("全17ユニット一覧 →");
+  await expect(page.getByTestId("home-harmony-lab-map")).toHaveText("全ユニット一覧");
   expect(Math.abs(cof.y - map.y), "the two links share a row").toBeLessThanOrEqual(2);
   expect(map.x).toBeGreaterThan(cof.x);
   // The whole card still ends inside 900 with no scrolling.
@@ -655,7 +655,7 @@ test("P27-03 §5-1: the home at 1440×900 opens all four tracks and both links",
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
 });
 
-test("P27-03 §5-2: the map draws all 17 units in track grids", async ({ page }) => {
+test("P27-03 §5-2: the map draws all 19 units in track grids", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "no-midi");
@@ -854,7 +854,7 @@ test("P27-03-fix-2 F16: the home at 1440×900 with the MIDI notice — one scree
   expect(measured.railColumns, "the guide's stops are five by two").toBe(5);
   expect(measured.trackColumns, "the tracks are two by two").toBe(2);
   expect(measured.headHeight, "the harmony head is one row").toBeLessThanOrEqual(40);
-  expect(measured.buttons.map((button) => button.text)).toEqual(["5度圏ウォームアップ →", "全17ユニット一覧 →", "始める"]);
+  expect(measured.buttons.map((button) => button.text)).toEqual(["5度圏ウォームアップ", "全ユニット一覧", "始める"]);
   expect(Math.max(...measured.buttons.map((button) => button.top)) - Math.min(...measured.buttons.map((button) => button.top))).toBeLessThanOrEqual(4);
   expect(measured.lineHeight, "the badge, the description and the resume are one line").toBeLessThanOrEqual(22);
   expect(measured.horizontal).toBe(0);
@@ -999,7 +999,7 @@ test("P27-03-fix-3 G1〜G5: the map's heading is 20px bold with two pills, and t
     expect(measured.cofSize, `${size.width}: the warm-up title`).toBe("15px");
     expect(measured.stripBorder, `${size.width}: the cell line is the li's only`).toBe("0px");
     expect(measured.stripPadding, `${size.width}: no button padding in a cell`).toBe("0px");
-    expect(measured.pills, `${size.width}: two pills`).toEqual([expect.stringMatching(/^習得 \d+ \/ 17 ユニット$/), expect.stringMatching(/^5度圏 \d+ \/ 12 キー$/)]);
+    expect(measured.pills, `${size.width}: two pills`).toEqual([expect.stringMatching(/^習得 \d+ \/ 19 ユニット$/), expect.stringMatching(/^5度圏 \d+ \/ 12 キー$/)]);
     expect(measured.headHeight, `${size.width}: the heading band`).toBe(59);
     expect(measured.horizontal, `${size.width}: no sideways spill`).toBe(0);
     if (size.width >= 1680) {
@@ -1345,7 +1345,7 @@ test("P27-03-fix-2 F7: the map and the stage show the words in Japanese", async 
 });
 
 /**
- * Walk all 56 small tasks of the 17 units, calling `visit` once per task. Unit 2 has no drill tabs (it is the
+ * Walk all 64 small tasks of the 19 units, calling `visit` once per task. Unit 2 has no drill tabs (it is the
  * メジャー/マイナー × 形 1〜3 selector), so it is opened through its own two groups.
  */
 async function forEveryDrill(page: Page, visit: (unitId: string, drillId: string) => Promise<void>): Promise<void> {

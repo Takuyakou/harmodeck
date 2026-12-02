@@ -6,7 +6,7 @@ import { defaultLiveMidiStore } from "../liveMidi/defaultLiveMidiStore";
 import { resolvePreferredInput } from "../liveMidi/deviceSelection";
 import { closeMidiPanel, midiPanelStore, openMidiPanel } from "../liveMidi/midiPanel";
 import { useMidiConnection } from "../liveMidi/useMidiConnection";
-import { Button, Select } from "./ui";
+import { Button, HoverTip, Select } from "./ui";
 
 /** P14 §4: the header button and the panel it opens. Both read their state from `useMidiConnection`. */
 
@@ -31,16 +31,16 @@ export function MidiConnectionButton({ openLiveMidi, openSettings }: { openLiveM
       <button
         ref={buttonRef}
         type="button"
-        className="lv-midi-chip"
+        className="lv-midi-chip lv-tip-host"
         data-midi-kind={view.kind}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={`MIDI 入力：${view.label}`}
-        title={`MIDI 入力：${view.label}`}
         onClick={() => (open ? closeMidiPanel() : openMidiPanel(buttonRef.current ?? undefined))}
       >
         <span className="lv-midi-dot" aria-hidden="true" />
         <span className="lv-midi-label">{view.label}</span>
+        {!open ? <HoverTip>MIDI 入力を選ぶ</HoverTip> : null}
       </button>
       {open ? <MidiConnectionPanel anchor={buttonRef} openLiveMidi={openLiveMidi} openSettings={openSettings} /> : null}
     </div>

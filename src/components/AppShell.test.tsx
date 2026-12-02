@@ -175,7 +175,7 @@ describe("AppShell (P8.9-02)", () => {
     expect(mute.getAttribute("aria-label")).toBe("MIDI 鍵盤の同期音：ON（クリックでミュート）");
     // V401-01-fix-1: the header draws its own tip; the browser's tooltip must not appear as well.
     expect(mute.getAttribute("title")).toBeNull();
-    const tip = () => container.querySelector("[data-midi-mute-tooltip]")?.textContent;
+    const tip = () => container.querySelector("[data-midi-mute-tooltip]")?.getAttribute("data-tip");
     expect(tip()).toBe("MIDI演奏の音を出さない");
     await act(async () => mute.click());
     expect(mute.getAttribute("aria-pressed")).toBe("true");
@@ -204,7 +204,7 @@ describe("AppShell (P8.9-02)", () => {
     const knob = container.querySelector<HTMLElement>('[role="slider"][aria-label="マスター音量"]')!;
     expect(knob.closest(".lv-volume-group")?.querySelector("[data-playback-level-meter]")).not.toBeNull();
     expect(knob.getAttribute("aria-valuenow")).toBe("72");
-    expect(knob.querySelector("[data-volume-tooltip]")?.textContent).toBe("音量 72%");
+    expect(knob.querySelector("[data-volume-tooltip]")?.getAttribute("data-tip")).toBe("音量 72%");
     const fire = async (event: Event) => { await act(async () => { knob.dispatchEvent(event); }); };
     const last = () => onMasterVolumeChange.mock.lastCall?.[0];
 

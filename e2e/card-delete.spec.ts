@@ -43,7 +43,7 @@ test("P17-01 capture: the card menu opens with right-click and Shift+F10 and clo
   await importScenario(page, "plain-8");
   await cards(page).nth(1).click({ button: "right" });
   await expect(menu(page)).toBeVisible();
-  await expect(menu(page).getByRole("menuitem", { name: /前とつなぐ/ })).toBeEnabled();
+  await expect(menu(page).getByRole("menuitem", { name: /前のカードと結合/ })).toBeEnabled();
   await expect(menu(page).getByRole("menuitem", { name: /消して前を伸ばす/ })).toBeVisible();
   await expect(menu(page).getByRole("menuitem", { name: /^消して詰める/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -58,7 +58,7 @@ test("P17-01 capture: the card menu opens with right-click and Shift+F10 and clo
 test("P17-01 capture: merge and split work from the menu", async ({ page }) => {
   await importScenario(page, "plain-8");
   await cards(page).nth(1).click({ button: "right" });
-  await menu(page).getByRole("menuitem", { name: /次とつなぐ/ }).click();
+  await menu(page).getByRole("menuitem", { name: /次のカードと結合/ }).click();
   await expect(cards(page)).toHaveCount(7);
   await page.keyboard.press("Control+z");
   await expect(cards(page)).toHaveCount(8);

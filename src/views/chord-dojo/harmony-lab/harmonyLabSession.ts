@@ -237,3 +237,11 @@ export function harmonyStepFunctions(
     };
   }), { tonicPc: keyPc, mode: tonality });
 }
+
+/**
+ * V410-01: keys still held from the card just passed. While every held key is one of them, the next card is neither
+ * judged nor shown red; a new key (not in the carry) starts judging again.
+ */
+export function isCarryRelease(held: readonly number[], carry: ReadonlySet<number>): boolean {
+  return held.length > 0 && held.every((note) => carry.has(note));
+}

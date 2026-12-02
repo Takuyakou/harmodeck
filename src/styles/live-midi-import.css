@@ -7,6 +7,31 @@
     padding: 20px;
   }
 
+  .lv-live-import-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  /* V410-01: × only closes the dialog; the played chords stay in the small window. */
+  .lv-live-import-close {
+    display: inline-flex;
+    width: 32px;
+    height: 32px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--lv-text-muted);
+  }
+
+  .lv-live-import-close:hover,
+  .lv-live-import-close:focus-visible {
+    background: var(--lv-surface-raised);
+    color: var(--lv-text);
+  }
+
   .lv-live-import-title {
     margin: 0;
     color: var(--lv-text);
@@ -171,6 +196,19 @@
     font-size: 13px;
   }
 
+  /* V410-01: one name only — no 保存先 choice. */
+  .lv-live-import-name {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--lv-text);
+    font-size: 13px;
+  }
+
+  .lv-live-import-name .lv-live-import-input {
+    width: 100%;
+  }
+
   .lv-live-import-input:disabled {
     opacity: 0.5;
   }
@@ -178,12 +216,31 @@
   .lv-live-import-actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 8px;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px;
+    padding-top: 16px;
+    border-top: 1px solid var(--lv-line);
   }
 
-  .lv-live-import-actions > :first-child {
-    margin-right: auto;
+  .lv-live-import-actions-sep {
+    width: 1px;
+    height: 22px;
+    margin: 0 2px;
+    background: var(--lv-line);
+  }
+
+  /* V410-01: the destructive way out is an outlined red button, not a quiet ghost. */
+  .lv-live-import-discard {
+    border: 1px solid rgba(240, 106, 122, 0.42);
+    background: rgba(240, 106, 122, 0.06);
+    color: #f497a2;
+  }
+
+  .lv-live-import-discard:hover:not(:disabled) {
+    border-color: var(--lv-danger);
+    background: rgba(240, 106, 122, 0.16);
+    color: #ffb8c0;
   }
 
   @media (max-width: 520px) {

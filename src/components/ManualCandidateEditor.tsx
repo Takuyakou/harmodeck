@@ -542,14 +542,11 @@ export function ManualCandidateEditor({
           // one that would have to be kept in step with it.
           <SaveProgressionPopover
             initialTitle={save.initialTitle}
-            ideas={save.ideas}
             defaultNextAction={save.defaultNextAction}
             copy={copy}
             onCreate={(title, nextAction, userVerified) => (
               save.onCreate(draft, title, nextAction, userVerified)
             )}
-            onAppend={(ideaId, userVerified) => save.onAppend(draft, ideaId, userVerified)}
-            onCopyMemo={() => false}
             onSaved={() => onSave?.(draft)}
           />
         )}

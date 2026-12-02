@@ -12,9 +12,9 @@ import type { HarmonyKey, HarmonyStepSpec } from "../types";
 const pc = (value: number) => ((value % 12) + 12) % 12;
 const notesOf = (spec: ReturnType<typeof getDrillSpec>) => spec!.steps.map((step) => step.expectedVoicing);
 
-describe("P27-02 canonical 17-unit slugs", () => {
+describe("P27-02 canonical 19-unit slugs", () => {
   it("keeps the design's order and numbers", () => {
-    expect(HARMONY_LAB_UNIT_SLUGS).toHaveLength(17);
+    expect(HARMONY_LAB_UNIT_SLUGS).toHaveLength(19);
     expect(RE_EXPORTED_SLUGS).toBe(HARMONY_LAB_UNIT_SLUGS);
     expect(unitNumber("triad-foundation")).toBe(1);
     expect(unitNumber("dominant-seventh")).toBe(2);
@@ -24,6 +24,8 @@ describe("P27-02 canonical 17-unit slugs", () => {
     expect(unitNumber("diatonic-7th-cycle")).toBe(8);
     expect(unitNumber("tritone-substitution")).toBe(16);
     expect(unitNumber("chromatic-tension-scales")).toBe(17);
+    expect(unitNumber("pedal-and-line-cliche")).toBe(18);
+    expect(unitNumber("passing-diminished")).toBe(19);
   });
 
   it("has Track 1's four units and 16 drills", () => {
@@ -168,12 +170,13 @@ describe("P27-02 hand-written literals", () => {
 });
 
 describe("P27-03-fix-2 F13: every minor small task recommends Cm, Am and Dm", () => {
-  it("gives all seven minor drills [0, 9, 2]", () => {
+  it("gives all eight minor drills [0, 9, 2]", () => {
     const minorDrills = allHarmonyDrills().filter((drill) => drill.tonality === "minor");
     expect(minorDrills.map((drill) => `${drill.unitId}/${drill.drillId}`)).toEqual([
       "dominant-seventh/minor-form1", "dominant-seventh/minor-form2", "dominant-seventh/minor-form3",
       "minor-scales-in-practice/natural-minor", "minor-scales-in-practice/harmonic-minor",
       "minor-scales-in-practice/melodic-minor", "minor-scales-in-practice/mixed-minor-line",
+      "pedal-and-line-cliche/minor-line-cliche",
     ]);
     for (const drill of minorDrills) expect(drill.defaultKeys, drill.drillId).toEqual([0, 9, 2]);
   });

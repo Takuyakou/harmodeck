@@ -27,7 +27,6 @@ async function renderVault(props: Partial<ComponentProps<typeof VaultView>>) {
   await act(async () => root.render(
     <VaultView
       ideas={[]}
-      openDetail={vi.fn()}
       openCapture={vi.fn()}
       updateIdea={vi.fn()}
       updateProgressionBlock={vi.fn()}
@@ -78,18 +77,16 @@ describe("P23-10 Vault list", () => {
     await view.unmount();
   });
 
-  it("V9: the folded 「進行のない曲」 stays at the bottom while nothing is filtered", async () => {
+  it("V9: an Idea without a progression is not listed at all (the 進行のない曲 panel is gone in v4.1)", async () => {
     const view = await renderVault({
       ideas: [
         makeIdea({ id: "with", progressionBlocks: [block("w", "2026-07-15T00:00:00.000Z", { detectedKey: "C major" })] }),
         makeIdea({ id: "without", title: "メモだけの曲", progressionBlocks: [] }),
       ],
     });
-    const orphans = view.container.querySelector("[data-testid='vault-orphan-ideas']")!;
-    expect(orphans.textContent).toContain("進行のない曲（1件）");
-    expect(orphans.querySelector("button")?.getAttribute("aria-expanded")).toBe("false");
-    await act(async () => view.container.querySelector<HTMLButtonElement>("[data-key-cell='major:0']")!.click());
     expect(view.container.querySelector("[data-testid='vault-orphan-ideas']")).toBeNull();
+    expect(view.container.textContent).not.toContain("メモだけの曲");
+    expect(view.container.querySelectorAll(".lv-vault-row")).toHaveLength(1);
     await view.unmount();
   });
 });

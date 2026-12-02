@@ -57,7 +57,7 @@ export interface HomeSummary {
   lastPractised: Partial<Record<PracticeKind, number>>;
 }
 
-export const HOME_RECENT_LIMIT = 4;
+export const HOME_RECENT_LIMIT = 3;
 
 /** Pure Home aggregation; the view only renders what this returns. */
 export function deriveHomeSummary(

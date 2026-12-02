@@ -530,7 +530,7 @@ test("P10.1 「押して鳴らす」: on by default, a plain click plays the car
   const cards = workspace.getByTestId("correction-card");
   const playingB = workspace.getByTestId("correction-play-card");
   const toggle = workspace.getByTestId("card-preview-sound-toggle");
-  await expect(toggle).toHaveAttribute("aria-checked", "true");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
   await cards.nth(2).click();
   await expect(playingB).toHaveAttribute("aria-pressed", "true");
   await cards.nth(4).click({ modifiers: ["Shift"] });
@@ -539,10 +539,10 @@ test("P10.1 「押して鳴らす」: on by default, a plain click plays the car
 
   // Off is remembered, and then a click only selects.
   await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await page.reload();
   await importScenario(page, "plain-8");
-  await expect(page.getByTestId("card-preview-sound-toggle")).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByTestId("card-preview-sound-toggle")).toHaveAttribute("aria-pressed", "false");
   await page.getByTestId("correction-card").nth(1).click();
   await expect(page.getByTestId("correction-play-card")).toHaveAttribute("aria-pressed", "false");
 });
@@ -673,10 +673,10 @@ test("P10.1 Space plays and stops after any button or checkbox, without pressing
 
   const box = workspace.getByTestId("card-preview-sound-toggle");
   await box.click(); // off
-  await expect(box).toHaveAttribute("aria-checked", "false");
+  await expect(box).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Space");
   await expect(play).toHaveAttribute("aria-pressed", "true");
-  await expect(box).toHaveAttribute("aria-checked", "false"); // not switched by the Space
+  await expect(box).toHaveAttribute("aria-pressed", "false"); // not switched by the Space
   await page.keyboard.press("Space");
   await expect(play).toHaveAttribute("aria-pressed", "false");
 
@@ -684,8 +684,7 @@ test("P10.1 Space plays and stops after any button or checkbox, without pressing
   await page.keyboard.press("Escape"); // the settings menu, still open, covers the panel's top
   await openRecommendedRanges(page);
   await workspace.getByTestId("correction-recommended").getByRole("button").first().click();
-  await workspace.getByTestId("correction-save-form").getByRole("button", { name: /Vault に保存/, exact: true }).click();
-  const title = page.locator('form[role="dialog"] input[name="progression-title"]');
+  const title = workspace.getByTestId("correction-save-name");
   await title.fill("a");
   await title.press("Space");
   await expect(title).toHaveValue("a ");
@@ -846,12 +845,10 @@ test("P10.1 BPM sets the speed of the sound and the playhead together, can be un
   // Saved with the progression.
   await openRecommendedRanges(page);
   await workspace.getByTestId("correction-recommended").getByRole("button").first().click();
-  await workspace.getByTestId("correction-save-form").getByRole("button", { name: /Vault に保存/, exact: true }).click();
-  const form = page.locator('form[role="dialog"]:has(input[name="progression-title"])');
-  await form.locator('input[name="progression-title"]').fill("テンポ 60");
-  await form.getByRole("button", { name: /保存/, exact: true }).click();
-  await expect(form).toBeHidden();
-  await page.locator('[data-nav="vault"]').click();
+  const form = workspace.getByTestId("correction-save-form");
+  await form.getByTestId("correction-save-name").fill("テンポ 60");
+  await form.getByTestId("correction-save-direct").click();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
   await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
   await expect(page.locator("[data-progression-detail-view]").getByTestId("correction-tempo")).toHaveValue("60");
 });
@@ -1274,7 +1271,7 @@ test("P26 C9b: a recommended range scrolls its first bar to one bar from the lef
   await importScenario(page, "long-64");
   const workspace = page.getByTestId("correction-workspace");
   await workspace.getByRole("button", { name: "4小節", exact: true }).click();
-  await expect(workspace.getByTestId("card-preview-sound-toggle")).toHaveAttribute("aria-checked", "true");
+  await expect(workspace.getByTestId("card-preview-sound-toggle")).toHaveAttribute("aria-pressed", "true");
   const scroll = workspace.getByTestId("correction-timeline-scroll");
   const width = await scroll.evaluate((element) => element.clientWidth);
   await openRecommendedRanges(page);
@@ -1515,4 +1512,50 @@ test("C9k: the MIDI capture roll has the same −/+ (a pitch row grows 2px and r
   await shrink.click();
   await expect.poll(async () => (await key.boundingBox())!.height).toBeCloseTo(base, 1);
   await expect(shrink).toBeDisabled();
+});
+
+test("V410-01-fix-2: a MIDI that cannot be read keeps the edits and the undo history", async ({ page }) => {
+  await importScenario(page, "plain-8");
+  const workspace = page.getByTestId("correction-workspace");
+  await selectCard(page, 0);
+  await workspace.getByTestId("correction-mode-edit").click();
+  await workspace.getByTestId("correction-add-note").click();
+  await workspace.getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(1).click();
+  await editCount(page, 1);
+  await dropMidi(page, new Uint8Array([1, 2, 3, 4, 5]), "broken.mid");
+  // The failed read closes its cover without unmounting the workspace or its history.
+  await expect(page.getByTestId("capture-analysis-progress")).toHaveCount(0);
+  await expect(workspace).toBeVisible();
+  await editCount(page, 1);
+  await expect(workspace.getByTestId("correction-note-list")).toContainText("手動で足した音");
+  await workspace.getByTestId("correction-undo").click();
+  await editCount(page, 0);
+});
+test("V410-01-fix-2: a later low bass leaves air above the roll's bottom, not a bar on the scrollbar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await importScenario(page, "plain-8");
+  // plain-8's second bar bass is A1, below the first card's C2; the old first-card range stuck it to the bottom.
+  const measured = await page.evaluate(() => {
+    const notes = [...document.querySelectorAll<HTMLElement>(".lv-cw-note")];
+    const low = notes.reduce((left, right) => Number(left.dataset.pitch) <= Number(right.dataset.pitch) ? left : right);
+    const bar = low.getBoundingClientRect();
+    const body = document.querySelector<HTMLElement>(".lv-cw-body")!.getBoundingClientRect();
+    const scroll = document.querySelector<HTMLElement>(".lv-cw-scroll")!.getBoundingClientRect();
+    const roll = document.querySelector<HTMLElement>("[data-testid='correction-piano-roll']")!;
+    return {
+      pitch: Number(low.dataset.pitch),
+      barBottom: bar.bottom,
+      bodyBottom: body.bottom,
+      scrollBottom: scroll.bottom,
+      rangeMin: Number(roll.dataset.rangeMin),
+      rangeMax: Number(roll.dataset.rangeMax),
+      barHeight: bar.height,
+    };
+  });
+  console.log("ROLL_LOW_BASS:", JSON.stringify(measured));
+  expect(measured.rangeMin).toBeLessThanOrEqual(measured.pitch - 5);
+  expect(measured.rangeMax - measured.rangeMin).toBeGreaterThanOrEqual(24);
+  // The lowest bar stays wholly above both the roll's visible bottom and the horizontal scrollbar.
+  expect(measured.barBottom).toBeLessThanOrEqual(measured.bodyBottom - 2);
+  expect(measured.barBottom).toBeLessThanOrEqual(measured.scrollBottom - 2);
 });

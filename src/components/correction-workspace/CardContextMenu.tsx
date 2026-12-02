@@ -125,9 +125,9 @@ export function CardContextMenu(props: CardContextMenuProps) {
     >
       {props.rangePending ? item("cancel-range", "範囲の選択をやめる", props.onCancelRange) : null}
       <div className="lv-cw-menu-group" role="group" aria-label="形を変える">
-        {item("merge-previous", "前とつなぐ", props.onMergePrevious, { disabled: !props.hasPrevious })}
-        {item("merge-next", <>次とつなぐ <kbd>M</kbd></>, props.onMergeNext, { disabled: !props.hasNext })}
-        {item("split", <>{props.progression ? "分けて足す" : "分ける"} <kbd>S</kbd></>, props.onSplit)}
+        {item("merge-previous", "前のカードと結合", props.onMergePrevious, { disabled: !props.hasPrevious })}
+        {item("merge-next", <>次のカードと結合 <kbd>M</kbd></>, props.onMergeNext, { disabled: !props.hasNext })}
+        {item("split", <>{props.progression ? "2つに分割" : "分ける"} <kbd>S</kbd></>, props.onSplit)}
       </div>
       <div className="lv-cw-menu-group" role="group" aria-label="名前">
         {item("name", <>名前を入力 <kbd>F2</kbd></>, props.onTypeName)}

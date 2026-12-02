@@ -31,7 +31,9 @@ async function saveProgression(page: Page) {
   await capture.getByTestId("text-progression-input").fill("| Cmaj7 | Am7 | Dm7 | G7 |");
   await capture.getByTestId("text-progression-name").fill("P23-06b Fixture");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 }
 
 test("E1 the app-wide BPM reaches Rhythm Echo", async ({ page }) => {

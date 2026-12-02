@@ -175,7 +175,9 @@ test("P23-31 C9: a saved progression's degrees and role colours agree with the V
   await chooseTextSetting(capture, "text-progression-key", "C major");
   await capture.getByTestId("text-progression-name").fill("P23-31 Vault Parity");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/)).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 
   await page.locator('[data-nav="vault"]').click();
   await expect(page.locator(".lv-vault-row")).toHaveCount(1);

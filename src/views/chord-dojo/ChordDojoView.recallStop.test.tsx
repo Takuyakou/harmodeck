@@ -30,6 +30,33 @@ const press = async (key: string) => {
   await settle();
 };
 
+it("V410-01: the function colour shows only on a card whose answer is shown", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root!.render(<ChordDojoView ideas={[]} />));
+  await settle(200);
+  await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("定番の進行"))!.click());
+  await settle(150);
+  const card = [...host.querySelectorAll(".dojo-builtin-card")].find((element) => element.querySelector("h2,h3,h4")?.textContent === "王道進行")!;
+  await act(async () => [...card.querySelectorAll("button")].find((button) => /を練習する$/.test(button.getAttribute("aria-label") ?? button.textContent ?? ""))!.click());
+  await settle(150);
+
+  const cards = () => [...host.querySelectorAll<HTMLElement>(".dojo-chord-cards button")];
+  const withFn = () => cards().filter((element) => element.dataset.fn !== undefined);
+  // ① 見て弾く: every answer is shown, so every card carries its function colour.
+  expect(withFn()).toHaveLength(cards().length);
+
+  const answer = async () => { await press(" "); await press("y"); await settle(80); };
+  for (let i = 0; i < 4; i += 1) { await answer(); await press("Enter"); await settle(80); }
+  expect(host.querySelector(".dojo")?.getAttribute("data-dojo-cursor")).toBe("0:memorize:0:0");
+  // ③ 覚えて弾く（名前を隠す）: no function colour may leak the chord while the answer is unseen.
+  await press("Enter");
+  await settle(80);
+  expect(host.querySelector(".dojo")?.getAttribute("data-dojo-cursor")).toBe("0:recall:0:0");
+  expect(withFn()).toHaveLength(0);
+}, 30_000);
+
 it("a second call with the answer that stopped ② does not skip the question (the save still going)", async () => {
   const host = document.createElement("div");
   document.body.append(host);

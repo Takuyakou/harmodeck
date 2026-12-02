@@ -10,6 +10,7 @@ import type { ChordSymbol } from "../../domain/types";
 import type { GeneratedShapeChoice } from "../../domain/voicingShapes";
 import { KeyCap } from "./TextHelpKeyList";
 import type { PresenceRender } from "../motion/Presence";
+import { HoverTip } from "../ui";
 
 export type DockScope = "one" | "same" | "all";
 
@@ -237,25 +238,25 @@ export function TextCardDock(props: TextCardDockProps) {
             border: `1px solid ${LINE_SOFT}`, borderRadius: 10, background: "#0a1019" }}>
             {props.scopes.map((scope) => {
               const on = scope.id === props.scope;
-              return <button key={scope.id} type="button" aria-pressed={on} title={scope.title} data-scope={scope.id}
+              return <button key={scope.id} type="button" className="lv-tip-host" aria-pressed={on} data-scope={scope.id}
                 onClick={() => props.onScope(scope.id)} style={{
                   height: 28, padding: "0 12px", border: 0, borderRadius: 7, background: on ? "#123b3a" : "transparent",
                   boxShadow: on ? "inset 0 0 0 1px #42d8c6" : "none", color: on ? "#42d8c6" : "#a5b2c6", fontSize: 12,
                   fontWeight: on ? 700 : 500, whiteSpace: "nowrap",
-                }}>{wide ? scope.label : (scope.shortLabel ?? scope.label)}</button>;
+                }}>{wide ? scope.label : (scope.shortLabel ?? scope.label)}<HoverTip>{scope.title}</HoverTip></button>;
             })}
           </div>
         )}
         {rest ? null : <div style={{ display: "flex", gap: 6 }}>
-          <button type="button" className="lv-dock-ghost" aria-label="元に戻す" title="元に戻す (Ctrl+Z)" disabled={!props.undoEnabled}
+          <button type="button" className="lv-dock-ghost lv-tip-host" aria-label="元に戻す" disabled={!props.undoEnabled}
             onClick={props.onUndo} style={{ ...ghostButton, width: 32, opacity: props.undoEnabled ? 1 : 0.4 }}>
             <svg aria-hidden="true" width="14" height="13" viewBox="0 0 14 13" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"
               strokeLinejoin="round"><path d="M4.5 1.5 1.5 4.5l3 3" /><path d="M1.5 4.5h7a4 4 0 0 1 0 8H5" /></svg>
+            <HoverTip>元に戻す (Ctrl+Z)</HoverTip>
           </button>
           {/* V17: right of the undo button, always there; faded and off while nothing was changed. */}
-          <button type="button" className="lv-dock-ghost" data-testid="text-dock-reset" onClick={props.onReset} disabled={!props.resetEnabled}
-            title="このカードを最初の音(基本のおすすめ)に戻します"
-            style={{ ...ghostButton, padding: "0 10px", color: "#a5b2c6", opacity: props.resetEnabled ? 1 : 0.4 }}>{"最初から"}</button>
+          <button type="button" className="lv-dock-ghost lv-tip-host" data-testid="text-dock-reset" onClick={props.onReset} disabled={!props.resetEnabled}
+            style={{ ...ghostButton, padding: "0 10px", color: "#a5b2c6", opacity: props.resetEnabled ? 1 : 0.4 }}>{"最初から"}<HoverTip>このカードを最初の音(基本のおすすめ)に戻します</HoverTip></button>
         </div>}
         <span style={{ flex: 1 }} />
         {rest ? null : <>
@@ -269,9 +270,10 @@ export function TextCardDock(props: TextCardDockProps) {
           }}><svg aria-hidden="true" width="11" height="12" viewBox="0 0 11 12" fill="currentColor"><path d="M1 1v10l9-5z" /></svg>{"鳴らす"}
             <kbd className="lv-text-kbd" style={{ color: "#42d8c6", borderColor: "rgb(66 216 198 / 45%)" }}>{"Enter"}</kbd></button>
         </>}
-        <button type="button" className="lv-dock-ghost" aria-label="閉じる" title="閉じる (Esc)" data-testid="text-dock-close" onClick={props.onClose}
+        <button type="button" className="lv-dock-ghost lv-tip-host" aria-label="閉じる" data-testid="text-dock-close" onClick={props.onClose}
           style={{ ...ghostButton, width: 28, border: 0, color: "#a5b2c6" }}>
           <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l8 8M10 2l-8 8" /></svg>
+          <HoverTip>閉じる (Esc)</HoverTip>
         </button>
       </div>
       {rest ? null : (
@@ -361,10 +363,10 @@ export function TextCardDock(props: TextCardDockProps) {
                     <StepButton label="1 オクターブ下げる" title="1 オクターブ下げる (Shift+↓)" text="↓" onClick={() => props.onOctave(-1)} />
                     <StepButton label="1 オクターブ上げる" title="1 オクターブ上げる (Shift+↑)" text="↑" onClick={() => props.onOctave(1)} />
                   </StepGroup>
-                  <button type="button" className="lv-dock-ghost" data-testid="text-dock-approach" title="1 つ前のカードの音から、なるべく動かない転回と高さにします (S)"
+                  <button type="button" className="lv-dock-ghost lv-tip-host" data-testid="text-dock-approach"
                     disabled={props.approachDisabled}
                     onClick={props.onApproach} style={{ ...ghostButton, height: 30, gap: 6, padding: "0 9px", opacity: props.approachDisabled ? 0.4 : 1 }}>
-                    {"前のコードに近づける"}<KeyCap>{"S"}</KeyCap></button>
+                    {"前のコードに近づける"}<KeyCap>{"S"}</KeyCap><HoverTip placement="top">1 つ前のカードの音から、なるべく動かない転回と高さにします (S)</HoverTip></button>
                 </div>
               </div>
               <div className="lv-dock-face" data-off={midiOn ? undefined : true} aria-hidden={midiOn ? undefined : true}

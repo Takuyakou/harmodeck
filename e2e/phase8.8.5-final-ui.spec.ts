@@ -11,8 +11,8 @@ test("Final Capture empty and populated states follow the single-toolbar contrac
   await expect(header.locator(".lv-app-header-title")).toHaveText("取り込む");
   await expect(header).not.toContainText("MIDIやテキストからコード進行を採集");
   await expect(header.getByTestId("capture-input-mode")).toHaveCount(1);
-  // P8.9-08: icon-only; the name is in the tooltip.
-  await expect(header.getByTestId("global-metronome")).toHaveAttribute("title", /メトロノーム/);
+  // P8.9-08 / V410-01: icon-only; the name is in the shared hover chip.
+  await expect(header.getByTestId("global-metronome").locator(".lv-tip")).toHaveAttribute("data-tip", /メトロノーム/);
   await page.getByTestId("capture-input-mode").getByRole("button", { name: "テキスト" }).click();
   const capture = page.getByTestId("text-progression-capture");
   const toolbar = capture.getByTestId("text-capture-toolbar");
@@ -102,7 +102,7 @@ test("Final Capture keeps transport states, BPM provenance and offline font acce
   const metro = page.getByTestId("global-metronome");
   await metro.click();
   await expect(metro).toHaveAttribute("aria-pressed", "true");
-  await expect(metro).toHaveAttribute("title", "メトロノーム：ON");
+  await expect(metro.locator(".lv-tip")).toHaveAttribute("data-tip", "練習中メトロノーム音を再生します ON");
   const audit = await new AxeBuilder({ page: page as never }).include("[data-testid='text-progression-capture']").analyze();
   expect(audit.violations.filter(item => item.impact === "critical" || item.impact === "serious")).toEqual([]);
 });

@@ -2,14 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { playbackController, type PlaybackController, type PlayingSource } from "../audio/playbackController";
 import { historyToSavedProgressionBlock } from "../domain/liveMidi/historyImport";
 import type { LiveChordHistoryEntry } from "../domain/liveMidi";
-import type { SongIdea } from "../domain/types";
 import type { AppCopy } from "../i18n";
 import { ChordName } from "./ChordName";
 import { useGlobalBpm } from "./GlobalBpmProvider";
 import { Modal } from "./Modal";
 import { usePreviewSound } from "./PreviewSoundProvider";
-import { Check } from "lucide-react";
-import { Button, Select, useSaveButtonState } from "./ui";
+import { Check, Trash2, X } from "lucide-react";
+import { Button, HoverTip, useSaveButtonState } from "./ui";
 
 export interface LiveMidiImportRequest {
   startIndex: number;
@@ -36,14 +35,15 @@ export function liveMidiImportTitle(history: readonly LiveChordHistoryEntry[], s
  * P23-19: what was played in Live MIDI, saved to the Vault. The chords are numbered buttons; the first press
  * sets where the range starts, the second where it ends. `start` and `end` are 0-based and both inside the range.
  */
-export function LiveMidiImportDialog({ history, ideas, copy: _copy, onCancel, onContinue, onSave, controller = playbackController }: {
+export function LiveMidiImportDialog({ history, copy: _copy, onCancel, onContinue, onClose, onSave, controller = playbackController }: {
   history: readonly LiveChordHistoryEntry[];
-  ideas: readonly SongIdea[];
   copy: AppCopy["liveMidi"];
-  /** 保存しない: the played chords are thrown away. */
+  /** 履歴を破棄して終了: the played chords are thrown away and Live MIDI ends. */
   onCancel: () => void;
-  /** 続けて弾く: back to the small window; the played chords stay. */
+  /** 続けて弾く: back to the small Live MIDI window with the played chords kept. */
   onContinue: () => void;
+  /** × / Esc: close only this dialog and stay on the main screen; keep the played chords in the store. */
+  onClose: () => void;
   onSave: (request: LiveMidiImportRequest) => void;
   /** Test seam; the app's one playback controller by default. */
   controller?: Pick<PlaybackController, "play" | "toggle" | "stop">;
@@ -54,15 +54,12 @@ export function LiveMidiImportDialog({ history, ideas, copy: _copy, onCancel, on
   // The chord pressed first while a range is being picked; the next press closes the range.
   const [anchor, setAnchor] = useState<number>();
   const saveBtn = useSaveButtonState();
-  const [target, setTarget] = useState<"new" | "existing">("new");
-  const [ideaId, setIdeaId] = useState(ideas[0]?.id ?? "");
   const [title, setTitle] = useState(() => liveMidiImportTitle(history, 0, last));
   const [titleEdited, setTitleEdited] = useState(false);
   const { sound } = usePreviewSound();
   const { bpm } = useGlobalBpm();
   const count = end - start + 1;
-  const valid = history.length > 0 && count >= 1
-    && (target === "new" ? title.trim().length > 0 : ideaId !== "");
+  const valid = history.length > 0 && count >= 1 && title.trim().length > 0;
 
   useEffect(() => () => controller.stop(), [controller]);
 
@@ -99,7 +96,7 @@ export function LiveMidiImportDialog({ history, ideas, copy: _copy, onCancel, on
   };
 
   return (
-    <Modal onClose={onContinue} closeOnBackdrop={false} ariaLabelledBy="live-midi-import-title" panelClassName="lv-dialog-16 w-full max-w-2xl">
+    <Modal onClose={onClose} closeOnBackdrop={false} ariaLabelledBy="live-midi-import-title" panelClassName="lv-dialog-16 w-full max-w-2xl">
       <form
         className="lv-live-import"
         data-testid="live-midi-import"
@@ -110,11 +107,17 @@ export function LiveMidiImportDialog({ history, ideas, copy: _copy, onCancel, on
           onSave({
             startIndex: start,
             endIndex: end + 1,
-            ...(target === "new" ? { newIdeaTitle: title.trim() } : { ideaId }),
+            newIdeaTitle: title.trim(),
           });
         }}
       >
-        <h2 id="live-midi-import-title" className="lv-live-import-title">弾いたコードを Vault へ保存</h2>
+        <div className="lv-live-import-head">
+          <h2 id="live-midi-import-title" className="lv-live-import-title">弾いたコードを Vault へ保存</h2>
+          <button type="button" className="lv-live-import-close lv-tip-host" aria-label="閉じる" onClick={onClose}>
+            <X aria-hidden="true" size={16} />
+            <HoverTip end>閉じる</HoverTip>
+          </button>
+        </div>
         <p className="lv-live-import-text">今回弾いた <b>{history.length}</b> 個のコードから、残す所を選びます。</p>
 
         <div className="lv-live-import-range">
@@ -152,55 +155,39 @@ export function LiveMidiImportDialog({ history, ideas, copy: _copy, onCancel, on
           </Button>
           <span className="lv-live-import-hint">
             {anchor === undefined
-              ? "始まりのコードを押し、次に終わりのコードを押します。押すと音も鳴ります。"
+              ? "始まりのコードを押し、次に終わりのコードを押します。"
               : "次に、終わりのコードを押します。"}
           </span>
         </div>
 
-        <fieldset className="lv-live-import-target">
-          <legend className="lv-live-import-kicker">保存先</legend>
-          <label className="lv-live-import-option">
-            <input type="radio" name="live-midi-import-target" value="new" checked={target === "new"} onChange={() => setTarget("new")} />
-            <span>新しい曲として</span>
+        <div className="lv-live-import-target">
+          <label className="lv-live-import-name">
+            <span>進行名</span>
             <input
               className="lv-live-import-input"
-              aria-label="新しい曲の名前"
+              aria-label="進行名"
               data-testid="live-midi-import-title-input"
               value={title}
               maxLength={TITLE_MAX_LENGTH}
-              disabled={target !== "new"}
               onChange={(event) => {
                 setTitle(event.target.value);
                 setTitleEdited(true);
               }}
             />
           </label>
-          {ideas.length > 0 ? (
-            <label className="lv-live-import-option">
-              <input type="radio" name="live-midi-import-target" value="existing" checked={target === "existing"} onChange={() => setTarget("existing")} />
-              <span>今ある曲に足す</span>
-              <Select
-                wrapperClassName="w-full"
-                className="w-full"
-                aria-label="足す先の曲"
-                data-testid="live-midi-import-idea"
-                value={ideaId}
-                disabled={target !== "existing"}
-                onChange={(event) => setIdeaId(event.target.value)}
-              >
-                {ideas.map((idea) => <option key={idea.id} value={idea.id}>{idea.title}</option>)}
-              </Select>
-            </label>
-          ) : null}
-        </fieldset>
+        </div>
 
         <div className="lv-live-import-actions">
-          <Button type="button" variant="ghost" data-testid="live-midi-import-discard" onClick={onCancel}>保存しない</Button>
-          <Button type="button" variant="secondary" data-testid="live-midi-import-continue" onClick={onContinue}>続けて弾く</Button>
           <Button type="submit" variant="primary" data-testid="live-midi-import-save" data-save-state={saveBtn.state} disabled={!valid}>
             {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
               : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
               : `${count} 小節を Vault へ保存`}
+          </Button>
+          <Button type="button" variant="secondary" data-testid="live-midi-import-continue" onClick={onContinue}>続けて弾く</Button>
+          <span className="lv-live-import-actions-sep" aria-hidden="true" />
+          <Button type="button" variant="ghost" className="lv-live-import-discard" data-testid="live-midi-import-discard" onClick={onCancel}>
+            <Trash2 aria-hidden="true" size={16} />
+            履歴を破棄して終了
           </Button>
         </div>
       </form>

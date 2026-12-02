@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { writeMidi, type MidiEvent } from "midi-file";
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
-import { analyzeCurrentMidi, assertNoHorizontalOverflow, createSavedProgression, dropMidi, openApp, openCapture, openVault, chooseTextSetting, waitForSidebarSettled } from "./helpers/app";
+import { analyzeCurrentMidi, assertNoHorizontalOverflow, dropMidi, openApp, openCapture, chooseTextSetting, waitForSidebarSettled } from "./helpers/app";
 
 /** P23-16: the correction workspace's four points (W1–W7, C1–C5). */
 
@@ -32,7 +32,9 @@ async function saveText(page: Page, text: string, key: string, name: string) {
   await chooseTextSetting(capture, "text-progression-key", key);
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  // V410-01: a text save lands in the Vault with the new progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
 async function openProgressionPage(page: Page) {
@@ -155,9 +157,8 @@ test("W2/C2: the song's 96 plays first; 共通 plays 120 (carrying on while play
 
   await global.click();
   await workspace.getByTestId("correction-save-name").fill("BPM 96 の曲");
-  await workspace.getByTestId("correction-save-form").getByRole("button", { name: /曲全体を保存/ }).click();
-  await page.locator('form[role="dialog"]').getByRole("button", { name: "保存", exact: true }).click();
-  await page.locator('[data-nav="vault"]').click();
+  await workspace.getByTestId("correction-save-form").getByTestId("correction-save-direct").click();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
   await expect(page.getByTestId("vault-preview")).toContainText("96 BPM");
 });
 
@@ -202,14 +203,13 @@ test("W3/C3: the save box has the new song's name; a changed name makes that son
   const save = form.getByRole("button", { name: /曲全体を保存/ });
   await name.fill("");
   await expect(save).toBeDisabled();
-  await expect(save).toHaveAttribute("title", "名前を入れると保存できます");
+  // V410-01-fix-1: the reason is the shared hover chip, not a native title.
+  await expect(save.locator(".lv-tip")).toHaveAttribute("data-tip", "名前を入れると保存できます");
   await name.fill("夜の取り込み");
   await save.click();
-  const dialog = page.locator('form[role="dialog"]');
-  await expect(dialog.locator('input[name="progression-title"]')).toHaveValue("夜の取り込み"); // the same name
-  await dialog.getByRole("button", { name: "保存", exact: true }).click();
-  await expect(page.locator(".lv-toast").filter({ hasText: "進行を Vault に保存しました。" })).toBeVisible();
-  await page.locator('[data-nav="vault"]').click();
+  // The form's own name is used; the save lands in the Vault with that progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.getByTestId("vault-preview")).toContainText("夜の取り込み");
   await expect(page.locator(".lv-vault-row").filter({ hasText: "夜の取り込み" })).toHaveCount(1);
 });
 
@@ -304,49 +304,6 @@ test("C5: four sizes, no horizontal overflow, no serious or critical axe finding
   await expect(workspace.getByTestId("correction-play-song")).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Space");
   await expect(workspace.getByTestId("correction-play-song")).toHaveAttribute("aria-pressed", "false");
-});
-
-test("answer 3: 「この曲」 and 「MIDIと以前の操作」 open whole and pressable below the workspace at four sizes", async ({ page }) => {
-  await openApp(page);
-  await createSavedProgression(page, "P23-16 の面");
-  await page.evaluate(() => localStorage.setItem("loop-vault:progression-midi-export-enabled:v1", "true"));
-  await openVault(page);
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
-  const detail = page.locator("[data-progression-detail-view]");
-  for (const [panelName, item] of [["MIDIと以前の操作", "元の MIDI・以前の操作"], ["この曲", "この曲の情報を見る"]] as const) {
-    await detail.getByRole("button", { name: "そのほか", exact: true }).click();
-    await detail.getByRole("button", { name: item, exact: true }).click();
-    const panel = detail.locator(`[aria-label="${panelName}"]`);
-    for (const [width, height] of [[1280, 720], [1280, 800], [1440, 900], [1024, 768]] as const) {
-      await page.setViewportSize({ width, height });
-      await settle(page);
-      for (const close of await page.locator(".lv-toast-list button[aria-label='閉じる']").all()) await close.click({ timeout: 1000 }).catch(() => undefined);
-      await expect(page.locator(".lv-toast-list button[aria-label='閉じる']")).toHaveCount(0);
-      await panel.scrollIntoViewIfNeeded();
-      const seen = await panel.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const items = [...element.querySelectorAll<HTMLElement>("button, input, select")].filter((item) => item.getBoundingClientRect().height > 0);
-        const missed = items.filter((item) => {
-          item.scrollIntoView({ block: "nearest" });
-          const r = item.getBoundingClientRect();
-          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return !(hit === item || item.contains(hit));
-        }).map((item) => item.textContent || item.getAttribute("aria-label"));
-        return { fits: box.height <= innerHeight, items: items.length, missed };
-      });
-      expect(seen.fits, `${panelName} ${width}x${height} fits the window`).toBe(true);
-      expect(seen.items).toBeGreaterThan(0);
-      expect(seen.missed, `${panelName} ${width}x${height}`).toEqual([]);
-    }
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await detail.getByRole("button", { name: "そのほか", exact: true }).click();
-    await detail.getByRole("button", { name: item, exact: true }).click();
-    await expect(panel).toHaveCount(0);
-  }
-  // Closed again, the page keeps W7 ②: no page scroll at 1280x720.
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await settle(page);
-  expect(await page.evaluate(() => { const main = document.getElementById("main-content")!; return main.scrollHeight - main.clientHeight; })).toBeLessThanOrEqual(1);
 });
 
 // ---- P15-02, P25-07 F1 and P25-08 L4: moved here from their own spec files (P26 B3). ----
@@ -528,7 +485,7 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]] as const)
 
 test("C9k: the roll's −/+ add 2px to a pitch row (the note stops at 24px), taller rows scroll, and 最初から returns to the fitted height", async ({ page }) => {
   test.setTimeout(120_000);
-  await openProgressionPage(page);
+  await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const key = workspace.locator(".lv-cw-key").first();
   const note = workspace.locator(".lv-cw-note").first();
@@ -559,9 +516,12 @@ test("C9k: the roll's −/+ add 2px to a pitch row (the note stops at 24px), tal
   await grow.click();
   await workspace.getByTestId("correction-mode-edit").click();
   await note.click();
+  // A real edit enables 「最初からやり直す」 (the capture workspace has no saved page to reset by itself).
+  await workspace.getByTestId("correction-add-note").click();
+  await workspace.getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(2).click();
   await workspace.getByTestId("correction-settings").click();
   await workspace.getByTestId("correction-restart").click();
-  await page.getByRole("dialog").getByRole("button", { name: "変更を捨てる" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "最初からやり直す" }).click();
   await expect.poll(async () => (await key.boundingBox())!.height).toBeCloseTo(baseKey, 1);
   expect((await note.boundingBox())!.height).toBeCloseTo(baseNote, 1);
 });
@@ -680,9 +640,26 @@ test("C12t: the align-notes checkbox explains what it does", async ({ page }) =>
   const hint = page.getByTestId("correction-align-notes-hint");
   await expect(checkbox).toBeVisible();
   await expect(checkbox).toBeChecked();
-  await expect(hint).toHaveText("候補を選ぶと、音も新しいコードの形に作り直します。");
+  // V410-01-fix-2: the native blue box is replaced by the app's rounded teal check.
+  await expect(checkbox).toHaveCSS("appearance", "none");
+  await expect(checkbox).toHaveCSS("border-radius", "4px");
+  await expect(hint).toHaveText("候補を選ぶと音も作り直します");
+  // V410-02: the mark is always in the box (opacity only), so ON/OFF/ON moves neither row nor hint nor chips.
+  const geometry = () => page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>(".lv-cw-align .lv-cw-check")!.getBoundingClientRect();
+    const hintBox = document.querySelector<HTMLElement>("[data-testid='correction-align-notes-hint']")!.getBoundingClientRect();
+    const alts = document.querySelector<HTMLElement>("[data-testid='correction-name-candidates']")!.getBoundingClientRect();
+    return { rowTop: row.top, rowWidth: row.width, rowHeight: row.height, hintTop: hintBox.top, hintWidth: hintBox.width, altsWidth: alts.width };
+  });
+  const on = await geometry();
   await checkbox.click();
-  await expect(hint).toHaveText("候補を選んでも、名前だけ替えて今の音は残します。");
+  await expect(hint).toHaveText("通常候補は名前だけ替えます");
+  const off = await geometry();
   await checkbox.click();
-  await expect(hint).toHaveText("候補を選ぶと、音も新しいコードの形に作り直します。");
+  await expect(hint).toHaveText("候補を選ぶと音も作り直します");
+  const again = await geometry();
+  for (const key of ["rowTop", "rowWidth", "rowHeight", "hintTop", "hintWidth", "altsWidth"] as const) {
+    expect(Math.abs(on[key] - off[key]), `${key} ON→OFF`).toBeLessThan(0.5);
+    expect(Math.abs(on[key] - again[key]), `${key} ON→OFF→ON`).toBeLessThan(0.5);
+  }
 });

@@ -77,6 +77,8 @@ const C_TEXT_CHANGES: Readonly<Record<string, string>> = {
 
 const C_KEY = 0 as HarmonyKey;
 const contextOf = (keyPc: HarmonyKey, tonality: HarmonyTonality) => ({ keyPc, tonality });
+/** V410-01: Units 18–19 and Unit 5-4 are new content; the frozen baseline has no words for them. */
+const NEW_CONTENT = /^(?:unit\/(?:pedal-and-line-cliche|passing-diminished)|(?:pedal-and-line-cliche|passing-diminished)\/|triad-inversions\/canon-descending-bass)/;
 
 function cTexts(): Record<string, string> {
   const out: Record<string, string> = {};
@@ -107,6 +109,7 @@ describe("P27-03-fix-2 F4: the C text baseline", () => {
     const differences: string[] = [];
     for (const key of [...new Set([...Object.keys(actual), ...Object.keys(BASELINE), ...Object.keys(C_TEXT_CHANGES)])].sort()) {
       const expected = C_TEXT_CHANGES[key] ?? BASELINE[key];
+      if (expected === undefined && actual[key] !== undefined && NEW_CONTENT.test(key)) continue;
       if (actual[key] !== expected) {
         differences.push(`${key}\n  expected: ${expected ?? "(none)"}\n  now:      ${actual[key] ?? "(none)"}`);
       }
@@ -119,7 +122,7 @@ describe("P27-03-fix-2 F4: the C text baseline", () => {
     expect(differences, differences.join("\n")).toEqual([]);
   });
 
-  it("leaves no token behind in any of the 56 drills × 12 keys", () => {
+  it("leaves no token behind in any of the 64 drills × 12 keys", () => {
     const leftovers: string[] = [];
     for (const meta of allHarmonyDrills()) {
       for (const key of KEYS) {

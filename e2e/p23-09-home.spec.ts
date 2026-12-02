@@ -31,7 +31,9 @@ async function saveText(page: Page, name: string, text: string, key: string) {
   await chooseTextSetting(capture, "text-progression-key", key);
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  // V410-01: a text save lands in the Vault with the new progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
 const EIGHT: [string, string, string][] = [
@@ -65,7 +67,7 @@ const noVerticalScroll = (page: Page) => page.evaluate(() => {
 test("C2/G2: at 1440×900 with 8 progressions nothing scrolls and the two column bottoms line up (both drawer tabs)", async ({ page }) => {
   test.setTimeout(180_000);
   await homeWithEight(page);
-  await expect(page.getByTestId("home-recent-row")).toHaveCount(4);
+  await expect(page.getByTestId("home-recent-row")).toHaveCount(3);
   expect(await noVerticalScroll(page)).toBe(true);
   expect(Math.abs(await bottom(page, "最近入れた進行") - await bottom(page, "自分の引き出し"))).toBeLessThanOrEqual(1);
   // G1: the right column is 380px wide and sits to the right of the left one.
@@ -104,7 +106,7 @@ test("N3: the recent rows' 練習 is not dimmed before hover", async ({ page }) 
   test.setTimeout(180_000);
   await homeWithEight(page);
   const opacities = await page.locator(".lv-home-recent-actions").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).opacity));
-  expect(opacities).toEqual(["1", "1", "1", "1"]);
+  expect(opacities).toEqual(["1", "1", "1"]);
 });
 
 test("C7/N2: a recent chord and a 今日のループ chord play and the Home stays", async ({ page }) => {

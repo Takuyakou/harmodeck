@@ -152,7 +152,7 @@ describe("P23-09 今日のループ (T1–T4)", () => {
     const loop = section(container, "今日のループ");
     const actions = [...loop.querySelectorAll<HTMLButtonElement>(".lv-home-go")];
     expect(actions.map((item) => item.textContent?.trim())).toEqual(["Voicing Loop で弾く", "Chord Dojo で覚える", "開いて編集"]);
-    expect(new Set(actions.map((item) => item.className)).size).toBe(1);
+    expect(actions.every((item) => item.classList.contains("lv-home-go"))).toBe(true);
     expect(actions.every((item) => item.classList.contains("lv-button-neutral"))).toBe(true);
     expect(loop.querySelector(".lv-button-primary")).toBeNull();
     expect(actions[2]!.querySelector("svg")).not.toBeNull();
@@ -192,7 +192,7 @@ describe("P23-09 続きから (R2)", () => {
 });
 
 describe("P23-09 最近入れた進行 (N1–N3)", () => {
-  it("N1: four rows with where each came from", async () => {
+  it("N1: three rows with where each came from", async () => {
     const ideas = ideasOf(
       block("midi", ["C"], {}, 9),
       block("text", ["C"], { textSource: { schemaVersion: 1, originalText: "C", normalizedText: "C" } as never }, 8),
@@ -202,8 +202,8 @@ describe("P23-09 最近入れた進行 (N1–N3)", () => {
     );
     const container = await renderHome(ideas);
     const rows = [...section(container, "最近入れた進行").querySelectorAll("[data-testid='home-recent-row']")];
-    expect(rows).toHaveLength(4);
-    expect(rows.map((row) => row.querySelector(".lv-home-src-mark")?.textContent)).toEqual(["MIDI", "テキスト", "Live MIDI", "MIDI"]);
+    expect(rows).toHaveLength(3);
+    expect(rows.map((row) => row.querySelector(".lv-home-src-mark")?.textContent)).toEqual(["MIDI", "テキスト", "Live MIDI"]);
   });
 
   it("N2/C7: a small chord plays and the row does not open", async () => {

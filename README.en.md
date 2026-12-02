@@ -1,16 +1,27 @@
-# HarmoDeck
+<div align="center">
+
+<img src="public/loop-vault-icon.svg" width="88" height="88" alt="HarmoDeck">
+
+<h1>HarmoDeck</h1>
 
 [日本語](README.md) | English
 
-[![Security and test gates](https://github.com/Takuyakou/harmodeck/actions/workflows/security.yml/badge.svg)](https://github.com/Takuyakou/harmodeck/actions/workflows/security.yml) [![Latest release](https://img.shields.io/github/v/release/Takuyakou/harmodeck)](https://github.com/Takuyakou/harmodeck/releases/latest) ![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-blue)
+[![Security and test gates](https://github.com/Takuyakou/harmodeck/actions/workflows/security.yml/badge.svg)](https://github.com/Takuyakou/harmodeck/actions/workflows/security.yml)
+[![Latest release](https://img.shields.io/github/v/release/Takuyakou/harmodeck)](https://github.com/Takuyakou/harmodeck/releases/latest)
+![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-blue)
+![Privacy: 100% Local](https://img.shields.io/badge/privacy-100%25%20local-42d8c6)
 
 **A Windows app that turns chord progressions you love into your own vocabulary.**
 
-HarmoDeck is a Windows desktop songwriting and practice companion built around three pillars: **Store (Vault)**, **Loop (Voicing Loop)**, and **Train (Chord Dojo, Harmony Lab, Ear & Bass)**. All data stays on your PC.
+HarmoDeck is a Windows desktop songwriting and practice companion built around three pillars: **Store (Vault)**, **Loop (Voicing Loop)**, and **Train (Chord Dojo, Harmony Lab, Ear & Bass)**. All data stays on your PC and is never sent outside.
 
 *Formerly Loop Vault (existing data through v3.3.0 opens as-is).*
 
-[Download for Windows](https://github.com/Takuyakou/harmodeck/releases/latest)
+[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-42d8c6?style=for-the-badge&logo=windows&logoColor=0b1220)](https://github.com/Takuyakou/harmodeck/releases/latest)
+
+</div>
+
+---
 
 ![Voicing Loop: current and next chord, hand fingerings, progression timeline, 88-key keyboard](docs/images/v3-voicing-loop.png)
 
@@ -18,118 +29,128 @@ HarmoDeck is a Windows desktop songwriting and practice companion built around t
 
 ![Demo: text to chord cards and a shape change → looping in Voicing Loop → one Chord Dojo question](docs/images/v3-demo.gif)
 
-*A 25-second demo without sound: text import → looping in Voicing Loop (playhead, fingerings, 88-key keyboard) → Chord Dojo. Everything shown uses synthetic data, so the workflow can be seen without running the `.exe`.*
+*A 25-second demo without sound: text import → looping in Voicing Loop (playhead, fingerings, 88-key keyboard) → Chord Dojo. Everything shown uses synthetic data.*
 
 ---
 
 ## Three pillars of HarmoDeck
 
-- **1. Store (Capture & Vault)**: Import MIDI files or chord progression text, refine notes, chord names and bar boundaries while listening, and organise your library with folders, custom ordering, key/degree/tag search, and drag-and-drop MIDI export into your DAW
-- **2. Loop (Voicing Loop)**: Practise saved progressions along an 88-key keyboard, live fingerings and chord timeline. Pick from six generated voicing shapes (Basic, Shell, Rootless A/B, Shell + Upper Triad, Quartal, and Top-line) and test yourself with real-time MIDI play-along judging
-- **3. Train (Chord Dojo, Harmony Lab, Ear & Bass)**: Internalise progressions and harmony through the Guided Course, Harmony Lab (with daily circle-of-fifths warm-ups), Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and recorded Bass Practice
+<table>
+<tr>
+<th width="33%">1. Store<br><small>Capture &amp; Vault</small></th>
+<th width="33%">2. Loop<br><small>Voicing Loop</small></th>
+<th width="33%">3. Train<br><small>Chord Dojo &amp; Harmony Lab</small></th>
+</tr>
+<tr>
+<td valign="top">
 
-## Getting started
+Import MIDI files or chord-chart text, refine notes, chord names and bar boundaries while listening, and keep the result in your Vault. Folders, custom ordering, key/degree/tag search and drag-and-drop MIDI export into a DAW are built in.
 
-1. Open the [latest release](https://github.com/Takuyakou/harmodeck/releases/latest), download `HarmoDeck_<version>_x64-setup.exe` from **Assets**, and run the installer
-2. Once launched, start from whichever fits you best:
-   - **Start with your own MIDI or chords**: Open **取り込む** (Capture), drop a MIDI file or type chord names, review the notes, save to **Vault**, and practise in **Voicing Loop**
-   - **Start playing right away without MIDI**: Even with an empty Vault, open **Chord Dojo** and jump straight into **ガイド練習** (Guided Course), **和声ラボ** (Harmony Lab), **定番の進行** (Standard Progressions) or **2-5-1 Master**. You can also add three sample progressions from the empty Vault and play them in **Voicing Loop**
-3. Connect a MIDI keyboard from the **MIDI** button in the header (it reconnects automatically next time). Every practice screen also works without a MIDI keyboard
+</td>
+<td valign="top">
 
----
+Practise a saved progression with the current and next chord, left/right fingerings, the chord timeline and an 88-key keyboard. Six generated voicing shapes (Basic, Shell, Rootless A/B, Shell + Upper Triad, Quartal, Top-line) and real-time MIDI play-along judging are included.
 
-## Screens & features
+</td>
+<td valign="top">
+
+Build chord and harmony vocabulary with the Guided Course, **Harmony Lab (19 units, 64 drills, plus circle-of-fifths warm-ups)**, Standard Progressions, 2-5-1 Master, Play by Ear and Voicing Drill, and train your bass ear and playing in Bass Practice.
+
+</td>
+</tr>
+</table>
+
+> [!TIP]
+> A MIDI keyboard is optional: capture, editing and every practice screen work with on-screen controls. Even with an empty Vault you can start right away from Chord Dojo, Harmony Lab or the three built-in sample progressions.
+
+## Screens
+
+<table>
+<tr>
+<td width="50%" valign="top">
 
 ### Home
 
-Your daily hub for HarmoDeck.
+Today's Loop, Continue, recent progressions and your personal drawer in one place. Audition chords, then move straight into Voicing Loop, Chord Dojo or the progression editor.
 
-- **Today's Loop (今日のループ)**: Highlights a progression from your Vault with a mini piano roll and playable chord cards, with direct links to practise, edit or drag MIDI to a DAW
-- **Continue (続きから)**: Jump back into your most recent practice session or edited progression in one click
-- **Recent progressions, practice activity & drawer**: Audition chords directly or browse your collection by key
+<img src="docs/images/v3-home.png" width="100%" alt="Home">
 
-![Home: Today's Loop, Continue, recent progressions, capture and practice shortcuts](docs/images/v3-home.png)
+</td>
+<td width="50%" valign="top">
 
-### Capture & Progression Editor (Store)
+### Capture & Progression Editor
 
-Supports Standard MIDI Files (`.mid` / `.midi`) and text chord progressions.
+Supports MIDI files and chord-chart text. Check part roles before analysis, then edit notes, chord names, splits, joins, and bar deletions while listening. The original MIDI file is never rewritten.
 
-- **MIDI import**: Drag and drop one or multiple files, choose part roles (bass, harmony, melody) before analysis, and detect keys automatically
-- **Progression Editor**: Exclude/restore notes, add or adjust pitches, rename chords, split/merge boundaries, and cut whole bars while listening. Original MIDI files are never modified
-- **Text import**: Type progressions such as `| Dm7 G7 | Cmaj7 | Am7 | F G |` or paste a chord sheet as it is, and audition them before saving. Lyric lines are skipped; meters, `%` re-attack, `_` rest, `=` hold, jazz notation such as `Cm(maj7)` and `G7alt`, and inline chords (`[C]lyrics`) are supported. Select a card to adjust its voicing (shape, inversion, octave) on the spot. You can also add chords one at a time by playing them on a MIDI keyboard
+<img src="docs/images/v3-correction-workspace.png" width="100%" alt="Progression Editor">
 
-![Progression Editor: chord cards, piano roll, recommended ranges and saving to the Vault](docs/images/v3-correction-workspace.png)
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-### Vault (Store)
+### Vault
 
-Your local library of saved progressions.
+Filter by key, chord/degree search, favourites, source, length and tags. Preview the voicing on the right, then send the progression to your DAW, Voicing Loop, Chord Dojo or Bass Practice.
 
-- **Search & filter**: Filter by key band (major / minor), chord name or degree (e.g. `2-5-1`), favourites, source type, length and tags
-- **Organise**: Gather progressions into one-level folders (drag a row onto a folder) and keep them in your own order
-- **Audition & edit**: Preview individual chords in the side panel, or open the detail page to adjust chords and voicings and overwrite or save as a new copy
-- **Use in production**: Drag and drop MIDI straight into your DAW, or send any progression directly to Voicing Loop or Chord Dojo
+<img src="docs/images/v3-vault.png" width="100%" alt="Vault">
 
-![Vault: key band, search and filters, saved progression list, preview panel and DAW drag](docs/images/v3-vault.png)
+</td>
+<td width="50%" valign="top">
 
-### Voicing Loop (Loop)
+### Chord Dojo
 
-Loop a saved progression while watching the voicings and hand movement (shown in the top screenshot).
+Guided Course (Lv1–Lv8 plus a final review), Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and Harmony Lab in one place. Without a MIDI keyboard, self-marking with "played / not yet" keeps practice moving.
 
-- **Everything in one view**: Large current chord, upcoming chords, left/right finger numbers, movement to the next chord, progression timeline and an 88-key keyboard
-- **Four voicing sources**: Switch between Saved, Source MIDI, Custom (your own registered notes) and Generated. Generated voicings offer Basic plus five practice shapes — shell, rootless A/B, shell with an upper triad, quartal, and **Top-line** (melody-first top voice with smooth voice-leading applied automatically) — with optional added tension and a two-hand spread
-- **Play-along**: Play with the loop on a MIDI keyboard and see right and wrong notes, and which chords you got, as you go
-- **Flexible looping**: Adjust BPM, key, octave and count-in, and set chord-level A–B section loops on the timeline. Pick progressions sorted by favourites and recent use
+<img src="docs/images/v3-chord-dojo.png" width="100%" alt="Chord Dojo">
 
-### Chord Dojo (Train)
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
 
-Structured keyboard and ear training so progressions become second nature—works even with an empty Vault.
+### Harmony Lab & Circle of Fifths
 
-- **Guided Course (ガイド練習)**: 9 progressive stages from Lv1 (major & minor) to Lv8 (expanding harmonic vocabulary) plus a capstone check, connecting chord names, ear and progressions
-- **Harmony Lab (和声ラボ)**: 4 tracks, 17 units and 56 drills — from four-part triads and dominant resolution through inversions, borrowed chords, modulation, modes and jazz tensions — heard side by side, then played in 12 keys with hit bursts, streak tracking, a clear bar and automatic key progression, plus a 3–8 minute daily circle-of-fifths warm-up on the shared stage
-- **2-5-1 Master**: Drill Forms A–D across all 12 keys across three tabs (**まわす / つかむ / ためす**) with shared transport, grand staff and large keyboard
-- **Standard Progressions (定番の進行)**: 47 curated progressions plus 2 independent Original Practice progressions (49 cards total) across 12 keys or random keys
-- **Play by Ear (耳で弾く)**: Curated active bank of 321 questions including new intermediate/upper-extension drills played back by ear with score history
-- **Voicing Drill (ボイシングドリル)**: 23 sets of timed drills across turnarounds, diatonic chains, tension shapes and short modulations
-- **Today's mix, Chord Shapes, Saved Progressions & Registered Voicings**: Practise your own Vault progressions and saved voicings alongside built-in drills
-- Judges your playing automatically with a MIDI keyboard, or lets you self-mark when practising without one
+Four tracks, **19 units and 64 drills**, from four-voice triads through dominant resolution, inversions, borrowed chords, modulation, modes and jazz tensions — compare by ear, then play in all 12 keys. The circle-of-fifths warm-up is a 3–8 minute daily routine.
 
-![Chord Dojo: Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill, Guided Course and Harmony Lab](docs/images/v3-chord-dojo.png)
+<img src="docs/images/v4-harmony-lab.png" width="100%" alt="Harmony Lab">
 
-### Bass Practice (Train)
+</td>
+<td width="50%" valign="top">
 
-Dedicated ear and playing practice for bass.
+### Bass Practice
 
-- **Listen & echo (4 modes)**: Degrees, Rhythm, Root Motion and Basslines over Chord Progressions (supports your Vault progressions)
-- **Play & check**: Import **MIDI basslines** and practise along with the reference
-- Record your take and review pitch and timing note by note. Supports 4-string / 5-string, right / left handedness and fret-range settings
+Four listen-and-copy exercises (degrees, rhythm, root motion, chord-progression bass) plus practice against a MIDI bassline. Record and check timing and pitch note by note, with 4/5-string, right/left-handed and fret-range settings.
 
-![Bass Practice: four echo modes, MIDI bassline practice and instrument fretboard settings](docs/images/v3-bass-practice.png)
+<img src="docs/images/v3-bass-practice.png" width="100%" alt="Bass Practice">
 
-### Live MIDI & global controls
-
-- **Live MIDI**: Displays pressed notes and chord candidates in real time, lets you select a range from your played history to save into the Vault, and offers a compact mini window
-- **Header controls**: Switch preview sound (piano / electric piano), global BPM, metronome and master volume from any screen
-- **Command palette**: Press `Ctrl+K` to jump quickly to any screen or saved progression
+</td>
+</tr>
+</table>
 
 ---
 
-## Download files
+## Download & getting started
 
-Available under **Assets** on the [latest release](https://github.com/Takuyakou/harmodeck/releases/latest). Most users should choose the setup installer.
+Choose a file from **Assets** on the [latest release page](https://github.com/Takuyakou/harmodeck/releases/latest). The setup executable is the usual choice.
 
 | File | Use |
 | --- | --- |
-| `HarmoDeck_<version>_x64-setup.exe` | **Recommended.** Standard Windows installer |
-| `HarmoDeck_<version>_x64_en-US.msi` | Windows Installer package |
-| `HarmoDeck.exe` | Portable executable (run without installing) |
+| `HarmoDeck_<version>_x64-setup.exe` | **Recommended.** Run it and follow the installer (Japanese installer supported) |
+| `HarmoDeck_<version>_x64_ja-JP.msi` | If you prefer the Windows Installer format |
+| `HarmoDeck.exe` | Run without installing |
 | `SHA256SUMS` | SHA-256 checksums for verifying downloads |
 
-## Data & privacy
+1. Download and install the setup executable above
+2. On first launch, start from whichever fits you best:
+   - **Start with your own MIDI or chords**: Open **取り込む** (Capture), drop a MIDI file or type chord names, review the notes, save to **Vault**, and practise in **Voicing Loop**
+   - **Start playing right away without MIDI**: Even with an empty Vault, open **Chord Dojo** and jump straight into the Guided Course, Harmony Lab, Standard Progressions or 2-5-1 Master. The empty Vault also offers three sample progressions
+3. Connect a MIDI keyboard from the **MIDI** button in the header (it reconnects automatically next time)
 
-- Your Vault, settings, practice history and recordings stay entirely on your PC
-- HarmoDeck does not send MIDI files or recordings to external servers or external AI services
-- Under **設定** (Settings) → **データ** (Data), you can inspect the storage folder, export/import your Vault and restore from automatic backups
-- All screenshots in this README were captured with synthetic data; no personal Vault, MIDI or recordings are used
+> [!NOTE]
+> Your Vault, settings, practice history and recordings stay entirely on your PC. HarmoDeck does not send MIDI files or recordings to external servers or external AI services. Under **設定** (Settings) → **データ** (Data), you can inspect the storage folder, export/import your Vault and restore from automatic backups. All screenshots in this README were captured with synthetic data; no personal Vault, MIDI or recordings are used.
+
+---
 
 ## Requirements & notes
 
@@ -137,10 +158,6 @@ Available under **Assets** on the [latest release](https://github.com/Takuyakou/
 - **Unsigned binaries**: Release executables are currently unsigned. If Windows shows a warning, confirm the download came from this repository's Releases page and verify against `SHA256SUMS`
 - **MIDI analysis**: Analysis is not a perfect automatic transcription; melodies, ornaments and dense harmonies may need review and adjustment in the Progression Editor
 - **Fingering & meter limits**: Finger numbers are practice guidance and can be customised per progression. Voicing Loop supports constant meters from 1/4 to 12/4
-
----
-
-## Architecture
 
 <details>
 <summary>Open architecture & tech stack</summary>
@@ -162,8 +179,6 @@ See [docs/README.md](docs/README.md) for the design documents and records.
 
 </details>
 
-## Development & build
-
 <details>
 <summary>Local setup / build / test commands</summary>
 
@@ -177,19 +192,19 @@ See [docs/README.md](docs/README.md) for the design documents and records.
 
 ```bash
 npm ci
-npm run dev          # Browser dev view (http://localhost:1420, in-memory Vault)
-npm run tauri -- dev # Run as Windows desktop app
+npm run dev          # browser development (http://localhost:1420 / in-memory Vault)
+npm run tauri -- dev # run as the Windows desktop app
 ```
 
 ### Build
 
 ```bash
-npm run build                        # Build web frontend
-npm run tauri -- build               # Build Windows executable and installers
-npm run tauri -- build --no-bundle   # Build executable only without installers
+npm run build                        # web frontend
+npm run tauri -- build               # Windows executable and installers
+npm run tauri -- build --no-bundle   # executable only, no installer
 ```
 
-### Tests & checks
+### Tests and checks
 
 ```bash
 npm run lint

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  COF_ORDER, MAJOR_SCALE_STEPS, cofCompletion, cofScaleFingerLabels, cofStep1Guide,
-  cofStep2Chords, cofStep3Cadence, judgeCofStep1, judgeCofStep2, judgeCofStep3,
+  COF_CADENCE_BASS_FINGERINGS, COF_ORDER, MAJOR_SCALE_STEPS, cofCompletion, cofScaleFingerLabels, cofStep1Guide,
+  cofStep2BassFinger, cofStep2Chords, cofStep3BassFinger, cofStep3Cadence, judgeCofStep1, judgeCofStep2, judgeCofStep3,
   startCofPartial, startCofSession, COF_SCALE_FINGERINGS, cofKeyFreshness, recommendedCofKey,
 } from "../circleOfFifths";
 import { HarmonyLabRepository } from "../records";
@@ -133,5 +133,19 @@ describe("P27-01 5度圏 warm-up", () => {
 
   // The audio ownership test lives in the Stage 4 file (harmonyLabAudio.ts is created there).
   it.todo("audio ownership: a replaced harmony-lab run never stops the new source");
+
+  it("V410-01: Step 2 uses the key's scale left hand and Step 3 its fifths position", () => {
+    for (const key of COF_ORDER) {
+      expect(Array.from({ length: 7 }, (_, index) => cofStep2BassFinger(key, index)))
+        .toEqual([...COF_SCALE_FINGERINGS[key].left.slice(0, 7)]);
+      const cadence = Array.from({ length: 4 }, (_, index) => cofStep3BassFinger(key, index));
+      expect(cadence).toEqual([...COF_CADENCE_BASS_FINGERINGS[key]]);
+      expect(cadence[0]).toBe(5);
+      expect(cadence[3]).toBe(5);
+      // The thumb never lands on a black V: the five black-V keys are B, F♯, D♭, A♭ and E♭.
+      if ([11, 6, 1, 8, 3].includes(key)) expect(cadence[2], `key ${key} black V`).toBe(2);
+      else expect(cadence[2], `key ${key} white V`).toBe(1);
+    }
+  });
 });
 

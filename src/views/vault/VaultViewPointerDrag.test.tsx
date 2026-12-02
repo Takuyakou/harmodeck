@@ -51,7 +51,6 @@ async function renderVault(overrides: Partial<Props> = {}) {
   const props: Props = {
     ideas,
     folders: [FOLDER],
-    openDetail: vi.fn(),
     openProgression: vi.fn(),
     openCapture: vi.fn(),
     updateIdea: vi.fn(),

@@ -18,7 +18,7 @@ import {
   startPreparedProgressionMidiDrag,
   type NativeProgressionMidiDragResult,
 } from "../midiExport/nativeDrag";
-import { Button } from "./ui";
+import { Button, HoverTip } from "./ui";
 
 const DRAG_THRESHOLD_PX = 6;
 /** P26 R14: the fixed ghost is ~154px wide; keep that plus an 8px margin inside the window. */
@@ -26,7 +26,11 @@ const GHOST_VIEWPORT_WIDTH = 176;
 const GHOST_VIEWPORT_HEIGHT = 52;
 
 export interface ProgressionMidiControlActions {
-  save(result: ProgressionMidiExportResult): Promise<ProgressionMidiSaveResult>;
+  /** V410-01: the clicked save names the file after the progression (`<name>.mid`). */
+  save(
+    result: ProgressionMidiExportResult,
+    fileName?: string,
+  ): Promise<ProgressionMidiSaveResult>;
   prepare(
     result: ProgressionMidiExportResult,
     fileName?: string,
@@ -47,6 +51,8 @@ interface ProgressionMidiControlProps {
   ariaLabel?: string;
   /** P26 C9f: the DAW receives `<name>.mid` (sanitised); the drag label shows that name. */
   progressionName?: string;
+  /** V410-01: the Home keeps the row on one line; its status words stay for screen readers only. */
+  compactStatus?: boolean;
 }
 
 interface PointerGesture {
@@ -63,7 +69,8 @@ interface PointerGesture {
 }
 
 const defaultActions: ProgressionMidiControlActions = {
-  save: saveProgressionMidi,
+  // V410-01: bridge by position so the file name reaches the dialog, not the dependency argument.
+  save: (result, fileName) => saveProgressionMidi(result, undefined, fileName),
   prepare: prepareProgressionDragFile,
   startDrag: startPreparedProgressionMidiDrag,
 };
@@ -76,6 +83,7 @@ export function ProgressionMidiControl({
   label,
   ariaLabel,
   progressionName,
+  compactStatus = false,
 }: ProgressionMidiControlProps) {
   const [state, setState] = useState<
     "idle" | "preparing" | "dragging" | "saving"
@@ -92,7 +100,7 @@ export function ProgressionMidiControl({
   const suppressClick = useRef(false);
   const disabled = !result || Boolean(disabledReason) || state !== "idle";
   const accessibleName = "このコード進行をMIDIとして保存。ドラッグするとDAWへ追加できます。";
-  const tooltip = "ドラッグしてDAWへ。クリックしてMIDIファイルとして保存";
+  const tooltip = "ドラッグしてDAWへ・クリックしてMIDI保存";
   const statusText = state === "preparing"
     ? ("MIDIを準備中")
     : state === "saving"
@@ -105,7 +113,7 @@ export function ProgressionMidiControl({
     setInlineError(undefined);
     setState("saving");
     try {
-      const saved = await actions.save(result);
+      const saved = await actions.save(result, fileName);
       if (saved.status === "saved") {
         setToast("MIDIファイルを保存しました。", "success");
       }
@@ -229,10 +237,9 @@ export function ProgressionMidiControl({
         type="button"
         variant="secondary"
         size="sm"
-        className="lv-midi-export-button cursor-grab active:cursor-grabbing"
+        className="lv-midi-export-button lv-tip-host cursor-grab active:cursor-grabbing"
         aria-label={ariaLabel ?? accessibleName}
         aria-describedby={statusId}
-        title={disabledReason ?? tooltip}
         disabled={disabled}
         onPointerDown={beginPointerGesture}
         onPointerMove={continuePointerGesture}
@@ -254,6 +261,7 @@ export function ProgressionMidiControl({
         <FileMusic aria-hidden="true" size={16} />
         <span className="lv-midi-export-label">{label ?? "MIDI"}</span>
         <GripVertical aria-hidden="true" size={16} />
+        <HoverTip placement="top">{disabledReason ?? tooltip}</HoverTip>
       </Button>
       {result && !label ? (
         <span className="whitespace-nowrap text-xs text-[var(--lv-text-muted)]">
@@ -262,7 +270,9 @@ export function ProgressionMidiControl({
       ) : null}
       <span
         id={statusId}
-        className={`min-w-0 text-xs ${inlineError ? "text-[var(--lv-danger)]" : "text-[var(--lv-text-muted)]"}`}
+        className={compactStatus
+          ? "sr-only"
+          : `min-w-0 text-xs ${inlineError ? "text-[var(--lv-danger)]" : "text-[var(--lv-text-muted)]"}`}
         aria-live="polite"
         role={inlineError ? "alert" : "status"}
       >

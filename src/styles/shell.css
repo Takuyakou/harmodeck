@@ -1,4 +1,4 @@
-/* P8.9-02 app shell: title bar 36px, sidebar 232px / 64px, header 56px.
+﻿/* P8.9-02 app shell: title bar 36px, sidebar 232px / 64px, header 56px.
    html / body / #root stay fixed; only .lv-app-column > main scrolls. */
 @layer components {
   .lv-app-frame {
@@ -364,6 +364,13 @@
     color: var(--lv-text);
   }
 
+  /* V410-01-fix-1: the toggle sits on the window's left edge; align the chip's left edge to it so it never spills. */
+  .lv-sidebar-toggle .lv-tip {
+    right: auto;
+    left: 0;
+    transform: none;
+  }
+
   /* ---- header ---- */
   .lv-app-header {
     display: flex;
@@ -650,32 +657,7 @@
     color: var(--lv-warning, #f2c66d);
   }
 
-  /* V401-01-fix-1: the knob's tip design (`.lv-volume-knob-tip`), 6px under a 30px button so its bottom edge sits
-     on the same line as the knob's tip. The colour is named here so the muted amber is not inherited. */
-  .lv-global-midi-mute-tip {
-    position: absolute;
-    top: calc(100% + 6px);
-    left: 50%;
-    z-index: 50;
-    padding: 4px 8px;
-    border: 1px solid var(--lv-border-strong);
-    border-radius: var(--lv-radius-sm);
-    background: var(--lv-surface-raised);
-    color: var(--lv-text);
-    font-size: var(--lv-text-11);
-    font-weight: 500;
-    line-height: 1.4;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateX(-50%);
-    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard);
-  }
-
-  .lv-global-midi-mute:hover .lv-global-midi-mute-tip,
-  .lv-global-midi-mute:focus-visible .lv-global-midi-mute-tip {
-    opacity: 1;
-  }
+  /* V410-01: the knob's tip is the shared `.lv-tip`; the knob sits in a 30px row, so `.lv-tip-knob` keeps the line. */
 
   /* P23-05 the one app-wide BPM, left of the metronome button. */
   .lv-global-bpm {
@@ -868,30 +850,7 @@
     transform-origin: 1px 8px;
   }
 
-  .lv-volume-knob-tip {
-    position: absolute;
-    top: calc(100% + 10px);
-    left: 50%;
-    z-index: 50;
-    padding: 4px 8px;
-    border: 1px solid var(--lv-border-strong);
-    border-radius: var(--lv-radius-sm);
-    background: var(--lv-surface-raised);
-    color: var(--lv-text);
-    font-size: var(--lv-text-11);
-    font-weight: 500;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transform: translateX(-50%);
-    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard);
-  }
-
-  .lv-volume-knob:hover .lv-volume-knob-tip,
-  .lv-volume-knob:focus-visible .lv-volume-knob-tip,
-  .lv-volume-knob[data-dragging] .lv-volume-knob-tip {
-    opacity: 1;
-  }
+  /* V410-01: the tip is the shared `.lv-tip` (see components.css); nothing extra to place here. */
 
   /* P23-05: its screen-reader label is absolutely placed; keep it inside the header so a wider header row cannot widen the page. */
   .lv-volume-group .lv-level-meter {
@@ -928,6 +887,12 @@
     height: 30px;
     box-sizing: border-box;
     align-items: center;
+    /* V410-01: the preview tone switch takes the header's other buttons' frame, with no size change. */
+    border-color: var(--lv-line);
+  }
+
+  .lv-header-segmented:hover {
+    border-color: var(--lv-border-strong);
   }
 
   .lv-header-segmented .lv-segment {
@@ -1020,3 +985,8 @@
 #root textarea,
 #root [contenteditable="true"],
 #root [data-selectable] { user-select: text; -webkit-user-select: text; }
+@media (max-width: 640px) {
+  .lv-app-header { padding: 0 12px; gap: 6px; }
+  .lv-app-header-leading { gap: 8px; }
+}
+#main-content { overflow-x: clip; }

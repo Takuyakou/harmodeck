@@ -100,7 +100,7 @@ const harmonyKeysDone = (file: HarmonyLabFile | undefined, unitId: string, drill
 /**
  * P27-02/P27-03: the 和声ラボ card directly under ガイド練習. It has the same rhythm as ガイド練習 (a one-line head with
  * the right-edge mint CTA), four real track tiles (all open, each with its own unit/small-task progress), the 5度圏 row,
- * and both the 5度圏 and 全17ユニット一覧 links. Everything it says about the resumed practice comes from
+ * and both the 5度圏 and 全ユニット一覧 links. Everything it says about the resumed practice comes from
  * `HarmonyLabFile.lastResume` alone, so the card and the screen it opens cannot disagree.
  */
 function HarmonyLabCard(props: {
@@ -139,8 +139,8 @@ function HarmonyLabCard(props: {
     <div className="dojo-home-guide-head">
       <h2><button type="button" className="dojo-card-primary" aria-label="和声ラボ" data-focus-key="home:harmony-lab:open" onClick={props.onOpen}>和声ラボ</button></h2>
       <div className="dojo-home-harmony-actions">
-        <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-cof" data-focus-key="home:harmony-lab:cof" onClick={props.onCof}>5度圏ウォームアップ →</button>
-        <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-map" data-focus-key="home:harmony-lab:map" onClick={props.onOpen}>全17ユニット一覧 →</button>
+        <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-cof" data-focus-key="home:harmony-lab:cof" onClick={props.onCof}>5度圏ウォームアップ</button>
+        <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-map" data-focus-key="home:harmony-lab:map" onClick={props.onOpen}>全ユニット一覧</button>
         <button type="button" className="dojo-home-harmony-go" data-testid="home-harmony-lab-resume" data-focus-key="home:harmony-lab:resume"
           aria-label={resume ? "和声ラボを続きから" : "和声ラボを始める"}
           onClick={() => props.onResume(resume)}>{resume ? "続きから" : "始める"}</button>
