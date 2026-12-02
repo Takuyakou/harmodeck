@@ -132,7 +132,7 @@ async function flushPendingChangesBeforeClose(
   }
 }
 
-const CLOSE_SAVE_ERROR = "変更を保存できなかったため、Loop Vaultを閉じませんでした。保存先や権限を確認してください。";
+const CLOSE_SAVE_ERROR = "変更を保存できなかったため、HarmoDeckを閉じませんでした。保存先や権限を確認してください。";
 
 async function showCloseSaveError(): Promise<void> {
   const inApp = showCloseDialogInApp({ kind: "error", message: CLOSE_SAVE_ERROR });
@@ -141,7 +141,7 @@ async function showCloseSaveError(): Promise<void> {
     await inApp;
     return;
   }
-  await message(CLOSE_SAVE_ERROR, { title: "Loop Vault", kind: "error" });
+  await message(CLOSE_SAVE_ERROR, { title: "HarmoDeck", kind: "error" });
 }
 
 /** Best effort: the dialog is inside the window, so the window comes to the front. */

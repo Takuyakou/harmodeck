@@ -24,7 +24,7 @@ async function saveTextToLoop(page: Page, input: string) {
   await capture.getByTestId("text-progression-name").fill("P5.31 control timing fixture");
   await capture.getByTestId("text-progression-save").focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Voicing Loopで練習", exact: true }).click();
+  // P26 C12y-fix: a save from Voicing Loop's 「テキストで入力」 goes straight back to Voicing Loop.
   return page.getByTestId("voicing-loop-workspace");
 }
 

@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Button, Chip, IconButton, Kbd, PlayingMark, Popover, ProgressBar, SegmentedControl, Select, Switch, Tooltip } from "./index";
+import { placeTopLayerPopover } from "./controls";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -107,6 +108,45 @@ describe("P8.9 controls", () => {
     key(container.querySelector("input")!, "Escape");
     expect(container.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
+  });
+});
+
+describe("P26 C7k top-layer popover", () => {
+  it("places the panel below the trigger, left-aligned, 6px apart; above it when it does not fit; 8px inside the window", () => {
+    const view = { width: 1000, height: 600 };
+    expect(placeTopLayerPopover({ top: 100, bottom: 124, left: 300 }, { width: 200, height: 80 }, view)).toEqual({ top: 130, left: 300 });
+    expect(placeTopLayerPopover({ top: 540, bottom: 564, left: 300 }, { width: 200, height: 80 }, view)).toEqual({ top: 454, left: 300 });
+    expect(placeTopLayerPopover({ top: 100, bottom: 124, left: 900 }, { width: 200, height: 80 }, view)).toEqual({ top: 130, left: 792 });
+    expect(placeTopLayerPopover({ top: 100, bottom: 124, left: 2 }, { width: 200, height: 80 }, view)).toEqual({ top: 130, left: 8 });
+  });
+
+  it("renders in document.body, stays open on a press inside, closes on an outside press, a scroll and a resize", () => {
+    act(() => root.render(
+      <Popover topLayer label="タグ" trigger={(props) => <button type="button" {...props}>タグ</button>}>
+        <input aria-label="名前" />
+      </Popover>,
+    ));
+    const trigger = container.querySelector("button")!;
+    const panel = () => document.body.querySelector<HTMLElement>('[role="dialog"][aria-label="タグ"]');
+    const press = (target: EventTarget) => act(() => { target.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    act(() => trigger.click());
+    expect(panel()?.parentElement).toBe(document.body);
+    expect(container.querySelector('[role="dialog"]')).toBeNull();
+    expect(panel()?.style.position).toBe("fixed");
+    press(panel()!.querySelector("input")!);
+    expect(panel()).not.toBeNull();
+    key(panel()!.querySelector("input")!, "Escape");
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    act(() => trigger.click());
+    press(document.body);
+    expect(panel()).toBeNull();
+    act(() => trigger.click());
+    act(() => { container.dispatchEvent(new Event("scroll")); });
+    expect(panel()).toBeNull();
+    act(() => trigger.click());
+    act(() => { window.dispatchEvent(new Event("resize")); });
+    expect(panel()).toBeNull();
   });
 });
 

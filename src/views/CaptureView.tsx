@@ -23,7 +23,7 @@ import type { AnalysisState, ProgressionSaveMetadata, TextProgressionIdeaDraft }
 import type { TextProgressionEvent } from "../domain/textProgression";
 import type { ExtendedTextResult } from "../domain/extendedTextProgression";
 import { extendedTextSaveData } from "../domain/extendedTextSave";
-import { evaluateExtendedTextPractice, type ExtendedTextPracticeStatus } from "../domain/extendedTextPractice";
+import { evaluateExtendedTextPractice } from "../domain/extendedTextPractice";
 import { type AppCopy } from "../i18n";
 import { appendRoleCorrectionLog } from "../storage/roleCorrectionLogStorage";
 import { playbackController, type PlaybackController } from "../audio/playbackController";
@@ -38,7 +38,6 @@ import {
 } from "../components/capture/TextProgressionCapturePanel";
 import { textProgressionDraftSavePayload } from "../domain/textProgressionDraft";
 import type { TasteBlock } from "../domain/nextChordSuggestions/tasteProfile";import { PreAnalysisWorkspace } from "../components/pre-analysis/PreAnalysisWorkspace";
-import { useOptionalNotify } from "../components/notifications";
 import { Button, StatusMessage } from "../components/ui";
 import { useWorkspaceBassline } from "./capture/workspaceBassline";
 import { useCaptureIntake } from "./capture/useCaptureIntake";
@@ -101,7 +100,6 @@ interface CaptureViewProps {
     ideaId: string,
     draft: TextProgressionIdeaDraft,
   ) => boolean | SavedTextProgressionTarget;
-  openSavedTextProgressionPractice?: (target: SavedTextProgressionTarget) => void;
   updateIdea: (id: string, changes: Partial<SongIdea>) => boolean | "pending";
   setToast: ToastFn;
   copy: AppCopy;
@@ -110,6 +108,11 @@ interface CaptureViewProps {
   analysisInput?: AnalysisInput;
   /** P23-11: opens Live MIDI from the first screen. Left out where it cannot be opened. */
   onOpenLiveMidi?: () => void;
+  /**
+   * P26 C12y-fix: given only when the text input was opened from Voicing Loop's 「テキストで入力」. A save that
+   * Voicing Loop can practice goes straight back to Voicing Loop with it (no notice in between).
+   */
+  onPracticeSavedText?: (target: SavedTextProgressionTarget) => void;
 }
 
 export interface SavedTextProgressionTarget {
@@ -219,17 +222,16 @@ export function CaptureView(props: CaptureViewProps) {
     createIdeaFromDraft,
     appendBlockToIdea,
     createIdeaFromTextProgression,
-    openSavedTextProgressionPractice,
     updateIdea,
     setToast,
     copy,
     showRomanNumerals,
     controller = playbackController,
     analysisInput,
+    onPracticeSavedText,
   } = props;
   const { sound: previewSound } = usePreviewSound();
   const [captureInputMode, setCaptureInputMode] = useState<CaptureInputMode>(initialInputMode);
-  const notify = useOptionalNotify();
   // 「線で分ける」 (P15-02): the lines (session-only), and what the last analysis left out of split parts.
   const [partSplits, setPartSplits] = useState<PartSplits>({});
   const [analysisSplit, setAnalysisSplit] = useState<AnalysisSplitState>();
@@ -373,7 +375,10 @@ export function CaptureView(props: CaptureViewProps) {
       setToast(copy.capture.createFailed, "error");
       return false;
     }
-    announceSavedText(saved, evaluateExtendedTextPractice(result, result.metadata.bpm ?? 120));
+    // P26 C12y: the save button's 「✓ 保存しました」 is the only notice.
+    if (onPracticeSavedText && typeof saved === "object" && evaluateExtendedTextPractice(result, result.metadata.bpm ?? 120).ready !== false) {
+      onPracticeSavedText(saved);
+    }
     return true;
   }
 
@@ -387,29 +392,9 @@ export function CaptureView(props: CaptureViewProps) {
     });
     const saved = createIdeaFromTextProgression(payload);
     if (!saved) { setToast(copy.capture.createFailed, "error"); return false; }
-    announceSavedText(saved, undefined);
+    // P26 C12y: no success notice; a failed save still speaks below.
+    if (onPracticeSavedText && typeof saved === "object") onPracticeSavedText(saved);
     return true;
-  }
-
-  /** P25 V27: one bottom-right notice after a save (the old panel under the preview is gone). */
-  function announceSavedText(saved: unknown, status: ExtendedTextPracticeStatus | undefined) {
-    const target = typeof saved === "object" && saved !== null ? saved as SavedTextProgressionTarget : undefined;
-    const practice = target !== undefined ? openSavedTextProgressionPractice : undefined;
-    if (status?.ready === false) {
-      if (notify) notify({ tone: "info", message: "進行をVaultに保存しました。この進行は Voicing Loop では練習できません。", durationMs: 10000 });
-      else setToast("進行をVaultに保存しました。この進行は Voicing Loop では練習できません。", "info");
-      return;
-    }
-    if (notify) {
-      if (practice !== undefined && target !== undefined) {
-        notify({ tone: "success", message: copy.capture.savedToVault, durationMs: 10000,
-          action: { label: "Voicing Loopで練習", onClick: () => practice(target) } });
-      } else {
-        notify({ tone: "success", message: copy.capture.savedToVault, durationMs: 10000 });
-      }
-    } else {
-      setToast(copy.capture.savedToVault, "success");
-    }
   }
 
   async function previewTextProgressionEvent(
@@ -715,7 +700,8 @@ export function captureSaveTitle(
   copy: AppCopy,
 ): string {
   const range = copy.capture.barRange(candidate.startBar, candidate.endBar);
-  const fileName = sourceFileName?.trim();
+  // P26 C3: a new progression's name leaves the file's .mid extension off (existing names are untouched).
+  const fileName = sourceFileName?.trim().replace(/\.midi?$/i, "");
   if (fileName) return `${fileName} · ${range}`;
 
   const key = detectedKey?.trim();

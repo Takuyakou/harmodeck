@@ -1,28 +1,255 @@
 import AxeBuilder from '@axe-core/playwright';
-import {test,expect,type Page} from '@playwright/test';
-import {openDojo,type MidiControl} from './helpers/p12';
-import {emptyStore} from '../src/domain/chordDojo/store';
-import {emptyMaster,targetForCell,type CellKey} from '../src/domain/master251/model';
-const emit=async(p:Page,notes:readonly number[],on=true)=>p.evaluate(({notes,on})=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.emit(notes,on),{notes:[...notes],on});
-async function setup(p:Page,cell:CellKey='A:0',mode:'learn'|'recall'|'tempo'='recall',bpm?:number){const f=emptyStore();f.master251=emptyMaster();if(mode!=='learn')for(const c of Object.values(f.master251.cells))c.learnedAt='2026-10-01T00:00:00Z';const c=f.master251.cells[cell];c.status=mode==='learn'?'new':'passed';c.currentBpm=bpm;f.master251.session={cell,seed:123,paused:false,mode,bpm};await p.addInitScript(file=>{if(!localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data'))localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(file));},f);await openDojo(p);await p.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(p.getByTestId('master251')).toHaveAttribute('data-cell',cell);return targetForCell(cell);}
-async function transition(p:Page,previous:readonly number[],next:readonly number[]){await emit(p,previous.filter(n=>!next.includes(n)),false);await emit(p,next.filter(n=>!previous.includes(n)));}
-test('251 SPECIAL and48-grid hide answer in Recall with fixed neutral keyboard',async({page})=>{const t=await setup(page,'C:6');await expect(page.locator('.master251-grid-row>span')).toHaveCount(48);await expect(page.locator('.master251-identity')).toHaveText('Form C · キー F#');await expect(page.locator('.master251-chords b')).toHaveText(['1','2','3']);await expect(page.locator('[data-answer-marker]')).toHaveCount(0);await expect(page.locator('[data-finger-label]')).toHaveCount(0);for(const c of t.chords)expect(await page.getByTestId('master251').innerText()).not.toContain(c.symbol);await expect(page.locator('.master251-note-names')).toHaveCount(0);for(const width of [1920,1440,960,768]){await page.setViewportSize({width,height:900});expect(await page.getByTestId('master251').evaluate(e=>e.scrollWidth-e.clientWidth)).toBe(0);} });
-test('251 common physical holds auto advance; next Ready waits only physical release despiteCC64',async({page})=>{const t=await setup(page);await emit(page,t.chords[0].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','1');await transition(page,t.chords[0].notes,t.chords[1].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','2');await transition(page,t.chords[1].notes,t.chords[2].notes);await expect(page.locator('.master251-feedback')).toContainText('合いました');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','ready');await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');await expect(page.locator('.master251-release-wait')).toHaveCount(0);await expect(page.locator('.master251-release-wait')).toContainText('押している鍵盤を離すと');await page.evaluate(()=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.pedal(true));await emit(page,t.chords[2].notes,false);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');const f=await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!));expect(f.master251.cells['A:0'].successes).toBe(1);expect(f.master251.cells['A:0'].recent[0].recallSec).toBeLessThan(2);expect(f.today).toBeDefined();});
-test('251 wrong register and unwanted hold reveal then auto retry samecell without Enter',async({page})=>{const t=await setup(page);await emit(page,t.chords[0].notes.map(n=>n+12));await expect(page.locator('.master251-feedback')).toContainText('音域');await expect(page.locator('[data-answer-marker]').first()).toBeVisible();await emit(page,t.chords[0].notes.map(n=>n+12),false);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active',{timeout:5000});await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');await emit(page,t.chords[0].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','1');await emit(page,t.chords[1].notes.filter(n=>!t.chords[0].notes.includes(n)));await expect(page.locator('.master251-feedback')).toContainText('余分：');});
-test('251 explicit hint reveals current score notes keyboard; next target hides them and clean retry is required',async({page})=>{await setup(page);const hint=page.getByRole('button',{name:/ヒント（Space）/});await hint.click();await expect(page.locator('.master251-chords b')).toHaveText(['Dm9','2','3']);await expect(page.locator('.master251-note-names')).toContainText('D4');await expect(page.locator('[data-finger-label]')).toHaveCount(5);await expect(page.getByRole('button',{name:'お手本を聴く（Space）'})).toBeVisible();await expect(page.locator('[data-answer-marker]').first()).toBeVisible();const t=targetForCell('A:0');for(let i=0;i<3;i++){await emit(page,t.chords[i].notes);if(i<2){await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index',String(i+1));await emit(page,t.chords[i].notes,false);}}await expect(page.locator('.master251-feedback')).toContainText('合いました');await emit(page,t.chords[2].notes,false);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');await expect(page.locator('[data-answer-marker]')).toHaveCount(0);await expect(page.locator('[data-finger-label]')).toHaveCount(0);const a=await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251.cells['A:0'].recent[0]);expect(a.usedHint).toBe(true);});
-test('251 pause resume and return preserve normal session and newrecords across reload',async({page})=>{const t=await setup(page);const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).today);await page.getByRole('button',{name:'一時停止（P）'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','paused');await page.getByTestId('dojo-back').click();expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).today)).toEqual(before);await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');await emit(page,t.chords[0].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','1');await page.getByTestId('dojo-back').click();await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','ready');await emit(page,t.chords[0].notes,false);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','0');});
-test('251 manual secondary permits any Form; shortcuts hint/pause/skip; Enter not required',async({page})=>{await setup(page);await page.locator('.master251-records>summary').click();await page.getByRole('button',{name:'自分でセルを選ぶ'}).click();await page.getByRole('button',{name:'Form D B',exact:true}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','D:11');await page.locator('.master251-records>summary').click();await page.locator('.master251-identity').click();await page.keyboard.press('p');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','paused');await page.keyboard.press('p');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await page.keyboard.press('Space');await expect(page.getByRole('button',{name:'お手本を聴く（Space）'})).toBeVisible();await page.keyboard.press('s');await expect(page.getByTestId('master251')).not.toHaveAttribute('data-cell','D:11');});
-test('251 tempo80 actual two-beat windows plus rest automatic next and no answer leakage',async({page})=>{const t=await setup(page,'A:0','tempo',80);await emit(page,t.chords[0].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','1',{timeout:3500});await transition(page,t.chords[0].notes,t.chords[1].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','2',{timeout:3500});await transition(page,t.chords[1].notes,t.chords[2].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','rest',{timeout:3500});await expect(page.locator('[data-answer-marker]')).toHaveCount(0);await expect(page.locator('[data-finger-label]')).toHaveCount(0);await expect(page.locator('.master251-feedback')).toContainText('2拍休み');await emit(page,t.chords[2].notes,false);await expect(page.getByTestId('master251')).not.toHaveAttribute('data-cell','A:0',{timeout:3500});const a=await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251.cells['A:0'].recent[0]);expect(a.ok).toBe(true);expect(a.bpm).toBe(80);});
+import {test,expect} from '@playwright/test';
+import {DEFAULT_MASTER251_PREFS} from '../src/domain/master251/loopPrefs';
+import {targetForMasterRange} from '../src/domain/master251/register';
+import type {CellKey} from '../src/domain/master251/model';
+import {
+ emit,learnAll,openMaster,pressChord,storedCell,storedPrefs,root,attemptsByCell,totalAttempts,startTurn,stopTurn,
+ expectNoAnswer,playLap,waitDegree,watchStatus,statusLog,
+} from './helpers/master251Loop';
 
-test('251 Mixed automatically selects different Forms/Keys; persisted session resumes across actual reload',async({page})=>{
- const f=emptyStore();f.master251=emptyMaster();for(const c of Object.values(f.master251.cells)){c.status='learning';c.learnedAt='2026-10-01T00:00:00Z';}f.master251.practice={version:1,kind:'mixed',form:'A',scope:'all',learningPositions:{A:12,B:12,C:12,D:12}};f.master251.session={cell:'A:0',seed:123,paused:false,mode:'recall'};
- await page.addInitScript(file=>{if(!localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data'))localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(file));},f);await openDojo(page);await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();const forms=new Set(),keys=new Set();
- for(let round=0;round<4;round++){await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');const id=await page.getByTestId('master251').getAttribute('data-cell') as CellKey;forms.add(id[0]);keys.add(id.slice(2));const previous=await page.evaluate(id=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251.cells[id].attempts,id);const t=targetForCell(id);await emit(page,t.chords[0].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','1');await transition(page,t.chords[0].notes,t.chords[1].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','2');await transition(page,t.chords[1].notes,t.chords[2].notes);await expect.poll(()=>page.evaluate(({id,previous})=>{const c=JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251.cells[id];return c.attempts>previous&&c.recent[c.recent.length-1].ok;},{id,previous})).toBe(true);await emit(page,t.chords[2].notes,false);await expect(page.getByTestId('master251')).not.toHaveAttribute('data-cell',id);}
- expect(forms.size).toBeGreaterThan(1);expect(keys.size).toBeGreaterThan(1);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');const id=await page.getByTestId('master251').getAttribute('data-cell');await page.getByTestId('dojo-back').click();const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251);await page.getByRole('button',{name:/^始める/}).click();await page.getByTestId('dojo-back').click();expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251)).toEqual(before);await page.reload();await page.locator('[data-nav="chord-dojo"]').click();await page.evaluate(async()=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.connect());await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-cell',id!);expect(await page.evaluate(()=>Object.values(JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251.cells).reduce((n:number,c:unknown)=>n+(c as {attempts:number}).attempts,0))).toBe(4);
+/**
+ * P29-01: the 2-5-1 Master is three tabs (まわす / つかむ / ためす) and one eight-beat loop per key
+ * (ii 2 · V 2 · I 4). These are the loop's own contracts: the guide masks, one record per lap, the recording
+ * table of §1-2, the route menu's keyboard rules and the settings that survive a reload.
+ */
+
+const chordsOf = (cell: CellKey) => targetForMasterRange(cell, 'original').chords;
+
+async function landmark(page: import('@playwright/test').Page) {
+  return page.evaluate(() => ({
+    markers: document.querySelectorAll('[data-answer-marker]').length,
+    fingers: document.querySelectorAll('[data-finger-label]').length,
+    score: document.querySelectorAll('[data-score-midi]').length,
+  }));
+}
+
+test('251 the guide keeps its promise: 鍵盤あり shows the answer and コード名のみ / キー名のみ never do', async ({page}) => {
+ const cell: CellKey = 'A:0', chords = chordsOf(cell);
+ await openMaster(page, { prefs: { guide: 'keys', staffVisible: true } });
+ await expect(root(page)).toHaveAttribute('data-guide', 'keys');
+ // 鍵盤あり: the keyboard, the fingers, the note names and the staff are the answer, on purpose.
+ await expect(page.locator('[data-answer-marker]').first()).toBeVisible();
+ await expect(page.locator('[data-finger-label]').first()).toBeVisible();
+ await expect(page.getByTestId('master251-staff')).toBeVisible();
+ await expect(page.locator('[data-score-midi]').first()).toBeAttached();
+
+ // コード名のみ: the chord names stay, the keyboard / staff / fingering must not be answers.
+ await page.getByTestId('master251-guide-chord').click();
+ await expect(root(page)).toHaveAttribute('data-guide', 'chord');
+ await expectNoAnswer(page);
+ expect((await landmark(page)).markers + (await landmark(page)).fingers + (await landmark(page)).score).toBe(0);
+ await expect(page.locator('.p29-chord b')).toHaveText(chords.map((chord) => chord.symbol));
+ // The staff toggle stays on, but there is no answer to draw for コード名のみ.
+ await page.getByTestId('master251-staffVisible').click();
+ await expectNoAnswer(page);
+
+ // キー名のみ: the chord names go too — the cards and the next-key preview show no symbol.
+ await page.getByTestId('master251-guide-key').click();
+ await expect(root(page)).toHaveAttribute('data-guide', 'key');
+ await expectNoAnswer(page);
+ await expect(page.locator('.p29-chord b')).toHaveText(['？', '？', '？']);
+ for (const chord of chords) {
+   expect(await root(page).innerText()).not.toContain(chord.symbol);
+   expect(await root(page).innerHTML()).not.toContain(chord.symbol);
+ }
+ await expect(page.locator('.p29-next-row span')).toHaveText('？ → ？ → ？');
+ // The key itself is the question, so it stays.
+ await expect(page.locator('.p29-key-big')).toHaveText('Key C');
 });
 
-test('251 accessibility has no serious/critical violations in48-cell practice',async({page})=>{await setup(page,'B:10');const result=await new AxeBuilder({page:page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page']}).include('.master251').analyze();expect(result.violations.filter(v=>v.impact==='serious'||v.impact==='critical')).toEqual([]);});
+test('251 one lap played inside the windows records exactly once and marks the three cards', async ({page}) => {
+ await openMaster(page, { master: (master) => learnAll(master, 'learning'), prefs: { guide: 'chord', routeId: 'single', bpm: 100 } });
+ const before = (await storedCell(page, 'A:0')).attempts;
+ await startTurn(page);
+ const played = await playLap(page);
+ await expect.poll(async () => (await storedCell(page, 'A:0')).attempts).toBe(before + 1);
+ const cell = await storedCell(page, 'A:0');
+ expect(cell.attempts).toBe(1);
+ expect(cell.successes).toBe(1);
+ expect(cell.recent).toHaveLength(1);
+ expect(cell.recent[0]).toMatchObject({ ok: true, usedHint: false, bpm: 80 });
+ expect(cell.recent[0]!.recallSec).toBeGreaterThanOrEqual(0);
+ expect(cell.status).toBe('passed');
+ expect(cell.learnedAt).toBeTruthy();
+ // The loop keeps going: the next lap does not repeat the record on its own.
+ await page.waitForTimeout(400);
+ expect((await storedCell(page, 'A:0')).attempts).toBe(1);
+ await stopTurn(page);
+ await emit(page, played.notes[2]!, false);
+ expect(await totalAttempts(page)).toBe(1);
+});
 
-test('251 Learn and Wrong finger labels remain on the previous answer while physical release is pending',async({page})=>{const t=await setup(page,'B:0','learn');await expect(page.locator('[data-finger-label]')).toHaveCount(5);for(const n of t.chords[0].referenceHands.lh)await expect(page.locator(`[data-midi-note="${n}"] [data-finger-label]`)).toContainText('左');for(const n of t.chords[0].referenceHands.rh)await expect(page.locator(`[data-midi-note="${n}"] [data-finger-label]`)).toContainText('右');await emit(page,t.chords[0].notes.map(n=>n+12));await expect(page.locator('.master251-feedback')).toContainText('音域');await expect(page.locator('[data-finger-label]')).toHaveCount(5);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','ready');await expect(page.locator('[data-finger-label]')).toHaveCount(5);});
+test('251 a silent lap never writes: no keys and an interrupted lap leave all 48 attempts alone', async ({page}) => {
+ await openMaster(page, { prefs: { bpm: 100, routeId: 'fourth' } });
+ const before = await attemptsByCell(page);
+ const total = await totalAttempts(page);
+ await startTurn(page);
+ // The loop rolls through a whole key: the display moves to the route's next key.
+ await expect(root(page)).toHaveAttribute('data-cell', 'A:5', { timeout: 20_000 });
+ expect(await attemptsByCell(page)).toEqual(before);
+ // A second lap that is interrupted before its eight beats finish writes nothing either.
+ const partial = (await root(page).getAttribute('data-cell')) as CellKey;
+ const partialTarget = targetForMasterRange(partial, 'original');
+ await waitDegree(page, 0, 20_000);
+ await emit(page, partialTarget.chords[0].notes);
+ await expect(page.getByTestId('master251-chord-0')).toHaveAttribute('data-hit', 'true');
+ await stopTurn(page);
+ await emit(page, partialTarget.chords[0].notes, false);
+ expect(await totalAttempts(page)).toBe(total);
+ expect(await attemptsByCell(page)).toEqual(before);
+});
 
-for(const mode of ['recall','tempo'] as const)test(`251 ${mode} pre-settle full release discards old assembly timestamp`,async({page})=>{const t=await setup(page,'A:0',mode,mode==='tempo'?80:undefined);await page.evaluate(notes=>{const midi=(window as typeof window&{__p12Midi:MidiControl}).__p12Midi;midi.emit(notes,true,0);midi.emit(notes,false,0);},[...t.chords[0].notes]);await page.waitForTimeout(mode==='tempo'?1800:500);await emit(page,t.chords[0].notes);if(mode==='tempo'){await expect(page.getByTestId('master251-beats')).toBeVisible();await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','0');await expect(page.getByTestId('master251-beats').locator('span').first()).toHaveAttribute('data-current','true');}else{await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','1');await transition(page,t.chords[0].notes,t.chords[1].notes);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','2');await transition(page,t.chords[1].notes,t.chords[2].notes);await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251.cells['A:0'].recent[0]?.recallSec)).toBeGreaterThan(.45);}});
+test('251 a 鍵盤あり lap that misses a chord is practice only: it writes nothing', async ({page}) => {
+ await openMaster(page, { prefs: { guide: 'keys', bpm: 100, routeId: 'single' } });
+ const before = (await storedCell(page, 'A:0')).attempts;
+ await startTurn(page);
+ // ii is played, V and I are left to go by.
+ const target = targetForMasterRange('A:0', 'original');
+ await waitDegree(page, 0);
+ await emit(page, target.chords[0].notes);
+ await expect(page.getByTestId('master251-chord-0')).toHaveAttribute('data-hit', 'true');
+ await expect(root(page)).toHaveAttribute('data-cell', 'A:0');
+ // Let the lap finish (the play button's label comes back to ループ開始 when the loop is still running is not
+ // observable, so the status line says what the lap decided).
+ await expect(page.getByTestId('master251-status')).toContainText('揃ったコードだけ記録しました', { timeout: 20_000 });
+ expect((await storedCell(page, 'A:0')).attempts).toBe(before);
+ await stopTurn(page);
+ await emit(page, target.chords[0].notes, false);
+ expect((await storedCell(page, 'A:0')).attempts).toBe(before);
+});
+
+test('251 leaving the screen mid-lap interrupts it: nothing is recorded', async ({page}) => {
+ await openMaster(page, { master: (master) => learnAll(master, 'learning'), prefs: { guide: 'chord', bpm: 120, routeId: 'single' } });
+ const target = targetForMasterRange('A:0', 'original');
+ await startTurn(page);
+ await waitDegree(page, 0);
+ await emit(page, target.chords[0].notes);
+ await expect(page.getByTestId('master251-chord-0')).toHaveAttribute('data-hit', 'true');
+ await page.getByTestId('dojo-back').click();
+ await expect(page.getByTestId('master251')).toHaveCount(0);
+ await emit(page, target.chords[0].notes, false);
+ // The interrupted lap must never arrive at the record, even after its eight beats would have passed.
+ await page.waitForTimeout(2_000);
+ expect(await totalAttempts(page)).toBe(0);
+});
+
+test('251 a lost MIDI connection interrupts the lap instead of recording a failure', async ({page}) => {
+ await openMaster(page, { master: (master) => learnAll(master, 'learning'), prefs: { guide: 'chord', bpm: 120, routeId: 'single' } });
+ const target = targetForMasterRange('A:0', 'original');
+ await startTurn(page);
+ await waitDegree(page, 0);
+ await emit(page, target.chords[0].notes);
+ await expect(page.getByTestId('master251-chord-0')).toHaveAttribute('data-hit', 'true');
+ await page.evaluate(async () => { await (window as typeof window & { __p12Midi: { unplug: () => Promise<void> } }).__p12Midi.unplug(); });
+ await expect(page.getByTestId('master251')).toHaveAttribute('data-phase', 'idle');
+ await expect(page.getByTestId('midi-required-notice')).toContainText('MIDI が外れました');
+ await page.waitForTimeout(2_000);
+ // §1-2: a lap cut by a lost connection is not handed to `recordAttempt`, not even as a failure.
+ expect(await totalAttempts(page)).toBe(0);
+});
+
+test('251 a wrong register inside a window keeps the loop playing and still writes nothing', async ({page}) => { await openMaster(page, { prefs: { guide: 'chord', bpm: 100, routeId: 'single' } });
+ const before = (await storedCell(page, 'A:0')).attempts;
+ const target = targetForMasterRange('A:0', 'original');
+ await startTurn(page);
+ await watchStatus(page);
+ await waitDegree(page, 0);
+ // The right pitch classes one octave up: the loop says 音域 and never stops the accompaniment.
+ await emit(page, target.chords[0].notes.map((note) => note + 12));
+ await expect.poll(async () => (await statusLog(page)).some((text) => text.includes('音域')), { timeout: 5_000 }).toBe(true);
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ await emit(page, target.chords[0].notes.map((note) => note + 12), false);
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ expect((await storedCell(page, 'A:0')).attempts).toBe(before);
+ await stopTurn(page);
+});
+
+test('251 the route menu closes on Esc and hands the focus back to its trigger', async ({page}) => {
+ await openMaster(page);
+ const trigger = page.getByTestId('master251-route-trigger');
+ await expect(trigger).toContainText('4度1周');
+ await trigger.click();
+ await expect(page.getByTestId('master251-route-menu')).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(page.getByTestId('master251-route-menu')).toHaveCount(0);
+ await expect(trigger).toBeFocused();
+ // The focus rule holds for outside clicks too, and the choice is written to the settings.
+ await trigger.click();
+ await page.getByTestId('master251-route-down').click();
+ await expect(trigger).toContainText('全音下降');
+ await expect(page.getByTestId('master251-route-menu')).toHaveCount(0);
+ expect((await storedPrefs(page)).routeId).toBe('down');
+});
+
+test('251 switching to 鍵盤あり during a lap marks that lap as a hint and blocks a clean pass', async ({page}) => {
+ await openMaster(page, { master: (master) => learnAll(master, 'learning'), prefs: { guide: 'chord', bpm: 100, routeId: 'single' } });
+ const before = (await storedCell(page, 'A:0')).attempts;
+ const learnedBefore = (await storedCell(page, 'A:0')).learnedAt;
+ const target = targetForMasterRange('A:0', 'original');
+ await startTurn(page);
+ await waitDegree(page, 0);
+ await emit(page, target.chords[0].notes);
+ await expect(page.getByTestId('master251-chord-0')).toHaveAttribute('data-hit', 'true');
+ // Showing the answer mid-lap turns this lap into a practice lap.
+ await page.getByTestId('master251-guide-keys').click();
+ await expect(page.locator('[data-answer-marker]').first()).toBeVisible();
+ await waitDegree(page, 1);
+ await pressChord(page, target.chords[1].notes, target.chords[0].notes);
+ await waitDegree(page, 2);
+ await pressChord(page, target.chords[2].notes, target.chords[1].notes);
+ await expect.poll(async () => (await storedCell(page, 'A:0')).attempts, { timeout: 20_000 }).toBe(before + 1);
+ const cell = await storedCell(page, 'A:0');
+ expect(cell.recent.at(-1)).toMatchObject({ ok: true, usedHint: true });
+ // A hinted success is practice: the cell stays learning and is not re-promoted.
+ expect(cell.status).toBe('learning');
+ expect(cell.learnedAt).toBe(learnedBefore);
+ await stopTurn(page);
+ await emit(page, target.chords[2].notes, false);
+});
+
+test('251 the turn settings (tab, Form, range, route, BPM, guide, staff) survive a reload', async ({page}) => {
+ await openMaster(page);
+ await page.locator('.p29-route-trigger').click();
+ await page.getByTestId('master251-route-white').click();
+ await expect(page.locator('.p29-route-trigger')).toContainText('白鍵中心');
+ // The BPM is the shared scrub field now: type the number and confirm it.
+ await page.getByTestId('master251-bpm').fill('120');
+ await page.getByTestId('master251-bpm').press('Enter');
+ await expect(page.getByTestId('master251-bpm')).toHaveValue('120');
+ await page.getByTestId('master251-guide-key').click();
+ await page.getByTestId('master251-staffVisible').click();
+ // Form and range are the header's own settings, so they are changed from another tab.
+ await page.getByTestId('master251-tab-grab').click();
+ await page.getByTestId('master251-form-C').click();
+ await page.getByLabel('Masterの音域').selectOption('octave-down');
+ await expect(root(page)).toHaveAttribute('data-range', 'octave-down');
+ const saved = await storedPrefs(page);
+ expect(saved).toMatchObject({ tab: 'grab', form: 'C', range: 'octave-down', routeId: 'white', bpm: 120, guide: 'key', staffVisible: true });
+
+ await page.reload();
+ await page.locator('[data-nav="chord-dojo"]').click();
+ await page.evaluate(async () => { await (window as typeof window & { __p12Midi: { connect: () => Promise<void> } }).__p12Midi.connect(); });
+ await page.getByRole('button', { name: '2-5-1 Master 続きから' }).click();
+ const after = root(page);
+ await expect(after).toHaveAttribute('data-tab', 'grab');
+ await expect(after).toHaveAttribute('data-form', 'C');
+ await expect(after).toHaveAttribute('data-range', 'octave-down');
+ await expect(after).toHaveAttribute('data-guide', 'key');
+ // Back on まわす the route, the BPM, the guide and the staff toggle are the ones that were set.
+ await page.getByTestId('master251-tab-turn').click();
+ await expect(page.locator('.p29-route-trigger')).toContainText('白鍵中心');
+ await expect(page.getByTestId('master251-bpm')).toHaveValue('120');
+ await expect(page.getByTestId('master251-guide-key')).toHaveAttribute('data-on');
+ await expect(page.getByTestId('master251-staffVisible')).toHaveAttribute('data-on');
+ expect(DEFAULT_MASTER251_PREFS.routeId).toBe('fourth');
+});
+
+test('251 accessibility: no serious or critical violations on the loop screen', async ({page}) => {
+ await openMaster(page, { prefs: { routeId: 'fourth' } });
+ await startTurn(page);
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ const result = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).include('.master251').analyze();
+ expect(result.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')).toEqual([]);
+ await stopTurn(page);
+});

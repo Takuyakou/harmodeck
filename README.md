@@ -1,14 +1,16 @@
-# Loop Vault
+# HarmoDeck
 
 日本語 | [English](README.en.md)
 
-[![Security and test gates](https://github.com/Takuyakou/loop-vault/actions/workflows/security.yml/badge.svg)](https://github.com/Takuyakou/loop-vault/actions/workflows/security.yml) [![Latest release](https://img.shields.io/github/v/release/Takuyakou/loop-vault)](https://github.com/Takuyakou/loop-vault/releases/latest) ![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-blue)
+[![Security and test gates](https://github.com/Takuyakou/harmodeck/actions/workflows/security.yml/badge.svg)](https://github.com/Takuyakou/harmodeck/actions/workflows/security.yml) [![Latest release](https://img.shields.io/github/v/release/Takuyakou/harmodeck)](https://github.com/Takuyakou/harmodeck/releases/latest) ![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-blue)
 
-**「いいな」で終わるコード進行を、自分の引き出しに変えるWindowsアプリ。**
+**「いいな」で終わるコード進行を、自分の引き出しに変える Windows アプリ。**
 
-Loop Vaultは、MIDIやテキストからコード進行を集めて整え、鍵盤・ベース・耳で反復練習しながら、制作に使える自分の引き出しとして蓄える、作曲補助用のWindowsデスクトップアプリです。データは手元のPCに保存します。
+HarmoDeck は、コード進行を **貯める（Vault）**・**弾き回す（Voicing Loop）**・**鍛える（Chord Dojo・和声ラボ・耳・ベース）** の 3 つを 1 つにまとめた作曲・練習用 Windows デスクトップアプリです。データは手元の PC に保存します。
 
-[Windows版をダウンロード](https://github.com/Takuyakou/loop-vault/releases/latest)
+※ 旧称：**Loop Vault**（v3.3.0 までのデータはそのまま引き継げます）
+
+[Windows版をダウンロード](https://github.com/Takuyakou/harmodeck/releases/latest)
 
 ![Voicing Loop：現在と次のコード、左右の運指、進行タイムライン、88鍵盤](docs/images/v3-voicing-loop.png)
 
@@ -20,19 +22,18 @@ Loop Vaultは、MIDIやテキストからコード進行を集めて整え、鍵
 
 ---
 
-## できること
+## HarmoDeck の 3 本柱
 
-- **集めて整える**：MIDI ファイルやコード進行のテキストを取り込み、音を聴きながら不要な音・コード名・区切りをその場で直せます
-- **蓄えて探す（Vault）**：気に入った進行をキー・コード名・度数・タグ・お気に入りで整理し、いつでも聴き返せます
-- **指と耳に入れる（練習）**：保存した進行を鍵盤で反復練習する **Voicing Loop**、ガイドに沿って基礎から耳コピ・ジャズまで覚える **Chord Dojo**、録音して確かめる **Bass Practice** で身体に染み込ませられます
-- **制作に持ち出す**：Vault の進行を MIDI として書き出し、そのまま DAW へドラッグ＆ドロップできます
+- **① 貯める（取り込む ＆ Vault）**：MIDI ファイルやコード譜テキストから進行を取り込み、音を聴きながら不要な音・コード名・区切りを整えて Vault に蓄えます。フォルダ分け・並べ替え・度数やコード名での検索・DAW への MIDI ドラッグ＆ドロップにも対応します
+- **② 弾き回す（Voicing Loop）**：保存した進行を、現在と次のコード・左右の運指・タイムライン・88 鍵盤を見ながら反復できます。自動生成には 6 種類のボイシング形（基本／シェル／ルートレス A・B／シェル＋上の三和音／4 度積み／トップライン）を備え、MIDI 鍵盤の弾き合わせ判定にも対応します
+- **③ 鍛える（Chord Dojo・和声ラボ・耳・ベース）**：ガイド練習・和声ラボ（5 度圏ウォームアップ付き）・定番の進行・2-5-1 Master・耳で弾く・ボイシングドリルでコードと和声を身体に入れ、Bass Practice でベースの耳と演奏も録音つきで鍛えられます
 
 ## はじめかた
 
-1. [最新版のリリースページ](https://github.com/Takuyakou/loop-vault/releases/latest)の「Assets」から `Loop.Vault_<version>_x64-setup.exe` をダウンロードしてインストールします
+1. [最新版のリリースページ](https://github.com/Takuyakou/harmodeck/releases/latest)の「Assets」から `HarmoDeck_<version>_x64-setup.exe` をダウンロードしてインストールします
 2. 起動したら、目的に合わせて次のどちらかから始めてみてください
    - **手元の MIDI や好きな進行から始めたいとき**：左の「取り込む」から MIDI ファイルをドラッグ＆ドロップ（またはテキストでコード名を入力）→ 音を確認して「Vault に保存」→「Voicing Loop」で練習します
-   - **まずは定番や基礎から弾いてみたいとき**：Vault が空のままでも、左の「Chord Dojo」から「ガイド練習」や「定番の進行」をすぐ始められます。Vault の「サンプル進行を 3 件入れて試す」で、王道進行などを入れて Voicing Loop で弾いてみることもできます
+   - **まずは定番や基礎から弾いてみたいとき**：Vault が空のままでも、左の「Chord Dojo」から「ガイド練習」「和声ラボ」「定番の進行」「2-5-1 Master」をすぐ始められます。Vault の「サンプル進行を 3 件入れて試す」で、王道進行などを入れて Voicing Loop で弾いてみることもできます
 3. MIDI 鍵盤を使う場合は、画面上部の「MIDI」ボタンから接続します（一度つなぐと次回から自動で再接続します）。鍵盤がなくても画面操作だけで練習できます
 
 ---
@@ -49,7 +50,7 @@ Loop Vaultは、MIDIやテキストからコード進行を集めて整え、鍵
 
 ![ホーム：今日のループ、続きから、最近入れた進行、取り込みと練習への入口](docs/images/v3-home.png)
 
-### 取り込む ＆ 進行エディタ
+### 取り込む ＆ 進行エディタ（① 貯める）
 
 MIDI ファイル（`.mid` / `.midi`）とコード進行のテキストに対応しています。
 
@@ -59,40 +60,42 @@ MIDI ファイル（`.mid` / `.midi`）とコード進行のテキストに対�
 
 ![進行エディタ：コードカード、ピアノロール、おすすめの範囲、Vaultへの保存](docs/images/v3-correction-workspace.png)
 
-### Vault
+### Vault（① 貯める）
 
 集めたコード進行を蓄えておくライブラリです。
 
 - **探す・絞る**：キー帯（メジャー／マイナー）、コード名・度数検索（例：`2-5-1`）、お気に入り、取り込み元、長さ、タグで絞り込めます
+- **まとめる・並べる**：1 段のフォルダに進行をまとめ（ドラッグで入れる）、「自分で並べた順」で好きな順に並べられます
 - **聴く・直す**：右のプレビューでコードごとの響きを確認でき、詳細画面ではコードやボイシングを編集して上書き保存・別版保存ができます
 - **制作に使う**：進行をそのまま MIDI として DAW へドラッグ＆ドロップしたり、Voicing Loop や Chord Dojo へ送ったりできます
 
 ![Vault：キー帯、検索・絞り込み、保存した進行一覧、プレビューとDAW書き出し](docs/images/v3-vault.png)
 
-### Voicing Loop
+### Voicing Loop（② 弾き回す）
 
 Vault の進行を、鍵盤と運指を見ながら反復練習する画面です（ページ上部の画像）。
 
 - **ひと目で把握**：現在のコード、次のコード・その次のコード、左右の指番号と「次への動き」、進行タイムライン、88 鍵盤を同時に表示します
-- **4 つの音の出どころ**：「保存した音」「元 MIDI」「カスタム（自分で登録した音）」「自動生成」を切り替えられます。自動生成は、最初は今までどおりの「基本」で、練習したい時はシェル・ルートレス A/B・シェル＋上の三和音・4 度積みの 4 つの形から選べます(テンションを足す・両手に広げるも組み合わせられます)
+- **4 つの音の出どころ**：「保存した音」「元 MIDI」「カスタム（自分で登録した音）」「自動生成」を切り替えられます。自動生成は、標準の「基本」に加えて、シェル・ルートレス A/B・シェル＋上の三和音・4 度積み・**トップライン**（上声の流れをつなぐ形、「なめらかにつなぐ」を自動適用）から選べます（テンションを足す・両手に広げるも組み合わせられます）
 - **弾き合わせ**：MIDI 鍵盤で一緒に弾くと、合っている音・違う音と、カードごとにそろったかがその場で分かります
 - **練習しやすい制御**：BPM・キー・オクターブ・カウントインの調整に加え、タイムライン上でコード単位の A–B 区間ループができます。進行一覧はお気に入り・最近使った順で探せます
 
-### Chord Dojo
+### Chord Dojo（③ 鍛える）
 
 コードや進行を「見ずに弾ける・聴いて弾ける」状態へ鍛える練習画面です。Vault が空でもすぐ使えます。
 
 - **ガイド練習**：Lv1（メジャーとマイナー）〜 Lv8（響きの語彙を広げる）＋総合確認の 9 段階で、名前・耳・進行の中で順番に学べます
-- **定番の進行**：J-POP・ジャズ・ネオソウルなどの進行を 12 キー・ランダムキーで練習できます（`Jazz Progressions` / `Original Practice` を収録）
-- **2-5-1 Master**：Form A〜D × 12 キーでツーファイブワンを身体に入れます
-- **耳で弾く**：流れた進行を聴いて鍵盤で弾き当て、スコアと履歴を残せます
-- **ボイシングドリル**：①循環コード / ②ダイアトニック / ③テンションの形 / ④短い転調をテンポよく反復します
+- **和声ラボ**：4 つのトラック・17 のユニット・56 の小課題で、三和音の 4 声からドミナントの解決・転回・借用・転調・モード・ジャズのテンションまでを、聴き比べてから 12 キーで弾いて学べます。連続正解数・クリア帯・次のキーへの自動送り付きで、1 日 3〜8 分の「5 度圏ウォームアップ」も専用ステージで回せます
+- **2-5-1 Master**：Form A〜D × 12 キーを「**まわす／つかむ／ためす**」の 3 タブで反復し、共通トランスポート・大譜表・大きめ鍵盤でツーファイブワンを身体に入れます
+- **定番の進行**：J-POP・ジャズ・ネオソウルなどの 47 進行＋独立した 2 曲の Original Practice（49 枚）を 12 キー・ランダムキーで練習できます
+- **耳で弾く**：厳選した問題と追加課題（現役 321 問）を聴いて鍵盤で弾き当て、スコアと履歴を残せます
+- **ボイシングドリル**：①循環コード / ②ダイアトニック / ③テンションの形 / ④短い転調の全 23 セットをテンポよく反復します
 - **今日のおまかせ・コードの型・自分の進行・登録した音**：Vault に保存した進行や登録したボイシングもそのまま練習対象になります
 - MIDI 鍵盤をつなぐと自動で正誤判定します。鍵盤がないときは「弾けた / まだ」の自己判定で進められます
 
-![Chord Dojo：定番の進行、2-5-1 Master、耳で弾く、ボイシングドリル、ガイド練習](docs/images/v3-chord-dojo.png)
+![Chord Dojo：定番の進行、2-5-1 Master、耳で弾く、ボイシングドリル、ガイド練習、和声ラボ](docs/images/v3-chord-dojo.png)
 
-### Bass Practice
+### Bass Practice（③ 鍛える）
 
 ベースの耳と演奏を鍛える練習画面です。
 
@@ -112,13 +115,13 @@ Vault の進行を、鍵盤と運指を見ながら反復練習する画面で�
 
 ## ダウンロードするファイル
 
-[最新版のリリースページ](https://github.com/Takuyakou/loop-vault/releases/latest)の「Assets」から選んでください。通常はセットアップ版をおすすめします。
+[最新版のリリースページ](https://github.com/Takuyakou/harmodeck/releases/latest)の「Assets」から選んでください。通常はセットアップ版をおすすめします。
 
 | ファイル | 使い方 |
 | --- | --- |
-| `Loop.Vault_<version>_x64-setup.exe` | **通常はこちら。** 起動して案内に従ってインストール |
-| `Loop.Vault_<version>_x64_en-US.msi` | Windows Installer 形式を使いたい場合 |
-| `loop-vault.exe` | インストールせず単体で起動したい場合 |
+| `HarmoDeck_<version>_x64-setup.exe` | **通常はこちら。** 起動して案内に従ってインストール |
+| `HarmoDeck_<version>_x64_en-US.msi` | Windows Installer 形式を使いたい場合 |
+| `HarmoDeck.exe` | インストールせず単体で起動したい場合 |
 | `SHA256SUMS` | ダウンロードしたファイルの SHA-256 照合用 |
 
 ## データとプライバシー
@@ -147,7 +150,7 @@ Vault の進行を、鍵盤と運指を見ながら反復練習する画面で�
 | 音 | Tone.js（ピアノ・ベースのサンプル音源） |
 | テストと CI | Vitest / Playwright / cargo test / GitHub Actions（Windows・Ubuntu） |
 
-- **画面から分けた音楽の中身**：MIDI の解析、コードの理論と移調、テキストの進行の読み取り、ボイシングの形と進行に沿った選び方、練習の判定は、画面・音・ブラウザに頼らない TypeScript の層（`src/domain/`）にまとめています。Vitest 7,200+件・Playwright（画面・見た目・アクセシビリティ）1,400+件・Rust 49件のテストで、変更のたびに確かめています。ボイシングの形は、4,320 件の正解の表で固定しています。
+- **画面から分けた音楽の中身**：MIDI の解析、コードの理論と移調、テキストの進行の読み取り、ボイシングの形と進行に沿った選び方、練習の判定は、画面・音・ブラウザに頼らない TypeScript の層（`src/domain/`）にまとめています。Vitest 7,300+件・Playwright（画面・見た目・アクセシビリティ）1,400+件・Rust 52件のテストで、変更のたびに確かめています。ボイシングの形は、4,320 件の正解の表で固定しています。
 - **なめらかな再生**：Voicing Loop は `Tone.Transport` を 1 つの時計にし、再生ヘッドは React の再描画を通さず `requestAnimationFrame` で直接描いています。一時停止や停止では、音量を短く絞ってから音を止め、プツッという音を防いでいます。
 - **手元で完結するデータと、確かめられるリリース**：データは外部に送りません。リポジトリには個人の情報の自動検査、npm と RustSec の脆弱性の検査を入れ、リリースでは「テストを通したツリー」と「公開したツリー」が同じことと、配布ファイルの `SHA256SUMS` を確かめています。
 - **AI と分担した開発**：要件・採否の最終判断・受け入れの基準は作者が持ち、設計案づくり・作業の指示・実装・検証を AI と分担しています。テストと検査の関門を先に決め、そこを通った物だけを入れる進め方です。

@@ -105,7 +105,12 @@ pub fn prepare_progression_midi_drag(
     let cache_dir = midi_export_cache_dir(&app)?;
     fs::create_dir_all(&cache_dir).map_err(safe_io_error)?;
     let content_hash = sha256_hex(&bytes);
-    let temp_path = cache_dir.join(format!("{content_hash}.mid"));
+    // P26 C9f: the DAW receives the progression's own name, so the file keeps that name inside a folder
+    // named by the content hash; two progressions with one name never share a path.
+    let file_name = sanitize_midi_file_name(&file_name);
+    let hash_dir = cache_dir.join(&content_hash);
+    fs::create_dir_all(&hash_dir).map_err(safe_io_error)?;
+    let temp_path = hash_dir.join(&file_name);
     let reused = reusable_cache_file(&temp_path, &bytes);
     if !reused {
         atomic_write(&temp_path, &bytes)?;
@@ -120,7 +125,7 @@ pub fn prepare_progression_midi_drag(
     );
     let artifact = PreparedMidiArtifact {
         drag_token: drag_token.clone(),
-        file_name: sanitize_midi_file_name(&file_name),
+        file_name,
         temp_path,
         bytes_length: bytes.len(),
         prepared_at,
@@ -270,12 +275,15 @@ pub(crate) fn validated_drag_path(
 ) -> Result<PathBuf, String> {
     let artifact = state.prepared_artifact(drag_token, unix_seconds())?;
     let cache_dir = midi_export_cache_dir(app)?;
-    if artifact.temp_path.parent() != Some(cache_dir.as_path())
-        || artifact
-            .temp_path
-            .extension()
-            .and_then(|value| value.to_str())
-            != Some("mid")
+    let hash_dir = cache_dir.join(&artifact.content_hash);
+    if artifact.temp_path.parent() != Some(hash_dir.as_path())
+        || !matches!(
+            artifact
+                .temp_path
+                .extension()
+                .and_then(|value| value.to_str()),
+            Some("mid" | "midi")
+        )
     {
         return Err("The prepared MIDI drag is invalid. Try dragging again.".to_string());
     }
@@ -297,6 +305,14 @@ pub(crate) fn validated_drag_path(
 }
 
 fn cleanup_stale_files(cache_dir: &Path, now: SystemTime) -> CleanupMidiExportsDto {
+    cleanup_stale_entries(cache_dir, now, true)
+}
+
+fn cleanup_stale_entries(
+    cache_dir: &Path,
+    now: SystemTime,
+    descend: bool,
+) -> CleanupMidiExportsDto {
     let mut result = CleanupMidiExportsDto {
         removed: 0,
         skipped: 0,
@@ -314,6 +330,17 @@ fn cleanup_stale_files(cache_dir: &Path, now: SystemTime) -> CleanupMidiExportsD
                 continue;
             }
         };
+        if descend && metadata.is_dir() && !metadata.file_type().is_symlink() {
+            // P26 C9f: a content-hash folder holds the named files; clean it, and drop it once it has been
+            // emptied (remove_dir fails while a file is left in it).
+            let inner = cleanup_stale_entries(&path, now, false);
+            result.removed += inner.removed;
+            result.skipped += inner.skipped;
+            if inner.removed > 0 {
+                let _ = fs::remove_dir(&path);
+            }
+            continue;
+        }
         if !metadata.is_file() || metadata.file_type().is_symlink() {
             result.skipped += 1;
             continue;
@@ -337,16 +364,35 @@ fn cleanup_stale_files(cache_dir: &Path, now: SystemTime) -> CleanupMidiExportsD
     result
 }
 
+/// P26 C9f: the same rules as `sanitizeProgressionMidiFileName` (src/midiExport/fileService.ts): keep the
+/// name's own letters, replace control characters, `<>:"/\|?*` and whitespace with `-` (one `-` for a run),
+/// drop trailing dots/spaces/dashes, and fall back to `loop-vault-progression` when nothing usable is left
+/// or the stem is a reserved device name.
 fn sanitize_midi_file_name(value: &str) -> String {
-    let mut safe: String = value
+    let replaced: String = value
         .chars()
-        .map(|character| match character {
-            'a'..='z' | 'A'..='Z' | '0'..='9' | '-' | '_' | '.' => character,
-            _ => '-',
+        .map(|character| {
+            if (character as u32) <= 31 || "<>:\"/\\|?*".contains(character) {
+                '-'
+            } else {
+                character
+            }
         })
-        .take(100)
         .collect();
-    safe = safe.trim_end_matches(['.', ' ', '-']).to_string();
+    let mut collapsed = String::new();
+    for character in replaced.trim_end_matches(['.', ' ']).chars() {
+        let character = if character.is_whitespace() {
+            '-'
+        } else {
+            character
+        };
+        if character == '-' && collapsed.ends_with('-') {
+            continue;
+        }
+        collapsed.push(character);
+    }
+    let truncated: String = collapsed.chars().take(96).collect();
+    let mut safe = truncated.trim_end_matches('-').to_string();
     if safe.is_empty() || is_windows_reserved_name(&safe) {
         safe = "loop-vault-progression".to_string();
     }
@@ -363,13 +409,12 @@ fn is_windows_reserved_name(value: &str) -> bool {
         .next()
         .unwrap_or_default()
         .to_ascii_uppercase();
-    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || (stem.len() == 4
-            && matches!(&stem[0..3], "COM" | "LPT")
-            && matches!(
-                &stem[3..4],
-                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
-            ))
+    // P26 C9f: non-ASCII names reach here now, so no byte slicing (a 4-byte stem may split a character).
+    let numbered = |prefix: &str| {
+        stem.strip_prefix(prefix)
+            .is_some_and(|rest| matches!(rest.as_bytes(), [b'1'..=b'9']))
+    };
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT")
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
@@ -423,9 +468,24 @@ mod tests {
         );
         assert_eq!(
             sanitize_midi_file_name("my: progression"),
-            "my--progression.mid"
+            "my-progression.mid"
         );
         assert_eq!(sanitize_midi_file_name("CON"), "loop-vault-progression.mid");
+        assert_eq!(
+            sanitize_midi_file_name("COM1.mid"),
+            "loop-vault-progression.mid"
+        );
+        // P26 C9f: the progression's own letters stay; only what Windows refuses is replaced.
+        assert_eq!(sanitize_midi_file_name("夜の進行.mid"), "夜の進行.mid");
+        assert_eq!(sanitize_midi_file_name("あいう"), "あいう.mid");
+        assert_eq!(sanitize_midi_file_name("A/B\\C*D\u{1}E"), "A-B-C-D-E.mid");
+        assert_eq!(
+            sanitize_midi_file_name("区切り1（1〜70小節）...  "),
+            "区切り1（1〜70小節）.mid"
+        );
+        assert_eq!(sanitize_midi_file_name(""), "loop-vault-progression.mid");
+        assert_eq!(sanitize_midi_file_name("?*"), "loop-vault-progression.mid");
+        assert_eq!(sanitize_midi_file_name(&"a".repeat(150)).len(), 100);
     }
 
     #[test]
@@ -472,6 +532,29 @@ mod tests {
         assert_eq!(result.removed, 1);
         assert!(!stale_mid.exists());
         assert!(keep_json.exists());
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn cleanup_removes_stale_named_files_inside_hash_folders_and_the_emptied_folder() {
+        let directory = test_directory("cleanup-hash");
+        let hash_dir = directory.join(sha256_hex(MIDI_BYTES));
+        fs::create_dir_all(&hash_dir).unwrap();
+        let named = hash_dir.join("夜の進行.mid");
+        fs::write(&named, MIDI_BYTES).unwrap();
+
+        assert_eq!(
+            cleanup_stale_files(&directory, SystemTime::now()).removed,
+            0
+        );
+        assert!(named.exists());
+
+        let result = cleanup_stale_files(
+            &directory,
+            SystemTime::now() + MIDI_EXPORT_TTL + Duration::from_secs(1),
+        );
+        assert_eq!(result.removed, 1);
+        assert!(!hash_dir.exists());
         let _ = fs::remove_dir_all(directory);
     }
 

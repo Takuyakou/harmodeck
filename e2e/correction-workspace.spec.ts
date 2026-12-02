@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
-import { dropMidi, openApp, openCapture, openRecommendedRanges } from "./helpers/app";
+import { dialogButtons, dropMidi, openApp, openCapture, openRecommendedRanges } from "./helpers/app";
 
 /** P10.0-02..06: the correction workspace, the default screen after a MIDI analysis since P10.0-06. */
 
@@ -69,12 +69,15 @@ test("P10.0-02 shows the analysis cards and moves between them", async ({ page }
   expect(workspaceNames.every((name) => name.length > 0)).toBe(true);
 });
 
-test("P10.0-02 a long song opens at 16 bars and the page never scrolls sideways at 768x640", async ({ page }) => {
+test("P10.0-02 a long song opens at the readable scale and the page never scrolls sideways at 768x640", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 640 });
   await importScenario(page, "long-64");
   const workspace = page.getByTestId("correction-workspace");
   await expect(workspace).toBeVisible();
-  await expect(workspace.getByRole("button", { name: "16小節", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // P26 C6: the opening scale is the widest one where at least 80% of the card names are whole.
+  const zoom = await workspace.getAttribute("data-zoom");
+  const zoomLabel = zoom === "all" ? "全体" : `${zoom}小節`;
+  await expect(workspace.getByRole("button", { name: zoomLabel, exact: true })).toHaveAttribute("aria-pressed", "true");
   const overflow = await page.evaluate(() => {
     const main = document.querySelector<HTMLElement>("#main-content");
     return Math.max(document.documentElement.scrollWidth - innerWidth, main ? main.scrollWidth - main.clientWidth : 0);
@@ -191,6 +194,8 @@ test("P10.0-03 「＋ 音を足す」 and keyboard-only exclude and restore", as
   // P10.1: nothing is selected when the workspace opens; pick the first card.
   await selectCard(page, 0);
   const workspace = page.getByTestId("correction-workspace");
+  // P26 C3 R9-8: notes are added and removed in 音を直す.
+  await workspace.getByTestId("correction-mode-edit").click();
   const list = workspace.getByTestId("correction-note-list");
   const rows = await list.locator("li").count();
   await workspace.getByTestId("correction-add-note").click();
@@ -306,6 +311,35 @@ test("P10.0-04 names: 1–4 picks a candidate, F2 types one", async ({ page }) =
   await editCount(page, 3);
 });
 
+test("P26 C9d: closing the quick edit with a change asks with three buttons, each with a border or a fill", async ({ page }) => {
+  await importScenario(page, "plain-8");
+  await selectCard(page, 0);
+  await page.getByTestId("correction-review-count").focus();
+  await page.keyboard.press("F2");
+  const editor = page.locator("[data-quick-chord-editor]");
+  await expect(editor).toBeVisible();
+  await editor.press("ArrowRight");
+  await editor.press("Escape");
+  const ask = page.getByRole("dialog", { name: "編集したコードをどうしますか？" });
+  await expect(ask).toBeVisible();
+  const looks = await dialogButtons(ask);
+  // 編集に戻る on the left, then 破棄して閉じる (red outline) and 適用して閉じる (teal fill) on the right.
+  expect(looks.map((look) => look.text)).toEqual(["編集に戻る", "破棄して閉じる", "適用して閉じる"]);
+  for (const look of looks) expect(look.visible, look.text).toBe(true);
+  for (const look of looks) expect(look.weight, look.text).toBe("700");
+  expect(looks.map((look) => [look.border, look.background])).toEqual([
+    ["rgba(150, 170, 195, 0.28)", "rgba(0, 0, 0, 0)"],
+    ["rgba(238, 107, 115, 0.55)", "rgba(0, 0, 0, 0)"],
+    ["rgb(66, 216, 198)", "rgb(66, 216, 198)"],
+  ]);
+  const xs = await ask.locator("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().x));
+  expect(xs[0]!).toBeLessThan(xs[1]!);
+  expect(xs[1]!).toBeLessThan(xs[2]!);
+  await ask.getByRole("button", { name: "編集に戻る" }).click();
+  await expect(ask).toHaveCount(0);
+  await expect(editor).toBeVisible();
+});
+
 test("P10.0-04 Y moves to the next review card; the run suggestion merges after a confirm", async ({ page }) => {
   await importScenario(page, "melody-track-8");
   const workspace = page.getByTestId("correction-workspace");
@@ -325,6 +359,7 @@ test("P10.0-04 Y moves to the next review card; the run suggestion merges after 
   await page.getByTestId("correction-review-count").focus();
   await page.keyboard.press("s");
   await page.keyboard.press("ArrowRight");
+  await page.getByTestId("correction-mode-edit").click();
   const list = page.getByTestId("correction-note-list");
   await list.getByRole("button", { name: "外す" }).first().click();
   await list.getByRole("button", { name: "戻す" }).first().click();
@@ -494,9 +529,8 @@ test("P10.1 「押して鳴らす」: on by default, a plain click plays the car
   const workspace = page.getByTestId("correction-workspace");
   const cards = workspace.getByTestId("correction-card");
   const playingB = workspace.getByTestId("correction-play-card");
-  const toggle = workspace.getByTestId("correction-click-audition");
-  await openSettings(page);
-  await expect(toggle).toBeChecked();
+  const toggle = workspace.getByTestId("card-preview-sound-toggle");
+  await expect(toggle).toHaveAttribute("aria-checked", "true");
   await cards.nth(2).click();
   await expect(playingB).toHaveAttribute("aria-pressed", "true");
   await cards.nth(4).click({ modifiers: ["Shift"] });
@@ -504,12 +538,11 @@ test("P10.1 「押して鳴らす」: on by default, a plain click plays the car
   await expect(playingB).toHaveAttribute("aria-pressed", "false");
 
   // Off is remembered, and then a click only selects.
-  await openSettings(page);
-  await toggle.uncheck();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", "false");
   await page.reload();
   await importScenario(page, "plain-8");
-  await openSettings(page);
-  await expect(page.getByTestId("correction-click-audition")).not.toBeChecked();
+  await expect(page.getByTestId("card-preview-sound-toggle")).toHaveAttribute("aria-checked", "false");
   await page.getByTestId("correction-card").nth(1).click();
   await expect(page.getByTestId("correction-play-card")).toHaveAttribute("aria-pressed", "false");
 });
@@ -541,6 +574,8 @@ test("P10.0-07 元に戻す in the right panel, and no 「印はありません�
   const workspace = page.getByTestId("correction-workspace");
   const undoButton = workspace.getByTestId("correction-inspector-undo");
   await expect(undoButton).toBeDisabled();
+  // P26 C3 R9-8: the note's remove is 音を直す only.
+  await workspace.getByTestId("correction-mode-edit").click();
   const list = workspace.getByTestId("correction-note-list");
   while (await list.getByRole("button", { name: "外す" }).count() > 1) await list.getByRole("button", { name: "外す" }).first().click();
   const inspector = workspace.getByTestId("correction-inspector");
@@ -636,13 +671,12 @@ test("P10.1 Space plays and stops after any button or checkbox, without pressing
   await page.keyboard.press("Space");
   await expect(play).toHaveAttribute("aria-pressed", "false");
 
-  await openSettings(page);
-  const box = workspace.getByTestId("correction-click-audition");
+  const box = workspace.getByTestId("card-preview-sound-toggle");
   await box.click(); // off
-  await expect(box).not.toBeChecked();
+  await expect(box).toHaveAttribute("aria-checked", "false");
   await page.keyboard.press("Space");
   await expect(play).toHaveAttribute("aria-pressed", "true");
-  await expect(box).not.toBeChecked(); // not ticked by the Space
+  await expect(box).toHaveAttribute("aria-checked", "false"); // not switched by the Space
   await page.keyboard.press("Space");
   await expect(play).toHaveAttribute("aria-pressed", "false");
 
@@ -736,6 +770,7 @@ test("P10.1 names follow the notes: automatic changes with a notice, a typed nam
   await selectCard(page, 0); // C
   const name = workspace.getByTestId("correction-inspector-name");
   await expect(workspace.getByTestId("correction-name-tag")).toHaveText("自動の名前（音を直すと変わる）");
+  await workspace.getByTestId("correction-mode-edit").click();
   await workspace.getByTestId("correction-add-note").click();
   await workspace.getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(10).click(); // B♭
   await expect(name).toHaveText(/^C7/);
@@ -841,6 +876,7 @@ test("P10.2 the song plays the corrected notes: a removed note is not in the son
   expect(chord.length).toBeGreaterThan(2);
   await play.click();
 
+  await workspace.getByTestId("correction-mode-edit").click();
   await workspace.getByTestId("correction-note-list").getByRole("button", { name: "外す" }).first().click();
   await play.click();
   const after = await songRequest(page);
@@ -1083,12 +1119,12 @@ test("P10.2 at 1280 the control bar is one line; no review buttons with nothing 
   await expect(review).toContainText(/要確認 1 \/ \d+/);
 });
 
-test("P10.2 the ⚙ menu holds 押して鳴らす and 凡例を出す, remembered on the device", async ({ page }) => {
+test("P10.2 the ⚙ menu holds 凡例を出す and the card switch lives in the tool row", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   await expect(workspace.getByTestId("correction-legend")).toBeVisible();
-  await expect(workspace.getByTestId("correction-click-audition")).toHaveCount(0);
   await openSettings(page);
+  await expect(workspace.getByTestId("correction-legend-toggle")).toHaveCount(1);
   await workspace.getByTestId("correction-legend-toggle").uncheck();
   await expect(workspace.getByTestId("correction-legend")).toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -1145,6 +1181,7 @@ test("P10.2 「最初からやり直す」 asks first; 戻る keeps everything, 
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   await selectCard(page, 0);
+  await workspace.getByTestId("correction-mode-edit").click();
   await workspace.getByTestId("correction-note-list").getByRole("button", { name: "外す" }).first().click();
   await workspace.getByTestId("correction-tempo").fill("100");
   await workspace.getByTestId("correction-tempo").press("Enter");
@@ -1232,6 +1269,42 @@ test("P10.2 addendum 1: the decided save range stays framed (solid, A and B) whi
   await expect(confirmed).toHaveCount(0);
 });
 
+test("P26 C9b: a recommended range scrolls its first bar to one bar from the left without sound; pressing it again drops the range", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await importScenario(page, "long-64");
+  const workspace = page.getByTestId("correction-workspace");
+  await workspace.getByRole("button", { name: "4小節", exact: true }).click();
+  await expect(workspace.getByTestId("card-preview-sound-toggle")).toHaveAttribute("aria-checked", "true");
+  const scroll = workspace.getByTestId("correction-timeline-scroll");
+  const width = await scroll.evaluate((element) => element.clientWidth);
+  await openRecommendedRanges(page);
+  const second = workspace.getByTestId("correction-recommended").getByRole("button").nth(1);
+  const startBar = Number((await second.locator("b").textContent())!.match(/^\d+/)![0]);
+  await second.click();
+  await expect(second).toHaveAttribute("aria-current", "true");
+  const expected = await scroll.evaluate((element, bar) => {
+    const barPx = parseFloat(getComputedStyle(element.querySelector<HTMLElement>(".lv-cw-canvas")!).getPropertyValue("--lv-cw-bar"));
+    return Math.min(element.scrollWidth - element.clientWidth, Math.max(0, (bar - 2) * barPx));
+  }, startBar);
+  expect(expected).toBeGreaterThan(0);
+  await expect.poll(() => scroll.evaluate((element) => element.scrollLeft)).toBeCloseTo(expected, 0);
+  expect(await scroll.evaluate((element) => element.clientWidth)).toBe(width); // the zoom stays
+  await expect(workspace).toHaveAttribute("data-zoom", "4");
+  // The first card is selected, and nothing sounds.
+  const picked = workspace.locator('[data-testid="correction-card"][aria-pressed="true"]');
+  await expect(picked).toHaveCount(1);
+  const barPx = await scroll.evaluate((element) => parseFloat(getComputedStyle(element.querySelector<HTMLElement>(".lv-cw-canvas")!).getPropertyValue("--lv-cw-bar")));
+  expect((await picked.boundingBox())!.x - (await scroll.boundingBox())!.x).toBeCloseTo(barPx, -1);
+  await expect(workspace.getByTestId("correction-play-card")).toHaveAttribute("aria-pressed", "false");
+  await expect(workspace.getByTestId("correction-play-source")).toHaveAttribute("aria-pressed", "false");
+  expect(await page.evaluate(() => (window as unknown as { __lvWorkspaceSong?: unknown }).__lvWorkspaceSong)).toBeUndefined();
+  await expect(workspace.getByTestId("correction-range-chip")).toBeVisible();
+  // The chosen one again: no save range (as the chip's ×).
+  await second.click();
+  await expect(workspace.getByTestId("correction-range-chip")).toHaveCount(0);
+  await expect(second).not.toHaveAttribute("aria-current", "true");
+});
+
 test("P10.2 addendum 1: the panel is おすすめ on top, the card in the middle, 保存する範囲 at the bottom", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await importScenario(page, "plain-8");
@@ -1256,6 +1329,7 @@ test("P10.2 addendum 1: chord tones only when they differ; the missing ones are 
   const workspace = page.getByTestId("correction-workspace");
   await selectCard(page, 0); // C: C E G, all there
   await expect(workspace.getByTestId("correction-tones")).toHaveCount(0);
+  await workspace.getByTestId("correction-mode-edit").click();
   await workspace.getByTestId("correction-note-list").getByRole("button", { name: "外す" }).first().click(); // the top note goes
   const tones = workspace.getByTestId("correction-tones");
   const missing = tones.locator('[data-testid="correction-addable"] button');
@@ -1269,7 +1343,26 @@ test("P10.2 addendum 1: chord tones only when they differ; the missing ones are 
 
 // ---- P10.3 checkpoint 1: notices, the gear, the range chip --------------------------------------
 
-test("P10.3 a decided range is a chip in the control bar, not a sentence; × or Esc drops it and that is announced", async ({ page }) => {
+test("P26 C9c: the range chip sits in the save form right above 名前, not in the bar; × drops it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await importScenario(page, "plain-8");
+  const workspace = page.getByTestId("correction-workspace");
+  const form = workspace.getByTestId("correction-save-form");
+  await expect(form.getByTestId("correction-range-chip")).toHaveCount(0);
+  await expect(form.getByTestId("correction-save-range")).toHaveText("曲全体（1〜8小節）");
+  await workspace.getByTestId("correction-segment").first().click();
+  const chip = form.getByTestId("correction-range-chip");
+  await expect(chip).toBeVisible();
+  await expect(workspace.getByTestId("correction-range-chip")).toHaveCount(1);
+  const chipBox = (await chip.boundingBox())!;
+  const nameBox = (await form.getByTestId("correction-save-name").boundingBox())!;
+  expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(nameBox.y);
+  expect(nameBox.y - (chipBox.y + chipBox.height)).toBeLessThan(40);
+  await chip.getByTestId("correction-range-chip-clear").click();
+  await expect(workspace.getByTestId("correction-range-chip")).toHaveCount(0);
+});
+
+test("P10.3 a decided range is a chip in the save form, not a sentence; × or Esc drops it and that is announced", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
@@ -1285,7 +1378,7 @@ test("P10.3 a decided range is a chip in the control bar, not a sentence; × or 
   await expect(workspace.getByTestId("correction-notice")).toHaveText(""); // nothing written in the bar
   await expect(announce).toHaveText("保存する範囲を 6〜7小節（2コード）にしました");
   await expect(announce).toHaveClass(/sr-only/); // read out, not shown
-  await expect(workspace.getByTestId("correction-save-form").getByRole("button", { name: "範囲を外す" })).toHaveCount(0);
+  await expect(workspace.getByTestId("correction-save-form").getByRole("button", { name: "範囲を外す" })).toHaveCount(1); // C9c: only the chip's ×
 
   await chip.getByRole("button", { name: "範囲を外す（Esc）" }).click();
   await expect(chip).toHaveCount(0);
@@ -1299,18 +1392,18 @@ test("P10.3 a decided range is a chip in the control bar, not a sentence; × or 
   await page.locator("body").press("Escape");
   await expect(chip).toHaveCount(0);
 
-  // A narrow bar keeps only the bars.
+  // C9c: the chip lives in the save form (not the bar), so a narrow window keeps the long words.
   await page.setViewportSize({ width: 1280, height: 800 });
   await workspace.getByTestId("correction-segment").first().click();
-  await expect(chip.locator(".lv-cw-chip-short")).toBeVisible();
-  await expect(chip.locator(".lv-cw-chip-long")).toBeHidden();
-  await expect(chip.locator(".lv-cw-chip-short")).toHaveText("1〜8小節");
+  await expect(chip.locator(".lv-cw-chip-long")).toBeVisible();
+  await expect(chip.locator(".lv-cw-chip-short")).toBeHidden();
 });
 
 test("P10.3 other notices go after 5 seconds", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   await selectCard(page, 0);
+  await workspace.getByTestId("correction-mode-edit").click();
   await workspace.getByTestId("correction-note-list").getByRole("button", { name: "外す" }).first().click();
   await openSettings(page);
   await workspace.getByTestId("correction-restart").click();
@@ -1331,4 +1424,95 @@ test("P10.3 the workspace menu is a gear named 「この画面の設定」; the 
   const sidebar = await page.locator('[data-nav="settings"] svg').innerHTML();
   expect(sidebar).not.toBe("");
   expect(sidebar).not.toBe(gearIcon);
+});
+
+// ---- P26-C7h (1-8): the 「曲全体」 strip names a segment only where the name fits whole -------------
+
+test("P26-C7h at 1440x900 a 96-bar, 22-segment song names only the segments the name fits in, each inside its own", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // 20 segments of 4 bars, then 8 and 8; every other segment adds a bass part, so each is its own section.
+  const loop = [[60, 64, 67], [57, 60, 64], [53, 57, 60, 65], [55, 59, 62, 65]];
+  const piano: { pitch: number; start: number; dur: number }[] = [];
+  const bass: { pitch: number; start: number; dur: number }[] = [];
+  let bar = 0;
+  [...Array<number>(20).fill(4), 8, 8].forEach((length, segment) => {
+    for (let index = 0; index < length; index += 1, bar += 1) {
+      for (const pitch of loop[bar % 4]!) piano.push({ pitch, start: bar * 4, dur: 4 });
+      if (segment % 2) bass.push({ pitch: 36, start: bar * 4, dur: 1 }, { pitch: 36, start: bar * 4 + 2, dur: 1 });
+    }
+  });
+  await openApp(page);
+  await openCapture(page);
+  await dropMidi(page, buildScenarioMidi({ id: "segments-96", about: "", parts: [{ name: "Piano", program: 0, channel: 0, notes: piano }, { name: "Bass", program: 33, channel: 1, notes: bass }] }), "segments-96.mid");
+  await page.getByTestId("pre-analysis-analyze").click();
+  const overview = page.getByTestId("correction-overview");
+  await expect(overview.locator(".lv-cw-ov-seg")).toHaveCount(22);
+  const names = await overview.locator(".lv-cw-ov-seg").evaluateAll((segments) => segments.map((segment) => {
+    const name = segment.querySelector<HTMLElement>(".lv-cw-ov-seg-name")!;
+    const box = segment.getBoundingClientRect();
+    const text = name.getBoundingClientRect();
+    return { shown: name.checkVisibility(), left: text.left, right: text.right, segmentLeft: box.left, segmentRight: box.right - parseFloat(getComputedStyle(segment).borderRightWidth) };
+  }));
+  // Every shown name (with its 4px each side) lies inside its own segment: none is cut off.
+  for (const name of names.filter((entry) => entry.shown)) {
+    expect(name.left).toBeGreaterThanOrEqual(name.segmentLeft - 0.5);
+    expect(name.right).toBeLessThanOrEqual(name.segmentRight + 0.5);
+  }
+  // The wide segments (8 bars each) show their names; the 4-bar ones are too narrow for theirs.
+  expect(names.slice(20).every((entry) => entry.shown)).toBe(true);
+  expect(names.some((entry) => !entry.shown)).toBe(true);
+  // The lines, the needs-check dots and the view frame stay.
+  await expect(overview.locator(".lv-cw-ov-view")).toHaveCount(1);
+});
+
+test("C9l: the MIDI capture keys and roll start together, the body does not scroll, and the fitted keys are the R9-11 ends", async ({ page }) => {
+  test.setTimeout(180_000);
+  await importScenario(page, "melody-track-8");
+  const workspace = page.getByTestId("correction-workspace");
+  for (const [width, height] of [[1440, 900], [1280, 720]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const zoom of ["全体", "8小節", "4小節"] as const) {
+      await workspace.getByRole("button", { name: zoom, exact: true }).click();
+      await page.waitForTimeout(200);
+      const measured = await page.evaluate(() => {
+        const body = document.querySelector<HTMLElement>(".lv-cw-body")!;
+        const roll = document.querySelector<HTMLElement>(".lv-cw-roll")!;
+        const keys = document.querySelector<HTMLElement>(".lv-cw-keys")!;
+        const note = document.querySelector<HTMLElement>(".lv-cw-note")!;
+        const pitch = Number(note.dataset.pitch);
+        const key = document.querySelector<HTMLElement>(`.lv-cw-key[data-midi-note="${pitch}"]`)!;
+        const all = [...document.querySelectorAll<HTMLElement>(".lv-cw-key")];
+        const center = (element: Element) => { const box = element.getBoundingClientRect(); return (box.top + box.bottom) / 2; };
+        return {
+          topDiff: Math.abs(keys.getBoundingClientRect().top - roll.getBoundingClientRect().top),
+          scrollDiff: body.scrollHeight - body.clientHeight,
+          midDiff: Math.abs(center(note) - center(key)),
+          count: all.length,
+          range: [Number(roll.dataset.rangeMin), Number(roll.dataset.rangeMax)] as const,
+          ends: [Number(all[0]!.dataset.midiNote), Number(all[all.length - 1]!.dataset.midiNote)] as const,
+        };
+      });
+      expect(measured.topDiff).toBeLessThanOrEqual(0.5);
+      expect(measured.scrollDiff).toBeLessThanOrEqual(1);
+      expect(measured.midDiff).toBeLessThanOrEqual(1);
+      expect(measured.count).toBe(measured.range[1] - measured.range[0] + 1);
+      expect(measured.ends).toEqual([measured.range[1], measured.range[0]]);
+    }
+  }
+});
+
+test("C9k: the MIDI capture roll has the same −/+ (a pitch row grows 2px and returns to 合わせた高さ)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await importScenario(page, "melody-track-8");
+  const workspace = page.getByTestId("correction-workspace");
+  const key = workspace.locator(".lv-cw-key").first();
+  const grow = workspace.getByTestId("correction-roll-grow");
+  const shrink = workspace.getByTestId("correction-roll-shrink");
+  await expect(shrink).toBeDisabled();
+  const base = (await key.boundingBox())!.height;
+  await grow.click();
+  await expect.poll(async () => (await key.boundingBox())!.height).toBeCloseTo(base + 2, 0);
+  await shrink.click();
+  await expect.poll(async () => (await key.boundingBox())!.height).toBeCloseTo(base, 1);
+  await expect(shrink).toBeDisabled();
 });

@@ -5,17 +5,17 @@
  * Not moved on purpose (they follow the sound): the current card, the keys' lights, the playhead, the beat and ✓ / ×.
  */
 
-/* 1. The selected card's band (テキスト取り込み). */
+/* 1. The selected card's band (テキスト取り込み). P26 R4: place 200ms, content 180ms after 60ms; out content 90ms, then place 140ms. */
 .lv-motion-rise {
-  transition: opacity 220ms var(--lv-ease-out), transform 220ms var(--lv-ease-out);
+  transition: opacity 180ms var(--lv-ease-out) 60ms, transform 180ms var(--lv-ease-out) 60ms;
 }
 .lv-motion-rise[data-presence="enter"],
 .lv-motion-rise[data-presence="exit"] {
   opacity: 0;
-  transform: translateY(16px);
+  transform: translateY(8px);
 }
 .lv-motion-rise[data-presence="exit"] {
-  transition: opacity 140ms var(--lv-ease-in), transform 140ms var(--lv-ease-in);
+  transition: opacity 90ms var(--lv-ease-in), transform 90ms var(--lv-ease-in);
 }
 
 /* 2. Menus that open from a button (形 ▼, the 「?」). The element sets its own transform-origin (the button's corner). */
@@ -115,6 +115,32 @@
   transition: opacity 120ms var(--lv-ease-in), visibility 0s linear 120ms;
 }
 
+/* 6. 確認の窓 (P26 C12n): the backdrop fades (150ms in, 120ms out); the window rises like a menu from its centre. */
+[data-modal-backdrop][data-presence] {
+  transition: opacity 150ms var(--lv-ease-out);
+}
+[data-modal-backdrop][data-presence="enter"],
+[data-modal-backdrop][data-presence="exit"] {
+  opacity: 0;
+}
+[data-modal-backdrop][data-presence="exit"] {
+  pointer-events: none;
+  transition: opacity 120ms var(--lv-ease-in);
+}
+[data-modal-backdrop] > [role="dialog"][data-presence] {
+  transform-origin: center;
+  transition: opacity 150ms var(--lv-ease-spring), transform 150ms var(--lv-ease-spring);
+}
+[data-modal-backdrop] > [role="dialog"][data-presence="enter"],
+[data-modal-backdrop] > [role="dialog"][data-presence="exit"] {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+}
+[data-modal-backdrop] > [role="dialog"][data-presence="exit"] {
+  pointer-events: none;
+  transition: opacity 120ms var(--lv-ease-in), transform 120ms var(--lv-ease-in);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lv-motion-rise,
   .lv-motion-pop,
@@ -122,7 +148,9 @@
   .lv-motion-swap,
   .lv-motion-pick > .lv-choice,
   .lv-motion-pick::before,
-  .lv-motion-fade {
+  .lv-motion-fade,
+  [data-modal-backdrop][data-presence],
+  [data-modal-backdrop] > [role="dialog"][data-presence] {
     transition: none;
   }
 }

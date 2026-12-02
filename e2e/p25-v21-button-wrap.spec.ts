@@ -215,6 +215,9 @@ function foldedButtons(page: Page) {
       for (const { box, rects, words } of runs.values()) {
         // A card's description is a sentence of prose, not a label: it may run on to a second line.
         if (box.matches(".lv-bh-card-text")) continue;
+        // P29-01: the 2-5-1 card's 「続きから: まわす · Form A · 4度1周」 is the same kind of metadata sentence in a
+        // 170px card column at 1280x720. Clipping it (the alternative) loses the route name, so it wraps on purpose.
+        if (box.matches(".master251-continue")) continue;
         const lines = lineCount(rects);
         if (lines >= 2) found.push({ text: (button.textContent ?? "").replace(/\s+/g, " ").trim(), run: `${box.tagName.toLowerCase()}.${[...box.classList].join(".")} 「${words.replace(/\s+/g, " ").trim()}」`, lines });
       }

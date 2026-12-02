@@ -456,3 +456,308 @@
   .dojo-home-p20 .dojo-home-p20-stage-links {flex-direction:row;flex-wrap:wrap;gap:6px;}
   .dojo-home-p20 .dojo-home-p20-card .dojo-home-p20-stage-links .dojo-home-p20-link {flex:1 1 auto;min-height:26px;}
 }
+
+/* ===== P27-02: all four home cards share one compact row height (156px) so 和声ラボ gets the freed room ===== */
+/* P27-03-fix-2 F16: the band keeps the three homes' shared 8px top (p24-07 §7 compares the three band rects). */
+.dojo-home-p20 { padding-bottom: 6px; }
+.dojo-home-p20 [data-testid="home-standard"],
+.dojo-home-p20 [data-testid="home-master"],
+.dojo-home-p20 [data-testid="home-ear"],
+.dojo-home-p20 [data-testid="home-drill"] { min-height: 156px; padding-top: 10px; padding-bottom: 10px; }
+.dojo-home-p20 [data-testid="home-standard"] .dojo-home-art-box,
+.dojo-home-p20 [data-testid="home-master"] .dojo-home-art-box,
+.dojo-home-p20 [data-testid="home-ear"] .dojo-home-art-box,
+.dojo-home-p20 [data-testid="home-drill"] .dojo-home-art-box { min-height: 130px; }
+.dojo-home-p20 [data-testid="home-standard"] .dojo-home-art,
+.dojo-home-p20 [data-testid="home-master"] .dojo-home-art,
+.dojo-home-p20 [data-testid="home-ear"] .dojo-home-art,
+.dojo-home-p20 [data-testid="home-drill"] .dojo-home-art { width: 130px; height: 130px; }
+.dojo-home-p20 [data-testid="home-standard"] h2,
+.dojo-home-p20 [data-testid="home-master"] h2,
+.dojo-home-p20 [data-testid="home-ear"] h2,
+.dojo-home-p20 [data-testid="home-drill"] h2 { margin-top: 0; margin-bottom: 2px; }
+.dojo-home-p20 [data-testid="home-standard"] .dojo-home-p20-desc,
+.dojo-home-p20 [data-testid="home-master"] .dojo-home-p20-desc,
+.dojo-home-p20 [data-testid="home-ear"] .dojo-home-p20-desc,
+.dojo-home-p20 [data-testid="home-drill"] .dojo-home-p20-desc { min-height: 0; margin: 0; line-height: 1.42; }
+/* 定番の進行: the two list rows are the only body, so their own gaps make the card's height. */
+.dojo-home-p20 [data-testid="home-standard"] .dojo-home-p20-rows { gap: 5px; margin-top: 6px; padding-top: 0; }
+.dojo-home-p20 [data-testid="home-standard"] .dojo-home-p20-row { min-height: 34px; padding: 4px 6px 5px 9px; gap: 3px 8px; }
+/* 2-5-1 Master: the three entries stay on the card's bottom line. */
+.dojo-home-p20 [data-testid="home-master"] .dojo-home-p20-links { margin-top: auto; padding-top: 4px; }
+.dojo-home-p20 [data-testid="home-ear"] .dojo-home-p20-stat,
+.dojo-home-p20 [data-testid="home-drill"] .dojo-home-p20-stat { margin-top: 5px; }
+.dojo-home-p20 [data-testid="home-ear"] .dojo-home-p20-links,
+.dojo-home-p20 [data-testid="home-drill"] .dojo-home-p20-links { margin-top: 4px; padding-top: 0; }
+.dojo-home-p20 [data-testid="home-ear"] .dojo-home-p20-scale { margin-top: 5px; }
+.dojo-home-p20 [data-testid="home-ear"] .dojo-home-p20-links { margin-top: 6px; padding-top: 2px; }
+
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 158px;
+  padding: 9px 16px;
+}
+/* The head is one line when it fits (1440) and wraps to a second one when the card is narrower, so the words are
+   never clipped. The desc keeps its own width; the right group (Track 1 / CTA) is pushed to the far right. */
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-guide-head { flex-wrap: wrap; gap: 4px 12px; }
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony h2 { flex: 0 0 auto; margin: 0; }
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-p20-desc {
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: visible;
+  line-height: 1.42;
+  white-space: nowrap;
+}
+/* The head's right edge is ガイド練習's: Track 1, the remembered practice, then the mint CTA at the far right. */
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-guide-now {
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 4px 10px;
+  max-width: none;
+  margin-left: auto;
+}
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-guide-now b { font: 700 12px/1.2 var(--lv-font-mono, ui-monospace, monospace); color: #f2f6fc; }
+.dojo-home-harmony-badge {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid #24595c;
+  border-radius: 999px;
+  background: #163437;
+  color: var(--dojo-accent);
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dojo-home-harmony-resume-text {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: var(--dojo-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* The mint CTA: the same filled button as ガイド練習's, with enough specificity to beat `.dojo button` (never data-primary). */
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-harmony-go {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--dojo-accent);
+  color: #06221f;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-harmony-go:hover,
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-harmony-go:focus-visible { background: color-mix(in srgb, var(--dojo-accent) 88%, #fff); color: #06221f; }
+/* Four track tiles shaped like ガイド練習's Lv1〜総合 rail: a head, a bar, the name. */
+.dojo-home-harmony-tracks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dojo-home-harmony-tracks li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--lv-well);
+  box-shadow: inset 0 0 0 1px transparent;
+}
+.dojo-home-harmony-tracks li[data-state="open"] {
+  background: var(--dojo-raised);
+  box-shadow: inset 0 0 0 1px rgb(66 216 198 / 45%);
+}
+.dojo-home-harmony-tracks li[data-state="soon"] { color: #9fb0c3; }
+.dojo-home-harmony-track-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; min-width: 0; }
+.dojo-home-harmony-track-head b { flex: none; font-size: 11px; color: var(--dojo-secondary); white-space: nowrap; }
+.dojo-home-harmony-tracks li[data-state="open"] .dojo-home-harmony-track-head b { color: #f2f6fc; }
+.dojo-home-harmony-track-head em {
+  flex: none;
+  font-family: var(--lv-font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  font-style: normal;
+  color: var(--dojo-accent);
+  white-space: nowrap;
+}
+.dojo-home-harmony-track-soon { font-size: 9.5px; color: var(--dojo-muted); white-space: nowrap; }
+.dojo-home-harmony-track-bar { display: block; height: 4px; border-radius: 2px; background: #1b2b43; overflow: hidden; }
+.dojo-home-harmony-track-bar i { display: block; height: 100%; border-radius: 2px; background: var(--dojo-accent); }
+.dojo-home-harmony-track-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--dojo-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dojo-home-harmony-tracks li[data-state="open"] .dojo-home-harmony-track-name { color: #f2f6fc; }
+.dojo-home-harmony-keys {
+  flex: none;
+  font-family: var(--lv-font-mono, ui-monospace, monospace);
+  font-size: 9.5px;
+  color: var(--dojo-accent);
+}
+.dojo-home-harmony-cof {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  min-width: 0;
+  margin-top: auto;
+}
+.dojo-home-harmony-kicker { flex: none; font-size: 11px; font-weight: 700; color: var(--dojo-secondary); white-space: nowrap; }
+.dojo-home-harmony-cof b { font-size: 12px; color: #f2f6fc; white-space: nowrap; }
+.dojo-home-harmony-fresh { font-size: 10.5px; color: var(--dojo-accent); }
+.dojo-home-harmony-fresh[data-freshness="none"] { color: var(--dojo-muted); }
+.dojo-home-harmony-count { font-family: var(--lv-font-mono, ui-monospace, monospace); font-size: 10px; color: var(--dojo-muted); white-space: nowrap; }
+.dojo-home-harmony-strip { display: flex; flex-wrap: wrap; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.dojo-home-harmony-strip li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  padding: 2px 5px;
+  border: 1px solid var(--dojo-border);
+  border-radius: 4px;
+  font-size: 10.5px;
+  color: var(--dojo-muted);
+}
+.dojo-home-harmony-strip li[data-freshness="fresh"] { border-color: var(--dojo-accent); color: var(--dojo-accent); }
+.dojo-home-harmony-strip li[data-freshness="stale"] { border-style: dashed; border-color: var(--dojo-accent); color: color-mix(in srgb, var(--dojo-accent) 70%, var(--dojo-muted)); }
+.dojo-home-harmony-strip li[data-current] { background: #123b3a; }
+.dojo-home-harmony-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  margin-left: auto;
+}
+/* P27-03 control 6: the 全17ユニット一覧 link stands next to the 5度圏 link. */
+.dojo-home-harmony-actions .dojo-home-p20-link { flex: none; }
+/* P27-01: one row less in the guide's rail and a thinner MIDI line to keep the two wide cards on the 900px screen. */
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-guide { gap: 8px; padding: 12px 16px; }
+.dojo-home-p20 .dojo-home-guide-rail { gap: 5px; }
+.dojo-home-p20 .dojo-home-guide-rail li { padding: 6px 7px 5px; }
+.dojo-home-p20 .dojo-home-guide-name { min-height: 2.5em; }
+.dojo-home-p20-midi { min-height: 30px; padding: 2px 12px; }
+.dojo-home-p20-midi button { min-height: 24px; }
+
+/* ===================================================================================================================
+ * P27-03-fix-2 F16: the home's two tiers. Upper: the four practice cards on the left, 今日のおまかせ / コードの型 /
+ * 自分の進行|登録した音 on the right. Lower: 順番に学ぶ across the page with ガイド練習 and 和声ラボ side by side.
+ * The widths are the window's (1440 keeps the two wide cards side by side; under 1440 they stack).
+ * =================================================================================================================== */
+.dojo-home-p20-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-areas: "main sub" "learn learn";
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+.dojo-home-p20-left { grid-area: main; display: block; min-width: 0; }
+.dojo-home-p20-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, auto); gap: 12px; min-width: 0; }
+.dojo-home-p20-sub { grid-area: sub; display: flex; flex-direction: column; gap: 12px; width: auto; min-width: 0; }
+.dojo-home-p20-sub > .dojo-home-p20-today { flex: 1 1 auto; }
+.dojo-home-links-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-width: 0; }
+.dojo-home-links-pair > .dojo-home-p20-mini { padding: 10px 12px; }
+.dojo-home-link-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.dojo-home-link-row h3 { flex: 0 1 auto; min-width: 0; margin: 0; }
+.dojo-home-link-row h3 .dojo-card-primary { white-space: nowrap; }
+.dojo-home-link-count { flex: none; margin-left: auto; font-size: 12px; color: var(--dojo-muted); white-space: nowrap; }
+.dojo-home-link-count b { font: 700 15px/1.2 var(--lv-font-mono, ui-monospace, monospace); color: #f2f6fc; }
+.dojo-home-link-count b[data-zero] { color: var(--dojo-muted); }
+.dojo-home-p20 .dojo-home-link-what { display: block; min-width: 0; overflow: hidden; font-size: 11.5px; color: var(--dojo-muted); white-space: nowrap; text-overflow: ellipsis; }
+
+.dojo-home-learn { grid-area: learn; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dojo-home-p20-section-title { display: flex; align-items: baseline; gap: 10px; height: auto; margin: 0 2px; line-height: 1.4; }
+.dojo-home-learn .dojo-home-p20-hint { flex: none; margin-left: 0; font-size: 12px; }
+.dojo-home-learn-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 12px; min-width: 0; }
+
+/* ガイド練習: the title and its mint CTA, one line of what it is, then the nine stops five by two. */
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-guide { gap: 8px; padding: 14px 16px; }
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-guide .dojo-home-guide-head { flex-wrap: nowrap; gap: 12px; }
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-guide h2 { flex: 1 1 auto; min-width: 0; margin: 0; }
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-guide h2 .dojo-card-primary { overflow: hidden; text-overflow: ellipsis; }
+.dojo-home-guide-line { margin: 0; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--dojo-muted); }
+.dojo-home-guide-line b { color: #f2f6fc; font-weight: 700; }
+.dojo-home-guide-line span { color: var(--dojo-secondary); }
+.dojo-home-p20 .dojo-home-guide-rail { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: auto; }
+
+/* 和声ラボ: the two links and the mint CTA on the head's right, the badge/description/resume on the line below it. */
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 14px 16px; }
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-guide-head { flex-wrap: nowrap; gap: 12px; }
+.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony h2 { flex: 0 0 auto; margin: 0; }
+.dojo-home-harmony-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; flex: 1 1 auto; min-width: 0; }
+.dojo-home-p20 .dojo-home-harmony-actions .dojo-home-p20-link { flex: none; white-space: nowrap; }
+.dojo-home-harmony-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 0; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--dojo-secondary); }
+.dojo-home-harmony-now { flex: none; font: 700 12px/1.2 var(--lv-font-mono, ui-monospace, monospace); color: #f2f6fc; }
+.dojo-home-harmony-line .dojo-home-harmony-resume-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dojo-home-p20 .dojo-home-harmony-tracks { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: auto; }
+
+/* Under 1440 the two wide cards stack (the page may scroll, as at 1280×720 before): nine stops and four tracks run wide. */
+@media (max-width: 1439px) {
+  .dojo-home-learn-pair { grid-template-columns: minmax(0, 1fr); }
+  .dojo-home-p20 .dojo-home-guide-rail { grid-template-columns: repeat(9, minmax(0, 1fr)); }
+  .dojo-home-p20 .dojo-home-harmony-tracks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+/* A big window: wider gaps and card pads, taller practice cards, and a 380px right column. */
+@media (min-width: 1600px) and (min-height: 1000px) {
+  .dojo-home-p20-body { grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; }
+  .dojo-home-p20-sub, .dojo-home-links-pair { gap: 18px; }
+  .dojo-home-learn-pair { gap: 18px; }
+  .dojo-home-p20 .dojo-home-p20-card { padding: 20px; }
+  .dojo-home-p20 .dojo-home-p20-mini { padding: 20px; }
+  .dojo-home-p20 [data-testid="home-standard"],
+  .dojo-home-p20 [data-testid="home-master"],
+  .dojo-home-p20 [data-testid="home-ear"],
+  .dojo-home-p20 [data-testid="home-drill"] { min-height: 214px; }
+}
+
+/* The line under the 和声ラボ title stays one line: the remembered practice is the part that gives way (…), the rest
+   keeps its width. A narrow window stacks the sub column below the cards again (the upper tier's rule as it was). */
+.dojo-home-harmony-line { flex-wrap: nowrap; }
+.dojo-home-harmony-line .dojo-home-harmony-resume-text { flex: 0 1 auto; }
+.dojo-home-harmony-line .dojo-home-harmony-badge,
+.dojo-home-harmony-line .dojo-home-harmony-desc { flex: none; }
+@container (max-width: 959px) {
+  .dojo-home-p20-body { display: block; }
+  .dojo-home-p20-sub { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: auto; margin-top: 12px; }
+  .dojo-home-p20-sub > .dojo-home-p20-today { flex: none; }
+  .dojo-home-links-pair { grid-column: 1 / -1; }
+}
+@container (max-width: 599px) {
+  .dojo-home-p20-main,
+  .dojo-home-p20-sub { grid-template-columns: minmax(0, 1fr); }
+  .dojo-home-links-pair { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1600px) and (min-height: 1000px) {
+  .dojo-home-p20-main { gap: 18px; }
+  .dojo-home-learn { gap: 10px; }
+  .dojo[data-dojo-screen="home"] .dojo-home-p20-main > .master251-card { padding: 20px; }
+}
+
+/* ===== P27-03-fix-3 G6: at 1440 and up the left cards' two rows stretch to the right column's height ===== */
+@media (min-width: 1440px) {
+  .dojo-home-p20-left { display: flex; flex-direction: column; }
+  .dojo-home-p20-main { flex: 1 1 auto; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+}

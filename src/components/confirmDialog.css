@@ -51,12 +51,9 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
   margin-top: 22px;
-}
-
-.lv-confirm-spacer {
-  flex: 1 1 auto;
 }
 
 .lv-confirm-actions kbd {
@@ -84,4 +81,73 @@
 
 .lv-dialog-actions > .lv-dialog-spacer {
   flex: 1 1 auto;
+}
+
+/* P26 C9d: the dialog buttons — one shape, four kinds (戻る, 消す方 枠, 消す方 塗り, 主). */
+/* The doubled class outranks the Button's own size/weight utilities and the lv-button-* colours. */
+.lv-dlg-btn.lv-dlg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-width: 1px;
+  border-style: solid;
+  border-radius: 8px;
+  box-shadow: none;
+  filter: none;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 120ms, border-color 120ms, color 120ms;
+}
+
+.lv-dlg-btn.lv-dlg-btn:focus-visible {
+  outline: 2px solid #42d8c6;
+  outline-offset: 2px;
+}
+
+.lv-dlg-back.lv-dlg-back {
+  border-color: rgba(150, 170, 195, 0.28);
+  background: transparent;
+  color: #f2f6fc;
+}
+
+.lv-dlg-back.lv-dlg-back:hover:not(:disabled) {
+  border-color: rgba(66, 216, 198, 0.55);
+  background: #162338;
+}
+
+.lv-dlg-danger.lv-dlg-danger {
+  border-color: rgba(238, 107, 115, 0.55);
+  background: transparent;
+  color: #ee6b73;
+}
+
+.lv-dlg-danger.lv-dlg-danger:hover:not(:disabled) {
+  border-color: #ee6b73;
+  background: rgba(238, 107, 115, 0.12);
+}
+
+.lv-dlg-danger-solid.lv-dlg-danger-solid {
+  border-color: #ee6b73;
+  background: #ee6b73;
+  color: #1a0d10;
+}
+
+.lv-dlg-danger-solid.lv-dlg-danger-solid:hover:not(:disabled) {
+  border-color: #f2858c;
+  background: #f2858c;
+}
+
+.lv-dlg-primary.lv-dlg-primary {
+  border-color: #42d8c6;
+  background: #42d8c6;
+  color: #0b121d;
+}
+
+.lv-dlg-primary.lv-dlg-primary:hover:not(:disabled) {
+  border-color: #27c6b4;
+  background: #27c6b4;
 }

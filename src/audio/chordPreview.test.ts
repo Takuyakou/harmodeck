@@ -341,16 +341,15 @@ describe("chord preview instruments", () => {
         sound,
       );
 
-      expect(instruments).toHaveLength(instrumentCount + (sound === "piano" ? 2 : 1));
-      expect(active.triggerAttackRelease).toHaveBeenCalledTimes(sound === "piano" ? 1 : 2);
+      expect(instruments).toHaveLength(instrumentCount + 2);
+      expect(active.triggerAttackRelease).toHaveBeenCalledTimes(1);
       expect(active.releaseAll).toHaveBeenCalledOnce();
       expect(active.dispose).not.toHaveBeenCalled();
       expect(ended).toHaveBeenCalledOnce();
       expect(ended).toHaveBeenCalledWith("stopped");
 
       await vi.advanceTimersByTimeAsync(PREVIEW_RELEASE_TAIL_MS_FOR_TEST);
-      if (sound === "piano") expect(active.dispose).toHaveBeenCalledOnce();
-      else expect(active.dispose).not.toHaveBeenCalled();
+      expect(active.dispose).toHaveBeenCalledOnce();
     },
   );
 
@@ -436,11 +435,11 @@ describe("chord preview instruments", () => {
     stopPreview();
     expect(ended).toHaveBeenCalledWith("stopped");
     expect(electric.releaseAll).toHaveBeenCalled();
-    // not thrown away on the spot: the gain at the end of the chain is brought to zero over 15 ms, and a timer throws it away 40 ms later
-    expect(output.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 0.015);
+    // not thrown away on the spot: the gain at the end of the chain is brought to zero over 30 ms, and a timer throws it away 80 ms later
+    expect(output.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 0.03);
     expect(output.gain.cancelScheduledValues).toHaveBeenCalled();
     expect(electric.dispose).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(39);
+    await vi.advanceTimersByTimeAsync(79);
     expect(electric.dispose).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(electric.dispose).toHaveBeenCalledOnce();
@@ -498,7 +497,7 @@ describe("chord preview instruments", () => {
     );
     stopPreview();
     expect(bass.dispose).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(40);
+    await vi.advanceTimersByTimeAsync(80);
     expect(bass.dispose).toHaveBeenCalledOnce();
   });
 
@@ -520,36 +519,36 @@ describe("chord preview instruments", () => {
     expect(output.gain.linearRampToValueAtTime).not.toHaveBeenCalled();
   });
 
-  it("a stop without scheduled notes is as soft as before: released, kept 1.1 s for the next chord, then thrown away with its gain", async () => {
+  it("a card stop fades the output instead of releasing the shared synth", async () => {
     const gainsBefore = tone.gains.length;
     await previewChord(chord, "electric-piano");
     const electric = tone.polySynths[tone.polySynths.length - 1]!;
     const output = tone.gains[gainsBefore]!;
     stopPreview();
     expect(electric.releaseAll).toHaveBeenCalledOnce();
-    expect(output.gain.linearRampToValueAtTime).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1_099);
+    expect(output.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 0.03);
+    expect(electric.dispose).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(79);
     expect(electric.dispose).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(electric.dispose).toHaveBeenCalledOnce();
     expect(output.dispose).toHaveBeenCalledOnce();
   });
 
-  it("a burst of stops keeps at most two instruments fading: the oldest is thrown away at once, the others by the timer", async () => {
+  it("a burst of stops keeps at most four instruments fading: the oldest is thrown away at once, the others by the timer", async () => {
     const note = [{ pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }];
     const made: Array<InstanceType<typeof tone.AudioNode>> = [];
-    for (let index = 0; index < 3; index += 1) {
+    for (let index = 0; index < 6; index += 1) {
       await previewMidiNotes(note, 120, "electric-piano");
       made.push(tone.polySynths[tone.polySynths.length - 1]!);
       stopPreview();
     }
     expect(made[0]!.dispose).toHaveBeenCalledOnce();
-    expect(made[1]!.dispose).not.toHaveBeenCalled();
-    expect(made[2]!.dispose).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(40);
     expect(made[1]!.dispose).toHaveBeenCalledOnce();
-    expect(made[2]!.dispose).toHaveBeenCalledOnce();
-    expect(made[0]!.dispose).toHaveBeenCalledOnce();
+    expect(made[2]!.dispose).not.toHaveBeenCalled();
+    expect(made[5]!.dispose).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(80);
+    for (const instrument of made) expect(instrument.dispose).toHaveBeenCalledOnce();
   });
 
   it("the next preview starts at once with a new instrument while the old one fades (the audio clock does not have to run)", async () => {
@@ -562,7 +561,7 @@ describe("chord preview instruments", () => {
     expect(second.triggerAttackRelease).toHaveBeenCalled();
     expect(first.dispose).not.toHaveBeenCalled();
     // the audio time stays where it is: the timer throws the old one away all the same
-    await vi.advanceTimersByTimeAsync(40);
+    await vi.advanceTimersByTimeAsync(80);
     expect(first.dispose).toHaveBeenCalledOnce();
     expect(second.dispose).not.toHaveBeenCalled();
   });
@@ -583,7 +582,7 @@ describe("chord preview instruments", () => {
     expect(bass.releaseAll).toHaveBeenCalled();
     // the old graph is fading while the new one starts, and is thrown away by the timer
     expect(bass.dispose).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(40);
+    await vi.advanceTimersByTimeAsync(80);
     expect(bass.dispose).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(460);
     expect(reference.triggerAttackRelease).toHaveBeenCalled();

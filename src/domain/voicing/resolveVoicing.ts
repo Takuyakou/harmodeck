@@ -110,3 +110,18 @@ export function resolveTimelineVoicings(
       ]]
     : []));
 }
+
+/**
+ * P26 C12d: the notes a timeline item sounds with — and the notes the roll draws.
+ * The event's resolved voicing when it has notes; otherwise the chord symbol's own voicing.
+ * `N.C.` stays silent, and an event with no voicing also gets the symbol's notes (the text intake's chords).
+ */
+export function previewNotesOfTimelineItem(
+  item: Pick<ChordTimelineItem, "chord" | "eventId">,
+  voicings?: Readonly<Record<string, readonly number[]>>,
+): readonly number[] {
+  const resolved = item.eventId ? voicings?.[item.eventId] : undefined;
+  if (resolved?.length) return resolved;
+  if (item.chord.label === "N.C.") return [];
+  return voiceChordForPreview(item.chord).notes;
+}

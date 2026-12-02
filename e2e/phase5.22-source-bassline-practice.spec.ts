@@ -200,3 +200,24 @@ async function saveSyntheticSourceBassline(page: Page): Promise<void> {
   await panel.getByRole("checkbox", { name: /元ベースラインを練習用に保存/ }).check();
   await saveChosenRange(page, "Synthetic source practice");
 }
+
+/** P26 C9a: a song without bass has nothing under 「詳しい設定」, so the fold is not shown at all. */
+test("a MIDI without bass shows no 「詳しい設定」, a MIDI with bass still opens it", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page);
+  await loadMidiForPreAnalysis(page, createMidiFixture({ bars: 16, voiceCount: 1 }), "no-bass.mid");
+  await analyzeCurrentMidi(page);
+  await chooseFirstCandidate(page);
+  const form = page.getByTestId("correction-save-form");
+  await expect(form).toBeVisible();
+  await expect(form.locator("summary", { hasText: "詳しい設定" })).toHaveCount(0);
+
+  await openApp(page);
+  await loadMidiForPreAnalysis(page, createMidiFixture({ bars: 16, voiceCount: 3 }), "with-bass.mid");
+  await analyzeCurrentMidi(page);
+  await chooseFirstCandidate(page);
+  const withBass = page.getByTestId("correction-save-form");
+  await withBass.locator("summary", { hasText: "詳しい設定" }).click();
+  await expect(withBass.getByTestId("source-bassline-capture-panel")).toBeVisible();
+});

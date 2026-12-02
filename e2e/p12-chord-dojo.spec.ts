@@ -1,8 +1,6 @@
 import {expect,test} from '@playwright/test';
-// P12.3: 25 standard progressions, in the order of the grouped list (spec appendix B), by their display name.
-const STANDARD_NAMES=['ii–V–I','I–V–vi–IV','循環進行','3-6-2-5-1','I–VI7–ii–V','IV–iii–ii–I','王道進行','小室進行','丸サ進行','カノン進行','IV–III7–vi','サブドミナントマイナー','裏コード','パッシングディミニッシュ','sus4 を挟むツーファイブ','iv–♭VII7–I','9th・13th のツーファイブワン','Imaj9–IVmaj9','♭VI–♭VII–I','ドリアンの往復','Lo-fi のマイナー進行','iiø–V–i','エオリアン','マイナーの終止','アンダルシア進行',
-  // P12.4-02: appended after the 25, in the list's order.
-  'マイナー 2-5-1','裏コードのターンアラウンド','3-6-2-5','マイナーのラインクリシェ','メジャーのラインクリシェ','下降ベース','長3度サイクル','ドミナントの連鎖','平行 maj7','ジャズブルース','マイナーブルース','リズムチェンジ A','ペダルの上で動かす','分数コードのドミナント','リディアン・ヴァンプ','ボサの下降 2-5','モーダルの半音移動','クロマチック・メディアント'];
+// P12.3: the standard progressions, in the order of the grouped list (P28-01's six groups plus the P28-02 additions), by their display name.
+const STANDARD_NAMES=['ii–V–I','I–V–vi–IV','循環進行','3-6-2-5-1','I–VI7–ii–V','IV–iii–ii–I','王道進行','小室進行','丸サ進行','カノン進行','IV–III7–vi','サブドミナントマイナー','王道進行（前半ベース固定）','4-5-6-1','iiø–V–i','エオリアン','マイナーの終止','アンダルシア進行','マイナー 2-5-1','マイナー4度循環・8小節','裏コード','パッシングディミニッシュ','sus4 を挟むツーファイブ','iv–♭VII7–I','裏コードのターンアラウンド','3-6-2-5','マイナーのラインクリシェ','メジャーのラインクリシェ','下降ベース','長3度サイクル','ドミナントの連鎖','平行 maj7','ボサの下降 2-5','偽終止からの帰還','ジャズブルース','マイナーブルース','リズムチェンジ A','9th・13th のツーファイブワン','Imaj9–IVmaj9','♭VI–♭VII–I','ドリアンの往復','Lo-fi のマイナー進行','ペダルの上で動かす','分数コードのドミナント','リディアン・ヴァンプ','モーダルの半音移動','クロマチック・メディアント'];
 import {emptyStore,emptyItem,dateKey} from '../src/domain/chordDojo/store';
 /** P12.5-02: the two Original Practice cards sit at the end of the list of standard progressions. */
 const ORIGINAL_NAMES=['01 Traditional Passing — E°7','02 Modern Passing — Cadd2 on E'];

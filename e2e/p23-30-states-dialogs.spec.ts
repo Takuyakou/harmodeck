@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { assertNoHorizontalOverflow, createSavedProgression, openApp } from "./helpers/app";
+import { assertNoHorizontalOverflow, createSavedProgression, dialogButtons, openApp } from "./helpers/app";
 
 /**
  * P23-30: the confirm windows (D1-D5, D7) as the running app opens them. The problem panels (P1-P8)
@@ -22,6 +22,13 @@ const shape = (page: Page) => leaveDialog(page).evaluate((element) => {
     left: Math.round(rect.left),
   };
 });
+
+/** P26 C12n: the window now rises in over 150ms; measure it once that has finished. */
+async function settleDialog(page: Page) {
+  await page.evaluate(() => Promise.all(
+    (document.querySelector("[role='dialog']")?.getAnimations() ?? []).map((animation) => animation.finished.catch(() => undefined)),
+  ));
+}
 
 const windowParts = (page: Page) => leaveDialog(page).evaluate((element) => ({
   title: element.querySelector(".lv-confirm-title")?.textContent,
@@ -55,17 +62,39 @@ test("C3/C1 D1-D5: the progression page's leave window — one shape, one order,
 
   await page.locator(".lv-progression-back").click();
   await expect(leaveDialog(page)).toBeVisible();
+  await settleDialog(page);
 
   const parts = await windowParts(page);
   expect(parts.title).toBe("変更を保存しますか？");
-  expect(parts.description).toBe("この進行には、まだ保存していない変更があります。保存せずに移ると、その変更は消えます。");
-  // D1: 取り消す方 (left) — the space — 消える方 — 主の方 (right).
-  expect(parts.spacers).toBe(1);
-  expect(parts.actions.map((action) => action.text)).toEqual(["戻るEsc", "保存せずに移る", "保存して移る"]);
+  expect(parts.description).toBe("この進行には、まだ保存していない変更があります。保存しないで移ると、その変更は消えます。");
+  // P26 C12w: every button sits at the right end, 8px apart (the spacer is gone).
+  expect(parts.spacers).toBe(0);
+  const geometry = await leaveDialog(page).evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const buttons = [...element.querySelectorAll<HTMLElement>(".lv-confirm-actions > button")].map((button) => button.getBoundingClientRect());
+    return {
+      rightGap: box.right - 20 - buttons[buttons.length - 1]!.right,
+      gaps: buttons.slice(1).map((rect, index) => rect.left - buttons[index]!.right),
+    };
+  });
+  expect(Math.abs(geometry.rightGap), "right end").toBeLessThanOrEqual(1);
+  for (const gap of geometry.gaps) expect(Math.abs(gap - 8), "8px gap").toBeLessThanOrEqual(0.5);
+  expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).toContain("戻る");
+  expect(parts.actions.map((action) => action.text)).toEqual(["戻るEsc", "保存しない", "保存して移る"]);
   expect(parts.actions[1]!.variant).toBe("lv-button-danger");
   expect(parts.actions[2]!.variant).toBe("lv-button-primary");
   expect(parts.actions[0]!.x).toBeLessThan(parts.actions[1]!.x);
   expect(parts.actions[1]!.x).toBeLessThan(parts.actions[2]!.x);
+  // P26 C9d: every button shows a border or a fill (戻る and 保存しない outlined, 保存して移る filled teal).
+  const looks = await dialogButtons(leaveDialog(page));
+  expect(looks.map((look) => look.text)).toEqual(["戻るEsc", "保存しない", "保存して移る"]);
+  for (const look of looks) expect(look.visible, look.text).toBe(true);
+  for (const look of looks) expect(look.weight, look.text).toBe("700");
+  expect(looks.map((look) => [look.border, look.background])).toEqual([
+    ["rgba(150, 170, 195, 0.28)", "rgba(0, 0, 0, 0)"],
+    ["rgba(238, 107, 115, 0.55)", "rgba(0, 0, 0, 0)"],
+    ["rgb(66, 216, 198)", "rgb(66, 216, 198)"],
+  ]);
 
   const sized = await shape(page);
   expect(sized.width).toBe(480);
@@ -95,6 +124,7 @@ test("C5: four sizes — no sideways overflow, axe clean, and the focus starts i
     await openDirtyProgression(page);
     await page.locator(".lv-progression-back").click();
     await expect(leaveDialog(page)).toBeVisible();
+    await settleDialog(page);
     await assertNoHorizontalOverflow(page);
     const sized = await shape(page);
     expect(sized.right, `${size.width}`).toBeLessThanOrEqual(size.width);

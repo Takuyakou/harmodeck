@@ -31,7 +31,7 @@ export function PracticeRecoveryPanel({ backups, error, onRestore, onRetry, onSt
       data={readOnly
         ? "消えていません。元のファイルは置き換えも非表示もしません。"
         : "消えていません。元のファイルは残してあります。バックアップは置き換える前にすべて検証します。"}
-      next={readOnly ? "Loop Vault を新しくしてください。" : "バックアップに戻すか、記録を空にして新しく始めます。"}
+      next={readOnly ? "HarmoDeck を新しくしてください。" : "バックアップに戻すか、記録を空にして新しく始めます。"}
       details={actionError ?? error}
       labelledBy="practice-recovery-title"
     >
@@ -67,7 +67,7 @@ export function PracticeRecoveryPanel({ backups, error, onRestore, onRetry, onSt
       ) : null}
       {pending && pending !== "retry" && pending !== "start-fresh" ? <p role="status" className="mt-2 text-xs text-[var(--lv-text-muted)]">復元中…</p> : null}
       {!readOnly && onRestore && backups.length === 0 ? <p className="mt-2 text-xs text-[var(--lv-text-muted)]">検証済みのバックアップがありません。壊れた元のファイルは安全に残してあるので、「記録を空にして新しく始める」は使えます。</p> : null}
-      {readOnly ? <p className="mt-2 text-xs text-[var(--lv-text-muted)]">読み取り専用です。記録を書き換える前に Loop Vault を更新してください。</p> : null}
+      {readOnly ? <p className="mt-2 text-xs text-[var(--lv-text-muted)]">読み取り専用です。記録を書き換える前に HarmoDeck を更新してください。</p> : null}
     </ProblemPanel>
   );
 }

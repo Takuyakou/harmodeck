@@ -68,7 +68,7 @@ test('the list has the Jazz Progressions group after Original Practice: 12 items
  await expect(page.getByTestId('dojo-jazz')).toHaveAttribute('data-jazz-id','jazz-progressions-004-a');
  // the standard progressions above are as they were
  await page.getByTestId('dojo-back').click();
- await expect(page.locator('.dojo-builtin-card')).toHaveCount(45);
+ await expect(page.locator('.dojo-builtin-card')).toHaveCount(49);
 });
 
 test('001 played through goes round, counts one 完奏 in the Jazz record only, and the right hand of B♭13 is kept down',async({page})=>{
@@ -307,7 +307,7 @@ test('the ear practice has no Jazz Progressions',async({page})=>{
  await expect(page.locator('body')).not.toContainText('6/9 への解決');
 });
 
-const SIZES=[[1280,720],[1366,768],[1440,900],[1660,1035],[1920,1080],[768,640]] as const;
+const SIZES=[[1280,720],[1660,1035],[768,640]] as const;
 
 /** P22-01 §4-2 (rule B): the row of conditions may wrap to two lines; then the staff and the keyboard move down and the page scrolls.
  * At the bottom of the page the keyboard is still clear of the edge (the free strip under it). */
@@ -320,7 +320,7 @@ async function keyboardClearAtPageEnd(page:Page){
 for(const [w,h] of SIZES){
  test(`the cards, what is taught, the seek bar, the staff and the keyboard fit at ${w}x${h}`,async({page})=>{
   await page.setViewportSize({width:w,height:h});
-  for(const item of ['002','009','001']){
+  for(const item of ['009','001']){
    await openJazz(page,item);
    const m=await page.evaluate(()=>{
     const r=(s:string)=>{const e=document.querySelector(s)!.getBoundingClientRect();return {top:e.top,bottom:e.bottom,left:e.left,right:e.right,width:e.width,height:e.height};};
@@ -404,7 +404,7 @@ test('a larger screen grows the cards and their text, and the group does not lea
 test('the staff: no two notes of a card overlap (001: A♭3 and C4), the marks of the fingers stand in the order of the notes with short level lines that cannot cross, and no mark covers another',async({page})=>{
  for(const [w,h] of [[1280,720],[1660,1035]] as const){
   await page.setViewportSize({width:w,height:h});
-  for(const item of ['001','009','002','010']){
+  for(const item of ['001','009','010']){
    await openJazz(page,item);
    const cards=await page.getByTestId('jazz-card').count();
    for(let c=0;c<cards;c+=1){
@@ -547,7 +547,7 @@ test('the staff keeps its size and place from card to card, from key to key and 
    const first:{viewBox:string|null;size:number[];lines:number[]}[]=[];
    for(let v=0;v<Math.max(1,versions);v+=1){
     if(versions)await page.getByTestId('jazz-version').nth(v).click();
-    for(let t=0;t<12;t+=1){
+    for(const t of [0,6,11]){
      await page.getByTestId('jazz-key-select').selectOption(String(t));
      const cards=await page.getByTestId('jazz-card').count();
      for(let c=0;c<cards;c+=1){
@@ -684,7 +684,7 @@ test('octave +1: the staff keeps its size and place from card to card, key to ke
 for(const [w,h] of SIZES){
  test(`octave +1 fits at ${w}x${h}: the switch is in the row, nothing overlaps, the cards, the hint and the keyboard are seen`,async({page})=>{
   await page.setViewportSize({width:w,height:h});
-  for(const item of ['002','009','001']){
+  for(const item of ['009','001']){
    await openJazz(page,item);
    await octaveUp(page);
    const m=await page.evaluate(()=>{

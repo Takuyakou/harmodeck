@@ -19,7 +19,9 @@ export type LiveMidiWindowCommand =
   | { type: "refresh-devices" }
   | { type: "select-device"; backendId: string }
   | { type: "set-show-history"; show: boolean }
-  | { type: "clear-history" };
+  | { type: "clear-history" }
+  /** V401-01: the × on one chip of the mini window's trail. */
+  | { type: "remove-history-entry"; id: string };
 
 export interface LiveMidiWindowSnapshot {
   devices: LiveMidiDevice[];

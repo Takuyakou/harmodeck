@@ -76,6 +76,7 @@ export function LiveMidiWindowRoot() {
       onSelectDevice={(backendId) => { void sendLiveMidiCommand({ type: "select-device", backendId }); }}
       onSave={() => { void sendLiveMidiCommand({ type: "close" }); }}
       onClearHistory={() => { void sendLiveMidiCommand({ type: "clear-history" }); }}
+      onRemoveHistoryEntry={(id) => { void sendLiveMidiCommand({ type: "remove-history-entry", id }); }}
     />
   );
 }

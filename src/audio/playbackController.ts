@@ -64,7 +64,7 @@ export interface PlaybackController {
     request: PlaybackRequest,
     lifecycle?: PlaybackLifecycleCallbacks,
   ): Promise<void>;
-  stop(): void;
+  stop(fadeSeconds?: number): void;
   updateNotesBpm?(source: PlayingSource, bpm: number): boolean;
   toggle(source: PlayingSource, request: PlaybackRequest): Promise<void>;
   isPlaying(source: PlayingSource): boolean;
@@ -94,7 +94,7 @@ export interface PlaybackAudioDriver {
     dynamicTempo?: boolean,
   ): Promise<void>;
   updateNotesBpm?(bpm: number): boolean;
-  stop(): void;
+  stop(fadeSeconds?: number): void;
 }
 
 const idleState: PlaybackState = { status: "idle" };
@@ -117,7 +117,7 @@ const defaultAudioDriver: PlaybackAudioDriver = {
     return previewMidiNotes(notes, bpm, sound, callbacks, undefined, { dynamicTempo });
   },
   updateNotesBpm: setPreviewMidiNotesBpm,
-  stop: stopPreview,
+  stop: (fadeSeconds) => stopPreview(fadeSeconds),
 };
 
 export function createPlaybackController(
@@ -138,15 +138,15 @@ export function createPlaybackController(
     for (const listener of listeners) listener();
   }
 
-  function stop(): void {
-    cancelActivePlayback("stopped");
+  function stop(fadeSeconds?: number): void {
+    cancelActivePlayback("stopped", fadeSeconds);
   }
 
-  function cancelActivePlayback(reason: "stopped" | "replaced"): void {
+  function cancelActivePlayback(reason: "stopped" | "replaced", fadeSeconds?: number): void {
     generation += 1;
     const outgoing = activeLifecycle;
     activeLifecycle = undefined;
-    driver.stop();
+    driver.stop(fadeSeconds);
     setState(idleState);
     outgoing?.callbacks.onEnded?.(reason);
   }

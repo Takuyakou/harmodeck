@@ -63,12 +63,14 @@
   line-height: 1;
   letter-spacing: 0.02em;
 }
+/* V401-01: the main part keeps a floor so 「続きから」 and the title never collapse under the tags and the Enter. */
 .lv-resume-band-main {
   display: flex;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 150px;
+  min-width: 110px;
   align-items: baseline;
   gap: 12px;
+  overflow: hidden;
 }
 .lv-resume-band-label {
   flex: none;
@@ -90,19 +92,26 @@
 }
 .lv-resume-band-tags {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
+  min-width: 0;
+  max-width: 240px;
   gap: 6px;
+  overflow: hidden;
 }
 .lv-resume-band-tag {
   box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   height: 24px;
   padding: 0 10px;
+  overflow: hidden;
   border: 1px solid rgb(150 170 195 / 28%);
   border-radius: 12px;
   color: #a5b2c6;
   font-size: 11.5px;
   line-height: 22px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .lv-resume-band-rule {
@@ -114,6 +123,8 @@
 .lv-resume-band-when {
   display: flex;
   flex: 0 1 auto;
+  /* P26 C9m: the day and 「ほかの最近」 share one line box (both 12px / 16px, centred). */
+  align-items: center;
   min-width: 0;
   gap: 8px;
   overflow: hidden;
@@ -142,7 +153,7 @@
   flex: 0 1 auto;
   box-sizing: border-box;
   min-width: 0;
-  max-width: 220px;
+  max-width: 168px;
   height: 30px;
   min-height: 30px;
   padding: 0 12px;
@@ -179,6 +190,8 @@
   flex: none;
   color: #7f90aa;
   font-size: 12px;
+  /* P26 C9m: the same 16px line as .lv-resume-band-when, so their boxes are centred alike. */
+  line-height: 16px;
   white-space: nowrap;
 }
 .lv-resume-band-action {

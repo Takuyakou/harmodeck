@@ -1,6 +1,13 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FavoriteIcon, PlayIcon, SearchIcon } from "../../components/icons";
-import { Button, EmptyState, FavoriteDots, PlayingMark, ResumeBand, ResumeGoButton, Surface, useTransientFlag } from "../../components/ui";
+import { Check, Copy, Pencil } from "lucide-react";
+import { FavoriteIcon, PlayIcon, SearchIcon, StopIcon } from "../../components/icons";
+import { Button, EmptyState, FavoriteDots, ResumeBand, ResumeGoButton, Surface, useTransientFlag } from "../../components/ui";
+import { ProgressionChordCards } from "../../components/ProgressionChordCards";
+import { ProgressionMidiControl } from "../../components/ProgressionMidiControl";
+import type { ToastFn } from "../../components/notifications/notificationStore";
+import { buildProgressionMidi } from "../../domain/midiExport";
+import { formatProgressionText } from "../../domain/progressionText";
+import { isProgressionMidiExportEnabled } from "../../midiExport/featureFlag";
 import { auditionSavedChord } from "../chordAudition";
 import { playbackController, samePlaybackSource, type PlayingSource } from "../../audio/playbackController";
 import type { PreviewSound } from "../../audio/chordPreview";
@@ -40,6 +47,8 @@ export interface VoicingLoopPickerProps {
   readonly onPreviewError: (error: unknown) => void;
   readonly showDegrees: boolean;
   readonly onPrepareAudio: () => void;
+  /** P26 C9n: the app's toast, for the DAW drag and コードをコピー. */
+  readonly setToast?: ToastFn;
 }
 
 /**
@@ -49,7 +58,7 @@ export interface VoicingLoopPickerProps {
 export function VoicingLoopPicker({
   text, candidates, sections, results, query, trimmedQuery, onQueryChange, favoriteOf, onToggleFavorite,
   favoriteCount, favoriteNotice, lastPractice, onPractice, onOpenInVault, onEnterText, onImportMidi,
-  sound, onPreviewError, showDegrees, onPrepareAudio,
+  sound, onPreviewError, showDegrees, onPrepareAudio, setToast,
 }: VoicingLoopPickerProps) {
   const [filter, setFilter] = useState<"all" | "favorites" | "recent">("all");
   const [selectedId, setSelectedId] = useState<string>();
@@ -147,7 +156,7 @@ export function VoicingLoopPicker({
     <button key={kind} type="button" role="radio" aria-checked={filter === kind} data-testid={`voicing-loop-filter-${kind}`}
       className={`lv-vl-filter${filter === kind ? " is-on" : ""}`}
       onClick={() => setFilter(kind)}>
-      {kind === "favorites" ? <FavoriteIcon aria-hidden="true" size={14} className="shrink-0" /> : null}
+      {kind === "favorites" ? <FavoriteIcon aria-hidden="true" size={16} className="shrink-0" /> : null}
       {label}<span className="lv-vl-filter-count">{count}</span>
     </button>
   );
@@ -246,7 +255,7 @@ export function VoicingLoopPicker({
 
         {/* L8: with no progression at all the old まだ進行がありません screen stays, and the right column is not drawn. */}
         {candidates.length ? (
-          <Surface className="lv-vl-picker-preview flex min-h-0 min-w-0 flex-col overflow-hidden p-0" data-testid="voicing-loop-preview" aria-label={text.pickHint}>
+          <Surface className="lv-vl-picker-preview flex min-h-0 min-w-0 flex-col self-start max-h-full overflow-y-auto p-0" data-testid="voicing-loop-preview" aria-label={text.pickHint}>
             {selectedPlayable ? (
               <PickerPreview candidate={selectedPlayable} text={text} showDegrees={showDegrees}
                 favorite={favoriteOf(selectedPlayable)} day={dayOf(selectedPlayable, lastPractice, text)}
@@ -254,7 +263,7 @@ export function VoicingLoopPicker({
                   && lastPractice.reference.blockId === selectedPlayable.sourceReference.blockId ? lastPractice.at : undefined}
                 sound={sound} onPreviewError={onPreviewError} onPractice={() => onPractice(selectedPlayable)}
                 onOpenInVault={onOpenInVault ? () => onOpenInVault(selectedPlayable.sourceReference) : undefined}
-                onToggleFavorite={() => onToggleFavorite(selectedPlayable)} />
+                onToggleFavorite={() => onToggleFavorite(selectedPlayable)} setToast={setToast} />
             ) : (
               <div className="flex h-full min-h-0 flex-col items-center justify-center gap-1 p-6 text-center">
                 <p className="text-sm font-semibold text-[var(--lv-text)]" data-testid="voicing-loop-preview-empty">{text.pickHint}</p>
@@ -349,7 +358,7 @@ function PickerRow({
 
 /** L7: the chosen progression's contents on the right (Vault's right column, for this screen). */
 function PickerPreview({
-  candidate, text, showDegrees, favorite, day, played, sound, onPreviewError, onPractice, onOpenInVault, onToggleFavorite,
+  candidate, text, showDegrees, favorite, day, played, sound, onPreviewError, onPractice, onOpenInVault, onToggleFavorite, setToast,
 }: {
   readonly candidate: VoicingLoopVaultCandidate;
   readonly text: VoicingLoopText;
@@ -362,6 +371,7 @@ function PickerPreview({
   readonly onPractice: () => void;
   readonly onOpenInVault?: () => void;
   readonly onToggleFavorite: () => void;
+  readonly setToast?: ToastFn;
 }) {
   const source = previewSourceOf(candidate);
   const playback = usePlaybackState();
@@ -388,6 +398,32 @@ function PickerPreview({
     if (!block) return;
     void playbackController.toggle(source, previewRequestOf(block, candidate.bpm, sound)).catch(onPreviewError);
   };
+  // P26 C9n: the Vault's right column's DAW drag and copy, on this pane too.
+  const toast = setToast ?? (() => {});
+  const [copied, triggerCopied] = useTransientFlag(1600);
+  const [midiExportEnabled] = useState(isProgressionMidiExportEnabled);
+  const midiExport = useMemo(() => {
+    if (!midiExportEnabled || !block) return undefined;
+    try {
+      return { result: buildProgressionMidi(block, { ideaBpm: candidate.bpm }) };
+    } catch {
+      return { disabledReason: "この進行はMIDIに書き出せません。" };
+    }
+  }, [midiExportEnabled, block, candidate.bpm]);
+  const copy = async (): Promise<boolean> => {
+    if (!block || !navigator.clipboard?.writeText) {
+      toast("進行をコピーできませんでした。");
+      return false;
+    }
+    try {
+      await navigator.clipboard.writeText(formatProgressionText(block.chords));
+      toast("進行をコピーしました。");
+      return true;
+    } catch {
+      toast("進行をコピーできませんでした。");
+      return false;
+    }
+  };
   return (
     <>
       <div className="flex min-w-0 items-start gap-2 px-3 pt-3">
@@ -404,21 +440,24 @@ function PickerPreview({
       <p className="flex min-w-0 flex-wrap gap-1 px-3 pt-1.5" data-testid="voicing-loop-preview-chips">
         {chips.map((chip) => <span key={chip} className="lv-vl-preview-chip">{chip}</span>)}
       </p>
-      <div className="lv-vl-preview-chords grid min-w-0 gap-1 px-3 pt-2" data-testid="voicing-loop-preview-chords">
-        {chords.slice(0, 8).map((label, index) => {
-          const role = candidate.chordRoles?.[index] ?? "";
-          const degree = showDegrees ? candidate.chordDegrees?.[index] : undefined;
-          const cardSource: PlayingSource = { kind: "vault", id: `voicing-loop-card:${candidate.id}:${index}` };
-          return (
-            <button key={`${label}-${index}`} type="button" data-testid="voicing-loop-preview-chord" data-fn={role || undefined}
-              className="lv-vl-preview-chord" aria-label={`${displayChordLabel(label)} ${text.auditionAll}`}
-              disabled={!block}
-              onClick={() => { if (block) void auditionSavedChord(block, index, cardSource, sound).catch(onPreviewError); }}>
-              <small>{degree ? displayDegreeLabel(degree) : "\u00a0"}</small>
-              <b>{displayChordLabel(label)}</b>
-            </button>
-          );
-        })}
+      <div className="min-w-0 px-3 pt-2">
+        <ProgressionChordCards
+          cards={chords.map((label, index) => {
+            const role = candidate.chordRoles?.[index] ?? "";
+            const degree = showDegrees ? candidate.chordDegrees?.[index] : undefined;
+            return {
+              key: `${label}-${index}`,
+              label,
+              ...(degree ? { degree } : {}),
+              ...(role ? { fn: role } : {}),
+              disabled: !block,
+            };
+          })}
+          ariaLabel={(label) => `${displayChordLabel(label)} ${text.auditionAll}`}
+          onAudition={(index) => { if (block) void auditionSavedChord(block, index, { kind: "vault", id: `voicing-loop-card:${candidate.id}:${index}` }, sound).catch(onPreviewError); }}
+          testId="voicing-loop-preview-chords"
+          cardTestId="voicing-loop-preview-chord"
+        />
       </div>
       <div className="min-w-0 px-3 pt-2" data-testid="voicing-loop-preview-roll">
         {block
@@ -426,25 +465,29 @@ function PickerPreview({
             bpm={candidate.bpm} beatsPerBar={beatsPerBar(block.timeSignature)} />
           : null}
       </div>
-      <div className="flex min-w-0 items-center gap-2 px-3 pt-2">
-        <Button variant="secondary" size="sm" data-testid="voicing-loop-preview-audition" disabled={!block}
-          data-playing={playing ? "true" : undefined}
+      {/* P26 C12k: the same 再生 button as the Vault's right column, under the roll. */}
+      <div className="lv-vault-preview-play min-w-0 px-3 pt-2">
+        <button type="button" className="lv-vault-preview-play-button" data-testid="voicing-loop-preview-audition" disabled={!block}
           aria-pressed={playing} aria-label={playing ? "この進行を止める" : "この進行を試聴"} onClick={toggle}>
-          {playing ? <PlayingMark /> : <PlayIcon aria-hidden="true" size={16} />}
-          {text.auditionAll}<kbd className="lv-vl-kbd">Space</kbd>
-        </Button>
-        <span className="min-w-0 truncate text-xs text-[var(--lv-text-muted)]">{text.auditionHint}</span>
+          {playing ? <StopIcon aria-hidden="true" size={16} className="lv-vault-play-icon" /> : <PlayIcon aria-hidden="true" size={16} className="lv-vault-play-icon" />}
+          <span>{playing ? "停止" : "再生"}</span>
+        </button>
       </div>
       <dl className="lv-vl-preview-facts grid min-w-0 gap-x-2 px-3 pt-2 text-xs" data-testid="voicing-loop-preview-facts">
         <dt>{text.lastPracticed}</dt><dd data-testid="voicing-loop-preview-last">{played ? day : text.never}</dd>
         <dt>{text.usableVoices}</dt><dd data-testid="voicing-loop-preview-usable">{usable}</dd>
         <dt>{text.savedOn}</dt><dd>{savedOn ?? "—"}</dd>
       </dl>
-      <div className="mt-auto flex min-w-0 flex-wrap items-center gap-2 px-3 pb-3 pt-3">
-        <Button variant="primary" data-testid="voicing-loop-preview-practice" onClick={onPractice}>
-          {text.practiceThis}<kbd className="lv-vl-kbd">Enter</kbd>
-        </Button>
-        {onOpenInVault ? <Button variant="secondary" data-testid="voicing-loop-preview-open" onClick={onOpenInVault}>{text.openInVault}</Button> : null}
+      <div className="lv-vl-preview-actions">
+        <Button variant="primary" className="lv-vl-preview-practice" data-testid="voicing-loop-preview-practice" onClick={onPractice}>{text.practiceThis}</Button>
+        {midiExport ? <ProgressionMidiControl label="MIDI を DAW へドラッグ" progressionName={candidate.title} result={midiExport.result} disabledReason={midiExport.disabledReason} setToast={toast} /> : null}
+        <div className="lv-vault-preview-two">
+          {onOpenInVault ? <Button variant="neutral" data-testid="voicing-loop-preview-open" onClick={onOpenInVault} title="進行のページを開きます。コード名・音・タグ・メモを直して保存できます"><Pencil aria-hidden="true" size={16} />開いて編集</Button> : null}
+          <Button variant="neutral" data-copied={copied ? "true" : undefined} onClick={() => { void copy().then((ok) => { if (ok !== false) triggerCopied(); }); }} disabled={!block}>
+            <span className="lv-copy-icon" aria-hidden="true">{copied ? <Check className="lv-copy-icon-ok" size={16} /> : <Copy size={16} />}</span>
+            コードをコピー
+          </Button>
+        </div>
       </div>
     </>
   );

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { assertNoHorizontalOverflow, capturePageErrors, openApp } from "./helpers/app";
+import { assertNoHorizontalOverflow, capturePageErrors, openApp, openSavedProgressionInVoicingLoop } from "./helpers/app";
 
 /**
  * P8.8 extended-text — rewritten for P24-05's one screen. The extended-only inputs (a `# Key:` line, 3/5 cells,
@@ -20,16 +20,18 @@ test("the one text screen saves a public synthetic score and opens Voicing Loop"
   await expect(intake.getByTestId("text-preview-band")).toHaveCount(3);
   await expect(intake.locator("[data-testid='text-preview-band'][data-chord='%']")).toHaveCount(1);
   await expect(intake.getByTestId("text-preview-rest")).toHaveCount(1);
-  // P24-05: the `# Key:` / `# BPM:` lines are proposals until their buttons are pressed.
+  // P24-05/P26 R17: the `# Key:` / `# BPM:` lines are proposals or settings; press only what is still offered.
   await expect(intake.getByTestId("text-progression-key")).toHaveAttribute("data-value","auto");
-  await intake.getByTestId("text-hint-key").click();
-  await intake.getByTestId("text-hint-bpm").click();
+  if (await intake.getByTestId("text-hint-key").getAttribute("data-applied") !== "true") await intake.getByTestId("text-hint-key").click();
+  if (await intake.getByTestId("text-hint-bpm").getAttribute("data-applied") !== "true") await intake.getByTestId("text-hint-bpm").click();
   await expect(intake.getByTestId("text-progression-key")).toHaveAttribute("data-value","C major");
   await expect(intake.getByTestId("text-progression-bpm")).toHaveValue("120");
   await expect(input).toHaveValue(raw);
+  await intake.getByTestId("text-progression-name").fill("P8.8 extended text");
   await intake.getByTestId("text-progression-save").click();
-  await expect(page.getByRole("button", { name: /Voicing Loopで練習/ })).toBeVisible();
-  await page.getByRole("button", { name: /Voicing Loopで練習/ }).click();
+  // P26 C12y: no notice after a save from 取り込む; the saved text opens from the Vault's 「Voicing Loop で弾く」.
+  await expect(intake.getByTestId("text-progression-save")).toContainText("保存しました");
+  await openSavedProgressionInVoicingLoop(page, "P8.8 extended text");
   await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
   expect(errors).toEqual([]);
 });

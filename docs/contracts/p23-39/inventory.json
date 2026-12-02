@@ -1,9 +1,9 @@
 {
   "version": 1,
   "generatedFrom": {
-    "builtins": 43,
+    "builtins": 47,
     "shapeRecipes": 81,
-    "earQuestions": 417,
+    "earQuestions": 425,
     "sources": [
       "src/domain/chordDojo/builtins.ts",
       "src/domain/chordDojo/recipes.ts",
@@ -2008,7 +2008,7 @@
     {
       "id": "jb-minor-251",
       "name": "マイナー 2-5-1",
-      "group": "jazz-basic",
+      "group": "minor",
       "mode": "minor",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -2024,7 +2024,7 @@
         "minMaj7",
         "minMaj7"
       ],
-      "todayPool": false,
+      "todayPool": true,
       "judge": "core",
       "cards": [
         {
@@ -2092,7 +2092,7 @@
     {
       "id": "jb-tritone-turnaround",
       "name": "裏コードのターンアラウンド",
-      "group": "jazz-basic",
+      "group": "jazz",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -2108,7 +2108,7 @@
         "min7",
         "dom7"
       ],
-      "todayPool": false,
+      "todayPool": true,
       "judge": "core",
       "cards": [
         {
@@ -2175,7 +2175,7 @@
     {
       "id": "jb-3625",
       "name": "3-6-2-5",
-      "group": "jazz-basic",
+      "group": "jazz",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -2191,7 +2191,7 @@
         "min7",
         "dom7"
       ],
-      "todayPool": false,
+      "todayPool": true,
       "judge": "core",
       "cards": [
         {
@@ -2258,7 +2258,7 @@
     {
       "id": "jd-minor-line-cliche",
       "name": "マイナーのラインクリシェ",
-      "group": "jazz-device",
+      "group": "jazz",
       "mode": "minor",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -2274,7 +2274,7 @@
         "min7",
         "min6"
       ],
-      "todayPool": false,
+      "todayPool": true,
       "judge": "core",
       "cards": [
         {
@@ -2341,7 +2341,7 @@
     {
       "id": "jd-major-line-cliche",
       "name": "メジャーのラインクリシェ",
-      "group": "jazz-device",
+      "group": "jazz",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -2357,7 +2357,7 @@
         "six",
         "dom7"
       ],
-      "todayPool": false,
+      "todayPool": true,
       "judge": "core",
       "cards": [
         {
@@ -2424,7 +2424,7 @@
     {
       "id": "jd-descending-bass",
       "name": "下降ベース",
-      "group": "jazz-device",
+      "group": "jazz",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -2440,7 +2440,7 @@
         "min7",
         "min7"
       ],
-      "todayPool": false,
+      "todayPool": true,
       "judge": "core",
       "cards": [
         {
@@ -2507,7 +2507,7 @@
     {
       "id": "jd-major-third-cycle",
       "name": "長3度サイクル",
-      "group": "jazz-device",
+      "group": "jazz",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -2638,7 +2638,7 @@
     {
       "id": "jd-dominant-chain",
       "name": "ドミナントの連鎖",
-      "group": "jazz-device",
+      "group": "jazz",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -2721,7 +2721,7 @@
     {
       "id": "jd-constant-structure",
       "name": "平行 maj7",
-      "group": "jazz-device",
+      "group": "jazz",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -3567,7 +3567,7 @@
     {
       "id": "md-pedal",
       "name": "ペダルの上で動かす",
-      "group": "modern",
+      "group": "neosoul",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -3651,7 +3651,7 @@
     {
       "id": "md-slash-dominant",
       "name": "分数コードのドミナント",
-      "group": "modern",
+      "group": "neosoul",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -3738,7 +3738,7 @@
     {
       "id": "md-lydian-vamp",
       "name": "リディアン・ヴァンプ",
-      "group": "modern",
+      "group": "neosoul",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -3821,7 +3821,7 @@
     {
       "id": "md-bossa-descent",
       "name": "ボサの下降 2-5",
-      "group": "modern",
+      "group": "jazz",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -3952,7 +3952,7 @@
     {
       "id": "md-modal-halfstep",
       "name": "モーダルの半音移動",
-      "group": "modern",
+      "group": "neosoul",
       "mode": "minor",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -4035,7 +4035,7 @@
     {
       "id": "cp-chromatic-mediant",
       "name": "クロマチック・メディアント",
-      "group": "modern",
+      "group": "neosoul",
       "mode": "major",
       "layer": "composing",
       "practiceKeys": "all12",
@@ -4107,6 +4107,418 @@
             60,
             63,
             68
+          ],
+          "beats": 4
+        }
+      ],
+      "transformable": true,
+      "judgePolicy": "core (course trial decides omissions/tensions; the authored notes stay the source)",
+      "scorerCompatibility": "compatible"
+    },
+    {
+      "id": "jp-ouudou-pedal",
+      "name": "王道進行（前半ベース固定）",
+      "group": "jpop",
+      "mode": "major",
+      "layer": "composing",
+      "practiceKeys": "all12",
+      "roots": [
+        4,
+        5,
+        7,
+        9
+      ],
+      "qualitiesDeclared": [
+        "maj7",
+        "maj",
+        "min7",
+        "min7"
+      ],
+      "todayPool": true,
+      "judge": "core",
+      "cards": [
+        {
+          "index": 0,
+          "label": "Fmaj7",
+          "quality": "maj7",
+          "root": 5,
+          "bass": null,
+          "notes": [
+            53,
+            60,
+            64,
+            69
+          ],
+          "beats": 4
+        },
+        {
+          "index": 1,
+          "label": "G/F",
+          "quality": "maj",
+          "root": 7,
+          "bass": 5,
+          "notes": [
+            53,
+            59,
+            62,
+            67
+          ],
+          "beats": 4
+        },
+        {
+          "index": 2,
+          "label": "Em7",
+          "quality": "min7",
+          "root": 4,
+          "bass": null,
+          "notes": [
+            52,
+            59,
+            62,
+            67
+          ],
+          "beats": 4
+        },
+        {
+          "index": 3,
+          "label": "Am7",
+          "quality": "min7",
+          "root": 9,
+          "bass": null,
+          "notes": [
+            57,
+            60,
+            64,
+            67
+          ],
+          "beats": 4
+        }
+      ],
+      "transformable": true,
+      "judgePolicy": "core (course trial decides omissions/tensions; the authored notes stay the source)",
+      "scorerCompatibility": "compatible"
+    },
+    {
+      "id": "jp-456",
+      "name": "4-5-6-1",
+      "group": "jpop",
+      "mode": "major",
+      "layer": "basics",
+      "practiceKeys": "all12",
+      "roots": [
+        0,
+        5,
+        7,
+        9
+      ],
+      "qualitiesDeclared": [
+        "maj",
+        "maj",
+        "min",
+        "maj"
+      ],
+      "todayPool": true,
+      "judge": "core",
+      "cards": [
+        {
+          "index": 0,
+          "label": "F",
+          "quality": "maj",
+          "root": 5,
+          "bass": null,
+          "notes": [
+            53,
+            57,
+            60,
+            65
+          ],
+          "beats": 4
+        },
+        {
+          "index": 1,
+          "label": "G",
+          "quality": "maj",
+          "root": 7,
+          "bass": null,
+          "notes": [
+            43,
+            55,
+            59,
+            62
+          ],
+          "beats": 4
+        },
+        {
+          "index": 2,
+          "label": "Am",
+          "quality": "min",
+          "root": 9,
+          "bass": null,
+          "notes": [
+            45,
+            57,
+            60,
+            64
+          ],
+          "beats": 4
+        },
+        {
+          "index": 3,
+          "label": "C",
+          "quality": "maj",
+          "root": 0,
+          "bass": null,
+          "notes": [
+            48,
+            55,
+            60,
+            64
+          ],
+          "beats": 4
+        }
+      ],
+      "transformable": true,
+      "judgePolicy": "core (course trial decides omissions/tensions; the authored notes stay the source)",
+      "scorerCompatibility": "compatible"
+    },
+    {
+      "id": "mn-fourth-cycle",
+      "name": "マイナー4度循環・8小節",
+      "group": "minor",
+      "mode": "minor",
+      "layer": "composing",
+      "practiceKeys": "all12",
+      "roots": [
+        0,
+        0,
+        2,
+        3,
+        5,
+        7,
+        8,
+        10
+      ],
+      "qualitiesDeclared": [
+        "min7",
+        "min7",
+        "dom7",
+        "maj7",
+        "maj7",
+        "min7b5",
+        "dom7",
+        "min7"
+      ],
+      "todayPool": false,
+      "judge": "core",
+      "cards": [
+        {
+          "index": 0,
+          "label": "Cm7",
+          "quality": "min7",
+          "root": 0,
+          "bass": null,
+          "notes": [
+            48,
+            58,
+            63,
+            67
+          ],
+          "beats": 4
+        },
+        {
+          "index": 1,
+          "label": "Fm7",
+          "quality": "min7",
+          "root": 5,
+          "bass": null,
+          "notes": [
+            53,
+            60,
+            63,
+            68
+          ],
+          "beats": 4
+        },
+        {
+          "index": 2,
+          "label": "B♭7",
+          "quality": "dom7",
+          "root": 10,
+          "bass": null,
+          "notes": [
+            58,
+            62,
+            65,
+            68
+          ],
+          "beats": 4
+        },
+        {
+          "index": 3,
+          "label": "E♭maj7",
+          "quality": "maj7",
+          "root": 3,
+          "bass": null,
+          "notes": [
+            51,
+            62,
+            67,
+            70
+          ],
+          "beats": 4
+        },
+        {
+          "index": 4,
+          "label": "A♭maj7",
+          "quality": "maj7",
+          "root": 8,
+          "bass": null,
+          "notes": [
+            56,
+            63,
+            67,
+            72
+          ],
+          "beats": 4
+        },
+        {
+          "index": 5,
+          "label": "Dm7♭5",
+          "quality": "min7b5",
+          "root": 2,
+          "bass": null,
+          "notes": [
+            50,
+            65,
+            68,
+            72
+          ],
+          "beats": 4
+        },
+        {
+          "index": 6,
+          "label": "G7",
+          "quality": "dom7",
+          "root": 7,
+          "bass": null,
+          "notes": [
+            55,
+            65,
+            71,
+            74
+          ],
+          "beats": 4
+        },
+        {
+          "index": 7,
+          "label": "Cm7",
+          "quality": "min7",
+          "root": 0,
+          "bass": null,
+          "notes": [
+            48,
+            67,
+            70,
+            75
+          ],
+          "beats": 4
+        }
+      ],
+      "transformable": true,
+      "judgePolicy": "core (course trial decides omissions/tensions; the authored notes stay the source)",
+      "scorerCompatibility": "compatible"
+    },
+    {
+      "id": "jz-deceptive-return",
+      "name": "偽終止からの帰還",
+      "group": "jazz",
+      "mode": "major",
+      "layer": "composing",
+      "practiceKeys": "all12",
+      "roots": [
+        0,
+        2,
+        7,
+        8,
+        10
+      ],
+      "qualitiesDeclared": [
+        "min7",
+        "dom7",
+        "maj7",
+        "dom7",
+        "maj7"
+      ],
+      "todayPool": true,
+      "judge": "core",
+      "cards": [
+        {
+          "index": 0,
+          "label": "Dm7",
+          "quality": "min7",
+          "root": 2,
+          "bass": null,
+          "notes": [
+            50,
+            57,
+            60,
+            65
+          ],
+          "beats": 4
+        },
+        {
+          "index": 1,
+          "label": "G7",
+          "quality": "dom7",
+          "root": 7,
+          "bass": null,
+          "notes": [
+            55,
+            59,
+            62,
+            65
+          ],
+          "beats": 4
+        },
+        {
+          "index": 2,
+          "label": "A♭maj7",
+          "quality": "maj7",
+          "root": 8,
+          "bass": null,
+          "notes": [
+            56,
+            60,
+            63,
+            67
+          ],
+          "beats": 4
+        },
+        {
+          "index": 3,
+          "label": "B♭7",
+          "quality": "dom7",
+          "root": 10,
+          "bass": null,
+          "notes": [
+            58,
+            62,
+            65,
+            68
+          ],
+          "beats": 4
+        },
+        {
+          "index": 4,
+          "label": "Cmaj7",
+          "quality": "maj7",
+          "root": 0,
+          "bass": null,
+          "notes": [
+            48,
+            59,
+            64,
+            67
           ],
           "beats": 4
         }
@@ -6340,7 +6752,7 @@
       "level": 3,
       "length": 4,
       "mode": "major",
-      "name": "IV–III7–vi(Just the Two of Us 型)",
+      "name": "IV–III7–vi–v7–I7（セカンダリードミナント循環）",
       "bars": [
         [
           "IVmaj7"
@@ -6578,7 +6990,7 @@
       "level": 3,
       "length": 16,
       "mode": "minor",
-      "name": "マイナーの循環(枯葉の型)",
+      "name": "マイナーの4度循環（16小節）",
       "bars": [
         [
           "IVm7"
@@ -7472,6 +7884,206 @@
         [
           "Im7",
           "Im6"
+        ]
+      ],
+      "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
+      "transformable": false,
+      "scorerCompatibility": "unsuitable (level > 3 is out of this course)",
+      "usedByCourse": false
+    },
+    {
+      "id": "L1-4-07",
+      "level": 1,
+      "length": 4,
+      "mode": "minor",
+      "name": "♭VI–♭VII–i（短調着地・三和音）",
+      "bars": [
+        [
+          "bVI"
+        ],
+        [
+          "bVII"
+        ],
+        [
+          "Im"
+        ],
+        [
+          "Im"
+        ]
+      ],
+      "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
+      "transformable": false,
+      "scorerCompatibility": "adapter-needed",
+      "usedByCourse": false
+    },
+    {
+      "id": "L3-4-07",
+      "level": 3,
+      "length": 4,
+      "mode": "major",
+      "name": "バックドア進行（IV–♭VII7–I）",
+      "bars": [
+        [
+          "IVmaj7"
+        ],
+        [
+          "bVII7"
+        ],
+        [
+          "Imaj7"
+        ],
+        [
+          "Imaj7"
+        ]
+      ],
+      "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
+      "transformable": false,
+      "scorerCompatibility": "adapter-needed",
+      "usedByCourse": false
+    },
+    {
+      "id": "L3-4-08",
+      "level": 3,
+      "length": 4,
+      "mode": "major",
+      "name": "メジャーのラインクリシェ下降",
+      "bars": [
+        [
+          "I"
+        ],
+        [
+          "Imaj7"
+        ],
+        [
+          "I7"
+        ],
+        [
+          "IV"
+        ]
+      ],
+      "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
+      "transformable": false,
+      "scorerCompatibility": "adapter-needed",
+      "usedByCourse": false
+    },
+    {
+      "id": "L3-4-09",
+      "level": 3,
+      "length": 4,
+      "mode": "minor",
+      "name": "ドリアン・モーダル（Im7–IV7）",
+      "bars": [
+        [
+          "Im7"
+        ],
+        [
+          "IV7"
+        ],
+        [
+          "Im7"
+        ],
+        [
+          "IV7"
+        ]
+      ],
+      "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
+      "transformable": false,
+      "scorerCompatibility": "adapter-needed",
+      "usedByCourse": false
+    },
+    {
+      "id": "L3-4-10",
+      "level": 3,
+      "length": 4,
+      "mode": "major",
+      "name": "♭VIへの偽終止",
+      "bars": [
+        [
+          "IIm7"
+        ],
+        [
+          "V7"
+        ],
+        [
+          "bVImaj7"
+        ],
+        [
+          "bVII7"
+        ]
+      ],
+      "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
+      "transformable": false,
+      "scorerCompatibility": "adapter-needed",
+      "usedByCourse": false
+    },
+    {
+      "id": "L3-4-11",
+      "level": 3,
+      "length": 4,
+      "mode": "major",
+      "name": "トニック7thのブルース基礎",
+      "bars": [
+        [
+          "I7"
+        ],
+        [
+          "IV7"
+        ],
+        [
+          "I7"
+        ],
+        [
+          "I7"
+        ]
+      ],
+      "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
+      "transformable": false,
+      "scorerCompatibility": "adapter-needed",
+      "usedByCourse": false
+    },
+    {
+      "id": "L3-4-12",
+      "level": 3,
+      "length": 4,
+      "mode": "minor",
+      "name": "♭VI–♭VII–i（短調着地・七和音）",
+      "bars": [
+        [
+          "bVImaj7"
+        ],
+        [
+          "bVII7"
+        ],
+        [
+          "Im7"
+        ],
+        [
+          "Im7"
+        ]
+      ],
+      "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
+      "transformable": false,
+      "scorerCompatibility": "adapter-needed",
+      "usedByCourse": false
+    },
+    {
+      "id": "L4-4-07",
+      "level": 4,
+      "length": 4,
+      "mode": "major",
+      "name": "主音ペダルポイント（I–IV/I–V/I–I）",
+      "bars": [
+        [
+          "I"
+        ],
+        [
+          "IV/I"
+        ],
+        [
+          "V/I"
+        ],
+        [
+          "I"
         ]
       ],
       "judgePolicy": "ear session's own harmony+bass acceptance (not the course's shape judge)",
@@ -8814,7 +9426,7 @@
       "level": 3,
       "length": 4,
       "mode": "major",
-      "name": "",
+      "name": "分数・セカンダリーII7の循環",
       "bars": [
         [
           "I",
@@ -9164,7 +9776,7 @@
       "level": 3,
       "length": 4,
       "mode": "major",
-      "name": "",
+      "name": "IIIベース保続の装飾進行",
       "bars": [
         [
           "IIIm"
@@ -9317,7 +9929,7 @@
       "level": 3,
       "length": 4,
       "mode": "major",
-      "name": "",
+      "name": "6th和音と順次上行の進行",
       "bars": [
         [
           "IV6",
@@ -9399,7 +10011,7 @@
       "level": 3,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "主音ペダルの上のマイナー進行",
       "bars": [
         [
           "Im"
@@ -9424,7 +10036,7 @@
       "level": 3,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "分数コードを含むマイナー終止",
       "bars": [
         [
           "Im"
@@ -9451,7 +10063,7 @@
       "level": 3,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "ドリアンIVを挟むマイナー進行",
       "bars": [
         [
           "Im"
@@ -9556,7 +10168,7 @@
       "level": 3,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "平行長調とドリアンIVの進行",
       "bars": [
         [
           "Im"
@@ -9818,7 +10430,7 @@
       "level": 3,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "ドミナントから同主長短調への着地",
       "bars": [
         [
           "V"
@@ -9919,7 +10531,7 @@
       "level": 3,
       "length": 4,
       "mode": "major",
-      "name": "",
+      "name": "Vからii–Vへ戻る循環",
       "bars": [
         [
           "V"
@@ -10108,7 +10720,7 @@
       "level": 3,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "♭VI–V7からIVへ開くマイナー進行",
       "bars": [
         [
           "bVI"
@@ -10208,7 +10820,7 @@
       "level": 3,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "♭VI–♭VIIからピカルディ終止",
       "bars": [
         [
           "bVImaj7",
@@ -11344,7 +11956,7 @@
       "level": 3,
       "length": 8,
       "mode": "minor",
-      "name": "",
+      "name": "マイナー三和音の循環とV7解決",
       "bars": [
         [
           "Im",
@@ -11614,7 +12226,7 @@
       "level": 3,
       "length": 8,
       "mode": "minor",
-      "name": "",
+      "name": "マイナーの下降ベース循環（8小節）",
       "bars": [
         [
           "Im"
@@ -11651,7 +12263,7 @@
       "level": 3,
       "length": 8,
       "mode": "minor",
-      "name": "",
+      "name": "借用と裏コードを含むマイナー8小節",
       "bars": [
         [
           "Im"
@@ -15179,7 +15791,7 @@
       "level": 5,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "♭IIIm(maj7)を挟むマイナー進行",
       "bars": [
         [
           "Im7"
@@ -18572,7 +19184,7 @@
       "level": 2,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "マイナー・ドリアン風（Im–♭VII–IV）",
       "bars": [
         [
           "Im"
@@ -19555,7 +20167,7 @@
       "level": 4,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "マイナー9thの4度循環",
       "bars": [
         [
           "Im9"
@@ -19630,7 +20242,7 @@
       "level": 4,
       "length": 4,
       "mode": "minor",
-      "name": "",
+      "name": "マイナー9thと♭VII6/9の進行",
       "bars": [
         [
           "Im9"
@@ -20491,6 +21103,8 @@
         "i-v-vi-iv",
         "jd-major-line-cliche",
         "jf-rhythm-a",
+        "jp-456",
+        "jp-ouudou-pedal",
         "komuro"
       ],
       "1": [],
@@ -20498,6 +21112,8 @@
         "canon",
         "i-v-vi-iv",
         "jf-rhythm-a",
+        "jp-456",
+        "jp-ouudou-pedal",
         "komuro",
         "md-lydian-vamp"
       ],
@@ -20510,6 +21126,8 @@
         "canon",
         "cp-chromatic-mediant",
         "i-v-vi-iv",
+        "jp-456",
+        "jp-ouudou-pedal",
         "komuro",
         "md-lydian-vamp"
       ],
@@ -20518,6 +21136,7 @@
         "canon",
         "i-v-vi-iv",
         "jf-rhythm-a",
+        "jp-456",
         "komuro"
       ],
       "6": [
@@ -20529,6 +21148,7 @@
         "canon",
         "i-v-vi-iv",
         "jf-rhythm-a",
+        "jp-456",
         "komuro"
       ],
       "8": [
@@ -20540,6 +21160,7 @@
       "9": [
         "canon",
         "i-v-vi-iv",
+        "jp-456",
         "komuro"
       ],
       "10": [
@@ -20548,11 +21169,13 @@
         "bvi-bvii-i",
         "canon",
         "jf-rhythm-a",
+        "jp-456",
         "komuro"
       ],
       "11": [
         "canon",
-        "jf-rhythm-a"
+        "jf-rhythm-a",
+        "jp-ouudou-pedal"
       ]
     },
     "min": {
@@ -20567,11 +21190,13 @@
       ],
       "2": [
         "canon",
+        "jp-456",
         "komuro"
       ],
       "3": [],
       "4": [
         "canon",
+        "jp-456",
         "komuro"
       ],
       "5": [
@@ -20579,6 +21204,7 @@
       ],
       "6": [
         "canon",
+        "jp-456",
         "komuro"
       ],
       "7": [
@@ -20592,6 +21218,7 @@
       ],
       "9": [
         "canon",
+        "jp-456",
         "komuro"
       ],
       "10": [
@@ -20617,6 +21244,8 @@
         "jd-constant-structure",
         "jd-descending-bass",
         "jd-major-third-cycle",
+        "jp-ouudou-pedal",
+        "jz-deceptive-return",
         "marusa",
         "md-bossa-descent",
         "md-lydian-vamp",
@@ -20630,6 +21259,7 @@
       "1": [
         "jb-tritone-turnaround",
         "lofi-minor",
+        "mn-fourth-cycle",
         "passing-dim",
         "tritone"
       ],
@@ -20642,6 +21272,8 @@
         "iv-iii-ii-i",
         "iv-iii7-vi",
         "jb-tritone-turnaround",
+        "jp-ouudou-pedal",
+        "jz-deceptive-return",
         "marusa",
         "md-bossa-descent",
         "md-lydian-vamp",
@@ -20653,8 +21285,10 @@
       "3": [
         "jb-tritone-turnaround",
         "jd-major-third-cycle",
+        "jz-deceptive-return",
         "lofi-minor",
-        "md-pedal"
+        "md-pedal",
+        "mn-fourth-cycle"
       ],
       "4": [
         "bvi-bvii-i",
@@ -20662,8 +21296,10 @@
         "iv-iii-ii-i",
         "jd-constant-structure",
         "jd-major-third-cycle",
+        "jz-deceptive-return",
         "md-bossa-descent",
-        "md-pedal"
+        "md-pedal",
+        "mn-fourth-cycle"
       ],
       "5": [
         "backdoor",
@@ -20671,14 +21307,17 @@
         "iv-iii-ii-i",
         "marusa",
         "md-pedal",
+        "mn-fourth-cycle",
         "sdm"
       ],
       "6": [
         "bvi-bvii-i",
         "jd-constant-structure",
+        "jz-deceptive-return",
         "lofi-minor",
         "md-bossa-descent",
-        "md-pedal"
+        "md-pedal",
+        "mn-fourth-cycle"
       ],
       "7": [
         "circle",
@@ -20687,6 +21326,7 @@
         "iii-vi-ii-v-i",
         "iv-iii-ii-i",
         "jd-major-third-cycle",
+        "jz-deceptive-return",
         "md-bossa-descent",
         "md-pedal",
         "passing-dim",
@@ -20696,8 +21336,10 @@
         "bvi-bvii-i",
         "jd-constant-structure",
         "jd-major-third-cycle",
+        "jz-deceptive-return",
         "lofi-minor",
-        "md-pedal"
+        "md-pedal",
+        "mn-fourth-cycle"
       ],
       "9": [
         "circle",
@@ -20706,6 +21348,7 @@
         "iv-iii-ii-i",
         "iv-iii7-vi",
         "jd-descending-bass",
+        "jp-ouudou-pedal",
         "marusa",
         "md-bossa-descent",
         "ouudou"
@@ -20717,14 +21360,18 @@
         "iv-iii-ii-i",
         "iv-iii7-vi",
         "jd-constant-structure",
+        "jp-ouudou-pedal",
+        "jz-deceptive-return",
         "marusa",
         "md-pedal",
+        "mn-fourth-cycle",
         "ouudou",
         "sdm"
       ],
       "11": [
         "jd-major-third-cycle",
-        "md-bossa-descent"
+        "md-bossa-descent",
+        "mn-fourth-cycle"
       ]
     },
     "min7": {
@@ -20734,9 +21381,11 @@
         "jd-minor-line-cliche",
         "jf-jazz-blues",
         "jf-minor-blues",
+        "jz-deceptive-return",
         "lofi-minor",
         "marusa",
-        "md-modal-halfstep"
+        "md-modal-halfstep",
+        "mn-fourth-cycle"
       ],
       "1": [
         "iii-vi-ii-v-i",
@@ -20744,9 +21393,11 @@
         "jb-3625",
         "jf-jazz-blues",
         "jf-minor-blues",
+        "jp-ouudou-pedal",
         "marusa",
         "md-bossa-descent",
         "md-modal-halfstep",
+        "mn-fourth-cycle",
         "ouudou"
       ],
       "2": [
@@ -20762,9 +21413,12 @@
         "jf-jazz-blues",
         "jf-minor-blues",
         "jf-rhythm-a",
+        "jp-ouudou-pedal",
+        "jz-deceptive-return",
         "marusa",
         "md-bossa-descent",
         "md-modal-halfstep",
+        "mn-fourth-cycle",
         "ouudou",
         "passing-dim",
         "sus4",
@@ -20775,6 +21429,7 @@
         "jb-tritone-turnaround",
         "lofi-minor",
         "md-bossa-descent",
+        "mn-fourth-cycle",
         "passing-dim",
         "tritone"
       ],
@@ -20789,6 +21444,8 @@
         "jb-tritone-turnaround",
         "jf-jazz-blues",
         "jf-rhythm-a",
+        "jp-ouudou-pedal",
+        "jz-deceptive-return",
         "marusa",
         "md-bossa-descent",
         "ouudou",
@@ -20801,7 +21458,8 @@
         "dorian",
         "jb-tritone-turnaround",
         "jf-minor-blues",
-        "lofi-minor"
+        "lofi-minor",
+        "mn-fourth-cycle"
       ],
       "6": [
         "circle",
@@ -20811,6 +21469,7 @@
         "iv-iii7-vi",
         "jb-3625",
         "jd-descending-bass",
+        "jp-ouudou-pedal",
         "marusa",
         "md-bossa-descent",
         "ouudou"
@@ -20821,7 +21480,8 @@
         "jf-jazz-blues",
         "jf-minor-blues",
         "jf-rhythm-a",
-        "marusa"
+        "marusa",
+        "mn-fourth-cycle"
       ],
       "8": [
         "iii-vi-ii-v-i",
@@ -20830,8 +21490,10 @@
         "jf-jazz-blues",
         "jf-minor-blues",
         "jf-rhythm-a",
+        "jp-ouudou-pedal",
         "lofi-minor",
         "md-bossa-descent",
+        "mn-fourth-cycle",
         "ouudou"
       ],
       "9": [
@@ -20845,6 +21507,8 @@
         "jd-descending-bass",
         "jf-jazz-blues",
         "jf-rhythm-a",
+        "jp-ouudou-pedal",
+        "jz-deceptive-return",
         "marusa",
         "md-bossa-descent",
         "ouudou",
@@ -20854,8 +21518,10 @@
       "10": [
         "backdoor",
         "jf-minor-blues",
+        "jz-deceptive-return",
         "lofi-minor",
-        "md-bossa-descent"
+        "md-bossa-descent",
+        "mn-fourth-cycle"
       ],
       "11": [
         "circle",
@@ -20864,6 +21530,7 @@
         "jb-3625",
         "jf-jazz-blues",
         "jf-rhythm-a",
+        "jp-ouudou-pedal",
         "marusa",
         "md-bossa-descent",
         "ouudou"
@@ -20875,8 +21542,10 @@
         "jf-jazz-blues",
         "jf-minor-blues",
         "jf-rhythm-a",
+        "jz-deceptive-return",
         "marusa",
         "minor-cadence",
+        "mn-fourth-cycle",
         "ouudou"
       ],
       "1": [
@@ -20890,6 +21559,7 @@
         "lofi-minor",
         "marusa",
         "md-bossa-descent",
+        "mn-fourth-cycle",
         "tritone"
       ],
       "2": [
@@ -20907,8 +21577,10 @@
         "jf-jazz-blues",
         "jf-minor-blues",
         "jf-rhythm-a",
+        "jz-deceptive-return",
         "md-bossa-descent",
         "minor-cadence",
+        "mn-fourth-cycle",
         "ouudou",
         "passing-dim",
         "sus4",
@@ -20922,8 +21594,10 @@
         "jf-jazz-blues",
         "jf-minor-blues",
         "jf-rhythm-a",
+        "jz-deceptive-return",
         "lofi-minor",
         "md-bossa-descent",
+        "mn-fourth-cycle",
         "tritone"
       ],
       "4": [
@@ -20946,8 +21620,10 @@
         "jb-tritone-turnaround",
         "jf-jazz-blues",
         "jf-rhythm-a",
+        "jz-deceptive-return",
         "marusa",
-        "md-bossa-descent"
+        "md-bossa-descent",
+        "mn-fourth-cycle"
       ],
       "6": [
         "i-vi7-ii-v",
@@ -20957,7 +21633,9 @@
         "jd-major-third-cycle",
         "jf-jazz-blues",
         "jf-rhythm-a",
-        "md-bossa-descent"
+        "jz-deceptive-return",
+        "md-bossa-descent",
+        "mn-fourth-cycle"
       ],
       "7": [
         "andalusian",
@@ -20971,9 +21649,11 @@
         "jf-jazz-blues",
         "jf-minor-blues",
         "jf-rhythm-a",
+        "jz-deceptive-return",
         "marusa",
         "md-bossa-descent",
         "minor-cadence",
+        "mn-fourth-cycle",
         "passing-dim",
         "sus4"
       ],
@@ -20982,9 +21662,11 @@
         "iv-iii7-vi",
         "jd-dominant-chain",
         "jf-minor-blues",
+        "jz-deceptive-return",
         "lofi-minor",
         "marusa",
         "md-bossa-descent",
+        "mn-fourth-cycle",
         "passing-dim"
       ],
       "9": [
@@ -21000,8 +21682,10 @@
         "jf-jazz-blues",
         "jf-minor-blues",
         "jf-rhythm-a",
+        "jz-deceptive-return",
         "marusa",
         "md-bossa-descent",
+        "mn-fourth-cycle",
         "passing-dim",
         "sus4"
       ],
@@ -21011,8 +21695,10 @@
         "jd-major-third-cycle",
         "jf-jazz-blues",
         "jf-minor-blues",
+        "jz-deceptive-return",
         "lofi-minor",
-        "md-bossa-descent"
+        "md-bossa-descent",
+        "mn-fourth-cycle"
       ],
       "11": [
         "i-vi7-ii-v",
@@ -21029,7 +21715,8 @@
     },
     "min7b5": {
       "0": [
-        "md-bossa-descent"
+        "md-bossa-descent",
+        "mn-fourth-cycle"
       ],
       "1": [
         "md-bossa-descent"
@@ -21037,7 +21724,8 @@
       "2": [
         "ii-v-i-minor",
         "jb-minor-251",
-        "jf-minor-blues"
+        "jf-minor-blues",
+        "mn-fourth-cycle"
       ],
       "3": [
         "md-bossa-descent"
@@ -21045,16 +21733,19 @@
       "4": [
         "ii-v-i-minor",
         "jb-minor-251",
-        "jf-minor-blues"
+        "jf-minor-blues",
+        "mn-fourth-cycle"
       ],
       "5": [
-        "md-bossa-descent"
+        "md-bossa-descent",
+        "mn-fourth-cycle"
       ],
       "6": [
         "md-bossa-descent"
       ],
       "7": [
-        "jf-minor-blues"
+        "jf-minor-blues",
+        "mn-fourth-cycle"
       ],
       "8": [
         "md-bossa-descent"
@@ -21062,11 +21753,13 @@
       "9": [
         "ii-v-i-minor",
         "jb-minor-251",
-        "jf-minor-blues"
+        "jf-minor-blues",
+        "mn-fourth-cycle"
       ],
       "10": [
         "jf-minor-blues",
-        "md-bossa-descent"
+        "md-bossa-descent",
+        "mn-fourth-cycle"
       ],
       "11": []
     }
@@ -21092,8 +21785,8 @@
     "adapterNote": "a shape recipe can be voiced in any key; it is not itself a 2–4 chord progression"
   },
   "classification": {
-    "available": 124,
-    "adapterNeeded": 224,
-    "unsuitable": 196
+    "available": 128,
+    "adapterNeeded": 231,
+    "unsuitable": 197
   }
 }

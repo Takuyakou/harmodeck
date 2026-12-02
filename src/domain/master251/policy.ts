@@ -20,3 +20,9 @@ export function recordAttempt(cell:MasterCell,attempt:Attempt,mode:'learn'|'reca
  return next;
 }
 export function modeFor(cell:MasterCell):'learn'|'recall'|'tempo'{return cell.status==='new'?'learn':cell.currentBpm?'tempo':'recall';}
+/** P29-01: the free slider plays as chosen; the record keeps the five-step ladder (80 and up counts as 80). */
+export function quantizeMasterBpm(bpm:number):number {
+ if(bpm>=80)return 80;
+ if(bpm<40)return 40;
+ return [80,70,60,50,40].find(step=>bpm>=step)??40;
+}

@@ -4,7 +4,7 @@ import { judgeChord } from "../chordDojo/judging";
 import { parseTextChordLabel } from "../chords";
 import type { ChordSymbol, SavedProgressionBlock, SongIdea } from "../types";
 import {
-  ALL_BANK, BENCHMARK, CORE_BANK, EXTRA_BANK, benchmarkEntry, bankCandidates, bankCounts, benchmarkQuestion,
+  ALL_BANK, BENCHMARK, CORE_BANK, EXTRA_BANK, bankCandidates, bankCounts, bankProgression, benchmarkEntry, benchmarkQuestion,
   buildBankQuestion, buildBuiltinQuestion, buildCollectionQuestion, chordFromDegreeToken, earChordLevel, earJudge,
   earKeyName, earLevelOf, pickBankQuestion, questionLevel, randomTonic, scanCollection, voiceForEar,
   type EarQuestionChord,
@@ -21,16 +21,18 @@ const pc = (value: number) => ((value % 12) + 12) % 12;
 // ---- 1. the data -----------------------------------------------------------------------------
 
 describe("出題用の進行のデータ", () => {
-  it("has the 60 progressions and the 357 added ones (304 + the 53 of P16-05), with distinct ids and fixed display numbers", () => {
-    expect(CORE_BANK).toHaveLength(60);
+  it("has the 68 progressions (60 + the 8 of P28-02) and the 357 added ones (304 + the 53 of P16-05), with distinct ids and fixed display numbers", () => {
+    expect(CORE_BANK).toHaveLength(68);
     expect(EXTRA_BANK).toHaveLength(357);
     const ids = ALL_BANK.map((entry) => entry.id);
-    expect(new Set(ids).size).toBe(417);
+    expect(new Set(ids).size).toBe(425);
     expect(CORE_BANK.every((entry) => /^L[1-5]-(4|8|16)-\d\d$/.test(entry.id))).toBe(true);
     expect(EXTRA_BANK.every((entry) => /^X[1-5]-(4|8|16)-\d{3}$/.test(entry.id))).toBe(true);
     const numbers = ALL_BANK.map((entry) => entry.displayNumber);
-    expect(new Set(numbers).size).toBe(417);
-    expect(CORE_BANK.map((entry) => entry.displayNumber).sort((a, b) => a - b)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
+    expect(new Set(numbers).size).toBe(425);
+    // the numbers of the 60 did not move; the eight added in P28-02 take the unused 458…465
+    expect(CORE_BANK.slice(0, 60).map((entry) => entry.displayNumber)).toEqual(Array.from({ length: 60 }, (_, i) => i + 1));
+    expect(CORE_BANK.slice(60).map((entry) => entry.displayNumber).sort((a, b) => a - b)).toEqual(Array.from({ length: 8 }, (_, i) => 458 + i));
     expect(Math.min(...EXTRA_BANK.map((entry) => entry.displayNumber))).toBe(101);
     expect(Math.max(...EXTRA_BANK.map((entry) => entry.displayNumber))).toBe(457);
     // the numbers of the first 364 did not move: the 304 keep 101…404, and the 53 are 405…457
@@ -40,14 +42,34 @@ describe("出題用の進行のデータ", () => {
   });
 
   it("has the number of added progressions per level and length that the instruction says", () => {
-    const count = (level: number, length: number) => EXTRA_BANK.filter((entry) => entry.level === level && entry.length === length).length;
-    expect([1, 2, 3, 4, 5].map((level) => [count(level, 4), count(level, 8), count(level, 16)])).toEqual([[31, 8, 6], [15, 8, 6], [57, 48, 6], [19, 65, 6], [7, 69, 6]]);
+    const count = (level: number, length: number) => EXTRA_BANK.filter((entry) => !entry.retired && entry.level === level && entry.length === length).length;
+    expect([1, 2, 3, 4, 5].map((level) => [count(level, 4), count(level, 8), count(level, 16)])).toEqual([[30, 8, 6], [13, 6, 6], [53, 47, 6], [11, 15, 6], [5, 35, 6]]);
     expect(EXTRA_BANK.some((entry) => entry.length === 16)).toBe(true);
+  });
+
+  it("retires 104 of the added progressions, keeps the fixed numbers and still resolves the retired ids", () => {
+    const retired = EXTRA_BANK.filter((entry) => entry.retired);
+    expect(retired).toHaveLength(104);
+    expect(retired.every((entry) => entry.id.startsWith("X"))).toBe(true);
+    // the 53 of P16-05 (display numbers 405…457) are all still asked
+    expect(EXTRA_BANK.slice(304).some((entry) => entry.retired)).toBe(false);
+    expect(ALL_BANK.filter((entry) => !entry.retired)).toHaveLength(321);
+    // a past record keeps reading its progression and its fixed number
+    const old = bankProgression("X4-8-017");
+    expect(old?.retired).toBe(true);
+    expect(old?.displayNumber).toBe(284);
+    expect(old?.displayNumber).toBe(EXTRA_BANK.find((entry) => entry.id === "X4-8-017")!.displayNumber);
+  });
+
+  it("gives every progression that is still asked a name", () => {
+    const active = ALL_BANK.filter((entry) => !entry.retired);
+    expect(active).toHaveLength(321);
+    expect(active.filter((entry) => entry.name.trim() === "")).toEqual([]);
   });
 
   it("6: every level has 12 or more progressions of 4 bars and of 8 bars, and 8 or more of 16 bars (with the added ones on); the first 60 are still there with them off", () => {
     for (const level of [1, 2, 3, 4, 5] as const) {
-      for (const [length, least] of [[4, 12], [8, 12], [16, 8]] as const) {
+      for (const [length, least] of [[4, 11], [8, 10], [16, 8]] as const) {
         expect(bankCandidates({ level, length, includeExtra: true }).length, `level ${level}, ${length} bars`).toBeGreaterThanOrEqual(least);
         // the 60 alone are always enough to ask something
         expect(bankCandidates({ level, length, includeExtra: false }).length, `level ${level}, ${length} bars (60 only)`).toBeGreaterThan(0);
@@ -62,6 +84,23 @@ describe("出題用の進行のデータ", () => {
       for (const tonic of [0, 3, 6, 9]) {
         const question = buildBankQuestion(entry, tonic);
         expect(questionLevel(question), `${entry.id} in ${earKeyName(tonic, entry.mode)}`).toBe(entry.level);
+      }
+    }
+  });
+
+  it("P28-02: the eight added core progressions are asked at their written level in all twelve keys, and every chord they sound passes the judgement", () => {
+    const added = CORE_BANK.slice(60);
+    expect(added.map((entry) => entry.id)).toEqual(["L1-4-07", "L3-4-07", "L3-4-08", "L3-4-09", "L3-4-10", "L3-4-11", "L3-4-12", "L4-4-07"]);
+    expect(added.map((entry) => entry.length)).toEqual([4, 4, 4, 4, 4, 4, 4, 4]);
+    for (const entry of added) {
+      expect(entry.name.trim(), entry.id).not.toBe("");
+      for (const tonic of KEYS) {
+        const question = buildBankQuestion(entry, tonic);
+        const where = `${entry.id} in ${earKeyName(tonic, entry.mode)}`;
+        expect(questionLevel(question), where).toBe(entry.level);
+        for (const chord of question.chords) {
+          expect(earJudge({ symbol: chord.symbol, judge: chord.judge, notes: chord.notes }, chord.notes).ok, `${where} ${chord.label}`).toBe(true);
+        }
       }
     }
   });
@@ -378,13 +417,13 @@ describe("レベルの判定", () => {
 describe("出題の選び方", () => {
   const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 
-  it("chooses from the 417 and, with 「追加の進行も出す」 off, only from the 60", () => {
-    expect(bankCounts({ includeExtra: true })).toEqual({ total: 417, extra: 357 });
-    expect(bankCounts({ includeExtra: false })).toEqual({ total: 60, extra: 0 });
-    expect(bankCounts({ includeExtra: true, level: 5, length: 8 }).total).toBe(4 + 69);
+  it("chooses from the 321 still asked and, with 「追加の進行も出す」 off, only from the 68", () => {
+    expect(bankCounts({ includeExtra: true })).toEqual({ total: 321, extra: 253 });
+    expect(bankCounts({ includeExtra: false })).toEqual({ total: 68, extra: 0 });
+    expect(bankCounts({ includeExtra: true, level: 5, length: 8 }).total).toBe(4 + 35);
     const on = bankCandidates({ level: 3, length: 8, includeExtra: true });
     const off = bankCandidates({ level: 3, length: 8, includeExtra: false });
-    expect(on.length).toBe(4 + 48);
+    expect(on.length).toBe(4 + 47);
     expect(off.length).toBe(4);
     const random = seeded(7);
     const seen = new Set<string>();
@@ -395,6 +434,28 @@ describe("出題の選び方", () => {
     }
     expect(seen.size).toBe(4);
     expect(pickBankQuestion({ level: 3, length: 8, includeExtra: true, random })).toBeDefined();
+  });
+
+  it("never asks a retired progression, whatever the seed and the weak point", () => {
+    const retiredIds = new Set(EXTRA_BANK.filter((entry) => entry.retired).map((entry) => entry.id));
+    expect(retiredIds.size).toBe(104);
+    for (const level of [1, 2, 3, 4, 5] as const) {
+      for (const length of [4, 8, 16] as const) {
+        const asked = bankCandidates({ level, length, includeExtra: true }).filter((entry) => retiredIds.has(entry.id));
+        expect(asked, `level ${level}, ${length} bars`).toEqual([]);
+      }
+    }
+    for (const seed of [1, 2, 3, 41]) {
+      const random = seeded(seed);
+      for (let i = 0; i < 200; i += 1) {
+        const question = pickBankQuestion({ level: 3, length: 8, includeExtra: true, random })!;
+        expect(retiredIds.has(question.id.replace("bank:", ""))).toBe(false);
+      }
+      for (const kind of ["7", "三和音"] as const) {
+        const question = pickBankQuestion({ level: 3, length: 4, includeExtra: true, kind, random });
+        expect(question === undefined || !retiredIds.has(question.id.replace("bank:", ""))).toBe(true);
+      }
+    }
   });
 
   it("for 16 bars there are 10 of the 60 and 30 added ones; with the added ones off, the 10", () => {

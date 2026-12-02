@@ -100,7 +100,7 @@ export function createTauriMiniWindowAdapter(): LiveMidiWindowAdapter | undefine
     async create(bounds, alwaysOnTop) {
       const window = new WebviewWindow(LIVE_MIDI_WINDOW_LABEL, {
         url: "/?window=live-midi",
-        title: "Loop Vault Live MIDI",
+        title: "HarmoDeck Live MIDI",
         x: bounds.x,
         y: bounds.y,
         width: bounds.width,

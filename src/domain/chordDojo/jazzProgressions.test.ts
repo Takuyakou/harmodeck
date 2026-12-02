@@ -52,7 +52,9 @@ describe('Jazz Progressions: the data',()=>{
   const different=cards.filter(({p,i})=>{const e=rawEvent(p.id,i);return JSON.stringify(parseTextChordLabel(e.display))!==JSON.stringify(parseTextChordLabel(e.parseLabel));});
   expect(different.map(x=>x.where)).toEqual(['jazz-progressions-005-a #2 A13(9)','jazz-progressions-011 #2 Dm6/9','jazz-progressions-012 #3 Dm6/9']);
   // Dm6/9 is not read from its display; its parseLabel Dm6(9) is read as D minor 6 with the 9
-  expect(parseTextChordLabel('Dm6/9')).toBeNull();
+  // P26 C12p: the display Dm6/9 is read as D minor 6 with the 9 now; the data keeps its parseLabel Dm6(9), so the two
+  // readings still differ in their written name.
+  expect(parseTextChordLabel('Dm6/9')).toMatchObject({root:2,quality:'min6',tensions:['9']});
   expect(find('jazz-progressions-011',1).chord).toMatchObject({root:2,quality:'min6',tensions:['9']});
   expect(find('jazz-progressions-011',1).display).toBe('Dm6/9');
  });

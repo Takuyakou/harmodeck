@@ -19,21 +19,21 @@ describe("output fade tools", () => {
     expect(AUDITION_RETIRE_MS).toBe(24);
   });
 
-  it("give a stopped preview 15 ms to fade, 40 ms before it is thrown away, and at most two fading at once", () => {
-    expect(PREVIEW_STOP_FADE_SECONDS).toBe(0.015);
-    expect(PREVIEW_STOP_RETIRE_MS).toBe(40);
-    expect(MAX_FADING_INSTRUMENTS).toBe(2);
+  it("give a stopped preview 30 ms to fade, 80 ms before it is thrown away, and at most four fading at once", () => {
+    expect(PREVIEW_STOP_FADE_SECONDS).toBe(0.03);
+    expect(PREVIEW_STOP_RETIRE_MS).toBe(80);
+    expect(MAX_FADING_INSTRUMENTS).toBe(4);
     // the instrument is thrown away after the fade has finished
     expect(PREVIEW_STOP_RETIRE_MS / 1000).toBeGreaterThan(PREVIEW_STOP_FADE_SECONDS);
   });
 
   it("rampOutputGain starts from the value the gain has at that moment (never a jump), then ramps to the target", () => {
     const output = gainOf(0.6);
-    rampOutputGain(output, 0, 1, 1.015);
+    rampOutputGain(output, 0, 1, 1.03);
     const { gain } = output as unknown as { gain: Record<string, ReturnType<typeof vi.fn>> };
     expect(gain.getValueAtTime).toHaveBeenCalledWith(1);
     expect(gain.setValueAtTime).toHaveBeenCalledWith(0.6, 1);
-    expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 1.015);
+    expect(gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 1.03);
     expect(gain.cancelScheduledValues).not.toHaveBeenCalled();
   });
 

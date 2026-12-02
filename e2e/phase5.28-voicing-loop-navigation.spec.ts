@@ -68,7 +68,7 @@ test("P5.28 Text handoff becomes a recent one-click Vault source without picker 
   await capture.getByTestId("text-progression-name").fill("P5.28 Direct Entry E2E");
   await capture.getByTestId("text-progression-save").click();
 
-  await page.getByRole("button", { name: "Voicing Loopで練習", exact: true }).click();
+  // P26 C12y-fix: a save from Voicing Loop's 「テキストで入力」 goes straight back to Voicing Loop.
   const workspace = page.getByTestId("voicing-loop-workspace");
   await expect(workspace.getByRole("heading", { level: 2, name: "C", exact: true })).toBeVisible();
   await expect(workspace.getByRole("button", { name: "自動生成", exact: true }))

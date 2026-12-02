@@ -287,6 +287,12 @@ fn namespaced_paths_from_root(
             drill.temp = drill.data.with_extension("json.tmp");
             Ok(drill)
         }
+        Some("harmony-lab") => {
+            let mut harmony = paths_from_root(paths.root.join("harmony-lab-storage"));
+            harmony.data = paths.root.join("harmony-lab-v1.json");
+            harmony.temp = harmony.data.with_extension("json.tmp");
+            Ok(harmony)
+        }
         _ => Err(storage_error("unknown storage namespace")),
     }
 }
@@ -296,7 +302,12 @@ fn namespaced_paths_from_root(
 fn is_lap_record_file(paths: &PracticePaths) -> bool {
     matches!(
         paths.data.file_name().and_then(|name| name.to_str()),
-        Some("original-practice-v1.json" | "jazz-progressions-v1.json" | "voicing-drill-v1.json")
+        Some(
+            "original-practice-v1.json"
+                | "jazz-progressions-v1.json"
+                | "voicing-drill-v1.json"
+                | "harmony-lab-v1.json"
+        )
     )
 }
 
@@ -411,6 +422,7 @@ fn save_document_unlocked_with_fault(
         Some("original-practice-v1.json") => "loopvault-original-practice",
         Some("jazz-progressions-v1.json") => "loopvault-jazz-progressions",
         Some("voicing-drill-v1.json") => "loopvault-voicing-drill",
+        Some("harmony-lab-v1.json") => "loopvault-harmony-lab",
         _ => "loopvault-practice",
     };
     if envelope["app"] != expected_app { return Err(storage_error("namespace envelope mismatch")); }
@@ -660,7 +672,7 @@ fn validate_document(contents: &str) -> Result<u64, String> {
         .ok_or_else(|| storage_error("validate JSON envelope"))?;
     let library = matches!(
         object.get("app").and_then(Value::as_str),
-        Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill")
+        Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill" | "loopvault-harmony-lab")
     );
     if library
         && (object.get("version").and_then(Value::as_u64) != Some(1)
@@ -691,7 +703,7 @@ fn with_current_version_and_revision(contents: &str, revision: u64) -> Result<St
         .ok_or_else(|| storage_error("validate backup envelope"))?;
     if !matches!(
         object.get("app").and_then(Value::as_str),
-        Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill")
+        Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill" | "loopvault-harmony-lab")
     ) {
         object.insert("fileVersion".to_string(), Value::from(2));
     }
@@ -1138,17 +1150,18 @@ mod tests {
         cleanup(&legacy);
     }
 
-    /// Each of the five record files takes its own envelope only: a document of any other app is refused by it (before and after its first save),
+    /// Each of the record files takes its own envelope only: a document of any other app is refused by it (before and after its first save),
     /// and what is already stored is left untouched.
     #[test]
     fn every_storage_namespace_accepts_only_its_own_app() {
-        let files: [(Option<&str>, &str); 6] = [
+        let files: [(Option<&str>, &str); 7] = [
             (None, "loopvault-practice"),
             (Some("bass-midi-library"), "loopvault-bass-midi-library"),
             (Some("ear-practice"), "loopvault-ear-practice"),
             (Some("original-practice"), "loopvault-original-practice"),
             (Some("jazz-progressions"), "loopvault-jazz-progressions"),
             (Some("voicing-drill"), "loopvault-voicing-drill"),
+            (Some("harmony-lab"), "loopvault-harmony-lab"),
         ];
         let envelope = |app: &str, revision: u64| {
             if app == "loopvault-practice" {
@@ -1178,6 +1191,52 @@ mod tests {
             }
             save_document(&target, &envelope(own, 2), "20261022-100003", Some(1)).unwrap();
         }
+        cleanup(&base);
+    }
+
+    fn harmony_lab_record(revision: u64) -> String {
+        format!(
+            r#"{{"app":"loopvault-harmony-lab","fileVersion":1,"version":1,"contentVersion":1,"revision":{revision},"units":{{}},"circleOfFifthsKeys":{{}}}}"#
+        )
+    }
+
+    /// Harmony Lab is a strict version-1 lap record: a future version is kept byte for byte (also through the
+    /// interrupted-replace recovery), and a later version-1 save is refused without touching the file.
+    #[test]
+    fn harmony_lab_preserves_future_version_without_overwriting() {
+        let base = test_paths("harmony-lab-future");
+        let lab = namespaced_paths_from_root(base.root.clone(), Some("harmony-lab")).unwrap();
+        assert_eq!(lab.data, base.root.join("harmony-lab-v1.json"));
+        save_document(&lab, &harmony_lab_record(1), "20261130-000000", None).unwrap();
+        save_document(&lab, &harmony_lab_record(2), "20261130-000001", Some(1)).unwrap();
+        for field in ["version", "fileVersion"] {
+            let mut future: Value = serde_json::from_str(&harmony_lab_record(9)).unwrap();
+            future[field] = Value::from(2);
+            let bytes = serde_json::to_vec(&future).unwrap();
+            fs::write(&lab.data, &bytes).unwrap();
+            assert!(recover_interrupted_replace(&lab).is_err());
+            assert_eq!(fs::read(&lab.data).unwrap(), bytes);
+        }
+        let future_bytes = fs::read(&lab.data).unwrap();
+        assert!(save_document(&lab, &harmony_lab_record(3), "20261130-000002", Some(2)).is_err());
+        assert_eq!(fs::read(&lab.data).unwrap(), future_bytes);
+        cleanup(&base);
+    }
+
+    /// A corrupt Harmony Lab file is neither replaced from a backup nor removed: the player keeps the bytes for inspection.
+    #[test]
+    fn harmony_lab_preserves_corrupt_file_without_overwriting() {
+        let base = test_paths("harmony-lab-corrupt");
+        let lab = namespaced_paths_from_root(base.root.clone(), Some("harmony-lab")).unwrap();
+        save_document(&lab, &harmony_lab_record(1), "20261130-000010", None).unwrap();
+        save_document(&lab, &harmony_lab_record(2), "20261130-000011", Some(1)).unwrap();
+        fs::write(&lab.data, b"{not json").unwrap();
+        let before = list_valid_backups(&lab).unwrap().len();
+        // Recovery has nothing of its own to do without a marker; the corrupt file is never read as valid.
+        let _ = recover_interrupted_replace(&lab);
+        assert!(read_document(&lab.data).is_err());
+        assert_eq!(fs::read(&lab.data).unwrap(), b"{not json");
+        assert_eq!(list_valid_backups(&lab).unwrap().len(), before);
         cleanup(&base);
     }
 

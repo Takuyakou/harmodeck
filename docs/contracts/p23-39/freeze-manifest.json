@@ -80,8 +80,8 @@
   "artifacts": [
     {
       "name": "inventory.json",
-      "sha256": "8e40748d77c684d732bccb4ff8a2c32a731628e38ad11c89acdb6475891e6b38",
-      "bytes": 413001
+      "sha256": "8e4e06f33899643570e6bb2286ae61711d3ef5dc7e420d284cc0164eaf2a8594",
+      "bytes": 428228
     },
     {
       "name": "bank-lv1-3-v3.json",
@@ -90,8 +90,8 @@
     },
     {
       "name": "policy-lv1-3-v3.json",
-      "sha256": "3ef053613b03a790a973f88090e735f6f64c9acbfd5f635313e296e224b5e302",
-      "bytes": 4684
+      "sha256": "36917cf40946367b81ab171950b2f1481043949dffc81cde10c00a6c016dd16e",
+      "bytes": 4690
     }
   ],
   "tests": {
@@ -104,7 +104,7 @@
       "src/courseDesign/answerPolicy.test.ts",
       "src/courseDesign/storeContract.test.ts"
     ],
-    "result": "see docs/reports/p23-39-guided-course-contracts.md"
+    "result": "see docs/archive/reports/p23-39-guided-course-contracts.md"
   },
   "isolation": "src/courseDesign is not imported by any product module"
 }

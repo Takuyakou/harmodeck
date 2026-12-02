@@ -179,10 +179,10 @@ describe("ConfirmDialog", () => {
       <ConfirmDialog
         open
         title="変更を保存しますか？"
-        description="保存して移るか、保存せずに移るか選んでください。"
+        description="保存して移るか、保存しないか選んでください。"
         confirmLabel="保存して移る"
         cancelLabel="戻る"
-        secondaryLabel="保存せずに移る"
+        secondaryLabel="保存しない"
         onSecondary={onSecondary}
         onConfirm={onConfirm}
         onCancel={vi.fn()}
@@ -191,7 +191,7 @@ describe("ConfirmDialog", () => {
 
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')];
     // P23-30 D3: the cancel button carries the Esc badge inside it.
-    expect(buttons.map((button) => button.textContent)).toEqual(["戻るEsc", "保存せずに移る", "保存して移る"]);
+    expect(buttons.map((button) => button.textContent)).toEqual(["戻るEsc", "保存しない", "保存して移る"]);
     await act(async () => buttons[2]?.click());
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onSecondary).not.toHaveBeenCalled();
@@ -199,15 +199,40 @@ describe("ConfirmDialog", () => {
     expect(onSecondary).toHaveBeenCalledTimes(1);
   });
 
+  it("C12n: keeps the window in its leaving motion for 120ms, then removes it", async () => {
+    const dialog = (open: boolean) => (
+      <ConfirmDialog
+        open={open}
+        title="Delete data"
+        description="This cannot be undone."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+    await mount(dialog(true));
+    expect(document.body.style.overflow).toBe("hidden");
+    await act(async () => mountedRoot?.render(dialog(false)));
+    expect(document.querySelector("[data-modal-backdrop]")?.getAttribute("data-presence")).toBe("exit");
+    expect(document.querySelector('[role="dialog"]')?.getAttribute("data-presence")).toBe("exit");
+    // The focus and the page scroll are already free while the window fades.
+    expect(document.body.style.overflow).toBe("");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.querySelector("[data-modal-backdrop]")).not.toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(document.querySelector("[data-modal-backdrop]")).toBeNull();
+  });
+
   it("draws the second choice red only when secondaryTone is danger (P23-03 M2)", async () => {
     const dialog = (secondaryTone?: "default" | "danger") => (
       <ConfirmDialog
         open
         title="変更を保存しますか？"
-        description="保存して閉じるか、保存せずに閉じるか選んでください。"
+        description="保存して閉じるか、保存しないか選んでください。"
         confirmLabel="保存して閉じる"
         cancelLabel="戻る"
-        secondaryLabel="保存せずに閉じる"
+        secondaryLabel="保存しない"
         onSecondary={vi.fn()}
         onConfirm={vi.fn()}
         onCancel={vi.fn()}

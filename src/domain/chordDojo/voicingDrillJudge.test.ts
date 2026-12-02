@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createLiveNoteState, heldNotes, reduceLiveNoteState } from "../liveMidi";
-import { drillMismatch, type DrillJudgeCard } from "./voicingDrill";
+import { drillMismatch, drillShapeMatches, type DrillJudgeCard } from "./voicingDrill";
 import { drillEvent, prepareDrillRound } from "./voicingDrillSession";
 
 const event = (status: number, channel: number, note: number, velocity = 100, timestampMs = 0) => ({ status, channel, data1: note, data2: velocity, timestampMs });
@@ -44,5 +44,15 @@ describe("P19 voicing drill: the reason a card does not pass", () => {
     expect(drillMismatch(card, [62, 64, 67, 71])).toBe("left");
     expect(drillMismatch(card, [], [60, 64, 67, 71])).toBe("pedal");
     expect(drillMismatch(card, [60, 64, 67, 71])).toBeUndefined();
+  });
+
+  it("does not pass another chord's right hand at the same size", () => {
+    const judgeCard: DrillJudgeCard = { rootPitchClass: 0, left: [60], right: [64, 67, 71] };
+    for (const held of [[60, 62, 65, 69], [60, 66, 69, 73]]) {
+      expect(drillShapeMatches(judgeCard, held)).toBe(false);
+      expect(drillMismatch(judgeCard, held)).toBe("right");
+    }
+    expect(drillShapeMatches(judgeCard, [48, 76, 79, 83])).toBe(true);
+    expect(drillMismatch(judgeCard, [48, 76, 79, 83])).toBeUndefined();
   });
 });

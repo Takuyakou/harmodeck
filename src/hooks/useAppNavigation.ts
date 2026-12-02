@@ -1,7 +1,7 @@
 // P8.9-02: the app's screen routing, split out of App.tsx (audit §1).
 // Owns which screen is shown, the selected Idea / progression, and the
 // "leave with unsaved progression edits?" guard.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppView } from "../components/AppShell";
 
 export interface ProgressionSelection {
@@ -27,6 +27,13 @@ export function useAppNavigation(options: UseAppNavigationOptions = {}) {
   const saveProgression = () => progressionSaveRef.current?.() ?? false;
   const onNavigateRef = useRef(options.onNavigate);
   onNavigateRef.current = options.onNavigate;
+  // P26 C9e: the Vault's chosen row, and whether the progression page was showing when the Vault was left.
+  const vaultRowRef = useRef<string>();
+  const leftVaultOnProgression = useRef(false);
+  useEffect(() => {
+    if (view === "progression-detail") leftVaultOnProgression.current = true;
+    else if (view === "library" || view === "detail") leftVaultOnProgression.current = false;
+  }, [view]);
 
   function requestProgressionLeave(action: () => void) {
     if ((view === "progression-detail" && progressionDetailDirty) || (view === "capture" && captureWorkspaceDirty > 0)) {
@@ -41,6 +48,12 @@ export function useAppNavigation(options: UseAppNavigationOptions = {}) {
       onNavigateRef.current?.(nextView, view);
       setView(nextView);
     });
+  }
+
+  /** P26 C9e: the left nav's Vault. From outside the Vault it reopens the progression page that was left; inside, the list. */
+  function openVaultFromNav() {
+    const inVault = view === "library" || view === "detail" || view === "progression-detail";
+    navigateTo(!inVault && leftVaultOnProgression.current && selectedProgression ? "progression-detail" : "library");
   }
 
   function openDetail(id: string) {
@@ -72,6 +85,8 @@ export function useAppNavigation(options: UseAppNavigationOptions = {}) {
     setPendingProgressionLeave,
     requestProgressionLeave,
     navigateTo,
+    openVaultFromNav,
+    vaultRowRef,
     openDetail,
     openProgression,
   };

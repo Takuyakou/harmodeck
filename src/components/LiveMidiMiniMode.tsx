@@ -1,4 +1,4 @@
-import { ArrowLeft, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { useStore } from "zustand";
 import { noteNameFromPitchClass } from "../domain/chords";
 import type { AppCopy } from "../i18n";
@@ -22,6 +22,7 @@ export function LiveMidiMiniMode({
   onSelectDevice,
   onSave,
   onClearHistory,
+  onRemoveHistoryEntry,
 }: {
   copy: AppCopy["liveMidi"];
   snapshot?: LiveMidiWindowSnapshot;
@@ -33,6 +34,8 @@ export function LiveMidiMiniMode({
   onSave?: () => void;
   /** Empties the trail. Without it, the store of this window is emptied. */
   onClearHistory?: () => void;
+  /** V401-01: drops one chord of the trail (the × that shows on a chip while the pointer is over it). */
+  onRemoveHistoryEntry?: (id: string) => void;
 }) {
   const localDevices = useStore(defaultLiveMidiStore, (state) => state.devices);
   const localSelected = useStore(defaultLiveMidiStore, (state) => state.selected);
@@ -47,6 +50,7 @@ export function LiveMidiMiniMode({
   const localSelectDevice = connectionController.chooseDevice;
   const localRefreshDevices = connectionController.refreshDevices;
   const localClearSession = useStore(defaultLiveMidiStore, (state) => state.clearSession);
+  const localRemoveHistoryEntry = useStore(defaultLiveMidiStore, (state) => state.removeHistoryEntry);
   const devices = snapshot?.devices ?? localDevices;
   const selected = snapshot?.selected ?? localSelected;
   const status = snapshot?.status ?? localStatus;
@@ -70,6 +74,10 @@ export function LiveMidiMiniMode({
   const clearHistory = () => {
     if (onClearHistory) onClearHistory();
     else localClearSession();
+  };
+  const removeHistoryEntry = (id: string) => {
+    if (onRemoveHistoryEntry) onRemoveHistoryEntry(id);
+    else localRemoveHistoryEntry(id);
   };
   const save = onSave ?? onShowMain ?? onBack;
   // Nothing is connected and nothing is sounding: say so instead of an empty chord.
@@ -157,14 +165,37 @@ export function LiveMidiMiniMode({
       <section className="lv-live-mini-foot" aria-label={copy.history}>
         <div className="lv-live-mini-trail" data-testid="live-midi-mini-trail">
           {trail.length > 0 ? trail.map((entry, index) => (
-            <span key={entry.id} className="lv-live-mini-history-chip" data-last={index === trail.length - 1 || undefined}>{entry.label}</span>
+            <span key={entry.id} className="lv-live-mini-history-chip" data-last={index === trail.length - 1 || undefined}>
+              <span className="lv-live-mini-history-label">{entry.label}</span>
+              <button
+                type="button"
+                className="lv-live-mini-history-remove"
+                aria-label={`${entry.label} を消す`}
+                title={`${entry.label} を消す`}
+                onClick={() => removeHistoryEntry(entry.id)}
+              >
+                <X aria-hidden="true" size={16} />
+              </button>
+            </span>
           )) : <span className="lv-live-mini-trail-empty">弾いたコードが、ここに並びます。</span>}
         </div>
         {history.length > 0 ? (
           <>
             <span className="lv-live-mini-count" data-testid="live-midi-mini-count"><b>{history.length}</b> 個</span>
-            <IconButton variant="ghost" onClick={clearHistory} label="弾いた並びを消す">
+            {/* V401-01: three ways to drop chords — one chip's ×, the newest chord here, or the whole trail with ↺. */}
+            <IconButton
+              variant="ghost"
+              data-testid="live-midi-mini-delete-last"
+              onClick={() => {
+                const last = history[history.length - 1];
+                if (last) removeHistoryEntry(last.id);
+              }}
+              label="直近の1個を消す"
+            >
               <Trash2 aria-hidden="true" size={16} />
+            </IconButton>
+            <IconButton variant="ghost" data-testid="live-midi-mini-reset" onClick={clearHistory} label="弾いた並びをリセット">
+              <RotateCcw aria-hidden="true" size={16} />
             </IconButton>
           </>
         ) : null}

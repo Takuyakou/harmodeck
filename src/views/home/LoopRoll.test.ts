@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseChordLabel } from "../../domain/chords";
+import { voiceChordForPreview } from "../../domain/chordVoicing";
+import { parseChordLabel, parseTextChordLabel } from "../../domain/chords";
 import type { ChordTimelineItem, SavedProgressionBlock } from "../../domain/types";
 import { resolveTimelineVoicings } from "../../domain/voicing";
 import { loopRollNotes, loopRollPosition } from "./LoopRoll";
@@ -39,10 +40,34 @@ describe("loopRollNotes (P23-09b)", () => {
     }
   });
 
-  it("Q8: no notes when no chord has an event id (nothing ▶ would play with voicings)", () => {
-    const { eventId: _unused, ...withoutId } = item("C", 1);
-    expect(loopRollNotes(block([withoutId as ChordTimelineItem]), 8)).toEqual([]);
+  it("Q8: no notes only for an empty progression", () => {
     expect(loopRollNotes(block([]), 8)).toEqual([]);
+  });
+
+  it("C12d: a text progression without event ids draws the same notes ▶ plays for each chord", () => {
+    const labels = ["C9", "B7(♯9)", "Em9", "D♭7(♯9)"];
+    const text = labels.map((label, index): ChordTimelineItem => ({
+      bar: index + 1,
+      beat: 1,
+      durationBeats: 4,
+      confidence: 1,
+      alternatives: [],
+      warnings: [],
+      chord: parseTextChordLabel(label)!,
+    }));
+    expect(text.every((chord) => chord.eventId === undefined)).toBe(true);
+    const notes = loopRollNotes(block(text), 8);
+    for (const [index, chord] of text.entries()) {
+      expect(notes.filter((note) => note.chord === index).map((note) => note.pitch).sort((a, b) => a - b))
+        .toEqual([...new Set(voiceChordForPreview(chord.chord).notes)].sort((a, b) => a - b));
+    }
+    expect(notes.length).toBeGreaterThan(0);
+  });
+
+  it("C12d: a text N.C. without an event id draws nothing", () => {
+    const { eventId: _unused, ...withoutId } = item("C", 1);
+    const noChord: ChordTimelineItem = { ...withoutId, chord: { root: 0, quality: "maj", tensions: [], label: "N.C." } };
+    expect(loopRollNotes(block([noChord]), 8)).toEqual([]);
   });
 
   it("only the chords shown as boxes (the first `limit`) are drawn", () => {

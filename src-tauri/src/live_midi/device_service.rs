@@ -3,7 +3,7 @@ use midir::MidiInput;
 use super::types::LiveMidiDevice;
 
 pub fn list_devices() -> Result<Vec<LiveMidiDevice>, String> {
-    let input = MidiInput::new("Loop Vault Live MIDI discovery")
+    let input = MidiInput::new("HarmoDeck Live MIDI discovery")
         .map_err(|error| format!("MIDI入力を初期化できませんでした: {error}"))?;
 
     input

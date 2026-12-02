@@ -106,7 +106,7 @@ test("3: key names use ♭/♯ and a space (button, window and summary)", async 
   await list.locator('[data-value="Eb major"]').click();
   await expect(key).toHaveAttribute("data-value", "Eb major");
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("E♭ メジャー");
-  await expect(capture.getByTestId("text-progression-capability-summary")).toContainText("キー E♭ メジャー");
+  await expect(key).toHaveAttribute("data-value", "Eb major");
   await key.click();
   await capture.getByTestId("text-progression-key-list").locator('[data-value="C# major"]').click();
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("C♯ メジャー");

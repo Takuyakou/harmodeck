@@ -42,7 +42,7 @@ async function clearOneKey(page: Page) {
 }
 
 /** Every screen the step names, and how to open it from the home. */
-const screens: readonly { name: string; open: (page: Page) => Promise<void> }[] = [
+const screens: readonly { name: string; open: (page: Page) => Promise<void>; corner?: (page: Page) => ReturnType<Page["locator"]> }[] = [
   { name: "一覧（定番の進行）", open: async (page) => { await openBuiltin(page); } },
   { name: "一覧（型の一覧）", open: async (page) => { await page.getByTestId("home-shape").locator(".dojo-card-primary").click(); await expect(page.getByRole("heading", { name: "型の一覧", exact: true })).toBeVisible(); } },
   { name: "一覧（自分の進行）", open: async (page) => { await page.getByTestId("home-saved").locator(".dojo-card-primary").click(); await expect(page.getByRole("heading", { name: "自分の進行", exact: true })).toBeVisible(); } },
@@ -54,7 +54,9 @@ const screens: readonly { name: string; open: (page: Page) => Promise<void> }[] 
   { name: "練習（Original Practice）", open: async (page) => { await openBuiltin(page); await page.locator(".dojo-original-card[data-original=op-traditional-passing]").getByRole("button", { name: / を練習する$/ }).click(); await expect(page.getByTestId("dojo-original")).toBeVisible(); } },
   { name: "練習（ボイシングドリル）", open: async (page) => { await page.getByTestId("home-drill").locator(".dojo-card-primary").click(); await page.locator(".dojo-drill-set").first().getByRole("button", { name: "練習する" }).click(); await expect(page.getByTestId("dojo-drill")).toBeVisible(); } },
   { name: "耳で弾く", open: async (page) => { await page.getByTestId("ear-open").click(); await expect(page.getByTestId("ear-practice")).toBeVisible(); } },
-  { name: "2-5-1 Master", open: async (page) => { await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click(); await expect(page.getByTestId("master251")).toBeVisible(); } },
+  // P29-01: the redesigned 2-5-1 Master is its own three-tab screen with its own compact header, so its back
+  // button sits at that screen's corner rather than at the page frame's. It is still the one way out, at the top left.
+  { name: "2-5-1 Master", open: async (page) => { await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click(); await expect(page.getByTestId("master251")).toBeVisible(); }, corner: (page) => page.getByTestId("master251") },
   { name: "耳の記録", open: async (page) => { await page.getByTestId("ear-open").click(); await page.getByTestId("ear-open-records").click(); await expect(page.getByTestId("ear-records")).toBeVisible(); } },
 ];
 
@@ -67,8 +69,16 @@ test.describe("P22-01 §4B-1: the back button sits at one corner", () => {
       await expect(back(page)).toHaveCount(1);
       const box = await back(page).boundingBox();
       expect(box, "the back button has a box").not.toBeNull();
-      expect(Math.abs(box!.x - X), `x at 1440x900 ${JSON.stringify(box)}`).toBeLessThanOrEqual(2);
-      expect(Math.abs(box!.y - Y), `y at 1440x900 ${JSON.stringify(box)}`).toBeLessThanOrEqual(2);
+      if (screen.corner) {
+        const corner = (await screen.corner(page).boundingBox())!;
+        expect(box!.x - corner.x, `x at the screen's own corner ${JSON.stringify(box)}`).toBeGreaterThanOrEqual(0);
+        expect(box!.x - corner.x, `x at the screen's own corner ${JSON.stringify(box)}`).toBeLessThanOrEqual(40);
+        expect(box!.y - corner.y, `y at the screen's own corner ${JSON.stringify(box)}`).toBeGreaterThanOrEqual(0);
+        expect(box!.y - corner.y, `y at the screen's own corner ${JSON.stringify(box)}`).toBeLessThanOrEqual(40);
+      } else {
+        expect(Math.abs(box!.x - X), `x at 1440x900 ${JSON.stringify(box)}`).toBeLessThanOrEqual(2);
+        expect(Math.abs(box!.y - Y), `y at 1440x900 ${JSON.stringify(box)}`).toBeLessThanOrEqual(2);
+      }
       // It is the first thing at the top left of the content: nothing visible sits above it or to its left.
       const before = await page.evaluate(({ x, y }) => {
         const content = document.getElementById("main-content");
@@ -77,7 +87,7 @@ test.describe("P22-01 §4B-1: the back button sits at one corner", () => {
           .filter((element) => { const rect = element.getBoundingClientRect(); return rect.width > 1 && rect.height > 1 && rect.bottom > 0 && rect.right > 0 && getComputedStyle(element).visibility !== "hidden"; })
           .filter((element) => { const rect = element.getBoundingClientRect(); return rect.left < x - 2 && rect.top < y + 20; })
           .map((element) => (element.className || element.tagName).toString().slice(0, 40));
-      }, { x: X, y: Y });
+      }, { x: box!.x, y: box!.y });
       expect(before, "nothing is to the left of the back button").toEqual([]);
     });
   }

@@ -47,6 +47,61 @@ test("the time bar starts empty and the toast has no coloured edge", async ({ pa
   expect(frames).toEqual({ first: "scaleX(0)", last: "scaleX(1)" });
 });
 
+test("C12o: every screen's toast sits at the right bottom, and above the save row", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?p527Status=p533-rules");
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator("#main-content")).toBeVisible();
+  await createSavedProgression(page, "C12o toast");
+  const measure = async (label: string) => {
+    const toast = page.locator(".lv-toast").first();
+    await expect(toast, label).toBeVisible();
+    await page.waitForTimeout(300);
+    const info = await toast.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const viewportWidth = document.documentElement.clientWidth;
+      return { right: viewportWidth - box.right, bottom: innerHeight - box.bottom, top: box.top, left: box.left };
+    });
+    console.log(`C12O_${label}`, JSON.stringify(info));
+    expect(Math.abs(info.right - 16), `${label}: right edge`).toBeLessThanOrEqual(1);
+    return info;
+  };
+  const capture = await measure("capture");
+  await page.locator('[data-nav="chord-dojo"]').click();
+  await page.waitForTimeout(250);
+  const dojo = await measure("dojo");
+  await page.locator('[data-nav="voicing-loop"]').click();
+  await expect(page.getByTestId("voicing-loop-left-hand")).toBeVisible();
+  const voicing = await measure("voicing-loop");
+  await page.locator('[data-nav="vault"]').click();
+  const vault = await measure("vault");
+  expect(dojo.right).toBeCloseTo(vault.right, 0);
+  expect(voicing.right).toBeCloseTo(vault.right, 0);
+  expect(capture.right).toBeCloseTo(vault.right, 0);
+
+  // The save toast sits at least 8px above the row of save buttons.
+  await page.locator('[data-nav="vault"]').click();
+  await page.locator(".lv-vault-progression").first().click();
+  await expect(page.locator("[data-progression-detail-view]")).toBeVisible();
+  const memoButton = page.getByTestId("progression-memo-add");
+  if (await memoButton.isVisible()) await memoButton.click();
+  await page.getByLabel("メモ", { exact: true }).fill("C12o の知らせ位置");
+  await page.getByRole("button", { name: "上書き保存", exact: true }).click();
+  const saveToast = page.locator(".lv-toast").filter({ hasText: "上書き保存しました" }).first();
+  await expect(saveToast).toBeVisible();
+  await page.waitForTimeout(300);
+  const saved = await saveToast.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const actions = document.querySelector('[data-testid="correction-save-form"] .lv-cw-save-actions')!.getBoundingClientRect();
+    return { right: innerWidth - box.right, above: actions.top - box.bottom };
+  });
+  console.log("C12O_EDITOR", JSON.stringify(saved));
+  expect(Math.abs(saved.right - 16), "editor: right edge").toBeLessThanOrEqual(1);
+  expect(saved.above, "editor: above the save row").toBeGreaterThanOrEqual(8);
+});
+
 test("a favourite on the Home says nothing in the corner", async ({ page }) => {
   await openApp(page);
   await createSavedProgression(page, "P23-02 favourite");

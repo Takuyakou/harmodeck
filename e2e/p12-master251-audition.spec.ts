@@ -1,44 +1,124 @@
 import {test,expect,type Page} from '@playwright/test';
-import {openDojo,type MidiControl} from './helpers/p12';
-import {emptyStore} from '../src/domain/chordDojo/store';
-import {emptyMaster,targetForCell} from '../src/domain/master251/model';
-async function setup(page:Page,mode:'learn'|'recall'|'tempo'='recall'){
- const f=emptyStore();f.master251=emptyMaster();if(mode!=='learn')for(const c of Object.values(f.master251.cells))c.learnedAt='2026-10-01T00:00:00Z';const c=f.master251.cells['A:0'];c.status=mode==='learn'?'new':'passed';c.currentBpm=mode==='tempo'?80:undefined;f.master251.session={cell:'A:0',seed:123,paused:false,mode,bpm:c.currentBpm};
- await page.addInitScript(file=>{localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(file));const probe={starts:0,resumes:0};(window as unknown as {__masterAudio:typeof probe}).__masterAudio=probe;const start=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args:Parameters<typeof start>){probe.starts++;return start.apply(this,args);};const resume=AudioContext.prototype.resume;AudioContext.prototype.resume=function(){probe.resumes++;return resume.call(this);};},f);
- await openDojo(page);await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');return targetForCell('A:0');
-}
-const emit=(p:Page,notes:readonly number[],on=true)=>p.evaluate(({notes,on})=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.emit(notes,on),{notes:[...notes],on});
-const attempt=(p:Page)=>p.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251.cells['A:0']);
-const starts=(p:Page)=>p.evaluate(()=>(window as unknown as {__masterAudio:{starts:number}}).__masterAudio.starts);
-async function hidden(p:Page){const m=p.getByTestId('master251');for(const c of targetForCell('A:0').chords){expect(await m.innerText()).not.toContain(c.symbol);expect(await m.innerHTML()).not.toContain(`aria-label="${c.symbol}`);}await expect(m.locator('[data-answer-marker],[data-finger-label],[data-score-midi]')).toHaveCount(0);await expect(m.locator('.master251-note-names')).toHaveCount(0);}
-test('Master Learn cards audition exact selected voicing with matching production hand colors',async({page})=>{
- const t=await setup(page,'learn');const before=await starts(page);const card=page.locator('.master251-chords button').nth(1);await card.click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','answer-review');await expect(page.locator('.master251-current-chord')).toHaveText(t.chords[1].symbol);
- await expect.poll(()=>starts(page)).toBeGreaterThanOrEqual(before+5);expect(await page.evaluate(()=>(window as unknown as {__masterAudio:{resumes:number}}).__masterAudio.resumes)).toBeGreaterThan(0);
- expect(await page.locator('[data-score-midi]').evaluateAll(es=>es.map(e=>Number(e.getAttribute('data-score-midi'))))).toEqual(t.chords[1].notes);
- for(const [hand,notes,color] of [['left',t.chords[1].referenceHands.lh,'rgb(245, 158, 11)'],['right',t.chords[1].referenceHands.rh,'rgb(34, 211, 238)']] as const)for(const n of notes){const key=page.locator(`[data-midi-note="${n}"]`);await expect(key).toHaveAttribute('data-guide-hand',hand);await expect(key.locator('[data-answer-marker]')).toHaveAttribute('fill',hand==='left'?'#f59e0b':'#22d3ee');expect(await page.locator(`[data-score-midi="${n}"]`).evaluate(e=>getComputedStyle(e).color)).toBe(color);await expect(key.locator('[data-finger-label]')).toContainText(hand==='left'?'左':'右');}
- await page.waitForTimeout(300);expect((await attempt(page)).attempts).toBe(0);await page.screenshot({path:'p12-generated/master-ui-stability/legacy-regression/master-learn.png'});
-});
-test('Recall card is a scoped Hint; audition never counts as MIDI and assisted success requires clean retry',async({page})=>{
- const t=await setup(page);await hidden(page);await page.getByRole('button',{name:'2番目のコードをヒントとして聴く'}).click();await expect(page.locator('.master251-chords b')).toHaveText(['1',t.chords[1].symbol,'3']);await expect(page.locator('.master251-feedback')).toContainText('ヒント使用');await emit(page,t.chords[0].notes);await page.waitForTimeout(150);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','0');expect((await attempt(page)).attempts).toBe(0);await emit(page,t.chords[0].notes,false);
- await page.getByRole('button',{name:'同じセルを最初から弾く'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await hidden(page);
- for(let i=0;i<3;i++){await emit(page,t.chords[i].notes);if(i<2){await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index',String(i+1));await emit(page,t.chords[i].notes,false);}}
- await expect.poll(async()=>(await attempt(page)).recent[0]?.ok).toBe(true);expect((await attempt(page)).recent[0].usedHint).toBe(true);expect((await attempt(page)).bestRecallSec).toBeUndefined();await emit(page,t.chords[2].notes,false);await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await hidden(page);
-});
-test('Tempo audition stops the old clock and waits for physical release before a fresh assisted round',async({page})=>{
- const t=await setup(page,'tempo');await emit(page,t.chords[0].notes);await expect(page.getByTestId('master251-beats')).toBeVisible();await page.locator('.master251-chords button').nth(2).click();await expect(page.getByTestId('master251-beats')).toHaveCount(0);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','answer-review');await page.screenshot({path:'p12-generated/master-ui-stability/legacy-regression/master-tempo-hint.png'});await page.waitForTimeout(1900);expect((await attempt(page)).attempts).toBe(0);
- await page.getByRole('button',{name:'同じセルを最初から弾く'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','ready');await expect(page.locator('[data-answer-marker],[data-score-midi]')).toHaveCount(0);await emit(page,t.chords[0].notes,false);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await hidden(page);await emit(page,t.chords[0].notes);await expect(page.getByTestId('master251-beats').locator('span').first()).toHaveAttribute('data-current','true');
- for(let i=1;i<3;i++){await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index',String(i),{timeout:3500});await emit(page,t.chords[i-1].notes.filter(n=>!t.chords[i].notes.includes(n)),false);await emit(page,t.chords[i].notes.filter(n=>!t.chords[i-1].notes.includes(n)));}await expect.poll(async()=>(await attempt(page)).recent[0]?.ok,{timeout:4000}).toBe(true);expect((await attempt(page)).recent[0].usedHint).toBe(true);expect((await attempt(page)).qualifiedAt).toBeUndefined();
-});
-test('Card Enter/Space and repeated clicks select the last answer, then Escape pauses and explicit return exits',async({page})=>{
- const t=await setup(page,'learn');const cards=page.locator('.master251-chords button');await cards.nth(2).focus();await page.keyboard.press('Enter');await expect(page.locator('.master251-current-chord')).toHaveText(t.chords[2].symbol);await cards.first().focus();await page.keyboard.press('Space');await expect(page.locator('.master251-current-chord')).toHaveText(t.chords[0].symbol);
- await page.evaluate(()=>{const cs=document.querySelectorAll<HTMLButtonElement>('.master251-chords button');cs[2].click();cs[1].click();cs[0].click();});await expect(page.locator('.master251-current-chord')).toHaveText(t.chords[0].symbol);await cards.first().focus();await page.keyboard.press('Escape');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','paused');await page.getByTestId('dojo-back').click();await expect(page.getByTestId('master251')).toHaveCount(0);await expect(page.getByTestId('practice-start')).toBeVisible();const after=await starts(page);await page.waitForTimeout(1500);expect(await starts(page)).toBe(after);
-});
-test('An audition cancelled while sample loading cannot start after leaving Master',async({page})=>{
- const pending:Array<()=>Promise<void>>=[];await page.route('**/*.mp3',route=>new Promise<void>(resolve=>pending.push(async()=>{await route.continue();resolve();})));await setup(page,'learn');await page.locator('.master251-chords button').first().click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','answer-review');await page.getByTestId('dojo-back').click();const after=await starts(page);await page.unrouteAll({behavior:'ignoreErrors'});await Promise.all(pending.map(release=>release().catch(()=>undefined)));await page.waitForTimeout(1500);expect(await starts(page)).toBe(after);expect((await attempt(page)).attempts).toBe(0);
-});
-test('Pause clears audition answers and preserves its assisted status when resumed',async({page})=>{await setup(page);await page.locator('.master251-chords button').first().click();await page.getByRole('button',{name:'一時停止（P）'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','paused');await expect(page.locator('[data-answer-marker],[data-score-midi]')).toHaveCount(0);await page.getByRole('button',{name:'再開（P）'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await hidden(page);});
+import {targetForMasterRange} from '../src/domain/master251/register';
+import {expectNoAnswer,learnAll,openMaster,root,startTurn,stopTurn,storedCell,totalAttempts} from './helpers/master251Loop';
 
-test('Skip and MIDI connection loss stop auditions and discard the old answer scope',async({page})=>{
- await setup(page,'recall');await page.locator('.master251-chords button').first().click();await expect.poll(()=>starts(page)).toBeGreaterThanOrEqual(5);await page.getByRole('button',{name:'とばす（S）'}).click();await expect(page.getByTestId('master251')).not.toHaveAttribute('data-cell','A:0');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');const stopped=await starts(page);await page.waitForTimeout(400);expect(await starts(page)).toBe(stopped);
- await page.locator('.master251-chords button').first().click();await page.evaluate(async()=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.unplug());await expect(page.locator('.master251-prompt')).toContainText('MIDI が外れました。つなぎ直すと、この課題から続けます。');await expect(page.locator('[data-answer-marker],[data-score-midi]')).toHaveCount(0);const disconnected=await starts(page);await page.waitForTimeout(1500);expect(await starts(page)).toBe(disconnected);
+/**
+ * P12.x audition, moved onto the P29 loop: the chord cards are the only place that plays a single chord, the
+ * つかむ tab plays the whole ii-V-I from the current Form and key, and neither ever writes a record.
+ */
+
+async function probeAudio(page: Page) {
+ await page.addInitScript(() => {
+  const probe = { starts: 0, resumes: 0 };
+  (window as unknown as { __masterAudio: typeof probe }).__masterAudio = probe;
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (...args: Parameters<typeof start>) {
+   if (this.buffer && this.buffer.duration > 0.1) probe.starts += 1;
+   return start.apply(this, args);
+  };
+  const resume = AudioContext.prototype.resume;
+  AudioContext.prototype.resume = function () { probe.resumes += 1; return resume.call(this); };
+ });
+}
+const starts = (page: Page) => page.evaluate(() => (window as unknown as { __masterAudio: { starts: number } }).__masterAudio.starts);
+const resumes = (page: Page) => page.evaluate(() => (window as unknown as { __masterAudio: { resumes: number } }).__masterAudio.resumes);
+
+test('Master audition: a chord card plays that exact chord and writes no record', async ({page}) => {
+ await probeAudio(page);
+ await openMaster(page, { master: (master) => learnAll(master, 'learning'), prefs: { guide: 'keys', routeId: 'single', staffVisible: true } });
+ const target = targetForMasterRange('A:0', 'original');
+ const before = await starts(page);
+ await page.getByTestId('master251-chord-1').click();
+ await expect.poll(() => starts(page)).toBeGreaterThanOrEqual(before + target.chords[1].notes.length);
+ expect(await resumes(page)).toBeGreaterThan(0);
+ // The staff follows the auditioned chord (鍵盤あり), and the answer is still the cell's own answer.
+ await expect(page.getByTestId('master251-staff')).toBeVisible();
+ expect(await page.locator('[data-score-midi]').evaluateAll((list) => list.map((item) => Number(item.getAttribute('data-score-midi'))))).toEqual(target.chords[1].notes);
+ expect((await storedCell(page, 'A:0')).attempts).toBe(0);
+ await page.waitForTimeout(300);
+ expect((await storedCell(page, 'A:0')).attempts).toBe(0);
+});
+
+test('Master audition: コード名のみ shows the chord names but the audition draws no answer', async ({page}) => {
+ await probeAudio(page);
+ await openMaster(page, { prefs: { guide: 'chord', routeId: 'single', staffVisible: true } });
+ const target = targetForMasterRange('A:0', 'original');
+ await expectNoAnswer(page);
+ const before = await starts(page);
+ await page.getByTestId('master251-chord-2').click();
+ await expect.poll(() => starts(page)).toBeGreaterThanOrEqual(before + target.chords[2].notes.length);
+ await expectNoAnswer(page);
+ await expect(page.locator('.p29-chord b')).toHaveText(target.chords.map((chord) => chord.symbol));
+ expect(await totalAttempts(page)).toBe(0);
+});
+
+test('Master audition: キー名のみ auditions without revealing a single chord name', async ({page}) => {
+ await probeAudio(page);
+ await openMaster(page, { prefs: { guide: 'key', routeId: 'single' } });
+ const target = targetForMasterRange('A:0', 'original');
+ await expect(page.locator('.p29-chord b')).toHaveText(['？', '？', '？']);
+ const before = await starts(page);
+ await page.getByTestId('master251-chord-0').click();
+ await expect.poll(() => starts(page)).toBeGreaterThanOrEqual(before + target.chords[0].notes.length);
+ await expectNoAnswer(page);
+ await expect(page.locator('.p29-chord b')).toHaveText(['？', '？', '？']);
+ for (const chord of target.chords) expect(await root(page).innerText()).not.toContain(chord.symbol);
+});
+
+test('Master audition: つかむ plays the three chords in order and never records', async ({page}) => {
+ await probeAudio(page);
+ await openMaster(page, { master: (master) => learnAll(master, 'learning'), prefs: { bpm: 120 } });
+ await page.getByTestId('master251-tab-grab').click();
+ await expect(root(page)).toHaveAttribute('data-tab', 'grab');
+ const target = targetForMasterRange('A:0', 'original');
+ const voices = target.chords.reduce((sum, chord) => sum + chord.notes.length, 0);
+ const before = await starts(page);
+ await page.getByTestId('master251-grab-play').click();
+ await expect.poll(() => starts(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(before + voices);
+ expect(await totalAttempts(page)).toBe(0);
+ await expect(page.locator('.p29-status').first()).toContainText('記録はしません');
+});
+
+test('Master audition: the hand ranges limit what つかむ plays', async ({page}) => {
+ await probeAudio(page);
+ await openMaster(page, { prefs: { bpm: 140 } });
+ await page.getByTestId('master251-tab-grab').click();
+ const target = targetForMasterRange('A:0', 'original');
+ const left = target.chords.reduce((sum, chord) => sum + chord.referenceHands.lh.length, 0);
+ await page.getByRole('button', { name: '左手だけ' }).click();
+ const before = await starts(page);
+ await page.getByTestId('master251-grab-play').click();
+ await expect.poll(() => starts(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(before + left);
+ // The right hand alone is silent only for these three chords' right-hand notes, so it plays fewer voices.
+ expect(left).toBeLessThan(target.chords.reduce((sum, chord) => sum + chord.notes.length, 0));
+});
+
+test('Master audition: a sample still loading when the screen closes never starts a voice', async ({page}) => {
+ await probeAudio(page);
+ const pending: Array<() => Promise<void>> = [];
+ await page.route('**/*.mp3', (route) => new Promise<void>((resolve) => pending.push(async () => { await route.continue(); resolve(); })));
+ await openMaster(page, { prefs: { guide: 'keys' } });
+ const target = targetForMasterRange('A:0', 'original');
+ await page.getByTestId('master251-chord-0').click();
+ await expect.poll(() => pending.length).toBeGreaterThan(0);
+ await page.evaluate(async () => { await (window as typeof window & { __p12Midi: { connect: () => Promise<void> } }).__p12Midi.connect(); });
+ await page.getByTestId('dojo-back').click();
+ await expect(page.getByTestId('master251')).toHaveCount(0);
+ const after = await starts(page);
+ await page.unrouteAll({ behavior: 'ignoreErrors' });
+ await Promise.all(pending.map((release) => release().catch(() => undefined)));
+ await page.waitForTimeout(1_500);
+ expect(await starts(page)).toBe(after);
+ expect(target.chords[0].notes.length).toBeGreaterThan(0);
+});
+
+test('Master audition: the loop keeps playing and records once while a chord is auditioned', async ({page}) => {
+ await probeAudio(page);
+ await openMaster(page, { master: (master) => learnAll(master, 'learning'), prefs: { guide: 'chord', routeId: 'single', bpm: 120 } });
+ await startTurn(page);
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ await page.getByTestId('master251-chord-1').click();
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ await stopTurn(page);
+ expect((await storedCell(page, 'A:0')).attempts).toBe(0);
 });

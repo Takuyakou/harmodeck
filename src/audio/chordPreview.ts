@@ -1,5 +1,6 @@
 import * as Tone from "tone";
 import { voiceChordForPreview } from "../domain/chordVoicing";
+import { previewNotesOfTimelineItem } from "../domain/voicing";
 import type { ChordSymbol, ChordTimelineItem } from "../domain/types";
 import { createFreepatsBassInstrument } from "../features/bass-practice/application/freepatsBass";
 import { MAX_FADING_INSTRUMENTS, PREVIEW_STOP_FADE_SECONDS, PREVIEW_STOP_RETIRE_MS, rampOutputGain } from "./outputFade";
@@ -105,6 +106,8 @@ export async function previewChord(
   const notes = (explicitMidiNotes ?? voiceChordForPreview(symbol).notes).map(midiToNoteName);
   callbacks.onStarted?.();
   target.triggerAttackRelease(notes, 1.35, undefined, 0.72);
+  // P26 R8: the note is scheduled, so a stop must fade the output instead of releasing the shared synth.
+  instrumentHasScheduledAudioEvents = true;
   scheduledTimers.push(
     globalThis.setTimeout(() => finishPreview(session, "completed"), 1_350 + PREVIEW_RELEASE_TAIL_MS),
   );
@@ -135,6 +138,7 @@ export async function previewChordTimeline(
 
   const beatSeconds = 60 / bpm;
   callbacks.onStarted?.();
+  instrumentHasScheduledAudioEvents = true;
 
   const firstBeat = absoluteBeat(ordered[0].bar, ordered[0].beat, beatsPerBar);
   let completionDelayMs = 0;
@@ -145,10 +149,7 @@ export async function previewChordTimeline(
     );
     const durationSeconds = Math.max(0.4, item.durationBeats * beatSeconds * 0.9);
     completionDelayMs = Math.max(completionDelayMs, delayMs + durationSeconds * 1000);
-    const explicit = item.eventId
-      ? explicitMidiNotesByEventId?.[item.eventId]
-      : undefined;
-    const notes = (explicit ?? voiceChordForPreview(item.chord).notes).map(midiToNoteName);
+    const notes = previewNotesOfTimelineItem(item, explicitMidiNotesByEventId).map(midiToNoteName);
     scheduledTimers.push(
       globalThis.setTimeout(() => {
         if (isActive(session)) {
@@ -315,12 +316,12 @@ function scheduleDynamicMidiNotes(
   scheduleWindow();
 }
 
-export function stopPreview(): void {
+export function stopPreview(fadeSeconds = PREVIEW_STOP_FADE_SECONDS): void {
   activeDynamicTempo = undefined;
   previewGeneration += 1;
   clearScheduledTimers();
   if (instrumentHasScheduledAudioEvents) {
-    fadeOutPreviewInstrument();
+    fadeOutPreviewInstrument(fadeSeconds);
   } else {
     releasePreviewInstrument();
   }
@@ -392,7 +393,7 @@ function disposeWithOutput(target: PreviewInstrument): void {
  * PREVIEW_STOP_FADE_SECONDS, the instrument is let go of at once (the next preview starts with a new one), and a timer
  * (not the audio clock, which may have stopped) throws the old one away PREVIEW_STOP_RETIRE_MS later.
  */
-function fadeOutPreviewInstrument(): void {
+function fadeOutPreviewInstrument(fadeSeconds: number): void {
   if (!instrument) return;
   const retired = instrument;
   cancelInstrumentRetirement(retired);
@@ -406,7 +407,7 @@ function fadeOutPreviewInstrument(): void {
     return;
   }
   const now = Tone.immediate();
-  rampOutputGain(output, 0, now, now + PREVIEW_STOP_FADE_SECONDS, true);
+  rampOutputGain(output, 0, now, now + Math.max(0.005, fadeSeconds), true);
   retired.releaseAll(now);
   const fading = {
     instrument: retired,

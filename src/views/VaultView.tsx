@@ -1,34 +1,38 @@
 import { displayChordLabel, displayDegreeLabel } from "../ui/chordText";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type MutableRefObject, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { playbackController, samePlaybackSource, type PlayingSource } from "../audio/playbackController";
 import type { PreviewSound } from "../audio/chordPreview";
 import { FavoriteIcon, PlayIcon, SearchIcon, StopIcon } from "../components/icons";
 import { FirstCaptureGuide } from "../components/FirstCaptureGuide";
 import { usePreviewSound } from "../components/PreviewSoundProvider";
-import { PracticeProgressBadge } from "../components/practice/PracticeProgressBadge";
 import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
-import { Button, EmptyState, FavoriteDots, IconButton, Popover, useTransientFlag } from "../components/ui";
+import { ProgressionChordCards } from "../components/ProgressionChordCards";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { Button, EmptyState, FavoriteDots, Popover, useTransientFlag } from "../components/ui";
+import { Presence } from "../components/motion/Presence";
 import { displayKey } from "../domain/displayLabels";
 import { LoopRoll } from "./home/LoopRoll";
 import { degreeOf } from "../domain/harmony/degrees";
 import { beatsPerBar } from "../domain/midi";
 import { buildProgressionMidi } from "../domain/midiExport";
-import { buildProgressionIndex } from "../domain/progressionClassification/mod";
+import { ProgressionTagPills } from "../components/ProgressionTags";
+import { buildProgressionIndex, suppressAutoTag } from "../domain/progressionClassification/mod";
 import { formatProgressionText } from "../domain/progressionText";
-import { splitProgressionMemo } from "../domain/progressionWorkspace/progressionWorkspace";
-import type { SavedProgressionBlock, SongIdea } from "../domain/types";
 import { usePlaybackState } from "../hooks/usePlaybackState";
+import { usePlayingSourceKey, useSourcePlaying } from "../hooks/usePlaybackSource";
 import type { AppCopy } from "../i18n";
+import type { SavedProgressionBlock, SongIdea, VaultFolder } from "../domain/types";
 import { isProgressionMidiExportEnabled } from "../midiExport/featureFlag";
 import { buildVaultChordContextSnapshot } from "../features/bass-practice/domain";
-import { Check, ChevronDown, ChevronRight, Copy, Pencil } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, Folder, FolderOpen, Pencil, Trash2 } from "lucide-react";
 import { loadPracticeOpens } from "./home/practiceOpens";
 import { useTimelinePlayhead } from "./home/timelinePlayhead";
 import { auditionSavedChord } from "./chordAudition";
-import { FULL_NAME_CHARS, groupChords, groupWidth, layoutChordBand, type ChordBandGroup } from "./vault/chordBand";
+import { groupChords, layoutChordBand, type ChordBandGroup } from "./vault/chordBand";
 import { previewRequestOf } from "./vault/progressionPreviewRequest";
 import { progressionSourceLabels } from "./vault/progressionFacts";
 import { useVaultKeyboardSelection } from "./vault/useVaultKeyboardSelection";
+import { loadOpenFolders, saveOpenFolders } from "./vault/folderOpenState";
 import { useVaultLibraryFilters } from "./vault/useVaultLibraryFilters";
 import {
   ideasWithoutProgressions,
@@ -40,7 +44,7 @@ import {
   type VaultRow,
   type VaultSort,
 } from "./vault/vaultLibrary";
-import { chordRoles, KEY_BAND, keyCellCounts, keysInCell, sameMotion, selectedKeyCell, tagLabel } from "./vault/vaultShape";
+import { chordRoles, KEY_BAND, keyCellCounts, keysInCell, selectedKeyCell, tagLabel } from "./vault/vaultShape";
 
 type Entry = { row: VaultRow; match?: VaultMatch };
 
@@ -48,12 +52,22 @@ type Entry = { row: VaultRow; match?: VaultMatch };
 const progressionVirtualizationThreshold = 50;
 /** P23-10 V2: one row is 58px. P23-59-fix-3 §1c: the date headings are gone, so every item is a row. */
 const ROW_HEIGHT = 58;
-const VIRTUAL_VIEWPORT_HEIGHT = 560;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** P26 C12a: a left-button press moves 6px before it becomes a drag. */
+const DRAG_START_DISTANCE = 6;
+/** P26 C12a: within 32px of the list's top or bottom edge the list scrolls 12px per frame. */
+const LIST_EDGE_SCROLL = 32;
+const LIST_EDGE_SCROLL_STEP = 12;
+/** P26 C12a: the pointer ghost keeps 8px inside the window (154px wide, ~34px tall). */
+const GHOST_MARGIN_WIDTH = 176;
+const GHOST_MARGIN_HEIGHT = 52;
 
 export function VaultView({
   ideas, storedIdeas = ideas, openDetail, openProgression, openCapture, openTextCapture, updateProgressionBlock, setToast, copy, showRomanNumerals,
   openVoicingLoop, openChordDojo, openBassPractice, keyRequest, onKeyRequestDone, onAddSamples,
+  folders = [], createFolder = () => ({ ok: false as const, reason: "readonly" as const }), renameFolder = () => ({ ok: false as const, reason: "readonly" as const }),
+  deleteFolder = () => false, moveProgressionToFolder = () => false, placeProgression = () => false, chosenRowRef,
+  requestDeleteProgression,
 }: {
   ideas: SongIdea[];
   storedIdeas?: SongIdea[];
@@ -65,6 +79,16 @@ export function VaultView({
   onAddSamples?: () => void;
   updateIdea: (id: string, changes: Partial<SongIdea>) => boolean | "pending";
   updateProgressionBlock: (ideaId: string, blockId: string, changes: Partial<SavedProgressionBlock>) => boolean | "pending";
+  /** P26 C5 R18: the one-level folders and their mutations. */
+  folders?: VaultFolder[];
+  createFolder?: (name: string) => { ok: true; id: string } | { ok: false; reason: "empty" | "duplicate" | "readonly" };
+  renameFolder?: (id: string, name: string) => { ok: true } | { ok: false; reason: "empty" | "duplicate" | "missing" | "readonly" };
+  deleteFolder?: (id: string) => boolean | "pending";
+  moveProgressionToFolder?: (ideaId: string, blockId: string, folderId: string | undefined) => boolean | "pending";
+  /** P26 C8: 自分で並べた順 — put a progression just before / after another one. */
+  placeProgression?: (ideaId: string, blockId: string, anchor: { ideaId: string; blockId: string }, edge: "before" | "after") => boolean | "pending";
+  /** V401-01: 進行を削除 — the app's stop-then-undo flow, the same one the progression page uses. */
+  requestDeleteProgression?: (idea: SongIdea, block: SavedProgressionBlock) => void;
   setToast: (toast: string) => void;
   copy: AppCopy;
   showRomanNumerals: boolean;
@@ -77,6 +101,8 @@ export function VaultView({
   /** V12: open with the key filter on this key band cell (`major:0` …). */
   keyRequest?: string;
   onKeyRequestDone?: () => void;
+  /** P26 C9e: the chosen row's id, kept by the app while the Vault is not shown; coming back chooses it again. */
+  chosenRowRef?: MutableRefObject<string | undefined>;
 }) {
   const { sound: previewSound } = usePreviewSound();
   const progressionIndex = useMemo(() => buildProgressionIndex(ideas), [ideas]);
@@ -85,6 +111,9 @@ export function VaultView({
   const [autoPlay, setAutoPlay] = useState(false);
   const orphans = useMemo(() => ideasWithoutProgressions(ideas)
     .filter((idea) => !query.trim() || idea.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [ideas, query]);
+
+  // P26 R13: leaving the Vault fades its own preview out (100ms) instead of leaving it sounding.
+  useEffect(() => () => { playbackController.stop(0.1); }, []);
 
   // V12: the Home's 「ほか n 件を Vault で見る」 opens the Vault on one key.
   const { rows: allRows, setKeys } = library;
@@ -129,6 +158,68 @@ export function VaultView({
     }
   }, [copy.library.copiedProgression, copy.library.copyFailed, setToast]);
 
+  const filtered = library.activeCount > 0 || query.trim() !== "";
+  const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(loadOpenFolders);
+  const [renamingFolderId, setRenamingFolderId] = useState<string>();
+  const [creatingFolder, setCreatingFolder] = useState(false);
+  const [folderDraft, setFolderDraft] = useState("");
+  const [folderError, setFolderError] = useState<string>();
+  const [draggingEntry, setDraggingEntry] = useState<Entry>();
+  const [dropTarget, setDropTarget] = useState<string | "unclassified">();
+  // P26 C8: in 自分で並べた順 without a filter, a row dragged within its folder (or 未分類) is placed between rows.
+  const [orderDrop, setOrderDrop] = useState<{ rowId: string; edge: "before" | "after" }>();
+  const reorderable = library.sort === "manual" && !filtered;
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: readonly VaultContextItem[] }>();
+  const [deleteTarget, setDeleteTarget] = useState<VaultFolder>();
+  /** V401-01-fix-1: a progression is deleted only after the same kind of confirmation a folder gets. */
+  const [deleteProgressionTarget, setDeleteProgressionTarget] = useState<Entry>();
+  const knownFolderIds = useMemo(() => new Set(folders.map((folder) => folder.id)), [folders]);
+  const byFolder = useMemo(() => {
+    const map = new Map<string | undefined, Entry[]>();
+    for (const entry of visible) {
+      const folderId = entry.row.folderId && knownFolderIds.has(entry.row.folderId) ? entry.row.folderId : undefined;
+      map.set(folderId, [...(map.get(folderId) ?? []), entry]);
+    }
+    return map;
+  }, [visible, knownFolderIds]);
+  const sortedFolders = useMemo(() => [...folders].sort((left, right) => left.name.localeCompare(right.name, "ja")), [folders]);
+  const { items } = useMemo(() => {
+    const nextItems: VaultListItem[] = [];
+    const indexOf = new Map(visible.map((entry, index) => [entry.row.id, index]));
+    const pushRow = (entry: Entry, folderId?: string) => {
+      nextItems.push({ kind: "row", entry, index: indexOf.get(entry.row.id) ?? 0, ...(folderId ? { folderId } : {}), height: ROW_HEIGHT });
+    };
+    for (const folder of sortedFolders) {
+      const children = byFolder.get(folder.id) ?? [];
+      if (filtered && children.length === 0) continue;
+      const open = filtered || openFolders.has(folder.id);
+      nextItems.push({ kind: "folder", folder, open, count: children.length, height: 48 });
+      if (!open) continue;
+      if (children.length === 0) nextItems.push({ kind: "empty-folder", folder, height: ROW_HEIGHT });
+      for (const entry of children) pushRow(entry, folder.id);
+    }
+    const unclassified = byFolder.get(undefined) ?? [];
+    if (unclassified.length > 0 || (!filtered && library.total > 0) || draggingEntry !== undefined) {
+      nextItems.push({ kind: "unclassified", count: unclassified.length, height: ROW_HEIGHT });
+      for (const entry of unclassified) pushRow(entry);
+    }
+    return { items: nextItems };
+  }, [byFolder, draggingEntry, filtered, library.total, openFolders, sortedFolders, visible]);
+
+  // P26 C12m: for a virtual list, the zone's real height replaces the old fixed 560px.
+  const listZoneRef = useRef<HTMLDivElement>(null);
+  const [listViewportHeight, setListViewportHeight] = useState(560);
+  const virtualized = items.length > progressionVirtualizationThreshold;
+  useLayoutEffect(() => {
+    const element = listZoneRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return undefined;
+    const update = () => { if (element.clientHeight > 0) setListViewportHeight(element.clientHeight); };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [virtualized]);
+
   const { selectedIndex, setSelectedIndex, searchRef } = useVaultKeyboardSelection({
     visible,
     enabled: true,
@@ -136,8 +227,51 @@ export function VaultView({
     onOpen: openEntry,
     onCopy: (entry) => void copyProgression(entry),
     onPin: togglePin,
+    onMove: reorderable ? (entry, direction) => moveByOne(entry, direction) : undefined,
+    initialIndex: () => Math.max(0, visible.findIndex((entry) => entry.row.id === chosenRowRef?.current)),
   });
+  // P26 C12m: with the zone as the scroller, the keyboard's chosen row is brought into the frame.
+  useEffect(() => {
+    const zone = listZoneRef.current;
+    if (!zone || zone.querySelector("[data-virtualized]")) return;
+    const row = zone.querySelector<HTMLElement>('.lv-vault-row[data-selected="true"]');
+    if (!row) return;
+    const frame = zone.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    if (box.top < frame.top) zone.scrollTop -= frame.top - box.top;
+    else if (box.bottom > frame.bottom) zone.scrollTop += box.bottom - frame.bottom;
+  }, [selectedIndex]);
   const selected = visible[selectedIndex];
+  useEffect(() => { if (chosenRowRef && selected) chosenRowRef.current = selected.row.id; }, [chosenRowRef, selected]);
+  // P26 C8: a reorder re-sorts `visible`; the chosen progression stays chosen.
+  const followRow = useRef<string>();
+  useLayoutEffect(() => {
+    const id = followRow.current;
+    if (!id) return;
+    followRow.current = undefined;
+    const index = visible.findIndex((entry) => entry.row.id === id);
+    if (index >= 0) setSelectedIndex(index);
+  }, [setSelectedIndex, visible]);
+  const keepSelection = () => { followRow.current = visible[selectedIndex]?.row.id; };
+  const previousSelection = useRef<{ id: string; entry: Entry }>();
+  const [heldEntry, setHeldEntry] = useState<Entry>();
+  useEffect(() => {
+    const previous = previousSelection.current;
+    if (!selected) {
+      if (!previous) return undefined;
+      setHeldEntry(previous.entry);
+      const timer = setTimeout(() => setHeldEntry(undefined), 120);
+      return () => clearTimeout(timer);
+    }
+    const removed = previous && previous.id !== selected.row.id && !visible.some((entry) => entry.row.id === previous.id);
+    previousSelection.current = { id: selected.row.id, entry: selected };
+    if (!removed) { setHeldEntry(undefined); return undefined; }
+    // P26 C4 R15: when the filter removes the chosen row, its contents stay readable for 120ms while the next row takes over.
+    setHeldEntry(previous.entry);
+    const timer = setTimeout(() => setHeldEntry(undefined), 120);
+    return () => clearTimeout(timer);
+  }, [selected?.row.id, visible]);
+  const previewEntry = heldEntry ?? selected;
 
   // V6: while 「選ぶと鳴らす」 is on, choosing a row (click or ↑↓) plays it. Switching on does not play:
   // the row chosen at that moment counts as already heard, so only a new selection sounds.
@@ -168,14 +302,331 @@ export function VaultView({
     library.clearFilters();
     setQuery("");
   };
-  const filtered = library.activeCount > 0 || query.trim() !== "";
+  useEffect(() => { saveOpenFolders(openFolders); }, [openFolders]);
+  // V401-01-fix-1: entering the Vault only brings a chosen row that is already on screen into view. A folder the
+  // player closed stays closed (its saved state is the only word on it); the right pane still shows the choice.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const revealOnEntry = useRef(true);
+  useEffect(() => {
+    if (!revealOnEntry.current || !selected) return;
+    revealOnEntry.current = false;
+    rootRef.current?.querySelector('.lv-vault-row[data-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
+  }, [selected]);
+  const currentFolderOf = (entry: Entry | undefined): string | undefined => {
+    const id = entry?.row.folderId;
+    return id && knownFolderIds.has(id) ? id : undefined;
+  };
+  const groupOf = (entry: Entry) => byFolder.get(currentFolderOf(entry)) ?? [];
+  const placeEntry = (entry: Entry, anchor: Entry, edge: "before" | "after") => {
+    keepSelection();
+    placeProgression(entry.row.idea.id, entry.row.block.id, { ideaId: anchor.row.idea.id, blockId: anchor.row.block.id }, edge);
+  };
+  /** Alt+↑ / Alt+↓: one place up or down inside the row's folder (or 未分類). */
+  const moveByOne = (entry: Entry, direction: -1 | 1) => {
+    const group = groupOf(entry);
+    const neighbour = group[group.findIndex((candidate) => candidate.row.id === entry.row.id) + direction];
+    if (neighbour) placeEntry(entry, neighbour, direction < 0 ? "before" : "after");
+  };
+  /**
+   * P26 C12a: the rows move by pointer, not HTML5 drag (Windows WebView2 stops in-page HTML5 drags while Tauri
+   * listens for file drops). The logic below is the C8 HTML5 logic, driven by elementFromPoint instead.
+   */
+  const rowPointer = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    entry: Entry;
+    started: boolean;
+    element?: HTMLElement;
+  }>();
+  const dragPoint = useRef<{ x: number; y: number }>();
+  const suppressRowClick = useRef(false);
+  const [dragGhost, setDragGhost] = useState<{ x: number; y: number; name: string }>();
+  /** V401-01: a whole-window grabbing pointer while a progression is on the move (removed on drop, Esc and unmount). */
+  const setVaultDragging = (active: boolean) => {
+    document.body.classList.toggle("lv-vault-dragging", active);
+  };
+  useEffect(() => () => { document.body.classList.remove("lv-vault-dragging"); }, []);
+  const canDropInto = (entry: Entry | undefined, folderId: string | undefined) => Boolean(entry && currentFolderOf(entry) !== folderId);
+  const canDrop = (folderId: string | undefined) => canDropInto(draggingEntry, folderId);
+  const orderEdgeFor = (entry: Entry | undefined, target: Entry, box: { top: number; height: number }, clientY: number): "before" | "after" | undefined => {
+    if (!reorderable || !entry || currentFolderOf(entry) !== currentFolderOf(target)) return undefined;
+    const edge = clientY < box.top + box.height / 2 ? "before" : "after";
+    const group = groupOf(target);
+    const from = group.findIndex((candidate) => candidate.row.id === entry.row.id);
+    const at = group.findIndex((candidate) => candidate.row.id === target.row.id) + (edge === "after" ? 1 : 0);
+    return at === from || at === from + 1 ? undefined : edge;
+  };
+  /** The folder row, folder child or 未分類 heading under the pointer, and the row edge for a same-folder row. */
+  const dropTargetAt = (x: number, y: number, entry: Entry | undefined) => {
+    const element = typeof document.elementFromPoint === "function" ? document.elementFromPoint(x, y) : null;
+    if (!element) return {};
+    let target: string | "unclassified" | undefined;
+    const folderNode = element.closest<HTMLElement>("[data-drop-folder]");
+    const rawFolder = folderNode?.dataset.dropFolder;
+    const folderId = rawFolder === "unclassified" ? undefined : rawFolder;
+    if (rawFolder && canDropInto(entry, folderId)) target = rawFolder as string;
+    let order: { rowId: string; edge: "before" | "after" } | undefined;
+    const rowNode = element.closest<HTMLElement>(".lv-vault-row[data-row-id]");
+    const rowId = rowNode?.dataset.rowId;
+    const targetEntry = rowId ? visible.find((candidate) => candidate.row.id === rowId) : undefined;
+    if (rowNode && targetEntry) {
+      const edge = orderEdgeFor(entry, targetEntry, rowNode.getBoundingClientRect(), y);
+      if (edge) order = { rowId: targetEntry.row.id, edge };
+    }
+    return { target, order };
+  };
+  const clearRowPointerDrag = () => {
+    const current = rowPointer.current;
+    rowPointer.current = undefined;
+    if (current?.element?.hasPointerCapture?.(current.pointerId)) current.element.releasePointerCapture(current.pointerId);
+    if (current?.started) {
+      // The click that follows the release must not open the row; it is dropped once.
+      suppressRowClick.current = true;
+      window.setTimeout(() => { suppressRowClick.current = false; }, 0);
+    }
+    setVaultDragging(false);
+    setDraggingEntry(undefined);
+    setDropTarget(undefined);
+    setOrderDrop(undefined);
+    setDragGhost(undefined);
+    dragPoint.current = undefined;
+  };
+  const beginRowPointerDrag = (entry: Entry) => (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    // A press on a button (play, pin, edit, date), a text field or a link keeps its own action.
+    if ((event.target as Element | null)?.closest("button, input, textarea, select, a")) return;
+    rowPointer.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, entry, started: false, element: event.currentTarget };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const moveRowPointerDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = rowPointer.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    if (!current.started) {
+      if (Math.hypot(event.clientX - current.startX, event.clientY - current.startY) < DRAG_START_DISTANCE) return;
+      current.started = true;
+      suppressRowClick.current = true;
+      window.getSelection()?.removeAllRanges();
+      setVaultDragging(true);
+      setDraggingEntry(current.entry);
+    }
+    dragPoint.current = { x: event.clientX, y: event.clientY };
+    setDragGhost({ x: event.clientX, y: event.clientY, name: current.entry.row.name });
+    const { target, order } = dropTargetAt(event.clientX, event.clientY, current.entry);
+    setDropTarget(target);
+    setOrderDrop(order);
+  };
+  const finishRowPointerDrag = (commit: boolean) => (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = rowPointer.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    rowPointer.current = undefined;
+    if (current.element?.hasPointerCapture?.(event.pointerId)) current.element.releasePointerCapture(event.pointerId);
+    // Under 6px it was a press, not a drag: the row's own click still runs.
+    if (!current.started) return;
+    const inside = event.clientX >= 0 && event.clientY >= 0 && event.clientX <= window.innerWidth && event.clientY <= window.innerHeight;
+    if (commit && inside) {
+      const { target, order } = dropTargetAt(event.clientX, event.clientY, current.entry);
+      if (order) {
+        const anchor = visible.find((candidate) => candidate.row.id === order.rowId);
+        if (anchor) placeEntry(current.entry, anchor, order.edge);
+      } else if (target && currentFolderOf(current.entry) !== (target === "unclassified" ? undefined : target)) {
+        keepSelection();
+        moveProgressionToFolder(current.entry.row.idea.id, current.entry.row.block.id, target === "unclassified" ? undefined : target);
+      }
+    }
+    setVaultDragging(false);
+    setDraggingEntry(undefined);
+    setDropTarget(undefined);
+    setOrderDrop(undefined);
+    setDragGhost(undefined);
+    dragPoint.current = undefined;
+    window.setTimeout(() => { suppressRowClick.current = false; }, 0);
+  };
+  useEffect(() => {
+    if (!draggingEntry) return undefined;
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      clearRowPointerDrag();
+    };
+    document.addEventListener("keydown", cancel, true);
+    return () => document.removeEventListener("keydown", cancel, true);
+  }, [draggingEntry]);
+  useEffect(() => {
+    if (!draggingEntry) return undefined;
+    let frame = 0;
+    const scrollEdge = () => {
+      const point = dragPoint.current;
+      const zone = rootRef.current?.querySelector<HTMLElement>(".lv-vault-list-zone");
+      // P26 C12m: with the virtual list the inner list scrolls inside the zone.
+      const inner = zone?.querySelector<HTMLElement>(".lv-vault-list[data-virtualized]");
+      const main = rootRef.current?.closest<HTMLElement>("#main-content");
+      const scroller = inner && inner.scrollHeight > inner.clientHeight + 1
+        ? inner
+        : zone && zone.scrollHeight > zone.clientHeight + 1
+          ? zone
+          : main && main.scrollHeight > main.clientHeight + 1
+            ? main
+            : document.scrollingElement instanceof HTMLElement ? document.scrollingElement : undefined;
+      if (point && scroller) {
+        const box = scroller.getBoundingClientRect();
+        if (point.y >= box.top && point.y <= box.top + LIST_EDGE_SCROLL) scroller.scrollTop -= LIST_EDGE_SCROLL_STEP;
+        else if (point.y >= box.bottom - LIST_EDGE_SCROLL && point.y <= box.bottom) scroller.scrollTop += LIST_EDGE_SCROLL_STEP;
+      }
+      frame = window.requestAnimationFrame(scrollEdge);
+    };
+    frame = window.requestAnimationFrame(scrollEdge);
+    return () => window.cancelAnimationFrame(frame);
+  }, [draggingEntry]);
+  const toggleFolder = (id: string) => setOpenFolders((current) => {
+    const next = new Set(current);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const allFolderIds = folders.map((folder) => folder.id);
+  const openAllFolders = () => setOpenFolders(new Set(allFolderIds));
+  const closeAllFolders = () => setOpenFolders(new Set());
+  const folderCreate = () => {
+    const result = createFolder(folderDraft);
+    if (result.ok) { setCreatingFolder(false); setFolderDraft(""); setFolderError(undefined); setOpenFolders((current) => new Set([...current, result.id])); return; }
+    setFolderError(result.reason === "duplicate" ? "同じ名前のフォルダがあります" : result.reason === "empty" ? "フォルダ名を入れてください" : "フォルダを作れませんでした");
+  };
+  const folderRename = (folder: VaultFolder, name: string) => {
+    if (name.trim() === folder.name) { setRenamingFolderId(undefined); return; }
+    const result = renameFolder(folder.id, name);
+    if (result.ok) { setRenamingFolderId(undefined); return; }
+    setToast(result.reason === "duplicate" ? "同じ名前のフォルダがあります" : result.reason === "empty" ? "フォルダ名を入れてください" : "フォルダ名を変えられませんでした");
+  };
+  const confirmDeleteFolder = (folder: VaultFolder) => {
+    const result = deleteFolder(folder.id);
+    if (result === false) setToast("フォルダを削除できませんでした");
+    else setOpenFolders((current) => { const next = new Set(current); next.delete(folder.id); return next; });
+    setDeleteTarget(undefined);
+  };
+  const rowMenu = (entry: Entry) => (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const current = currentFolderOf(entry);
+    const menu: VaultContextItem[] = [
+      { label: "進行を開く（編集）", hint: "Enter", onSelect: () => openEntry(entry) },
+      { separator: true },
+      ...sortedFolders.map((folder) => ({ label: `「${folder.name}」へ移動`, hint: current === folder.id ? "現在地" : undefined, disabled: current === folder.id, onSelect: () => { keepSelection(); moveProgressionToFolder(entry.row.idea.id, entry.row.block.id, folder.id); } })),
+    ];
+    if (current !== undefined) {
+      menu.push({ separator: true }, { label: "フォルダから外す（未分類へ）", onSelect: () => { keepSelection(); moveProgressionToFolder(entry.row.idea.id, entry.row.block.id, undefined); } });
+    }
+    if (requestDeleteProgression) {
+      menu.push({ separator: true }, { label: "進行を削除", danger: true, onSelect: () => setDeleteProgressionTarget(entry) });
+    }
+    setContextMenu({ x: event.clientX, y: event.clientY, items: menu });
+  };
+  const folderMenu = (folder: VaultFolder, open: boolean) => (event: MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        { label: open ? "フォルダを閉じる" : "フォルダを開く", hint: "クリック", onSelect: () => toggleFolder(folder.id) },
+        { label: "名前を変更", onSelect: () => setRenamingFolderId(folder.id) },
+        { separator: true },
+        { label: "フォルダを削除", hint: "中身は未分類へ", danger: true, onSelect: () => setDeleteTarget(folder) },
+      ],
+    });
+  };
+  const emptyMenu = (event: MouseEvent) => {
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    setContextMenu({
+      x: event.clientX,
+      y: event.clientY,
+      items: [
+        { label: "新しいフォルダ", onSelect: () => setCreatingFolder(true) },
+        { label: "すべて開く", onSelect: openAllFolders },
+        { label: "すべて閉じる", onSelect: closeAllFolders },
+      ],
+    });
+  };
   const keyCounts = useMemo(() => keyCellCounts(library.counts.keys), [library.counts.keys]);
   const keyCell = selectedKeyCell(library.filters.keys);
   const chooseKeyCell = (cell: string) => setKeys(cell === keyCell ? [] : keysInCell(cell, library.counts.keys.keys()));
+  const renderVaultItem = (item: VaultListItem, width: number | undefined) => {
+    if (item.kind === "folder") {
+      return (
+        <FolderRow
+          folder={item.folder}
+          open={item.open}
+          count={item.count}
+          selected={false}
+          renaming={renamingFolderId === item.folder.id}
+          dropState={dropTarget === item.folder.id ? "over" : undefined}
+          onToggle={() => toggleFolder(item.folder.id)}
+          onRename={(name) => folderRename(item.folder, name)}
+          onCancelRename={() => setRenamingFolderId(undefined)}
+          onContextMenu={folderMenu(item.folder, item.open)}
+        />
+      );
+    }
+    if (item.kind === "empty-folder") {
+      return (
+        <div
+          className="lv-vault-folder-child"
+          data-drop-folder={item.folder.id}
+          data-drop={dropTarget === item.folder.id ? "over" : undefined}
+        >
+          <EmptyFolderRow folder={item.folder} />
+        </div>
+      );
+    }
+    if (item.kind === "unclassified") {
+      return (
+        <UnclassifiedHeader
+          count={item.count}
+          dropState={draggingEntry && canDrop(undefined) ? (dropTarget === "unclassified" ? "over" : "hint") : undefined}
+          onContextMenu={emptyMenu}
+        />
+      );
+    }
+    const row = (
+      <ProgressionRow
+        entry={item.entry}
+        selected={item.index === selectedIndex}
+        width={width}
+        dragging={draggingEntry?.row.id === item.entry.row.id}
+        dropEdge={orderDrop?.rowId === item.entry.row.id ? orderDrop.edge : undefined}
+        showDegrees={showRomanNumerals}
+        copy={copy}
+        suppressClick={suppressRowClick}
+        onSelect={() => setSelectedIndex(item.index)}
+        onOpen={() => openEntry(item.entry)}
+        onPin={() => togglePin(item.entry)}
+        onPreviewError={(error) => setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed)}
+        onPointerDown={beginRowPointerDrag(item.entry)}
+        onPointerMove={moveRowPointerDrag}
+        onPointerUp={finishRowPointerDrag(true)}
+        onPointerCancel={finishRowPointerDrag(false)}
+        onLostPointerCapture={clearRowPointerDrag}
+        onContextMenu={rowMenu(item.entry)}
+      />
+    );
+    if (item.folderId === undefined) return row;
+    return (
+      <div
+        className="lv-vault-folder-child"
+        data-drop-folder={item.folderId}
+        data-drop={dropTarget === item.folderId ? "over" : undefined}
+      >
+        {row}
+      </div>
+    );
+  };
+  const previewFolder = previewEntry?.row.folderId ? folders.find((folder) => folder.id === previewEntry.row.folderId) : undefined;
+
 
   return (
-    <div className="lv-vault">
-      <div className="lv-vault-layout" data-preview={selected ? "true" : undefined}>
+    <div ref={rootRef} className="lv-vault">
+      <div className="lv-vault-layout" data-preview={previewEntry ? "true" : undefined}>
         <div className="lv-vault-main">
           <div className="lv-vault-toolbar">
             <label className="lv-vault-search" htmlFor="vault-search">
@@ -223,6 +674,7 @@ export function VaultView({
                 ))}
               </select>
             </label>
+            <button type="button" className="lv-vault-new-folder" onClick={() => { setCreatingFolder(true); setFolderError(undefined); setFolderDraft(""); }}>＋ フォルダ</button>
           </div>
 
           {library.total ? (
@@ -261,7 +713,7 @@ export function VaultView({
                 onToggle={(value) => library.toggle("tags", value)}
               />
               {filtered ? (
-                <button type="button" className="lv-vault-facet-clear" onClick={clearAll}>すべて外す</button>
+                <button type="button" className="lv-vault-facet-clear" onClick={clearAll}>条件をリセット</button>
               ) : null}
               <span className="flex-1" />
               <span className="lv-vault-count" role="status" aria-live="polite" aria-atomic="true">
@@ -270,17 +722,31 @@ export function VaultView({
             </div>
           ) : null}
 
-          {visible.length ? (
-            <ProgressionRows
-              entries={visible}
-              selectedIndex={selectedIndex}
-              showDegrees={showRomanNumerals}
-              copy={copy}
-              onSelect={setSelectedIndex}
-              onOpen={openEntry}
-              onPin={togglePin}
-              onPreviewError={(error) => setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed)}
-            />
+          {creatingFolder ? (
+            <div className="lv-vault-folder-create" data-testid="vault-folder-create">
+              <input
+                autoFocus
+                className="lv-input"
+                aria-label="新しいフォルダの名前"
+                placeholder="フォルダ名（40文字まで）"
+                maxLength={40}
+                value={folderDraft}
+                onChange={(event) => { setFolderDraft(event.target.value); setFolderError(undefined); }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") { event.preventDefault(); folderCreate(); }
+                  else if (event.key === "Escape") { event.preventDefault(); setCreatingFolder(false); setFolderDraft(""); setFolderError(undefined); }
+                }}
+              />
+              <button type="button" className="lv-vault-facet-clear" onClick={folderCreate}>作成</button>
+              <button type="button" className="lv-vault-folder-cancel" onClick={() => { setCreatingFolder(false); setFolderDraft(""); setFolderError(undefined); }}>キャンセル</button>
+              {folderError ? <span className="lv-vault-folder-error" role="alert">{folderError}</span> : null}
+            </div>
+          ) : null}
+
+          {items.length ? (
+            <div ref={listZoneRef} className="lv-vault-list-zone" data-testid="vault-list-zone" onContextMenu={emptyMenu}>
+              <VaultList items={items} selectedIndex={selectedIndex} viewportHeight={listViewportHeight} renderItem={renderVaultItem} onContextMenu={emptyMenu} />
+            </div>
           ) : library.total ? (
             <EmptyState
               className="lv-vault-empty"
@@ -296,27 +762,65 @@ export function VaultView({
           {filtered ? null : <p className="mt-3 text-xs text-[var(--lv-text-muted)]">{copy.library.shortcuts}</p>}
         </div>
 
-        {selected ? (
+        {previewEntry ? (
           <ProgressionPreview
-            key={selected.row.id}
-            entry={selected}
-            rows={allRows}
+            key={previewEntry.row.id}
+            entry={previewEntry}
+            folder={previewFolder}
+            fading={heldEntry !== undefined}
             showDegrees={showRomanNumerals}
             sound={previewSound}
-            onSelectRow={(id) => {
-              const index = visible.findIndex((entry) => entry.row.id === id);
-              if (index >= 0) setSelectedIndex(index);
-            }}
-            onOpen={() => openEntry(selected)}
-            onCopy={() => copyProgression(selected)}
-            onVoicingLoop={openVoicingLoop ? () => openVoicingLoop({ ideaId: selected.row.idea.id, blockId: selected.row.block.id }) : undefined}
-            onChordDojo={openChordDojo ? () => openChordDojo({ ideaId: selected.row.idea.id, blockId: selected.row.block.id }) : undefined}
-            onBassPractice={openBassPractice ? () => openBassPractice({ ideaId: selected.row.idea.id, blockId: selected.row.block.id }) : undefined}
+            onOpen={() => openEntry(previewEntry)}
+            onCopy={() => copyProgression(previewEntry)}
+            onVoicingLoop={openVoicingLoop ? () => openVoicingLoop({ ideaId: previewEntry.row.idea.id, blockId: previewEntry.row.block.id }) : undefined}
+            onChordDojo={openChordDojo ? () => openChordDojo({ ideaId: previewEntry.row.idea.id, blockId: previewEntry.row.block.id }) : undefined}
+            onBassPractice={openBassPractice ? () => openBassPractice({ ideaId: previewEntry.row.idea.id, blockId: previewEntry.row.block.id }) : undefined}
+            onUpdateBlock={(changes) => { updateProgressionBlock(previewEntry.row.idea.id, previewEntry.row.block.id, changes); }}
             setToast={setToast}
             onPreviewError={(error) => setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed)}
+            {...(requestDeleteProgression ? { onDelete: () => setDeleteProgressionTarget(previewEntry) } : {})}
           />
         ) : null}
       </div>
+      {contextMenu ? <VaultContextMenu x={contextMenu.x} y={contextMenu.y} items={contextMenu.items} onClose={() => setContextMenu(undefined)} /> : null}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={`「${deleteTarget?.name ?? ""}」を削除しますか？`}
+        description={`フォルダだけを削除します。中の進行（${deleteTarget ? (byFolder.get(deleteTarget.id)?.length ?? 0) : 0}件）は未分類に戻ります。進行は消えません。`}
+        confirmLabel="フォルダを削除"
+        cancelLabel="戻る"
+        tone="danger"
+        onConfirm={() => { if (deleteTarget) confirmDeleteFolder(deleteTarget); }}
+        onCancel={() => setDeleteTarget(undefined)}
+      />
+      {/* V401-01-fix-1: the same stop-and-confirm as a folder delete; the undo toast still follows the delete. */}
+      <ConfirmDialog
+        open={Boolean(deleteProgressionTarget)}
+        title={`「${deleteProgressionTarget?.row.name ?? ""}」を削除しますか？`}
+        description="この進行を Vault から削除します。削除直後は右下の「元に戻す」から戻せます。"
+        confirmLabel="進行を削除"
+        cancelLabel="戻る"
+        tone="danger"
+        onConfirm={() => {
+          if (deleteProgressionTarget && requestDeleteProgression) {
+            requestDeleteProgression(deleteProgressionTarget.row.idea, deleteProgressionTarget.row.block);
+          }
+          setDeleteProgressionTarget(undefined);
+        }}
+        onCancel={() => setDeleteProgressionTarget(undefined)}
+      />
+      {dragGhost ? (
+        <span
+          className="lv-midi-drag-ghost"
+          style={{
+            left: Math.max(8, Math.min(dragGhost.x + 14, window.innerWidth - GHOST_MARGIN_WIDTH)),
+            top: Math.max(8, Math.min(dragGhost.y + 12, window.innerHeight - GHOST_MARGIN_HEIGHT)),
+          }}
+          aria-hidden="true"
+        >
+          <span className="lv-midi-drag-ghost-name">{dragGhost.name}</span>
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -428,54 +932,127 @@ function OrphanIdeas({ ideas, openDetail }: { ideas: SongIdea[]; openDetail: (id
   );
 }
 
-interface RowsProps {
-  entries: Entry[];
+/** P26 C5 R18: the list mixes 48px folder rows, 58px progression rows and the 未分類 heading. */
+export type VaultListItem =
+  | { kind: "folder"; folder: VaultFolder; open: boolean; count: number; height: number }
+  | { kind: "row"; entry: Entry; index: number; folderId?: string; height: number }
+  | { kind: "empty-folder"; folder: VaultFolder; height: number }
+  | { kind: "unclassified"; count: number; height: number };
+
+function VaultList({ items, selectedIndex, viewportHeight, renderItem, onContextMenu }: {
+  items: readonly VaultListItem[];
   selectedIndex: number;
-  showDegrees: boolean;
-  copy: AppCopy;
-  onSelect: (index: number) => void;
-  onOpen: (entry: Entry) => void;
-  onPin: (entry: Entry) => void;
-  onPreviewError: (error: unknown) => void;
-}
-
-type ListItem = { kind: "row"; entry: Entry; index: number };
-
-/** P23-59-fix-3 §1c: the rows only (the 今週 / 今月 / それより前 headings are gone; each row carries its date). */
-function listItems(entries: Entry[]): ListItem[] {
-  return entries.map((entry, index) => ({ kind: "row", entry, index }));
-}
-
-function ProgressionRows({ entries, selectedIndex, onSelect, onOpen, onPin, ...rest }: RowsProps) {
-  const items = useMemo(() => listItems(entries), [entries]);
-  const render = (item: ListItem) => (
-    <ProgressionRow
-      key={item.entry.row.id}
-      entry={item.entry}
-      selected={item.index === selectedIndex}
-      onSelect={() => onSelect(item.index)}
-      onOpen={() => onOpen(item.entry)}
-      onPin={() => onPin(item.entry)}
-      {...rest}
-    />
+  viewportHeight: number;
+  renderItem: (item: VaultListItem, width: number | undefined) => ReactNode;
+  onContextMenu?: (event: MouseEvent) => void;
+}) {
+  // P26 C4 R15: one measurement for the whole list; rows never run their own ResizeObserver.
+  const listRef = useRef<HTMLDivElement>(null);
+  const width = useElementWidth(listRef);
+  const render = (item: VaultListItem) => (
+    <div
+      key={itemKey(item)}
+      className="lv-vault-list-item"
+      /* V401-01: an 未分類 row is a drop lane by itself, so a folder's row can be dropped on any of them.
+         The row stays the direct child of this wrapper (the list's own selectors read it that way). */
+      data-drop-folder={isUnclassifiedRow(item) ? "unclassified" : undefined}
+      style={{ height: item.height }}
+    >
+      {renderItem(item, width)}
+    </div>
   );
-  if (entries.length <= progressionVirtualizationThreshold) return <div className="lv-vault-list">{items.map(render)}</div>;
-  return <VirtualizedProgressionRows items={items} selectedIndex={selectedIndex} render={render} />;
+  if (items.length <= progressionVirtualizationThreshold) {
+    return (
+      <div ref={listRef} className="lv-vault-list" onContextMenu={onContextMenu}>
+        {folderGroups(items).map((group) => group.folder === undefined
+          ? render(group.rows[0]!)
+          : (
+            <Fragment key={itemKey(group.folder)}>
+              {render(group.folder)}
+              <FolderDrawer open={group.folder.open}>{group.rows.map(render)}</FolderDrawer>
+            </Fragment>
+          ))}
+      </div>
+    );
+  }
+  return <div ref={listRef} className="lv-vault-list-frame"><VirtualizedVaultList items={items} selectedIndex={selectedIndex} viewportHeight={viewportHeight} render={render} onContextMenu={onContextMenu} /></div>;
 }
 
-/** Only the rows in view are drawn; every row has the same height, so every offset is known. */
-function VirtualizedProgressionRows({ items, selectedIndex, render }: {
-  items: ListItem[];
+function isUnclassifiedRow(item: VaultListItem): boolean {
+  return item.kind === "row" && item.folderId === undefined;
+}
+
+interface VaultFolderGroup {
+  folder?: Extract<VaultListItem, { kind: "folder" }>;
+  rows: VaultListItem[];
+}
+
+/**
+ * V401-01: in the usual (non-virtual) list a folder's heading and the rows under it become one group, so the rows can
+ * fold away under the heading. The virtual list keeps its flat rows for speed and draws no drawer.
+ */
+function folderGroups(items: readonly VaultListItem[]): VaultFolderGroup[] {
+  const groups: VaultFolderGroup[] = [];
+  for (const item of items) {
+    const previous = groups[groups.length - 1];
+    const underFolder = item.kind === "empty-folder" || (item.kind === "row" && item.folderId !== undefined);
+    if (underFolder && previous?.folder !== undefined) {
+      previous.rows.push(item);
+      continue;
+    }
+    if (item.kind === "folder") groups.push({ folder: item, rows: [] });
+    else groups.push({ rows: [item] });
+  }
+  return groups;
+}
+
+/**
+ * V401-01: the rows of a folder fold away under its heading — in over 200ms, out over 180ms. While the drawer closes
+ * the rows last drawn stay on screen (the list has already stopped building them); then the drawer leaves the DOM, so
+ * a closed folder holds no rows at all.
+ */
+function FolderDrawer({ open, children }: { open: boolean; children: ReactNode }) {
+  // The rows last drawn are kept only for the fold-out: a closing drawer has no rows from the list any more.
+  const lastRows = useRef<ReactNode>(children);
+  if (open) lastRows.current = children;
+  return (
+    <Presence show={open} exitMs={180}>
+      {(presence) => (
+        <div className="lv-folder-drawer" data-presence={presence.state} onTransitionEnd={presence.onTransitionEnd}>
+          <div className="lv-folder-drawer-inner">{lastRows.current}</div>
+        </div>
+      )}
+    </Presence>
+  );
+}
+
+function itemKey(item: VaultListItem): string {
+  if (item.kind === "folder") return `folder:${item.folder.id}`;
+  if (item.kind === "empty-folder") return `empty-folder:${item.folder.id}`;
+  if (item.kind === "row") return `row:${item.entry.row.id}`;
+  return "unclassified";
+}
+
+/** Only the items in view are drawn; the offsets are the prefix sums of the 48/58px heights. */
+function VirtualizedVaultList({ items, selectedIndex, viewportHeight, render, onContextMenu }: {
+  items: readonly VaultListItem[];
   selectedIndex: number;
-  render: (item: ListItem) => ReactNode;
+  /** P26 C12m: measured from `.lv-vault-list-zone` (not the old fixed 560px). */
+  viewportHeight: number;
+  render: (item: VaultListItem) => ReactNode;
+  onContextMenu?: (event: MouseEvent) => void;
 }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
-  const offsets = useMemo(() => items.map((_, position) => position * ROW_HEIGHT), [items]);
-  const total = items.length * ROW_HEIGHT;
-  const overscan = 6 * ROW_HEIGHT;
-  const shown = items.map((item, position) => ({ item, top: offsets[position]! }))
-    .filter(({ top }) => top + ROW_HEIGHT >= scrollTop - overscan && top <= scrollTop + VIRTUAL_VIEWPORT_HEIGHT + overscan);
+  const { offsets, total, shown } = useMemo(() => {
+    const nextOffsets: number[] = [];
+    let top = 0;
+    for (const item of items) { nextOffsets.push(top); top += item.height; }
+    const overscan = 6 * ROW_HEIGHT;
+    const visible = items.map((item, position) => ({ item, top: nextOffsets[position]! }))
+      .filter(({ item, top: itemTop }) => itemTop + item.height >= scrollTop - overscan && itemTop <= scrollTop + viewportHeight + overscan);
+    return { offsets: nextOffsets, total: top, shown: visible };
+  }, [items, scrollTop, viewportHeight]);
 
   // Keep the keyboard-selected row in view.
   useEffect(() => {
@@ -483,72 +1060,200 @@ function VirtualizedProgressionRows({ items, selectedIndex, render }: {
     const position = items.findIndex((item) => item.kind === "row" && item.index === selectedIndex);
     if (!viewport || position < 0) return;
     const rowTop = offsets[position]!;
+    const height = items[position]!.height;
     if (rowTop < viewport.scrollTop) viewport.scrollTop = rowTop;
-    else if (rowTop + ROW_HEIGHT > viewport.scrollTop + VIRTUAL_VIEWPORT_HEIGHT) viewport.scrollTop = rowTop + ROW_HEIGHT - VIRTUAL_VIEWPORT_HEIGHT;
-  }, [items, offsets, selectedIndex]);
+    else if (rowTop + height > viewport.scrollTop + viewportHeight) viewport.scrollTop = rowTop + height - viewportHeight;
+  }, [items, offsets, selectedIndex, viewportHeight]);
 
   return (
     <div
       ref={viewportRef}
       className="lv-vault-list overflow-y-auto"
-      style={{ height: VIRTUAL_VIEWPORT_HEIGHT }}
+      style={{ height: viewportHeight }}
       onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+      onContextMenu={onContextMenu}
       data-virtualized="true"
       data-row-height={ROW_HEIGHT}
     >
       <div className="relative" style={{ height: total }}>
         {shown.map(({ item, top }) => (
-          <div
-            key={item.entry.row.id}
-            className="absolute inset-x-0"
-            style={{ top, height: ROW_HEIGHT }}
-          >
-            {render(item)}
-          </div>
+          <div key={itemKey(item)} className="absolute inset-x-0" style={{ top, height: item.height }}>{render(item)}</div>
         ))}
       </div>
     </div>
   );
 }
 
-function ProgressionRow({ entry, selected, showDegrees, copy, onSelect, onOpen, onPin, onPreviewError }: {
+function FolderRow({ folder, open, count, selected, renaming, dropState, onToggle, onRename, onCancelRename, onContextMenu }: {
+  folder: VaultFolder;
+  open: boolean;
+  count: number;
+  selected: boolean;
+  renaming?: boolean;
+  dropState: "hint" | "over" | undefined;
+  onToggle: () => void;
+  onRename: (name: string) => void;
+  onCancelRename: () => void;
+  onContextMenu: (event: MouseEvent) => void;
+}) {
+  return (
+    <div
+      className="lv-folder-row"
+      role="button"
+      tabIndex={0}
+      data-open={open || undefined}
+      data-selected={selected || undefined}
+      data-drop={dropState}
+      data-drop-folder={folder.id}
+      aria-expanded={open}
+      onClick={(event) => { if (!renaming) { event.stopPropagation(); onToggle(); } }}
+      onKeyDown={(event) => {
+        if (renaming) return;
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onToggle(); }
+        else if (event.key === "ArrowRight" && !open) { event.preventDefault(); onToggle(); }
+        else if (event.key === "ArrowLeft" && open) { event.preventDefault(); onToggle(); }
+      }}
+      onContextMenu={onContextMenu}
+    >
+      <span className="lv-folder-chevron" data-open={open || undefined} aria-hidden="true"><ChevronRight size={16} aria-hidden="true" /></span>
+      <span className="lv-folder-icon" aria-hidden="true">{open ? <FolderOpen size={16} aria-hidden="true" /> : <Folder size={16} aria-hidden="true" />}</span>
+      <span className="lv-folder-name">
+        {renaming
+          ? <input
+              className="lv-folder-rename"
+              aria-label="フォルダ名"
+              autoFocus
+              defaultValue={folder.name}
+              maxLength={40}
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") { event.preventDefault(); onRename(event.currentTarget.value); }
+                else if (event.key === "Escape") { event.preventDefault(); onCancelRename(); }
+              }}
+              onBlur={(event) => onRename(event.currentTarget.value)}
+            />
+          : <span className="lv-folder-label">{folder.name}</span>}
+      </span>
+      {dropState === "over" ? <span className="lv-folder-drop">ここへ移動</span> : null}
+      <span className="lv-folder-count">{count}</span>
+    </div>
+  );
+}
+
+function EmptyFolderRow({ folder }: { folder: VaultFolder }) {
+  return <div className="lv-folder-empty" data-folder-id={folder.id}>まだ進行がありません。ここへドラッグして入れられます</div>;
+}
+
+function UnclassifiedHeader({ count, dropState, onContextMenu }: {
+  count: number;
+  dropState: "hint" | "over" | undefined;
+  onContextMenu: (event: MouseEvent) => void;
+}) {
+  return (
+    <div className="lv-unclassified-head" data-drop={dropState} data-drop-folder="unclassified" onContextMenu={onContextMenu}>
+      <span className="lv-unclassified-name">未分類</span>
+      <span className="lv-unclassified-count">{count}</span>
+      <span className="lv-unclassified-hint">{dropState ? "ここへ落とすと未分類へ戻ります" : "フォルダの外にある進行"}</span>
+    </div>
+  );
+}
+
+interface VaultContextEntry {
+  label: ReactNode;
+  hint?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  onSelect: () => void;
+}
+type VaultContextItem = VaultContextEntry | { separator: true };
+
+function VaultContextMenu({ x, y, items, onClose }: { x: number; y: number; items: readonly VaultContextItem[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) onClose(); };
+    const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    document.addEventListener("pointerdown", close, true);
+    document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("pointerdown", close, true); document.removeEventListener("keydown", key); };
+  }, [onClose]);
+  const box = ref.current?.getBoundingClientRect();
+  const left = box ? Math.max(8, Math.min(x, window.innerWidth - box.width - 10)) : x;
+  const top = box ? Math.max(8, Math.min(y, window.innerHeight - box.height - 10)) : y;
+  return (
+    <div ref={ref} className="lv-vault-ctx" role="menu" style={{ left, top }} data-testid="vault-context-menu">
+      {items.map((item, index) => "separator" in item
+        ? <div key={`sep-${index}`} className="lv-vault-ctx-sep" role="separator" />
+        : <button key={index} type="button" role="menuitem" className="lv-vault-ctx-item" data-danger={item.danger || undefined} disabled={item.disabled} onClick={() => { onClose(); item.onSelect(); }}>
+            <span>{item.label}</span>{item.hint ? <small>{item.hint}</small> : null}
+          </button>)}
+    </div>
+  );
+}
+
+function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegrees, copy, suppressClick, onSelect, onOpen, onPin, onPreviewError, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, onContextMenu }: {
   entry: Entry;
   selected: boolean;
+  width?: number;
+  dragging?: boolean;
+  /** P26 C8: the 2px line where the dragged row would go. */
+  dropEdge?: "before" | "after";
   showDegrees: boolean;
   copy: AppCopy;
+  /** P26 C12a: the click that follows a pointer drag is dropped once. */
+  suppressClick?: MutableRefObject<boolean>;
   onSelect: () => void;
   onOpen: () => void;
   onPin: () => void;
   onPreviewError: (error: unknown) => void;
+  onPointerDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerMove?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerUp?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onPointerCancel?: (event: ReactPointerEvent<HTMLDivElement>) => void;
+  onLostPointerCapture?: () => void;
+  onContextMenu?: (event: MouseEvent) => void;
 }) {
   const { row, match } = entry;
   const { sound: previewSound } = usePreviewSound();
-  const playback = usePlaybackState();
   const source = sourceOf(row);
-  const playing = playback.status !== "idle" && samePlaybackSource(playback.source, source);
+  // P26 C4 R15: subscribe to this source only, never to the whole playback state.
+  const playing = useSourcePlaying(source);
   const current = useTimelinePlayhead(source, row.block.chords, row.bpm, beatsPerBar(row.block.timeSignature));
   const chords = row.block.chords;
   const degrees = chords.map((item) => degreeOf(item.chord, row.key)?.label);
   const roles = useMemo(() => chordRoles(row.block, row.key), [row.block, row.key]);
   const allChords = chords.map((item) => item.chord.label).join(" · ");
-  const meta = [row.key ? keyName(row.key) : "キーなし", `${row.bars}小節`].join(" · ");
+  const meta = [row.key ? keyName(row.key) : "キーなし", `${row.bars}小節`, row.bpm ? `${row.bpm} BPM` : undefined].filter(Boolean).join(" · ");
   const pinned = Boolean(row.block.pinned);
   const [favPop, triggerFavPop, clearFavPop] = useTransientFlag(300);
   // V2: the first click chooses the row (its contents show on the right); a click on the chosen row, or a double click, opens it.
   const press = (event: MouseEvent) => {
+    if (suppressClick?.current) { suppressClick.current = false; return; }
     if (event.detail > 1) return;
     if (selected) onOpen();
     else onSelect();
   };
+  const compact = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1439px)").matches;
+  const titleWidth = row.folderId ? (compact ? 150 : 187) : (compact ? 171 : 215);
+  const bandWidth = width ? Math.max(120, width - titleWidth - 227) : undefined;
   return (
     <div
       data-selected={selected}
       data-playing={playing}
       data-row-id={row.id}
+      data-folder={row.folderId ?? undefined}
+      data-dragging={dragging || undefined}
+      data-drop-edge={dropEdge}
       className="lv-vault-row"
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onLostPointerCapture={onLostPointerCapture}
+      onContextMenu={onContextMenu}
       onClick={press}
       onDoubleClick={onOpen}
     >
+      <span className="lv-vault-drag" aria-hidden="true" title="ドラッグしてフォルダ移動">⋮⋮</span>
       <div className="lv-vault-play" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
         <button
           type="button"
@@ -558,7 +1263,7 @@ function ProgressionRow({ entry, selected, showDegrees, copy, onSelect, onOpen, 
           title={playing ? copy.common.stop : copy.common.preview}
           onClick={() => void playbackController.toggle(source, requestOf(row, previewSound)).catch(onPreviewError)}
         >
-          {playing ? <StopIcon size={16} /> : <PlayIcon size={16} />}
+          {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
         </button>
       </div>
       <button
@@ -581,13 +1286,14 @@ function ProgressionRow({ entry, selected, showDegrees, copy, onSelect, onOpen, 
         ) : (
           <span className="lv-vault-progression-secondary">
             <span className="lv-vault-source" data-source={row.source}>{progressionSourceLabels[row.source]}</span>
-            {meta}
+            <span className="lv-vault-progression-facts">{meta}</span>
           </span>
         )}
       </button>
       <ChordBand
         row={row}
         match={match}
+        width={bandWidth}
         current={playing ? current : -1}
         degrees={showDegrees ? degrees : undefined}
         roles={roles}
@@ -596,41 +1302,58 @@ function ProgressionRow({ entry, selected, showDegrees, copy, onSelect, onOpen, 
         onPreviewError={onPreviewError}
       />
       <div className="lv-vault-actions" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-        <IconButton
-          variant="ghost"
-          className={`lv-fav-btn ${pinned ? "text-[var(--lv-accent)]" : "text-[var(--lv-text-muted)]"}`}
+        <button
+          type="button"
+          className="lv-vault-date"
+          aria-label={copy.library.openProgression}
+          title={copy.library.openProgression}
+          onClick={(event) => {
+            if (event.detail > 1) return;
+            onOpen();
+          }}
+        >
+          {formatDate(row.block.capturedAt)}
+        </button>
+        {/* P26 C9i: the date, then 開いて編集, then ♥. The pencil opens the detail without choosing the row. */}
+        <button
+          type="button"
+          className="lv-vault-edit"
+          aria-label="開いて編集"
+          title="開いて編集"
+          onClick={(event) => {
+            if (event.detail > 1) return;
+            onOpen();
+          }}
+        >
+          <Pencil size={16} />
+        </button>
+        <button
+          type="button"
+          className="lv-vault-fav"
           data-pop={favPop ? "true" : undefined}
           aria-pressed={pinned}
+          aria-label={pinned ? copy.library.removeFavorite : copy.library.addFavorite}
+          title={pinned ? copy.library.removeFavorite : copy.library.addFavorite}
           onClick={() => {
             if (!pinned) triggerFavPop();
             else clearFavPop();
             onPin();
           }}
-          label={pinned ? copy.library.removeFavorite : copy.library.addFavorite}
         >
           <FavoriteIcon size={16} fill={pinned ? "currentColor" : "none"} />
           <FavoriteDots />
-        </IconButton>
-        <IconButton
-          variant="ghost"
-          className="text-[var(--lv-text-muted)]"
-          onClick={(event) => {
-            if (event.detail > 1) return;
-            onOpen();
-          }}
-          label={copy.library.openProgression}
-        >
-          <ChevronRight aria-hidden="true" size={20} />
-        </IconButton>
+        </button>
       </div>
     </div>
   );
 }
 
 /** One line of chord frames: width follows the chord's length, repeats merge, a click auditions, the role colours the frame's mark. */
-function ChordBand({ row, match, current, degrees, roles, label, sound, onPreviewError }: {
+function ChordBand({ row, match, width, current, degrees, roles, label, sound, onPreviewError }: {
   row: VaultRow;
   match?: VaultMatch;
+  /** P26 C4 R15: measured once by the list; no observer per row. */
+  width?: number;
   /** Index of the chord the row's timeline is on, -1 when it is not playing. */
   current: number;
   degrees?: (string | undefined)[];
@@ -640,39 +1363,42 @@ function ChordBand({ row, match, current, degrees, roles, label, sound, onPrevie
   onPreviewError: (error: unknown) => void;
 }) {
   const groups = useMemo(() => groupChords(row.block.chords), [row.block.chords]);
-  const ref = useRef<HTMLDivElement>(null);
-  const width = useElementWidth(ref);
   const degreeOfGroup = (group: ChordBandGroup) => degrees?.[group.first];
-  const { shown, restBars } = layoutChordBand(groups, width ?? Number.POSITIVE_INFINITY, row.bars, degreeOfGroup);
-  const playback = usePlaybackState();
+  // P26 R19: take the frames that fit the measured band, with the design's maximum of six; the remainder becomes
+  // +N bars, never a clipped chip.
+  const fitted = layoutChordBand(groups, width ?? 1200, row.bars, degreeOfGroup);
+  const shownCount = Math.min(fitted.shown, 6);
+  const shownGroups = groups.slice(0, shownCount);
+  const hidden = groups[shownCount];
+  const restBars = shownCount === fitted.shown
+    ? fitted.restBars
+    : hidden ? Math.max(1, row.bars - (hidden.bar - (groups[0]?.bar ?? 1))) : 0;
+  const playingKey = usePlayingSourceKey();
   return (
-    <div ref={ref} className="lv-vault-chips" aria-label={label} data-degrees={Boolean(degrees) || undefined}>
-      {groups.slice(0, shown).map((group) => {
+    <div className="lv-vault-chips" aria-label={label} data-degrees={Boolean(degrees) || undefined} style={width ? { maxWidth: width } : undefined}>
+      {shownGroups.map((group) => {
         const source: PlayingSource = { kind: "vault", id: `vault-chord:${row.id}:${group.first}` };
-        const auditioning = playback.status !== "idle" && samePlaybackSource(playback.source, source);
+        const auditioning = playingKey === `${source.kind}:${source.id}`;
         const degree = degreeOfGroup(group);
         return (
           <button
             key={group.first}
             type="button"
             className="lv-vault-chip"
-            style={{ width: groupWidth(group, degree) }}
             data-fn={roles[group.first] || undefined}
             data-current={group.indices.includes(current) || auditioning}
             data-match={Boolean(match && group.indices.some((index) => index >= match.start && index <= match.end))}
             aria-label={`${group.label} を試聴`}
-            title={group.label.length > FULL_NAME_CHARS ? group.label : undefined}
+            title={group.label}
             onClick={(event) => {
               event.stopPropagation();
               void auditionSavedChord(row.block, group.first, source, sound).catch(onPreviewError);
             }}
             onDoubleClick={(event) => event.stopPropagation()}
           >
-            <span className="lv-vault-chip-name">
-              <span className="lv-vault-chip-label">{displayChordLabel(group.label)}</span>
-              {group.indices.length > 1 ? <span className="lv-vault-chip-count">×{group.indices.length}</span> : null}
-            </span>
-            {degree ? <small className="lv-vault-chip-degree">{displayDegreeLabel(degree)}</small> : null}
+            <span className="lv-vault-chip-label">{displayChordLabel(group.label)}</span>
+            {degree ? <small className="lv-vault-chip-degree">{displayDegreeLabel(degree)}{group.indices.length > 1 ? ` ×${group.indices.length}` : ""}</small>
+              : group.indices.length > 1 ? <small className="lv-vault-chip-degree">×{group.indices.length}</small> : null}
           </button>
         );
       })}
@@ -682,19 +1408,23 @@ function ChordBand({ row, match, current, degrees, roles, label, sound, onPrevie
 }
 
 /** V2・V7・V8: the chosen progression's contents on the right. */
-function ProgressionPreview({ entry, rows, showDegrees, sound, onSelectRow, onOpen, onCopy, onVoicingLoop, onChordDojo, onBassPractice, setToast, onPreviewError }: {
+function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen, onCopy, onVoicingLoop, onChordDojo, onBassPractice, onUpdateBlock, setToast, onPreviewError, onDelete }: {
   entry: Entry;
-  rows: readonly VaultRow[];
+  folder?: VaultFolder;
+  fading?: boolean;
   showDegrees: boolean;
   sound: PreviewSound;
-  onSelectRow: (id: string) => void;
   onOpen: () => void;
   onCopy: () => boolean | Promise<boolean> | void;
   onVoicingLoop?: () => void;
   onChordDojo?: () => void;
   onBassPractice?: () => void;
+  /** P26 C3 R10: a tag change in the Vault is saved at once (no notice, no undo). */
+  onUpdateBlock: (changes: Partial<SavedProgressionBlock>) => void;
   setToast: (toast: string) => void;
   onPreviewError: (error: unknown) => void;
+  /** V401-01: 進行を削除 beside the folder tag. */
+  onDelete?: () => void;
 }) {
   const { row } = entry;
   const source = sourceOf(row);
@@ -704,12 +1434,25 @@ function ProgressionPreview({ entry, rows, showDegrees, sound, onSelectRow, onOp
   const [copied, triggerCopied, clearCopied] = useTransientFlag(1100);
   useEffect(() => { clearCopied(); }, [row.id, clearCopied]);
   const roles = useMemo(() => chordRoles(row.block, row.key), [row.block, row.key]);
-  const same = useMemo(() => sameMotion(row, rows), [row, rows]);
   const opens = useMemo(() => {
     const since = Date.now() - WEEK_MS;
     return loadPracticeOpens().filter((open) => open.ideaId === row.idea.id && open.blockId === row.block.id && Date.parse(open.at) > since).length;
   }, [row.block.id, row.idea.id]);
-  const memo = splitProgressionMemo(row.block.memo).free;
+  // P26 C3 R9-3/R10: the same pills as the progression page; a press saves at once.
+  const mine = row.block.tags;
+  const tagEntries = [
+    ...mine.map((tag) => ({ id: tag, label: tagLabel(tag), mine: true })),
+    ...row.tags.filter((tag) => !mine.includes(tag)).map((tag) => ({ id: tag, label: tagLabel(tag), mine: false })),
+  ];
+  const removeTag = (tag: { id: string; mine: boolean }) => {
+    if (tag.mine) onUpdateBlock({ tags: mine.filter((entry) => entry !== tag.id) });
+    else onUpdateBlock({ suppressedAutoTags: suppressAutoTag(row.block.suppressedAutoTags, tag.id) });
+  };
+  const addTag = (tag: string) => {
+    if (!tag || tagEntries.some((entry) => entry.label === tag)) return false;
+    onUpdateBlock({ tags: [...mine, tag] });
+    return true;
+  };
   const [midiExportEnabled] = useState(isProgressionMidiExportEnabled);
   const midiExport = useMemo(() => {
     if (!midiExportEnabled) return undefined;
@@ -731,13 +1474,47 @@ function ProgressionPreview({ entry, rows, showDegrees, sound, onSelectRow, onOp
     row.bpm ? `${row.bpm} BPM` : "BPM なし",
     `${row.bars}小節`,
     progressionSourceLabels[row.source],
-    `${formatDate(row.block.capturedAt)}に保存`,
-  ];
+  ].join(" · ");
   return (
-    <aside className="lv-vault-preview" aria-label="選んだ進行" data-testid="vault-preview">
+    <aside className="lv-vault-preview" aria-label="選んだ進行" data-testid="vault-preview" data-fading={fading || undefined}>
       <div className="lv-vault-preview-body">
-        <h2 className="lv-vault-preview-title">{row.name}</h2>
-        <p className="lv-vault-preview-meta">{meta.map((part) => <span key={part}>{part}</span>)}</p>
+        <div className="lv-vault-preview-head">
+          <h2 className="lv-vault-preview-title" title={row.name}>{row.name}</h2>
+          <span className="lv-vault-preview-folder" data-none={folder ? undefined : true}>{folder?.name ?? "未分類"}</span>
+          {onDelete ? (
+            <button
+              type="button"
+              className="lv-vault-preview-delete"
+              data-testid="vault-preview-delete"
+              aria-label="この進行を削除"
+              title="この進行を削除"
+              onClick={onDelete}
+            >
+              <Trash2 aria-hidden="true" size={16} />
+            </button>
+          ) : null}
+        </div>
+        <div className="lv-vault-preview-meta-row">
+          <span className="lv-vault-preview-meta">{meta}</span>
+          <span className="lv-vault-preview-week">今週 {opens}回</span>
+        </div>
+        <ProgressionChordCards
+          cards={row.block.chords.map((item, index) => {
+            const degree = degreeOf(item.chord, row.key)?.label;
+            return {
+              key: item.eventId ?? `${item.bar}:${item.beat}:${index}`,
+              label: item.chord.label,
+              ...(showDegrees && degree ? { degree } : {}),
+              ...(roles[index] ? { fn: roles[index] } : {}),
+              current: playing && current === index,
+            };
+          })}
+          ariaLabel={(label) => `${label} を鳴らす`}
+          onAudition={(index) => void auditionSavedChord(row.block, index, { kind: "vault", id: `vault-preview:${row.id}:${index}` }, sound).catch(onPreviewError)}
+        />
+        <div className="lv-vault-preview-roll">
+          <LoopRoll block={row.block} limit={row.block.chords.length} source={source} current={current} bpm={row.bpm} beatsPerBar={beatsPerBar(row.block.timeSignature)} />
+        </div>
         <div className="lv-vault-preview-play">
           <button
             type="button"
@@ -746,75 +1523,19 @@ function ProgressionPreview({ entry, rows, showDegrees, sound, onSelectRow, onOp
             aria-pressed={playing}
             onClick={() => void playbackController.toggle(source, requestOf(row, sound)).catch(onPreviewError)}
           >
-            {playing ? <StopIcon size={20} /> : <PlayIcon size={20} />}
+            {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
+            <span>{playing ? "停止" : "再生"}</span>
           </button>
-          <span className="text-xs text-[var(--lv-text-muted)]">コードを押すと、その音が鳴ります</span>
         </div>
-        <div className="lv-vault-preview-chords">
-          {row.block.chords.map((item, index) => {
-            const chordSource: PlayingSource = { kind: "vault", id: `vault-preview:${row.id}:${index}` };
-            const degree = degreeOf(item.chord, row.key)?.label;
-            return (
-              <button
-                key={item.eventId ?? `${item.bar}:${item.beat}:${index}`}
-                type="button"
-                className="lv-vault-preview-chord"
-                data-fn={roles[index] || undefined}
-                data-current={playing && current === index}
-                aria-label={`${item.chord.label} を鳴らす`}
-                onClick={() => void auditionSavedChord(row.block, index, chordSource, sound).catch(onPreviewError)}
-              >
-                {showDegrees && degree ? <small>{displayDegreeLabel(degree)}</small> : <small aria-hidden="true">&nbsp;</small>}
-                <b>{displayChordLabel(item.chord.label)}</b>
-              </button>
-            );
-          })}
-        </div>
-        <div className="lv-vault-preview-roll">
-          <LoopRoll block={row.block} limit={row.block.chords.length} source={source} current={current} bpm={row.bpm} beatsPerBar={beatsPerBar(row.block.timeSignature)} />
-        </div>
-        <dl className="lv-vault-preview-facts">
-          <div>
-            <dt>Chord Dojo</dt>
-            <dd className="lv-vault-preview-dojo"><PracticeProgressBadge block={row.block} effectiveKeySignature={row.key} /></dd>
-          </div>
-          <div>
-            <dt>この 1 週間で開いた</dt>
-            <dd>{opens} 回</dd>
-          </div>
-        </dl>
-        {row.tags.length ? (
-          <section aria-label="タグ">
-            <h3 className="lv-vault-preview-section">タグ</h3>
-            <p className="lv-vault-preview-tags">{row.tags.map((tag) => <span key={tag} className="lv-vault-tag">{tagLabel(tag)}</span>)}</p>
-          </section>
-        ) : null}
-        {memo ? (
-          <section aria-label="メモ">
-            <h3 className="lv-vault-preview-section">メモ</h3>
-            <p className="lv-vault-preview-memo">{memo}</p>
-          </section>
-        ) : null}
-        {same.length ? (
-          <section aria-label="同じ動きの進行" data-testid="vault-same-motion">
-            <h3 className="lv-vault-preview-section">同じ動きの進行（キー違い）</h3>
-            <ul className="lv-vault-same">
-              {same.map((other) => (
-                <li key={other.id}>
-                  <button type="button" className="lv-vault-same-row" onClick={() => onSelectRow(other.id)}>
-                    <span className="min-w-0 flex-1 truncate">{other.name}</span>
-                    <span className="text-[11px] text-[var(--lv-text-muted)]">{other.key ? keyName(other.key) : "キーなし"}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+        <section aria-label="タグ">
+          <ProgressionTagPills tags={tagEntries} onRemove={removeTag} onAdd={addTag} testId="vault-preview-tags"/>
+        </section>
       </div>
       <div className="lv-vault-preview-actions">
         {midiExport ? (
           <ProgressionMidiControl
             label="MIDI を DAW へドラッグ"
+            progressionName={row.name}
             result={midiExport.result}
             disabledReason={midiExport.disabledReason}
             setToast={(message) => setToast(message)}
@@ -840,25 +1561,22 @@ function ProgressionPreview({ entry, rows, showDegrees, sound, onSelectRow, onOp
           </Button>
         </div>
         {onVoicingLoop || onChordDojo || (bassPracticeUsable && onBassPractice) ? (
-          <div className="lv-vault-go-group" role="group" aria-labelledby="lv-vault-go-head">
-            <p className="lv-vault-go-head" id="lv-vault-go-head">練習で使う</p>
-            <div className="lv-vault-go-row">
-              {onVoicingLoop ? (
-                <Button variant="neutral" className="lv-vault-go" onClick={onVoicingLoop}>
-                  <span className="lv-vault-go-mark" data-kind="vl" aria-hidden="true">VL</span><span className="lv-vault-go-name">Voicing Loop<span className="lv-vault-go-verb"> で弾く</span></span><ChevronRight aria-hidden="true" size={16} />
-                </Button>
-              ) : null}
-              {onChordDojo ? (
-                <Button variant="neutral" className="lv-vault-go" onClick={onChordDojo}>
-                  <span className="lv-vault-go-mark" data-kind="cd" aria-hidden="true">CD</span><span className="lv-vault-go-name">Chord Dojo<span className="lv-vault-go-verb"> で覚える</span></span><ChevronRight aria-hidden="true" size={16} />
-                </Button>
-              ) : null}
-              {bassPracticeUsable && onBassPractice ? (
-                <Button variant="neutral" className="lv-vault-go" data-testid="vault-go-bass" onClick={onBassPractice}>
-                  <span className="lv-vault-go-mark" data-kind="bp" aria-hidden="true">BP</span><span className="lv-vault-go-name">Bass Practice<span className="lv-vault-go-verb"> でベースを弾く</span></span><ChevronRight aria-hidden="true" size={16} />
-                </Button>
-              ) : null}
-            </div>
+          <div className="lv-vault-go-group" role="group" aria-label="練習で使う">
+            {onVoicingLoop ? (
+              <Button variant="neutral" className="lv-vault-go" onClick={onVoicingLoop}>
+                <span className="lv-vault-go-mark" data-kind="vl" aria-hidden="true">VL</span><span className="lv-vault-go-name">Voicing Loop<span className="lv-vault-go-verb"> で弾く</span></span><ChevronRight aria-hidden="true" size={16} />
+              </Button>
+            ) : null}
+            {onChordDojo ? (
+              <Button variant="neutral" className="lv-vault-go" onClick={onChordDojo}>
+                <span className="lv-vault-go-mark" data-kind="cd" aria-hidden="true">CD</span><span className="lv-vault-go-name">Chord Dojo<span className="lv-vault-go-verb"> で覚える</span></span><ChevronRight aria-hidden="true" size={16} />
+              </Button>
+            ) : null}
+            {bassPracticeUsable && onBassPractice ? (
+              <Button variant="neutral" className="lv-vault-go" data-testid="vault-go-bass" onClick={onBassPractice}>
+                <span className="lv-vault-go-mark" data-kind="bp" aria-hidden="true">BP</span><span className="lv-vault-go-name">Bass Practice<span className="lv-vault-go-verb"> でベースを弾く</span></span><ChevronRight aria-hidden="true" size={16} />
+              </Button>
+            ) : null}
           </div>
         ) : null}
       </div>

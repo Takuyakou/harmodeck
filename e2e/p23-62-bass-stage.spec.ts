@@ -13,6 +13,8 @@ import { setTakePlan, stageMicrophone } from "./helpers/bass-stage";
 import { captureReportShot } from "./helpers/reportShots";
 import { createMidiFixture } from "./helpers/midiFixture";
 import { bassPracticeFromVault } from "./helpers/practice";
+import type { BassAnalysis } from "../src/features/bass-practice/midi/analysis";
+import { syntheticMicrophone, openSyntheticBass, recordSyntheticBass } from "./helpers/bass-ui";
 
 /**
  * P23-62: the Bass Practice stage (1 聴く → 2 弾く → 3 結果) for 度数・リズム・ルートの動き. P23-63 puts
@@ -247,6 +249,9 @@ test.describe("with a microphone", () => {
 
     await expect(view.locator("[data-testid='degree-record']")).toBeEnabled();
     await view.locator("[data-testid='degree-record']").click();
+    // P26 B2: moved here from the report-screenshot test — the count-in is the only place these show.
+    await expect(view.locator(".bp-count")).toBeVisible({ timeout: 20_000 });
+    await expect(view).toContainText("クリックに合わせて弾いてください", { timeout: 20_000 });
     await expect(view).toHaveAttribute("data-stage-step", "1", { timeout: 10_000 });
     await expect(view).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
 
@@ -487,84 +492,6 @@ test.describe("with a microphone", () => {
     await expect.poll(async () => historyCount(page, "sourceBasslineHistory")).toBe(before + 1);
   });
 
-  test("the stage's report screenshots", async ({ page }) => {
-    test.setTimeout(300_000);
-    await stageMicrophone(page);
-    for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
-      await page.setViewportSize(size);
-      const suffix = String(size.width);
-
-      // 度数: 段 1, 輪郭を開いた段 1, and 段 2 (counting / recording) with the notes still hidden as in the mock.
-      await openMode(page, "degree");
-      await captureReportShot(page, `p23-62-assets/degree-1-listen-${suffix}.png`);
-      await listen(page, "degree");
-      const view = degree(page);
-      await view.locator(".bp-hint[data-state='next']").first().click();
-      await captureReportShot(page, `p23-62-assets/degree-1-listen-hint-${suffix}.png`);
-      // The take only has to be running to photograph the count-in and the recording; the notes stay hid.
-      await setTakePlan(page, [{ pitch: 28, beat: 0 }], await bpmOf(page, "degree"));
-      await view.locator("[data-testid='degree-record']").click();
-      // 度数 keeps data-practice-state on the session (思い出す); the count-in and the recording are read from the stage.
-      await expect(view.locator(".bp-count")).toBeVisible({ timeout: 20_000 });
-      await captureReportShot(page, `p23-62-assets/degree-2-count-${suffix}.png`);
-      await expect(view).toContainText("クリックに合わせて弾いてください", { timeout: 20_000 });
-      await captureReportShot(page, `p23-62-assets/degree-2-record-${suffix}.png`);
-
-      // 度数 段 3 with the mock's 3 / 4: one note wrong out of four, read from the opened hints.
-      await openMode(page, "degree");
-      await listen(page, "degree");
-      await openAllHints(page, "degree");
-      const names = await noteNames(page, "degree");
-      await setTakePlan(page, names.map(midiOf).map((pitch, index) => ({ pitch: index === 2 ? pitch + 2 : pitch, beat: index })), await bpmOf(page, "degree"));
-      await degree(page).locator("[data-testid='degree-record']").click();
-      await expect(degree(page)).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
-      await captureReportShot(page, `p23-62-assets/degree-3-result-${suffix}.png`);
-
-      // 度数: 録らずに弾く (段 2) and the self-rated 段 3.
-      await openMode(page, "degree");
-      await listen(page, "degree");
-      await degree(page).getByRole("button", { name: "録らずに弾く" }).click();
-      await expect(degree(page)).toHaveAttribute("data-stage-step", "1");
-      await captureReportShot(page, `p23-62-assets/degree-2-self-${suffix}.png`);
-      await degree(page).getByRole("button", { name: /弾けた・答えを見る/ }).click();
-      await expect(degree(page)).toHaveAttribute("data-stage-step", "2");
-      await captureReportShot(page, `p23-62-assets/degree-3-self-${suffix}.png`);
-
-      // リズム: 段 1 after listening, and the judged 段 3.
-      await openMode(page, "rhythm");
-      await listen(page, "rhythm");
-      await captureReportShot(page, `p23-62-assets/rhythm-1-listen-${suffix}.png`);
-      await openAllHints(page, "rhythm");
-      const beats = await beatsOf(page, "rhythm");
-      await setTakePlan(page, beats.map((beat) => ({ pitch: 40, beat })), await bpmOf(page, "rhythm"));
-      await rhythm(page).locator("[data-testid='rhythm-record']").click();
-      await expect(rhythm(page)).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
-      await captureReportShot(page, `p23-62-assets/rhythm-3-result-${suffix}.png`);
-
-      // ルートの動き: 段 1 with the direction chosen, after the answer, and the self-rated 段 3.
-      await openMode(page, "root-motion");
-      await listen(page, "root-motion");
-      const root = rootMotion(page);
-      await root.locator("[aria-label='答え'] button").first().click();
-      for (const group of ["種類", "半音"]) {
-        const option = root.locator("[aria-label='答え'] button").filter({ hasText: group });
-        if (await option.count()) await option.first().click();
-      }
-      await captureReportShot(page, `p23-62-assets/root-1-identify-${suffix}.png`);
-      const submit = root.locator("[data-testid='root-motion-submit']");
-      if (await submit.isEnabled()) await submit.click();
-      await openAllHints(page, "root-motion");
-      await captureReportShot(page, `p23-62-assets/root-1-answered-${suffix}.png`);
-      await root.getByRole("button", { name: "録らずに弾く" }).click();
-      await root.getByRole("button", { name: /弾けた・答えを見る/ }).click();
-      await root.locator("[data-review-rating='good']").click();
-      await captureReportShot(page, `p23-62-assets/root-3-result-${suffix}.png`);
-
-      await page.locator('[data-nav="bass-practice"]').click();
-      await expect(page.getByTestId("bass-practice-home")).toBeVisible();
-      await captureReportShot(page, `p23-62-assets/home-${suffix}.png`);
-    }
-  });
 
   /** P23-63: コード進行のベース — 段 1, 段 2 (recording), 段 3 and 条件を開いた所, at both sizes. */
   test("the コード進行のベース report screenshots (P23-63)", async ({ page }) => {
@@ -619,7 +546,11 @@ test.describe("with a microphone", () => {
       await page.setViewportSize(size);
       const suffix = String(size.width);
       await page.locator('[data-nav="vault"]').click();
-      await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+      // P26 C9e: coming back from another screen, the left nav's Vault reopens the progression page that was left.
+      const detail = page.locator("[data-progression-detail-view]");
+      const openRow = page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ });
+      await expect.poll(async () => (await detail.isVisible()) || (await openRow.isVisible())).toBe(true);
+      if (!(await detail.isVisible())) await openRow.click();
       await bassPracticeFromVault(page);
       await openConditions(page);
       await page.getByTestId("bassline-line-source").selectOption("source-bassline");
@@ -763,3 +694,65 @@ async function expectStageShape(page: Page, mode: StageMode, size: { width: numb
     expect(foot.y + foot.height, `${mode} ${size.width}: the keys stay in view`).toBeLessThanOrEqual(windowBottom + 1);
   }
 }
+
+// ---- Synthetic recording integrity: moved here from bass-recording-integrity (P26 B3). ----
+
+test("synthetic permission and cancelled capture cannot reserve another context",async({page})=>{
+ await syntheticMicrophone(page);await openSyntheticBass(page);
+ const state=await page.evaluate(async()=>{
+  const Native=AudioContext,probe=await navigator.mediaDevices.getUserMedia({audio:true});
+  const permissionUnchanged=AudioContext===Native;probe.getTracks().forEach(track=>track.stop());
+  const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:2,echoCancellation:false}});
+  const reserved=AudioContext;
+  const other=new AudioContext({sampleRate:48000});
+  const optionsPreserved=other.sampleRate===48000&&AudioContext===reserved;await other.close();
+  stream.getTracks().forEach(track=>track.stop());
+  const w=window as typeof window&{bassSyntheticShares:number;bassSyntheticPending:boolean};
+  return {permissionUnchanged,optionsPreserved,restored:AudioContext===Native,pending:w.bassSyntheticPending,shares:w.bassSyntheticShares};
+ });
+ expect(state).toEqual({permissionUnchanged:true,optionsPreserved:true,restored:true,pending:false,shares:0});
+});
+
+// Observes only this public synthetic recording. Nothing is added to production UI/code.
+for(const width of [1920,1366])for(const mistakes of [false,true])test(`synthetic recording preserves four attacks ${width} ${mistakes?"mistakes":"clean"}`,async({page})=>{
+ await page.setViewportSize({width,height:1080});await syntheticMicrophone(page,mistakes);await openSyntheticBass(page);
+ await page.evaluate(()=>{
+  const state={starts:0,chunks:[] as number[],decode:[] as {rate:number;length:number}[],workerInputs:0,pcm:[] as number[],pcmLength:0,rate:0,result:undefined as BassAnalysis|undefined};
+  (window as typeof window&{__bassDiag:typeof state}).__bassDiag=state;
+  const Recorder=window.MediaRecorder;
+  window.MediaRecorder=class extends Recorder{override start(timeslice?:number){state.starts++;this.addEventListener("dataavailable",e=>state.chunks.push(e.data.size));super.start(timeslice);}};
+  const decode=BaseAudioContext.prototype.decodeAudioData;
+  BaseAudioContext.prototype.decodeAudioData=async function(bytes:ArrayBuffer,success?:DecodeSuccessCallback,failure?:DecodeErrorCallback){try{const audio=await decode.call(this,bytes);state.decode.push({rate:audio.sampleRate,length:audio.length});success?.(audio);return audio;}catch(error){failure?.(error as DOMException);throw error;}};
+  const NativeWorker=window.Worker;
+  window.Worker=class extends NativeWorker{
+   constructor(url:string|URL,options?:WorkerOptions){super(url,options);this.addEventListener("message",e=>{if(e.data.result)state.result=e.data.result;});}
+   override postMessage(message:unknown,options?:Transferable[]|StructuredSerializeOptions){const m=message as {pcm?:Float32Array;sampleRate?:number};if(m.pcm){state.workerInputs++;state.pcm=Array.from(m.pcm);state.pcmLength=m.pcm.length;state.rate=m.sampleRate!;}if(Array.isArray(options))super.postMessage(message,options);else super.postMessage(message,options);}
+  };
+ });
+ await recordSyntheticBass(page);
+ const d=await page.evaluate(()=>(window as typeof window&{__bassDiag:{starts:number;chunks:number[];decode:{rate:number;length:number}[];workerInputs:number;pcm:number[];pcmLength:number;rate:number;result?:BassAnalysis}}).__bassDiag);
+ const clock=await page.evaluate(()=>{const w=window as typeof window&{bassSyntheticShares:number;bassSyntheticSourceMatches:boolean[];bassSyntheticPending:boolean};return {shares:w.bassSyntheticShares,matches:w.bassSyntheticSourceMatches,pending:w.bassSyntheticPending};});
+ expect(clock).toEqual({shares:1,matches:[true],pending:false});
+ expect(d.starts).toBe(1);expect(d.chunks.length).toBeGreaterThan(0);expect(d.chunks.every(n=>n>0)).toBe(true);expect(d.workerInputs).toBe(1);
+ expect(d.decode.filter(x=>x.rate===d.rate&&x.length===d.pcmLength)).toHaveLength(1);
+ const result=d.result!;expect(result).toBeDefined();
+ const notes=[...result.marks.flatMap(m=>m.played?[m.played]:[]),...result.extras].sort((a,b)=>a.onsetMs-b.onsetMs);
+ expect(notes.map(n=>n.pitch)).toEqual(mistakes?[28,34,28,36]:[28,33,38,28]);
+ const times=mistakes?[0,500,1500,2500]:[0,500,1000,1500];notes.forEach((note,i)=>{expect(Math.abs(note.onsetMs-times[i])).toBeLessThanOrEqual(70);expect(note.offsetMs).toBeGreaterThan(note.onsetMs);});
+ // Check the recorded waveform independently of the product pitch detector.
+ // Hysteresis ignores tiny lossy-codec zero-crossing ripples; the authored
+ // sine period must remain intact in each note's steady portion.
+ const first=d.pcm.findIndex(x=>Math.abs(x)>.03),pitches=mistakes?[28,34,28,36]:[28,33,38,28];
+ expect(first).toBeGreaterThanOrEqual(0);
+ for(let n=0;n<pitches.length;n++){
+  const edges:number[]=[];let armed=false;
+  const start=first+Math.round((times[n]+30)*d.rate/1000),end=first+Math.round((times[n]+220)*d.rate/1000);
+  for(let i=start;i<end;i++){if(d.pcm[i]<-.03)armed=true;else if(armed&&d.pcm[i]>.03){edges.push(i);armed=false;}}
+  expect(edges.length).toBeGreaterThanOrEqual(4);
+  const period=1000/(440*2**((pitches[n]-69)/12));
+  for(let i=1;i<edges.length;i++)expect(Math.abs((edges[i]-edges[i-1])*1000/d.rate-period),`authored note ${n} period`).toBeLessThan(2);
+ }
+ expect(result.counts).toEqual(mistakes?{correct:2,wrongPitch:1,timing:0,missed:1,extra:1,total:4}:{correct:4,wrongPitch:0,timing:0,missed:0,extra:0,total:4});
+ if (mistakes) await expect(page.getByTestId("midi-bass-result")).toContainText("余分な音 1");
+ else await expect(page.getByTestId("midi-bass-result")).not.toContainText("余分な音");
+});

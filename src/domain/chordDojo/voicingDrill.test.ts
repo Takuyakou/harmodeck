@@ -1,25 +1,25 @@
 import { describe, expect, it } from "vitest";
 import {
   DRILL_SETS, DRILL_SET_IDS, DRILL_KEY_NAMES, buildDrillKeySet, drillKeyShift, drillShapeMatches,
-  drillDistracted, createDrillLapClock, noteFirstPress, passCard, drillSetById,
+  drillDistracted, createDrillLapClock, noteFirstPress, passCard, drillSetById, drillSetRevision,
 } from "./voicingDrill";
 
 const pc = (value: number) => ((value % 12) + 12) % 12;
 
-describe("P19 voicing drill: the twenty sets", () => {
-  it("has the twenty sets and their cards", () => {
+describe("P19 voicing drill: the twenty-three sets", () => {
+  it("has the twenty-three sets and their cards", () => {
     expect(DRILL_SET_IDS).toEqual([
       "cycle-a", "cycle-b", "cycle-c", "cycle-d", "cycle-e",
-      "diatonic-fourths", "diatonic-up", "diatonic-down", "diatonic-mix-1", "diatonic-mix-2",
-      "tension-front", "tension-back", "tension-all",
-      "micro-1", "micro-2", "micro-3", "micro-4", "micro-5", "micro-6a", "micro-6b",
+      "diatonic-fourths", "diatonic-up", "diatonic-down", "diatonic-mix-1", "diatonic-mix-2", "minor-251",
+      "tension-front", "tension-back", "tension-all", "tension-dom-alt",
+      "micro-1", "micro-2", "micro-3", "micro-4", "micro-5", "micro-6a", "micro-6b", "micro-marusa",
     ]);
-    expect(DRILL_SETS).toHaveLength(20);
+    expect(DRILL_SETS).toHaveLength(23);
     expect(DRILL_SETS.map((set) => set.cards.length)).toEqual([
       4, 4, 4, 4, 4,
-      8, 8, 9, 7, 8,
-      10, 18, 28,
-      7, 4, 4, 8, 4, 9, 11,
+      8, 8, 9, 7, 8, 3,
+      10, 18, 28, 6,
+      7, 4, 4, 8, 4, 9, 11, 5,
     ]);
   });
 
@@ -72,7 +72,7 @@ describe("P19 voicing drill: the twenty sets", () => {
       ["Am7(9)", "C4 E4 G4 B4", "G4 B4 C5 E5"],
       ["Am7(9,11)", "E4 G4 B4 D5", "B3 D4 E4 G4"],
       ["Bø7(11)", "B3 E4 F4 A4", "F4 A4 B4 E5"],
-      ["Bø7(11,♭13)", "A3 D4 E4 G4", "E4 G4 A4 D5"],
+      ["Bø7(♭13)", "D4 F4 G4 A4", "G3 A3 D4 F4"],
     ];
     const all = buildDrillKeySet("tension-all", 0).cards;
     expect(all).toHaveLength(28);
@@ -84,6 +84,48 @@ describe("P19 voicing drill: the twenty sets", () => {
       expect(all[index * 2 + 1]!.form).toBe("B");
       expect(all[index * 2 + 1]!.rightNames.join(" ")).toBe(formB);
     }
+  });
+
+  it("P28-02: the VIIø7(♭13) card of tension-all holds the flat fifth in all twelve keys", () => {
+    for (let key = 0; key < 12; key += 1) {
+      const cards = buildDrillKeySet("tension-all", key).cards.filter((card) => card.degree === "VIIø7(♭13)");
+      expect(cards, `key ${key}`).toHaveLength(2);
+      for (const card of cards) {
+        expect(card.rightPitchClasses, `key ${key} form ${card.form}`).toContain(pc(key + 11 + 6));
+        // the old shape had the 11 instead of the flat fifth; the new one is the four-note shape
+        expect(card.rightPitchClasses, `key ${key} form ${card.form}`).not.toContain(pc(key + 11 + 5));
+        expect(card.right, `${card.label} form ${card.form}`).toHaveLength(4);
+      }
+    }
+  });
+
+  it("P28-02: the three new sets and the fixed VIIø7(♭13) card write no double accidental in the twelve keys", () => {
+    for (const setId of ["minor-251", "tension-dom-alt", "micro-marusa", "tension-all"]) {
+      for (let key = 0; key < 12; key += 1) {
+        const cards = buildDrillKeySet(setId, key).cards.filter((card) => setId !== "tension-all" || card.degree === "VIIø7(♭13)");
+        expect(cards.length, `${setId} k${key}`).toBeGreaterThan(0);
+        for (const card of cards) {
+          expect(card.right.length, `${setId} k${key} ${card.label}`).toBeGreaterThanOrEqual(3);
+          for (const name of [...card.leftNames, ...card.rightNames]) {
+            expect(name, `${setId} k${key} ${card.label}: ${name}`).not.toMatch(/[𝄪𝄫]/u);
+          }
+        }
+      }
+    }
+  });
+
+  it("P28-02: the eighteen untouched sets keep the revision they had before the change, and the two with the changed card do not", () => {
+    const before: Record<string, string> = {
+      "cycle-a": "fccf91c2", "cycle-b": "01a4abca", "cycle-c": "44fbb89e", "cycle-d": "95998d45", "cycle-e": "87f88a61",
+      "diatonic-fourths": "51a3e1e5", "diatonic-up": "5152e9b3", "diatonic-down": "a814629d", "diatonic-mix-1": "c0e7a511", "diatonic-mix-2": "be4a309d",
+      "tension-front": "d2117deb",
+      "micro-1": "7ec4b184", "micro-2": "c2f8ff27", "micro-3": "47c5969c", "micro-4": "246759cf", "micro-5": "a7215e73", "micro-6a": "367754b7", "micro-6b": "55ac1c05",
+    };
+    expect(Object.keys(before)).toHaveLength(18);
+    for (const [setId, revision] of Object.entries(before)) expect(drillSetRevision(setId), setId).toBe(revision);
+    // only the two sets that carry the changed VIIø7 card get a new revision
+    expect(drillSetRevision("tension-back")).not.toBe("e40ddfce");
+    expect(drillSetRevision("tension-all")).not.toBe("cb9cf97c");
   });
 
   it("moves the tension table by the key's shift (+6 for F♯, −5 for G)", () => {

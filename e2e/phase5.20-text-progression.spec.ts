@@ -5,7 +5,7 @@ import {
   capturePageErrors,
   openApp,
   openVault,
-  openBassPractice, chooseTextSetting } from "./helpers/app";
+  openBassPractice, chooseTextSetting, openSavedProgressionInVoicingLoop } from "./helpers/app";
 import { bassPracticeFromVault, practiceFromVault } from "./helpers/practice";
 
 const textTitle = "P5.20 Text Entry E2E";
@@ -102,8 +102,9 @@ test("P5.20 production Text Progression Entry saves and reaches its supported do
   // The panel's own save goes through the text save adapter and never starts MIDI analysis.
   await capture.getByTestId("text-progression-name").fill(textTitle);
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.getByRole("button", { name: "Voicing Loopで練習", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Voicing Loopで練習", exact: true }).click();
+  // P26 C12y: no notice after a save from 取り込む; the saved text opens from the Vault's 「Voicing Loop で弾く」.
+  await expect(capture.getByTestId("text-progression-save")).toContainText("保存しました");
+  await openSavedProgressionInVoicingLoop(page, textTitle);
   const voicingLoop = page.getByTestId("voicing-loop-workspace");
   await expect(voicingLoop).toBeVisible();
   await expect(voicingLoop.getByRole("heading", { level: 2, name: "C", exact: true })).toBeVisible();

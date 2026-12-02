@@ -4,7 +4,7 @@ import { NAMES, pc, recipeNotes, symbol, type BuiltinQuality, type Quality } fro
 import type { Tension } from '../types';
 import { JAZZ_DEFS } from './builtins.p12-4';
 export type PointCheck={kind:'half-step';from:number;tone:number;to:number;target:number;dir:1|-1}|{kind:'common-tones';tones:number[]}|{kind:'max-upper-motion';semitones:number}|{kind:'descent'};
-export type BuiltinGroup='basics'|'jpop'|'jazz'|'neosoul'|'minor'|'jazz-basic'|'jazz-device'|'jazz-form'|'modern';
+export type BuiltinGroup='basics'|'jpop'|'minor'|'jazz'|'jazz-form'|'neosoul';
 /** Which keys a progression is practised in: all twelve, or the six common jazz keys (F B♭ E♭ A♭ C G). */
 export type PracticeKeys='all12'|'jazz6';
 export interface BuiltinDef {id:string;title?:string;name:string;roots:number[];qualities:BuiltinQuality[];beats?:number[];degrees?:string[];
@@ -21,22 +21,22 @@ export interface BuiltinProgression {usage?:string;practiceKeys:PracticeKeys;tod
 const h=(from:number,tone:number,to:number,target:number,dir:1|-1):PointCheck=>({kind:'half-step',from,tone,to,target,dir});
 export const DEFS:BuiltinDef[]=[
  {id:'ii-v-i-major',name:'ii–V–I',degrees:['ii7','V7','Imaj7'],roots:[2,7,0],qualities:['min7','dom7','maj7'],group:'basics',mode:'major',layer:'basics',judge:'core',pointText:'7度が次のコードの3度へ半音で下りる',pointCheck:[h(0,10,1,4,-1),h(1,10,2,4,-1)],learn:'guide-tone-resolution'},
- {id:'ii-v-i-minor',name:'iiø–V–i',degrees:['iiø7','V7','i7'],roots:[2,7,0],qualities:['min7b5','dom7','min7'],group:'minor',mode:'minor',layer:'basics',judge:'core',pointText:'iiøの♭5がVの根音へ半音で下りる',pointCheck:[h(0,6,1,0,-1)],learn:'minor-ii-v'},
+ {id:'ii-v-i-minor',name:'iiø–V–i',degrees:['iiø7','V7','i7'],roots:[2,7,0],qualities:['min7b5','dom7','min7'],group:'minor',mode:'minor',layer:'basics',judge:'core',pointText:'iiøの♭5がVの根音へ半音で下りる',pointCheck:[h(0,6,1,0,-1)],learn:'minor-ii-v',usage:'短調2-5-1の土台。まず基本の7thで掴む'},
  {id:'i-vi7-ii-v',name:'I–VI7–ii–V',degrees:['Imaj7','VI7','ii7','V7'],roots:[0,9,2,7],qualities:['maj7','dom7','min7','dom7'],group:'basics',mode:'major',layer:'basics',judge:'core',pointText:'VI7の3度がiiの根音へ半音で上がる',pointCheck:[h(1,4,2,0,1)],learn:'secondary-dominant'},
  {id:'i-v-vi-iv',name:'I–V–vi–IV',degrees:['I','V','vi7','IVmaj7'],roots:[0,7,9,5],qualities:['maj','maj','min7','maj7'],group:'basics',mode:'major',layer:'basics',judge:'core',pointText:'ベースが大きく動いても、上の音は近くに留める',pointCheck:[{kind:'max-upper-motion',semitones:4}],learn:'bass-vs-upper-motion'},
  {id:'iv-iii-ii-i',name:'IV–iii–ii–I',degrees:['IVmaj7','iii7','ii7','Imaj7'],roots:[5,4,2,0],qualities:['maj7','min7','min7','maj7'],group:'basics',mode:'major',layer:'composing',judge:'core',pointText:'形を保ったまま1段ずつ下りる',pointCheck:[{kind:'descent'}],learn:'diatonic-descent'},
- {id:'iv-iii7-vi',name:'IV–III7–vi',degrees:['IVmaj7','III7','vi7'],roots:[5,4,9],qualities:['maj7','dom7','min7'],group:'jpop',mode:'major',layer:'composing',judge:'core',pointText:'III7の3度がviの根音へ半音で上がる',pointCheck:[h(1,4,2,0,1)],learn:'secondary-dominant'},
+ {id:'iv-iii7-vi',name:'IV–III7–vi',degrees:['IVmaj7','III7','vi7'],roots:[5,4,9],qualities:['maj7','dom7','min7'],group:'jpop',mode:'major',layer:'composing',judge:'core',pointText:'III7の3度がviの根音へ半音で上がる',pointCheck:[h(1,4,2,0,1)],learn:'secondary-dominant',usage:'丸サ進行の前半3コード。まずIII7→vi7の動きを掴む'},
  {id:'backdoor',name:'iv–♭VII7–I',degrees:['iv7','♭VII7','Imaj7'],roots:[5,10,0],qualities:['min7','dom7','maj7'],group:'jazz',mode:'major',layer:'composing',judge:'core',pointText:'♭6度が5度へ半音で下りて落ち着く',pointCheck:[h(1,10,2,7,-1)],learn:'backdoor-resolution'},
  {id:'imaj9-ivmaj9',name:'Imaj9–IVmaj9',roots:[0,5],qualities:['maj9','maj9'],group:'neosoul',mode:'major',layer:'voicing',judge:'shape',pointText:'共通の音（1・3・5）を同じ高さに残したまま動く',pointCheck:[{kind:'common-tones',tones:[0,4,7]}],learn:'common-tone-voice-leading'},
  // J-POP
  {id:'ouudou',title:'王道進行',name:'IVmaj7–V7–iii7–vi7',roots:[5,7,4,9],qualities:['maj7','dom7','min7','min7'],group:'jpop',mode:'major',layer:'composing',judge:'core',pointText:'IVmaj7の7度がV7の7度へ半音で上がる',pointCheck:[h(0,11,1,10,1)],learn:'guide-tone-resolution'},
  {id:'komuro',title:'小室進行',name:'vi–IV–V–I',roots:[9,5,7,0],qualities:['min','maj','maj','maj'],group:'jpop',mode:'major',layer:'basics',judge:'core',pointText:'Vの3度がIの根音へ半音で上がる',pointCheck:[h(2,4,3,0,1)],learn:'leading-tone'},
- {id:'marusa',title:'丸サ進行',name:'IVmaj7–III7–vi7–v7–I7',roots:[5,4,9,7,0],qualities:['maj7','dom7','min7','min7','dom7'],beats:[4,4,4,2,2],group:'jpop',mode:'major',layer:'composing',judge:'core',pointText:'III7の3度がvi7の7度へ半音で下りる',pointCheck:[h(1,4,2,10,-1)],learn:'secondary-dominant'},
+ {id:'marusa',title:'丸サ進行',name:'IVmaj7–III7–vi7–v7–I7',roots:[5,4,9,7,0],qualities:['maj7','dom7','min7','min7','dom7'],beats:[4,4,4,2,2],group:'jpop',mode:'major',layer:'composing',judge:'core',pointText:'III7の3度がvi7の7度へ半音で下りる',pointCheck:[h(1,4,2,10,-1)],learn:'secondary-dominant',usage:'IV–III7–viにv7–I7を足した5コード循環'},
  {id:'canon',title:'カノン進行',name:'I–V–vi–iii–IV–I–IV–V',roots:[0,7,9,4,5,0,5,7],qualities:['maj','maj','min','min','maj','maj','maj','maj'],group:'jpop',mode:'major',layer:'basics',judge:'core',pointText:'ベースが大きく動いても、上の音は近くに留める',pointCheck:[{kind:'max-upper-motion',semitones:4}],learn:'bass-vs-upper-motion'},
  {id:'sdm',title:'サブドミナントマイナー',name:'IVmaj7–iv6–Imaj7',roots:[5,5,0],qualities:['maj7','min6','maj7'],group:'jpop',mode:'major',layer:'composing',judge:'core',pointText:'IVの3度が半音下がって、ivの3度になる',pointCheck:[h(0,4,1,3,-1)],learn:'subdominant-minor'},
  // ジャズ・ボサ
  {id:'circle',title:'循環進行',name:'Imaj7–vi7–ii7–V7',roots:[0,9,2,7],qualities:['maj7','min7','min7','dom7'],group:'basics',mode:'major',layer:'basics',judge:'core',pointText:'ii7の7度がV7の3度へ半音で下りる',pointCheck:[h(2,10,3,4,-1)],learn:'guide-tone-resolution'},
- {id:'iii-vi-ii-v-i',title:'3-6-2-5-1',name:'iii7–vi7–ii7–V7–Imaj7',roots:[4,9,2,7,0],qualities:['min7','min7','min7','dom7','maj7'],group:'basics',mode:'major',layer:'basics',judge:'core',pointText:'ii7とV7の7度が、次のコードの3度へ半音で下りる',pointCheck:[h(2,10,3,4,-1),h(3,10,4,4,-1)],learn:'guide-tone-resolution'},
+ {id:'iii-vi-ii-v-i',title:'3-6-2-5-1',name:'iii7–vi7–ii7–V7–Imaj7',roots:[4,9,2,7,0],qualities:['min7','min7','min7','dom7','maj7'],group:'basics',mode:'major',layer:'basics',judge:'core',pointText:'ii7とV7の7度が、次のコードの3度へ半音で下りる',pointCheck:[h(2,10,3,4,-1),h(3,10,4,4,-1)],learn:'guide-tone-resolution',usage:'ダイアトニックの循環からImaj7へ着地する'},
  {id:'tritone',title:'裏コード',name:'ii7–♭II7–Imaj7',roots:[2,1,0],qualities:['min7','dom7','maj7'],group:'jazz',mode:'major',layer:'composing',judge:'core',pointText:'♭II7の3度がImaj7の3度へ半音で下りる',pointCheck:[h(1,4,2,4,-1)],learn:'tritone-substitution'},
  {id:'passing-dim',title:'パッシングディミニッシュ',name:'Imaj7–♯idim7–ii7–V7',roots:[0,1,2,7],qualities:['maj7','dim7','min7','dom7'],group:'jazz',mode:'major',layer:'composing',judge:'core',pointText:'♯idim7の音がii7の5度へ半音で下りる',pointCheck:[h(1,9,2,7,-1)],learn:'passing-diminished'},
  {id:'sus4',title:'sus4 を挟むツーファイブ',name:'ii7–V7sus4–V7–Imaj7',roots:[2,7,7,0],qualities:['min7','dom7sus4','dom7','maj7'],group:'jazz',mode:'major',layer:'composing',judge:'core',pointText:'sus4の4度が3度へ半音で下りる',pointCheck:[h(1,5,2,4,-1)],learn:'suspension'},
@@ -60,15 +60,11 @@ export const builtinDisplayName=(b:{title?:string;name:string})=>b.title??b.name
 /** P12.3 appendix B: the groups of the standard-progression list, and their order. */
 export const BUILTIN_GROUPS:{group:BuiltinGroup;name:string;description:string;ids:string[]}[]=[
  {group:'basics',name:'基本',description:'まず覚えたい流れ',ids:['ii-v-i-major','i-v-vi-iv','circle','iii-vi-ii-v-i','i-vi7-ii-v','iv-iii-ii-i']},
- {group:'jpop',name:'J-POP',description:'歌もので定番の流れ',ids:['ouudou','komuro','marusa','canon','iv-iii7-vi','sdm']},
- {group:'jazz',name:'ジャズ・ボサ',description:'経過和音と代理',ids:['tritone','passing-dim','sus4','backdoor']},
- {group:'neosoul',name:'ネオソウル・Lo-fi',description:'テンションと借用・モード',ids:['ii-v-i-ext','imaj9-ivmaj9','bvi-bvii-i','dorian','lofi-minor']},
- {group:'minor',name:'マイナー',description:'マイナーキーの流れ',ids:['ii-v-i-minor','aeolian','minor-cadence','andalusian']},
- // P12.4-02: appended after the groups above, so those keep their order and contents.
- {group:'jazz-basic',name:'ジャズ基礎',description:'ジャズの定型の流れ',ids:JAZZ_DEFS.filter(d=>d.group==='jazz-basic').map(d=>d.id)},
- {group:'jazz-device',name:'ジャズの仕掛け',description:'作曲に持ち帰れる和声の仕掛け',ids:JAZZ_DEFS.filter(d=>d.group==='jazz-device').map(d=>d.id)},
- {group:'jazz-form',name:'ジャズ・フォーム',description:'8〜12小節の形式をキーを選んで通す',ids:JAZZ_DEFS.filter(d=>d.group==='jazz-form').map(d=>d.id)},
- {group:'modern',name:'ネオソウル・ボサ・モーダル',description:'浮遊感・平行移動・半音の動き',ids:JAZZ_DEFS.filter(d=>d.group==='modern').map(d=>d.id)},
+ {group:'jpop',name:'J-POP',description:'歌もので定番の流れ',ids:['ouudou','komuro','marusa','canon','iv-iii7-vi','sdm','jp-ouudou-pedal','jp-456']},
+ {group:'minor',name:'マイナー',description:'マイナーキーの流れ',ids:['ii-v-i-minor','aeolian','minor-cadence','andalusian','jb-minor-251','mn-fourth-cycle']},
+ {group:'jazz',name:'ジャズ基礎・仕掛け',description:'経過和音・代理と作曲の仕掛け',ids:['tritone','passing-dim','sus4','backdoor','jb-tritone-turnaround','jb-3625','jd-minor-line-cliche','jd-major-line-cliche','jd-descending-bass','jd-major-third-cycle','jd-dominant-chain','jd-constant-structure','md-bossa-descent','jz-deceptive-return']},
+ {group:'jazz-form',name:'ジャズ・フォーム',description:'8〜12小節の形式をキーを選んで通す',ids:['jf-jazz-blues','jf-minor-blues','jf-rhythm-a']},
+ {group:'neosoul',name:'ネオソウル・モーダル',description:'テンション・借用と浮遊感',ids:['ii-v-i-ext','imaj9-ivmaj9','bvi-bvii-i','dorian','lofi-minor','md-pedal','md-slash-dominant','md-lydian-vamp','md-modal-halfstep','cp-chromatic-mediant']},
 ];
 export type DojoChord = LessonChord;
 export function pointPass(check:PointCheck,chords:DojoChord[],key:number):boolean{

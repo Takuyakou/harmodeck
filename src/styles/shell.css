@@ -632,6 +632,51 @@
     font-weight: 600;
   }
 
+  /* V401-01 「MIDI 鍵盤の同期音」 muted: amber frame and wash, so the state reads without opening the tooltip.
+     It wins over `.lv-button-state[aria-pressed="true"]` because shell.css loads after components.css in one layer. */
+  .lv-global-midi-mute {
+    position: relative;
+  }
+
+  .lv-global-midi-mute[data-muted] {
+    border-color: rgb(242 193 78 / 55%);
+    background: rgb(242 193 78 / 14%);
+    color: var(--lv-warning, #f2c66d);
+  }
+
+  .lv-global-midi-mute[data-muted]:hover {
+    border-color: rgb(242 193 78 / 85%);
+    background: rgb(242 193 78 / 22%);
+    color: var(--lv-warning, #f2c66d);
+  }
+
+  /* V401-01-fix-1: the knob's tip design (`.lv-volume-knob-tip`), 6px under a 30px button so its bottom edge sits
+     on the same line as the knob's tip. The colour is named here so the muted amber is not inherited. */
+  .lv-global-midi-mute-tip {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    z-index: 50;
+    padding: 4px 8px;
+    border: 1px solid var(--lv-border-strong);
+    border-radius: var(--lv-radius-sm);
+    background: var(--lv-surface-raised);
+    color: var(--lv-text);
+    font-size: var(--lv-text-11);
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%);
+    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard);
+  }
+
+  .lv-global-midi-mute:hover .lv-global-midi-mute-tip,
+  .lv-global-midi-mute:focus-visible .lv-global-midi-mute-tip {
+    opacity: 1;
+  }
+
   /* P23-05 the one app-wide BPM, left of the metronome button. */
   .lv-global-bpm {
     position: relative;
@@ -858,6 +903,9 @@
 
   .lv-save-status {
     display: inline-flex;
+    /* V401-01: the end of the action row. `order: -1` lets an error mark open into the header's empty middle,
+       so the MIDI・sound・BPM・metronome・volume buttons never move by even 1px. */
+    order: -1;
     min-width: 0;
     align-items: center;
     gap: 6px;
@@ -871,17 +919,6 @@
 
   .lv-save-status[data-save-status="error"] {
     color: var(--lv-danger);
-  }
-
-  .lv-save-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--lv-warning);
-  }
-
-  .lv-save-status[data-save-status="saving"] .lv-save-dot {
-    background: var(--lv-info);
   }
 }
 

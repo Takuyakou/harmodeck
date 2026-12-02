@@ -34,7 +34,8 @@ export function VoicingDrillListView({ onBack, onOpen, initialStage }: { onBack:
   }, [initialStage]);
   return <section className="dojo" data-testid="drill-list" data-dojo-screen="voicing-drill-list">
     <div className="dojo-choose-page dojo-drill-page">
-      <div className="dojo-page-head"><DojoBackButton label={HOME_BACK_LABEL} onBack={onBack} /><h1>ボイシングドリル</h1><FnLegend /></div>
+    {/* P27-03-fix-2 F17: the heading stays on top; the lead paragraph scrolls with the list. */}
+    <div className="dojo-drill-sticky"><div className="dojo-page-head"><DojoBackButton label={HOME_BACK_LABEL} onBack={onBack}/><h1>ボイシングドリル</h1><FnLegend/></div></div>
       <p className="dojo-muted dojo-drill-lead">左手はルート 1 音、右手は決まった形です。形どおりに押さえると 1 枚進みます。選んだキーで 1 周の秒数を記録します。</p>
       {error ? <p className="dojo-notice" role="alert">{error}</p> : null}
       {!ready && !error ? <p className="dojo-muted" role="status">記録を読み込んでいます…</p> : null}

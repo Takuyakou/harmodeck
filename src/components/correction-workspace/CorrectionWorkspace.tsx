@@ -1,47 +1,38 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import type { PreviewSound } from "../../audio/chordPreview";
-import { samePlaybackSource, type PlaybackController, type PlaybackRequest, type PlayingSource } from "../../audio/playbackController";
+import { type PlaybackController, type PlayingSource } from "../../audio/playbackController";
 import { chooseName, cutBars, deleteCard, markReviewed, mergeSameNotes, mergeWithNext, moveBoundary, positionLabel, sameFixTargets, sameNotesGroups, splitCard } from "../../domain/correction/cardEdits";
-import type { CorrectionCard, CorrectionModel, CorrectionNote, CorrectionSegment, NameSource } from "../../domain/correction/correctionModel";
+import type { CorrectionCard, CorrectionModel, CorrectionSegment, NameSource } from "../../domain/correction/correctionModel";
 import { barRangeLabel, noteLabel, notesByCard, removedBarsOf } from "../../domain/correction/correctionModel";
 import { recommendedOnScreen, shiftRangeKey, shiftSaveRange } from "../../domain/correction/barMap";
 import { cardForBar, cardsBarRange, pickRangeCard, rangeCaption, rangeChipText } from "../../domain/correction/rangePick";
 import { moveSegmentEdge, type SegmentEdge } from "../../domain/correction/segmentEdits";
 import {
   addNote,
-  cardNoteIds,
   chordRegisterPitch,
   deleteNotes,
-  movePitch,
   pitchIds,
   restoreNotes,
   sameShortPitchIds,
   setTempo,
-  effectiveTempo,
   PLAYER_DEFAULT_BPM,
-  TEMPO_MAX,
-  TEMPO_MIN,
   type EditResult,
 } from "../../domain/correction/edits";
 import { commitEdit, editCount, editKindCounts, lastEditLabel, redo, savedContentDiffers, startHistory, undo, type CorrectionHistory } from "../../domain/correction/history";
 import { buildMetricsRecord, type CorrectionMetricsSession } from "../../domain/correction/metrics";
 import { appendCorrectionMetrics } from "../../storage/correctionMetricsStorage";
 import { registerClosePreparation } from "../../store/closePreparation";
-import { nameCandidatesFor } from "../../domain/correction/nameCandidates";
 import { beatsPerBar as beatsPerBarFor } from "../../domain/midi/timing";
-import type { EditableChordSlot } from "../../domain/progressionEditing";
 import type { ChordSymbol, ChordTimelineItem, ProgressionBlockCandidate } from "../../domain/types";
 import { cardsInRange, type SaveRange } from "../../domain/correction/saveCandidate";
 import { registerCloseBlocker } from "../../store/closeBlocker";
-import { cardAuditionNotes } from "../../domain/correction/saveCandidate";
-import { songClicks, songPlaybackNotes } from "../../domain/correction/songPlayback";
 import { sectionSaveRows, wholeSongRange, type SectionSaveRow } from "../../domain/correction/sectionSave";
 import type { SaveKind } from "../../domain/correction/metrics";
 import { SectionSaveDialog } from "./SectionSaveDialog";
-import { useMetronome } from "../MetronomeProvider";
 import { GearIcon, UndoIcon } from "../icons";
 import { useFadingNotice } from "./useFadingNotice";
-import { usePlaybackState } from "../../hooks/usePlaybackState";
+import { useCorrectionPlayback } from "./useCorrectionPlayback";
+import { useCorrectionShortcuts } from "./useCorrectionShortcuts";
 import { preferredScrollBehavior } from "../../ui/motion";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { QuickChordEditor } from "../progression-editing/QuickChordEditor";
@@ -51,15 +42,18 @@ import { NoSaveRange, RecommendedRanges, rangeKey, useRecommendedOpen, Workspace
 import { PianoRoll, ROW_PX } from "./PianoRoll";
 import { ChordCard } from "./ChordCard";
 import { cardHarmony } from "./cardHarmony";
-import { useGlobalBpm } from "../GlobalBpmProvider";
 import { Popover } from "../ui";
 import { PlaybackRow } from "../PlaybackRow";
-import { cardSize, followScrollLeft, leftCardInView, overlaps, playheadBeatAt, visibleBeatRange, zoomScrollLeft } from "./workspaceGeometry";
-import { getCardClickAudition, setCardClickAudition } from "../../storage/cardClickAuditionSettings";
+import { bestInitialCardZoom, cardSize, followScrollLeft, overlaps, playheadBeatAt, visibleBeatRange } from "./workspaceGeometry";
+import { useCardPreviewSound } from "../useCardPreviewSound";
+import { CardPreviewSoundSwitch } from "../CardPreviewSoundSwitch";
 import { getLegendVisible, setLegendVisible as storeLegendVisible } from "../../storage/workspaceLegendSettings";
 import { usedNotes, guardProgressionNotes, replaceProgressionName, changedProgressionCards, progressionChanges, deleteProgressionCard, resetProgressionCard } from "../../domain/progressionWorkspace/progressionWorkspace";
 import { getAlignProgressionNotes, setAlignProgressionNotes } from "../../storage/progressionWorkspaceSettings";
 import { UNSAVED_TITLE, unsavedMessage } from "./unsavedText";
+import { TempoField } from "./CorrectionTempoField";
+import { ShortcutSheet } from "./CorrectionShortcutSheet";
+import { runsDescription, slotFor, pct } from "./correctionWorkspaceHelpers";
 
 /**
  * The correction workspace (spec v2.5 with the P10.1 overrides): display, note and card
@@ -115,8 +109,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const progression = props.progression;
   const [alignNotes, setAlignNotes] = useState(getAlignProgressionNotes);
   const { timeline, controller, previewSound, fullSource, onPlaybackError } = props;
-  const loopTimer=useRef<ReturnType<typeof setTimeout>>();
-  const [loopWaiting,setLoopWaiting]=useState(false);
   // P23-16 W7: the card names are measured in the page's font; draw them again once the fonts have loaded.
   const [, setFontsLoaded] = useState(0);
   useEffect(() => {
@@ -124,8 +116,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     void document.fonts?.ready.then(() => { if (live) setFontsLoaded((value) => value + 1); });
     return () => { live = false; };
   }, []);
-  const stopPlayback=useCallback(()=>{clearTimeout(loopTimer.current);loopTimer.current=undefined;setLoopWaiting(false);controller.stop();},[controller]);
-  useEffect(()=>()=>{clearTimeout(loopTimer.current);},[]);
   const [history, setHistory] = useState<CorrectionHistory>(() => startHistory(props.model));
   const [preview, setPreview] = useState<CorrectionModel>();
   const present = history.present;
@@ -177,7 +167,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     const unregister = registerClosePreparation(write);
     return () => { unregister(); write(); };
   }, []);
-  const [selectedId, setSelectedId] = useState<string | undefined>(progression?.selectedCardId);
+  const [selectedId, setSelectedId] = useState<string | undefined>(() => progression?.selectedCardId
+    ?? (progression ? props.model.cards[0]?.id : undefined));
   const [selectedNotes, setSelectedNotes] = useState<ReadonlySet<string>>(() => new Set());
   const [mode, setMode] = useState<Mode>("check");
   const [melodyLine, setMelodyLine] = useState<number>();
@@ -217,9 +208,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   // P10.1 §6: the workspace takes focus back (no ring) after a mouse press and a shortcut.
   const rootRef = useRef<HTMLElement>(null);
   const pointerUsedRef = useRef(false);
-  const playback = usePlaybackState(controller);
-  const [clickAudition, setClickAudition] = useState(getCardClickAudition);
-  const { enabled: metronome } = useMetronome();
+  const [cardPreviewSound] = useCardPreviewSound();
   // P10.2 §1: the settings menu (押して鳴らす, 凡例を出す, 最初からやり直す…).
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -228,6 +217,10 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   // P10.2 §10.1: in the full-height layout the piano roll takes the room left, with more pitch rows.
   const bodyRef = useRef<HTMLDivElement>(null);
   const [rollRoom, setRollRoom] = useState(0);
+  /** P26 C9k: 0 = the R9-11 range fills the room; each +/- adds 2px to one pitch row (the note bar stops at 24px). */
+  const [rowZoom, setRowZoom] = useState(0);
+  const keepRollCenter = useRef(false);
+  const keepPitch = useRef<number>();
 
   const minPx = viewportWidth > 0 ? viewportWidth / Math.max(meter, present.totalBeats-firstBeat) : 8;
   const maxPx = viewportWidth > 0 ? viewportWidth / 8 : 60;
@@ -237,16 +230,62 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       : zoom === "4" ? viewportWidth / (4 * meter)
         : customPx)) || 8;
   const initialScroll=useRef(false);
+  // P26 C6: the MIDI intake opens at the widest scale where at least 80% of the cards show their whole name.
+  // Names are the priority; a card too narrow for its degree or 「N拍」 hides those instead of widening.
+  const initialMidiZoom = useRef(false);
+  useLayoutEffect(() => {
+    if (progression || viewportWidth <= 0 || initialMidiZoom.current) return;
+    initialMidiZoom.current = true;
+    setZoom(bestInitialCardZoom(present.cards, viewportWidth, meter, minPx, maxPx));
+  }, [maxPx, meter, minPx, present.cards, progression, viewportWidth]);
   useLayoutEffect(()=>{
     if(!progression || viewportWidth<=0 || !scrollRef.current)return;
     if(!initialScroll.current || zoom==='all') {scrollRef.current.scrollLeft=firstBeat*pxPerBeat;setScrollLeft(firstBeat*pxPerBeat);initialScroll.current=true;}
   },[Boolean(progression),viewportWidth,zoom,firstBeat,pxPerBeat]);
   const canvasWidth = Math.max(viewportWidth, present.totalBeats * pxPerBeat);
-  const extraRows = Math.max(0, Math.floor(rollRoom / ROW_PX) - (present.pitchRange.high - present.pitchRange.low + 1));
-  const addLow = Math.min(present.pitchRange.low, Math.floor(extraRows / 2));
-  const low = present.pitchRange.low - addLow;
-  const high = Math.min(127, present.pitchRange.high + extraRows - addLow);
-  const rollHeight = (high - low + 1) * ROW_PX;
+  // P26 C3 R9-11 + C9k: the roll opens on the first card's lowest and highest sounding note, rounded out to C
+  // with an octave of air. That range fills the room by stretching (no rows are added); only +/- brings pitches
+  // outside it into view, by making every row taller and letting the body scroll.
+  const firstCard = present.cards[0];
+  const firstPitches = firstCard ? present.notes.filter((note) => note.cardId === firstCard.id && note.used).map((note) => note.pitch) : [];
+  const soundingLow = firstPitches.length ? Math.min(...firstPitches) : present.pitchRange.low;
+  const soundingHigh = firstPitches.length ? Math.max(...firstPitches) : present.pitchRange.high;
+  const rangeMin = Math.max(0, Math.floor(soundingLow / 12) * 12 - 12);
+  const rangeMax = Math.min(127, Math.ceil((soundingHigh + 1) / 12) * 12 - 1 + 12);
+  const rangeRows = rangeMax - rangeMin + 1;
+  /** 24px for the note bar plus its 1px gap. */
+  const maxRollRowPx = 25;
+  const baseRollRowPx = rollRoom > 0 ? rollRoom / rangeRows : ROW_PX;
+  const rowPx = Math.max(1, Math.min(maxRollRowPx, baseRollRowPx + rowZoom));
+  const zoomedRoll = rowZoom > 0;
+  const low = zoomedRoll ? Math.max(0, Math.min(present.pitchRange.low, rangeMin)) : rangeMin;
+  const high = zoomedRoll ? Math.min(127, Math.max(present.pitchRange.high, rangeMax)) : rangeMax;
+  const rollHeight = (high - low + 1) * rowPx;
+  const canGrowRoll = baseRollRowPx + rowZoom < maxRollRowPx - 0.01;
+
+  /** P26 C9k: keep the pitch at the middle of the visible roll where it is while the rows grow or shrink. */
+  const changeRowZoom = (delta: number) => {
+    const body = bodyRef.current;
+    const roll = body?.querySelector<HTMLElement>(".lv-cw-roll");
+    if (body && roll) {
+      const bodyBox = body.getBoundingClientRect();
+      const rollBox = roll.getBoundingClientRect();
+      keepPitch.current = high - (bodyBox.top + body.clientHeight / 2 - rollBox.top) / rowPx;
+      keepRollCenter.current = true;
+    }
+    setRowZoom((current) => Math.max(0, Math.min(maxRollRowPx - baseRollRowPx, current + delta)));
+  };
+  useLayoutEffect(() => {
+    if (!keepRollCenter.current) return;
+    keepRollCenter.current = false;
+    const body = bodyRef.current;
+    const roll = body?.querySelector<HTMLElement>(".lv-cw-roll");
+    const pitch = keepPitch.current;
+    if (!body || !roll || pitch === undefined) return;
+    const bodyBox = body.getBoundingClientRect();
+    const rollBox = roll.getBoundingClientRect();
+    body.scrollTop += rollBox.top + (high - pitch) * rowPx - (bodyBox.top + body.clientHeight / 2);
+  }, [rowZoom, high, rowPx]);
   const selected = selectedId === undefined ? undefined : present.cards.find((card) => card.id === selectedId);
   const editorCard = nameEditor ? present.cards.find((card) => card.id === nameEditor.cardId) : undefined;
   const byCard = useMemo(() => notesByCard(shown.notes), [shown.notes]);
@@ -344,29 +383,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     };
   })();
 
-  // ---- playback --------------------------------------------------------------------------
-  const songPlaying = loopWaiting || (playback.status !== "idle" && samePlaybackSource(playback.source, fullSource));
-  // Moving the view by hand (wheel, overview, keys) while the song plays stops following (spec 7.3).
-  const playingRef = useRef(songPlaying);
-  playingRef.current = songPlaying;
-  const stopFollow = useCallback(() => { if (playingRef.current) setFollow(false); }, []);
-  const songStartBeat = present.cards[0]?.start ?? 0;
-  // The beat the current playback started from (the selected card's, or the song's start).
-  const [playStartBeat, setPlayStartBeat] = useState(songStartBeat);
-  // One tempo for the sound, the playhead and saving (P10.1 §12; 96 = the player's own default).
-  const songBpm = effectiveTempo(present);
-  /**
-   * P23-16 W2: the preview starts at the song's BPM; 「共通の BPM に合わせる」 plays it at the header's app-wide BPM
-   * instead (the saved BPM stays the song's). A song without a BPM of its own plays at the app-wide BPM from the start.
-   */
-  const { bpm: globalBpm } = useGlobalBpm();
-  const [matchGlobalBpm, setMatchGlobalBpm] = useState(false);
-  const hasSongBpm = present.tempo !== undefined || (Boolean(present.bpm) && !props.tempoMissing);
-  const playBpm = hasSongBpm && !matchGlobalBpm ? songBpm : globalBpm;
-  // W1: 「↻ ループ」 loops the save range (on at first on the progression page, as before; off at first in capture).
-  const [loop, setLoop] = useState(Boolean(progression));
-  const loopRef = useRef(loop);
-  loopRef.current = loop;
   const playheadRef = useRef<HTMLSpanElement>(null);
   const playTagRef = useRef<HTMLSpanElement>(null);
   const overviewPlayheadRef = useRef<HTMLSpanElement>(null);
@@ -461,95 +477,16 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   }, [reviewCards, selectCard, selected?.start]);
 
   // P10.2 §3: with no card selected, the song starts at the first card in view (「▶ ここから」).
-  const cueCard = selected ? undefined : leftCardInView(present.cards, scrollLeft / pxPerBeat, (scrollLeft + viewportWidth) / pxPerBeat);
-  const playFrom = (progression || loop) && saveRange ? Math.max(songStartBeat, (saveRange.startBar - 1) * meter) : selected?.start ?? (progression ? songStartBeat : cueCard?.start) ?? songStartBeat;
-  // Where the playhead is now (the rAF loop keeps it), for carrying on after a tempo or metronome change.
-  const playBeatRef = useRef(songStartBeat);
-
-  /**
-   * P10.2 §2: the workspace's notes (each card's 「B」, what saving writes) from `fromBeat` to
-   * the end, as a notes request; with the header's metronome on, clicks on the song's beats (§6).
-   * Following turns on with every play (P10.1 §4).
-   */
-  const playSongRef=useRef<(beat:number,bpm?:number,clicks?:boolean)=>void>();
-  const loopRangeRef=useRef(saveRange);loopRangeRef.current=saveRange;
-  const playSong = useCallback((fromBeat: number, bpm = playBpm, clicks = metronome) => {
-    clearTimeout(loopTimer.current);loopTimer.current=undefined;setLoopWaiting(false);
-    let loopStarted=performance.now();
-    const looping = loop && saveRange ? saveRange : undefined;
-    const loopDuration=looping ? (Math.min(looping.endBar*meter,present.totalBeats)-fromBeat)*60000/bpm : 0;
-    const request: PlaybackRequest = { type: "notes", notes: progression ? progressionSongNotes(present, fromBeat, bpm, clicks, saveRange) : captureSongNotes(present, timeline, fromBeat, bpm, clicks, looping), bpm, sound: previewSound };
-    if (import.meta.env.VITE_P527_E2E_FIXTURE === "1") (window as { __lvWorkspaceSong?: unknown }).__lvWorkspaceSong = { fromBeat, ...request };
-    playBeatRef.current = fromBeat;
-    if(progression&&import.meta.env.VITE_P527_E2E_FIXTURE==='1') {const target=window as typeof window&{__lvProgressionPlayback?:{count:number;request:PlaybackRequest}};target.__lvProgressionPlayback={count:(target.__lvProgressionPlayback?.count??0)+1,request};}
-    setPlayStartBeat(fromBeat);
-    setFollow(true);
-    void controller.play(fullSource, request, looping ? { onStarted:()=>{loopStarted=performance.now();}, onEnded: (reason) => { if (reason === "completed" && loopRangeRef.current && loopRef.current) {
-      setLoopWaiting(true);
-      loopTimer.current=setTimeout(()=>{setLoopWaiting(false);if(loopRangeRef.current)playSongRef.current?.(Math.max(songStartBeat,(loopRangeRef.current.startBar-1)*meter));},Math.max(0,loopDuration-(performance.now()-loopStarted)));
-    } } } : undefined).catch(onPlaybackError);
-  }, [controller, fullSource, metronome, onPlaybackError, present, previewSound, playBpm, timeline, progression, saveRange, loop]);
-  playSongRef.current=playSong;
-  const toggleSong = useCallback(() => {
-    if (playingRef.current) stopPlayback();
-    else playSong(playFrom);
-  }, [controller, playFrom, playSong]);
-  /** The head of the card sounding now (undefined when stopped): a change while playing carries on from there. */
-  const soundingCardStart = () => playingRef.current ? (present.cards.find((card) => playBeatRef.current >= card.start && playBeatRef.current < card.start + card.duration)?.start ?? playBeatRef.current) : undefined;
-  // P10.2 §6: the header's metronome switched while the song plays → carry on from the sounding card.
-  const metronomeRef = useRef(metronome);
-  const resumeRef = useRef<(clicks: boolean) => void>(() => undefined);
-  resumeRef.current = (clicks) => { const at = soundingCardStart(); if (at !== undefined) playSong(at, playBpm, clicks); };
-  // P23-16 W2: a new playing speed (the tempo field, 「共通の BPM に合わせる」, the header's BPM while matched) carries on
-  // from the sounding card, as a tempo change always did.
-  const playBpmRef = useRef(playBpm);
-  const resumeAtBpmRef = useRef<(bpm: number) => void>(() => undefined);
-  resumeAtBpmRef.current = (bpm) => { const at = soundingCardStart(); if (at !== undefined) playSong(at, bpm); };
-  useEffect(() => {
-    if (playBpmRef.current === playBpm) return;
-    playBpmRef.current = playBpm;
-    resumeAtBpmRef.current(playBpm);
-  }, [playBpm]);
-  useEffect(() => {
-    if (metronomeRef.current === metronome) return;
-    metronomeRef.current = metronome;
-    resumeRef.current(metronome);
-  }, [metronome]);
-  /** P10.2 §4: ⏮ and Home — no card selected, the view at the start; playing, from the start again. */
-  const goToStart = useCallback(() => {
-    setSelectedId(undefined);
-    const element = scrollRef.current;
-    if (element) element.scrollLeft = firstBeat*pxPerBeat;
-    setScrollLeft(firstBeat*pxPerBeat);
-    if (playingRef.current) playSong(songStartBeat);
-  }, [playSong, songStartBeat,firstBeat,pxPerBeat]);
-
-  const auditionNotes = (model: CorrectionModel, card: CorrectionCard) => progression ? (card.name.label === "N.C." ? [] : usedNotes(model, card.id)) : cardAuditionNotes(model, card, timeline);
-  const sourceId = (kind: string, card: CorrectionCard): PlayingSource => ({ kind: "capture", id: `${fullSource.id}:workspace-${kind}:${card.id}` });
-  const playNotes = useCallback((kind: string, card: CorrectionCard, notes: readonly number[]) => {
-    void controller.toggle(sourceId(kind, card), { type: "chord", chord: card.name, sound: previewSound, explicitMidiNotes: [...notes] })
-      .catch(onPlaybackError);
-  }, [controller, fullSource.id, onPlaybackError, previewSound]);
-  const auditionCard = (card: CorrectionCard) => {
-    void controller.play(sourceId("card", card), { type: "chord", chord: card.name, sound: previewSound, explicitMidiNotes: auditionNotes(present, card) })
-      .catch(onPlaybackError);
-  };
-  const cardNotesOf = (card: CorrectionCard) => byCard.get(card.id) ?? [];
-  const playCard = useCallback((kind: "source" | "card") => {
-    if (!selected) return;
-    const mine = present.notes.filter((note) => note.cardId === selected.id);
-    const savedCard = progression ? props.model.cards.find(c => c.id === selected.id) : undefined;
-    const notes = kind === "source" && progression
-      ? savedCard ? usedNotes(props.model, savedCard.id) : []
-      : kind === "source"
-      ? [...new Set(mine.filter((note) => note.provenance === "SOURCE").map((note) => note.originalPitch ?? note.pitch))].sort((a, b) => a - b)
-      : progression ? usedNotes(present, selected.id) : cardAuditionNotes(present, selected, timeline); // exactly what saving writes (P10.0-06)
-    playNotes(kind, selected, notes);
-  }, [playNotes, present, selected, timeline]);
-  const cardPlaying = selected && playback.status !== "idle"
-    ? samePlaybackSource(playback.source, sourceId("source", selected)) ? "source"
-      : samePlaybackSource(playback.source, sourceId("card", selected)) ? "card" : null
-    : null;
+  const playbackState = useCorrectionPlayback({
+    present, sourceModel: props.model, progression, timeline, controller, fullSource, previewSound,
+    onPlaybackError, selected, saveRange, meter, scrollLeft, viewportWidth, tempoMissing: props.tempoMissing,
+    firstBeat, pxPerBeat, scrollRef, setSelectedId, setScrollLeft, setFollow, byCard,
+  });
+  const {
+    playback, songPlaying, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
+    loop, setLoop, playFrom, stopPlayback, stopFollow, toggleSong, goToStart, playNotes,
+    playCard, auditionCard, cardNotesOf, cardPlaying, globalBpm, playingRef, playBeatRef, cueCard,
+  } = playbackState;
 
   const enterEdit = useCallback(() => {
     setMode("edit");
@@ -614,132 +551,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     if (drag.result) apply(drag.result);
   }
 
-  // ---- keys (spec 7.1–7.5) ---------------------------------------------------------------
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      const key = event.key;
-      if (key === "Tab") { pointerUsedRef.current = false; return; }
-      // P10.1 §6: after a mouse press, a handled shortcut (and Esc) moves focus to the workspace, so no ring appears.
-      const releaseFocus = () => {
-        const root = rootRef.current;
-        const active = document.activeElement;
-        if (pointerUsedRef.current && root && active instanceof HTMLElement && active !== root && root.contains(active) && !isEditable(active)) root.focus({ preventScroll: true });
-      };
-      const handled = () => { event.preventDefault(); if (key !== "Enter") releaseFocus(); };
-      if (confirm) {
-        if (key === "Enter" && confirm !== "restart") { handled(); runConfirm(); }
-        return;
-      }
-      if (nameEditor || event.defaultPrevented || event.isComposing || event.altKey || event.metaKey) return;
-      // P17-01 §3.2: while the card menu is open it owns the keys (Esc closes it and returns the focus).
-      if (cardMenu) { if (key === "Escape") { handled(); closeCardMenu(true); } return; }
-      // P17-02: the bar menu owns the keys while open.
-      if (barMenu) { if (key === "Escape") { handled(); closeBarMenu(); } return; }
-      // P10.1 §5: Space plays and stops everywhere except where text is typed, in a select and in dialogs.
-      if (key === " " && !event.ctrlKey && !isEditable(event.target) && !inDialog(event.target)) { handled(); toggleSong(); return; }
-      if (isEditable(event.target)) return;
-      if (key === "Escape") releaseFocus();
-      // Enter on a focused button, link or summary presses that control (keyboard users).
-      if (key === "Enter" && isPressable(event.target)) return;
-      const ids = [...selectedNotes];
-      if (event.ctrlKey) {
-        const lower = key.toLowerCase();
-        if (lower === "z" && !event.shiftKey) { handled(); undoOnce(); }
-        else if ((lower === "z" && event.shiftKey) || lower === "y") { handled(); setHistory(redo); setPreview(undefined); }
-        else if (lower === "a" && selected) { handled(); selectNotes(cardNoteIds(present, selected.id), "replace"); }
-        else if ((key === "ArrowUp" || key === "ArrowDown") && ids.length) { handled(); edit((model) => movePitch(model, ids, key === "ArrowUp" ? 12 : -12)); }
-        return;
-      }
-      if (key === "ArrowUp" || key === "ArrowDown") {
-        if (!ids.length) return;
-        handled();
-        edit((model) => movePitch(model, ids, key === "ArrowUp" ? 1 : -1));
-      } else if (key === "ArrowRight") { handled(); stopFollow(); selectCard(present.cards[Math.min(present.cards.length - 1, selectedIndex + 1)]); }
-      else if (key === "ArrowLeft") { handled(); stopFollow(); selectCard(present.cards[Math.max(0, selectedIndex - 1)]); }
-      else if (key === "]") { handled(); stopFollow(); nextReview(1); }
-      else if (key === "[") { handled(); stopFollow(); nextReview(-1); }
-      else if (key === "f" || key === "F") { handled(); setFollow((value) => !value); }
-      else if (key === "Home") { handled(); goToStart(); }
-      else if (key === "End") { handled(); stopFollow(); selectCard(present.cards[present.cards.length - 1]); }
-      else if (key === "?") { handled(); setHelpOpen((value) => !value); }
-      else if (key === "Delete" && !ids.length && selected) {
-        handled();
-        if (progression) edit(model => deleteProgressionCard(progression.base, model, selected.id, "extend-previous"));
-        else {
-          // P17-01 §1: the card that took the deleted card's place becomes the selection.
-          const at = present.cards.findIndex((card) => card.id === selected.id);
-          const keep = present.cards[at - 1] ?? present.cards[at + 1];
-          edit((model) => deleteCard(model, selected.id, "extend-previous"));
-          if (keep) setSelectedId(keep.id);
-        }
-      }
-      else if ((key === "Delete" || key === "Backspace") && ids.length) { handled(); edit((model) => deleteNotes(model, ids)); }
-      else if ((key === "r" || key === "R") && ids.length) { handled(); edit((model) => restoreNotes(model, ids)); }
-      else if (key === "n" || key === "N") { handled(); if (progression && mode === "edit") setMode("check"); else enterEdit(); }
-      else if ((key === "m" || key === "M") && event.shiftKey) { handled(); askMergeRuns(); }
-      else if ((key === "m" || key === "M") && selected) { handled(); edit((model) => mergeWithNext(model, selected.id)); }
-      else if ((key === "s" || key === "S") && selected) { handled(); edit((model) => splitCard(model, selected.id)); }
-      else if (key === "y" || key === "Y") { handled(); markAndNext(); }
-      else if (key === "F2" && selected) { handled(); openNameEditor(selected.id); }
-      else if (/^[1-4]$/.test(key) && selected) {
-        const name = (progression ? progression.namesFor(present, selected) : nameCandidatesFor(selected, present.notes.filter((note) => note.cardId === selected.id)))[Number(key) - 1];
-        if (name) { handled(); pickName(name, selected.id); }
-      }
-      else if (key === "a" || key === "A") { handled(); playCard("source"); }
-      else if (key === "b" || key === "B") { handled(); playCard("card"); }
-      else if (key === "Enter") { handled(); setMode("check"); setSelectedNotes(new Set()); }
-      else if (key === "Escape") {
-        if (helpOpen) { handled(); setHelpOpen(false); }
-        else if (settingsOpen) { handled(); setSettingsOpen(false); }
-        else if (ids.length) { handled(); setSelectedNotes(new Set()); }
-        else if (rangeFrom) { handled(); setRangeFrom(undefined); setRangeHover(undefined); }
-        else if (saveRange) { handled(); setSaveRange(undefined); }
-        else if (selectedId !== undefined) { handled(); setSelectedId(undefined); }
-      }
-    }
-    // The key up of a Space that played must not press the focused button or tick the box.
-    function onKeyUp(event: KeyboardEvent) {
-      if (event.key === " " && !confirm && !nameEditor && !isEditable(event.target) && !inDialog(event.target)) event.preventDefault();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    window.addEventListener("keyup", onKeyUp);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("keyup", onKeyUp);
-    };
-  }, [askMergeRuns, barMenu, cardMenu, closeBarMenu, closeCardMenu, confirm, edit, enterEdit, goToStart, helpOpen, markAndNext, nameEditor, nextReview, openNameEditor, pickName, playCard, present, rangeFrom, runConfirm, selectCard, saveRange, settingsOpen, selectNotes, selected, selectedId, selectedIndex, selectedNotes, stopFollow, toggleSong, undoOnce, progression, mode]);
-
-  // Wheel on the timeline (spec 9): sideways; Shift = up/down (the page, keys included);
-  // Ctrl = zoom around the pointer. A native listener, so preventDefault works.
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (!element) return undefined;
-    const onWheel = (event: WheelEvent) => {
-      if (!event.ctrlKey) {
-        if (event.shiftKey) {
-          event.preventDefault();
-          verticalScroller(element).scrollBy({ top: event.deltaY || event.deltaX });
-          return;
-        }
-        stopFollow();
-        if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return; // a touchpad already scrolls sideways
-        event.preventDefault();
-        element.scrollLeft += event.deltaY;
-        return;
-      }
-      event.preventDefault();
-      const box = element.getBoundingClientRect();
-      const pointerX = event.clientX - box.left;
-      const beat = (element.scrollLeft + pointerX) / pxPerBeat;
-      const next = Math.min(maxPx, Math.max(minPx, pxPerBeat * (event.deltaY < 0 ? 1.25 : 0.8)));
-      setZoom("custom");
-      setCustomPx(next);
-      requestAnimationFrame(() => { element.scrollLeft = zoomScrollLeft(beat, pointerX, next); });
-    };
-    element.addEventListener("wheel", onWheel, { passive: false });
-    return () => element.removeEventListener("wheel", onWheel);
-  }, [maxPx, minPx, pxPerBeat, stopFollow]);
-
   const overviewRef = useRef<HTMLDivElement>(null);
   const moveFromOverview = (event: ReactPointerEvent<HTMLDivElement>) => {
     const box = overviewRef.current?.getBoundingClientRect();
@@ -747,6 +558,27 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     stopFollow();
     scrollToBeat(((event.clientX - box.left) / box.width) * present.totalBeats);
   };
+
+  // P26-C7h (1-8): a segment's name shows only where it fits whole (name + 4px each side); never half-shown.
+  useLayoutEffect(() => {
+    const strip = overviewRef.current;
+    if (!strip) return undefined;
+    const fit = () => {
+      const names = [...strip.querySelectorAll<HTMLElement>(".lv-cw-ov-seg-name")];
+      for (const name of names) name.hidden = false;
+      const fits = names.map((name) => {
+        const segment = name.parentElement!;
+        return name.getBoundingClientRect().right <= segment.getBoundingClientRect().right - parseFloat(getComputedStyle(segment).borderRightWidth || "0");
+      });
+      names.forEach((name, index) => { name.hidden = !fits[index]; });
+    };
+    fit();
+    void document.fonts?.ready.then(fit);
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(fit);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [shown.segments, present.totalBeats]);
 
   const suggestion = progression ? undefined : present.suggestions.find((entry) => !closedSuggestions.has(entry.kind));
   const closeSuggestion = (kind: string) => setClosedSuggestions((current) => new Set([...current, kind]));
@@ -823,6 +655,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const tempoMissing = props.tempoMissing || !present.bpm;
   /** A tempo from the field, the drag, the wheel or ↺ MIDI: one edit; playing, it carries on from the sounding card. */
   const commitTempo = (bpm: number) => {
+    // P26 C3 R9-10: a typed or dragged BPM is the song's, so the playback choice goes back to 曲.
+    setMatchGlobalBpm(false);
     // P23-16: with no BPM of its own the field shows the app-wide BPM; a typed BPM becomes the song's, even the default's value.
     if (!hasSongBpm) {
       apply({ model: { ...present, tempo: bpm }, changed: true, label: `テンポを ${playBpm} → ${bpm}`, kind: "tempo" });
@@ -835,6 +669,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   /** P10.2 §12: back to the workspace as it was right after the import; the history goes too. */
   const restart = () => {
     if (playingRef.current) stopPlayback();
+    setRowZoom(0);
     setHistory(startHistory(props.model));
     setPreview(undefined);
     setSelectedId(undefined);
@@ -850,6 +685,15 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     metricsRef.current.restarts = (metricsRef.current.restarts ?? 0) + 1;
     setNotice(progression ? "保存した時に戻しました" : "最初からやり直しました");
   };
+  useCorrectionShortcuts({
+    pointerUsedRef, rootRef, confirm, nameEditor, cardMenu, barMenu, selectedNotes, selected, selectedId,
+    selectedIndex, present, progression, mode, helpOpen, settingsOpen, rangeFrom, saveRange,
+    deleteFromProgression: (model, cardId) => deleteProgressionCard(progression!.base, model, cardId, "extend-previous"),
+    setHelpOpen, setSettingsOpen, setSelectedNotes, setRangeFrom, setRangeHover, setSaveRange, setSelectedId,
+    setHistory, setPreview, setFollow, setMode, runConfirm, closeCardMenu, closeBarMenu, toggleSong, stopFollow,
+    undoOnce, redo, selectNotes, edit, selectCard, nextReview, goToStart, enterEdit, askMergeRuns, markAndNext,
+    openNameEditor, pickName, playCard, scrollRef, pxPerBeat, maxPx, minPx, setZoom, setCustomPx,
+  });
   // P10.3 §1: whichever way the range is set or dropped, it is announced (not shown: the frame and the chip show it).
   const announcedRange = useRef<SaveRange>();
   useEffect(() => {
@@ -876,7 +720,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   useEffect(() => unsavedCount && !progression ? registerCloseBlocker({
     title: UNSAVED_TITLE,
     message: unsavedMessage(unsavedCount, "閉じる"),
-    confirmLabel: "保存せずに閉じる",
+    confirmLabel: "保存しない",
     cancelLabel: "戻る",
   }) : undefined, [unsavedCount]);
   const guarded = (action: () => void) => () => { if (dirty) setPendingLeave(() => action); else action(); };
@@ -903,6 +747,18 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   };
   /** P10.2 §9 / P10.3 §1: the range decided by right-clicks (the decided range is announced below). */
   const chooseRange = (next: SaveRange) => setSaveRange(next);
+  /** P26 C9b: a recommended range scrolls its first bar to one bar from the left (zoom kept) and selects its first card without sound; the chosen one again drops it. */
+  const pickRecommended = (next: SaveRange) => {
+    if (saveRange?.startBar === next.startBar && saveRange.endBar === next.endBar) { setSaveRange(undefined); return; }
+    setSaveRange(next);
+    selectCard(cardsInRange(present, next)[0], false);
+    stopFollow();
+    const element = scrollRef.current;
+    if (!element) return;
+    const left = Math.max(0, (next.startBar - 2) * meter * pxPerBeat);
+    if (element.scrollTo) element.scrollTo({ left, behavior: preferredScrollBehavior() });
+    else element.scrollLeft = left;
+  };
   const markRange = (card: CorrectionCard, immediate: boolean) => {
     const pending = rangeFrom ? present.cards.find((entry) => entry.id === rangeFrom) : undefined;
     const next = pickRangeCard(pending, card, meter, immediate);
@@ -963,6 +819,19 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   };
   const rangeHandle=(end:'a'|'b')=>progression?<button type="button" className="lv-cw-range-handle" data-end={end} aria-label={`範囲の${end==='a'?'始まり':'終わり'}`} onPointerDown={event=>{rangeDrag.current={end,pointer:event.pointerId};event.currentTarget.setPointerCapture(event.pointerId);event.preventDefault();}} onPointerMove={moveRange} onPointerUp={()=>{rangeDrag.current=undefined;}} onPointerCancel={()=>{rangeDrag.current=undefined;}} onKeyDown={event=>{if(!saveRange||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();event.stopPropagation();const delta=event.key==='ArrowLeft'?-1:1;if(end==='a')setSaveRange({...saveRange,startBar:Math.max(Math.floor(firstBeat/meter)+1,Math.min(saveRange.endBar,saveRange.startBar+delta))});else setSaveRange({...saveRange,endBar:Math.min(totalBars,Math.max(saveRange.startBar,saveRange.endBar+delta))});}}>{end.toUpperCase()}</button>:<i data-end={end}>{end.toUpperCase()}</i>;
   // P10.2 addendum 1 §1.2: with a pending range as well, its frame goes under the decided one.
+  const rangeChip = saveRange ? (() => {
+            // P10.3 §3: the decided range as a chip (like Voicing Loop's 区間 chip); × drops it, the words show its start.
+            const chords = cardsInRange(present, saveRange).length;
+            return (
+              <span className="lv-cw-range-chip" data-testid="correction-range-chip" title={rangeChipText(saveRange, chords)}>
+                <button type="button" className="lv-cw-range-chip-text" onClick={() => { stopFollow(); scrollToBeat((saveRange.startBar - 1) * meter, "left"); }}>
+                  <span className="lv-cw-chip-long">{rangeChipText(saveRange, chords)}{loop ? "・くり返し" : ""}</span>
+                  <span className="lv-cw-chip-short" aria-hidden="true">{rangeChipText(saveRange, chords, true)}</span>
+                </button>
+                <button type="button" className="lv-cw-range-chip-clear" aria-label="範囲を外す（Esc）" title="範囲を外す（Esc）" onClick={() => setSaveRange(undefined)} data-testid="correction-range-chip-clear">×</button>
+              </span>
+            );
+  })() : null;
   const cardsRowHeight = saveRange && pendingRange ? 94 : progression ? 76 : 80;
   const barNumbers = Array.from({ length: totalBars }, (_, index) => index + 1)
     .filter((bar) => (bar - 1) % barStep === 0 && overlaps((bar - 1) * meter, meter * barStep, range));
@@ -981,6 +850,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       tabIndex={-1}
       data-testid="correction-workspace"
       data-mode={mode}
+      data-zoom={zoom}
       aria-label="進行エディタ"
       onPointerDownCapture={() => { pointerUsedRef.current = true; }}
     >
@@ -1037,30 +907,33 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             loopProps={{ title: saveRange ? "保存する範囲をくり返す" : "保存する範囲を選ぶと、くり返せます", "data-testid": "correction-loop" }}
           >
             <button type="button" className="lv-cw-btn" aria-pressed={follow} onClick={() => setFollow((value) => !value)} data-testid="correction-follow">追従</button>
-            <TempoField
-              value={hasSongBpm ? songBpm : playBpm}
-              title={`テンポ（BPM）。上下にドラッグ・ホイールで変える。ダブルクリックで入力${tempoMissing ? "。MIDI にテンポの情報がありません" : ""}`}
-              onCommit={commitTempo}
-            />
+            <CardPreviewSoundSwitch />
+            {/* P26 C3 R9-10: 「鳴らす速さ」 is two choices, 曲 (the song's own BPM, the one saved) and 共通
+                (the app-wide BPM); the song's number keeps the editable tempo field. */}
+            {hasSongBpm ? (
+              <span className="lv-cw-tempo-choice" role="group" aria-label="鳴らす速さ">
+                <span className="lv-cw-tempo-choice-cell" data-selected={!matchGlobalBpm || undefined}>
+                  <button type="button" className="lv-cw-tempo-choice-label" aria-pressed={!matchGlobalBpm} onClick={() => setMatchGlobalBpm(false)} data-testid="correction-bpm-song">曲</button>
+                  <TempoField bare value={songBpm} title={`テンポ（BPM）。上下にドラッグ・ホイールで変える。ダブルクリックで入力${tempoMissing ? "。MIDI にテンポの情報がありません" : ""}`} onCommit={commitTempo} />
+                </span>
+                <button type="button" className="lv-cw-tempo-choice-cell" data-selected={matchGlobalBpm || undefined} aria-pressed={matchGlobalBpm} onClick={() => setMatchGlobalBpm(true)} title={`上の帯の共通 BPM（${globalBpm}）で鳴らす。保存する BPM は変わりません`} data-testid="correction-bpm-global">共通 <b>{globalBpm}</b></button>
+              </span>
+            ) : (
+              <TempoField
+                value={playBpm}
+                title={`テンポ（BPM）。上下にドラッグ・ホイールで変える。ダブルクリックで入力${tempoMissing ? "。MIDI にテンポの情報がありません" : ""}`}
+                onCommit={commitTempo}
+              />
+            )}
             {present.tempo !== undefined ? (
               <button type="button" className="lv-cw-btn lv-cw-tempo-midi" onClick={() => commitTempo(midiBpm)} title={`MIDI の値（${midiBpm}${tempoMissing ? "・MIDI にテンポなし" : ""}）に戻す`} data-testid="correction-tempo-midi">↺ MIDI</button>
             ) : null}
-            {hasSongBpm ? (
-              <button
-                type="button"
-                className="lv-cw-btn lv-cw-match-bpm"
-                aria-pressed={matchGlobalBpm}
-                aria-label={matchGlobalBpm ? "曲の BPM に戻す" : "共通の BPM に合わせる"}
-                title={matchGlobalBpm ? `曲の BPM（${songBpm}）で鳴らす` : `上の帯の共通 BPM（${globalBpm}）で鳴らす。保存する BPM は変わりません`}
-                onClick={() => setMatchGlobalBpm((value) => !value)}
-                data-testid="correction-match-global-bpm"
-              >
-                {matchGlobalBpm ? "曲の BPM に戻す" : <><span className="lv-cw-word-long">共通の BPM に合わせる</span><span className="lv-cw-word-short" data-text="共通 BPM" /></>}
-              </button>
+            {startedAt !== undefined || !progression ? (
+              <span className="lv-cw-time" data-testid="correction-position">
+                {startedAt !== undefined ? <span ref={timeRef} /> : `${position} から`}
+                <span className="lv-cw-time-total"> ／ {durationBars}小節</span>
+              </span>
             ) : null}
-            <span className="lv-cw-time" data-testid="correction-position">
-              {startedAt !== undefined ? <span ref={timeRef} /> : `${position} から`}<span className="lv-cw-time-total"> ／ {durationBars}小節</span>
-            </span>
           </PlaybackRow>
           <div className="lv-cw-group" role="group" aria-label="表示">
             <span className="lv-cw-seg">
@@ -1075,7 +948,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           {reviewCards.length ? (
             <div className="lv-cw-group" role="group" aria-label="要確認">
               <button type="button" className="lv-cw-btn lv-cw-icon" onClick={() => nextReview(-1)} aria-label="前の要確認" title="前の要確認（[）">◀</button>
-              <span className="lv-cw-nav-count">要確認 <span data-testid="correction-review-position">{reviewIndex >= 0 ? reviewIndex + 1 : "–"} / {reviewCards.length}</span></span>
+              <span className="lv-cw-nav-count"><span className="lv-cw-nav-word">要確認</span> <span data-testid="correction-review-position">{reviewIndex >= 0 ? reviewIndex + 1 : "–"} / {reviewCards.length}</span></span>
               <button type="button" className="lv-cw-btn lv-cw-icon" onClick={() => nextReview(1)} aria-label="次の要確認" title="次の要確認（]）">▶</button>
             </div>
           ) : null}
@@ -1089,34 +962,13 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             <button type="button" className="lv-cw-btn lv-cw-icon" onClick={undoOnce} disabled={!history.past.length} aria-label={last ? `元に戻す：${last}（Ctrl+Z）` : "元に戻す（Ctrl+Z）"} title={last ? `元に戻す：${last}（Ctrl+Z）` : "元に戻す（Ctrl+Z）"} data-testid="correction-undo"><UndoIcon size={15} /></button>
             <button type="button" className="lv-cw-btn lv-cw-icon" onClick={() => setHistory(redo)} disabled={!history.future.length} aria-label={next ? `やり直す：${next}（Ctrl+Y）` : "やり直す（Ctrl+Y）"} title={next ? `やり直す：${next}（Ctrl+Y）` : "やり直す（Ctrl+Y）"} data-testid="correction-redo"><UndoIcon size={15} className="lv-cw-mirror" /></button>
           </div>
-          {saveRange ? (() => {
-            // P10.3 §3: the decided range as a chip (like Voicing Loop's 区間 chip); × drops it, the words show its start.
-            const chords = cardsInRange(present, saveRange).length;
-            return (
-              <span className="lv-cw-range-chip" data-testid="correction-range-chip" title={rangeChipText(saveRange, chords)}>
-                <button type="button" className="lv-cw-range-chip-text" onClick={() => { stopFollow(); scrollToBeat((saveRange.startBar - 1) * meter, "left"); }}>
-                  <span className="lv-cw-chip-long">{rangeChipText(saveRange, chords)}{loop ? "・くり返し" : ""}</span>
-                  <span className="lv-cw-chip-short" aria-hidden="true">{rangeChipText(saveRange, chords, true)}</span>
-                </button>
-                <button type="button" className="lv-cw-range-chip-clear" aria-label="範囲を外す（Esc）" title="範囲を外す（Esc）" onClick={() => setSaveRange(undefined)} data-testid="correction-range-chip-clear">×</button>
-              </span>
-            );
-          })() : null}
+          {progression ? rangeChip : null}
           <span className="lv-cw-notice" role="status" data-testid="correction-notice" title={notice} onMouseEnter={() => holdNotice(true)} onMouseLeave={() => holdNotice(false)}>{notice}</span>
           <span className="sr-only" aria-live="polite" data-testid="correction-announce">{announcement}</span>
           <div className="lv-cw-group lv-cw-settings" ref={settingsRef}>
             <button type="button" className="lv-cw-btn lv-cw-icon" aria-haspopup="true" aria-expanded={settingsOpen} aria-label="この画面の設定" title="この画面の設定" onClick={() => setSettingsOpen((value) => !value)} data-testid="correction-settings"><GearIcon size={15} /></button>
             {settingsOpen ? (
               <div className="lv-cw-menu" role="group" aria-label="この画面の設定" data-testid="correction-settings-menu">
-                <label className="lv-cw-check">
-                  <input
-                    type="checkbox"
-                    checked={clickAudition}
-                    data-testid="correction-click-audition"
-                    onChange={(event) => { setClickAudition(event.target.checked); setCardClickAudition(event.target.checked); }}
-                  />
-                  押して鳴らす
-                </label>
                 <label className="lv-cw-check">
                   <input
                     type="checkbox"
@@ -1169,7 +1021,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               <span className="lv-cw-label" style={{ height: 26 }}>小節</span>
               {!progression ? <button type="button" className="lv-cw-label lv-cw-seg-toggle" style={{ height: segmentsOpen ? 30 : 20 }} aria-expanded={segmentsOpen} onClick={() => setSegmentsOpen((value) => !value)}>区切り</button> : null}
               <span className="lv-cw-label" style={{ height: cardsRowHeight }}>コード</span>
-              <span className="lv-cw-label" style={{ height: 20 }} aria-hidden="true" />
+              <span className="lv-cw-label lv-cw-chips-spacer" aria-hidden="true" />
               <div className="lv-cw-keys" style={{ height: rollHeight }}>
                 {Array.from({ length: high - low + 1 }, (_, index) => {
                   const pitch = high - index;
@@ -1181,8 +1033,9 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                       tabIndex={-1}
                       className="lv-cw-key"
                       data-black={black || undefined}
+                      data-midi-note={pitch}
                       aria-label={`${noteLabel(pitch)} を鳴らす（Ctrl で曲全体のこの高さを選ぶ）`}
-                      style={{ top: index * ROW_PX, height: ROW_PX }}
+                      style={{ top: index * rowPx, height: rowPx }}
                       onClick={(event) => {
                         if (event.ctrlKey || event.metaKey) selectNotes(pitchIds(present, pitch), event.shiftKey ? "add" : "replace");
                         else if (selected) playNotes("key", selected, [pitch]);
@@ -1317,7 +1170,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                         if (event.shiftKey && selected) setSaveRange(cardsBarRange(selected, card, meter));
                         selectCardRow(card, false);
                         // 「押して鳴らす」: only a plain click, never while the song plays; the last audition stops.
-                        if (clickAudition && !event.shiftKey && !songPlaying) auditionCard(card);
+                        if (cardPreviewSound && !event.shiftKey && !songPlaying) auditionCard(card);
                       }}
                       onDoubleClick={() => openNameEditor(card.id)}
                     />
@@ -1396,6 +1249,9 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                   pxPerBeat={pxPerBeat}
                   low={low}
                   high={high}
+                  rowPx={rowPx}
+                  rangeMin={rangeMin}
+                  rangeMax={rangeMax}
                   mode={mode}
                   {...(selected ? { selectedCard: selected } : {})}
                   selectedNoteIds={selectedNotes}
@@ -1417,10 +1273,17 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           </div>
 
           {legendVisible ? <div className="lv-cw-legend" aria-label="凡例" data-testid="correction-legend">
-            <span><i data-kind="harmony" />使っている和音の音</span>
+            {/* P26 C9k: 縦に縮める / 縦に広げる, 12px left of the first legend item. */}
+            <span className="lv-cw-legend-lead">
+              <span className="lv-cw-roll-zoom" role="group" aria-label="ロールの縦の大きさ">
+                <button type="button" aria-label="縦に縮める" title="縦に縮める" data-testid="correction-roll-shrink" disabled={rowZoom <= 0} onClick={() => changeRowZoom(-2)}>−</button>
+                <button type="button" aria-label="縦に広げる" title="縦に広げる" data-testid="correction-roll-grow" disabled={!canGrowRoll} onClick={() => changeRowZoom(2)}>+</button>
+              </span>
+              <span><i data-kind="harmony" />使っている和音の音</span>
+            </span>
             <span><i data-kind="bass" />使っているベース</span>
             {!progression ? <span><i data-kind="warn" />要確認の原因</span> : null}
-            <span><i data-kind="manual" />{progression ? "変えた・足した音（まだ保存していない）" : "足した音"}</span>
+            <span><i data-kind="manual" />{progression ? <><span className="lv-cw-legend-long">変えた・足した音（まだ保存していない）</span><span className="lv-cw-legend-short" title="変えた・足した音（まだ保存していない）">変えた・足した音</span></> : "足した音"}</span>
             {!progression ? <span><i data-kind="moved" />高さを直した音</span> : null}
             {!progression ? <span><i data-kind="melody" />メロディとして使っていない音</span> : null}
             <span><i data-kind="off" />{progression ? "外した音（破線）" : "使っていない音（破線）"}</span>
@@ -1438,7 +1301,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             onToggle={toggleRecommended}
             {...(saveRange ? { current: saveRange } : {})}
             saved={savedRanges}
-            onPick={setSaveRange}
+            onPick={pickRecommended}
           /> : null}
           <div className="lv-cw-insp-scroll">
             {selected ? (
@@ -1449,6 +1312,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                   onDeleteCard:kind=>edit(model=>deleteProgressionCard(progression.base,model,selected.id,kind)),
                 } : undefined}
                 card={selected}
+                mode={mode}
                 notes={cardNotesOf(selected)}
                 playing={cardPlaying}
                 onPlaySource={() => playCard("source")}
@@ -1488,6 +1352,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               timeline={timeline}
               range={formRange}
               whole={!saveRange}
+              rangeChip={rangeChip}
               saved={savedRanges.has(rangeKey(formRange))}
               actions={props.save}
               onGoToCard={(cardId) => selectCard(present.cards.find((card) => card.id === cardId))}
@@ -1522,7 +1387,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
         open={Boolean(pendingLeave)}
         title={UNSAVED_TITLE}
         description={unsavedMessage(unsavedCount, "開く")}
-        confirmLabel="保存せずに開く"
+        confirmLabel="保存しない"
         cancelLabel="戻る"
         tone="danger"
         changeCount={unsavedCount}
@@ -1583,7 +1448,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           slot={slotFor(editorCard, timeline)}
           anchorElement={nameEditor.anchor}
           resetLabel="自動の名前に戻す"
-          onPreview={() => undefined}
+          onPreview={(chord) => auditionCard(editorCard, chord)}
           onApply={(chord, source) => { pickName(chord, editorCard.id, source === "alternative" ? "chosen" : "typed"); setNameEditor(undefined); }}
           onReset={() => { edit((model) => chooseName(model, editorCard.id, timeline[editorCard.timelineIndex]!.chord, "auto")); setNameEditor(undefined); }}
           onClose={() => setNameEditor(undefined)}
@@ -1647,209 +1512,4 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   );
 }
 
-/**
- * BPM 40–240 (P10.1 §12.1, P10.2 §7). Drag up/down (4px a step, Shift 12px) or the wheel
- * (±1, Shift ±10) changes the number; the value is committed once — when the drag ends,
- * or when the wheel has been still for 400ms. A double-click (or reaching it by keyboard)
- * types: Enter or leaving commits, ↑/↓ ±1 (Shift ±10) commit at once, Esc goes back.
- */
-function TempoField({ value, title, onCommit }: { value: number; title: string; onCommit: (bpm: number) => void }) {
-  const [text, setText] = useState(String(value));
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<number>();
-  const draftRef = useRef<number>();
-  draftRef.current = draft;
-  const valueRef = useRef(value);
-  valueRef.current = value;
-  const commitRef = useRef(onCommit);
-  commitRef.current = onCommit;
-  // Enter and Esc leave the field themselves; the blur that follows must not commit again.
-  const skipBlur = useRef(false);
-  const drag = useRef<{ y: number; from: number; pointerId: number; moved: boolean }>();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const shown = editing ? text : String(draft ?? value);
-  const clamp = (bpm: number) => Math.min(TEMPO_MAX, Math.max(TEMPO_MIN, bpm));
-  const commit = (raw: string) => {
-    setEditing(false);
-    const bpm = Number(raw.trim());
-    if (raw.trim() !== "" && Number.isInteger(bpm) && bpm >= TEMPO_MIN && bpm <= TEMPO_MAX && bpm !== value) onCommit(bpm);
-  };
-  // The wheel: a native listener so the page does not scroll.
-  useEffect(() => {
-    const input = inputRef.current;
-    if (!input) return undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const onWheel = (event: WheelEvent) => {
-      if (document.activeElement === input) return;
-      const delta = event.deltaY || event.deltaX;
-      if (!delta) return;
-      event.preventDefault();
-      const next = clamp((draftRef.current ?? valueRef.current) + (event.shiftKey ? 10 : 1) * (delta < 0 ? 1 : -1));
-      draftRef.current = next;
-      setDraft(next);
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        const bpm = draftRef.current;
-        setDraft(undefined);
-        if (bpm !== undefined && bpm !== valueRef.current) commitRef.current(bpm);
-      }, 400);
-    };
-    input.addEventListener("wheel", onWheel, { passive: false });
-    return () => { input.removeEventListener("wheel", onWheel); clearTimeout(timer); };
-  }, []);
-  const endDrag = (event: ReactPointerEvent<HTMLInputElement>) => {
-    const current = drag.current;
-    if (!current || current.pointerId !== event.pointerId) return;
-    drag.current = undefined;
-    const bpm = draftRef.current;
-    setDraft(undefined);
-    if (current.moved && bpm !== undefined && bpm !== value) onCommit(bpm);
-  };
-  return (
-    <label className="lv-cw-tempo" title={title}>
-      BPM
-      <span className="lv-cw-tempo-box" data-editing={editing || undefined}>
-        <input
-          ref={inputRef}
-          type="text"
-          inputMode="numeric"
-          aria-label="テンポ（BPM）"
-          data-testid="correction-tempo"
-          value={shown}
-          maxLength={3}
-          onMouseDown={(event) => { if (!editing) event.preventDefault(); }}
-          onPointerDown={(event) => {
-            // A press is for dragging (no caret); a double-click types.
-            if (editing || event.button !== 0) return;
-            event.preventDefault();
-            event.currentTarget.setPointerCapture?.(event.pointerId);
-            drag.current = { y: event.clientY, from: value, pointerId: event.pointerId, moved: false };
-          }}
-          onPointerMove={(event) => {
-            const current = drag.current;
-            if (!current || current.pointerId !== event.pointerId) return;
-            const steps = Math.trunc((current.y - event.clientY) / (event.shiftKey ? 12 : 4));
-            if (!steps && !current.moved) return;
-            current.moved = true;
-            setDraft(clamp(current.from + steps));
-          }}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onDoubleClick={(event) => { const input = event.currentTarget; input.focus(); input.select(); }}
-          onFocus={() => { setText(String(value)); setEditing(true); }}
-          onChange={(event) => { setEditing(true); setText(event.target.value); }}
-          onBlur={() => { if (skipBlur.current) skipBlur.current = false; else commit(text); }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") { event.preventDefault(); commit(text); skipBlur.current = true; event.currentTarget.blur(); }
-            else if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setEditing(false); setText(String(value)); skipBlur.current = true; event.currentTarget.blur(); }
-            else if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-              event.preventDefault();
-              const step = (event.shiftKey ? 10 : 1) * (event.key === "ArrowUp" ? 1 : -1);
-              const next = clamp((Number(text) || value) + step);
-              setText(String(next));
-              if (next !== value) onCommit(next);
-            }
-          }}
-        />
-        <i aria-hidden="true">↕</i>
-      </span>
-    </label>
-  );
-}
-
-function ShortcutSheet({ onClose }: { onClose: () => void }) {
-  const rows: [string, string][] = [
-    ["← →", "前後のカード"], ["[ ]", "前後の要確認"], ["Space", "再生・停止（どこでも。選んだカードから／選んでいなければ見えている一番左のカードから）"], ["Enter", "フォーカスのあるボタンを押す"], ["F", "再生位置に追従する／しない"],
-    ["Home", "曲の先頭へ（再生中なら先頭から鳴らし直す）"], ["End", "最後のカード"], ["Ctrl＋ホイール", "マウスの位置を中心に拡大縮小"],
-    ["M", "次のカードとつなぐ"], ["Shift＋M", "同じ音が続く所を確認してつなぐ"], ["S", "カードを半分に分ける"],
-    ["境目の取っ手", "ドラッグで1拍ずつ（Alt で ¼拍）"], ["1〜4", "名前の候補を選ぶ"], ["F2・名前をダブルクリック", "名前を文字で入れる"], ["Y", "このままでよい（次の要確認へ）"], ["N", "② 音を直す"], ["Enter", "直し終わる（①へ）"],
-    ["右クリック・右ドラッグ（ピアノロール）", "元の音を外す／足した音を消す"],
-    ["カードを右クリック", "メニュー（消す・つなぐ・保存する範囲）。Shift＋右クリックはそのカードの小節だけ。Shift＋F10・メニューキーでも開く"],
-    ["小節の行をクリック", "その小節の頭のカードを選ぶ（Shift で範囲）"], ["小節の行を右クリック", "その小節を消して詰める（最後の1小節は消せません）"], ["区切りの端", "ドラッグで小節ずつ（Alt＋←→ 右端・Alt＋Shift＋←→ 左端）"], ["左クリック・ドラッグ（外した音）", "戻す"], ["空いた所", "①ダブルクリック／②クリックで足す"],
-    ["上下ドラッグ・↑↓", "半音ずつ高さを直す"], ["Ctrl＋↑↓", "1オクターブ"], ["Delete", "音を選んでいれば外す／消す。音を選んでいなければカードを消す（前を伸ばす）。Backspace は音だけ"], ["R", "戻す"],
-    ["Ctrl＋A", "選んだカードの音を全部選ぶ"], ["Ctrl＋クリック（鍵盤）", "その高さの音を曲全体で選ぶ"], ["A B", "元の音／カードの音を鳴らす"],
-    ["Ctrl＋Z", "元に戻す"], ["Ctrl＋Shift＋Z・Ctrl＋Y", "やり直す"], ["?", "この一覧"], ["BPM の欄", "上下にドラッグ・ホイールで変える（Shift で細かく／大きく）。ダブルクリックで入力"],
-    ["Esc", "閉じる → 音の選択 → ここから → 保存する範囲 → カードの選択の順に外す"],
-  ];
-  return (
-    <div className="lv-cw-cheat" role="dialog" aria-modal="true" aria-label="ショートカット一覧" onClick={onClose}>
-      <div className="lv-cw-cheat-box" onClick={(event) => event.stopPropagation()}>
-        <h3>ショートカット</h3>
-        <dl>{rows.map(([key, text]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{text}</dd></div>)}</dl>
-        <button type="button" className="lv-cw-btn" onClick={onClose}>閉じる</button>
-      </div>
-    </div>
-  );
-}
-
-function runsDescription(model: CorrectionModel): string {
-  const groups = sameNotesGroups(model);
-  const byId = new Map(model.cards.map((card) => [card.id, card]));
-  const places = groups.map((group) => {
-    const first = byId.get(group[0]!)!;
-    return `${positionLabel(first.start, model.context.meter)} ${first.name.label} ×${group.length}`;
-  });
-  const listed = places.slice(0, 12).join("、");
-  return `同じ音が続く所を ${groups.length} か所つなぎます：${listed}${places.length > 12 ? ` ほか ${places.length - 12} か所` : ""}。名前が同じでも音が違う所はつなぎません。`;
-}
-
-function slotFor(card: CorrectionCard, timeline: readonly ChordTimelineItem[]): EditableChordSlot {
-  const item = timeline[card.timelineIndex]!;
-  return {
-    id: card.id,
-    position: { bar: card.bar, beat: card.beat, durationBeats: card.duration },
-    originalChord: item.chord,
-    currentChord: card.name,
-    alternatives: item.alternatives,
-    warnings: [],
-    edited: card.nameSource !== "auto",
-  };
-}
-
-function pct(value: number, total: number): string {
-  return `${(Math.max(0, value) / Math.max(1, total)) * 100}%`;
-}
-
-function verticalScroller(from: HTMLElement): Element {
-  for (let element = from.parentElement; element; element = element.parentElement) {
-    const overflow = getComputedStyle(element).overflowY;
-    if ((overflow === "auto" || overflow === "scroll") && element.scrollHeight > element.clientHeight) return element;
-  }
-  return document.scrollingElement ?? document.documentElement;
-}
-
-function isPressable(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && Boolean(target.closest("button, a[href], summary, [role='button'], [role='menuitem']"));
-}
-
-const NOT_TEXT_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
-
-/** Where keys type text or pick an option (P10.1 §5: a checkbox is not one). */
-function isEditable(target: EventTarget | null): boolean {
-  const element = target instanceof HTMLElement ? target : null;
-  if (!element) return false;
-  if (element.isContentEditable || element.tagName === "TEXTAREA" || element.tagName === "SELECT") return true;
-  return element instanceof HTMLInputElement && !NOT_TEXT_INPUTS.has(element.type);
-}
-
-function inDialog(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && Boolean(target.closest("[role='dialog'], [aria-modal='true'], [data-quick-chord-editor]"));
-}
-
-export type { CorrectionNote };
-
-function progressionSongNotes(model: CorrectionModel, from: number, bpm: number, clicks: boolean, range?: SaveRange) {
-  const end = range ? Math.min(range.endBar * model.context.meter, model.totalBeats) : model.totalBeats;
-  return [...model.cards.flatMap(card => {
-    const start = Math.max(from,card.start); const stop = Math.min(end,card.start+card.duration);
-    return stop <= start || card.name.label === "N.C." ? [] : usedNotes(model,card.id).map(pitch=>({pitch,startBeat:start-from,durationBeats:Math.min(stop-start,Math.max(0.4*bpm/60,(stop-start)*0.9)),velocity:89}));
-  }), ...(clicks ? songClicks(from,end,model.context.meter) : [])];
-}
-
-/** P23-16 W1: the capture song; with ↻ ループ on, only up to the end of the save range (then it starts over). */
-function captureSongNotes(model: CorrectionModel, timeline: readonly ChordTimelineItem[], from: number, bpm: number, clicks: boolean, range?: SaveRange) {
-  const notes = songPlaybackNotes(model, timeline, from, bpm, clicks);
-  if (!range) return notes;
-  const end = Math.min(range.endBar * model.context.meter, model.totalBeats) - from;
-  return notes.filter((note) => note.startBeat < end - 1e-6).map((note) => ({ ...note, durationBeats: Math.min(note.durationBeats, end - note.startBeat) }));
-}
+export type { CorrectionNote } from "../../domain/correction/correctionModel";

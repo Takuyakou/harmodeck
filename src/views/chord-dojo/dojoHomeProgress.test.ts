@@ -66,7 +66,7 @@ describe("P20 home progress", () => {
     expect(earHomeScore([ear({ given: true })])).toEqual({});
   });
 
-  it("counts the four drill stages as 5・5・3・7", () => {
-    expect(drillStageCounts.map((stage) => stage.count)).toEqual([5, 5, 3, 7]);
+  it("counts the four drill stages as 5・6・4・8", () => {
+    expect(drillStageCounts.map((stage) => stage.count)).toEqual([5, 6, 4, 8]);
   });
 });

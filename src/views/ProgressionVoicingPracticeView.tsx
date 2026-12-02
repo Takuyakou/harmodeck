@@ -11,13 +11,14 @@ import { rankPracticeHandFingerings } from "../voicingPractice/rankPracticeFinge
 import { ShapeMenu } from "./voicing-loop/ShapeMenu";
 import { readPlayAlongPreference, usePlayAlong, writePlayAlongPreference, type AudiblePosition } from "./voicing-loop/usePlayAlong";
 import { useMidiConnection } from "../liveMidi/useMidiConnection";
-import type { GeneratedShapeOptions } from "../domain/voicingShapes";
+import type { VoicingLoopShapeOptions } from "../domain/voicingShapes/loopShape";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { prefersReducedMotion, Presence } from "../components/motion/Presence";
 import { useSlidingPick } from "../components/motion/useSlidingPick";
 import { useReserveBottomSpace } from "../components/notifications";
+import type { ToastFn } from "../components/notifications/notificationStore";
 import * as Tone from "tone";
-import { ChevronLeft, ChevronRight, Minus, Pause, Play, Plus, RefreshCw, Square, Volume2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, CircleHelp, Minus, Pause, Play, Plus, RefreshCw, Square, Volume2 } from "lucide-react";
 import {
   formatMidiNoteForDisplay,
   type NoteAccidentalStyle,
@@ -28,7 +29,7 @@ import { usePreviewSound } from "../components/PreviewSoundProvider";
 import { useMetronome } from "../components/MetronomeProvider";
 import { useAnnounceSongBpm, useGlobalBpm } from "../components/GlobalBpmProvider";
 import { TransportButton } from "../components/TransportButton";
-import { Button, StatusMessage, Surface, Switch } from "../components/ui";
+import { Button, IconButton, StatusMessage, Surface } from "../components/ui";
 import {
   createProgressionPracticeClockState,
   projectProgressionPracticeClock,
@@ -139,6 +140,8 @@ export interface ProgressionVoicingPracticeViewProps {
   readonly showDegrees?: boolean;
   /** P23-32 T1: the head's 「練習する進行」 back button returns to the picker. */
   readonly onBackToPicker?: () => void;
+  /** P26 C9n: the app's toast, for the picker's DAW drag and コードをコピー. */
+  readonly setToast?: ToastFn;
 }
 
 const sourceSelections = [
@@ -313,6 +316,20 @@ const copy = {
 /** P23-29: the picker's words (its own component lives in `views/voicing-loop/`). */
 export type VoicingLoopText = typeof copy.ja;
 
+/** P26 C12j: the key list under the 「?」 at the controls row's right end. */
+const SHORTCUT_ROWS: readonly (readonly [string, string])[] = [
+  ["Space", "開始・一時停止"],
+  ["Esc", "停止(範囲を選んでいる途中なら、それを取り消す)"],
+  ["← / →", "前 / 次のコードへ"],
+  ["Home / End", "最初 / 最後のコードへ"],
+  ["F", "再生位置へ表示を戻す(追従)"],
+  ["M", "メトロノームのオン / オフ"],
+  ["R", "お手本の音のオン / オフ"],
+  ["右クリック(カード・進行の帯)", "範囲の始め → もう一度で終わり(範囲の中を右クリックで解除)"],
+  ["Shift + 右クリック", "そのコード 1 つだけを範囲にする"],
+];
+const SHORTCUT_FOOTER = "文字を入れる欄にいる時と、運指の編集・まとめて変える窓が開いている時は、キー操作は効きません。";
+
 export function ProgressionVoicingPracticeView({
   initialSelection = "source-midi",
   onSelectProgression,
@@ -328,6 +345,7 @@ export function ProgressionVoicingPracticeView({
   vaultProgressions = EMPTY_VAULT_PROGRESSIONS,
   showDegrees = true,
   onBackToPicker,
+  setToast,
 }: ProgressionVoicingPracticeViewProps) {
   const text = copy.ja;
   const { sound: previewSound } = usePreviewSound();
@@ -364,7 +382,7 @@ export function ProgressionVoicingPracticeView({
   const previousPreferenceId = useRef(progressionPreferenceId);
   // P25-08 L1 / K8: 自動生成 is 基本 (today's 「teacher」 rules) or a K shape, chosen in 「形 ▼」 (K7 key).
   const studyCategory: VoicingBaseStudy = "teacher";
-  const [generatedShape, setGeneratedShape] = useState<GeneratedShapeOptions>(() => readGeneratedShape());
+  const [generatedShape, setGeneratedShape] = useState<VoicingLoopShapeOptions>(() => readGeneratedShape());
   const leftHandVariant = resolutionOptions?.leftHandVariant ?? "auto";
   const [progressionOptimizationEnabled, setProgressionOptimizationEnabled] = useState(true);
   const lessonRulesSelected = selection !== "saved" && selection !== "source-midi" && selection !== "custom";
@@ -509,6 +527,9 @@ export function ProgressionVoicingPracticeView({
   }, [snapshots, targetTonicPitchClass, octaveShift]);
   const [countInBars, setCountInBars] = useState<0 | 1 | 2>(1);
   const [seekAnchorIndex, setSeekAnchorIndex] = useState(0);
+  /** P26 C12i: the source and card before a source-only switch, so the card can stay chosen. */
+  const previousSourceSnapshotRef = useRef(sourceSnapshot);
+  const cardBeforeSourceRef = useRef(0);
   const [rangeSelection, setRangeSelection] = useState<VoicingLoopRangeSelection>(emptyVoicingLoopRangeSelection);
   const rangeSelectionRef = useRef(rangeSelection);
   rangeSelectionRef.current = rangeSelection;
@@ -520,7 +541,28 @@ export function ProgressionVoicingPracticeView({
   const [displayMode, setDisplayMode] = useState<"learn" | "recall">("learn");
   // P25-16 N3 (4): the chosen frame of 覚える / 思い出す slides.
   const displayPickRef = useSlidingPick(displayMode);
-  // P25-11 I2: 弾き合わせ (off by default) and its judgement, kept on this PC.
+  // P26 C12j: the key list opens like 「形 ▼」; Esc closes it before the practice's own stop.
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const shortcutsWrap = useRef<HTMLSpanElement>(null);
+  const shortcutsButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!shortcutsOpen) return undefined;
+    const outside = (event: PointerEvent) => { if (event.target instanceof Node && !shortcutsWrap.current?.contains(event.target)) setShortcutsOpen(false); };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setShortcutsOpen(false);
+      shortcutsButton.current?.focus();
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [shortcutsOpen]);
+  // P26 C12g: 弾き合わせ always starts off; only the judgement kind is kept on this PC.
   const [playAlongPreference, setPlayAlongPreference] = useState(readPlayAlongPreference);
   const judgePickRef = useSlidingPick(playAlongPreference.mode);
   const midiConnection = useMidiConnection();
@@ -536,10 +578,15 @@ export function ProgressionVoicingPracticeView({
   function changePlayAlong(next: { readonly on?: boolean; readonly mode?: "exact" | "chord" }) {
     setPlayAlongPreference((current) => {
       const value = { on: next.on ?? current.on, mode: next.mode ?? current.mode };
-      writePlayAlongPreference(value.on, value.mode);
+      writePlayAlongPreference(value.mode);
       return value;
     });
   }
+  // P26 C12g: going back to the progression picker (the practice's home) turns 弾き合わせ off too.
+  useEffect(() => {
+    if (progressionLoaded) return;
+    setPlayAlongPreference((current) => (current.on ? { ...current, on: false } : current));
+  }, [progressionLoaded]);
   const [timelineScale, setTimelineScale] = useState<8 | 12 | 16>(8);
   const [timelineInnerWidth, setTimelineInnerWidth] = useState(0);
   // P5.26.2-04: the whole-song navigator is moved by style (scroll and playback never re-render the view for it).
@@ -652,6 +699,18 @@ export function ProgressionVoicingPracticeView({
   }, [initialSelection, lessonRulesSelected, progressionPreferenceId, selection, snapshots]);
 
   useEffect(() => {
+    const previousSource = previousSourceSnapshotRef.current;
+    previousSourceSnapshotRef.current = sourceSnapshot;
+    // P26 C12i: a switch between the same progression's sources keeps the same timeline, so the card stays chosen.
+    const sourceOnlySwitch = previousSource !== undefined && previousSource !== sourceSnapshot
+      && previousSource.source.reference.ideaId === sourceSnapshot?.source.reference.ideaId
+      && previousSource.source.reference.blockId === sourceSnapshot?.source.reference.blockId
+      && previousSource.events.length === sourceSnapshot?.events.length
+      && previousSource.events.every((event, index) => {
+        const next = sourceSnapshot?.events[index];
+        return event.startBeat === next?.startBeat && event.durationBeats === next?.durationBeats;
+      });
+    const keptIndex = sourceOnlySwitch ? cardBeforeSourceRef.current : undefined;
     const transport = transportRef.current;
     runtimeRequestRef.current += 1;
     auditionRequestRef.current += 1;
@@ -665,6 +724,17 @@ export function ProgressionVoicingPracticeView({
           loopBounds: rangeBeatBounds(sourceSnapshot.events, rangeSelectionRef.current.active),
           anchorBeat: rangeBeatBounds(sourceSnapshot.events, rangeSelectionRef.current.active)?.startBeat ?? 0 }
       : undefined);
+    const keptEvent = keptIndex !== undefined ? sourceSnapshot?.events[keptIndex] : undefined;
+    if (sourceSnapshot && keptIndex !== undefined && keptEvent) {
+      setSeekAnchorIndex(keptIndex);
+      setClockState((state) => state ? reduceProgressionPracticeClock(sourceSnapshot, state, {
+        type: "SEEK", status: "stopped",
+        absoluteBeat: state.countInBars * (sourceSnapshot.practiceGroupBeats ?? 4) + keptEvent.startBeat,
+        anchorBeat: keptEvent.startBeat,
+      }) : state);
+      // Outside the selected range the same card is shown as an audition, as a stopped seek does.
+      if (!rangeContainsCard(rangeSelectionRef.current.active, keptIndex)) setAuditionedIndex(keptIndex);
+    }
     return () => {
       runtimeRequestRef.current += 1;
       auditionRequestRef.current += 1;
@@ -714,6 +784,8 @@ export function ProgressionVoicingPracticeView({
   );
   const transportCurrentIndex = projection?.currentEventIndex ?? 0;
   const transportCurrentSpanIndex = projection?.currentSpanIndex ?? 0;
+  // P26 C12i: remember the card while the source is unchanged; a changing snapshot keeps the previous card.
+  if (previousSourceSnapshotRef.current === sourceSnapshot) cardBeforeSourceRef.current = auditionedIndex ?? transportCurrentIndex;
   const currentIndex = auditionedIndex ?? transportCurrentIndex;
   const restLabel = "休符";
   const nextIndex = auditionedIndex === undefined
@@ -1515,6 +1587,7 @@ export function ProgressionVoicingPracticeView({
         onPreviewError={(error) => setRuntimeError(error instanceof Error ? error.message : "試聴できませんでした")}
         showDegrees={showDegrees}
         onPrepareAudio={prepareAudio}
+        setToast={setToast}
       />
     );
   }
@@ -1602,15 +1675,38 @@ export function ProgressionVoicingPracticeView({
               <Button size="sm" variant="secondary" className="lv-choice" title={text.learnTitle} aria-label={text.learn} aria-pressed={displayMode === "learn"} onClick={() => setDisplayMode("learn")}><CompactLabel text={text.learnShort} /></Button>
               <Button size="sm" variant="secondary" className="lv-choice" title={text.recallTitle} aria-label={text.recall} aria-pressed={displayMode === "recall"} onClick={() => setDisplayMode("recall")}><CompactLabel text={text.recallShort} /></Button>
             </div>
-            <label className="lv-vl-switch" title={text.showFingering}>
-              <Switch
-                checked={fingeringSwitch}
-                label={text.showFingering}
-                onChange={(checked) => setShowFingering(checked)}
-              />
-              <span>{text.showFingeringShort}</span>
-            </label>
+            {/* P26 C12f: a named button, not a switch with a word that low windows hide. */}
+            <Button size="sm" variant="secondary" className="lv-choice" title={text.showFingering}
+              aria-pressed={fingeringSwitch} onClick={() => setShowFingering(!fingeringSwitch)}>
+              {text.showFingeringShort}
+            </Button>
           </fieldset>
+          <span ref={shortcutsWrap} className="relative ml-auto inline-flex">
+            <IconButton ref={shortcutsButton} variant="ghost" size="sm" label="キー操作" title="キー操作"
+              aria-expanded={shortcutsOpen} data-testid="voicing-loop-shortcuts-button"
+              onClick={() => setShortcutsOpen((current) => !current)}>
+              <CircleHelp size={16} aria-hidden="true" />
+            </IconButton>
+            <Presence show={shortcutsOpen} exitMs={120}>{(presence) => (
+              <div role="group" aria-label="キー操作" data-testid="voicing-loop-shortcuts" className="lv-motion-pop" data-presence={presence.state}
+                onTransitionEnd={presence.onTransitionEnd}
+                style={{ position: "absolute", right: 0, top: 40, zIndex: 30, width: 440, transformOrigin: "top right",
+                  maxWidth: "calc(100vw - 24px)", padding: 6, border: "1px solid rgba(150,170,195,.28)", borderRadius: 12, background: "#111b2a",
+                  boxShadow: "0 18px 48px rgba(0,0,0,.5)", whiteSpace: "normal" }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                  {SHORTCUT_ROWS.map(([key, action]) => (
+                    <div key={key} style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "5px 10px" }}>
+                      <span style={{ flex: "0 0 172px", fontSize: 13, fontWeight: 700, color: "#f2f6fc" }}>{key}</span>
+                      <span style={{ flex: "1 1 auto", fontSize: 11, lineHeight: 1.55, color: "#a5b2c6" }}>{action}</span>
+                    </div>
+                  ))}
+                </div>
+                <p style={{ margin: "4px 10px 4px", paddingTop: 6, borderTop: "1px solid rgba(150,170,195,.14)", fontSize: 11, lineHeight: 1.6, color: "#7f90aa" }}>
+                  {SHORTCUT_FOOTER}
+                </p>
+              </div>
+            )}</Presence>
+          </span>
         </div>
         {plan?.events.some(event => event.status === "SUPPORTED" && event.shapeFallback) ? (
           <p className="text-xs text-[var(--lv-text-secondary)]" role="status" data-testid="voicing-loop-shape-fallback-summary">
@@ -2163,14 +2259,16 @@ export function ProgressionVoicingPracticeView({
                   <Plus aria-hidden="true" size={16} />
                 </Button>
               </div>
-              <label className="lv-vl-switch" title={text.referenceSound}>
-                <Switch checked={referenceSoundEnabled} label={text.referenceSound} onChange={changeReferenceSound} />
-                <span className="lv-vl-label-text">{text.referenceSound}</span>
-              </label>
-              <label className="lv-vl-switch" title={`MIDI 鍵盤で一緒に弾くと、合っている音・違う音と、カードごとにそろったかを出します${midiConnection.connected ? "" : "(MIDI 未接続)"}`}>
-                <Switch checked={playAlongPreference.on} disabled={!midiConnection.connected} label={"弾き合わせ"} onChange={(checked) => changePlayAlong({ on: checked })} />
-                <span className="lv-vl-label-text">{"弾き合わせ"}</span>
-              </label>
+              <Button size="sm" variant="secondary" className="lv-choice" title={text.referenceSound}
+                aria-pressed={referenceSoundEnabled} onClick={() => changeReferenceSound(!referenceSoundEnabled)}>
+                {text.referenceSound}
+              </Button>
+              <Button size="sm" variant="secondary" className="lv-choice"
+                title={`MIDI 鍵盤で一緒に弾くと、合っている音・違う音と、カードごとにそろったかを出します${midiConnection.connected ? "" : "(MIDI 未接続)"}`}
+                aria-pressed={playAlongPreference.on} disabled={!midiConnection.connected}
+                onClick={() => changePlayAlong({ on: !playAlongPreference.on })}>
+                弾き合わせ
+              </Button>
               <span className="ml-auto text-xs font-medium text-[var(--lv-text-secondary)]">{sessionStatus(clockState?.status)}</span>
             </div>
           </Surface>

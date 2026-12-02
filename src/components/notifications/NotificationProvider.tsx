@@ -150,8 +150,13 @@ function NotificationToast({ closeLabel, item, store }: { item: NotificationItem
       data-paused={paused}
       role={item.tone === "error" ? "alert" : undefined}
       aria-live={item.tone === "error" ? "assertive" : undefined}
-      onMouseEnter={() => { hovered.current = true; sync(); }}
-      onMouseLeave={() => { hovered.current = false; sync(); }}
+      // P26 C12o-fix: a toast that appears under a still pointer keeps counting down; only a real move over it pauses.
+      onPointerMove={(event) => {
+        if (hovered.current || (event.movementX === 0 && event.movementY === 0)) return;
+        hovered.current = true;
+        sync();
+      }}
+      onPointerLeave={() => { hovered.current = false; sync(); }}
       onFocus={() => { focused.current = true; sync(); }}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;

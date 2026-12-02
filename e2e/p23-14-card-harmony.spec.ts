@@ -39,7 +39,7 @@ test("E1 the cards show their degree and role", async ({ page }) => {
   expect(roles.every((role) => role === "T" || role === "SD" || role === "SDm" || role === "D")).toBe(true);
 });
 
-test("E2 the colour sits on the degree only, not on the card", async ({ page }) => {
+test("E2 the degree and the top line use the role colour", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await importScenario(page);
   const marks = page.getByTestId("correction-card-harmony");
@@ -48,9 +48,10 @@ test("E2 the colour sits on the degree only, not on the card", async ({ page }) 
     const mark = marks.nth(index);
     const role = (await mark.getAttribute("data-fn")) as keyof typeof ROLE_COLOURS;
     await expect(mark).toHaveCSS("color", ROLE_COLOURS[role]);
+    // P26 R9-4: the card's top line is the role colour too.
     const card = page.getByTestId("correction-card").nth(index);
     const border = await card.evaluate((element) => getComputedStyle(element).borderTopColor);
-    expect(border, `card ${index}`).not.toBe(ROLE_COLOURS[role]);
+    expect(border, `card ${index}`).toBe(ROLE_COLOURS[role]);
   }
 });
 
@@ -70,9 +71,10 @@ test("E3 turning the degrees off keeps the dots", async ({ page }) => {
 test("E4 a very narrow card does not show the mark", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  // 64 bars: the narrowest cards are `tiny` (14–39px) already.
+  // 64 bars: 全体 produces the narrowest (bare) cards; the initial readable zoom keeps the names.
   await importScenario(page, "long-64");
-  const tiny = page.locator("[data-testid='correction-card'][data-size='tiny']");
+  await page.getByTestId("correction-workspace").getByRole("button", { name: "全体", exact: true }).click();
+  const tiny = page.locator("[data-testid='correction-card'][data-size='bare']");
   await expect(tiny.first()).toBeVisible();
   const mark = tiny.first().getByTestId("correction-card-harmony");
   await expect(mark).toBeHidden();

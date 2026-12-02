@@ -87,7 +87,7 @@ test("続きから: Original records and resumes at the same key", async ({ page
   await expect(page.getByTestId("dojo-original")).toHaveAttribute("data-original-card", "0");
 });
 
-test("続きから: 2-5-1 Master records and resumes the same Form and mode", async ({ page }) => {
+test("続きから: 2-5-1 Master records and resumes the same Form and tab", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "midi");
   await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click();
@@ -96,10 +96,12 @@ test("続きから: 2-5-1 Master records and resumes the same Form and mode", as
   await page.waitForTimeout(250);
   const entry = await readRecent(page);
   expect(entry).toMatchObject({ kind: "master" });
+  // P29-01: the remembered choice carries the tab, Form, range and route instead of the old kind/scope.
+  expect(entry.master).toMatchObject({ tab: "turn", form: "A", range: "original", routeId: "fourth" });
   await backHome(page, "master");
   await resume(page, "2-5-1 Master");
   await expect(page.getByTestId("master251")).toHaveAttribute("data-form", entry.master.form);
-  await expect(page.getByTestId("master251")).toHaveAttribute("data-practice", entry.master.kind);
+  await expect(page.getByTestId("master251")).toHaveAttribute("data-tab", entry.master.tab);
 });
 
 test("続きから: 耳で弾く records and resumes at the start screen", async ({ page }) => {

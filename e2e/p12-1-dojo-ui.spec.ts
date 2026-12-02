@@ -1,7 +1,9 @@
-import {emptyMaster,type CellKey} from '../src/domain/master251/model';
+import {emptyMaster} from '../src/domain/master251/model';
 import {test,expect,type Page} from '@playwright/test';
 import {dateKey,emptyStore,emptyItem,type Task,type DojoStore} from '../src/domain/chordDojo/store';
+import {DEFAULT_MASTER251_PREFS,type Master251Prefs} from '../src/domain/master251/loopPrefs';
 import {openDojo,seed,type MidiControl} from './helpers/p12';
+import {learnAll,root,startTurn,statusLog,stopTurn,watchStatus} from './helpers/master251Loop';
 
 const SHAPE:Task={kind:'shape',key:'preset:basic|close|self|any:quality:maj',quality:'maj',preset:'basic',bass:'self',review:false,roots:[0,5,2],seconds:60};
 const PROGRESSION:Task={kind:'progression',key:'builtin:i-v-vi-iv:1',review:true,roots:[0],seconds:120};
@@ -71,68 +73,143 @@ test('P12.1 §19 composition recall has one stage label and only the freedom chi
  await expect(page.locator('.dojo-center').getByText('構成を思い出す',{exact:true})).toHaveCount(1);await expect(page.locator('.dojo-chips .dojo-chip')).toHaveText(['オクターブ・順番・一番下は自由']);
 });
 
-async function startMaster(page:Page,mode:'learn'|'recall'|'tempo'='recall',cell:CellKey='A:0'){
- const f=emptyStore();f.master251=emptyMaster();if(mode!=='learn')for(const c of Object.values(f.master251.cells)){c.learnedAt='2026-10-01T00:00:00Z';c.status=mode==='tempo'?'passed':'learning';c.currentBpm=mode==='tempo'?80:undefined;}
- f.master251.session={cell,seed:123,paused:false,mode,bpm:mode==='tempo'?80:undefined};await seed(page,f);await openDojo(page);await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-cell',cell);
+// ---- P29-01: the three-tab 2-5-1 Master (まわす / つかむ / ためす). The one-cell engine with pause, Ready and a
+// two-beat rest is gone; the same promises are checked on the eight-beat loop and its own settings. ----
+async function startMaster(page:Page,options:{readonly learned?:boolean}&Partial<Master251Prefs>={}){
+ const {learned,...overrides}=options;const f=emptyStore();f.master251=emptyMaster();
+ if(learned!==false)learnAll(f.master251,'learning');
+ const prefs={...DEFAULT_MASTER251_PREFS,...overrides};
+ await seed(page,f);
+ await page.addInitScript(p=>{if(!localStorage.getItem('loop-vault:master251-prefs:v1'))localStorage.setItem('loop-vault:master251-prefs:v1',JSON.stringify(p));},prefs);
+ await openDojo(page);
+ await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();
+ await expect(page.getByTestId('master251')).toBeVisible();
 }
-test('P12.1 §1 Master MIDI settings pauses and opens the MIDI panel',async({page})=>{
- await startMaster(page);await expect(page.locator('.master251-task .dojo-actions').getByRole('button',{name:'MIDI 設定'})).toHaveCount(0);await expect(page.locator('.master251-header').getByRole('button',{name:'MIDI 設定'})).toHaveCount(1);await expect(page.locator('.master251-midi')).toHaveCSS('height','30px');await page.locator('.master251-midi').click();await expect(page.getByTestId('midi-panel')).toBeVisible();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','paused');
-});
-for(const [width,height] of [[1440,900],[960,1032],[768,640]])test('P12.1 §8 Master header aligned '+width+'x'+height,async({page})=>{
- await page.setViewportSize({width,height});await startMaster(page,'learn');const m=await page.locator('.master251-header').evaluate(e=>{const r=e.getBoundingClientRect();const box=(selector:string)=>{const b=e.querySelector(selector)!.getBoundingClientRect();return {top:b.top,bottom:b.bottom,center:(b.top+b.bottom)/2};};return {height:r.height,title:box('.master251-title'),midi:box('.master251-midi'),records:box('.master251-records>summary'),back:box('[data-testid=dojo-back]'),select:box('.master251-stage select'),selectCenters:[...e.querySelectorAll('.master251-stage select')].map(el=>{const b=el.getBoundingClientRect();return (b.top+b.bottom)/2;}),description:box('.master251-stage-description')};});console.info('P12.1 Master header',width,height,JSON.stringify(m));if(width===1440){expect(m.height).toBe(42);const centers=[...m.selectCenters,m.description.center,m.midi.center,m.records.center,m.back.center];expect(Math.max(...centers)-Math.min(...centers)).toBeLessThanOrEqual(1);}else{const tops=[m.title.top,m.midi.top,m.records.top,m.back.top];expect(Math.max(...tops)-Math.min(...tops)).toBeLessThanOrEqual(2);expect(m.select.top).toBeGreaterThan(m.title.bottom);/* P23-31b T3: under 1179 the stage description is hidden, so it is only compared when it is shown */if(m.description.top>0)expect(m.description.top).toBe(m.select.top);}
-});
-test('P12.1 §9 Master reserved rows keep the keyboard stable across hidden hint and wrong',async({page})=>{
- await page.setViewportSize({width:1440,height:900});await startMaster(page);await expect(page.locator('.master251-identity')).toHaveText('Form A · キー C');await expect(page.locator('.master251-current-chord')).toHaveText('?');await expect(page.locator('.master251-current-chord')).toHaveAttribute('aria-label','1番目のコード');await expect(page.locator('.master251-current-chord')).toHaveCSS('font-size','64px');const positions=[await page.locator('.master251-keyboard').evaluate(e=>e.getBoundingClientRect().top)];await freeKey(page,'Space');await expect(page.locator('.master251-current-chord')).toHaveText('Dm9');positions.push(await page.locator('.master251-keyboard').evaluate(e=>e.getBoundingClientRect().top));await emit(page,[63,78,82,85,89]);await expect(page.locator('.master251-feedback')).toContainText('余分：');positions.push(await page.locator('.master251-keyboard').evaluate(e=>e.getBoundingClientRect().top));console.info('P12.1 Master keyboard positions',JSON.stringify(positions));expect(Math.max(...positions)-Math.min(...positions)).toBeLessThanOrEqual(1);
-});
-test('P12.1 §10 Master wrong notes are fixed at judging and have no seconds',async({page})=>{
- await startMaster(page);await emit(page,[63,78,82,85,89]);await expect(page.locator('.master251-feedback')).toHaveText('✗ 余分：E♭4 · G♭5 · B♭5 ほか2音 ／ 足りない：D4 · F5 · A5 ほか2音');const text=await page.locator('.master251-feedback').innerText();expect(text).not.toMatch(/\d+\.\d+s/);await emit(page,[63,78,82,85,89],false);await expect(page.locator('.master251-feedback')).toHaveText(text);
-});
-test('P12.1 §11 Learn has no hint action and recall and tempo keep their ordered controls',async({page})=>{
- await startMaster(page,'learn');await expect(page.locator('.master251-task .dojo-actions button')).toHaveText(['お手本を聴く','進行を聞く','一時停止（P）','弾き直す（S）']);await freeKey(page,'Space');await expect(page.locator('.master251-task .dojo-actions').getByRole('button',{name:/ヒント/})).toHaveCount(0);await emit(page,[62,77,81,84,88]);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','1');await emit(page,[62,77,81,84,88],false);await emit(page,[67,77,81,83,88]);await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','2');await emit(page,[67,77,81,83,88],false);await emit(page,[60,76,81,83,86]);await expect.poll(async()=> (await readDojo(page)).master251!.cells['A:0'].recent[0]).toMatchObject({ok:true,usedHint:true});
-});
-test('P12.1 §11 Recall controls put hint first and skip last',async({page})=>{await startMaster(page);await expect(page.locator('.master251-task .dojo-actions button')).toHaveText(['ヒント（Space）','進行を聞く','一時停止（P）','とばす（S）']);});
-test('P12.1 §11 Tempo metronome follows pause',async({page})=>{await startMaster(page,'tempo');await expect(page.locator('.master251-task .dojo-actions button')).toHaveText(['ヒント（Space）','進行を聞く','一時停止（P）','メトロノーム OFF','とばす（S）']);});
-test('P12.1 §18 Master flat labels cover the table manual choices and prompt',async({page})=>{await startMaster(page,'recall','A:3');await expect(page.locator('.master251-identity')).toHaveText('Form A · キー E♭');await page.locator('.master251-records>summary').click();for(const name of ['D♭','E♭','A♭','B♭','F#']){await expect(page.locator('.master251-grid').getByRole('img',{name:'Form A '+name+' 練習中',exact:true})).toHaveCount(1);}await page.getByRole('button',{name:'自分でセルを選ぶ'}).click();await expect(page.locator('.master251-manual').getByRole('button',{name:'Form A E♭',exact:true})).toBeEnabled();await expect(page.locator('.master251-grid')).not.toContainText(/Db|Eb|Ab|Bb/);});
+const keyboardTop=async(page:Page)=>Math.round((await page.locator('.master251-keyboard').boundingBox())!.y);
 
-for(const [width,height,font] of [[1280,720,32],[1366,768,32],[1440,900,64],[1920,1080,80]])test('P12.1 §9 Master rows never overlap the score and retain whole keyboard '+width+'x'+height,async({page})=>{
- await page.setViewportSize({width,height});await startMaster(page,'learn');await expect(page.locator('.master251-current-chord')).toHaveCSS('font-size',font+'px');const m=await page.evaluate(()=>{const box=(s:string)=>{const r=document.querySelector(s)!.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height};};const main=document.getElementById('main-content')!;return {main:box('#main-content'),actions:box('.master251-task>.dojo-actions'),score:box('.master251-practice>[data-testid=dojo-score]'),keyboard:box('.master251-keyboard svg'),scrollTop:main.scrollTop,horizontal:main.scrollWidth-main.clientWidth};});console.info('P12.1 Master reserved rows',width,height,JSON.stringify(m));expect(m.actions.bottom).toBeLessThanOrEqual(m.score.top);expect(m.actions.top).toBeGreaterThanOrEqual(m.main.top);expect(m.keyboard.top).toBeGreaterThanOrEqual(m.main.top);expect(m.keyboard.bottom).toBeLessThanOrEqual(m.main.bottom);expect(m.keyboard.height).toBe(128);expect(m.scrollTop).toBe(0);expect(m.horizontal).toBe(0);
+test('P12.1 §1 Master MIDI settings stops the loop and opens the MIDI panel',async({page})=>{
+ await startMaster(page);
+ await expect(page.locator('.p29-master-head').getByRole('button',{name:'MIDI 設定'})).toHaveCount(1);
+ await expect(page.getByTestId('master251-midi')).toHaveCount(1);
+ const box=await page.getByTestId('master251-midi').boundingBox();
+ expect(box!.height, 'the MIDI chip is a real target').toBeGreaterThanOrEqual(24);
+ await startTurn(page);
+ await page.getByTestId('master251-midi').click();
+ await expect(page.getByTestId('midi-panel')).toBeVisible();
+ await expect(root(page)).toHaveAttribute('data-phase','idle');
 });
 
-test('P12.1 §11 Learn Space keeps the native scroll position and suppresses its default action',async({page})=>{
- await page.setViewportSize({width:768,height:640});
- await startMaster(page,'learn');
+for(const [width,height] of [[1440,900],[960,1032],[768,640]])test('P12.1 §8 Master header keeps one row without overlap '+width+'x'+height,async({page})=>{
+ await page.setViewportSize({width,height});
+ await startMaster(page);
+ const m=await page.locator('.p29-master-head').evaluate(e=>{
+  const h=e.getBoundingClientRect();
+  const box=(selector:string)=>{const b=e.querySelector(selector)!.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,center:(b.top+b.bottom)/2};};
+  const items=[".p29-title-cluster",".p29-mode-switch",".p29-head-right"].map(selector=>({selector,...box(selector)}));
+  const overlaps:string[]=[];
+  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){const a=items[i]!,b=items[j]!;if(a.left<b.right-1&&a.right>b.left+1&&a.top<b.bottom-1&&a.bottom>b.top+1)overlaps.push(`${a.selector} / ${b.selector}`);}
+  return {height:Math.round(h.height),overlaps,inside:items.every(i=>i.left>=h.left-1&&i.right<=h.right+1&&i.top>=h.top-1&&i.bottom<=h.bottom+1),horizontal:document.documentElement.scrollWidth-innerWidth};
+ });
+ console.info('P12.1 Master head',width,height,JSON.stringify(m));
+ expect(m.overlaps).toEqual([]);expect(m.inside).toBe(true);expect(m.horizontal).toBe(0);
+ // One compact row where there is room; at the 768 minimum the header wraps instead of overlapping.
+ if(width===1440)expect(m.height).toBeLessThanOrEqual(64);
+});
+
+test('P12.1 §9 Master keyboard top never moves while the guide, an audition or a wrong chord changes',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await startMaster(page,{guide:'keys'});
+ const before=await keyboardTop(page);
+ for(const guide of ['chord','key','keys'] as const){await page.getByTestId(`master251-guide-${guide}`).click();await expect(root(page)).toHaveAttribute('data-guide',guide);expect(Math.abs((await keyboardTop(page))-before)).toBeLessThanOrEqual(2);}
+ await page.getByTestId('master251-chord-2').click();
+ expect(Math.abs((await keyboardTop(page))-before)).toBeLessThanOrEqual(2);
+ await page.waitForTimeout(300);
+ expect(Math.abs((await keyboardTop(page))-before)).toBeLessThanOrEqual(2);
+});
+
+test('P12.1 §10 Master never prints seconds and a wrong chord names what is wrong',async({page})=>{
+ await startMaster(page,{guide:'chord',bpm:120,routeId:'single'});
+ await expect(root(page)).not.toContainText(/\d+\.\ds/);
+ await startTurn(page);
+ await watchStatus(page);
+ await expect.poll(async()=>(await statusLog(page)).length,{timeout:10_000}).toBeGreaterThan(0);
+ await emit(page,[36]);
+ await expect.poll(async()=>(await statusLog(page)).some(text=>/余分な音|足りない音|音域|そろいませんでした/.test(text)),{timeout:10_000}).toBe(true);
+ await expect(root(page)).not.toContainText(/\d+\.\ds/);
+ await stopTurn(page);
+ await emit(page,[36],false);
+});
+
+test('P12.1 §11 Master Space starts and stops the loop without scrolling or moving the keyboard',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ await startMaster(page,{bpm:120});
  const scrollTop=await page.locator('#main-content').evaluate(e=>e.scrollTop);
  expect(scrollTop).toBe(0);
- await page.evaluate(()=>window.addEventListener('keydown',ev=>{if(ev.code==='Space')queueMicrotask(()=>{(window as typeof window&{__p121SpacePrevented?:boolean}).__p121SpacePrevented=ev.defaultPrevented;});}));
- // R-01 §2: press once. The Space receiver is attached by React's post-commit pass; the failing FULL run raced it
- // (the press was recorded as un-suppressed). Two painted frames settle that pass before the one press — the flag
- // assertion below still checks the actual suppression, so a receiver that truly never attaches still fails.
- await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
+ const before=await keyboardTop(page);
+ await expect(page.locator('.p29-master-head').getByRole('button',{name:/ヒント/})).toHaveCount(0);
  await freeKey(page,'Space');
- await expect.poll(()=>page.evaluate(()=>(window as typeof window&{__p121SpacePrevented?:boolean}).__p121SpacePrevented)).toBe(true);
- await expect.poll(()=>page.locator('#main-content').evaluate(e=>e.scrollTop)).toBe(scrollTop);
- await expect(page.locator('.master251-task .dojo-actions').getByRole('button',{name:/ヒント/})).toHaveCount(0);
- await expect(page.getByTestId('master251')).toHaveAttribute('data-chord-index','0');
- expect((await readDojo(page)).master251!.cells['A:0'].attempts).toBe(0);
+ await expect(root(page)).toHaveAttribute('data-phase','playing');
+ await expect(page.locator('#main-content').evaluate(e=>e.scrollTop)).resolves.toBe(scrollTop);
+ expect(await keyboardTop(page)).toBe(before);
+ await freeKey(page,'Space');
+ await expect(root(page)).toHaveAttribute('data-phase','idle');
+ expect(await keyboardTop(page)).toBe(before);
 });
 
-for(const master of [false,true])test('P12.1 §12 narrow tall keyboard docks at main bottom '+(master?'Master':'shape'),async({page})=>{
- await page.setViewportSize({width:960,height:1032});if(master)await startMaster(page,'learn');else await startPractice(page);
- const m=await page.evaluate(master=>{const main=document.getElementById('main-content')!,r=main.getBoundingClientRect(),k=document.querySelector(master?'.master251-keyboard':'.dojo-keyboard')!.getBoundingClientRect();return {mainBottom:r.bottom,keyboardBottom:k.bottom,gap:r.bottom-k.bottom,scrollTop:main.scrollTop,horizontal:main.scrollWidth-main.clientWidth};},master);
- console.info('P12.1 docked narrow',master,JSON.stringify(m));expect(m.scrollTop).toBe(0);expect(Math.abs(m.gap)).toBeLessThanOrEqual(8);expect(m.horizontal).toBe(0);
+test('P12.1 §18 Master flat key names use the musical glyph in the strip and the key label',async({page})=>{
+ await startMaster(page);
+ const strip=page.getByTestId('master251-keys12');
+ await expect(strip).toContainText('E♭');
+ expect(await page.getByTestId('master251-key12').evaluateAll(list=>list.map(item=>item.textContent))).toEqual(['C','D♭','D','E♭','E','F','F#','G','A♭','A','B♭','B']);
+ await expect(page.locator('.p29-key-big')).toHaveText('Key C');
+ await page.getByTestId('master251-tab-grab').click();
+ await page.getByTestId('master251-key12').nth(3).click();
+ await expect(page.locator('.p29-key-big')).toHaveText('Key E♭');
+ // Key names only: the chord symbols keep the canonical spelling (Bb13 and so on).
+ expect(await page.getByTestId('master251-keys12').textContent()).not.toMatch(/\b[A-G]b(\d|\b)/);
+ expect(await page.locator('.p29-key-big').textContent()).not.toMatch(/\b[A-G]b(\d|\b)/);
 });
-for(const master of [false,true])test('P12.1 §12 short narrow retains native scroll and no horizontal overflow '+(master?'Master':'shape'),async({page})=>{
- await page.setViewportSize({width:768,height:640});if(master)await startMaster(page,'learn');else await startPractice(page);
- const m=await page.locator('#main-content').evaluate(e=>({horizontal:e.scrollWidth-e.clientWidth,scrollTop:e.scrollTop,scrollHeight:e.scrollHeight,clientHeight:e.clientHeight,overflow:getComputedStyle(e).overflowY}));console.info('P12.1 small native scroll',master,JSON.stringify(m));expect(m.horizontal).toBe(0);expect(m.scrollTop).toBe(0);expect(m.overflow).toMatch(/auto|scroll/);expect(m.scrollHeight).toBeGreaterThan(m.clientHeight);
+
+// UI-01 / M251-01: a window 821px high or more gives the key bed 200px and the height left under it (up to 240px);
+// a lower one keeps 128px.
+for(const [width,height] of [[1280,720],[1920,1080]])test('P12.1 §9 Master keeps the whole key bed inside the window '+width+'x'+height,async({page})=>{
+ await page.setViewportSize({width,height});
+ await startMaster(page);
+ const m=await page.evaluate(()=>{const box=(s:string)=>{const r=document.querySelector(s)!.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height};};const main=document.getElementById('main-content')!;return {main:box('#main-content'),keyboard:box('.master251-keyboard'),keys:box('.master251-keyboard svg'),banner:box('.p29-banner'),scrollTop:main.scrollTop,horizontal:main.scrollWidth-main.clientWidth};});
+ console.info('P12.1 Master key bed',width,height,JSON.stringify(m));
+ if(height>=821){expect(m.keys.height).toBeGreaterThanOrEqual(200);expect(m.keys.height).toBeLessThanOrEqual(240);}else expect(m.keys.height).toBe(128);
+ expect(m.keys.top).toBeGreaterThanOrEqual(m.banner.bottom-1);
+ expect(m.keys.top).toBeGreaterThanOrEqual(m.main.top);
+ expect(m.keys.bottom).toBeLessThanOrEqual(m.main.bottom+1);
+ expect(m.horizontal).toBe(0);
+ expect(m.scrollTop).toBe(0);
 });
-for(const [width,height] of [[960,1032],[768,640]])test('P12.1 §8 narrow open records uses full header width and closes back to two rows '+width+'x'+height,async({page})=>{
- await page.setViewportSize({width,height});await startMaster(page,'learn');const header=page.locator('.master251-header'),before=await header.boundingBox();await page.locator('.master251-records>summary').click();await expect(page.locator('.master251-grid')).toBeVisible();
- const m=await header.evaluate(e=>{const h=e.getBoundingClientRect(),p=e.querySelector('.master251-progress')!.getBoundingClientRect(),stage=e.querySelector('.master251-stage')!.getBoundingClientRect(),main=document.getElementById('main-content')!;return {headerWidth:h.width,panelWidth:p.width,panelTop:p.top,stageBottom:stage.bottom,headerBottom:h.bottom,horizontal:main.scrollWidth-main.clientWidth};});console.info('P12.1 narrow open records',width,height,JSON.stringify(m));expect(m.panelWidth).toBeGreaterThanOrEqual(m.headerWidth-26);expect(m.panelTop).toBeGreaterThanOrEqual(m.stageBottom);expect(m.headerBottom).toBeGreaterThanOrEqual(m.panelTop);expect(m.horizontal).toBe(0);await expect(page.locator('.master251-grid [role=img]')).toHaveCount(48);
- await page.locator('.master251-records>summary').click();const after=await header.boundingBox();expect(after!.height).toBe(before!.height);expect(after!.y).toBe(before!.y);await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');
+
+test('P12.1 §12 Master at the 768x640 minimum scrolls natively instead of drawing rows over each other',async({page})=>{
+ await page.setViewportSize({width:768,height:640});
+ await startMaster(page);
+ const m=await page.evaluate(()=>{const box=(s:string)=>{const r=document.querySelector(s)!.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height};};const main=document.getElementById('main-content')!;return {banner:box('.p29-banner'),keyboard:box('.master251-keyboard'),scrollTop:main.scrollTop,scrollHeight:main.scrollHeight,clientHeight:main.clientHeight,horizontal:main.scrollWidth-main.clientWidth,overflow:getComputedStyle(main).overflowY};});
+ console.info('P12.1 Master narrow',768,640,JSON.stringify(m));
+ expect(m.horizontal).toBe(0);
+ expect(m.scrollTop).toBe(0);
+ expect(m.overflow).toMatch(/auto|scroll/);
+ expect(m.scrollHeight).toBeGreaterThan(m.clientHeight);
+ // The rows keep their own height: the key bed is never drawn on top of the chord banner.
+ expect(m.keyboard.height).toBeGreaterThanOrEqual(160);
+ expect(m.keyboard.top).toBeGreaterThanOrEqual(m.banner.bottom-1);
 });
-for(const [width,height] of [[960,1032],[768,640]])test('P12.1 §10 narrow wrong feedback stays above its actions '+width+'x'+height,async({page})=>{
- await page.setViewportSize({width,height});await startMaster(page);await emit(page,[63,78,82,85,89]);await expect(page.locator('.master251-feedback')).toContainText('足りない：');const m=await page.evaluate(()=>{const feedback=document.querySelector('.master251-feedback')!.getBoundingClientRect(),actions=document.querySelector('.master251-task>.dojo-actions')!.getBoundingClientRect(),main=document.getElementById('main-content')!;return {feedbackTop:feedback.top,feedbackBottom:feedback.bottom,actionsTop:actions.top,horizontal:main.scrollWidth-main.clientWidth};});console.info('P12.1 narrow wrong feedback',width,height,JSON.stringify(m));expect(m.feedbackBottom).toBeLessThanOrEqual(m.actionsTop);expect(m.horizontal).toBe(0);
+
+for(const [width,height] of [[960,1032],[768,640]])test('P12.1 §8 Master 48-cell map has no horizontal overflow at '+width+'x'+height,async({page})=>{
+ await page.setViewportSize({width,height});
+ await startMaster(page);
+ await page.getByTestId('master251-tab-test').click();
+ await expect(page.locator('.p29-cell')).toHaveCount(48);
+ const m=await page.evaluate(()=>{const main=document.getElementById('main-content')!;const matrix=document.querySelector('.p29-matrix') as HTMLElement;return {horizontal:main.scrollWidth-main.clientWidth,matrix:matrix.scrollWidth-matrix.clientWidth,cells:document.querySelectorAll('.p29-cell').length};});
+ console.info('P12.1 Master map',width,height,JSON.stringify(m));
+ expect(m.horizontal).toBe(0);
+ expect(m.matrix).toBeLessThanOrEqual(1);
 });
+
 test('P12.1 §13 home has the practice cards and large primary actions',async({page})=>{await openDojo(page);await expect(page.getByTestId('dojo-home')).toBeVisible();await expect(page.getByTestId('home-standard')).toBeVisible();await expect(page.getByTestId('home-drill')).toBeVisible();for(const button of await page.locator('[data-testid=dojo-home] .dojo-home-p20-primary').all())await expect(button).toHaveCSS('min-height','36px');});
 test('P12.1 §14 zero task rows are dim in the expanded plan',async({page})=>{await openDojo(page);await page.getByTestId('home-today-details').click();const empty=page.locator('.dojo-home-p20-plan>div[data-empty]');expect(await empty.count()).toBeGreaterThan(0);for(const row of await empty.all())await expect(row).toHaveCSS('opacity','0.5');});
 test('P12.1 §15 budget input uses minutes and keeps stored seconds',async({page})=>{const f=emptyStore();f.settings.lessonPolicy={budgetSeconds:600,reviewLimit:6};await seed(page,f);await openDojo(page);await page.getByTestId('home-today-details').click();const input=page.getByRole('spinbutton',{name:'計画の時間枠'});await expect(input).toHaveValue('10');await expect(input).toHaveAttribute('max','150');await expect(input).toHaveAttribute('step','1');await input.fill('15');await expect.poll(async()=> (await readDojo(page)).settings.lessonPolicy?.budgetSeconds).toBe(900);await expect(page.locator('.dojo-budget-summary')).toContainText(/今の計画：約\d+分・確認 \d\/6/);await expect(page.locator('.dojo-home-p20-budget')).not.toContainText('秒');await expect(page.locator('.dojo-theme>small')).toContainText(/目安 約\d+分 \/ 上限15分/);await expect(page.locator('.dojo-theme>small')).not.toContainText('秒');});

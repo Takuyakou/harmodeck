@@ -20,7 +20,7 @@ export function TitleBar({ onSearch }: TitleBarProps) {
     <header className="lv-titlebar" data-tauri-drag-region data-titlebar>
       <div className="lv-titlebar-brand" data-tauri-drag-region>
         <img src="/loop-vault-icon.svg" alt="" width="20" height="20" />
-        <span>Loop Vault</span>
+        <span>HarmoDeck</span>
       </div>
       <div className="lv-titlebar-center" data-tauri-drag-region>
         <button type="button" className="lv-titlebar-search" onClick={onSearch} aria-keyshortcuts="Control+K" data-titlebar-search>

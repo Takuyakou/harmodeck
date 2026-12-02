@@ -19,6 +19,16 @@ function accidentalText(value: number): string {
   return value === 1 ? "♯" : value === -1 ? "♭" : value === 2 ? "𝄪" : value === -2 ? "𝄫" : "";
 }
 
+/** P26 1-5: a note added on the band's keyboard follows the key signature (sharp keys ♯, flat keys ♭, C major / A minor ♯). */
+export function keySignatureNoteName(note: number, key: string): string {
+  const [tonic = "", mode] = key.trim().replace(/♭/g, "b").replace(/♯/g, "#").split(/\s+/);
+  const tonicPc = pitchClassFromNoteToken(tonic);
+  // A minor key reads its relative major's signature (D minor → F major → ♭).
+  const flat = mode?.toLowerCase() !== "minor" ? accidentalPreferenceForKey(tonic) === "flat"
+    : tonic.includes("b") || (!tonic.includes("#") && tonicPc !== undefined && [3, 5, 8, 10].includes((tonicPc + 3) % 12));
+  return `${(flat ? FLAT_NAMES : SHARP_NAMES)[((note % 12) + 12) % 12]}${Math.floor(note / 12) - 1}`;
+}
+
 /** `chordTones` are the chord's own notes (root, 3rd, 5th, 7th: not its tensions); `root` is the displayed root (E, B♭, F♯); `key` is the screen's key text (C major, A minor, …). */
 export function dockNoteName(note: number, root: string, key: string, chordTones?: ReadonlySet<number>): string {
   const pc = ((note % 12) + 12) % 12;
@@ -43,6 +53,8 @@ export function dockNoteName(note: number, root: string, key: string, chordTones
   }
   let best: { degree: number; steps: number; letterPc: number; accidental: number } | undefined;
   for (const step of STEPS) {
+    // C10f: the root's letter belongs to the root itself; another note must not borrow it (Dmaj7's 7th is C♯, not D♭).
+    if (step.degree === 1 && pc !== rootPc) continue;
     if (usedLetters.has((letterIndex + step.steps) % 7) && !chordTones?.has(pc)) continue;
     const letterPc = NATURAL[(letterIndex + step.steps) % 7]!;
     const accidental = ((pc - letterPc + 6 + 12) % 12) - 6;

@@ -140,11 +140,11 @@ describe("P23-30 P1-P8: the problem panels", () => {
     );
     const element = panel(container);
     expect(element.dataset.tone).toBe("accent");
-    expect(element.querySelector(".problem-panel-title")?.textContent).toBe("Loop Vault を新しくしてください");
+    expect(element.querySelector(".problem-panel-title")?.textContent).toBe("HarmoDeck を新しくしてください");
     expect(values(container)).toEqual([
       "データの形が、このアプリの知らない新しい形（版 3）でした。",
       "そのままです。読むだけにして、書き換えていません。",
-      "Loop Vault を最新の版にしてから、開き直してください。",
+      "HarmoDeck を最新の版にしてから、開き直してください。",
     ]);
   });
 
@@ -196,7 +196,7 @@ describe("P23-30 P1-P8: the problem panels", () => {
     expect(values(container)).toEqual([
       "練習の記録のファイルを読めませんでした。",
       "消えていません。元のファイルは置き換えも非表示もしません。",
-      "Loop Vault を新しくしてください。",
+      "HarmoDeck を新しくしてください。",
     ]);
   });
 });

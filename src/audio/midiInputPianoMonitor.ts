@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getMidiMonitorMuted, subscribeMidiMonitorMute } from "./midiMonitorMutePreference";
 
 const bundledPianoSamples = import.meta.glob(
   "./assets/salamander-piano/*.mp3",
@@ -67,9 +68,19 @@ export async function createMidiInputPianoMonitor(): Promise<MidiInputPianoMonit
     sounding = new Set();
   };
 
+  // V401-01: 「MIDI 鍵盤の同期音」 off cuts what is sounding at once. Every screen that shows a MIDI keyboard
+  // builds this monitor, so the switch reaches all of them; the preview, transport and metronome never use it.
+  const unsubscribeMute = subscribeMidiMonitorMute((muted) => {
+    if (muted) stop();
+  });
+
   return {
     updateNotes(notes) {
       if (disposed) return;
+      if (getMidiMonitorMuted()) {
+        if (sounding.size > 0) stop();
+        return;
+      }
       const next = new Set(
         [...notes]
           .filter((note) => Number.isInteger(note) && note >= 0 && note <= 127)
@@ -90,6 +101,7 @@ export async function createMidiInputPianoMonitor(): Promise<MidiInputPianoMonit
       if (disposed) return;
       stop();
       disposed = true;
+      unsubscribeMute();
       sampler.dispose();
       highpass.dispose();
       compressor.dispose();

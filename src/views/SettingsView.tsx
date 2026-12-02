@@ -596,7 +596,7 @@ export function SettingsView({
               </svg>
             </span>
             <div className="lv-settings-about-text">
-              <b>Loop Vault<small>{loopVaultBuildInfo.version}</small></b>
+              <b>HarmoDeck<small>{loopVaultBuildInfo.version}</small></b>
               <span>作曲の引き出しを、自分の耳で集める。</span>
             </div>
           </div>

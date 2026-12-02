@@ -185,6 +185,60 @@ test("N9c: the band's rows fit 1024・1280・1440・1920 — no clipped part, no
   }
 });
 
+/** P26 §5 (C7d): the legend sits at the right end of the 「● 手で直した音」 row — the row spans the band above both columns; one line, centre lines within 1px, row 28px. */
+for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900], [1920, 1080]] as const) {
+  test(`N9e: the legend shares the 「● 手で直した音」 row without wrapping at ${width}x${height}`, async ({ page }) => {
+    const capture = await openText(page, width, height);
+    await capture.getByTestId("text-progression-input").fill("| Dmaj13 {D2 A3 C#4 F#4 B4 E5} |");
+    await capture.getByTestId("text-preview-band").first().click();
+    const dock = capture.getByTestId("text-card-dock");
+    await expect(dock).toHaveAttribute("data-presence", "shown");
+    await expect(dock.getByTestId("text-dock-source")).toContainText("手で直した音");
+    const measured = await dock.evaluate((element) => {
+      const box = (id: string) => element.querySelector<HTMLElement>(`[data-testid='${id}']`)!.getBoundingClientRect();
+      const legend = element.querySelector<HTMLElement>("[data-testid='text-dock-legend']")!;
+      const items = [...legend.children].map((item) => item.getBoundingClientRect());
+      const centre = (rect: DOMRect) => rect.top + rect.height / 2;
+      const row = box("text-dock-source-row");
+      return {
+        row: row.height, centreGap: Math.abs(centre(box("text-dock-legend")) - centre(box("text-dock-source"))),
+        itemTops: new Set(items.map((item) => Math.round(item.top))).size,
+        legendScroll: legend.scrollWidth - legend.clientWidth,
+        legendRight: box("text-dock-legend").right, notesRight: box("text-dock-notes").right, legendLeft: box("text-dock-legend").left,
+        dockRight: element.getBoundingClientRect().right, keyboardTop: box("text-dock-keyboard").top, rightTop: box("text-dock-right").top, rowBottom: row.bottom,
+      };
+    });
+    expect(measured.row).toBe(28);
+    expect(measured.centreGap).toBeLessThanOrEqual(1);
+    expect(measured.itemTops, "the legend items stay on one line").toBe(1);
+    expect(measured.legendScroll).toBeLessThanOrEqual(0);
+    expect(measured.legendLeft, "the legend does not cover the note names").toBeGreaterThanOrEqual(measured.notesRight);
+    expect(measured.legendRight, "the legend ends inside the band").toBeLessThanOrEqual(measured.dockRight);
+    expect(measured.rowBottom, "the row sits above both columns").toBeLessThanOrEqual(Math.min(measured.keyboardTop, measured.rightTop));
+  });
+}
+
+/** P26 1-5 (C7e): notes written in { } keep the written name; a note added on the keyboard follows the key signature. */
+test("N9f: the band names the written notes as written and the keyboard's notes by the key", async ({ page }) => {
+  const capture = await openText(page, 1440, 900);
+  const input = capture.getByTestId("text-progression-input");
+  const dock = capture.getByTestId("text-card-dock");
+  const notes = dock.getByTestId("text-dock-notes");
+  const key = (note: number) => dock.locator(`[data-testid='text-dock-key'][data-note='${note}']`);
+  await input.fill("| Dmaj13 {D2 A3 C#4 F#4 B4 E5} |");
+  await capture.getByTestId("text-preview-band").first().click();
+  await expect(dock).toHaveAttribute("data-presence", "shown");
+  await expect(dock.getByTestId("text-dock-source")).toContainText("手で直した音");
+  await expect(notes).toHaveText("D2 · A3 · C♯4 · F♯4 · B4 · E5");
+  await expect(key(61)).toHaveAttribute("title", /^C♯4 · /);
+  await input.fill("Key: Bb major\n| B♭maj7 {Bb2 F3 A3 D4} |");
+  await capture.getByTestId("text-preview-band").first().click();
+  await expect(notes).toHaveText("B♭2 · F3 · A3 · D4");
+  await key(61).click();
+  await expect(notes).toContainText("D♭4");
+  await expect(key(61)).toHaveAttribute("title", /^D♭4 · /);
+});
+
 /** P25 review 3: a text card whose shape had to fall back carries 「代わり」, and 基本 takes it away. */
 test("N9d: a text card's fallback reads 「代わり」, with the band's notice words; 基本 clears it", async ({ page }) => {
   const capture = await openText(page, 1440, 900);

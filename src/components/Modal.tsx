@@ -2,6 +2,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type RefObject,
+  type TransitionEvent as ReactTransitionEvent,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -9,6 +10,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import type { PresenceState } from "./motion/Presence";
 
 const focusableSelector = [
   "a[href]",
@@ -59,6 +61,10 @@ export interface ModalProps {
   closeOnBackdrop?: boolean;
   panelClassName?: string;
   layerClassName?: string;
+  /** P26 C12n: set by a Presence wrapper so the window can be seen leaving; omit for the old immediate close. */
+  presence?: PresenceState;
+  /** P26 C12n: the backdrop's leaving transition (the same one that removes the window). */
+  onPresenceTransitionEnd?: (event: ReactTransitionEvent<HTMLDivElement>) => void;
 }
 
 export function Modal({
@@ -71,10 +77,14 @@ export function Modal({
   closeOnBackdrop = true,
   panelClassName = "w-full max-w-lg",
   layerClassName = "z-50",
+  presence,
+  onPresenceTransitionEnd,
 }: ModalProps) {
   const backdropRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [isTop, setIsTop] = useState(true);
+  /** P26 C12n: the focus / scroll lock release, run once — at the start of the exit, or at unmount without one. */
+  const restoreRef = useRef<() => void>(undefined);
 
   useLayoutEffect(() => {
     const entry = { setIsTop };
@@ -112,7 +122,7 @@ export function Modal({
       ?? dialogRef.current;
     target?.focus();
 
-    return () => {
+    const restore = () => {
       bodyLockCount = Math.max(0, bodyLockCount - 1);
       if (bodyLockCount === 0) {
         document.body.style.overflow = previousBodyOverflow;
@@ -121,7 +131,19 @@ export function Modal({
         previouslyFocused.focus();
       }
     };
+    restoreRef.current = restore;
+    return () => {
+      restoreRef.current?.();
+      restoreRef.current = undefined;
+    };
   }, [initialFocusRef]);
+
+  // P26 C12n: with a Presence, the focus and the scroll lock are released when the leaving motion starts.
+  useEffect(() => {
+    if (presence !== "exit") return;
+    restoreRef.current?.();
+    restoreRef.current = undefined;
+  }, [presence]);
 
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === "Escape") {
@@ -161,6 +183,8 @@ export function Modal({
       ref={backdropRef}
       className={`fixed inset-0 ${layerClassName} grid place-items-center overflow-y-auto overscroll-contain bg-black/70 px-4 py-6`}
       data-modal-backdrop
+      data-presence={presence}
+      onTransitionEnd={onPresenceTransitionEnd}
       aria-hidden={isTop ? undefined : "true"}
       onMouseDown={(event) => {
         if (closeOnBackdrop && event.target === event.currentTarget) {
@@ -175,6 +199,7 @@ export function Modal({
         aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : "ダイアログ")}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
+        data-presence={presence}
         className={`overscroll-contain rounded-[var(--lv-radius-panel)] border border-transparent bg-[var(--lv-surface)] shadow-[var(--lv-modal-shadow)] ${panelClassName}`}
         tabIndex={-1}
         onKeyDown={handleKeyDown}

@@ -33,8 +33,8 @@ const cards: readonly CardSpec[] = [
   { id: "home-master", name: "2-5-1 Master 続きから", destination: (page) => page.getByTestId("master251"), blank: (card) => card.locator(".dojo-home-p20-desc") },
   { id: "home-ear", name: "耳で弾く", destination: (page) => page.getByTestId("ear-practice"), blank: (card) => card.locator(".dojo-home-p20-desc") },
   { id: "home-drill", name: "ボイシングドリル", destination: (page) => page.getByTestId("drill-list"), deeper: (page) => page.locator("[data-dojo-screen=voicing-drill]"), blank: (card) => card.locator(".dojo-home-p20-desc") },
-  { id: "home-saved", name: "自分の進行", destination: (page) => page.getByRole("heading", { name: "自分の進行", exact: true }), blank: (card) => card.locator(".dojo-home-one-line > span").first() },
-  { id: "home-wanted", name: "登録した音", destination: (page) => page.getByRole("heading", { name: "登録した音", exact: true }), blank: (card) => card.locator(".dojo-home-one-line > span").first() },
+  { id: "home-saved", name: "自分の進行", destination: (page) => page.getByRole("heading", { name: "自分の進行", exact: true }), blank: (card) => card.locator(".dojo-home-link-what") },
+  { id: "home-wanted", name: "登録した音", destination: (page) => page.getByRole("heading", { name: "登録した音", exact: true }), blank: (card) => card.locator(".dojo-home-link-what") },
   { id: "home-shape", name: "型の一覧", destination: (page) => page.getByRole("heading", { name: "型の一覧", exact: true }), blank: (card) => card.locator(".dojo-keys") },
   { id: "home-today", name: "始める", destination: (page) => page.locator("[data-dojo-screen=practice]"), blank: (card) => card.locator("[data-testid=dojo-theme]"), wholeCard: false },
 ];
@@ -140,16 +140,6 @@ test.describe("P22-01 §2: the small links in a card", () => {
       name: "記録を見る",
       check: async (page: Page) => {
         await expect(page.getByTestId("ear-records")).toBeVisible();
-      },
-    },
-    {
-      id: "home-drill-stage-2",
-      name: "② 覚えて弾く (the drill's stage link)",
-      check: async (page: Page) => {
-        await expect(page.getByTestId("drill-list")).toBeVisible();
-        // It opens the list at that stage, not at the top and not in a practice.
-        await expect.poll(async () => (await page.getByTestId("drill-stage-section-2").boundingBox())?.y ?? -1).toBeLessThan(320);
-        await expect(page.locator("[data-dojo-screen=voicing-drill]")).toHaveCount(0);
       },
     },
     {

@@ -88,11 +88,12 @@ describe("P5.22 Vault compatibility", () => {
   });
 
   it("keeps versions above v2 readonly and rejects sourceBassline under a v1 envelope", () => {
-    // TXT-JAZZ: fileVersion 3 is now understood (the envelope that can carry an altered chord); the first unknown one is 4.
-    const future = parseVaultFileJson(JSON.stringify({ ...createEmptyVault(), fileVersion: 4 }));
+    // TXT-JAZZ: fileVersion 3 is now understood (the envelope that can carry an altered chord); v3.3.0 understands 4
+    // (folders / own order), so the first unknown one is 5.
+    const future = parseVaultFileJson(JSON.stringify({ ...createEmptyVault(), fileVersion: 5 }));
     expect(future).toEqual({
       ok: false,
-      error: { kind: "future-version", fileVersion: 4 },
+      error: { kind: "future-version", fileVersion: 5 },
     });
 
     const invalidLegacy = parseVaultFileJson(JSON.stringify({

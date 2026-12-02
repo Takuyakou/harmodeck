@@ -64,7 +64,7 @@ describe("P23-15 Vault", () => {
     const labels = ["Ebmaj7", "Cm7", "Fm7", "Bb7", "Gm7", "C7", "Fm7", "Bb7", "Ebmaj7"];
     const view = await renderVault([block("long", "Eb major", labels)]);
     const preview = view.container.querySelector("[data-testid='vault-preview']")!;
-    const chords = preview.querySelector(".lv-vault-preview-chords")!;
+    const chords = preview.querySelector(".lv-progression-chords")!;
     const roll = preview.querySelector(".lv-vault-preview-roll [data-testid='home-loop-roll']")!;
     expect(roll).not.toBeNull();
     expect(chords.nextElementSibling?.contains(roll)).toBe(true);

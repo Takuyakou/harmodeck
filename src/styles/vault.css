@@ -668,11 +668,14 @@
   }
 
   .lv-vault-preview-title {
+    min-width: 0;
+    flex: 1 1 auto;
     overflow: hidden;
     font-size: 18px;
     font-weight: 700;
     line-height: 1.3;
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .lv-vault-preview-meta {
@@ -687,65 +690,6 @@
     display: flex;
     align-items: center;
     gap: 10px;
-  }
-
-  .lv-vault-preview-play-button {
-    display: grid;
-    width: 40px;
-    height: 40px;
-    flex-shrink: 0;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--lv-accent);
-    color: var(--lv-text-on-accent);
-  }
-
-  .lv-vault-preview-chords {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-  }
-
-  .lv-vault-preview-chord {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 6px 8px;
-    border-top: 3px solid var(--lv-vault-fn, var(--lv-line));
-    border-radius: var(--lv-radius-sm);
-    background: var(--lv-surface-raised);
-    text-align: left;
-  }
-
-  .lv-vault-preview-chord[data-fn="T"] { --lv-vault-fn: var(--lv-fn-t); }
-  .lv-vault-preview-chord[data-fn="SD"] { --lv-vault-fn: var(--lv-fn-sd); }
-  .lv-vault-preview-chord[data-fn="SDm"] { --lv-vault-fn: var(--lv-fn-sdm); }
-  .lv-vault-preview-chord[data-fn="D"] { --lv-vault-fn: var(--lv-fn-d); }
-
-  .lv-vault-preview-chord small {
-    max-width: 100%;
-    overflow: hidden;
-    color: var(--lv-vault-fn, var(--lv-text-muted));
-    font-family: var(--font-mono);
-    font-size: var(--lv-text-11);
-    font-weight: 600;
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .lv-vault-preview-chord b {
-    max-width: 100%;
-    overflow: hidden;
-    font-size: var(--lv-text-14);
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .lv-vault-preview-chord[data-current="true"] {
-    outline: 2px solid var(--lv-accent);
   }
 
   /* P23-15 Z1: the Home loop roll under the boxes — one cell per box, all of them (Home's narrow-width hiding does not apply). */
@@ -882,47 +826,6 @@
   .lv-vault-go-row > .lv-vault-go { width: 100%; }
   .lv-vault-go-head { display: none; }
 
-  /* Short windows: one row of three, the verb and the chevron hidden (they stay in the DOM for the name). */
-  @media (max-height: 800px) {
-    .lv-vault-go-group { gap: 6px; }
-    .lv-vault-go-head {
-      display: block;
-      margin: 2px 0 0;
-      color: var(--lv-text-muted);
-      font-size: 11px;
-      font-weight: 600;
-      /* P23-59: the small caption keeps the row inside the 720 px window (the 6 px the three entries leave). */
-      line-height: 1;
-    }
-    .lv-vault-go-row {
-      display: grid;
-      grid-auto-flow: column;
-      grid-auto-columns: minmax(0, 1fr);
-      gap: 6px;
-    }
-    .lv-vault-preview-actions .lv-vault-go-row > .lv-vault-go {
-      width: auto;
-      /* P23-59-fix-3: 52 px cut the name's descenders; three lines (mark, name, verb) need 58. */
-      height: 58px;
-      min-height: 58px;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      padding: 6px 4px;
-    }
-    .lv-vault-go-name { max-width: 100%; overflow: hidden; font-size: 11px; line-height: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-    /* Hidden from sight only: the button's name still reads 「Voicing Loop で弾く」. */
-    .lv-vault-go-verb { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .lv-vault-go > svg:last-child { display: none; }
-
-    /* P23-59-fix-2: the two facts become one quiet line, so the practice row is never cut. */
-    .lv-vault-preview-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; }
-    .lv-vault-preview-facts > div { display: flex; align-items: baseline; gap: 6px; padding: 0; border: 0; background: none; }
-    .lv-vault-preview-facts dt { color: var(--lv-text-muted); font-size: 11px; }
-    .lv-vault-preview-facts dd { font-size: 12px; font-weight: 600; }
-  }
-
   /* P23-48: VL and CD use the base teal (CD was Bass's violet by mistake). */
 
   /* One column: the band under the name on a very narrow list; the contents under the list below 900px. */
@@ -960,3 +863,288 @@
     .lv-vault-auto-mark, .lv-vault-auto-mark::after { transition: none; }
   }
 }
+
+@layer components {
+/* ===== P26 C4 R19: the Vault per p26-vault-redesign-mock.html (values copied from the mock CSS/HTML) ===== */
+.lv-vault-layout { gap: 16px; }
+.lv-vault-layout[data-preview="true"] { grid-template-columns: minmax(0, 1fr) 348px; }
+@media (max-width: 1023px) {
+  .lv-vault-layout[data-preview="true"] { grid-template-columns: minmax(0, 1fr); }
+  .lv-vault-preview { position: static; }
+}
+.lv-vault-toolbar { flex-wrap: wrap; gap: 8px; }
+.lv-vault-search, .lv-vault-sort { height: 36px; }
+.lv-vault-search .lv-input, .lv-vault-sort .lv-input { height: 36px; border-radius: 8px; background: #0d1522; border-color: rgba(148,163,184,.7); font-size: 12px; }
+.lv-vault-auto { min-height: 36px; height: 36px; padding: 0 12px; border-radius: 8px; background: #0d1522; border-color: rgba(148,163,184,.7); font-size: 12px; }
+.lv-vault-auto-mark { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+.lv-vault-auto-mark::after { display: none; }
+.lv-vault-auto[aria-pressed="true"] .lv-vault-auto-mark { background: var(--lv-accent); }
+.lv-vault-auto[aria-pressed="true"] .lv-vault-auto-mark::after { display: none; }
+
+/* 24-key band: 54px + 12 cells + 68px */
+.lv-vault-keys { gap: 6px; }
+.lv-vault-key-row { grid-template-columns: 54px repeat(12, minmax(0, 1fr)) 68px; gap: 4px; }
+.lv-vault-key-cap { font-size: 10.5px; color: #94a3b8; }
+.lv-vault-key-cells { display: contents; }
+.lv-vault-key-cell { height: 28px; padding: 0 2px; border: 1px solid rgba(71,85,105,.8); border-radius: 8px; background: #102630; color: #f1f5f9; font-size: 11.5px; font-weight: 400; gap: 4px; }
+.lv-vault-key-cell:hover:not(:disabled) { background: #14343c; border-color: rgba(66,216,198,.6); }
+.lv-vault-key-cell[aria-pressed="true"] { background: #123b3a; border-color: #42d8c6; color: #42d8c6; font-weight: 700; box-shadow: 0 0 0 1px rgba(66,216,198,.28); }
+.lv-vault-key-cell:disabled { background: rgba(13,21,34,.65); border-color: rgba(30,41,59,.8); color: #64748b; cursor: default; }
+.lv-vault-key-cell small { font-size: 9.5px; opacity: .8; font-variant-numeric: tabular-nums; }
+.lv-vault-key-clear { height: 28px; padding: 0 6px; border: 1px solid rgba(71,85,105,.7); border-radius: 8px; font-size: 10.5px; color: #94a3b8; }
+.lv-vault-key-clear:hover { border-color: rgba(66,216,198,.5); color: #ffffff; }
+
+/* facets */
+.lv-vault-facets { gap: 6px; }
+.lv-vault-facet { height: 28px; padding: 0 10px; border: 1px solid rgba(71,85,105,.7); border-radius: 999px; background: #0d1522; font-size: 12px; color: #cbd5e1; }
+.lv-vault-facet[aria-pressed="true"] { border-color: rgba(66,216,198,.6); background: rgba(18,59,58,.5); color: #42d8c6; }
+.lv-vault-facet-clear { height: 28px; padding: 0 12px; border: 1px solid rgba(66,216,198,.45); border-radius: 999px; background: rgba(18,59,58,.35); color: #42d8c6; font-size: 12px; font-weight: 500; }
+.lv-vault-facet-clear:hover { background: rgba(18,59,58,.70); border-color: #42d8c6; }
+.lv-vault-count { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+
+/* rows */
+/* V401-01: no negative margin — the -4px side margin pushed 4px past the scrolling zone and left a sideways scrollbar
+   always on. The 2px inset keeps a focus ring inside the list without widening it. */
+.lv-vault-list { gap: 6px; margin: 0; padding: 2px 2px 4px; box-sizing: border-box; }
+/* The virtual list scrolls by the row offsets (0, 58, 116 …) measured from the top of its content, so it keeps no
+   vertical padding — otherwise the last row of a scroll would sit that many px below the frame. */
+.lv-vault-list[data-virtualized] { padding-top: 0; padding-bottom: 0; }
+.lv-vault-list-item, .lv-vault-folder-child, .lv-vault-row { min-width: 0; box-sizing: border-box; }
+.lv-vault-row { height: 58px; padding: 0 12px; gap: 10px; border: 1px solid rgba(150,170,195,.11); border-radius: 10px; background: #101929; transition: background 140ms ease, border-color 140ms ease, transform 140ms ease, box-shadow 140ms ease, opacity 140ms ease; cursor: grab; }
+.lv-vault-row:hover { background: #142136; border-color: rgba(150,170,195,.24); }
+.lv-vault-row[data-selected="true"] { background: #122638; border-color: rgba(66,216,198,.55); box-shadow: inset 3px 0 0 #42d8c6; }
+.lv-vault-row[data-dragging="true"] { opacity: .55; transform: scale(.99); box-shadow: 0 0 0 1px rgba(66,216,198,.3); }
+.lv-vault-drag { flex: none; color: #475569; font-size: 12px; cursor: grab; }
+.lv-vault-row:hover .lv-vault-drag { color: #94a3b8; }
+.lv-vault-play { flex: none; }
+.lv-vault-play-button { width: 32px; height: 32px; border: 1px solid rgba(71,85,105,.7); border-radius: 8px; background: #0d1522; color: #cbd5e1; }
+.lv-vault-play-button:hover { border-color: #42d8c6; color: #42d8c6; }
+.lv-vault-play-button[aria-pressed="true"] { border-color: rgba(251,113,133,.55); background: #2b1d28; color: #fecdd3; }
+.lv-vault-progression { width: 215px; flex: none; min-width: 0; overflow: hidden; text-align: left; }
+.lv-vault-row[data-folder] .lv-vault-progression { width: 187px; }
+.lv-vault-progression-primary { display: block; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.35; color: #ffffff; text-overflow: ellipsis; white-space: nowrap; }
+.lv-vault-progression-secondary { display: flex; min-width: 0; align-items: center; gap: 6px; margin-top: 2px; overflow: hidden; color: #94a3b8; font-size: 11px; white-space: nowrap; }
+.lv-vault-progression-facts { overflow: hidden; text-overflow: ellipsis; }
+.lv-vault-source { flex: none; padding: 2px 6px; border-radius: 4px; background: rgba(30,41,59,.9); color: #cbd5e1; font-size: 10px; }
+.lv-vault-match { display: block; overflow: hidden; margin-top: 2px; color: #94a3b8; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.lv-vault-chips { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 4px; overflow: hidden; }
+.lv-vault-chip { display: flex; flex-direction: column; align-items: flex-start; flex: none; padding: 2px 6px; border: 1px solid rgba(30,41,59,.9); border-bottom: 2px solid var(--lv-border-strong); border-radius: 4px; background: #0a1019; color: #ffffff; text-align: left; }
+/* P26 C9n: the row's chip line and degree take the app's function colours, like the shared cards. */
+.lv-vault-chip[data-fn="T"] { border-bottom-color: var(--lv-fn-t); }
+.lv-vault-chip[data-fn="SD"] { border-bottom-color: var(--lv-fn-sd); }
+.lv-vault-chip[data-fn="SDm"] { border-bottom-color: var(--lv-fn-sdm); }
+.lv-vault-chip[data-fn="D"] { border-bottom-color: var(--lv-fn-d); }
+.lv-vault-chip[data-current="true"] { border-color: #42d8c6; }
+.lv-vault-chip[data-match="true"] { box-shadow: 0 0 0 1px #42d8c6; }
+.lv-vault-chip-label { font-size: 11px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.lv-vault-chip-degree { font-size: 9px; font-weight: 400; line-height: 1.2; white-space: nowrap; }
+.lv-vault-chip[data-fn="T"] .lv-vault-chip-degree { color: var(--lv-fn-t); }
+.lv-vault-chip[data-fn="SD"] .lv-vault-chip-degree { color: var(--lv-fn-sd); }
+.lv-vault-chip[data-fn="SDm"] .lv-vault-chip-degree { color: var(--lv-fn-sdm); }
+.lv-vault-chip[data-fn="D"] .lv-vault-chip-degree { color: var(--lv-fn-d); }
+.lv-vault-chip-more { flex: none; padding-left: 4px; color: #94a3b8; font-size: 10.5px; white-space: nowrap; }
+.lv-vault-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.lv-vault-fav { display: inline-flex; align-items: center; padding: 0 2px; color: #475569; }
+.lv-vault-fav[aria-pressed="true"] { color: #42d8c6; }
+.lv-vault-fav:hover { color: #cbd5e1; }
+.lv-vault-fav svg { width: 14px; height: 14px; }
+/* P26 C9i: the row's 開いて編集 (a 28px pencil between the date and ♥); the date and ♥ keep their look. */
+.lv-vault-edit { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: #94a3b8; }
+.lv-vault-edit:hover { color: #42d8c6; background: #162338; }
+.lv-vault-edit svg { width: 16px; height: 16px; }
+.lv-vault-date { flex: none; color: #94a3b8; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* right pane */
+.lv-vault-preview { width: 348px; padding: 16px; gap: 12px; border: 1px solid rgba(150,170,195,.14); border-radius: 12px; background: #0d1522; align-self: start; position: sticky; top: 16px; }
+.lv-vault-preview-body { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
+.lv-vault-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lv-vault-preview-title { min-width: 0; flex: 1 1 auto; margin: 0; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.35; color: #ffffff; text-overflow: ellipsis; white-space: nowrap; }
+.lv-vault-preview-folder { flex: none; padding: 2px 8px; border: 1px solid rgba(66,216,198,.3); border-radius: 999px; background: rgba(18,59,58,.6); color: #42d8c6; font-size: 10px; font-weight: 600; }
+.lv-vault-preview-folder[data-none] { border-color: transparent; background: rgba(30,41,59,.8); color: #94a3b8; }
+/* V401-01: 進行を削除 — quiet until hovered, so the head still reads as a title and a folder tag. */
+.lv-vault-preview-delete { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #64748b; transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease; }
+.lv-vault-preview-delete:hover, .lv-vault-preview-delete:focus-visible { border-color: rgba(240,106,122,.38); background: rgba(240,106,122,.16); color: #ff99a4; }
+.lv-vault-preview-delete:active { transform: scale(.95); }
+.lv-vault-preview-delete svg { width: 15px; height: 15px; }
+.lv-vault-preview-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.lv-vault-preview-meta { color: #94a3b8; font-size: 11.5px; }
+.lv-vault-preview-week { flex: none; padding: 2px 6px; border: 1px solid rgba(30,41,59,1); border-radius: 4px; background: #0a1019; color: #cbd5e1; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+
+.lv-vault-preview-chord b { max-width: 100%; overflow: hidden; margin-top: 2px; color: #ffffff; font-size: 12.5px; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+/* P26 C12e: back to v3.2.0 — no frame of its own, the 44px roll sits where the gap puts it. */
+.lv-vault-preview-roll { height: auto; padding: 0; border: 0; background: none; overflow: visible; }
+.lv-vault-preview-roll .lv-home-roll { height: 44px; margin-top: 0; padding: 0 4px; gap: 4px; }
+/* P26 C9h: the note bar keeps the v3.2.0 look from home.css (4px, 2px corner, the accent at .85, the striped background);
+   only the playing card's column is bright (data-current), never the first column. */
+.lv-vault-preview .lv-progression-tag { height: 20px; padding: 0 8px; border-color: rgba(71,85,105,.7); background: #111b2b; font-size: 11px; }
+.lv-vault-preview .lv-tag-more { background: rgba(30,41,59,.9); color: #cbd5e1; }
+.lv-vault-preview .lv-progression-tag[data-add] { border: 1px dashed rgba(71,85,105,1); background: transparent; color: #42d8c6; }
+.lv-vault-preview .lv-tag-add-pop .lv-tag-add-input { width: 112px; height: 24px; padding: 0 8px; background: #0a1019; border-color: #42d8c6; font-size: 11px; }
+.lv-vault-preview-actions { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(30,41,59,.9); }
+/* P26 C10b: the Voicing Loop's right column takes the Vault's action faces too. */
+.lv-vault-preview .lv-midi-export-button, .lv-vl-preview-actions .lv-midi-export-button { height: 36px; padding: 0 12px; border: 1px solid rgba(71,85,105,.8); border-radius: 8px; background: #101929; color: #e2eaf4; font-size: 12px; font-weight: 500; gap: 8px; }
+.lv-vault-preview .lv-midi-export-button:hover:not(:disabled), .lv-vl-preview-actions .lv-midi-export-button:hover:not(:disabled) { border-color: #64748b; background: #101929; color: #ffffff; }
+.lv-vault-preview [data-midi-export-control] > span:last-child, .lv-vl-preview-actions [data-midi-export-control] > span:last-child { display: none; }
+.lv-vault-preview-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lv-vault-preview-two button { height: 36px; padding: 0 10px; border: 1px solid rgba(71,85,105,.8); border-radius: 8px; background: #101929; color: #e2eaf4; font-size: 12px; font-weight: 500; gap: 6px; }
+.lv-vault-preview-two button:hover { border-color: #64748b; color: #ffffff; }
+.lv-vault-go-group { display: flex; flex-direction: column; gap: 6px; }
+.lv-vault-go-head { display: none; }
+.lv-vault-go-row { display: flex; flex-direction: column; gap: 6px; }
+.lv-vault-go { width: 100%; height: 40px; justify-content: flex-start; padding: 0 12px; border: 1px solid rgba(71,85,105,.75); border-radius: 12px; background: #0f1828; color: #e2eaf4; font-size: 12px; gap: 10px; }
+.lv-vault-go:hover { border-color: rgba(66,216,198,.5); background: #122234; }
+.lv-vault-go[data-testid="vault-go-bass"]:hover { border-color: rgba(124,132,232,.55); background: #161c34; }
+.lv-vault-go-mark { width: 24px; height: 24px; border-radius: 6px; font-size: 10px; font-weight: 700; }
+.lv-vault-go-mark[data-kind="vl"], .lv-vault-go-mark[data-kind="cd"] { background: #123b3a; color: #42d8c6; }
+.lv-vault-go-mark[data-kind="bp"] { background: #232752; color: #9aa0ff; }
+.lv-vault-go-name { flex: 1 1 auto; text-align: left; font-weight: 500; }
+.lv-vault-go-verb { color: #cbd5e1; font-weight: 400; }
+
+/* P26 C5 R18: folder rows (48px), children (58px), 未分類, create/rename, context menu. */
+.lv-vault-list-item { position: relative; }
+/* V401-01: a folder's rows fold away under its heading (a grid row 0fr → 1fr, so the height itself moves).
+   The closing drawer keeps the rows it last drew on screen, then leaves the DOM. */
+.lv-folder-drawer {
+  display: grid;
+  grid-template-rows: 1fr;
+  overflow: hidden;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    grid-template-rows 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 160ms ease-out,
+    transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.lv-folder-drawer[data-presence="enter"],
+.lv-folder-drawer[data-presence="exit"] { grid-template-rows: 0fr; opacity: 0; transform: translateY(-4px); pointer-events: none; }
+.lv-folder-drawer[data-presence="exit"] { transition-duration: 180ms; }
+.lv-folder-drawer-inner { display: flex; min-height: 0; flex-direction: column; gap: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .lv-folder-drawer { transition: none; }
+  .lv-folder-drawer[data-presence="enter"],
+  .lv-folder-drawer[data-presence="exit"] { transform: none; }
+}
+/* V401-01: the pointer is a grabbing hand for the whole drag, not only over the list. */
+body.lv-vault-dragging { cursor: grabbing; user-select: none; }
+.lv-folder-row { display: flex; height: 48px; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid rgba(150,170,195,.15); border-radius: 10px; background: linear-gradient(90deg, rgba(18,59,58,.22) 0%, rgba(15,24,39,.96) 55%); color: #f1f5f9; cursor: pointer; transition: background 150ms ease, border-color 150ms ease, box-shadow 150ms ease; }
+.lv-folder-row:hover { background: linear-gradient(90deg, rgba(18,59,58,.36) 0%, rgba(20,32,52,.98) 60%); border-color: rgba(66,216,198,.4); }
+.lv-folder-row[data-open] { border-color: rgba(66,216,198,.26); background: linear-gradient(90deg, rgba(18,59,58,.32) 0%, rgba(16,26,42,.98) 60%); }
+.lv-folder-row[data-selected] { border-color: rgba(66,216,198,.68); box-shadow: inset 3px 0 0 #42d8c6; }
+.lv-folder-row[data-drop="over"] { border: 1px dashed #42d8c6; background: rgba(18,59,58,.52); box-shadow: 0 0 0 3px rgba(66,216,198,.16); }
+.lv-folder-chevron { display: inline-flex; width: 20px; height: 20px; flex: none; align-items: center; justify-content: center; color: #94a3b8; transition: transform 180ms cubic-bezier(.22,1,.36,1); }
+.lv-folder-chevron[data-open] { transform: rotate(90deg); color: #42d8c6; }
+.lv-folder-icon { display: inline-flex; flex: none; color: #42d8c6; }
+.lv-folder-name { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 12.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.lv-folder-count { flex: none; color: #94a3b8; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.lv-folder-drop { flex: none; padding: 2px 7px; border: 1px solid rgba(66,216,198,.55); border-radius: 999px; background: #123b3a; color: #42d8c6; font-size: 10px; font-weight: 600; }
+.lv-folder-rename { width: 100%; height: 28px; padding: 0 8px; border: 1px solid #42d8c6; border-radius: 6px; background: #0a1019; color: #ffffff; font-size: 12.5px; }
+.lv-vault-folder-child { display: flex; height: 58px; align-items: center; margin-left: 16px; padding-left: 12px; border-left: 1.5px solid rgba(66,216,198,.24); }
+.lv-vault-folder-child[data-drop="over"] { border-left-color: #42d8c6; background: rgba(18,59,58,.18); }
+.lv-vault-folder-child > .lv-vault-row { flex: 1 1 auto; }
+/* V401-01: an empty folder is a whole drop lane, not a 44px strip lost in the row. */
+.lv-vault-folder-child:has(> .lv-folder-empty) { padding-right: 6px; border-left-style: dashed; }
+.lv-folder-empty { display: flex; height: 50px; flex: 1 1 auto; align-items: center; padding: 0 12px; border: 1px dashed rgba(71,85,105,.8); border-radius: 8px; background: rgba(13,21,34,.6); color: #94a3b8; font-size: 12px; transition: border-color 140ms ease, background 140ms ease, color 140ms ease; }
+.lv-vault-folder-child[data-drop="over"] > .lv-folder-empty { border-color: #42d8c6; background: rgba(18,59,58,.35); color: #d9fbf5; }
+.lv-unclassified-head { display: flex; height: 58px; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; }
+.lv-unclassified-head[data-drop="hint"] { border: 1px dashed rgba(66,216,198,.55); background: rgba(18,59,58,.18); }
+.lv-unclassified-head[data-drop="over"] { border: 1px dashed #42d8c6; background: rgba(18,59,58,.35); box-shadow: 0 0 0 3px rgba(66,216,198,.12); }
+.lv-unclassified-name { color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.lv-unclassified-count { padding: 1px 6px; border-radius: 4px; background: #101929; color: #cbd5e1; font-size: 10px; }
+.lv-unclassified-hint { margin-left: auto; color: #94a3b8; font-size: 10.5px; }
+.lv-vault-new-folder { height: 36px; padding: 0 12px; border: 1px solid rgba(66,216,198,.45); border-radius: 8px; background: rgba(18,59,58,.75); color: #42d8c6; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.lv-vault-new-folder:hover { background: #123b3a; border-color: #42d8c6; }
+.lv-vault-folder-create { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid rgba(66,216,198,.6); border-radius: 8px; background: #102232; }
+.lv-vault-folder-create .lv-input { width: min(280px, 40vw); height: 30px; font-size: 12px; color: #ffffff; }
+.lv-vault-folder-create .lv-input::placeholder { color: #94a3b8; }
+.lv-vault-folder-create .lv-vault-facet-clear { height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: #42d8c6; color: #061412; font-size: 12px; font-weight: 700; }
+.lv-vault-folder-cancel { height: 28px; padding: 0 10px; border-radius: 999px; color: #94a3b8; font-size: 12px; }
+.lv-vault-folder-error { color: #fca5a5; font-size: 11px; }
+.lv-vault-ctx { position: fixed; z-index: 80; min-width: 225px; max-width: 330px; padding: 5px; border: 1px solid rgba(150,170,195,.25); border-radius: 10px; background: #0f1828; box-shadow: 0 14px 36px rgba(0,0,0,.58); animation: lv-vault-pop-in 120ms ease-out; }
+@keyframes lv-vault-pop-in { from { transform: scale(.96) translateY(-4px); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .lv-vault-ctx { animation: none; } }
+.lv-vault-ctx-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 6px; color: #e2eaf4; font-size: 12px; text-align: left; }
+.lv-vault-ctx-item:hover:not(:disabled) { background: rgba(66,216,198,.14); color: #ffffff; }
+.lv-vault-ctx-item:disabled { opacity: .45; cursor: default; }
+.lv-vault-ctx-item[data-danger] { color: #ff99a4; }
+.lv-vault-ctx-item[data-danger]:hover:not(:disabled) { background: rgba(240,106,122,.16); color: #ffc2c9; }
+.lv-vault-ctx-item small { color: #94a3b8; font-size: 10px; }
+.lv-vault-ctx-sep { height: 1px; margin: 4px 6px; background: rgba(150,170,195,.14); }
+.lv-vault-preview[data-fading] { animation: lv-vault-preview-hold 120ms ease-out forwards; }
+@keyframes lv-vault-preview-hold { from { opacity: 1; } to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .lv-vault-preview[data-fading] { animation: none; opacity: .5; } }
+@media (max-width: 1023px) { .lv-vault-folder-child { margin-left: 8px; padding-left: 8px; } }
+
+}
+
+/* Utilities on the shared Button win over the component layer; these are the mock's sizes. */
+.lv-vault-preview .lv-vault-preview-two button, .lv-vl-preview-actions .lv-vault-preview-two button { height: 36px !important; font-size: 12px !important; }
+.lv-vault-preview .lv-vault-go { height: 40px !important; font-size: 12px !important; }
+.lv-vault-preview .lv-vault-go-name { font-size: 12px; }
+.lv-vault-preview [data-midi-export-control] { display: flex; width: 100%; }
+.lv-vault-preview [data-midi-export-control] > span:last-child, .lv-vl-preview-actions [data-midi-export-control] > span:last-child { display: none; }
+.lv-vault-preview .lv-midi-export-button, .lv-vl-preview-actions .lv-midi-export-button { width: 100%; flex: 1 1 auto; justify-content: center; }
+.lv-vault-preview .lv-vault-preview-two button, .lv-vl-preview-actions .lv-vault-preview-two button { min-height: 36px !important; }
+
+/* The original Vault media query still narrows the preview to 300px; R19 keeps 348px above 1024. */
+.lv-vault .lv-vault-layout { gap: 16px; }
+.lv-vault .lv-vault-layout[data-preview="true"] { grid-template-columns: minmax(0, 1fr) 348px; }
+.lv-vault .lv-vault-preview { width: 348px; }
+@media (max-width: 1023px) {
+  .lv-vault .lv-vault-layout[data-preview="true"] { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Final pins that must beat the original component rules and Tailwind utilities. */
+.lv-vault .lv-vault-facet { height: 28px; min-height: 28px; }
+.lv-vault-preview .lv-vault-go { padding: 0 12px !important; }
+@media (max-width: 1023px) {
+  .lv-vault .lv-vault-preview { position: static; top: auto; width: 100%; max-height: none; }
+  .lv-vault-preview .lv-vault-preview-body { overflow: visible; }
+}
+.lv-vault-play-icon { width: 14px; height: 14px; }
+.lv-vault-preview-play-button .lv-vault-play-icon { width: 14px; height: 14px; }
+
+/* P26 C4/R19 follow-up: one flex row per progression, a horizontal play button, and the 720px pane keeps the tags
+   and the practice verbs (the old max-height:800px rules hid them and the tag row fell under the actions). */
+.lv-vault .lv-vault-row { display: flex; align-items: center; flex-wrap: nowrap; }
+.lv-vault .lv-vault-drag { display: inline-flex; width: 16px; flex: 0 0 16px; align-items: center; justify-content: center; overflow: hidden; line-height: 1; }
+
+@media (max-height: 800px) {
+  .lv-vault-preview { gap: 5px; }
+  .lv-vault-preview .lv-vault-preview-body { gap: 5px; }
+  .lv-vault-preview .lv-vault-go-group { gap: 6px; }
+  .lv-vault-preview .lv-vault-go-head { display: none; }
+  .lv-vault-preview .lv-vault-go-verb { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; }
+  .lv-vault-preview .lv-vault-go > svg:last-child { display: block; }
+  .lv-vault-preview .lv-vault-go-name { max-width: none; overflow: visible; font-size: 12px; line-height: normal; font-weight: 500; text-overflow: clip; white-space: normal; }
+  .lv-vault-preview .lv-vault-go { height: 40px !important; min-height: 40px !important; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 12px !important; }
+}
+@media (max-width: 1439px) {
+  .lv-vault .lv-vault-progression { width: 171px; }
+  .lv-vault .lv-vault-row[data-folder] .lv-vault-progression { width: 150px; }
+}
+@media (max-width: 1439px) { .lv-vault .lv-vault-chips { gap: 3px; } }
+.lv-vault-search .lv-input, .lv-vault-sort .lv-input { min-height: 36px; }
+
+/* P26 C12m: from 1024px the Vault is one screen. The page does not scroll; the list and the right pane do. */
+@media (min-width: 1024px) {
+  #main-content:has(.lv-vault) { overflow-y: hidden; }
+  #main-content > div:has(> .lv-vault) { height: 100%; min-height: 0; }
+  .lv-vault { display: flex; height: 100%; min-height: 0; flex-direction: column; }
+  /* The base component rules are compiled after this block, so the id carries the override. */
+  #main-content .lv-vault-layout { flex: 1 1 auto; min-height: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  #main-content .lv-vault-main { display: flex; min-height: 0; flex-direction: column; }
+  #main-content .lv-vault-main > * { flex: none; }
+  #main-content .lv-vault-list-zone { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+  /* With the virtual list the zone is only a frame: the list inside is the one scroller. */
+  #main-content .lv-vault-list-zone:has([data-virtualized]) { overflow: hidden; }
+  #main-content .lv-vault-preview { position: static; top: auto; max-height: 100%; align-self: stretch; overflow-y: auto; }
+  #main-content .lv-vault-preview-body { flex: 0 0 auto; overflow: visible; }
+  #main-content .lv-vault-preview::-webkit-scrollbar { width: 5px; }
+  #main-content .lv-vault-preview::-webkit-scrollbar-thumb { border-radius: 99px; background: rgb(150 170 195 / 25%); }
+}
+
+/* P26 C8: 自分で並べた順 — the 2px line where the dragged row would go (the dragged row keeps its R18 look). */
+.lv-vault-row[data-drop-edge] { position: relative; }
+.lv-vault-row[data-drop-edge]::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: #42d8c6; pointer-events: none; }
+.lv-vault-row[data-drop-edge="before"]::after { top: -2px; }
+.lv-vault-row[data-drop-edge="after"]::after { bottom: -2px; }

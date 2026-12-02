@@ -27,7 +27,7 @@ impl ActiveLiveMidiConnection {
         device: &LiveMidiDevice,
         connection_id: String,
     ) -> Result<Self, String> {
-        let mut input = MidiInput::new("Loop Vault Live MIDI")
+        let mut input = MidiInput::new("HarmoDeck Live MIDI")
             .map_err(|error| format!("MIDI入力を初期化できませんでした: {error}"))?;
         input.ignore(Ignore::None);
         let ports = input.ports();
@@ -48,7 +48,7 @@ impl ActiveLiveMidiConnection {
         let connection = input
             .connect(
                 port,
-                "Loop Vault Live MIDI input",
+                "HarmoDeck Live MIDI input",
                 move |_midir_timestamp, message, _| {
                     if let Some(event) =
                         normalize_message(

@@ -44,6 +44,8 @@ interface Props {
   readonly onScroll?: () => void;
   /** P24-fix-1: while 「鍵盤で入れる」 is on, the empty screen's guidance stays out of the way. */
   readonly suppressEmptyFace?: boolean;
+  /** P26 R3: wait for the keyboard band to finish closing; the first draw waits for nothing. */
+  readonly emptyFaceDelay?: boolean;
   readonly ariaDescribedBy?: string;
   readonly invalid: boolean;
   readonly editorRef?: { current: HTMLTextAreaElement | null };
@@ -60,7 +62,7 @@ interface Mark {
 export function TextUnifiedEditor({
   input, disabled, placeholder, normalized, diagnostics, slots, selectedRange, hiddenLines,
   onInput, onSelectToken, onSelection, onReadAsCode, onScroll, ariaDescribedBy, invalid, editorRef,
-  suppressEmptyFace = false,
+  suppressEmptyFace = false, emptyFaceDelay = false,
 }: Props) {
   const localRef = useRef<{ current: HTMLTextAreaElement | null }>({ current: null });
   const ref = editorRef ?? localRef.current;
@@ -140,7 +142,9 @@ export function TextUnifiedEditor({
       <div key={lineNumber} data-line={lineNumber} data-line-kind={kind}
         style={{
           display: "flex", alignItems: "center", gap: GAP, minHeight: TEXT_EDITOR_LINE_HEIGHT,
-          background: isError ? "#1d1520" : undefined, marginRight: -PAD_RIGHT, paddingRight: PAD_RIGHT,
+          // P26 C12s: only the under layer paints the red row; the over layer must stay transparent so the
+          // textarea's caret and selection show through.
+          background: isError && layer === "under" ? "#1d1520" : undefined, marginRight: -PAD_RIGHT, paddingRight: PAD_RIGHT,
         }}>
         <span style={{
           flex: "none", width: GUTTER_WIDTH, textAlign: "right", fontSize: 11,
@@ -231,7 +235,7 @@ export function TextUnifiedEditor({
           {lines.map((_line, index) => renderRow(index + 1, "over"))}
         </div>
       </div>
-      {input.trim() === "" && !suppressEmptyFace ? <EmptyFace /> : null}
+      {input.trim() === "" && !suppressEmptyFace ? <EmptyFace delay={emptyFaceDelay} /> : null}
     </div>
   );
 }
@@ -337,8 +341,8 @@ function segment(length: number, marks: readonly Mark[]): Array<{ start: number;
 }
 
 /** The empty input's face: the drawing, the two lines. No button (the design has none). */
-function EmptyFace() {
-  return <div aria-hidden="true" className="lv-text-empty-face" style={{
+function EmptyFace({ delay }: { readonly delay: boolean }) {
+  return <div aria-hidden="true" className="lv-text-empty-face" data-empty-delay={delay ? "keyboard" : "none"} style={{
     position: "absolute", inset: 0, zIndex: 3, display: "flex", flexDirection: "column",
     alignItems: "center", justifyContent: "center", gap: 18, paddingBottom: 40, pointerEvents: "none",
   }}>

@@ -1,25 +1,161 @@
-import {masterKeyLabel} from '../src/views/chord-dojo/master251Feedback';
 import {test,expect,type Page} from '@playwright/test';
-import {emptyStore} from '../src/domain/chordDojo/store';
-import {emptyMaster,TARGETS,KEY_NAMES,cellKey,targetForCell,type CellKey,type FormId} from '../src/domain/master251/model';
-import {LEARNING_KEYS} from '../src/domain/master251/scheduler';
-import {openDojo,chooseMasterPractice,type MidiControl} from './helpers/p12';
-const at='2026-10-01T00:00:00Z';
-const emit=(p:Page,notes:readonly number[],on=true)=>p.evaluate(({notes,on})=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.emit(notes,on,0),{notes:[...notes],on});
-async function setup(p:Page,kind:'learning'|'review'|'mixed'='learning',form:FormId='A',allLearned=false){const f=emptyStore();f.master251=emptyMaster();if(allLearned)for(const c of Object.values(f.master251.cells)){c.learnedAt=at;c.status='learning';}f.master251.practice={version:1,kind,form,scope:'all',learningPositions:{A:0,B:0,C:0,D:0}};f.master251.session={cell:cellKey(form,0),seed:123,paused:false,mode:kind==='learning'?'learn':'recall'};await p.addInitScript(file=>{if(!localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data'))localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(file));},f);await openDojo(p);await p.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(p.getByTestId('master251')).toHaveAttribute('data-phase',allLearned&&kind==='learning'?'empty':kind==='learning'||allLearned?'active':'empty');}
-const stored=(p:Page)=>p.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).master251);
-async function complete(p:Page,id:CellKey,hold=false){const t=targetForCell(id);for(let i=0;i<3;i++){await emit(p,t.chords[i].notes);if(i<2){await expect(p.getByTestId('master251')).toHaveAttribute('data-chord-index',String(i+1));await emit(p,t.chords[i].notes,false);}}await expect(p.locator('.master251-feedback')).toContainText('合いました');if(!hold)await emit(p,t.chords[2].notes,false);return t;}
-async function hidden(p:Page){await expect(p.locator('[data-score-midi],[data-finger-label],[data-answer-marker]')).toHaveCount(0);await expect(p.locator('.master251-note-names')).toHaveCount(0);await expect(p.locator('.dojo-grand-staff')).toBeVisible();}
-async function geometry(p:Page){return p.evaluate(()=>{const box=(s:string)=>{const e=document.querySelector(s)!,r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,bottom:r.bottom};},svg=document.querySelector<SVGSVGElement>('.dojo-grand-staff')!,m=svg.getScreenCTM()!,scroll=document.querySelector('.dojo-score-scroll')!.getBoundingClientRect();return {score:box('.dojo-score'),svg:box('.dojo-grand-staff'),staff:box('.dojo-score-staff'),matrix:[m.a,m.d,m.e,m.f],viewBox:svg.getAttribute('viewBox'),keys:box('.master251-keyboard svg'),main:box('#main-content'),scrollTop:document.querySelector('#main-content')!.scrollTop,overflow:document.querySelector('#main-content')!.scrollHeight-document.querySelector('#main-content')!.clientHeight,bottomGap:document.querySelector('[data-testid=master251]')!.getBoundingClientRect().bottom-document.querySelector('.master251-practice')!.getBoundingClientRect().bottom,noteRects:[...document.querySelectorAll('.dojo-score-note')].map(e=>{const r=e.getBoundingClientRect();return {top:r.top-scroll.top,bottom:r.bottom-scroll.top};}),scoreHeight:scroll.height};});}
-// The Forms differ only in their chord data (the order of the 12 keys and of the Forms is checked in scheduler.test.ts for every Form), so one Form is walked through the UI.
-for(const form of ['A'] as const)test(`Master scheduler ${form} exact12 learning keys require independent Recall and finish explicitly`,async({page})=>{test.setTimeout(180000);await setup(page,'learning',form);for(let i=0;i<12;i++){const id=cellKey(form,LEARNING_KEYS[i]);await expect(page.getByTestId('master251')).toHaveAttribute('data-cell',id);await expect(page.getByTestId('master251')).toHaveAttribute('data-mode','learn');await complete(page,id);await expect(page.getByTestId('master251')).toHaveAttribute('data-mode','recall');expect((await stored(page)).cells[id].learnedAt).toBeUndefined();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await hidden(page);await complete(page,id);await expect.poll(async()=>(await stored(page)).cells[id].learnedAt).toBeTruthy();expect((await stored(page)).practice.learningPositions[form]).toBe(i+1);if(i<11)await expect(page.getByTestId('master251')).toHaveAttribute('data-cell',cellKey(form,LEARNING_KEYS[i+1]));}await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','empty');await expect(page.locator('.master251-empty')).toContainText('12キーを学習しました');});
-test('Master scheduler interruption, Form return, reload, Hint and wrong cannot skip an unfinished key',async({page})=>{await setup(page);await complete(page,'A:0');await expect(page.getByTestId('master251')).toHaveAttribute('data-mode','recall');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await page.getByRole('button',{name:/ヒント（Space）/}).click();await complete(page,'A:0');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');expect((await stored(page)).cells['A:0'].learnedAt).toBeUndefined();await page.getByLabel('MasterのForm').selectOption('D');await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','D:0');await page.getByLabel('MasterのForm').selectOption('A');await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');await expect(page.getByTestId('master251')).toHaveAttribute('data-mode','recall');await page.getByTestId('dojo-back').click();await page.reload();await page.locator('[data-nav=chord-dojo]').click();await page.evaluate(()=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.connect());await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');await expect(page.getByTestId('master251')).toHaveAttribute('data-mode','recall');await emit(page,[36]);await expect(page.locator('.master251-feedback')).toContainText('音域');await emit(page,[36],false);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');expect((await stored(page)).practice.learningPositions).toEqual({A:0,B:0,C:0,D:0});});
-test('Master scheduler review all/single Form, Mixed range, empty choices and unlocked entrances use real candidates',async({page})=>{await setup(page,'review');await expect(page.locator('.master251-empty')).toContainText('復習できるセル');await page.getByLabel('復習のForm範囲').selectOption('D');await expect(page.locator('.master251-empty')).toContainText('Form D');await page.getByRole('button',{name:'このFormを学習する'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','D:0');await page.getByLabel('MasterのForm').selectOption('D');await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','D:0');await page.getByTestId('dojo-back').click();/* P23-47-fix-4: the home card has no Form row (Form A–D is chosen inside 2-5-1 Master); its three entries stay. */await expect(page.locator('[data-testid=home-master] .master251-counts')).toHaveCount(0);await expect(page.getByRole('button',{name:'新規学習',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'復習',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Mixed Test',exact:true})).toBeVisible();});
-for(const [width,height] of [[1440,900],[1366,768],[1280,720]])test(`Master UI ${width}x${height} keeps all144 targets legible at one geometry including hidden, Hint and held answers`,async({page})=>{test.setTimeout(180000);await page.setViewportSize({width,height});await setup(page,'review','A',true);const reference=await geometry(page);expect(reference.keys.height).toBe(128);expect(reference.bottomGap).toBe(8);expect(reference.matrix[0]).toBeGreaterThan(.85);for(const target of TARGETS){await page.locator('.master251-records>summary').click();await page.getByRole('button',{name:'自分でセルを選ぶ',exact:true}).click();await page.getByRole('button',{name:`Form ${target.form} ${masterKeyLabel(KEY_NAMES[target.key])}`,exact:true}).click();await page.locator('.master251-records>summary').click();for(let i=0;i<3;i++){await page.locator('.master251-chords button').nth(i).click();const g=await geometry(page);expect({...g,noteRects:[]}).toEqual({...reference,noteRects:[]});for(const rect of g.noteRects){expect(rect.top).toBeGreaterThanOrEqual(-.5);expect(rect.bottom).toBeLessThanOrEqual(g.scoreHeight+.5);}expect(await page.locator('[data-score-midi]').evaluateAll(es=>es.map(e=>Number(e.getAttribute('data-score-midi'))))).toEqual(target.chords[i].notes);}}await page.screenshot({path:`p12-generated/master-ui-stability/all144-${width}x${height}.png`});});
-test('Master UI progression completion and stop restore pre-click ii/V/I, while replacement and Form changes cancel old restores',async({page})=>{test.setTimeout(60000);await setup(page);for(let i=0;i<3;i++){await page.locator('.master251-chords button').nth(i).click();await page.getByRole('button',{name:'停止',exact:true}).click();const expected=targetForCell('A:0').chords[i].symbol;await page.getByRole('button',{name:'進行を聞く',exact:true}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-preview','playing');await expect(page.getByTestId('master251')).toHaveAttribute('data-preview','idle',{timeout:10000});await expect(page.locator('.master251-current-chord')).toHaveText(expected);expect((await stored(page)).cells['A:0'].attempts).toBe(0);await page.getByRole('button',{name:'進行を聞く',exact:true}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-preview','playing');await page.getByRole('button',{name:'停止',exact:true}).click();await expect(page.locator('.master251-current-chord')).toHaveText(expected);}await page.getByRole('button',{name:'進行を聞く',exact:true}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-preview','playing');await page.getByLabel('MasterのForm').selectOption('D');await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','D:0');await page.waitForTimeout(4800);await expect(page.locator('.master251-current-chord')).toHaveText(targetForCell('D:0').chords[0].symbol);});
-test('Master UI held Learn keeps previous I answer and does not disclose the next Recall before release',async({page})=>{await setup(page);const t=await complete(page,'A:0',true);await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','ready');await page.waitForTimeout(1100);await expect(page.locator('.master251-current-chord')).toHaveText(t.chords[2].symbol);expect(await page.locator('[data-score-midi]').evaluateAll(es=>es.map(e=>Number(e.getAttribute('data-score-midi'))))).toEqual(t.chords[2].notes);await expect(page.locator('[data-finger-label]')).toHaveCount(5);await expect(page.locator('.master251-release-wait')).toBeVisible();expect((await stored(page)).cells['A:0'].learnedAt).toBeUndefined();await page.screenshot({path:'p12-generated/master-ui-stability/held-learn-answer.png'});await emit(page,t.chords[2].notes,false);await expect(page.getByTestId('master251')).toHaveAttribute('data-mode','recall');await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');await hidden(page);});
-test('Master scheduler all-Form review and Mixed exclude new cells and switch only within eligible records',async({page})=>{await setup(page,'review','A',true);await page.getByLabel('復習のForm範囲').selectOption('B');for(let i=0;i<3;i++){await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');const id=await page.getByTestId('master251').getAttribute('data-cell') as CellKey;expect(id.startsWith('B:')).toBe(true);await complete(page,id);await expect(page.getByTestId('master251')).not.toHaveAttribute('data-cell',id);await hidden(page);}await chooseMasterPractice(page,'Mixed Test');const forms=new Set<string>(),keys=new Set<string>();for(let i=0;i<4;i++){await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','active');const id=await page.getByTestId('master251').getAttribute('data-cell') as CellKey;forms.add(id[0]);keys.add(id.split(':')[1]);await complete(page,id);await expect(page.getByTestId('master251')).not.toHaveAttribute('data-cell',id);await hidden(page);}expect(forms.size).toBeGreaterThan(1);expect(keys.size).toBeGreaterThan(1);});
+import {openMaster,root,startTurn,stopTurn} from './helpers/master251Loop';
 
-for(const [width,height] of [[1440,900],[1366,768],[1280,720]])test(`Master scheduler Home ${width}x${height} keeps all four Forms and three entrances visible`,async({page})=>{await page.setViewportSize({width,height});await openDojo(page);const main=await page.locator('#main-content').boundingBox();for(const button of await page.locator('.master251-card button').all()){const b=await button.boundingBox();expect(b!.y).toBeGreaterThanOrEqual(main!.y);expect(b!.y+b!.height).toBeLessThanOrEqual(main!.y+main!.height);}expect(await page.locator('#main-content').evaluate(e=>e.scrollTop)).toBe(0);});
+/**
+ * P29-01 §5-2: at 1280x720 the keyboard's bottom stays inside the window on all four faces of the screen —
+ * まわす with the staff off and on, つかむ, ためす — and nothing has to be scrolled to reach it.
+ * The same geometry is checked at 1440x900.
+ */
+interface Geometry {
+ readonly viewport: {width: number; height: number};
+ readonly documentOverflow: number;
+ readonly main: {overflow: number; scrollTop: number};
+ readonly keyboard: {top: number; bottom: number; height: number};
+ readonly keys: {top: number; bottom: number; height: number} | null;
+ readonly staff: {top: number; bottom: number} | null;
+ readonly scrollers: Array<{name: string; overflowY: number; overflowX: number}>;
+}
 
-test('Master legacy retained grades explain independent Recall re-confirmation without deletion or demotion',async({page})=>{const f=emptyStore();f.master251=emptyMaster();Object.assign(f.master251.cells['A:0'],{status:'master',currentBpm:80,qualifiedAt:at,attempts:3,successes:2,recent:[{at,ok:true,usedHint:false,recallSec:1,bpm:80}]});Object.assign(f.master251.cells['B:0'],{status:'passed',attempts:1,successes:1});f.master251.session={cell:'A:0',seed:123,paused:false,mode:'tempo',bpm:80};const before=structuredClone(f.master251.cells);await page.addInitScript(file=>localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(file)),f);await openDojo(page);await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','empty');await expect(page.locator('.master251-empty .master251-legacy-recall')).toContainText('以前の合格・MASTERと練習記録は保持しています');await expect(page.locator('.master251-empty .master251-legacy-recall')).toContainText('学習で再確認');expect((await stored(page)).cells).toEqual(before);await page.screenshot({path:'p12-generated/master-ui-stability/legacy-retained-records.png'});await page.getByRole('button',{name:'このFormを学習する'}).click();await expect(page.getByTestId('master251')).toHaveAttribute('data-cell','A:0');await page.locator('.master251-records>summary').click();await expect(page.locator('.master251-progress .master251-legacy-recall')).toBeVisible();await expect(page.locator('.master251-grid [aria-label="Form A C MASTER"]')).toBeVisible();expect((await stored(page)).cells).toEqual(before);await page.screenshot({path:'p12-generated/master-ui-stability/legacy-retained-progress.png'});});
+async function geometry(page: Page): Promise<Geometry> {
+ return page.evaluate(() => {
+  const box = (selector: string) => {
+   const element = document.querySelector(selector);
+   if (!element) return null;
+   const rect = element.getBoundingClientRect();
+   return {top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height)};
+  };
+  const scrollers = [...document.querySelectorAll<HTMLElement>('#main-content, #main-content *')]
+   .filter((element) => ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) && element.getBoundingClientRect().height > 0)
+   .map((element) => ({
+    name: `${element.tagName.toLowerCase()}.${(element.className || '').toString().split(' ').filter(Boolean).slice(0, 2).join('.')}`,
+    overflowY: element.scrollHeight - element.clientHeight,
+    overflowX: element.scrollWidth - element.clientWidth,
+   }))
+   .filter((entry) => entry.overflowY > 1 || entry.overflowX > 1);
+  const main = document.getElementById('main-content')!;
+  return {
+   viewport: {width: innerWidth, height: innerHeight},
+   documentOverflow: document.documentElement.scrollHeight - innerHeight,
+   main: {overflow: main.scrollHeight - main.clientHeight, scrollTop: main.scrollTop},
+   keyboard: box('.p29-keyboard')!,
+   keys: box('.p29-keyboard svg'),
+   staff: box('.p29-staff'),
+   scrollers,
+  };
+ });
+
+}
+
+function expectFits(label: string, measured: Geometry) {
+ // The keyboard's bottom — the last thing a player needs — is inside the window.
+ expect(measured.keyboard.bottom, `${label}: keyboard bottom inside ${measured.viewport.height}`).toBeLessThanOrEqual(measured.viewport.height);
+ expect(measured.keyboard.top, `${label}: keyboard top is on screen`).toBeGreaterThanOrEqual(0);
+ expect(measured.keys?.bottom ?? 0, `${label}: keys inside the window`).toBeLessThanOrEqual(measured.viewport.height);
+ // No page-level vertical overflow, and the main scroller is not asked to scroll.
+ expect(measured.documentOverflow, `${label}: document does not overflow`).toBeLessThanOrEqual(0);
+ expect(measured.main.overflow, `${label}: main content does not overflow`).toBeLessThanOrEqual(1);
+ expect(measured.main.scrollTop, `${label}: main content is not scrolled`).toBe(0);
+ // Any remaining scroller belongs to the staff's own score scroller (it scrolls by design).
+ expect(measured.scrollers.filter((entry) => !entry.name.includes('dojo-score')), `${label}: no stray scrollers ${JSON.stringify(measured.scrollers)}`).toEqual([]);
+}
+
+for (const size of [{width: 1280, height: 720}, {width: 1440, height: 900}]) {
+ test(`Master UI ${size.width}x${size.height} keeps the keyboard's bottom in the window on all four faces`, async ({page}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize(size);
+
+  // まわす with the staff off (the default face).
+  await openMaster(page, { prefs: { staffVisible: false } });
+  await expect(root(page)).toHaveAttribute('data-tab', 'turn');
+  const turnOff = await geometry(page);
+  console.log('P29-01 geometry', size.width, size.height, 'turn-off', JSON.stringify(turnOff));
+  expectFits(`${size.width}x${size.height} turn staff off`, turnOff);
+  expect(turnOff.staff).toBeNull();
+  // The keyboard is the same instrument on every face (a 128px key bed), not a shrunken one.
+  expect(turnOff.keys!.height).toBeGreaterThanOrEqual(100);
+
+  // まわす with the staff on: the five-line staff must not push the keys out of the window.
+  await page.getByTestId('master251-staffVisible').click();
+  await expect(page.getByTestId('master251-staff')).toBeVisible();
+  const turnOn = await geometry(page);
+  console.log('P29-01 geometry', size.width, size.height, 'turn-on', JSON.stringify(turnOn));
+  expectFits(`${size.width}x${size.height} turn staff on`, turnOn);
+  expect(turnOn.staff!.bottom).toBeLessThanOrEqual(turnOn.keyboard.top + 1);
+
+  // つかむ: its staff is on from the start.
+  await page.getByTestId('master251-tab-grab').click();
+  await expect(root(page)).toHaveAttribute('data-tab', 'grab');
+  await expect(page.getByTestId('master251-grab-staff-view')).toBeVisible();
+  const grab = await geometry(page);
+  console.log('P29-01 geometry', size.width, size.height, 'grab', JSON.stringify(grab));
+  expectFits(`${size.width}x${size.height} grab`, grab);
+
+  // ためす: the 48-cell map, then one test lap with its keyboard.
+  await page.getByTestId('master251-tab-test').click();
+  await expect(root(page)).toHaveAttribute('data-tab', 'test');
+  await expect(page.locator('.p29-cell')).toHaveCount(48);
+  const map = await geometry(page);
+  expect(map.documentOverflow).toBeLessThanOrEqual(0);
+  expect(map.main.overflow).toBeLessThanOrEqual(1);
+  await page.getByTestId('master251-matrix-A:0').click();
+  await expect(page.getByTestId('master251-test-beats')).toBeVisible();
+  const testing = await geometry(page);
+  console.log('P29-01 geometry', size.width, size.height, 'test', JSON.stringify(testing));
+  expectFits(`${size.width}x${size.height} test`, testing);
+  await page.getByTestId('master251-test-cancel').click();
+  await expect(page.locator('.p29-cell')).toHaveCount(48);
+ });
+}
+
+test('Master UI keeps one keyboard position while まわす plays, stops and the Form changes', async ({page}) => {
+ test.setTimeout(90_000);
+ await page.setViewportSize({ width: 1280, height: 720 });
+ await openMaster(page, { prefs: { routeId: 'fourth', bpm: 120 } });
+ const before = await geometry(page);
+ await startTurn(page);
+ await page.waitForTimeout(600);
+ const playing = await geometry(page);
+ expect(playing.keyboard.top).toBe(before.keyboard.top);
+ expectFits('1280x720 turn playing', playing);
+ await stopTurn(page);
+ expect((await geometry(page)).keyboard.top).toBe(before.keyboard.top);
+ for (const form of ['B', 'C', 'D', 'A'] as const) {
+  await page.getByTestId(`master251-form-${form}`).click();
+  expect((await geometry(page)).keyboard.top).toBe(before.keyboard.top);
+  expectFits(`1280x720 turn Form ${form}`, await geometry(page));
+ }
+});
+
+test('Master UI: まわす shows the twelve keys but only つかむ and ためす can jump with them', async ({page}) => {
+ await openMaster(page);
+ const items = page.getByTestId('master251-key12');
+ await expect(items).toHaveCount(12);
+ // まわす: position display only.
+ for (const item of await items.all()) expect(await item.evaluate((element) => element.tagName)).toBe('SPAN');
+ const texts = await items.evaluateAll((list) => list.map((item) => item.textContent));
+ expect(texts).toEqual(['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F#', 'G', 'A♭', 'A', 'B♭', 'B']);
+ await expect(items.first()).toHaveAttribute('aria-label', /まだ|学習中|学習済み/);
+ // つかむ: the same twelve keys are buttons and move the Form's key.
+ await page.getByTestId('master251-tab-grab').click();
+ for (const item of await items.all()) expect(await item.evaluate((element) => element.tagName)).toBe('BUTTON');
+ await items.nth(6).click();
+ await expect(root(page)).toHaveAttribute('data-cell', 'A:6');
+ await expect(page.locator('.p29-key-big')).toHaveText('Key F#');
+ // ためす: the map is the entrance; the chosen cell's own Form is what the one-key test runs on.
+ await page.getByTestId('master251-tab-test').click();
+ await expect(page.getByTestId('master251-matrix')).toBeVisible();
+ await page.getByTestId('master251-matrix-C:6').click();
+ await expect(root(page)).toHaveAttribute('data-cell', 'C:6');
+ await expect(page.getByTestId('master251-test-title')).toContainText('Form C');
+});
+
+test('Master UI: a tab change stops the loop and keeps the matrices state of the records', async ({page}) => {
+ await openMaster(page, { prefs: { bpm: 120 } });
+ await startTurn(page);
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ await page.getByTestId('master251-tab-grab').click();
+ await expect(root(page)).toHaveAttribute('data-phase', 'idle');
+ await page.getByTestId('master251-tab-turn').click();
+ await expect(root(page)).toHaveAttribute('data-phase', 'idle');
+ await expect(page.getByTestId('master251-play')).toContainText('ループ開始');
+});

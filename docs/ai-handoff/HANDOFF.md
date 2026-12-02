@@ -1,4 +1,4 @@
-# Loop Vault — Handoff (Navigation / Situation Summary)
+# HarmoDeck — Handoff (Navigation / Situation Summary)
 
 When to read:
 Read this first when you pick the repository up.
@@ -10,9 +10,9 @@ need the reasoning behind an existing decision.
 
 ## Last verified against
 
-- commit: 2c430daed48402f3e2e12ed1edc723e5a1533920
-- date: 2026-11-25
-- version: 3.2.0 (development tree; the release commit and tag come later)
+- commit: 070a031d5313bad7c63c4d1ee346c013a0a85dde
+- date: 2026-12-02
+- version: 4.0.0 (development tree; the release commit and tag come later)
 
 Freshness note: the verified commit is the code/docs state this handoff was
 checked against. Being behind HEAD after later handoff-only commits is not itself
@@ -36,6 +36,12 @@ Refresh this file when:
 - [`development.md`](../current/development.md) — prerequisites, dev/build, the test levels, the checks, the release records.
 - [`voicing-rules.md`](../current/voicing-rules.md) — the generated voicing rules (the four shapes and the two parts).
 - Root `AGENTS.md` — the canonical safety rules; `CLAUDE.md` points at it.
+
+## What v4.0.0 changes
+
+- **Brand rename to HarmoDeck**: Updated UI labels, window titles, Live MIDI window, MIDI export metadata and documentation from Loop Vault to **HarmoDeck**, while keeping `com.takuyakou.loopvault` (`tauri.conf.json`), `loop-vault:` storage keys and AppData `loopvault` directories intact for 100% v3.3.0 data compatibility.
+- **Voicing Loop**: Added the 6th generated voicing shape **トップライン** (Top-line) with automatic smooth voice-leading.
+- **Chord Dojo**: Redesigned **2-5-1 Master** (`まわす / つかむ / ためす` tabs, shared transport, large keyboard, 720p-fitted grand staff, aligned finger guide labels); polished Harmony Lab (hit bursts, streak, clear bar, 2.6 s auto-next key, 1-row `PracticeCard` strip) and Circle of Fifths warm-up on the shared stage; curated Play by Ear (321 active items + 8 new `458`–`465`), refreshed Standard Progressions (47 + 2 independent Original Practice = 49 UI cards) and expanded Voicing Drill to 23 sets.
 
 ## What v3.2.0 changes
 
@@ -63,7 +69,7 @@ Refresh this file when:
 
 ## Product mission (CONFIRMED)
 
-Loop Vault is a desktop app that helps a producer turn MIDI into a working
+HarmoDeck (formerly Loop Vault) is a desktop app that helps a producer turn MIDI into a working
 progression vocabulary. It is **not** a chord detector.
 
 - Capture: import MIDI or paste chord text, choose which voices to analyze, and

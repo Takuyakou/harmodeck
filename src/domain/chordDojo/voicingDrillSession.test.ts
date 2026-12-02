@@ -135,6 +135,13 @@ describe("P19 voicing drill round", () => {
     expect(third.round.phase).toBe("finished");
   });
 
+  it("does not pass and does not advance on a right hand that starts on another pitch class", () => {
+    const { round, passed } = feed(prepareDrillRound([]), [C, Dm], [[60, true], [62, true], [65, true], [69, true]], 1000, 100);
+    expect(passed).toBe(0);
+    expect(round.index).toBe(0);
+    expect(round.phase).toBe("running");
+  });
+
   it("marks 迷った by pitch class, whatever the octave", () => {
     let round = prepareDrillRound([]);
     ({ round } = feed(round, [C, C], [[60, true], [61, true], [73, true], [61, false], [73, false]], 1000, 50));

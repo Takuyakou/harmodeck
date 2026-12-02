@@ -749,3 +749,14 @@
 .dojo-guided-bpm-row input{inline-size:76px;min-height:30px}
 .dojo-guided-results{display:grid;gap:4px;margin:0;padding-inline-start:18px;font-size:14px}
 .dojo-guided-results li::marker{color:var(--dojo-muted)}
+
+/* ===================================================================================================================
+ * P27-03-fix-2 F17: 定番の進行 and ボイシングドリル keep their heading on top while the page scrolls (the app's <main>
+ * is the scroller and every parent between is overflow: visible). The map's own band is in harmonyLab.css.
+ * =================================================================================================================== */
+.dojo .dojo-builtin-sticky { position: sticky; top: 0; z-index: 6; margin: -13px -32px 4px; padding: 13px 32px 8px; background: var(--dojo-bg); border-bottom: 1px solid var(--dojo-border); }
+.dojo .dojo-builtin-sticky .dojo-builtin-jump { position: static; z-index: auto; margin: 10px 0 0; padding: 0; background: none; }
+.dojo .dojo-builtin-page .dojo-card { scroll-margin-top: 134px; }
+.dojo .dojo-drill-sticky { position: sticky; top: 0; z-index: 6; margin: -13px -32px 0; padding: 13px 32px 10px; background: var(--dojo-bg); border-bottom: 1px solid var(--dojo-border); }
+.dojo .dojo-drill-stage { scroll-margin-top: 72px; }
+.dojo .dojo-drill-page .dojo-card { scroll-margin-top: 72px; }

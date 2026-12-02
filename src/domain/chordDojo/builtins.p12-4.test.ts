@@ -11,10 +11,14 @@ import { emptyStore, storeSchema } from "./store";
 /**
  * P12.4-02: the jazz and composing progressions. The reference (`builtins.p12-4.reference.json`) is the original
  * proposal: each bar, and the chords it should make in C. It is verification only; nothing in the app shows it.
+ * P28-02 appended four more at the end; the reference and the pinned answers still cover the first eighteen.
  */
 type Reference = Record<string, { bars: string[][]; exampleInC: string[][]; mode: "major" | "minor" }>;
 const REFERENCE = reference as Reference;
-const NEW_IDS = JAZZ_DEFS.map((def) => def.id);
+/** The eighteen imported in P12.4-02 (the reference and the pinned answers below cover these only). */
+const ORIGINAL_JAZZ_18 = JAZZ_DEFS.slice(0, 18).map((def) => def.id);
+/** The four added in P28-02, after the eighteen. */
+const P28_NEW_4 = ["jp-ouudou-pedal", "jp-456", "mn-fourth-cycle", "jz-deceptive-return"];
 /** Kana, kanji, letters, digits and the few marks a chord word needs. */
 const TITLE_CHARS = new RegExp("^[\u3000-\u30ff\u4e00-\u9fff\u30fc\u30fbA-Za-z0-9 +#()\u266d\u266f\uff08\uff09-]+$");
 const ORIGINAL_25 = ["ii-v-i-major", "ii-v-i-minor", "i-vi7-ii-v", "i-v-vi-iv", "iv-iii-ii-i", "iv-iii7-vi", "backdoor", "imaj9-ivmaj9", "ouudou", "komuro", "marusa", "canon", "sdm", "circle", "iii-vi-ii-v-i", "tritone", "passing-dim", "sus4", "ii-v-i-ext", "bvi-bvii-i", "dorian", "lofi-minor", "aeolian", "minor-cadence", "andalusian"];
@@ -35,13 +39,13 @@ function expectedChord(token: string) {
 
 describe("P12.4-02 the new progressions are what the proposal says", () => {
   it("has the 18 imported progressions and no others (one proposal item was the same as an existing one)", () => {
-    expect(NEW_IDS).toHaveLength(18);
-    expect(new Set(NEW_IDS)).toEqual(new Set(Object.keys(REFERENCE)));
-    expect(NEW_IDS).not.toContain("jd-minor-four");
+    expect(ORIGINAL_JAZZ_18).toHaveLength(18);
+    expect(new Set(ORIGINAL_JAZZ_18)).toEqual(new Set(Object.keys(REFERENCE)));
+    expect(ORIGINAL_JAZZ_18).not.toContain("jd-minor-four");
   });
 
   it("each is 1, 2, 4, 8 or 12 bars and at most 48 chords", () => {
-    for (const id of NEW_IDS) {
+    for (const id of ORIGINAL_JAZZ_18) {
       const bars = REFERENCE[id]!.bars.length;
       expect([1, 2, 4, 8, 12], id).toContain(bars);
       const built = buildBuiltin(id, 0);
@@ -51,7 +55,7 @@ describe("P12.4-02 the new progressions are what the proposal says", () => {
   });
 
   it("makes the chords of the proposal in C (the chord, its tension and its bass), in the proposal's order and length", () => {
-    for (const id of NEW_IDS) {
+    for (const id of ORIGINAL_JAZZ_18) {
       const wanted = REFERENCE[id]!.exampleInC.flat().map(expectedChord);
       const built = buildBuiltin(id, 0).chords;
       expect(built.length, id).toBe(wanted.length);
@@ -68,7 +72,7 @@ describe("P12.4-02 the new progressions are what the proposal says", () => {
   });
 
   it("sounds in all twelve keys: no chord is silent, and the keyboard answer shown is accepted", () => {
-    for (const id of NEW_IDS) {
+    for (const id of ORIGINAL_JAZZ_18) {
       for (let key = 0; key < 12; key += 1) {
         const built = buildBuiltin(id, key);
         for (const c of built.chords) {
@@ -81,11 +85,50 @@ describe("P12.4-02 the new progressions are what the proposal says", () => {
   });
 });
 
+describe("P28-02 the four added progressions", () => {
+  it("are the four written ones, after the eighteen, with the titles the review fixed", () => {
+    expect(JAZZ_DEFS).toHaveLength(22);
+    expect(JAZZ_DEFS.slice(18).map((def) => def.id)).toEqual(P28_NEW_4);
+    const titleOf = (id: string) => builtinDisplayName(JAZZ_DEFS.find((def) => def.id === id)!);
+    expect(titleOf("jp-ouudou-pedal")).toBe("王道進行（前半ベース固定）");
+    expect(titleOf("jp-456")).toBe("4-5-6-1");
+    expect(titleOf("mn-fourth-cycle")).toBe("マイナー4度循環・8小節");
+    expect(titleOf("jz-deceptive-return")).toBe("偽終止からの帰還");
+  });
+
+  it("sounds in all twelve keys: every chord has three or more notes, stays in 0…127, and the keyboard answer is accepted", () => {
+    for (const id of P28_NEW_4) {
+      for (let key = 0; key < 12; key += 1) {
+        const built = buildBuiltin(id, key);
+        expect(built.chords.length, `${id} k${key}`).toBeGreaterThanOrEqual(2);
+        for (const c of built.chords) {
+          expect(c.notes.length, `${id} k${key} ${c.chord.label}`).toBeGreaterThanOrEqual(3);
+          expect(c.notes.every((n) => n >= 0 && n <= 127)).toBe(true);
+          expect(judgeChord({ notes: c.notes, chord: c.chord, judge: built.judge }, c.notes).ok, `${id} k${key} ${c.chord.label}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it("keeps the written /IV bass of jp-ouudou-pedal: the second chord is V over IV in every key, and the bass is required", () => {
+    for (let key = 0; key < 12; key += 1) {
+      const built = buildBuiltin("jp-ouudou-pedal", key);
+      const second = built.chords[1]!;
+      expect(second.chord.bass, `key ${key}`).toBeDefined();
+      expect(pc(second.chord.bass!), `key ${key}`).toBe(pc(key + 5));
+      expect(pc(second.chord.root), `key ${key}`).toBe(pc(key + 7));
+      expect(pc(second.notes[0]!), `key ${key}`).toBe(pc(key + 5));
+      const withoutBass = second.notes.slice(1);
+      expect(judgeChord({ notes: second.notes, chord: second.chord, judge: "core" }, withoutBass).ok, `key ${key}`).toBe(false);
+    }
+  });
+});
+
 describe("P12.4-02 the answers are pinned (the E2E reads the same file)", () => {
   it("every chord name, note and length of the 18 progressions in 12 keys is what was written down", () => {
     const expected = expectedNotes as Record<string, { key: number; label: string[]; notes: number[][]; beats: number[] }[]>;
-    expect(Object.keys(expected).sort()).toEqual([...NEW_IDS].sort());
-    for (const id of NEW_IDS) {
+    expect(Object.keys(expected).sort()).toEqual([...ORIGINAL_JAZZ_18].sort());
+    for (const id of ORIGINAL_JAZZ_18) {
       expect(expected[id]).toHaveLength(12);
       for (const entry of expected[id]!) {
         const built = buildBuiltin(id, entry.key).chords;
@@ -101,7 +144,7 @@ describe("P12.4-02 what was there stays", () => {
   it("the 25 ids and their order are unchanged, and the new ones come after", () => {
     expect(BUILTINS.slice(0, 25).map((b) => b.id)).toEqual(DEFS.slice(0, 25).map((d) => d.id));
     expect([...BUILTINS.slice(0, 25).map((b) => b.id)].sort()).toEqual([...ORIGINAL_25].sort());
-    expect(BUILTINS.slice(25).map((b) => b.id)).toEqual(NEW_IDS);
+    expect(BUILTINS.slice(25).map((b) => b.id)).toEqual([...ORIGINAL_JAZZ_18, ...P28_NEW_4]);
   });
 
   it("the shape curriculum asks for nothing new: the added chord kinds are not in it", () => {
@@ -118,12 +161,16 @@ describe("P12.4-02 what was there stays", () => {
     expect(() => storeSchema.parse(JSON.parse(JSON.stringify(store)))).not.toThrow();
   });
 
-  it("the new progressions are not candidates of today's automatic plan", () => {
-    expect(BUILTINS.filter((b) => !b.todayPool).map((b) => b.id)).toEqual(NEW_IDS);
+  it("only the thirteen progressions outside today's pool are not candidates of today's automatic plan", () => {
+    expect(BUILTINS.filter((b) => !b.todayPool).map((b) => b.id)).toEqual([
+      "jd-major-third-cycle", "jd-dominant-chain", "jd-constant-structure", "jf-jazz-blues", "jf-minor-blues", "jf-rhythm-a",
+      "md-pedal", "md-slash-dominant", "md-lydian-vamp", "md-bossa-descent", "md-modal-halfstep", "cp-chromatic-mediant", "mn-fourth-cycle",
+    ]);
+    const outside = BUILTINS.filter((b) => !b.todayPool).map((b) => b.id);
     const store = emptyStore(new Date("2026-10-11T00:00:00.000Z"));
     for (const day of [11, 12, 13, 14, 15]) {
       const plan = planToday(store, [], new Date(`2026-10-${day}T09:00:00.000Z`), { forceNew: true });
-      for (const task of plan.tasks) expect(NEW_IDS.some((id) => task.key.includes(id))).toBe(false);
+      for (const task of plan.tasks) for (const id of outside) expect(task.key.includes(id), `${day}: ${id}`).toBe(false);
     }
   });
 });
@@ -163,11 +210,24 @@ describe("P12.4-02 the chord kinds that were added", () => {
 });
 
 describe("P12.4-02 the list", () => {
-  it("adds four groups after the five, and every new progression is in exactly one", () => {
-    const added = BUILTIN_GROUPS.slice(5);
-    expect(added.map((g) => g.name)).toEqual(["ジャズ基礎", "ジャズの仕掛け", "ジャズ・フォーム", "ネオソウル・ボサ・モーダル"]);
-    expect(added.flatMap((g) => g.ids).sort()).toEqual([...NEW_IDS].sort());
-    expect(added.map((g) => g.ids.length)).toEqual([3, 6, 3, 6]);
+  it("puts all 47 progressions in exactly one of the six groups, the 22 in the groups the instruction says", () => {
+    expect(BUILTIN_GROUPS.map((g) => g.ids.length)).toEqual([6, 8, 6, 14, 3, 10]);
+    expect(BUILTIN_GROUPS.map((g) => g.name)).toEqual(["基本", "J-POP", "マイナー", "ジャズ基礎・仕掛け", "ジャズ・フォーム", "ネオソウル・モーダル"]);
+    const all = BUILTIN_GROUPS.flatMap((g) => g.ids);
+    expect(all).toHaveLength(47);
+    expect(new Set(all).size).toBe(47);
+    expect(new Set(all)).toEqual(new Set(BUILTINS.map((b) => b.id)));
+    const groupOf = (id: string) => BUILTIN_GROUPS.find((g) => g.ids.includes(id))!.group;
+    const inGroup: Record<string, string[]> = {
+      jpop: ["jp-ouudou-pedal", "jp-456"],
+      minor: ["jb-minor-251", "mn-fourth-cycle"],
+      jazz: ["jb-tritone-turnaround", "jb-3625", "jd-minor-line-cliche", "jd-major-line-cliche", "jd-descending-bass", "jd-major-third-cycle", "jd-dominant-chain", "jd-constant-structure", "md-bossa-descent", "jz-deceptive-return"],
+      "jazz-form": ["jf-jazz-blues", "jf-minor-blues", "jf-rhythm-a"],
+      neosoul: ["md-pedal", "md-slash-dominant", "md-lydian-vamp", "md-modal-halfstep", "cp-chromatic-mediant"],
+    };
+    for (const [group, ids] of Object.entries(inGroup)) for (const id of ids) expect(groupOf(id), id).toBe(group);
+    expect(Object.values(inGroup).flat()).toHaveLength(22);
+    for (const b of BUILTINS) expect(groupOf(b.id), b.id).toBe(b.group);
   });
 
   it("the jazz forms are practised in six keys, everything else in twelve", () => {
@@ -186,9 +246,22 @@ describe("P12.4-02 the list", () => {
     }
   });
 
-  it("7alt is said to be played as 7(♭9) in the use line of every progression that has it", () => {
-    for (const def of JAZZ_DEFS) {
-      if (def.tensions?.some((t) => t?.includes("b9"))) expect(def.usage, def.id).toContain("7alt は 7(b9) で代用");
+  it("says 7(♭9) in the use line of every progression that has b9, and the old 代用 note is gone", () => {
+    const withB9 = JAZZ_DEFS.filter((def) => def.tensions?.some((t) => t?.includes("b9")));
+    expect(withB9.length).toBeGreaterThan(0);
+    for (const def of withB9) expect(def.usage, def.id).toContain("7(♭9)");
+    for (const def of JAZZ_DEFS) expect(def.usage ?? "", def.id).not.toContain("代用");
+  });
+
+  it("gives all 47 a point to hear, and the 22 (the eighteen and the four of P28-02) explain themselves in all twelve keys", () => {
+    expect(BUILTINS).toHaveLength(47);
+    expect(BUILTINS.filter((b) => b.pointText.length > 0)).toHaveLength(47);
+    const checked = [...ORIGINAL_JAZZ_18, ...P28_NEW_4];
+    expect(checked).toHaveLength(22);
+    for (const id of checked) {
+      for (let key = 0; key < 12; key += 1) {
+        expect(buildBuiltin(id, key).pointIsTheory, `${id} k${key}`).toBe(false);
+      }
     }
   });
 });

@@ -1,0 +1,68 @@
+/* P26 C9n: the progression's chord cards (the Vault's right pane and Voicing Loop share them).
+   The face follows R19; the top line and the degree use the app's --lv-fn-* function colours. */
+.lv-progression-chords {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  /* P26 C12l: exactly three 47px rows (13 or more still scroll inside). */
+  max-height: calc(3 * 47px + 2 * 6px);
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.lv-progression-chords::-webkit-scrollbar { width: 5px; }
+.lv-progression-chords::-webkit-scrollbar-thumb { border-radius: 99px; background: rgb(150 170 195 / 25%); }
+
+.lv-progression-chord {
+  display: flex;
+  height: 47px;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 6px;
+  border: 1px solid rgb(30 41 59 / 100%);
+  border-top: 2px solid var(--lv-border-strong);
+  border-radius: 8px;
+  background: #0a1019;
+  text-align: left;
+}
+.lv-progression-chord:hover { border-color: rgb(66 216 198 / 45%); background: #111e30; }
+.lv-progression-chord[data-current="true"] { border-color: #42d8c6; }
+.lv-progression-chord small {
+  max-width: 100%;
+  overflow: hidden;
+  color: #94a3b8;
+  font-size: 9.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lv-progression-chord b {
+  max-width: 100%;
+  overflow: hidden;
+  margin-top: 2px;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* P26 C12k: the right pane's 再生/停止 button, shared by the Vault and Voicing Loop (values from vault.css). */
+.lv-vault-preview-play { display: flex; align-items: center; gap: 8px; }
+.lv-vault-preview-play-button { display: inline-flex; height: 32px; align-items: center; gap: 6px; padding: 0 14px; border: 1px solid rgba(66,216,198,.55); border-radius: 8px; background: #123b3a; color: #42d8c6; font-size: 12px; font-weight: 700; }
+.lv-vault-preview-play-button:hover { background: #164947; }
+.lv-vault-preview-play-button[aria-pressed="true"] { border-color: rgba(251,113,133,.55); background: #2b1d28; color: #fecdd3; }
+.lv-vault-preview-play-button[aria-pressed="true"]:hover { background: #382433; }
+.lv-vault-preview-play-button { width: auto; flex: none; justify-content: center; white-space: nowrap; }
+.lv-vault-preview-play-button .lv-vault-play-icon { width: 14px; height: 14px; }
+
+/* P26 C9n: the line and the degree take the one function colour. */
+.lv-progression-chord[data-fn="T"] { border-top-color: var(--lv-fn-t); }
+.lv-progression-chord[data-fn="SD"] { border-top-color: var(--lv-fn-sd); }
+.lv-progression-chord[data-fn="SDm"] { border-top-color: var(--lv-fn-sdm); }
+.lv-progression-chord[data-fn="D"] { border-top-color: var(--lv-fn-d); }
+.lv-progression-chord[data-fn="T"] small { color: var(--lv-fn-t); }
+.lv-progression-chord[data-fn="SD"] small { color: var(--lv-fn-sd); }
+.lv-progression-chord[data-fn="SDm"] small { color: var(--lv-fn-sdm); }
+.lv-progression-chord[data-fn="D"] small { color: var(--lv-fn-d); }

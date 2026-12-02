@@ -70,11 +70,11 @@ test("P5.30 card audition is keyboard-operable and reference sound is session-lo
   // The height can differ by a fraction of a pixel between two paints; 42 with a 0.5px tolerance.
   expect(auditionedBox?.height ?? 0).toBeCloseTo(42, 0);
 
-  // P23-32 K3: the reference sound is a switch with the visible name 「お手本の音」.
-  const referenceSound = workspace.getByRole("switch", { name: "お手本の音" });
-  await expect(referenceSound).toHaveAttribute("aria-checked", "true");
+  // P26 C12f: the reference sound is a named button with the visible name 「お手本の音」.
+  const referenceSound = workspace.getByRole("button", { name: "お手本の音" });
+  await expect(referenceSound).toHaveAttribute("aria-pressed", "true");
   await referenceSound.click();
-  await expect(referenceSound).toHaveAttribute("aria-checked", "false");
+  await expect(referenceSound).toHaveAttribute("aria-pressed", "false");
   await page.getByLabel("カウントイン").selectOption("0");
   await page.getByRole("button", { name: /開始/ }).click();
   await expect(secondCard).toBeEnabled();
@@ -86,7 +86,7 @@ test("P5.30 card audition is keyboard-operable and reference sound is session-lo
   await workspace.getByRole("button", { name: "現在のコードを試聴", exact: true }).click();
   await page.getByRole("button", { name: "再開", exact: true }).click();
   await page.getByRole("button", { name: "停止", exact: true }).click();
-  await expect(referenceSound).toHaveAttribute("aria-checked", "false");
+  await expect(referenceSound).toHaveAttribute("aria-pressed", "false");
 });
 
 test("P5.30 128-event timeline stays local, resumes follow, reduced-motion, and axe-clean", async ({ page }) => {
@@ -106,7 +106,7 @@ test("P5.30 128-event timeline stays local, resumes follow, reduced-motion, and 
   // P25-03 C12: no Draft bridge; the panel saves the text directly.
   await capture.getByTestId("text-progression-name").fill("P5.30 maximum fixture");
   await capture.getByTestId("text-progression-save").click();
-  await page.getByRole("button", { name: "Voicing Loopで練習", exact: true }).click();
+  // P26 C12y-fix: a save from Voicing Loop's 「テキストで入力」 goes straight back to Voicing Loop.
 
   const workspace = page.getByTestId("voicing-loop-workspace");
   const cards = workspace.getByTestId("voicing-loop-event");

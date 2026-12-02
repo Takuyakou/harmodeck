@@ -129,6 +129,8 @@ export interface NormalizeVoicing {
   /** Where that chord's first character is in the whole input. */
   readonly rawStart: number;
   readonly notes: readonly number[];
+  /** P26 1-5: each note's name as written (`C#4` → `C♯4`), by the note. */
+  readonly names: ReadonlyMap<number, string>;
 }
 
 const NOTICE_TEXT: Record<Exclude<NormalizeNotice["kind"], "voicing-notes">, string> = {
@@ -340,31 +342,33 @@ function lyricChordLine(built: BuiltLine): { text: string; origin: number[]; cho
 }
 
 /** P25 V37: a note in `{ }` — a letter, an optional accidental, an octave (`C3`, `F#3`, `Bb4`, `E♭4`). */
-const VOICING_NOTE = /^([A-Ga-g])(##|bb|#|b|♯|♭)?(-?\d)$/;
+const VOICING_NOTE = /^([A-Ga-g])(##|bb|♯♯|♭♭|#|b|♯|♭)?(-?\d)$/;
 const NOTE_SEMITONE: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 export const VOICING_NOTES_MIN = 2;
 export const VOICING_NOTES_MAX = 10;
 
 /** The 2–10 notes of one `{ }`, or the sentence that says why they do not read. */
-function readVoicingNotes(inner: string): { notes: number[] } | { message: string } {
+function readVoicingNotes(inner: string): { notes: number[]; names: Map<number, string> } | { message: string } {
   const notes: number[] = [];
+  const names = new Map<number, string>();
   for (const token of inner.split(/[\s,;]+/).filter((part) => part !== "")) {
     const match = VOICING_NOTE.exec(token);
     if (match === null) return { message: `「${token}」は音として読めません(例:C3・F#3・Bb4)。` };
     const accidental = match[2] === undefined ? 0
-      : match[2] === "##" || match[2] === "♯" ? 1
-        : match[2] === "bb" || match[2] === "♭" ? -1
-          : match[2] === "#" ? 1 : -1;
+      : match[2] === "##" || match[2] === "♯♯" ? 2
+        : match[2] === "bb" || match[2] === "♭♭" ? -2
+          : match[2] === "♯" || match[2] === "#" ? 1 : -1;
     const midi = (Number(match[3]) + 1) * 12 + NOTE_SEMITONE[match[1]!.toUpperCase()]! + accidental;
     if (midi < 21 || midi > 108) return { message: "音は A0〜C8 の中にしてください。" };
     notes.push(midi);
+    if (!names.has(midi)) names.set(midi, `${match[1]!.toUpperCase()}${(match[2] ?? "").replace(/#/g, "♯").replace(/b/g, "♭")}${match[3]}`);
   }
   // The same note twice is one note; the card reads them from the bottom up.
   const unique = [...new Set(notes)].sort((left, right) => left - right);
   if (unique.length < VOICING_NOTES_MIN || unique.length > VOICING_NOTES_MAX) {
     return { message: "{ } の中の音は 2〜10 個にしてください。" };
   }
-  return { notes: unique };
+  return { notes: unique, names };
 }
 
 /**
@@ -392,12 +396,13 @@ export function takeVoicingBraces(
       scan = open + 1;
       continue;
     }
-    // The word just before `{` — no space between, and the word itself a chord name.
-    let wordStart = open;
-    while (wordStart > 0 && text[wordStart - 1] !== " " && text[wordStart - 1] !== "|") wordStart -= 1;
-    const attached = open > 0 && text[open - 1] !== " ";
-    const word = text.slice(wordStart, open);
-    if (!attached || !isChordName(word)) {
+    // The word just before `{` — spaces or tabs may sit between the chord and the brace, but not `|`.
+    let wordEnd = open;
+    while (wordEnd > 0 && (text[wordEnd - 1] === " " || text[wordEnd - 1] === "\t")) wordEnd -= 1;
+    let wordStart = wordEnd;
+    while (wordStart > 0 && text[wordStart - 1] !== " " && text[wordStart - 1] !== "\t" && text[wordStart - 1] !== "|") wordStart -= 1;
+    const word = text.slice(wordStart, wordEnd);
+    if (wordEnd === wordStart || !isChordName(word)) {
       out += text.slice(cursor, close + 1);
       origin.push(...built.origin.slice(cursor, close + 1));
       cursor = close + 1;
@@ -408,7 +413,7 @@ export function takeVoicingBraces(
     origin.push(...built.origin.slice(cursor, open));
     const read = readVoicingNotes(text.slice(open + 1, close));
     if ("notes" in read) {
-      voicings.push({ line, rawStart: lineRawStart + (built.origin[wordStart] ?? wordStart), notes: read.notes });
+      voicings.push({ line, rawStart: lineRawStart + (built.origin[wordStart] ?? wordStart), notes: read.notes, names: read.names });
     } else {
       notices.push({
         line,
@@ -516,10 +521,10 @@ const HEADING = /^\[[^\]]*\]$/;
 /** P25 V32: `--- A Section ---` / `=== Chorus ===` read as headings (a line of signs alone does not). */
 const SIGN_HEADING = /^[-=*~]{2,}\s*([^-=*~\s][^]*?)\s*[-=*~]{2,}$/;
 /** P25 V32: the sheet's setting lines (`Key: D minor`, `BPM: 108`, `Time Signature: 4/4`). */
-const SETTING_KEY = /^(?:key|キー|調)\s*[:：]\s*(.+)$/i;
+const SETTING_KEY = /^#?\s*(?:key|キー|調)\s*[:：=]\s*(.+)$/i;
 const SETTING_KEY_VALUE = /^([A-Ga-g])\s*([#♯b♭]?)\s*(major|maj|minor|min|m|メジャー|マイナー|長調|短調)?$/i;
-const SETTING_BPM = /^(?:bpm|tempo|テンポ)\s*[:：=]\s*(\d{2,3}(?:\.\d+)?)\s*(?:bpm)?$/i;
-const SETTING_METER = /^(?:time signature|time|meter|拍子)\s*[:：]\s*(\d{1,2})\s*\/\s*(\d{1,2})$/i;
+const SETTING_BPM = /^#?\s*(?:bpm|tempo|テンポ)\s*[:：=]\s*(\d{2,3}(?:\.\d+)?)\s*(?:bpm)?$/i;
+const SETTING_METER = /^#?\s*(?:time signature|time|meter|拍子)\s*[:：=]\s*(\d{1,2})\s*\/\s*(\d{1,2})$/i;
 
 /** P25 V32: the key a `Key:` line names (`D minor`, `Dm`, `E♭ major`, `Aマイナー` …), else undefined. */
 function readSettingKey(value: string): string | undefined {
@@ -686,6 +691,16 @@ export function normalizeTextScore(input: string, options: NormalizeOptions = {}
       lines.push({ line, kind: "blank", raw, text });
       return;
     }
+    // P25 V32 / P26 R17: setting lines are read before the `#` comment rule (`#Key = Dm` is a setting, not a comment).
+    const setting = readSettingLine(trimmed);
+    if (setting !== undefined) {
+      restructured = true;
+      lines.push({ line, kind: "setting", raw, text, setting });
+      if (setting.key !== undefined && settings.key === undefined) settings.key = setting.key;
+      if (setting.bpm !== undefined && settings.bpm === undefined) settings.bpm = setting.bpm;
+      if (setting.meter !== undefined && settings.meter === undefined) settings.meter = setting.meter;
+      return;
+    }
     if (trimmed.startsWith("#")) {
       lines.push({ line, kind: "comment", raw, text });
       code.push(text);
@@ -699,16 +714,6 @@ export function normalizeTextScore(input: string, options: NormalizeOptions = {}
       code.push(text);
       codeLineNumbers.push(line);
       codeOrigins.push(built.origin);
-      return;
-    }
-    // P25 V32: the chord sheet's setting lines are read, not sent to the parser and not read as lyrics.
-    const setting = readSettingLine(trimmed);
-    if (setting !== undefined) {
-      restructured = true;
-      lines.push({ line, kind: "setting", raw, text, setting });
-      if (setting.key !== undefined && settings.key === undefined) settings.key = setting.key;
-      if (setting.bpm !== undefined && settings.bpm === undefined) settings.bpm = setting.bpm;
-      if (setting.meter !== undefined && settings.meter === undefined) settings.meter = setting.meter;
       return;
     }
     if (HEADING.test(trimmed)) {

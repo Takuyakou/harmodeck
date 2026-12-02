@@ -956,7 +956,7 @@
    "level": 3,
    "length": 4,
    "mode": "major",
-   "name": "IV–III7–vi(Just the Two of Us 型)",
+   "name": "IV–III7–vi–v7–I7（セカンダリードミナント循環）",
    "bars": [
     [
      "IVmaj7"
@@ -1170,7 +1170,7 @@
    "level": 3,
    "length": 16,
    "mode": "minor",
-   "name": "マイナーの循環(枯葉の型)",
+   "name": "マイナーの4度循環（16小節）",
    "bars": [
     [
      "IVm7"
@@ -1968,6 +1968,174 @@
     [
      "Im7",
      "Im6"
+    ]
+   ]
+  },
+  {
+   "id": "L1-4-07",
+   "level": 1,
+   "length": 4,
+   "mode": "minor",
+   "name": "♭VI–♭VII–i（短調着地・三和音）",
+   "bars": [
+    [
+     "bVI"
+    ],
+    [
+     "bVII"
+    ],
+    [
+     "Im"
+    ],
+    [
+     "Im"
+    ]
+   ]
+  },
+  {
+   "id": "L3-4-07",
+   "level": 3,
+   "length": 4,
+   "mode": "major",
+   "name": "バックドア進行（IV–♭VII7–I）",
+   "bars": [
+    [
+     "IVmaj7"
+    ],
+    [
+     "bVII7"
+    ],
+    [
+     "Imaj7"
+    ],
+    [
+     "Imaj7"
+    ]
+   ]
+  },
+  {
+   "id": "L3-4-08",
+   "level": 3,
+   "length": 4,
+   "mode": "major",
+   "name": "メジャーのラインクリシェ下降",
+   "bars": [
+    [
+     "I"
+    ],
+    [
+     "Imaj7"
+    ],
+    [
+     "I7"
+    ],
+    [
+     "IV"
+    ]
+   ]
+  },
+  {
+   "id": "L3-4-09",
+   "level": 3,
+   "length": 4,
+   "mode": "minor",
+   "name": "ドリアン・モーダル（Im7–IV7）",
+   "bars": [
+    [
+     "Im7"
+    ],
+    [
+     "IV7"
+    ],
+    [
+     "Im7"
+    ],
+    [
+     "IV7"
+    ]
+   ]
+  },
+  {
+   "id": "L3-4-10",
+   "level": 3,
+   "length": 4,
+   "mode": "major",
+   "name": "♭VIへの偽終止",
+   "bars": [
+    [
+     "IIm7"
+    ],
+    [
+     "V7"
+    ],
+    [
+     "bVImaj7"
+    ],
+    [
+     "bVII7"
+    ]
+   ]
+  },
+  {
+   "id": "L3-4-11",
+   "level": 3,
+   "length": 4,
+   "mode": "major",
+   "name": "トニック7thのブルース基礎",
+   "bars": [
+    [
+     "I7"
+    ],
+    [
+     "IV7"
+    ],
+    [
+     "I7"
+    ],
+    [
+     "I7"
+    ]
+   ]
+  },
+  {
+   "id": "L3-4-12",
+   "level": 3,
+   "length": 4,
+   "mode": "minor",
+   "name": "♭VI–♭VII–i（短調着地・七和音）",
+   "bars": [
+    [
+     "bVImaj7"
+    ],
+    [
+     "bVII7"
+    ],
+    [
+     "Im7"
+    ],
+    [
+     "Im7"
+    ]
+   ]
+  },
+  {
+   "id": "L4-4-07",
+   "level": 4,
+   "length": 4,
+   "mode": "major",
+   "name": "主音ペダルポイント（I–IV/I–V/I–I）",
+   "bars": [
+    [
+     "I"
+    ],
+    [
+     "IV/I"
+    ],
+    [
+     "V/I"
+    ],
+    [
+     "I"
     ]
    ]
   }

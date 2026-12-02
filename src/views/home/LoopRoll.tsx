@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { samePlaybackSource, type PlayingSource } from "../../audio/playbackController";
 import type { ChordTimelineItem, SavedProgressionBlock } from "../../domain/types";
-import { resolveTimelineVoicings } from "../../domain/voicing";
+import { previewNotesOfTimelineItem, resolveTimelineVoicings } from "../../domain/voicing";
 import { usePlaybackState } from "../../hooks/usePlaybackState";
 
 /** One drawn note: which chord (cell) it belongs to and how far down the band it sits (0 = top, 1 = bottom). */
@@ -13,11 +13,12 @@ export interface LoopRollNote {
 
 /**
  * P23-09b: the notes of the chords shown as boxes (the first `limit`), the same notes ▶ plays
- * (`resolveTimelineVoicings`). Highest note at the top, lowest at the bottom; one height only → the middle.
+ * (`previewNotesOfTimelineItem`, P26 C12d: the resolved voicing, else the chord symbol's own notes).
+ * Highest note at the top, lowest at the bottom; one height only → the middle.
  */
 export function loopRollNotes(block: SavedProgressionBlock, limit: number): LoopRollNote[] {
   const voicings = resolveTimelineVoicings(block.chords, Boolean(block.textSource));
-  const perChord = block.chords.slice(0, limit).map((item) => (item.eventId ? voicings[item.eventId] ?? [] : []));
+  const perChord = block.chords.slice(0, limit).map((item) => [...previewNotesOfTimelineItem(item, voicings)]);
   const pitches = perChord.flat();
   if (!pitches.length) return [];
   const low = Math.min(...pitches);

@@ -20,6 +20,7 @@ import {
 import { MasterVolumeKnob } from "./MasterVolumeKnob";
 import { GlobalPreviewSoundSelector } from "./GlobalPreviewSoundSelector";
 import { GlobalMetronomeButton } from "./GlobalMetronomeButton";
+import { GlobalMidiMonitorMuteButton } from "./GlobalMidiMonitorMuteButton";
 import { GlobalBpmField } from "./GlobalBpmField";
 import { PlaybackLevelMeter } from "./PlaybackLevelMeter";
 import { TitleBar } from "./shell/TitleBar";
@@ -193,6 +194,7 @@ export function AppShell({
             <div className="lv-app-header-actions" data-global-actions>
               <MidiConnectionButton openLiveMidi={openLiveMidi} openSettings={openMidiSettings} />
               <GlobalPreviewSoundSelector copy={copy} />
+              <GlobalMidiMonitorMuteButton />
               <GlobalBpmField />
               <GlobalMetronomeButton />
               <div className="lv-volume-group" role="group" aria-label={copy.nav.masterVolume}>
@@ -295,23 +297,27 @@ function SidebarToggleGlyph({ collapsed }: { collapsed: boolean }) {
   );
 }
 
-/** Saved = nothing shown. Saving / unsaved / error show a small mark at the header end. */
+/**
+ * V401-01: a local save settles in 500ms, so 「未保存」/「保存中…」 only flickered in the header. Only a real
+ * failure (「保存できません」) is shown now; the wrapper and `data-save-status` stay for the tests and for the
+ * CSS that opens the mark to the left (`.lv-save-status { order: -1 }`).
+ */
 function SaveStatusMark({ copy, status }: { status: SaveStatus; copy: AppCopy }) {
-  const label = copy.save[status];
+  const failed = status === "error";
   return (
     <span
       className="lv-save-status"
       role="status"
       aria-live="polite"
-      aria-label={status === "saved" ? undefined : label}
+      aria-label={failed ? copy.save.error : undefined}
       data-save-status={status}
     >
-      {status === "saved" ? null : (
+      {failed ? (
         <>
-          {status === "error" ? <ErrorIcon size={14} /> : <span className="lv-save-dot" aria-hidden="true" />}
-          <span className="hidden whitespace-nowrap xl:inline">{label}</span>
+          <ErrorIcon size={14} />
+          <span className="hidden whitespace-nowrap xl:inline">{copy.save.error}</span>
         </>
-      )}
+      ) : null}
     </span>
   );
 }

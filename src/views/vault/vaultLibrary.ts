@@ -1,6 +1,7 @@
 // Vault list (P8.9-04): progressions only, faceted filters, chord / degree search, sort.
 // Pure functions over the ideas; the view renders what these return.
 import { degreeOf } from "../../domain/harmony/degrees";
+import { compareVaultOrder } from "../../domain/vaultOrder";
 import type { ProgressionIndexEntry } from "../../domain/progressionClassification/mod";
 import type { SavedProgressionBlock, SongIdea } from "../../domain/types";
 import {
@@ -30,12 +31,15 @@ export interface VaultFilters {
   favorite: boolean;
 }
 
-export type VaultSort = "newest" | "name" | "length" | "practiced";
+export type VaultSort = "newest" | "oldest" | "name" | "length" | "practiced" | "manual";
 export const vaultSortLabels: Record<VaultSort, string> = {
   newest: "新しい順",
+  /** P26 C9j: the saved date, oldest first. */
+  oldest: "古い順",
   name: "名前順",
   length: "長さ順",
   practiced: "最近練習した順",
+  manual: "自分で並べた順",
 };
 
 export const emptyVaultFilters: VaultFilters = { keys: [], lengths: [], tags: [], sources: [], favorite: false };
@@ -50,6 +54,8 @@ export interface VaultRow {
   bars: number;
   length: LengthBucket;
   source: ProgressionSourceKind;
+  /** P26 C5 R18: the folder, when the saved block points at an existing one; otherwise 未分類. */
+  folderId?: string;
   /** Manual tags plus the Smart Library's derived tags (ids). */
   tags: string[];
   searchText: string;
@@ -82,6 +88,7 @@ export function buildVaultRows(ideas: readonly SongIdea[], index: readonly Progr
       bpm: progressionBpm(idea, block),
       length: lengthBucketOf(bars),
       source: progressionSourceKind(block),
+      ...(block.folderId ? { folderId: block.folderId } : {}),
       tags,
       searchText: [name, idea.title, block.summaryText, block.memo ?? "", block.sourceFileName ?? "", ...tags]
         .join(" ").toLocaleLowerCase(),
@@ -217,9 +224,11 @@ function sortRows<T extends { row: VaultRow }>(entries: T[], sort: VaultSort): T
   const byName = (left: VaultRow, right: VaultRow) => left.name.localeCompare(right.name, "ja");
   const compare: Record<VaultSort, (left: VaultRow, right: VaultRow) => number> = {
     newest: (left, right) => captured(right) - captured(left),
+    oldest: (left, right) => captured(left) - captured(right) || byName(left, right),
     name: (left, right) => byName(left, right) || captured(right) - captured(left),
     length: (left, right) => left.bars - right.bars || byName(left, right),
     practiced: (left, right) => practiced(right) - practiced(left) || captured(right) - captured(left),
+    manual: (left, right) => compareVaultOrder(left.block, right.block),
   };
   return [...entries].sort((left, right) => compare[sort](left.row, right.row));
 }

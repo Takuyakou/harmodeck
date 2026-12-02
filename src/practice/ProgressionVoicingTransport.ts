@@ -30,6 +30,8 @@ export interface ProgressionVoicingTransportStartOptions {
   readonly countInBars: 0 | 1 | 2;
   readonly metronomeEnabled: boolean;
   readonly referenceSoundEnabled?: boolean;
+  /** P29-01: which part of the reference voicing sounds. Absent = "all" (the Voicing Loop behaviour). */
+  readonly referencePart?: "all" | "bass" | "upper";
   readonly sound?: PreviewSound;
   readonly startBeat?: number;
   readonly loopBounds?: { readonly startBeat: number; readonly endBeat: number };
@@ -55,6 +57,8 @@ export interface ProgressionVoicingTransportPort {
   setBpm(bpm: number): void;
   setMetronomeEnabled(enabled: boolean): void;
   setReferenceSoundEnabled(enabled: boolean): void;
+  /** P29-01: the next attack plays only this part of the reference voicing. */
+  setReferencePart?(part: "all" | "bass" | "upper"): void;
   audition(midiNotes: readonly number[], sound?: PreviewSound): Promise<void>;
   readonly supportsSeek?: boolean;
   setLoopBounds?(bounds: { readonly startBeat: number; readonly endBeat: number } | undefined): boolean;
@@ -116,6 +120,7 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   private paused = false;
   private metronomeEnabled = true;
   private referenceSoundEnabled = true;
+  private referencePart: "all" | "bass" | "upper" = "all";
   private desiredBpm = 120;
   private activeOptions?: ProgressionVoicingTransportStartOptions;
   private pendingSessionUpdate?: {
@@ -136,6 +141,7 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     this.desiredBpm = options.bpm;
     this.metronomeEnabled = options.metronomeEnabled;
     this.referenceSoundEnabled = options.referenceSoundEnabled ?? true;
+    this.referencePart = options.referencePart ?? "all";
     this.startingGeneration = generation;
     this.activeOptions = options;
     try {
@@ -441,6 +447,12 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
       this.closeReferenceOutput(Tone.now(), true);
       this.releaseVoices();
     }
+  }
+
+  /** P29-01: the next chord head sounds with the new part; the chord now sounding is released. */
+  setReferencePart(part: "all" | "bass" | "upper"): void {
+    this.referencePart = part;
+    this.releaseVoices(Tone.now());
   }
 
   async audition(midiNotes: readonly number[], sound: PreviewSound = "electric-piano"): Promise<void> {
@@ -908,7 +920,15 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
       return;
     }
     const event = options.snapshot.events[eventIndex]!;
-    const midiNotes = progressionPracticePlaybackNotes(resolution.voicing);
+    const allNotes = [...progressionPracticePlaybackNotes(resolution.voicing)].sort((a, b) => a - b);
+    const midiNotes = this.referencePart === "bass" ? allNotes.slice(0, 1)
+      : this.referencePart === "upper" ? allNotes.slice(1)
+        : allNotes;
+    if (midiNotes.length === 0) {
+      this.closeReferenceOutput(time);
+      this.releaseVoices(time);
+      return;
+    }
     this.scheduleReferenceGate(1, time);
     if (this.voicingInstrument.triggerAttack) {
       // Release at the next canonical attack/rest, not at a wall-time duration

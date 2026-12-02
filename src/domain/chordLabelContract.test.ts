@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chordIdentityKey, normalizeChordLabel } from "./chordIdentity";
-import { formatChordSymbol, labelFromSymbol, makeChordSymbol, parseChordLabel } from "./chords";
+import { formatChordSymbol, labelFromSymbol, makeChordSymbol, parseChordLabel, parseTextChordLabel } from "./chords";
 import type { ChordQuality } from "./types";
 
 const allQualities: ChordQuality[] = [
@@ -21,6 +21,15 @@ describe("chord label contract: reported product bugs", () => {
   it("keeps a real slash bass on a 6/9 chord", () => {
     expect(parseChordLabel("Bb6/9/F")).toMatchObject({ root: 10, quality: "sixNine", bass: 5 });
     expect(parseChordLabel("Bb6/9/F")?.label).toBe("Bb6/9/F");
+  });
+
+  it("C12p: reads a minor 6/9 as min6 plus 9, and keeps C6/9 as sixNine", () => {
+    for (const label of ["Am6/9", "Cm6/9", "F#m6/9", "Ebm6/9"]) {
+      expect(parseTextChordLabel(label), label).toMatchObject({ quality: "min6", tensions: ["9"] });
+      expect(parseTextChordLabel(label)?.label, label).toBe(label);
+    }
+    expect(parseTextChordLabel("Bbm6/9/F")).toMatchObject({ root: 10, quality: "min6", tensions: ["9"], bass: 5 });
+    expect(parseTextChordLabel("C6/9")).toMatchObject({ quality: "sixNine" });
   });
 
   it("never emits bare tensions glued onto the quality token", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dockNoteName } from "./dockNoteSpelling";
+import { dockNoteName, keySignatureNoteName } from "./dockNoteSpelling";
 
 const pcs = (...values: number[]) => new Set(values.map((value) => ((value % 12) + 12) % 12));
 
@@ -25,8 +25,28 @@ describe("P25 V24-10 dock note spelling", () => {
     expect(dockNoteName(63, "C", "C major", pcs(0, 4, 7, 10))).toBe("D♯4");
   });
 
+  it("C10f: the root's letter is used only for the root itself", () => {
+    expect(dockNoteName(61, "D", "D major", pcs(2, 6, 9, 1))).toBe("C♯4");
+    expect(dockNoteName(68, "G", "C major", pcs(7, 11, 2, 5))).toBe("A♭4");
+    expect(dockNoteName(63, "C", "C minor", pcs(0, 3, 7, 10))).toBe("E♭4");
+    expect(dockNoteName(63, "C", "C major", pcs(0, 4, 7, 10))).toBe("D♯4");
+    expect(dockNoteName(66, "E", "C major", pcs(4, 7, 11, 2))).toBe("F♯4");
+  });
+
   it("falls back to the key direction only when the root cannot be read", () => {
     expect(dockNoteName(61, "?", "F major", pcs(0, 4, 7))).toBe("D♭4");
     expect(dockNoteName(61, "?", "G major", pcs(0, 4, 7))).toBe("C♯4");
+  });
+});
+
+describe("P26 1-5: a note added on the keyboard follows the key signature", () => {
+  it("is ♯ in sharp keys, ♭ in flat keys, and ♯ in C major / A minor", () => {
+    expect(keySignatureNoteName(66, "B♭ major")).toBe("G♭4");
+    expect(keySignatureNoteName(66, "Bb major")).toBe("G♭4");
+    expect(keySignatureNoteName(68, "D major")).toBe("G♯4");
+    expect(keySignatureNoteName(61, "C major")).toBe("C♯4");
+    expect(keySignatureNoteName(61, "A minor")).toBe("C♯4");
+    expect(keySignatureNoteName(61, "D minor")).toBe("D♭4");
+    expect(keySignatureNoteName(61, "E minor")).toBe("C♯4");
   });
 });

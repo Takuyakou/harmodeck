@@ -278,7 +278,9 @@
   }
 
   .lv-live-mini-history-chip {
+    display: inline-flex;
     flex-shrink: 0;
+    align-items: center;
     padding: 2px 8px;
     border-radius: 7px;
     background: var(--lv-well-hover);
@@ -293,6 +295,46 @@
   .lv-live-mini-history-chip[data-last] {
     background: var(--lv-accent-soft);
     color: var(--lv-accent);
+  }
+
+  /* V401-01: the × of one chip stays folded away until the pointer (or the keyboard) is on that chip, so the trail
+     reads as one row of chords and only the chip under the pointer offers its own delete. */
+  .lv-live-mini-history-remove {
+    display: inline-flex;
+    width: 0;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0;
+    transition:
+      width 140ms cubic-bezier(0.23, 1, 0.32, 1),
+      opacity 140ms ease-out;
+  }
+
+  .lv-live-mini-history-chip:hover .lv-live-mini-history-remove,
+  .lv-live-mini-history-chip:focus-within .lv-live-mini-history-remove {
+    width: 16px;
+    margin-left: 4px;
+    opacity: 1;
+  }
+
+  .lv-live-mini-history-remove:hover {
+    color: var(--lv-text);
+  }
+
+  .lv-live-mini-history-remove svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lv-live-mini-history-remove { transition: none; }
   }
 
   .lv-live-mini-count {

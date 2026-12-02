@@ -17,7 +17,7 @@ pair が一致しない store は拒否する。合格の移行はしない。
 
 | ファイル | 内容 |
 |---|---|
-| `inventory.json` | 教材の棚卸し(組込み 43 / shape recipe 81 / 耳問題 417、stable ID・quality/root・beats・notes 出典・judge/source/bass policy・変換可否・scorer 互換、Lv1–3 の (quality, root) coverage と gap)。v1 と同じ内容・同じ SHA-256 |
+| `inventory.json` | 教材の棚卸し(組込み 47 / shape recipe 81 / 耳問題 425、stable ID・quality/root・beats・notes 出典・judge/source/bass policy・変換可否・scorer 互換、Lv1–3 の (quality, root) coverage と gap)。P28-01 の教材改訂(耳教材の整理と定番進行の 6 グループ統合)と P28-02(耳の基本セットへ 8 本、定番進行へ 4 本の追加)に合わせて再生成した。新しい SHA-256 と大きさは `freeze-manifest.json` |
 | `input-contract.md` | 入力の state machine・応答待ち・採取窓・settle・封緘・速度・無効化(具体値) |
 | `src/courseDesign/inputContract.ts` + `.test.ts` | 上記の実行可能な契約と決定的反例(注入時計) |
 | `src/courseDesign/judgingCorrespondence.test.ts` | 既存 `ChordEntry`/live MIDI/`judgeChord` との対応と差分(gap の明示) |
@@ -43,7 +43,7 @@ pair が一致しない store は拒否する。合格の移行はしない。
 ## 再生成
 
 ```
-node node_modules/vite-node/vite-node.mjs scripts/course-design/build-freeze.mts
+node node_modules/vite-node/vite-node.mjs scripts/archive/course-design/build-freeze.mts
 ```
 
 生成後に `inventory.test.ts` / `bank.test.ts` が凍結 JSON との一致を検証する(差分が出たら fail)。

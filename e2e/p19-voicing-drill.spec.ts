@@ -92,7 +92,7 @@ test("the set list shows the four stages, the degrees, the card count and the be
   await expect(page.getByTestId("drill-degrees-cycle-a")).toHaveText("Ⅰ – Ⅵm7 – ⅣΔ7 – Ⅴ7");
   await expect(page.locator('[data-drill-set="cycle-a"]')).toContainText("4 枚");
   await expect(page.getByTestId("drill-best-cycle-a")).toHaveText("まだ記録はありません");
-  await expect(page.locator(".dojo-drill-sets [data-drill-set]")).toHaveCount(20);
+  await expect(page.locator(".dojo-drill-sets [data-drill-set]")).toHaveCount(23);
 });
 
 test("① one lap is timed, recorded, and shows its cards and its best", async ({ page }) => {

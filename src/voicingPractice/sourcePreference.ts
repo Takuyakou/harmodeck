@@ -1,20 +1,20 @@
 import type { ProgressionVoicingPracticeSnapshots, ProgressionVoicingSelection } from "../domain/progressionVoicingPractice/types";
 import type { RecentProgressionStorage } from "./recentProgressions";
-import type { GeneratedShapeOptions } from "../domain/voicingShapes";
 import {
-  parseStoredShapeOptions, shapeOfLegacyLoopSelection, VOICING_LOOP_SHAPE_STORAGE_KEY, type LegacyLoopSelection,
+  shapeOfLegacyLoopSelection, VOICING_LOOP_SHAPE_STORAGE_KEY, type LegacyLoopSelection,
 } from "../domain/voicingShapes/shapeIds";
+import { parseVoicingLoopShapeOptions, type VoicingLoopShapeOptions } from "../domain/voicingShapes/loopShape";
 
 /** P25-08 K7: the generated selections before the 「形 ▼」; they now mean 自動生成 with a shape. */
 const LEGACY_GENERATED: readonly ProgressionVoicingSelection[] = ["basic-shell", "rootless-shell", "full-shell", "left-hand"];
 
 /** K7: the 「形」 Voicing Loop remembers (`loop-vault:voicing-loop-shape:v1`); unreadable → 基本. */
-export function readGeneratedShape(storage?: RecentProgressionStorage): GeneratedShapeOptions {
-  try { return parseStoredShapeOptions((storage ?? window.localStorage).getItem(VOICING_LOOP_SHAPE_STORAGE_KEY)); }
-  catch { return parseStoredShapeOptions(null); }
+export function readGeneratedShape(storage?: RecentProgressionStorage): VoicingLoopShapeOptions {
+  try { return parseVoicingLoopShapeOptions((storage ?? window.localStorage).getItem(VOICING_LOOP_SHAPE_STORAGE_KEY)); }
+  catch { return parseVoicingLoopShapeOptions(null); }
 }
 
-export function rememberGeneratedShape(shape: GeneratedShapeOptions, storage?: RecentProgressionStorage): void {
+export function rememberGeneratedShape(shape: VoicingLoopShapeOptions, storage?: RecentProgressionStorage): void {
   try { (storage ?? window.localStorage).setItem(VOICING_LOOP_SHAPE_STORAGE_KEY, JSON.stringify(shape)); }
   catch { /* Do not block practice when storage is disabled or full. */ }
 }

@@ -187,3 +187,26 @@ export async function chooseTextSetting(root: Page | Locator, testId: string, va
   await expect(list).toBeVisible();
   await root.locator(`[data-testid="${testId}-list"] [data-value="${value}"]`).first().click();
 }
+
+/** P26 C9d: every button in a dialog, with its words and whether it shows a border or a fill. */
+export async function dialogButtons(dialog: Locator): Promise<{ text: string; border: string; background: string; weight: string; visible: boolean }[]> {
+  return dialog.locator("button").evaluateAll((buttons) => buttons.map((button) => {
+    const style = getComputedStyle(button);
+    const clear = (colour: string) => colour === "transparent" || /^rgba\(.*,\s*0\)$/.test(colour);
+    const hasBorder = parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== "none" && !clear(style.borderTopColor);
+    return { text: button.textContent ?? "", border: style.borderTopColor, background: style.backgroundColor, weight: style.fontWeight, visible: hasBorder || !clear(style.backgroundColor) };
+  }));
+}
+
+/**
+ * P26 C12y: a text saved from 取り込む gives no notice, so a test opens it the way a person does: the Vault's row,
+ * then the preview's 「Voicing Loop で弾く」.
+ */
+export async function openSavedProgressionInVoicingLoop(page: Page, name: string): Promise<Locator> {
+  await page.locator('[data-nav="vault"]').click();
+  await page.locator(".lv-vault-row", { hasText: name }).first().click();
+  await page.getByRole("button", { name: /Voicing Loop\s*で弾く/ }).click();
+  const workspace = page.getByTestId("voicing-loop-workspace");
+  await expect(workspace).toBeVisible();
+  return workspace;
+}

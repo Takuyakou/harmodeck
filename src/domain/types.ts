@@ -98,6 +98,10 @@ export interface SavedProgressionBlock {
   origin?: "live-midi";
   confidence?: number;
   pinned?: boolean;
+  /** P26 C5 R18: the one-level Vault folder this progression sits in; absent = 未分類. */
+  folderId?: string;
+  /** P26 C8: the rank in the Vault's 自分で並べた順 (lower is higher); absent = never ordered, counts as newly saved. */
+  vaultOrder?: number;
   sourceAssetId?: string;
   sourceFileName?: string;
   sourceFingerprint?: string;
@@ -234,9 +238,17 @@ export interface SongIdea {
   completedAt?: string;
 }
 
+export interface VaultFolder {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
 export interface VaultFile {
   app: "loopvault";
   fileVersion: 2;
   settings: { monthlyGoal: number; language: AppLanguage; showRomanNumerals?: boolean };
+  /** P26 C5 R18: one-level folders, shown in the Vault list; the blocks point at them by `folderId`. */
+  folders: VaultFolder[];
   ideas: SongIdea[];
 }

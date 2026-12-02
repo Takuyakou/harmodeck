@@ -26,13 +26,15 @@ export function useReservedBottomSpace(): number {
  * Space from the element's top edge to the bottom of the viewport, when the element
  * sits on the bottom edge; 0 when it is elsewhere on screen.
  */
-export function bottomSpaceFor(rect: Pick<DOMRect, "top" | "bottom" | "height">, viewportHeight: number): number {
-  if (rect.height <= 0 || rect.bottom < viewportHeight - 48) return 0;
+export function bottomSpaceFor(rect: Pick<DOMRect, "top" | "bottom" | "height">, viewportHeight: number, always = false): number {
+  if (rect.height <= 0) return 0;
+  // P26 C12o: a row that is not on the bottom edge (the save form inside the editor) can still reserve its height.
+  if (!always && rect.bottom < viewportHeight - 48) return 0;
   return Math.max(0, Math.ceil(viewportHeight - rect.top));
 }
 
 /** Reserve the bottom space an element occupies while it is mounted and visible. */
-export function useReserveBottomSpace(ref: RefObject<HTMLElement | null>, enabled = true): void {
+export function useReserveBottomSpace(ref: RefObject<HTMLElement | null>, enabled = true, always = false): void {
   const id = useRef(0);
   if (id.current === 0) id.current = nextId++;
 
@@ -41,7 +43,7 @@ export function useReserveBottomSpace(ref: RefObject<HTMLElement | null>, enable
     const key = id.current;
     if (!enabled || !element) return undefined;
     const measure = () => {
-      const next = bottomSpaceFor(element.getBoundingClientRect(), window.innerHeight);
+      const next = bottomSpaceFor(element.getBoundingClientRect(), window.innerHeight, always);
       if (reservations.get(key) === next) return;
       reservations.set(key, next);
       publish();
@@ -56,5 +58,5 @@ export function useReserveBottomSpace(ref: RefObject<HTMLElement | null>, enable
       reservations.delete(key);
       publish();
     };
-  }, [enabled, ref]);
+  }, [always, enabled, ref]);
 }

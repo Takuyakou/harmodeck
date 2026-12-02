@@ -8,6 +8,7 @@ import {
   type PlaybackAudioDriver,
 } from "../audio/playbackController";
 import type { PreviewLifecycleCallbacks } from "../audio/chordPreview";
+import { setMidiMonitorMuted } from "../audio/midiMonitorMutePreference";
 import { appCopy } from "../i18n";
 import { connectionController } from "../liveMidi/connectionController";
 import { defaultLiveMidiStore } from "../liveMidi/defaultLiveMidiStore";
@@ -25,6 +26,7 @@ function mockNarrow(narrow: boolean) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  setMidiMonitorMuted(false);
   mockNarrow(false);
 });
 
@@ -98,21 +100,21 @@ const navKeys = (container: HTMLElement) =>
   [...container.querySelectorAll<HTMLElement>("[data-nav]")].map((item) => item.dataset.nav);
 
 describe("AppShell (P8.9-02)", () => {
-  it("shows nothing for a successful save and a small mark while saving, unsaved or failed", async () => {
-    const saved = await renderShell({ saveStatus: "saved" });
-    const quiet = saved.container.querySelector('[data-save-status="saved"]');
-    expect(quiet?.getAttribute("role")).toBe("status");
-    expect(quiet?.textContent).toBe("");
-    expect(quiet?.getAttribute("aria-label")).toBeNull();
-    await act(async () => saved.root.unmount());
-
-    for (const [status, label] of [["saving", "保存中…"], ["unsaved", "未保存"], ["error", "保存できません"]] as const) {
+  it("keeps the save mark empty unless the local save really failed", async () => {
+    for (const status of ["saved", "saving", "unsaved"] as const) {
       const { container, root } = await renderShell({ saveStatus: status });
-      const mark = container.querySelector(`[data-save-status="${status}"]`);
-      expect(mark?.getAttribute("aria-label")).toBe(label);
-      expect(mark?.textContent).toContain(label);
+      const quiet = container.querySelector(`[data-save-status="${status}"]`);
+      expect(quiet?.getAttribute("role")).toBe("status");
+      expect(quiet?.textContent).toBe("");
+      expect(quiet?.getAttribute("aria-label")).toBeNull();
       await act(async () => root.unmount());
     }
+
+    const { container, root } = await renderShell({ saveStatus: "error" });
+    const failed = container.querySelector('[data-save-status="error"]');
+    expect(failed?.getAttribute("aria-label")).toBe("保存できません");
+    expect(failed?.textContent).toContain("保存できません");
+    await act(async () => root.unmount());
   });
 
   it("lists the Japanese sidebar in the mock order with stable data-nav hooks", async () => {
@@ -165,16 +167,39 @@ describe("AppShell (P8.9-02)", () => {
     await act(async () => remembered.root.unmount());
   });
 
+  it("turns the app's own MIDI keyboard piano off and on from the header", async () => {
+    const { container, root } = await renderShell();
+    const mute = container.querySelector<HTMLButtonElement>('[data-testid="global-midi-mute"]')!;
+    expect(mute.getAttribute("aria-pressed")).toBe("false");
+    expect(mute.getAttribute("data-muted")).toBeNull();
+    expect(mute.getAttribute("aria-label")).toBe("MIDI 鍵盤の同期音：ON（クリックでミュート）");
+    // V401-01-fix-1: the header draws its own tip; the browser's tooltip must not appear as well.
+    expect(mute.getAttribute("title")).toBeNull();
+    const tip = () => container.querySelector("[data-midi-mute-tooltip]")?.textContent;
+    expect(tip()).toBe("MIDI演奏の音を出さない");
+    await act(async () => mute.click());
+    expect(mute.getAttribute("aria-pressed")).toBe("true");
+    expect(mute.getAttribute("data-muted")).toBe("true");
+    expect(mute.getAttribute("aria-label")).toBe("MIDI 鍵盤の音をミュート中（クリックで鳴らす）");
+    expect(tip()).toBe("MIDI演奏の音を出す");
+    expect(window.localStorage.getItem("loop-vault:midi-monitor-muted:v1")).toBe('{"version":1,"muted":true}');
+    await act(async () => mute.click());
+    expect(mute.getAttribute("aria-pressed")).toBe("false");
+    expect(tip()).toBe("MIDI演奏の音を出さない");
+    await act(async () => root.unmount());
+  });
+
   it("shows the volume knob beside the level meter and changes it by drag, wheel, double click and keys", async () => {
     const onMasterVolumeChange = vi.fn();
     const { container, root } = await renderShell({ masterVolume: 72, onMasterVolumeChange });
     const actions = container.querySelector("[data-global-actions]")!;
     expect([...actions.children].map((child) => child.classList.contains("lv-midi-anchor") ? "midi"
       : child.getAttribute("aria-label") === "試聴音色" ? "sound"
+        : child.getAttribute("data-testid") === "global-midi-mute" ? "midi-mute"
         : child.getAttribute("data-testid") === "global-bpm" ? "bpm"
         : child.getAttribute("data-testid") === "global-metronome" ? "metronome"
           : child.classList.contains("lv-volume-group") ? "volume"
-              : child.getAttribute("data-save-status") ? "save" : "?")).toEqual(["midi", "sound", "bpm", "metronome", "volume", "save"]);
+              : child.getAttribute("data-save-status") ? "save" : "?")).toEqual(["midi", "sound", "midi-mute", "bpm", "metronome", "volume", "save"]);
     expect(container.querySelector("[data-volume-trigger]")).toBeNull();
     const knob = container.querySelector<HTMLElement>('[role="slider"][aria-label="マスター音量"]')!;
     expect(knob.closest(".lv-volume-group")?.querySelector("[data-playback-level-meter]")).not.toBeNull();

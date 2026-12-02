@@ -45,13 +45,15 @@ export function PracticeHead({backLabel,onBack,kind,title,degrees,degreesTestId,
 }
 
 /** One card of the progression: the degree (small, above), the chord (large), the notes of the two hands when there are any. */
-export function PracticeCard({degree,name,notes,state,hint,playing,sound=true,mark,flags,status,label,onPress,disabled,extra,testId,degreeTestId,nameTestId,notesTestId,fn,fnBorrowed}:{
+export function PracticeCard({degree,name,notes,state,hint,playing,sound=true,mark,flags,status,label,onPress,disabled,extra,testId,degreeTestId,nameTestId,notesTestId,fn,fnBorrowed,className}:{
  degree?:ReactNode;name:ReactNode;notes?:ReactNode;state:'done'|'current'|'todo';hint?:boolean;playing?:boolean;sound?:boolean;mark?:ReactNode;flags?:ReactNode;
  status?:ReactNode;label:string;onPress:()=>void;disabled?:boolean;extra?:Record<string,string|boolean|undefined>;testId?:string;degreeTestId?:string;nameTestId?:string;notesTestId?:string;
  fn?:'T'|'SD'|'SDm'|'D';fnBorrowed?:boolean;
+ /** CARD-01: a screen's own class for its sizes (the Harmony Lab's `hl-card`); the look stays the shared card's. */
+ className?:string;
 }){
  const fnName=fn==='T'?'トニック':fn==='SD'?'サブドミナント':fn==='SDm'?'サブドミナントマイナー':fn==='D'?'ドミナント':'';
- return <button type="button" onClick={onPress} disabled={disabled} aria-label={fnName?`${label} ${fnName}`:label} data-state={state} data-hint={hint||undefined} data-playing={playing||undefined} data-fn={fn||undefined} data-fn-borrowed={fnBorrowed||undefined} data-testid={testId} {...extra}>
+ return <button type="button" className={className} onClick={onPress} disabled={disabled} aria-label={fnName?`${label} ${fnName}`:label} data-state={state} data-hint={hint||undefined} data-playing={playing||undefined} data-fn={fn||undefined} data-fn-borrowed={fnBorrowed||undefined} data-testid={testId} {...extra}>
   {sound?<Volume2 className="dojo-card-sound" size={16} aria-hidden="true"/>:null}
   {mark}
   <span className="dojo-card-degree-row"><small className="dojo-endless-degree" data-testid={degreeTestId}>{typeof degree === "string" ? displayDegreeLabel(degree) : degree}</small>{fn?<span className="dojo-card-fn" aria-hidden="true">{fn}</span>:null}</span>

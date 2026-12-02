@@ -39,9 +39,10 @@ export function ResumeBand({ screen, testId, label, title, tags, when, note, ext
     <span className="lv-resume-band-mark" aria-hidden="true">{tone.mark}</span>
     <div className="lv-resume-band-main">
       <span className="lv-resume-band-label">{label}</span>
-      <span className="lv-resume-band-title">{title}</span>
+      {/* V401-01: the 56px band clips a long title; the tooltip still gives the whole text. */}
+      <span className="lv-resume-band-title" title={typeof title === "string" ? title : undefined}>{title}</span>
     </div>
-    {tags?.length ? <div className="lv-resume-band-tags">{tags.map((tag) => <span key={tag} className="lv-resume-band-tag">{tag}</span>)}</div> : null}
+    {tags?.length ? <div className="lv-resume-band-tags">{tags.map((tag) => <span key={tag} className="lv-resume-band-tag" title={tag}>{tag}</span>)}</div> : null}
     {when === undefined && note === undefined ? null : <>
       <span className="lv-resume-band-rule" aria-hidden="true" />
       <span className="lv-resume-band-when">

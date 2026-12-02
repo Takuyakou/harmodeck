@@ -57,14 +57,14 @@ describe('P12.3 the bass is below every upper note, and the shown answer is acce
 });
 
 describe('P12.3 the list is grouped as in appendix B',()=>{
- it('lists 25 ids once each, grouped 6·6·4·5·4 in the given order',()=>{
-  // P12.4-02 appended four groups after these five; the five are unchanged.
-  const original=BUILTIN_GROUPS.slice(0,5);
-  expect(original.map(g=>g.ids.length)).toEqual([6,6,4,5,4]);
-  expect(original.map(g=>g.name)).toEqual(['基本','J-POP','ジャズ・ボサ','ネオソウル・Lo-fi','マイナー']);
+ it('has the six groups of all 47 ids once each, and the first group keeps appendix B\'s six',()=>{
+  // P12.4-02 appended 18 after these 25, P28-02 appended 4 more; P28-01 merged them into six groups without changing any progression.
+  expect(BUILTIN_GROUPS.map(g=>g.name)).toEqual(['基本','J-POP','マイナー','ジャズ基礎・仕掛け','ジャズ・フォーム','ネオソウル・モーダル']);
+  expect(BUILTIN_GROUPS.map(g=>g.ids.length)).toEqual([6,8,6,14,3,10]);
   expect(BUILTIN_GROUPS[0].ids).toEqual(['ii-v-i-major','i-v-vi-iv','circle','iii-vi-ii-v-i','i-vi7-ii-v','iv-iii-ii-i']);
-  expect(BUILTIN_GROUPS[4].ids).toEqual(['ii-v-i-minor','aeolian','minor-cadence','andalusian']);
-  const all=original.flatMap(g=>g.ids);expect(all).toHaveLength(25);expect(new Set(all).size).toBe(25);expect(new Set(all)).toEqual(new Set(ids));
+  const all=BUILTIN_GROUPS.flatMap(g=>g.ids);expect(all).toHaveLength(47);expect(new Set(all).size).toBe(47);expect(new Set(all)).toEqual(new Set(BUILTINS.map(b=>b.id)));
+  // the first 25 keep every field (the 300 cases above still compare them), and each group's card says its own group
+  for(const b of BUILTINS.slice(0,25)) expect(BUILTIN_GROUPS.find(g=>g.ids.includes(b.id))!.group).toBe(b.group);
  });
  it('names the key with an m for minor progressions',()=>{
   expect(keyLabel(3,'major')).toBe('E♭');expect(keyLabel(9,'minor')).toBe('Am');expect(keyLabel(0,'minor')).toBe('Cm');

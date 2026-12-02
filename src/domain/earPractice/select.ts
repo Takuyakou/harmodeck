@@ -16,14 +16,15 @@ export interface BankChoice {
 /** The progressions that can be asked with this choice. */
 export function bankCandidates(choice: BankChoice): BankProgression[] {
   return (choice.includeExtra ? ALL_BANK : CORE_BANK)
-    .filter((entry) => entry.level === choice.level && entry.length === choice.length);
+    .filter((entry) => !entry.retired && entry.level === choice.level && entry.length === choice.length);
 }
 
 /** For the screen that chooses: how many there are (e.g. 「出題用の進行 364(追加 304 を含む)」). */
 export function bankCounts(choice: Pick<BankChoice, "includeExtra"> & Partial<Pick<BankChoice, "level" | "length">>) {
   const pool = choice.includeExtra ? ALL_BANK : CORE_BANK;
   const matching = pool.filter((entry) =>
-    (choice.level === undefined || entry.level === choice.level)
+    !entry.retired
+    && (choice.level === undefined || entry.level === choice.level)
     && (choice.length === undefined || entry.length === choice.length));
   return { total: matching.length, extra: matching.filter((entry) => entry.set === "extra").length };
 }

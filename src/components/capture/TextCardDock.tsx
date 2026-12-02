@@ -51,6 +51,8 @@ export interface TextCardDockProps {
   readonly chord?: ChordSymbol;
   /** V24-10: the screen key's text (C major, A minor, …) for the band's note direction. */
   readonly screenKey: string;
+  /** P26 1-5: names that win over the chord's spelling: notes written in `{ }` as written, notes added on the keyboard by the key signature. */
+  readonly noteNames?: ReadonlyMap<number, string>;
   readonly roles?: CardKeyRoles;
   readonly sourceText: string;
   readonly sourceColor: string;
@@ -165,7 +167,7 @@ export function TextCardDock(props: TextCardDockProps) {
   const { rest, midiOn } = props;
   // V24-10: the note names use the chord's degrees and the screen key's direction.
   const chordTones = props.roles?.tonePitchClasses;
-  const noteName = (note: number): string => dockNoteName(note, props.root, props.screenKey, chordTones);
+  const noteName = (note: number): string => (midiOn ? undefined : props.noteNames?.get(note)) ?? dockNoteName(note, props.root, props.screenKey, chordTones);
   const shown = midiOn ? props.heldNotes : props.notes;
   const lineColor = midiOn ? "#ffd166" : LINE;
   const whites: ReactNode[] = []; const blacks: ReactNode[] = [];
@@ -190,7 +192,7 @@ export function TextCardDock(props: TextCardDockProps) {
         <span aria-hidden="true" data-ghost={ghost || undefined} style={{ position: "absolute", left: Math.round((white - 8) / 2), bottom: 20, width: 5, height: 5,
           border: `1.5px solid ${ghost ? "#1a8f83" : "transparent"}`, borderRadius: "50%" }} />
         <span style={{ position: "absolute", left: 0, right: 0, bottom: 4, textAlign: "center", fontSize: 10, fontWeight: 700, lineHeight: "12px",
-          color: on ? "#06110f" : "#56657a" }}>{on ? label : note % 12 === 0 ? noteName(note) : ""}</span>
+          color: on ? "#06110f" : "#56657a" }}>{on ? label : note % 12 === 0 ? `C${Math.floor(note / 12) - 1}` : ""}</span>
       </button>);
       whiteIndex += 1;
     } else {
@@ -212,7 +214,7 @@ export function TextCardDock(props: TextCardDockProps) {
   const listed = [...new Set([...shown, ...(midiOn ? [] : outside)])].sort((a, b) => a - b);
   return (
     <section ref={ref} aria-label="選んだカードの音" data-testid="text-card-dock" data-midi={midiOn || undefined}
-      className={props.presence ? "lv-motion-rise" : undefined} data-presence={props.presence?.state} onTransitionEnd={props.presence?.onTransitionEnd} style={{
+      className={props.presence ? "lv-motion-rise" : undefined} data-presence={props.presence?.state} style={{
       flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "8px 16px 10px",
       borderTop: `1px solid ${lineColor}`, background: "#0d1522", minWidth: 0, overflow: "hidden",
     }}>
@@ -273,108 +275,112 @@ export function TextCardDock(props: TextCardDockProps) {
         </button>
       </div>
       {rest ? null : (
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 20, minWidth: 0 }}>
-          <div data-testid="text-dock-left" style={{ flex: "none", width: keyboardWidth, display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, height: 20, whiteSpace: "nowrap", minWidth: 0 }}>
-              <span data-testid="text-dock-source" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: midiOn ? "#ffd166" : props.sourceColor }}>
-                <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: midiOn ? "#ffd166" : props.sourceColor }} />
-                {midiOn ? "鍵盤から入れています" : props.sourceText}
-              </span>
-              <span data-testid="text-dock-notes" style={{ fontFamily: "'Cascadia Mono', Consolas, ui-monospace, monospace", fontSize: 13, color: "#f2f6fc" }}>
-                {listed.map(noteName).join(" · ")}
-              </span>
-            </div>
-            <div aria-label="鳴らす音。押すと足す・外す" data-testid="text-dock-keyboard" style={{
-              position: "relative", width: keyboardWidth, height: 78, borderRadius: 6, overflow: "hidden", background: "#0a1019",
-              boxShadow: `0 0 0 1px ${midiOn ? "#ffd166" : "rgb(150 170 195 / 22%)"}`,
-            }}>{whites}{blacks}</div>
-            {/* P25-16 review 2: the notice (left) and the legend (right) sit under the keyboard, so neither is clipped by the right column.
-                V15: the notice is one line (the long words are its title). V18: with MIDI on the row keeps its place, empty. */}
-            <div data-testid="text-dock-under" aria-hidden={midiOn || undefined}
-              style={{ display: "flex", alignItems: "center", gap: 10, height: 15, minWidth: 0, visibility: midiOn ? "hidden" : undefined }}>
-              {props.notice ? (
-                <span data-testid="text-dock-notice" {...(props.notice.title === undefined ? {} : { title: props.notice.title })} style={{
-                  flex: 1, minWidth: 0, fontSize: 11, lineHeight: "15px", color: props.notice.color,
-                  whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-                }}>{props.notice.text}</span>
-              ) : <span style={{ flex: 1 }} />}
-              <span data-testid="text-dock-legend" style={{ flex: "none", display: "flex", alignItems: "center", gap: 12, fontSize: 11, color: "#a5b2c6", whiteSpace: "nowrap" }}>
-                <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: "#42d8c6" }} />{"コードの音"}</span>
-                <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: "#8bd7ff" }} />{"テンション"}</span>
-                <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" style={{ width: 5, height: 5, border: "1.5px solid #42d8c6", borderRadius: "50%" }} />{"足せる音"}</span>
-                {props.previousName ? <span style={{ display: "flex", alignItems: "center", gap: 5 }}><span aria-hidden="true" style={{ width: 12, height: 4, background: "#a48bff" }} />{`前の ${props.previousName}`}</span> : null}
-              </span>
-            </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+          {/* P26 §5 (C7d): the source row spans the whole band, above both columns, so the legend at its right end fits at every width. */}
+          <div data-testid="text-dock-source-row" style={{ display: "flex", alignItems: "center", gap: 12, height: 28, whiteSpace: "nowrap", minWidth: 0 }}>
+            <span data-testid="text-dock-source" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: midiOn ? "#ffd166" : props.sourceColor }}>
+              <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: midiOn ? "#ffd166" : props.sourceColor }} />
+              {midiOn ? "鍵盤から入れています" : props.sourceText}
+            </span>
+            <span data-testid="text-dock-notes" style={{ fontFamily: "'Cascadia Mono', Consolas, ui-monospace, monospace", fontSize: 13, color: "#f2f6fc" }}>
+              {listed.map(noteName).join(" · ")}
+            </span>
+            {/* P26 §5: the legend sits at the right end of the 「● 手で直した音」 row; with MIDI on it keeps its place, empty. */}
+            <span data-testid="text-dock-legend" style={{ flex: "none", visibility: midiOn ? "hidden" : undefined, marginLeft: "auto", display: "flex", alignItems: "center", gap: 12, fontSize: 11, color: "#a5b2c6", whiteSpace: "nowrap" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: "#42d8c6" }} />{"コードの音"}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: "#8bd7ff" }} />{"テンション"}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 5, height: 5, border: "1.5px solid #42d8c6", borderRadius: "50%" }} />{"足せる音"}</span>
+              {props.previousName ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 12, height: 4, background: "#a48bff" }} />{`前の ${props.previousName}`}</span> : null}
+            </span>
           </div>
-          {/* V18: the three rows and the MIDI face share one cell; the rows keep the height, the face fades in over them. */}
-          <div data-testid="text-dock-right" style={{ flex: 1, minWidth: 0, display: "grid" }}>
-            <div className="lv-dock-face" data-off={midiOn || undefined} aria-hidden={midiOn || undefined}
-              style={{ gridArea: "1 / 1", display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", columnGap: 12, rowGap: 10, minWidth: 0 }}>
-              <span style={ROW_LABEL}>{"形"}</span>
-              <div ref={shapesRef} role="group" aria-label="形" data-testid="text-dock-shapes" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(max-content, 1fr))", gap: 8, minWidth: 0 }}>
-                {props.shapes.map((shape) => (
-                  <button key={shape.id} type="button" className="lv-dock-card" aria-pressed={shape.on} title={shapeKeys ? shape.title : `${shape.title}(キー ${shape.key})`} data-shape={shape.id} data-direct={shape.direct}
-                    onClick={() => props.onShape(shape.id)} style={{
-                      opacity: shape.direct ? 1 : 0.55, display: "flex", flexDirection: "column", justifyContent: "space-between", height: 52,
-                      boxSizing: "border-box", padding: "9px 8px 6px", border: `1px solid ${shape.on ? "#42d8c6" : LINE}`, borderRadius: 8,
-                      background: shape.on ? "#123b3a" : "#111b2a", color: "#f2f6fc", textAlign: "left",
-                    }}>
-                    <span aria-hidden="true" style={{ position: "relative", display: "block", height: 10, borderRadius: 5, background: "rgb(150 170 195 / 13%)" }}>
-                      {shape.notes.map((note) => <span key={note} style={{ position: "absolute", top: 2, left: `${pct(note)}%`, width: 6, height: 6, marginLeft: -3,
-                        borderRadius: "50%", background: shape.on ? "#42d8c6" : "#8fa1b8" }} />)}
-                    </span>
-                    <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: shapeFont, lineHeight: "15px" }}>
-                      <span data-testid="text-dock-shape-name" style={{ flex: 1, whiteSpace: "nowrap", color: shape.on ? "#f2f6fc" : "#c9d3e2" }}>{shape.label}</span>
-                      {shapeKeys ? <KeyCap>{shape.key}</KeyCap> : null}
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <span style={ROW_LABEL}>{"部品"}</span>
-              <div role="group" aria-label="部品" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                <ChipButton label="テンションを足す" chip={props.tension} onColor="#8bd7ff" onBg="#10314a" onClick={props.onTension} testId="text-dock-tension" />
-                <ChipButton label="広げる" chip={props.spread} onColor="#42d8c6" onBg="#123b3a" onClick={props.onSpread} testId="text-dock-spread" />
-                {props.forms ? <>
-                  <span style={{ marginLeft: 6, fontSize: 11, color: "#7f90aa", whiteSpace: "nowrap" }}>{"並び"}</span>
-                  {props.forms.map((form) => (
-                    <button key={form.form} type="button" aria-pressed={form.on} disabled={form.disabled} data-form={form.form}
-                      {...(form.title === undefined ? {} : { title: form.title })} onClick={() => props.onForm(form.form)} style={{
-                        width: 30, height: 28, padding: 0, border: `1px solid ${form.on ? "#42d8c6" : LINE}`, borderRadius: 7,
-                        background: form.on ? "#123b3a" : "transparent", color: form.on ? "#42d8c6" : "#a5b2c6", fontSize: 12, fontWeight: 700,
-                        opacity: form.disabled ? 0.4 : 1,
-                      }}>{form.form}</button>
-                  ))}
-                </> : null}
-              </div>
-              <span style={ROW_LABEL}>{"位置"}</span>
-              <div role="group" aria-label="位置" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                <StepGroup label="転回">
-                  <StepButton label="転回を下げる" title="いちばん上の音を 1 オクターブ下へ (↓)" text="↓" onClick={() => props.onInvert(-1)} />
-                  <StepButton label="転回を上げる" title="いちばん下の音を 1 オクターブ上へ (↑)" text="↑" onClick={() => props.onInvert(1)} />
-                </StepGroup>
-                <StepGroup label="高さ" extra={<KeyCap>{"Shift"}</KeyCap>}>
-                  <StepButton label="1 オクターブ下げる" title="1 オクターブ下げる (Shift+↓)" text="↓" onClick={() => props.onOctave(-1)} />
-                  <StepButton label="1 オクターブ上げる" title="1 オクターブ上げる (Shift+↑)" text="↑" onClick={() => props.onOctave(1)} />
-                </StepGroup>
-                <button type="button" className="lv-dock-ghost" data-testid="text-dock-approach" title="1 つ前のカードの音から、なるべく動かない転回と高さにします (S)"
-                  disabled={props.approachDisabled}
-                  onClick={props.onApproach} style={{ ...ghostButton, height: 30, gap: 6, padding: "0 9px", opacity: props.approachDisabled ? 0.4 : 1 }}>
-                  {"前のコードに近づける"}<KeyCap>{"S"}</KeyCap></button>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 20, minWidth: 0 }}>
+            <div data-testid="text-dock-left" style={{ flex: "none", width: keyboardWidth, display: "flex", flexDirection: "column", gap: 6 }}>
+              <div aria-label="鳴らす音。押すと足す・外す" data-testid="text-dock-keyboard" style={{
+                position: "relative", width: keyboardWidth, height: 78, borderRadius: 6, overflow: "hidden", background: "#0a1019",
+                boxShadow: `0 0 0 1px ${midiOn ? "#ffd166" : "rgb(150 170 195 / 22%)"}`,
+              }}>{whites}{blacks}</div>
+              {/* P25-16 review 2: the notice sits under the keyboard, so it is not clipped by the right column.
+                  V15: the notice is one line (the long words are its title). V18: with MIDI on the row keeps its place, empty. */}
+              <div data-testid="text-dock-under" aria-hidden={midiOn || undefined}
+                style={{ display: "flex", alignItems: "center", gap: 12, height: 20, minWidth: 0, visibility: midiOn ? "hidden" : undefined }}>
+                {props.notice ? (
+                  <span data-testid="text-dock-notice" {...(props.notice.title === undefined ? {} : { title: props.notice.title })} style={{
+                    flex: 1, minWidth: 0, fontSize: 11, lineHeight: "20px", color: props.notice.color,
+                    whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+                  }}>{props.notice.text}</span>
+                ) : <span style={{ flex: 1 }} />}
               </div>
             </div>
-            <div className="lv-dock-face" data-off={midiOn ? undefined : true} aria-hidden={midiOn ? undefined : true}
-              data-testid="text-dock-midi-face" style={{ gridArea: "1 / 1", display: "flex", flexDirection: "column", justifyContent: "center", gap: 10, padding: "10px 14px",
-                border: "1px solid #6b5a1e", borderRadius: 10, background: "#1d1a10", minWidth: 0 }}>
-              {props.midiConnected ? (
-                <span style={{ fontSize: 12, lineHeight: 1.6, color: "#e8dcb8" }}>{"和音を押さえて離すと、このカードに入り、次のカードへ進みます。続けて弾けば、進行を順に弾き直せます。"}</span>
-              ) : (
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <span style={{ fontSize: 12, color: "#e8dcb8" }}>{"MIDI 未接続"}</span>
-                  <button type="button" data-testid="text-dock-connect" onClick={props.onConnectMidi} style={{ ...ghostButton, height: 30, padding: "0 10px" }}>{"つなぐ"}</button>
+            {/* V18: the three rows and the MIDI face share one cell; the rows keep the height, the face fades in over them. */}
+            <div data-testid="text-dock-right" style={{ flex: 1, minWidth: 0, display: "grid" }}>
+              <div className="lv-dock-face" data-off={midiOn || undefined} aria-hidden={midiOn || undefined}
+                style={{ gridArea: "1 / 1", display: "grid", gridTemplateColumns: "auto minmax(0, 1fr)", alignItems: "center", columnGap: 12, rowGap: 10, minWidth: 0 }}>
+                <span style={ROW_LABEL}>{"形"}</span>
+                <div ref={shapesRef} role="group" aria-label="形" data-testid="text-dock-shapes" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(max-content, 1fr))", gap: 8, minWidth: 0 }}>
+                  {props.shapes.map((shape) => (
+                    <button key={shape.id} type="button" className="lv-dock-card" aria-pressed={shape.on} title={shapeKeys ? shape.title : `${shape.title}(キー ${shape.key})`} data-shape={shape.id} data-direct={shape.direct}
+                      onClick={() => props.onShape(shape.id)} style={{
+                        opacity: shape.direct ? 1 : 0.55, display: "flex", flexDirection: "column", justifyContent: "space-between", height: 52,
+                        boxSizing: "border-box", padding: "9px 8px 6px", border: `1px solid ${shape.on ? "#42d8c6" : LINE}`, borderRadius: 8,
+                        background: shape.on ? "#123b3a" : "#111b2a", color: "#f2f6fc", textAlign: "left",
+                      }}>
+                      <span aria-hidden="true" style={{ position: "relative", display: "block", height: 10, borderRadius: 5, background: "rgb(150 170 195 / 13%)" }}>
+                        {shape.notes.map((note) => <span key={note} style={{ position: "absolute", top: 2, left: `${pct(note)}%`, width: 6, height: 6, marginLeft: -3,
+                          borderRadius: "50%", background: shape.on ? "#42d8c6" : "#8fa1b8" }} />)}
+                      </span>
+                      <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: shapeFont, lineHeight: "15px" }}>
+                        <span data-testid="text-dock-shape-name" style={{ flex: 1, whiteSpace: "nowrap", color: shape.on ? "#f2f6fc" : "#c9d3e2" }}>{shape.label}</span>
+                        {shapeKeys ? <KeyCap>{shape.key}</KeyCap> : null}
+                      </span>
+                    </button>
+                  ))}
                 </div>
-              )}
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <button type="button" className="lv-dock-ghost" onClick={props.onToggleMidi} style={{ ...ghostButton, height: 30, gap: 6, padding: "0 10px" }}>{"やめる"}<KeyCap>{"Esc"}</KeyCap></button>
+                <span style={ROW_LABEL}>{"部品"}</span>
+                <div role="group" aria-label="部品" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <ChipButton label="テンションを足す" chip={props.tension} onColor="#8bd7ff" onBg="#10314a" onClick={props.onTension} testId="text-dock-tension" />
+                  <ChipButton label="広げる" chip={props.spread} onColor="#42d8c6" onBg="#123b3a" onClick={props.onSpread} testId="text-dock-spread" />
+                  {props.forms ? <>
+                    <span style={{ marginLeft: 6, fontSize: 11, color: "#7f90aa", whiteSpace: "nowrap" }}>{"並び"}</span>
+                    {props.forms.map((form) => (
+                      <button key={form.form} type="button" aria-pressed={form.on} disabled={form.disabled} data-form={form.form}
+                        {...(form.title === undefined ? {} : { title: form.title })} onClick={() => props.onForm(form.form)} style={{
+                          width: 30, height: 28, padding: 0, border: `1px solid ${form.on ? "#42d8c6" : LINE}`, borderRadius: 7,
+                          background: form.on ? "#123b3a" : "transparent", color: form.on ? "#42d8c6" : "#a5b2c6", fontSize: 12, fontWeight: 700,
+                          opacity: form.disabled ? 0.4 : 1,
+                        }}>{form.form}</button>
+                    ))}
+                  </> : null}
+                </div>
+                <span style={ROW_LABEL}>{"位置"}</span>
+                <div role="group" aria-label="位置" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+                  <StepGroup label="転回">
+                    <StepButton label="転回を下げる" title="いちばん上の音を 1 オクターブ下へ (↓)" text="↓" onClick={() => props.onInvert(-1)} />
+                    <StepButton label="転回を上げる" title="いちばん下の音を 1 オクターブ上へ (↑)" text="↑" onClick={() => props.onInvert(1)} />
+                  </StepGroup>
+                  <StepGroup label="高さ" extra={<KeyCap>{"Shift"}</KeyCap>}>
+                    <StepButton label="1 オクターブ下げる" title="1 オクターブ下げる (Shift+↓)" text="↓" onClick={() => props.onOctave(-1)} />
+                    <StepButton label="1 オクターブ上げる" title="1 オクターブ上げる (Shift+↑)" text="↑" onClick={() => props.onOctave(1)} />
+                  </StepGroup>
+                  <button type="button" className="lv-dock-ghost" data-testid="text-dock-approach" title="1 つ前のカードの音から、なるべく動かない転回と高さにします (S)"
+                    disabled={props.approachDisabled}
+                    onClick={props.onApproach} style={{ ...ghostButton, height: 30, gap: 6, padding: "0 9px", opacity: props.approachDisabled ? 0.4 : 1 }}>
+                    {"前のコードに近づける"}<KeyCap>{"S"}</KeyCap></button>
+                </div>
+              </div>
+              <div className="lv-dock-face" data-off={midiOn ? undefined : true} aria-hidden={midiOn ? undefined : true}
+                data-testid="text-dock-midi-face" style={{ gridArea: "1 / 1", display: "flex", flexDirection: "column", justifyContent: "center", gap: 10, padding: "10px 14px",
+                  border: "1px solid #6b5a1e", borderRadius: 10, background: "#1d1a10", minWidth: 0 }}>
+                {props.midiConnected ? (
+                  <span style={{ fontSize: 12, lineHeight: 1.6, color: "#e8dcb8" }}>{"和音を押さえて離すと、このカードに入り、次のカードへ進みます。続けて弾けば、進行を順に弾き直せます。"}</span>
+                ) : (
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <span style={{ fontSize: 12, color: "#e8dcb8" }}>{"MIDI 未接続"}</span>
+                    <button type="button" data-testid="text-dock-connect" onClick={props.onConnectMidi} style={{ ...ghostButton, height: 30, padding: "0 10px" }}>{"つなぐ"}</button>
+                  </div>
+                )}
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button type="button" className="lv-dock-ghost" onClick={props.onToggleMidi} style={{ ...ghostButton, height: 30, gap: 6, padding: "0 10px" }}>{"やめる"}<KeyCap>{"Esc"}</KeyCap></button>
+                </div>
               </div>
             </div>
           </div>

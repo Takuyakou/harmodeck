@@ -167,3 +167,327 @@
 @container m251 (max-width:999px) {
   .master251-title .dojo-back-label {display:none;}
 }
+/* P29-01: the three-tab screen (まわす / つかむ / ためす). Compact so 1280x720 keeps the keyboard's bottom in the window. */
+.p29-master {display:flex;flex-direction:column;gap:6px;min-height:0;font-size:12px;}
+.p29-master-head {display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-height:32px;}
+.p29-title-cluster {display:flex;align-items:center;gap:8px;min-width:0;}
+.p29-title-cluster h1 {font-size:17px;line-height:1.2;margin:0;white-space:nowrap;}
+.p29-count {font-size:11px;color:var(--dojo-muted);border:1px solid var(--dojo-border);border-radius:999px;padding:1px 8px;white-space:nowrap;}
+.p29-mode-switch {display:flex;gap:4px;margin-left:auto;}
+.p29-mode-switch button {border:1px solid var(--dojo-border);background:transparent;color:var(--dojo-muted);border-radius:8px;padding:4px 12px;font-size:12px;cursor:pointer;}
+.p29-mode-switch button[data-on] {background:var(--dojo-accent-soft);border-color:var(--dojo-accent);color:var(--dojo-primary-text);font-weight:600;}
+.p29-head-right {display:flex;align-items:center;gap:6px;}
+.p29-range {display:flex;align-items:center;gap:4px;font-size:11px;color:var(--dojo-muted);}
+.p29-range select {border:1px solid var(--dojo-border);background:transparent;color:var(--dojo-primary-text);border-radius:6px;padding:2px 4px;font-size:11px;}
+.p29-picker {display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.p29-form-row {display:flex;gap:4px;}
+.p29-form {border:1px solid var(--dojo-border);background:transparent;border-radius:6px;padding:2px 9px;font-size:11px;color:var(--dojo-muted);cursor:pointer;}
+.p29-form[data-on] {background:var(--dojo-accent-soft);border-color:var(--dojo-accent);color:var(--dojo-primary-text);font-weight:600;}
+.p29-keys {display:flex;gap:2px;flex-wrap:wrap;}
+.p29-keys .master251-key12 {min-width:26px;padding:1px 3px;font-size:11px;border-radius:5px;border:1px solid var(--dojo-border);background:transparent;color:var(--dojo-muted);text-align:center;}
+.p29-keys .master251-key12[data-learned] {color:var(--dojo-primary-text);}
+.p29-keys .master251-key12[data-current] {background:var(--dojo-accent-soft);border-color:var(--dojo-accent);color:var(--dojo-primary-text);font-weight:700;}
+.p29-transport {display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid var(--dojo-border);border-radius:10px;padding:5px 8px;background:rgba(255,255,255,.02);}
+.p29-transport-left {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.p29-play {border:1px solid var(--dojo-accent);background:var(--dojo-accent-soft);color:var(--dojo-primary-text);border-radius:8px;padding:4px 12px;font-size:12px;font-weight:600;cursor:pointer;}
+.p29-play.playing {border-color:var(--dojo-warn);}
+.p29-bpm {display:flex;align-items:center;gap:6px;font-size:11px;color:var(--dojo-muted);}
+.p29-bpm .lv-bpm-input{width:64px;min-height:28px;height:28px;font-variant-numeric:tabular-nums;}
+.p29-bpm .lv-button-secondary{min-height:28px;height:28px;min-width:26px;}
+.p29-bpm em {font-style:normal;font-size:10px;border:1px solid var(--dojo-border);border-radius:999px;padding:0 6px;min-width:96px;text-align:center;font-variant-numeric:tabular-nums;}
+.p29-bpm em[data-master] {border-color:var(--dojo-accent);color:var(--dojo-primary-text);}
+.p29-chip {border:1px solid var(--dojo-border);background:transparent;color:var(--dojo-muted);border-radius:999px;padding:2px 9px;font-size:11px;cursor:pointer;}
+.p29-chip[data-on] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:var(--dojo-primary-text);}
+.p29-route {position:relative;}
+.p29-route-trigger b {color:var(--dojo-primary-text);}
+.p29-route-popover {position:absolute;z-index:30;top:calc(100% + 4px);left:0;min-width:150px;display:flex;flex-direction:column;padding:4px;border:1px solid var(--dojo-border-strong);border-radius:8px;background:var(--lv-surface, #17181d);box-shadow:0 8px 20px rgba(0,0,0,.35);}
+.p29-route-popover button {text-align:left;border:0;background:transparent;color:var(--dojo-primary-text);border-radius:6px;padding:5px 8px;font-size:12px;cursor:pointer;}
+.p29-route-popover button[aria-selected="true"] {background:var(--dojo-accent-soft);}
+.p29-route-popover button:hover {background:var(--dojo-accent-soft);}
+.p29-guide {display:flex;gap:2px;margin-left:auto;}
+.p29-guide button {border:1px solid var(--dojo-border);background:transparent;color:var(--dojo-muted);border-radius:7px;padding:2px 8px;font-size:11px;cursor:pointer;}
+.p29-guide button[data-on] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:var(--dojo-primary-text);font-weight:600;}
+.p29-note {font-size:10px;color:var(--dojo-muted);}
+.p29-stage-grid {display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:8px;min-height:0;}
+.p29-banner {border:1px solid var(--dojo-border);border-radius:10px;padding:6px 8px;display:flex;flex-direction:column;gap:5px;min-width:0;}
+.p29-banner-top {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.p29-banner-top>div {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.p29-key-big {font-size:15px;}
+.p29-banner-top span {font-size:11px;color:var(--dojo-muted);}
+.p29-banner-meta {display:flex;align-items:center;gap:8px;}
+.p29-rule {border:1px solid var(--dojo-border);border-radius:999px;padding:0 7px;font-size:10px;}
+.p29-rule.promo {border-color:var(--dojo-accent);color:var(--dojo-primary-text);}
+.p29-beat-strip {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;}
+.p29-beat {border:1px solid var(--dojo-border);border-radius:5px;text-align:center;font-size:10px;padding:1px 0;color:var(--dojo-muted);white-space:nowrap;overflow:hidden;}
+.p29-beat[data-group="V"] {border-style:dashed;}
+.p29-beat[data-group="I"] {border-color:var(--dojo-accent-soft);}
+.p29-beat[data-group="prep"] {border-style:dotted;}
+.p29-beat[data-current] {background:var(--dojo-accent);border-color:var(--dojo-accent);color:#101116;font-weight:700;}
+.p29-chords {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+.p29-chord {display:flex;flex-direction:column;gap:2px;align-items:flex-start;border:1px solid var(--dojo-border);border-radius:8px;background:transparent;padding:5px 8px;cursor:pointer;color:var(--dojo-primary-text);min-width:0;}
+.p29-chord[data-current] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);}
+.p29-chord[data-hit] {border-color:var(--dojo-accent);}
+.p29-chord-head {display:flex;align-items:center;gap:4px;width:100%;justify-content:space-between;font-size:10px;color:var(--dojo-muted);}
+.p29-chord-head i {font-style:normal;}
+.p29-chord b {font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.p29-chord small {font-size:10px;color:var(--dojo-muted);}
+.p29-side {display:flex;flex-direction:column;gap:6px;min-width:0;}
+.p29-next {border:1px solid var(--dojo-border);border-radius:8px;padding:5px 7px;display:flex;flex-direction:column;gap:3px;}
+.p29-next[data-imminent] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);}
+.p29-next-head {display:flex;justify-content:space-between;font-size:10px;color:var(--dojo-muted);}
+.p29-next-row {display:flex;flex-direction:column;gap:1px;font-size:11px;}
+.p29-next-row span {color:var(--dojo-muted);}
+.p29-vl {border:1px solid var(--dojo-border);border-radius:8px;padding:5px 7px;font-size:11px;}
+.p29-vl-head {display:flex;justify-content:space-between;font-size:10px;color:var(--dojo-muted);}
+.p29-vl p {margin:2px 0 0;}
+.p29-status {border:1px solid var(--dojo-border);border-radius:8px;padding:5px 7px;font-size:11px;min-height:34px;}
+.p29-status-ok {border-color:var(--dojo-accent);color:var(--dojo-primary-text);}
+.p29-status-miss, .p29-status-error {border-color:var(--dojo-warn);color:var(--dojo-warn);}
+.p29-staff {border:1px solid var(--dojo-border);border-radius:10px;padding:4px 6px;}
+.p29-staff-meta {display:flex;justify-content:space-between;font-size:10px;color:var(--dojo-muted);}
+.p29-staff .dojo-score-scroll {max-height:150px;}
+.p29-staff .dojo-score svg { max-height: 100%; }
+.p29-keyboard {margin-top:0;}
+.p29-matrix {display:flex;flex-direction:column;gap:4px;border:1px solid var(--dojo-border);border-radius:10px;padding:6px 8px;}
+.p29-matrix-note {margin:0 0 2px;font-size:11px;color:var(--dojo-muted);}
+.p29-matrix-row {display:grid;grid-template-columns:48px repeat(12,minmax(0,1fr));gap:3px;align-items:center;}
+.p29-matrix-row>b {font-size:11px;}
+.p29-cell {border:1px solid var(--dojo-border);border-radius:5px;background:transparent;color:var(--dojo-muted);display:flex;flex-direction:column;align-items:center;padding:1px 0;font-size:10px;cursor:pointer;line-height:1.2;}
+.p29-cell b {font-size:11px;color:var(--dojo-primary-text);}
+.p29-cell[data-status="passed"] {border-color:var(--dojo-accent-soft);}
+.p29-cell[data-status="master"] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);}
+.p29-cell[data-review] {border-style:dashed;border-color:var(--dojo-warn);}
+.p29-test-head {justify-content:space-between;}
+.p29-test-result {display:flex;align-items:center;gap:10px;border:1px solid var(--dojo-accent);border-radius:10px;padding:10px;flex-wrap:wrap;}
+.p29-test-result b {font-size:15px;}
+.p29-test-result span {color:var(--dojo-muted);font-size:12px;}
+.p29-help {margin:0;font-size:10px;color:var(--dojo-muted);}
+.p29-disconnected {border:1px dashed var(--dojo-warn);border-radius:8px;padding:4px 8px;}
+@media (max-width:1100px) {.p29-stage-grid {grid-template-columns:minmax(0,1fr);} .p29-side {flex-direction:row;flex-wrap:wrap;} .p29-side>* {flex:1 1 160px;}}
+/* P29-01 §5-2: the key bed is never squeezed by the column; the space above it gives way instead.
+   No child of the screen shrinks below its own content either: on a short window the page scrolls (as the other
+   practice screens do) instead of drawing one row over the next. */
+.p29-master > * {flex:none;}
+.p29-keyboard {flex:none;}
+@media (max-height:760px) {.p29-master {gap:2px;} .p29-transport {padding:3px 8px;} .p29-staff .dojo-score-scroll {max-height:86px;} .p29-chord b {font-size:13px;}}
+.master251-continue {align-self:flex-start;border:0;background:transparent;color:var(--dojo-muted);font-size:11px;padding:0;text-align:left;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* P29-01: the shared `.dojo button` frame turned this text line into a centred 32px chip, which cut the
+   「続きから」 label from the left once the whole line no longer fit the card. It is a wrapping text line. */
+.master251-card .master251-continue {display:block;min-height:0;padding:0;border:0;border-radius:0;background:transparent;text-align:left;white-space:normal;line-height:1.35;text-overflow:clip;}
+.master251-continue:hover,.master251-continue:focus-visible {color:var(--dojo-primary-text);text-decoration:underline;}
+
+/* ===================================================================================================================
+ * UI-01 (2026-12-01, the lead): the chord cards of まわす / つかむ / ためす.
+ * - Each card stands under its own beats of the 8-beat strip (ii 2 · V 2 · I 4) and fills the banner's height, so the
+ *   empty band under the cards is gone and the card for the 4-beat I is as wide as its four beats.
+ * - Inside: the degree and its length on top, the chord name large, the hands (or 押すと試聴) at the bottom. The old
+ *   P12 rules (column-reverse, the 720px cap) no longer apply to these cards.
+ * - The MIDI notice is one line (no dashed frame around a framed notice), and the small print is readable.
+ * =================================================================================================================== */
+.dojo .p29-banner { min-height: 0; }
+.dojo .p29-chords.master251-chords {
+  flex: 1 1 auto;
+  grid-row: auto;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  max-width: none;
+  width: 100%;
+  min-height: 96px;
+  justify-self: stretch;
+}
+.dojo .p29-chords.master251-chords > .p29-chord { grid-column: span 2; }
+.dojo .p29-chords.master251-chords > .p29-chord:nth-child(3) { grid-column: span 4; }
+.dojo .p29-chords.master251-chords > .p29-chord {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 96px;
+  padding: 12px 14px 10px;
+  text-align: left;
+}
+.dojo .p29-chords.master251-chords > .p29-chord .p29-chord-head { font-size: 12px; }
+.dojo .p29-chords.master251-chords > .p29-chord > b { font-size: 28px; line-height: 1.15; }
+.dojo .p29-chords.master251-chords > .p29-chord > small:not(.master251-completed) { font-size: 12.5px; line-height: 16px; }
+.dojo .p29-disconnected { border: 0; padding: 0; }
+.dojo .p29-help,
+.dojo .p29-note { font-size: 12px; }
+@media (max-height: 760px) {
+  .dojo .p29-chords.master251-chords,
+  .dojo .p29-chords.master251-chords > .p29-chord { min-height: 78px; }
+  .dojo .p29-chords.master251-chords > .p29-chord { padding: 9px 12px 8px; }
+  .dojo .p29-chords.master251-chords > .p29-chord > b { font-size: 24px; }
+}
+/* UI-01: in a window taller than 820px the staff shows the whole grand staff (188px) instead of cutting the bass clef,
+   when the page still fits (`data-roomy`, set by useRoomyStage). */
+.dojo.p29-master[data-roomy] .p29-staff .dojo-score-scroll { max-height: 196px; }
+/* UI-01: the keys are as tall as the screen gives them (128px up to a 760px window, then up to 200px). */
+.dojo .master251-keyboard.p29-keyboard svg { height: var(--m251-key-height, 128px); }
+
+/* ===================================================================================================================
+ * M251-01 (2026-12-01, the lead): the 2-5-1 Master's page, set like the Harmony Lab's practice screen.
+ * - The page has the same margins as the other practice screens (it used to touch the side bar) and its head a rule.
+ * - The keyboard is a panel of its own (border, the playing notes as its last line) and takes the height a tall
+ *   window leaves (`--m251-key-height`, set by useStageFit).
+ * - まわす: what sounds is on the left of the bar and the staff switch on the right, so the bar is one line at 1280;
+ *   the guide (what a lap records) stands in the banner beside the recording rule.
+ * - A tall window (`data-roomy`) carries the cards, the beats, the side notes and the 48 cells larger.
+ * =================================================================================================================== */
+.dojo.p29-master { gap: 8px; padding: 8px 18px 10px; font-size: 12.5px; }
+.dojo .p29-master-head { flex-wrap: nowrap; padding-bottom: 6px; border-bottom: 1px solid var(--dojo-border); }
+.dojo .p29-title-cluster { flex: 0 1 auto; }
+.dojo .p29-mode-switch { flex: none; }
+.dojo .p29-head-right { flex: none; }
+.dojo .p29-form { padding: 3px 11px; font-size: 12px; }
+.dojo .p29-keys { gap: 3px; }
+.dojo .p29-keys .master251-key12 { min-width: 32px; height: 24px; padding: 0 4px; font-size: 12px; }
+
+.dojo .p29-transport { flex-wrap: nowrap; gap: 8px; padding: 5px 8px; border-radius: 10px; }
+.dojo .p29-transport-left { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; }
+.dojo .p29-transport-left .p29-guide { margin-left: 0; }
+.dojo .p29-transport-right { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
+.dojo .p29-transport .p29-chip,
+.dojo .p29-transport .p29-play { white-space: nowrap; }
+.dojo .p29-bpm { flex: none; white-space: nowrap; }
+.dojo .p29-note { white-space: nowrap; }
+
+.dojo .p29-banner { gap: 6px; padding: 8px 10px; }
+.dojo .p29-banner-top { flex-wrap: nowrap; }
+.dojo .p29-banner-top > div { flex-wrap: nowrap; min-width: 0; white-space: nowrap; }
+.dojo .p29-banner-top span { font-size: 12px; }
+.dojo .p29-key-big { font-size: 17px; }
+.dojo .p29-banner-meta { flex: none; gap: 8px; }
+.dojo .p29-banner-meta .p29-guide { margin-left: 0; }
+.dojo .p29-rule { padding: 1px 8px; font-size: 11px; white-space: nowrap; }
+/* one line height for every beat: the two with Japanese words (着地 / 準備) used to stand 2px lower */
+.dojo .p29-beat { display: flex; align-items: center; justify-content: center; height: 20px; padding: 0; font-size: 11px; line-height: 1; }
+.dojo .p29-side { gap: 6px; }
+.dojo .p29-next, .dojo .p29-vl, .dojo .p29-status { padding: 7px 9px; font-size: 12.5px; }
+.dojo .p29-next-head, .dojo .p29-vl-head { font-size: 11px; }
+.dojo .p29-next-row { font-size: 12.5px; }
+.dojo .p29-next-row b { font-size: 14px; }
+.dojo .p29-status { flex: 1 1 auto; }
+.dojo .p29-staff-meta { font-size: 11.5px; }
+
+/* the keyboard's own panel */
+.dojo .master251-keyboard.p29-keyboard {
+  gap: 5px;
+  padding: 6px 12px 8px;
+  border: 1px solid var(--dojo-border);
+  border-radius: 10px;
+  background: var(--dojo-bg-2);
+}
+.dojo .p29-keyboard .p29-help { margin: 0; font-size: 12px; line-height: 1.4; color: var(--dojo-muted); }
+.dojo .p29-master > .p29-help { margin: 0; padding: 0 2px; font-size: 12px; line-height: 1.4; }
+
+/* ためす: the 48 cells and what they hold */
+.dojo .p29-matrix { gap: 5px; padding: 8px 10px 10px; }
+.p29-matrix-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.dojo .p29-matrix-note { margin: 0; font-size: 12px; }
+.p29-matrix-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--dojo-secondary); }
+.p29-matrix-legend li { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.p29-matrix-legend li b { color: var(--dojo-primary-text); font-family: var(--font-mono); }
+.p29-matrix-legend li i { width: 14px; height: 14px; border: 1px solid var(--dojo-border); border-radius: 4px; }
+.p29-matrix-legend li[data-status="learning"] i { border-color: #c6a663; }
+.p29-matrix-legend li[data-status="passed"] i { border-color: var(--dojo-accent); }
+.p29-matrix-legend li[data-status="master"] i { border-color: var(--dojo-accent); background: var(--dojo-accent-soft); }
+.p29-matrix-legend li[data-review] i { border-style: dashed; border-color: var(--dojo-warn); }
+.dojo .p29-matrix-row { grid-template-columns: 58px repeat(12, minmax(0, 1fr)); gap: 4px; }
+.dojo .p29-matrix-row > b { font-size: 12.5px; }
+.dojo .p29-cell { justify-content: center; gap: 2px; min-height: 44px; padding: 2px 0; border-radius: 7px; font-size: 11px; }
+.dojo .p29-cell b { font-size: 13.5px; }
+.dojo .p29-cell[data-status="learning"] { border-color: #c6a663; }
+.dojo .p29-cell[data-status="passed"] { border-color: var(--dojo-accent); }
+.dojo .p29-cell:hover, .dojo .p29-cell:focus-visible { border-color: var(--dojo-accent); background: color-mix(in srgb, var(--dojo-accent) 10%, transparent); }
+.dojo .p29-test-result { padding: 14px 16px; }
+
+@media (max-height: 760px) {
+  .dojo.p29-master { gap: 4px; padding: 4px 14px 6px; }
+  .dojo .p29-master-head { padding-bottom: 4px; }
+  .dojo .p29-banner { gap: 4px; padding: 5px 8px; }
+  .dojo .p29-next, .dojo .p29-vl, .dojo .p29-status { padding: 4px 8px; }
+  .dojo .master251-keyboard.p29-keyboard { gap: 3px; padding: 4px 10px 5px; }
+  .dojo .p29-cell { min-height: 38px; }
+}
+@media (min-height: 821px) {
+  .dojo.p29-master[data-roomy] { gap: 10px; font-size: 13.5px; }
+  .dojo.p29-master[data-roomy] .p29-title-cluster h1 { font-size: 19px; }
+  .dojo.p29-master[data-roomy] .p29-mode-switch button { padding: 6px 16px; font-size: 13.5px; }
+  .dojo.p29-master[data-roomy] .p29-form { padding: 5px 14px; font-size: 13.5px; }
+  .dojo.p29-master[data-roomy] .p29-keys .master251-key12 { min-width: 38px; height: 28px; font-size: 13px; }
+  .dojo.p29-master[data-roomy] .p29-transport { padding: 7px 10px; }
+  .dojo.p29-master[data-roomy] .p29-transport .p29-chip,
+  .dojo.p29-master[data-roomy] .p29-banner-meta .p29-guide button { padding: 4px 11px; font-size: 12.5px; }
+  .dojo.p29-master[data-roomy] .p29-play { padding: 6px 14px; font-size: 13.5px; }
+  .dojo.p29-master[data-roomy] .p29-bpm { font-size: 12.5px; }
+  .dojo.p29-master[data-roomy] .p29-stage-grid { grid-template-columns: minmax(0, 1fr) 280px; gap: 10px; }
+  .dojo.p29-master[data-roomy] .p29-banner { gap: 8px; padding: 10px 12px 12px; }
+  .dojo.p29-master[data-roomy] .p29-key-big { font-size: 21px; }
+  .dojo.p29-master[data-roomy] .p29-banner-top span { font-size: 13px; }
+  .dojo.p29-master[data-roomy] .p29-rule { font-size: 12px; }
+  .dojo.p29-master[data-roomy] .p29-beat { height: 26px; font-size: 12.5px; }
+  .dojo.p29-master[data-roomy] .p29-chords.master251-chords,
+  .dojo.p29-master[data-roomy] .p29-chords.master251-chords > .p29-chord { min-height: 132px; }
+  .dojo.p29-master[data-roomy] .p29-chords.master251-chords > .p29-chord { padding: 14px 16px 13px; }
+  .dojo.p29-master[data-roomy] .p29-chords.master251-chords > .p29-chord .p29-chord-head { font-size: 13.5px; }
+  .dojo.p29-master[data-roomy] .p29-chords.master251-chords > .p29-chord > b { font-size: 36px; }
+  .dojo.p29-master[data-roomy] .p29-chords.master251-chords > .p29-chord > small:not(.master251-completed) { font-size: 14px; line-height: 18px; }
+  /* with the staff on the page the cards keep UI-01's height, so the staff and the keys have their room */
+  .dojo.p29-master[data-roomy][data-staff] .p29-chords.master251-chords,
+  .dojo.p29-master[data-roomy][data-staff] .p29-chords.master251-chords > .p29-chord { min-height: 100px; }
+  .dojo.p29-master[data-roomy][data-staff] .p29-chords.master251-chords > .p29-chord { padding: 10px 14px 9px; }
+  .dojo.p29-master[data-roomy][data-staff] .p29-chords.master251-chords > .p29-chord > b { font-size: 30px; }
+  .dojo.p29-master[data-roomy][data-staff] { gap: 8px; }
+  .dojo.p29-master[data-roomy] .p29-next, .dojo.p29-master[data-roomy] .p29-vl, .dojo.p29-master[data-roomy] .p29-status { padding: 10px 12px; font-size: 13.5px; }
+  .dojo.p29-master[data-roomy] .p29-next-head, .dojo.p29-master[data-roomy] .p29-vl-head { font-size: 12px; }
+  .dojo.p29-master[data-roomy] .p29-next-row { font-size: 13.5px; }
+  .dojo.p29-master[data-roomy] .p29-next-row b { font-size: 17px; }
+  .dojo.p29-master[data-roomy] .master251-keyboard.p29-keyboard { gap: 7px; padding: 8px 14px 10px; }
+  .dojo.p29-master[data-roomy] .p29-keyboard .dojo-keyboard-head { font-size: 13px; }
+  .dojo.p29-master[data-roomy] .p29-help { font-size: 13px; }
+  .dojo.p29-master[data-roomy] .p29-matrix { gap: 7px; padding: 12px 14px 14px; }
+  .dojo.p29-master[data-roomy] .p29-matrix-note, .dojo.p29-master[data-roomy] .p29-matrix-legend { font-size: 13.5px; }
+  .dojo.p29-master[data-roomy] .p29-matrix-row { grid-template-columns: 72px repeat(12, minmax(0, 1fr)); gap: 6px; }
+  .dojo.p29-master[data-roomy] .p29-matrix-row > b { font-size: 14.5px; }
+  .dojo.p29-master[data-roomy] .p29-cell { gap: 4px; min-height: 76px; border-radius: 9px; font-size: 12.5px; }
+  .dojo.p29-master[data-roomy] .p29-cell b { font-size: 18px; }
+}
+@media (max-width: 1100px) {
+  .dojo .p29-transport, .dojo .p29-transport-left, .dojo .p29-banner-top { flex-wrap: wrap; }
+  .dojo.p29-master[data-roomy] .p29-stage-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* M251-01 (QUESTION 7): the side column keeps one height whatever it says. Its words change with the guide and the
+ * loop (and wrap differently with each system font), and a taller side made the whole stage row taller and moved the
+ * key bed. Now each note is one line (ellipsis, the whole text in its title) and the status box is always three lines
+ * tall, so the row, and the key bed under it, stay at one position. */
+.dojo .p29-side > .p29-next, .dojo .p29-side > .p29-vl { flex: none; }
+.dojo .p29-next-row > b, .dojo .p29-next-row > span, .dojo .p29-vl p, .dojo .p29-next-head > span, .dojo .p29-vl-head > span {
+  height: 1.4em;
+  overflow: hidden;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dojo .p29-next-head, .dojo .p29-vl-head { gap: 6px; min-width: 0; }
+/* The status box is sized by its lines, never by its words (`contain: size`): two lines, three in a tall window when
+   the staff is off; a longer text is cut at the last line (the whole text is in its title). */
+.dojo .p29-side > .p29-status {
+  --status-lines: 2;
+  display: -webkit-box;
+  flex: 1 0 auto;
+  box-sizing: content-box;
+  min-height: calc(var(--status-lines) * 1.4em);
+  overflow: hidden;
+  line-height: 1.4;
+  contain: size;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--status-lines);
+}
+@media (min-height: 821px) {
+  .dojo.p29-master[data-roomy]:not([data-staff]) .p29-side > .p29-status { --status-lines: 3; }
+}
+/* M251-01: a window between 761 and 820px high (1366×768) keeps つかむ with its staff on one page. */
+@media (min-height: 761px) and (max-height: 820px) {
+  .dojo.p29-master { gap: 6px; padding: 6px 18px 8px; }
+}

@@ -53,10 +53,11 @@ describe("P24-05 the normalising layer", () => {
     expect(forced.lines[0]!.kind).toBe("code");
   });
 
-  it("keeps a comment line for the parser", () => {
+  it("reads a commented setting line as a setting, not a comment", () => {
     const result = normalizeTextScore("# Key: C\n| C | G7 |");
-    expect(result.lines[0]!.kind).toBe("comment");
-    expect(result.text).toBe("# Key: C\n| C | G7 |");
+    expect(result.lines[0]!.kind).toBe("setting");
+    expect(result.settings.key).toBe("C major");
+    expect(result.text).toBe("| C | G7 |");
   });
 });
 
@@ -264,6 +265,12 @@ describe("P25 V37 コードの音を { } で書く", () => {
     const semicolon = normalizeTextScore("| G#m9{G#2; F#3 A#3 B3 D#4} |");
     expect(semicolon.notices).toHaveLength(0);
     expect(semicolon.voicings[0]?.notes).toEqual([44, 54, 58, 59, 63]);
+  });
+
+  it("P26 1-5: keeps each note's written name (C#4 → C♯4, Bb2 → B♭2)", () => {
+    const names = (line: string) => [...(normalizeTextScore(line).voicings[0]?.names ?? new Map()).entries()];
+    expect(names("| Dmaj13 {D2 A3 C#4 F#4 B4 E5} |")).toEqual([[38, "D2"], [57, "A3"], [61, "C♯4"], [66, "F♯4"], [71, "B4"], [76, "E5"]]);
+    expect(names("| B♭maj7 {Bb2 F3 A3 D4} |")).toEqual([[46, "B♭2"], [53, "F3"], [57, "A3"], [62, "D4"]]);
   });
 
   it("names what does not read and still reads the chord", () => {

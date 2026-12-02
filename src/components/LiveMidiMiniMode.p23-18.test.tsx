@@ -171,12 +171,15 @@ describe("the small Live MIDI window (P23-18)", () => {
       onSave,
     });
     const chips = [...container.querySelectorAll<HTMLElement>("[data-testid='live-midi-mini-trail'] .lv-live-mini-history-chip")];
-    expect(chips.map((chip) => chip.textContent)).toEqual(["C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11"]);
+    expect(chips.map((chip) => chip.querySelector(".lv-live-mini-history-label")?.textContent)).toEqual(["C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11"]);
     expect(chips.filter((chip) => chip.hasAttribute("data-last"))).toHaveLength(1);
     expect(chips[chips.length - 1]?.hasAttribute("data-last")).toBe(true);
     expect(container.querySelector("[data-testid='live-midi-mini-count']")?.textContent).toBe("11 個");
-    const clear = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.getAttribute("aria-label") === "弾いた並びを消す");
-    await act(async () => clear?.click());
+    const trash = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-delete-last']")!;
+    expect(trash.getAttribute("aria-label")).toBe("直近の1個を消す");
+    const clear = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-reset']")!;
+    expect(clear.getAttribute("aria-label")).toBe("弾いた並びをリセット");
+    await act(async () => clear.click());
     expect(onClearHistory).toHaveBeenCalledTimes(1);
     const save = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-save']")!;
     expect(save.disabled).toBe(false);
@@ -188,7 +191,9 @@ describe("the small Live MIDI window (P23-18)", () => {
     const container = await mount({ copy: appCopy.ja.liveMidi, snapshot: snapshotOf() });
     expect(container.querySelector("[data-testid='live-midi-mini-trail']")?.textContent).toBe("弾いたコードが、ここに並びます。");
     expect(container.querySelector("[data-testid='live-midi-mini-count']")).toBeNull();
-    expect([...container.querySelectorAll("button")].some((button) => button.getAttribute("aria-label") === "弾いた並びを消す")).toBe(false);
+    expect(container.querySelector("[data-testid='live-midi-mini-reset']")).toBeNull();
+    expect(container.querySelector("[data-testid='live-midi-mini-delete-last']")).toBeNull();
+    expect(container.querySelector(".lv-live-mini-history-remove")).toBeNull();
     expect(container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-save']")?.disabled).toBe(true);
   });
 
@@ -220,9 +225,60 @@ describe("the small Live MIDI window (P23-18)", () => {
   it("N13 empties this window's own store when no clear handler is given", async () => {
     defaultLiveMidiStore.setState({ history: [historyEntry(1), historyEntry(2)] });
     const container = await mount({ copy: appCopy.ja.liveMidi });
-    const clear = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.getAttribute("aria-label") === "弾いた並びを消す");
-    expect(clear).toBeDefined();
+    const clear = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-reset']");
+    expect(clear).not.toBeNull();
     await act(async () => clear?.click());
     expect(defaultLiveMidiStore.getState().history).toHaveLength(0);
+  });
+
+  it("N14 drops one chord with the × of its chip and keeps the rest", async () => {
+    const onRemoveHistoryEntry = vi.fn();
+    const container = await mount({
+      copy: appCopy.ja.liveMidi,
+      snapshot: snapshotOf({ history: [historyEntry(1), historyEntry(2), historyEntry(3)] }),
+      onRemoveHistoryEntry,
+    });
+    const chips = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-history-chip")];
+    const remove = chips[1]!.querySelector<HTMLButtonElement>(".lv-live-mini-history-remove")!;
+    expect(remove.getAttribute("aria-label")).toBe("C2 を消す");
+    expect(remove.getAttribute("title")).toBe("C2 を消す");
+    // The chip keeps its label beside the ×, so the trail is still readable while the pointer is on it.
+    expect(chips[1]!.querySelector(".lv-live-mini-history-label")?.textContent).toBe("C2");
+    await act(async () => remove.click());
+    expect(onRemoveHistoryEntry).toHaveBeenCalledWith("entry-2");
+    expect(onRemoveHistoryEntry).toHaveBeenCalledTimes(1);
+  });
+
+  it("N15 drops one chord from this window's own store when no handler is given", async () => {
+    const history = [historyEntry(1), historyEntry(2)];
+    defaultLiveMidiStore.setState({ history, historyState: { entries: history } });
+    const container = await mount({ copy: appCopy.ja.liveMidi });
+    const chips = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-history-chip")];
+    await act(async () => chips[0]!.querySelector<HTMLButtonElement>(".lv-live-mini-history-remove")?.click());
+    expect(defaultLiveMidiStore.getState().history.map((entry) => entry.label)).toEqual(["C2"]);
+  });
+
+  it("N16 drops only the newest chord from the trash button", async () => {
+    const onRemoveHistoryEntry = vi.fn();
+    const container = await mount({
+      copy: appCopy.ja.liveMidi,
+      snapshot: snapshotOf({ history: [historyEntry(1), historyEntry(2), historyEntry(3)] }),
+      onRemoveHistoryEntry,
+    });
+    const trash = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-delete-last']")!;
+    await act(async () => trash.click());
+    expect(onRemoveHistoryEntry).toHaveBeenCalledTimes(1);
+    expect(onRemoveHistoryEntry).toHaveBeenLastCalledWith("entry-3");
+  });
+
+  it("N17 takes the newest chord off the store one at a time when no handler is given", async () => {
+    const history = [historyEntry(1), historyEntry(2), historyEntry(3)];
+    defaultLiveMidiStore.setState({ history, historyState: { entries: history } });
+    const container = await mount({ copy: appCopy.ja.liveMidi });
+    const trash = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-delete-last']")!;
+    await act(async () => trash.click());
+    expect(defaultLiveMidiStore.getState().history.map((entry) => entry.label)).toEqual(["C1", "C2"]);
+    await act(async () => trash.click());
+    expect(defaultLiveMidiStore.getState().history.map((entry) => entry.label)).toEqual(["C1"]);
   });
 });

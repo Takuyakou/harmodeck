@@ -113,3 +113,28 @@ test("P23-15b: at 1024px and wider nothing moves", async ({ page }) => {
     expect((await label.textContent())?.trim()).toBe("MIDI を DAW へ");
   }
 });
+
+test("P26 C9f: the detail's 「MIDI を DAW へ」 has the Vault preview button's colours, height, corner and size", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openSavedLong(page);
+  const look = (selector: string) => page.locator(selector).first().evaluate((button) => {
+    const style = getComputedStyle(button);
+    return {
+      background: style.backgroundColor,
+      border: style.borderTopColor,
+      color: style.color,
+      height: style.height,
+      radius: style.borderTopLeftRadius,
+      fontSize: style.fontSize,
+    };
+  });
+  const detail = await look(".lv-progression-row .lv-midi-export-button");
+  await page.locator(".lv-progression-back").click();
+  const row = page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first();
+  // The Vault keeps the row that was opened chosen (C9e), so its preview is already there.
+  await expect(row.locator(".lv-vault-progression")).toHaveAttribute("aria-current", "true");
+  await expect(page.getByTestId("vault-preview").locator(".lv-midi-export-button")).toBeVisible();
+  const vault = await look(".lv-vault-preview .lv-midi-export-button");
+  expect(detail).toEqual(vault);
+  expect(detail.background).toBe("rgb(16, 25, 41)");
+});

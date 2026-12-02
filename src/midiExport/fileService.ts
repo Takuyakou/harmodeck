@@ -64,12 +64,14 @@ export async function saveProgressionMidi(
 
 export async function prepareProgressionDragFile(
   result: ProgressionMidiExportResult,
+  /** P26 C9f: the name the DAW receives; already sanitised (sanitizeProgressionMidiFileName). */
+  fileName: string = DEFAULT_PROGRESSION_MIDI_FILE_NAME,
   dependencies: Pick<MidiExportFileDependencies, "invoke"> = defaultDependencies,
 ): Promise<PreparedProgressionMidiDragFile> {
   return dependencies.invoke<PreparedProgressionMidiDragFile>(
     "prepare_progression_midi_drag",
     {
-      fileName: DEFAULT_PROGRESSION_MIDI_FILE_NAME,
+      fileName,
       bytes: Array.from(result.bytes),
     },
   );

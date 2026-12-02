@@ -29,7 +29,23 @@ export default defineConfig({
     sourcemap: Boolean(process.env.TAURI_ENV_DEBUG),
   },
   test: {
-    exclude: ["e2e/**", "node_modules/**", "dist/**", ".local-evaluation/**", ".codex-staging/**"],
+    exclude: [
+      "e2e/**",
+      "node_modules/**",
+      "dist/**",
+      ".local-evaluation/**",
+      ".codex-staging/**",
+      // P26 B1: retired evaluation tooling and shadow research run only through `npm run test:archive`
+      // (see vitest.archive.config.ts); the default gate keeps the product contract tests.
+      "scripts/archive/**",
+      "scripts/p521/**/*.test.ts",
+      "scripts/p5211/**/*.test.ts",
+      "scripts/p524/shadowEvidence.test.ts",
+      "scripts/p524/fragmentConsolidatorSafety.test.ts",
+      "scripts/p524/fragmentConsolidatorScale.test.ts",
+      "scripts/p526/stage02*.test.ts",
+      "scripts/phase47/bassCompanionCorpus.test.ts",
+    ],
   },
 });
 

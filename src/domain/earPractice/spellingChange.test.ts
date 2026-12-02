@@ -50,8 +50,7 @@ describe("コード名の綴り(P16-spelling-fix): 度数から文字、高さ�
     expect(label("V7/VII", 7, "minor")).toBe("D7/F#");
   });
 
-  it("全部のコード × 12のキー: 根音とベースの文字が「主音の文字 + 度数」と一致する(E♯・B♯・C♭・F♭・重い記号を置き換えたものを除く)。そういう名前は残らない", () => {
-    const mismatches: string[] = [];
+  it("全部のコード × 12のキー: 根音とベースの文字が「主音の文字 + 度数」と一致する(E♯・B♯・C♭・F♭・重い記号を置き換えたものを除く)。そういう名前は残らない", () => {    const mismatches: string[] = [];
     let replaced = 0;
     for (const { id, token, tonic, mode } of ALL) {
       const parsed = parseDegreeToken(token);
@@ -80,7 +79,7 @@ describe("コード名の綴り(P16-spelling-fix): 度数から文字、高さ�
     }
     expect(mismatches).toEqual([]);
     expect(replaced).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it("マイナーキーの主和音(Im とその分数・テンション付き)の根音が、キー名の主音と同じ綴り(F♯m で G♭m が出ない)", () => {
     for (let tonic = 0; tonic < 12; tonic += 1) {

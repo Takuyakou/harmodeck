@@ -13,8 +13,8 @@ const press = (page: Page, notes: readonly number[], on = true) =>
 
 test("I7: off by default; on shows the judgement, the legend's two marks and the count", async ({ page }) => {
   await openLoop(page);
-  const toggle = page.getByRole("switch", { name: "弾き合わせ", exact: true });
-  await expect(toggle).toHaveAttribute("aria-checked", "false");
+  const toggle = page.getByRole("button", { name: "弾き合わせ", exact: true });
+  await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("voicing-loop-keyboard-legend")).toContainText("押鍵中");
   await toggle.click();
   await expect(page.getByRole("group", { name: "判定", exact: true }).getByRole("button", { name: "コード一致" })).toHaveAttribute("aria-pressed", "true");
@@ -24,15 +24,22 @@ test("I7: off by default; on shows the judgement, the legend's two marks and the
   await expect(legend).toContainText("合っている音");
   await expect(legend).toContainText("違う音");
   await expect(page.getByTestId("voicing-loop-play-along-count")).toContainText("0/");
-  // Remembered on the next visit.
+  // C12g: the judgement kind is remembered, the switch is not.
+  await page.getByRole("group", { name: "判定", exact: true }).getByRole("button", { name: "押さえ方どおり" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("lv-voicing-loop-play-along-mode"))).toBe("exact");
+  expect(await page.evaluate(() => localStorage.getItem("lv-voicing-loop-play-along"))).toBeNull();
   await page.reload();
   await page.locator('[data-nav="voicing-loop"]').click();
-  await expect(page.getByRole("switch", { name: "弾き合わせ", exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.evaluate(async () => { await (window as typeof window & { __p12Midi: { connect: () => Promise<void> } }).__p12Midi.connect(); });
+  const reloaded = page.getByRole("button", { name: "弾き合わせ", exact: true });
+  await expect(reloaded).toHaveAttribute("aria-pressed", "false");
+  await reloaded.click();
+  await expect(page.getByRole("group", { name: "判定", exact: true }).getByRole("button", { name: "押さえ方どおり" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("I7: a played chord paints its keys and marks the card ✓; a wrong key is red", async ({ page }) => {
   await openLoop(page);
-  await page.getByRole("switch", { name: "弾き合わせ", exact: true }).click();
+  await page.getByRole("button", { name: "弾き合わせ", exact: true }).click();
   await page.getByLabel("カウントイン").selectOption("0");
   await page.getByRole("button", { name: "開始", exact: true }).click();
   // The guide of the card being played is what the keyboard shows.
@@ -56,10 +63,10 @@ test("I7: a played chord paints its keys and marks the card ✓; a wrong key is 
 for (const [width, height] of [[768, 640], [1024, 768], [1280, 720], [1440, 900]] as const) {
   test(`I2: on, the band and the legend row fit at ${width}x${height}`, async ({ page }) => {
     await openLoop(page, width, height);
-    const toggle = page.getByRole("switch", { name: "弾き合わせ", exact: true });
+    const toggle = page.getByRole("button", { name: "弾き合わせ", exact: true });
     const fields = () => page.evaluate(() => ["#voicing-loop-key", "#voicing-loop-count-in"].map((id) =>
       Math.round(document.querySelector(id)?.parentElement?.getBoundingClientRect().width ?? -1)));
-    if (await toggle.getAttribute("aria-checked") === "true") await toggle.click();
+    if (await toggle.getAttribute("aria-pressed") === "true") await toggle.click();
     const off = await fields();
     await toggle.click();
     await expect(page.getByTestId("voicing-loop-play-along-judge")).toBeVisible();
@@ -94,14 +101,14 @@ for (const [width, height] of [[768, 640], [1024, 768], [1280, 720], [1440, 900]
  */
 test("I2: the progress row keeps one line at 768x640", async ({ page }) => {
   await openLoop(page, 768, 640);
-  const toggle = page.getByRole("switch", { name: "弾き合わせ", exact: true });
+  const toggle = page.getByRole("button", { name: "弾き合わせ", exact: true });
   const row = () => page.evaluate(() => {
     const head = document.querySelector(".lv-vl-timeline-head") as HTMLElement;
     const tops = [...head.children].map((el) => el.getBoundingClientRect().top);
     const meter = document.querySelector("[data-testid='voicing-loop-source-meter']") as HTMLElement;
     return { spread: Math.max(...tops) - Math.min(...tops), meter: meter.getBoundingClientRect().width, overflow: head.scrollWidth - head.clientWidth };
   });
-  if (await toggle.getAttribute("aria-checked") === "true") await toggle.click();
+  if (await toggle.getAttribute("aria-pressed") === "true") await toggle.click();
   const off = await row();
   expect(off.spread).toBeLessThan(8);
   expect(off.meter).toBeLessThanOrEqual(1);

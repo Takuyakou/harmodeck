@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Modal } from "../Modal";
+import "../confirmDialog.css";
 import { Button } from "../ui";
 import { registerCloseDialogHost, type CloseDialogRequest } from "../../store/closeBlocker";
 
@@ -44,10 +45,10 @@ function CloseErrorNotice({ message, onClose }: { message: string; onClose: () =
   const id = useId();
   return (
     <Modal ariaLabelledBy={`${id}-title`} ariaDescribedBy={`${id}-description`} initialFocusRef={okRef} onClose={onClose} panelClassName="w-full max-w-md p-5" layerClassName="z-[70]">
-      <h2 id={`${id}-title`} className="text-xl font-semibold">Loop Vault</h2>
+      <h2 id={`${id}-title`} className="text-xl font-semibold">HarmoDeck</h2>
       <p id={`${id}-description`} className="mt-3 text-sm leading-6 text-[var(--lv-text-secondary)]">{message}</p>
       <div className="mt-6 flex justify-end">
-        <Button ref={okRef} variant="primary" onClick={onClose}>OK</Button>
+        <Button ref={okRef} variant="primary" className="lv-dlg-btn lv-dlg-primary" onClick={onClose}>OK</Button>
       </div>
     </Modal>
   );

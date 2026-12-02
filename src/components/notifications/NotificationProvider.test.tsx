@@ -65,11 +65,15 @@ describe("P8.9 notifications", () => {
     notify({ message: "試聴しました" });
     act(() => vi.advanceTimersByTime(3000));
     const [toast] = toasts();
-    act(() => { toast.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body })); });
+    // P26 C12o-fix: a toast that appears under a still pointer is not paused; only a real move over it is.
+    act(() => { toast.dispatchEvent(new MouseEvent("pointerover", { bubbles: true, relatedTarget: document.body })); });
+    act(() => { toast.dispatchEvent(pointerMove(0)); });
+    expect(toast.dataset.paused).toBe("false");
+    act(() => { toast.dispatchEvent(pointerMove(3)); });
     expect(toast.dataset.paused).toBe("true");
     act(() => vi.advanceTimersByTime(10_000));
     expect(toasts()).toHaveLength(1);
-    act(() => { toast.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body })); });
+    act(() => { toast.dispatchEvent(new MouseEvent("pointerout", { bubbles: true, relatedTarget: document.body })); });
     act(() => toast.querySelector<HTMLButtonElement>("button")!.focus());
     expect(toast.dataset.paused).toBe("true");
     act(() => toast.querySelector<HTMLButtonElement>("button")!.blur());
@@ -126,3 +130,11 @@ describe("P23-02 toast shape", () => {
     expect(bar!.style.animationDuration).toBe("4000ms");
   });
 });
+
+/** jsdom's MouseEvent drops movementX from its init, so the move distance is set on the event itself. */
+function pointerMove(movementX: number): MouseEvent {
+  const event = new MouseEvent("pointermove", { bubbles: true });
+  Object.defineProperty(event, "movementX", { value: movementX });
+  Object.defineProperty(event, "movementY", { value: 0 });
+  return event;
+}

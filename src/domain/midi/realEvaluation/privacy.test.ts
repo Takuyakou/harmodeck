@@ -11,6 +11,7 @@ describe("real MIDI evaluation privacy", () => {
       app: "loopvault",
       fileVersion: 2,
       settings: { monthlyGoal: 1, language: "ja" },
+      folders: [],
       ideas: [{
         id: "11111111-1111-4111-8111-111111111111",
         title: "Private client title",

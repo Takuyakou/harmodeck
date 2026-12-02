@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { samePlaybackSource, type PlayingSource } from "../../audio/playbackController";
+import type { PlayingSource } from "../../audio/playbackController";
 import type { ChordTimelineItem } from "../../domain/types";
-import { usePlaybackState } from "../../hooks/usePlaybackState";
+import { useSourceStartedAt } from "../../hooks/usePlaybackSource";
 
 /**
  * Index of the chord sounding `elapsedMs` after a timeline preview started.
@@ -31,9 +31,8 @@ export function useTimelinePlayhead(
   bpm: number | undefined,
   beatsPerBar: number,
 ): number {
-  const playback = usePlaybackState();
-  const active = playback.status === "playing" && samePlaybackSource(playback.source, source);
-  const startedAt = active ? playback.startedAt : undefined;
+  // P26 C4 R15: a primitive start time, so a row re-renders only when its own source starts or stops.
+  const startedAt = useSourceStartedAt(source);
   const [index, setIndex] = useState(-1);
 
   useEffect(() => {

@@ -18,6 +18,11 @@ export interface PianoRollProps {
   pxPerBeat: number;
   low: number;
   high: number;
+  /** P26 C9k: the height of one pitch row. The base fits the R9-11 range to the room; +/- adds 2px. */
+  rowPx: number;
+  /** P26 C3 R9-11: the range the roll opens on (the sounding notes rounded out to C, one octave of air). */
+  rangeMin: number;
+  rangeMax: number;
   mode: "check" | "edit";
   selectedCard?: CorrectionCard;
   selectedNoteIds: ReadonlySet<string>;
@@ -45,18 +50,18 @@ type Gesture =
   | { kind: "line"; pointerId: number };
 
 export function PianoRoll(props: PianoRollProps) {
-  const { shown, pxPerBeat, low, high, range, mode, selectedCard } = props;
+  const { shown, pxPerBeat, low, high, range, mode, selectedCard, rowPx } = props;
   const rollRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture>();
   const [tip, setTip] = useState<{ text: string; x: number; y: number }>();
   const [marquee, setMarquee] = useState<{ left: number; top: number; width: number; height: number }>();
-  const height = (high - low + 1) * ROW_PX;
+  const height = (high - low + 1) * rowPx;
 
   const at = (event: { clientX: number; clientY: number }) => {
     const box = rollRef.current!.getBoundingClientRect();
     const x = event.clientX - box.left;
     const y = event.clientY - box.top;
-    return { x, y, beat: x / pxPerBeat, pitch: high - Math.floor(y / ROW_PX) };
+    return { x, y, beat: x / pxPerBeat, pitch: high - Math.floor(y / rowPx) };
   };
   const noteAt = (event: { clientX: number; clientY: number; target?: EventTarget | null }): CorrectionNote | undefined => {
     const direct = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-note-id]") : null;
@@ -121,7 +126,7 @@ export function PianoRoll(props: PianoRollProps) {
         props.onPreview(paintResult(current.op, current.ids).model);
       }
     } else if (current.kind === "move") {
-      const semitones = Math.round((current.startY - point.y) / ROW_PX);
+      const semitones = Math.round((current.startY - point.y) / rowPx);
       if (semitones === current.semitones) return;
       current.semitones = semitones;
       const source = props.present.notes.find((note) => note.id === current.noteId)!;
@@ -132,8 +137,8 @@ export function PianoRoll(props: PianoRollProps) {
       current.moved = current.moved || Math.abs(point.beat - current.from.beat) * pxPerBeat > 3 || Math.abs(point.pitch - current.from.pitch) > 0;
       if (current.moved) {
         const left = Math.min(current.from.beat, point.beat) * pxPerBeat;
-        const top = (high - Math.max(current.from.pitch, point.pitch)) * ROW_PX;
-        setMarquee({ left, top, width: Math.abs(point.beat - current.from.beat) * pxPerBeat, height: (Math.abs(point.pitch - current.from.pitch) + 1) * ROW_PX });
+        const top = (high - Math.max(current.from.pitch, point.pitch)) * rowPx;
+        setMarquee({ left, top, width: Math.abs(point.beat - current.from.beat) * pxPerBeat, height: (Math.abs(point.pitch - current.from.pitch) + 1) * rowPx });
       }
     } else if (current.kind === "line") {
       props.onMelodyLine(Math.max(low, Math.min(high, point.pitch)));
@@ -197,6 +202,8 @@ export function PianoRoll(props: PianoRollProps) {
       data-mode={mode}
       style={{ height }}
       data-testid="correction-piano-roll"
+      data-range-min={props.rangeMin}
+      data-range-max={props.rangeMax}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -212,27 +219,28 @@ export function PianoRoll(props: PianoRollProps) {
         </>
       ) : null}
       {visible.map((note) => {
-        const top = (high - note.pitch) * ROW_PX;
+        const top = (high - note.pitch) * rowPx;
         return (
           <span key={note.id} className="lv-cw-note-wrap">
             {note.originalPitch !== undefined ? (
-              <span className="lv-cw-ghost" style={{ left: note.start * pxPerBeat, width: Math.max(4, note.duration * pxPerBeat - 1), top: (high - note.originalPitch) * ROW_PX, height: ROW_PX - 1 }} />
+              <span className="lv-cw-ghost" style={{ left: note.start * pxPerBeat, width: Math.max(4, note.duration * pxPerBeat - 1), top: (high - note.originalPitch) * rowPx, height: Math.max(1, rowPx - 1) }} />
             ) : null}
             <span
               className="lv-cw-note"
               data-note-id={note.id}
               data-card={note.cardId}
+              data-pitch={note.pitch}
               data-kind={props.present.context.savedProgression&&note.originalPitch!==undefined&&note.used ? "manual" : noteKind(note, props.warnNoteIds)}
               data-moved={note.originalPitch !== undefined || undefined}
               data-selected={props.selectedNoteIds.has(note.id) || undefined}
               title={noteTitle(note)}
-              style={{ left: note.start * pxPerBeat, width: Math.max(4, note.duration * pxPerBeat - 1), top, height: ROW_PX - 1 }}
+              style={{ left: note.start * pxPerBeat, width: Math.max(4, note.duration * pxPerBeat - 1), top, height: Math.max(1, rowPx - 1) }}
             />
           </span>
         );
       })}
       {mode === "edit" && selectedCard && props.melodyLine !== undefined ? (
-        <span className="lv-cw-mel-line" data-melody-line style={{ left: selectedCard.start * pxPerBeat, width: selectedCard.duration * pxPerBeat, top: (high - props.melodyLine) * ROW_PX }}>
+        <span className="lv-cw-mel-line" data-melody-line style={{ left: selectedCard.start * pxPerBeat, width: selectedCard.duration * pxPerBeat, top: (high - props.melodyLine) * rowPx }}>
           {lineSelected ? (
             <button type="button" className="lv-cw-mel-button" data-roll-control onClick={() => props.onSelectNotes([], "replace")} data-testid="correction-select-above-line">
               選択をやめる（Esc）

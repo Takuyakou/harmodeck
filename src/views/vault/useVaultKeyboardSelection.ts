@@ -7,11 +7,15 @@ export interface VaultKeyboardActions<T> {
   onOpen: (entry: T) => void;
   onCopy: (entry: T) => void;
   onPin: (entry: T) => void;
+  /** P26 C8: Alt+↑ / Alt+↓ moves the chosen row one place (only while 自分で並べた順 can reorder). */
+  onMove?: (entry: T, direction: -1 | 1) => void;
+  /** P26 C9e: the row chosen when the list opens (the Vault keeps its chosen progression across leaving). */
+  initialIndex?: () => number;
 }
 
-/** Row selection and window-level shortcuts: / search, ↑↓ select, Space play, Enter open, C copy, S favorite. */
-export function useVaultKeyboardSelection<T>({ visible, enabled, onPlay, onOpen, onCopy, onPin }: VaultKeyboardActions<T>) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
+/** Row selection and window-level shortcuts: / search, ↑↓ select, Alt+↑↓ move, Space play, Enter open, C copy, S favorite. */
+export function useVaultKeyboardSelection<T>({ visible, enabled, onPlay, onOpen, onCopy, onPin, onMove, initialIndex }: VaultKeyboardActions<T>) {
+  const [selectedIndex, setSelectedIndex] = useState(initialIndex ?? 0);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -28,7 +32,10 @@ export function useVaultKeyboardSelection<T>({ visible, enabled, onPlay, onOpen,
     }
     const active = visible[selectedIndex];
     if (!active || !enabled) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && event.altKey && onMove) {
+      event.preventDefault();
+      onMove(active, event.key === "ArrowDown" ? 1 : -1);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setSelectedIndex((value) => Math.max(0, Math.min(visible.length - 1,
         value + (event.key === "ArrowDown" ? 1 : -1))));
@@ -42,7 +49,7 @@ export function useVaultKeyboardSelection<T>({ visible, enabled, onPlay, onOpen,
     } else if (event.key.toLowerCase() === "s") {
       onPin(active);
     }
-  }, [enabled, onCopy, onOpen, onPin, onPlay, selectedIndex, visible]);
+  }, [enabled, onCopy, onMove, onOpen, onPin, onPlay, selectedIndex, visible]);
 
   useEffect(() => {
     window.addEventListener("keydown", handleKey);
