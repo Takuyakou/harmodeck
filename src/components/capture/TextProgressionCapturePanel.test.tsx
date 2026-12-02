@@ -707,4 +707,33 @@ describe("P25 V37 the notes written in { }", () => {
     expect(bandNotes(harness).length).toBeGreaterThan(0);
     await harness.unmount();
   });
+
+  it("V410-01: リセット would clear all of it, but only after the confirmation", async () => {
+    const harness = await mount();
+    const reset = harness.container.querySelector<HTMLButtonElement>("[data-testid='text-intake-reset']")!;
+    expect(reset.disabled).toBe(true);
+    const name = harness.container.querySelector<HTMLInputElement>("[data-testid='text-progression-name']")!;
+    const defaultName = name.value;
+    const splitter = harness.container.querySelector<HTMLElement>("[data-testid='text-intake-col-splitter']")!;
+    await changeValue(input(harness), SHEET);
+    await changeValue(name, "自分の名前");
+    await act(async () => { splitter.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })); });
+    expect(splitter.getAttribute("aria-valuenow")).toBe("45");
+    expect(reset.disabled).toBe(false);
+
+    await click(reset);
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(dialog.textContent).toContain("入力内容をリセットしますか？");
+    await act(async () => {
+      [...dialog.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent === "リセット")!.click();
+    });
+
+    expect(input(harness).value).toBe("");
+    expect(name.value).toBe(defaultName);
+    // The split signal goes back to the default share.
+    expect(splitter.getAttribute("aria-valuenow")).toBe("40");
+    expect(reset.disabled).toBe(true);
+    await harness.unmount();
+  });
 });

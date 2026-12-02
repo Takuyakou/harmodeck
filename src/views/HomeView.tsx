@@ -21,7 +21,7 @@ import { usePreviewSound } from "../components/PreviewSoundProvider";
 import { FirstCaptureGuide } from "../components/FirstCaptureGuide";
 import { ChordName } from "../components/ChordName";
 import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
-import { Button, IconButton, SegmentedControl } from "../components/ui";
+import { Button, IconButton, SegmentedControl, HoverTip } from "../components/ui";
 import { displayKey } from "../domain/displayLabels";
 import { degreeOf } from "../domain/harmony/degrees";
 import { progressionFunctions } from "../domain/harmony/chordFunction";
@@ -497,6 +497,7 @@ function TodayLoopCard({ entry, showDegrees, sound, onSwap, onPin, onVoicingLoop
               progressionName={progressionName(idea, block)}
               result={midiExport.result}
               disabledReason={midiExport.disabledReason}
+              compactStatus
               setToast={(message, tone) => notify({ message, tone })}
             />
           ) : null}
@@ -531,8 +532,9 @@ function TodayLoopCard({ entry, showDegrees, sound, onSwap, onPin, onVoicingLoop
         <Button variant="neutral" className="lv-home-go" onClick={onChordDojo}>
           <ChordDojoIcon size={16} />Chord Dojo で覚える
         </Button>
-        <Button variant="neutral" className="lv-home-go" onClick={onOpen} title="進行のページを開きます。コード名・音・タグ・メモを直して保存できます">
+        <Button variant="neutral" className="lv-home-go lv-tip-host" onClick={onOpen}>
           <Glyph d={PENCIL} />開いて編集
+          <HoverTip placement="top">進行のページを開きます。コード名・音・タグ・メモを直して保存できます</HoverTip>
         </Button>
       </div>
     </section>

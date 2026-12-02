@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { TransportButton } from "./TransportButton";
+import { HoverTip } from "./ui";
 
 type ButtonExtras = { "aria-label"?: string; "aria-pressed"?: boolean; title?: string; "data-testid"?: string };
 
@@ -50,8 +51,9 @@ export function PlaybackRow({
           ■ 停止
         </TransportButton>
       ) : null}
-      <TransportButton variant="neutral" disabled={disabled} aria-label="最初から" title="最初から" onClick={onBeginning} {...beginningProps}>
+      <TransportButton className="lv-tip-host" variant="neutral" disabled={disabled} aria-label="最初から" onClick={onBeginning} {...beginningProps}>
         |◀<span className="lv-playback-word"> 最初から</span>
+        <HoverTip placement="top">最初から</HoverTip>
       </TransportButton>
       <TransportButton
         variant="loop"

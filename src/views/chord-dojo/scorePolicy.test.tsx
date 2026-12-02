@@ -44,4 +44,24 @@ describe('compact practice staff keeps pitch anchors and readable notation',()=>
  it('keeps the entire compact answer out of hidden DOM and accessibility names',()=>{
   const html=renderToStaticMarkup(<GrandStaff compact/>);expect(html).not.toContain('<svg');expect(html).not.toContain('data-score-midi');expect(html).not.toContain('data-score-finger');
  });
+
+ describe('V410-01 viewport-stable practice staff',()=>{
+  it('keeps one viewBox and one height across every chord of a progression with extremes',()=>{
+   const chords=[
+    targetSnapshot('wide-low',symbol(0,'maj'),[36,43,48,55]),
+    targetSnapshot('wide-mid',symbol(7,'min'),[72,79,84,88]),
+    targetSnapshot('wide-high',symbol(2,'maj'),[40,47,60,95]),
+   ];
+   const htmls=chords.map(s=>renderToStaticMarkup(<GrandStaff compact snapshot={s} viewportSnapshots={chords} fingerLayout="aligned"/>));
+   const boxes=htmls.map(html=>html.match(/<svg[^>]*viewBox="([^"]+)"/)![1]);
+   expect(new Set(boxes).size).toBe(1);
+   for(const html of htmls){
+    expect(html).toContain('style="height:188px"');
+    expect(html.match(/data-score-midi=/g)?.length).toBeGreaterThanOrEqual(3);
+   }
+   const height=Number(boxes[0]!.trim().split(/\s+/)[3]);
+   // Readable, not collapsed into a few pixels by the highest/lowest chord.
+   expect(height).toBeGreaterThan(100);
+  });
+ });
 });

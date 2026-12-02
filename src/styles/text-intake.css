@@ -29,6 +29,49 @@
   background: #42d8c6;
 }
 .lv-text-intake-splitter:focus-visible { box-shadow: inset 0 0 0 2px rgb(66 216 198 / 45%); border-radius: 8px; }
+/* V410-01: the left/right boundary of the text intake (drag, or ←→ on the keyboard). */
+.lv-text-intake-col-splitter {
+  position: relative;
+  min-height: 0;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.lv-text-intake-col-splitter::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--lv-border);
+  content: "";
+  transition: background-color 120ms ease, width 120ms ease;
+}
+.lv-text-intake-col-splitter:hover::before,
+.lv-text-intake-col-splitter:focus-visible::before {
+  width: 2px;
+  background: var(--lv-accent);
+}
+/* V410-01: リセット — a words button beside 鍵盤で入れる, never an icon that can collide with ↺. */
+.lv-text-reset {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--lv-border-strong);
+  border-radius: 8px;
+  color: var(--lv-text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.lv-text-reset:hover:not(:disabled) {
+  border-color: var(--lv-accent);
+  color: var(--lv-accent);
+}
+.lv-text-reset:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
 .lv-text-intake-pane[data-editor-height="fixed"] .lv-text-intake-editor {
   flex: 0 0 var(--text-editor-height);
   height: var(--text-editor-height);
@@ -65,6 +108,7 @@
   .lv-text-intake-pane { display: none; border-right: 0; max-height: min(66dvh, 660px); }
   .lv-text-intake-pane-active { display: block; }
   .lv-text-intake-splitter { display: none; }
+  .lv-text-intake-col-splitter { display: none; }
   .lv-text-intake-bars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

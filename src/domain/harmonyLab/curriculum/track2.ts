@@ -26,6 +26,41 @@ const u5Pedal: readonly RawStep[] = [
   { degreeLabel: "I", notes: [48, 67, 72, 76], rootPc: 0, suffix: "", hint: "ペダルを保ったまま I へ戻ります" },
 ];
 
+const u5Canon: readonly RawStep[] = [
+  { degreeLabel: "I", notes: [60, 67, 72, 76], rootPc: 0, suffix: "", hint: "左手は {p:60} から、メジャースケールを1音ずつ下ります" },
+  { degreeLabel: "V/3", notes: [59, 67, 71, 74], rootPc: 7, suffix: "", bassPc: 11, slashBassPc: 11, motion: { kind: "common", fromMidi: 67, toMidi: 67 }, hint: "ベースを {p:59} へ下げ、上声の {p:67} はそのまま残します" },
+  { degreeLabel: "vi", notes: [57, 64, 69, 72], rootPc: 9, suffix: "m", hint: "左手は {p:57}。右手は共通音を残して近くへ動かします" },
+  { degreeLabel: "iii/3", notes: [55, 64, 67, 71], rootPc: 4, suffix: "m", bassPc: 7, slashBassPc: 7, hint: "左手は {p:55}。転回形で上声を近くに保ちます" },
+  { degreeLabel: "IV", notes: [53, 65, 69, 72], rootPc: 5, suffix: "", hint: "左手は {p:53} へ。右手は {p:72} を残します" },
+  { degreeLabel: "I/3", notes: [52, 64, 67, 72], rootPc: 0, suffix: "", bassPc: 4, slashBassPc: 4, hint: "左手は {p:52}。第1転回形で下行を続けます" },
+  { degreeLabel: "ii7", notes: [50, 65, 69, 72], rootPc: 2, suffix: "m7", hint: "左手は {p:50}。ここから {p:55} へ上がります" },
+  { degreeLabel: "V7", notes: [55, 59, 65, 71], rootPc: 7, suffix: "7", forbiddenPcs: omittedFifth(7), hint: "左手は {p:55}。第5音を省いた4声で着地を準備します" },
+  { degreeLabel: "I", notes: [60, 64, 67, 72], rootPc: 0, suffix: "", hint: "左手は {p:60} へ戻って終えます" },
+];
+
+const u5Drill4: RawDrill = {
+  meta: {
+    unitId: "triad-inversions", drillId: "canon-descending-bass", title: "4. カノン型の下行ベース（I – V/3 – vi – iii/3 – IV – I/3 – ii7 – V7 – I）",
+    summary: "左手がスケールを1音ずつ下り、右手は共通音を残して近くへ動きます", tonality: "major", defaultKeys: [0, 7, 10],
+    principle: "下行ベースと転回形の連結",
+  },
+  baseKey: 0, steps: u5Canon, bassEnvelope: "phrase",
+  examples: [
+    { id: "A", title: "すべてルート位置で跳躍する進行", steps: [
+      { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "ルート位置で押さえます" },
+      { degreeLabel: "V", notes: [55, 59, 62, 67], rootPc: 7, suffix: "", hint: "ルート位置で押さえます" },
+      { degreeLabel: "vi", notes: [57, 60, 64, 69], rootPc: 9, suffix: "m", hint: "ルート位置で押さえます" },
+      { degreeLabel: "iii", notes: [52, 55, 59, 64], rootPc: 4, suffix: "m", hint: "ルート位置で押さえます" },
+      { degreeLabel: "IV", notes: [53, 57, 60, 65], rootPc: 5, suffix: "", hint: "ルート位置で押さえます" },
+      { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "ルート位置で押さえます" },
+      { degreeLabel: "ii7", notes: [50, 53, 57, 60], rootPc: 2, suffix: "m7", hint: "ルート位置で押さえます" },
+      { degreeLabel: "V7", notes: [55, 59, 62, 65], rootPc: 7, suffix: "7", hint: "ルート位置で押さえます" },
+      { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "ルート位置へ戻ります" },
+    ] },
+    { id: "B", title: "転回形で左手がスケール下行する進行", steps: u5Canon },
+  ],
+};
+
 const unit5Drills: RawDrill[] = [
   {
     meta: {
@@ -97,6 +132,7 @@ const unit5Drills: RawDrill[] = [
       ] },
     ],
   },
+  u5Drill4,
 ];
 
 /* ---------------------------------------------------------------- Unit 6: passing chords */
@@ -292,6 +328,185 @@ const unit8Drills: RawDrill[] = [
   },
 ];
 
+/* ---------------------------------------------------------------- Unit 18: pedals and line clichés */
+
+const u18TonicB: readonly RawStep[] = [
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "左手の {p:48} を保ったまま押さえます" },
+  { degreeLabel: "IV/I", notes: [48, 65, 69, 72], rootPc: 5, suffix: "", bassPc: 0, slashBassPc: 0, motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "左手の {p:48} を動かさず、右手だけ IV の構成音へ" },
+  { degreeLabel: "V/I", notes: [48, 62, 67, 71], rootPc: 7, suffix: "", bassPc: 0, slashBassPc: 0, motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "左手の {p:48} を保ち、{c:7:} の濁りを聴きます" },
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "左手の {p:48} のまま I へ戻ります" },
+];
+const u18TonicA: readonly RawStep[] = [
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "ルート位置で押さえます" },
+  { degreeLabel: "IV", notes: [53, 65, 69, 72], rootPc: 5, suffix: "", hint: "左手は {p:53} へ動きます" },
+  { degreeLabel: "V", notes: [55, 62, 67, 71], rootPc: 7, suffix: "", hint: "左手は {p:55} へ動きます" },
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "ルート位置へ戻ります" },
+];
+
+const u18DominantB: readonly RawStep[] = [
+  { degreeLabel: "IV/V", notes: [55, 65, 69, 72], rootPc: 5, suffix: "", bassPc: 7, slashBassPc: 7, motion: { kind: "common", fromMidi: 55, toMidi: 55 }, hint: "左手の {p:55} を残したまま {c:5:} を重ねます" },
+  { degreeLabel: "V7", notes: [55, 59, 65, 71], rootPc: 7, suffix: "7", forbiddenPcs: omittedFifth(7), motion: { kind: "common", fromMidi: 55, toMidi: 55 }, hint: "左手の {p:55} を残したまま {c:7:7} へ" },
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "最後に左手を {p:48} へ下ろして解決します" },
+];
+const u18DominantA: readonly RawStep[] = [
+  { degreeLabel: "IV", notes: [53, 65, 69, 72], rootPc: 5, suffix: "", hint: "ルート位置で押さえます" },
+  { degreeLabel: "V7", notes: [55, 59, 65, 71], rootPc: 7, suffix: "7", forbiddenPcs: omittedFifth(7), hint: "ルート位置で押さえます" },
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "主和音へ解決します" },
+];
+
+const u18MinorB: readonly RawStep[] = [
+  { degreeLabel: "i", notes: [48, 63, 67, 72], rootPc: 0, suffix: "m", hint: "低い {p:48} を保ったまま押さえます" },
+  { degreeLabel: "i(maj7)", notes: [48, 63, 67, 71], rootPc: 0, suffix: "m(maj7)", bassPc: 0, motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "内声の {p:72} が {p:71} へ半音下がります" },
+  { degreeLabel: "i7", notes: [48, 63, 67, 70], rootPc: 0, suffix: "m7", motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "同じ声部が {p:70} へ半音下がります" },
+  { degreeLabel: "i6", notes: [48, 63, 67, 69], rootPc: 0, suffix: "m6", motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "同じ声部が {p:69} へ下がり、{c:0:m} の色が変わります" },
+];
+const u18MinorA: readonly RawStep[] = [
+  { degreeLabel: "i", notes: [48, 63, 67, 72], rootPc: 0, suffix: "m", hint: "低い {p:48} を保ったまま押さえます" },
+  { degreeLabel: "i", notes: [48, 63, 67, 72], rootPc: 0, suffix: "m", hint: "同じ形を保ちます" },
+  { degreeLabel: "i", notes: [48, 63, 67, 72], rootPc: 0, suffix: "m", hint: "同じ形を保ちます" },
+  { degreeLabel: "i", notes: [48, 63, 67, 72], rootPc: 0, suffix: "m", hint: "4ステップ目の着地を揃えます" },
+];
+
+const u18MajorB: readonly RawStep[] = [
+  { degreeLabel: "I", notes: [48, 52, 55, 67], rootPc: 0, suffix: "", hint: "左手の {p:48} を保ちます" },
+  { degreeLabel: "Iaug", notes: [48, 52, 56, 68], rootPc: 0, suffix: "aug", motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "上の声が {p:67} から {p:68} へ半音上がります" },
+  { degreeLabel: "I6", notes: [48, 52, 57, 69], rootPc: 0, suffix: "6", motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "同じ声が {p:69} へ上がります" },
+  { degreeLabel: "I7", notes: [48, 52, 58, 70], rootPc: 0, suffix: "7", motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "同じ声が {p:70} へ。ここから {c:5:} へ解決します" },
+  { degreeLabel: "IV", notes: [53, 60, 65, 69], rootPc: 5, suffix: "", motion: { kind: "resolve", fromMidi: 70, toMidi: 69 }, hint: "{p:70} が {p:69} へ半音下がり、{c:5:} へ着地します" },
+];
+const u18MajorA: readonly RawStep[] = [
+  { degreeLabel: "I", notes: [48, 52, 55, 67], rootPc: 0, suffix: "", hint: "左手の {p:48} を保ちます" },
+  { degreeLabel: "I", notes: [48, 52, 55, 67], rootPc: 0, suffix: "", hint: "同じ形を保ちます" },
+  { degreeLabel: "I", notes: [48, 52, 55, 67], rootPc: 0, suffix: "", hint: "同じ形を保ちます" },
+  { degreeLabel: "I", notes: [48, 52, 55, 67], rootPc: 0, suffix: "", hint: "同じ形を保ちます" },
+  { degreeLabel: "IV", notes: [53, 60, 65, 69], rootPc: 5, suffix: "", hint: "IV への到着拍を揃えます" },
+];
+
+const unit18Drills: RawDrill[] = [
+  {
+    meta: {
+      unitId: "pedal-and-line-cliche", drillId: "tonic-pedal", title: "1. トニックペダル（I – IV/I – V/I – I）",
+      summary: "左手の主音を保ったまま、右手だけで IV と V を重ねます", tonality: "major", defaultKeys: [0, 7, 10],
+      principle: "I ペダル上の IV・V",
+    },
+    baseKey: 0, steps: u18TonicB, bassEnvelope: "phrase",
+    examples: [
+      { id: "A", title: "左手がルート移動する（I – IV – V – I）", steps: u18TonicA },
+      { id: "B", title: "左手を I に固定する（I – IV/I – V/I – I）", steps: u18TonicB },
+    ],
+  },
+  {
+    meta: {
+      unitId: "pedal-and-line-cliche", drillId: "dominant-pedal", title: "2. ドミナントペダル（IV/V – V7 – I）",
+      summary: "左手の V 音を最初の2つで残し、最後に I へ下ろします", tonality: "major", defaultKeys: [0, 7, 10],
+      principle: "V ペダル上の IV",
+    },
+    baseKey: 0, steps: u18DominantB, bassEnvelope: "phrase",
+    examples: [
+      { id: "A", title: "IV – V7 – I（左手はルート移動）", steps: u18DominantA },
+      { id: "B", title: "IV/V – V7 – I（左手の V を残す）", steps: u18DominantB },
+    ],
+  },
+  {
+    meta: {
+      unitId: "pedal-and-line-cliche", drillId: "minor-line-cliche", title: "3. マイナー・ラインクリシェ（i – i(maj7) – i7 – i6）",
+      summary: "低い i を保ったまま、内声が半音ずつ下降します", tonality: "minor", defaultKeys: [0, 9, 2],
+      principle: "i 上の半音下行ライン",
+    },
+    baseKey: 0, steps: u18MinorB, bassEnvelope: "phrase",
+    examples: [
+      { id: "A", title: "動かない i（i – i – i – i）", steps: u18MinorA },
+      { id: "B", title: "内声が半音下降する（i – i(maj7) – i7 – i6）", steps: u18MinorB },
+    ],
+  },
+  {
+    meta: {
+      unitId: "pedal-and-line-cliche", drillId: "major-line-cliche", title: "4. メジャー・ラインクリシェ（I – Iaug – I6 – I7 – IV）",
+      summary: "上の声が G–G♯–A–B♭ と半音上行し、C7 → F で B♭→A へ解決します", tonality: "major", defaultKeys: [0, 7, 10],
+      principle: "I 上の半音上行ライン",
+    },
+    baseKey: 0, steps: u18MajorB, bassEnvelope: "phrase",
+    examples: [
+      { id: "A", title: "動かない I（I – I – I – I – IV）", steps: u18MajorA },
+      { id: "B", title: "上の声が半音上行する（I – Iaug – I6 – I7 – IV）", steps: u18MajorB },
+    ],
+  },
+];
+
+/* ---------------------------------------------------------------- Unit 19: diminished chords */
+
+const u19AscendingB: readonly RawStep[] = [
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "I から半音上の減7を通って ii7 へ向かいます" },
+  { degreeLabel: "♯Idim7", notes: [49, 64, 67, 70], rootPc: 1, suffix: "dim7", rootSpellHint: "sharp", requiredPcs: [1, 4, 7, 10], bassPc: 1, motion: { kind: "common", fromMidi: 64, toMidi: 64 }, hint: "ベースが {p:48} から {p:49} へ半音上がります" },
+  { degreeLabel: "ii7", notes: [50, 65, 69, 72], rootPc: 2, suffix: "m7", hint: "ベースがさらに {p:50} へ上がって着地します" },
+];
+const u19AscendingA: readonly RawStep[] = [
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "I を押さえます" },
+  { degreeLabel: "I", notes: [48, 64, 67, 72], rootPc: 0, suffix: "", hint: "I のまま保ちます" },
+  { degreeLabel: "ii7", notes: [50, 65, 69, 72], rootPc: 2, suffix: "m7", hint: "ii7 へ着地します" },
+];
+
+const u19DescendingB: readonly RawStep[] = [
+  { degreeLabel: "iii7", notes: [52, 67, 71, 74], rootPc: 4, suffix: "m7", hint: "iii7 から半音下の減7を通って ii7 へ下ります" },
+  { degreeLabel: "♭iiidim7", notes: [51, 66, 69, 72], rootPc: 3, suffix: "dim7", rootSpellHint: "flat", requiredPcs: [3, 6, 9, 0], bassPc: 3, motion: { kind: "common", fromMidi: 69, toMidi: 69 }, hint: "後半2和音で上声の {p:69} と {p:72} を同じ高さに残します" },
+  { degreeLabel: "ii7", notes: [50, 65, 69, 72], rootPc: 2, suffix: "m7", motion: { kind: "common", fromMidi: 69, toMidi: 69 }, hint: "共通音を残したまま、ベースだけが {p:50} へ下がります" },
+];
+const u19DescendingA: readonly RawStep[] = [
+  { degreeLabel: "iii7", notes: [52, 67, 71, 74], rootPc: 4, suffix: "m7", hint: "iii7 を押さえます" },
+  { degreeLabel: "iii7", notes: [52, 67, 71, 74], rootPc: 4, suffix: "m7", hint: "iii7 のまま保ちます" },
+  { degreeLabel: "ii7", notes: [50, 65, 69, 72], rootPc: 2, suffix: "m7", hint: "ii7 へ着地します" },
+];
+
+const u19CommonB: readonly RawStep[] = [
+  { degreeLabel: "Imaj7", notes: [48, 64, 67, 71], rootPc: 0, suffix: "maj7", hint: "ルート {p:48} を保ったまま押さえます" },
+  { degreeLabel: "Idim7", notes: [48, 63, 66, 69], rootPc: 0, suffix: "dim7", requiredPcs: [0, 3, 6, 9], bassPc: 0, motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "ルートを保ち、周りの声だけを動かします" },
+  { degreeLabel: "Imaj7", notes: [48, 64, 67, 71], rootPc: 0, suffix: "maj7", motion: { kind: "common", fromMidi: 48, toMidi: 48 }, hint: "同じルートのまま元の響きへ戻ります" },
+];
+const u19CommonA: readonly RawStep[] = [
+  { degreeLabel: "Imaj7", notes: [48, 64, 67, 71], rootPc: 0, suffix: "maj7", hint: "Imaj7 を押さえます" },
+  { degreeLabel: "Imaj7", notes: [48, 64, 67, 71], rootPc: 0, suffix: "maj7", hint: "Imaj7 のまま保ちます" },
+  { degreeLabel: "Imaj7", notes: [48, 64, 67, 71], rootPc: 0, suffix: "maj7", hint: "元の響きへ戻ります" },
+];
+
+const unit19Drills: RawDrill[] = [
+  {
+    meta: {
+      unitId: "passing-diminished", drillId: "ascending-dim7", title: "1. 上行パッシング dim7（I – ♯Idim7 – ii7）",
+      summary: "半音上行するベースで、I から ii7 へ滑らかにつなぎます", tonality: "major", defaultKeys: [0, 7, 10],
+      principle: "上行の半音経過",
+    },
+    baseKey: 0, steps: u19AscendingB, bassEnvelope: "phrase",
+    examples: [
+      { id: "A", title: "I – I – ii7（同拍数）", steps: u19AscendingA },
+      { id: "B", title: "I – ♯Idim7 – ii7（半音上行）", steps: u19AscendingB },
+    ],
+  },
+  {
+    meta: {
+      unitId: "passing-diminished", drillId: "descending-dim7", title: "2. 下行パッシング dim7（iii7 – ♭iiidim7 – ii7）",
+      summary: "半音下行するベースと、後半2和音の共通音を両立させます", tonality: "major", defaultKeys: [0, 7, 10],
+      principle: "下行の半音経過と共通音",
+    },
+    baseKey: 0, steps: u19DescendingB, bassEnvelope: "phrase",
+    examples: [
+      { id: "A", title: "iii7 – iii7 – ii7（同拍数）", steps: u19DescendingA },
+      { id: "B", title: "iii7 – ♭iiidim7 – ii7（半音下行＋共通音）", steps: u19DescendingB },
+    ],
+  },
+  {
+    meta: {
+      unitId: "passing-diminished", drillId: "common-tone-dim7", title: "3. 共通音ディミニッシュ（Imaj7 – Idim7 – Imaj7）",
+      summary: "ルートを保ったまま周囲の声を動かし、元の響きへ戻る装飾和音です", tonality: "major", defaultKeys: [0, 7, 10],
+      principle: "共通音を軸にした装飾",
+    },
+    baseKey: 0, steps: u19CommonB, bassEnvelope: "phrase",
+    examples: [
+      { id: "A", title: "Imaj7 – Imaj7 – Imaj7", steps: u19CommonA },
+      { id: "B", title: "Imaj7 – Idim7 – Imaj7", steps: u19CommonB },
+    ],
+  },
+];
+
 /* ---------------------------------------------------------------- Track 2 units */
 
 const UNITS: readonly RawUnit[] = [
@@ -326,6 +541,22 @@ const UNITS: readonly RawUnit[] = [
       abSummary: "同じ位置へ飛び直す vs 完全形⇄省略形交互連結",
     },
     drills: unit8Drills,
+  },
+  {
+    meta: {
+      unitId: "pedal-and-line-cliche", trackId: "T2", title: "ペダルポイントとラインクリシェ",
+      summary: "ペダル音を保つ聴き比べと、半音で動く内声のラインを作ります",
+      abSummary: "左手のルート移動 vs ペダル固定（I – IV/I – V/I – I）",
+    },
+    drills: unit18Drills,
+  },
+  {
+    meta: {
+      unitId: "passing-diminished", trackId: "T2", title: "ディミニッシュの使い方 ― 上行・下行・共通音",
+      summary: "減7和音を上行・下行の経過と、共通音を残す装飾として使います",
+      abSummary: "減7を挟まない vs 半音経過・共通音で挟む",
+    },
+    drills: unit19Drills,
   },
 ];
 

@@ -597,7 +597,9 @@ test("P8.9-09b 続きから strip keeps 7-character chord names whole and plays 
   );
   await capture.getByTestId("text-progression-name").fill("Continue strip");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  // V410-01: a text save lands in the Vault with the new progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.getByTestId("vault-preview")).toBeVisible();
 
   for (const [width, height, cells] of [[1920, 1080, 16], [1440, 900, 16], [960, 1032, 8], [768, 640, 8]] as const) {
     await page.setViewportSize({ width, height });

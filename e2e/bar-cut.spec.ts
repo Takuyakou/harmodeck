@@ -26,12 +26,9 @@ async function cutBarFromRuler(page: Page, bar: number) {
 }
 
 async function saveNewIdea(page: Page, title: string) {
-  await saveForm(page).getByRole("button", { name: /Vault に保存|曲全体を保存/, exact: true }).click();
-  const form = page.locator('form[role="dialog"]:has(input[name="progression-title"])');
-  await expect(form).toBeVisible();
-  await form.locator('input[name="progression-title"]').fill(title);
-  await form.getByRole("button", { name: /保存/, exact: true }).click();
-  await expect(form).toBeHidden();
+  await saveForm(page).getByTestId("correction-save-name").fill(title);
+  await saveForm(page).getByTestId("correction-save-direct").click();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
 }
 
 test("P17-02 bar row: right-click removes the bar, closes the gap, and Ctrl+Z restores", async ({ page }) => {

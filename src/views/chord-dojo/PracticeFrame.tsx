@@ -5,6 +5,7 @@ import {Volume2} from 'lucide-react';
 import {openMidiPanel} from '../../liveMidi/midiPanel';
 import {DojoBackButton} from './DojoBackButton';
 import {ChordName} from '../../components/ChordName';
+import {HoverTip} from '../../components/ui';
 
 /**
  * The parts the four practice screens of 定番の進行 share (the standard progressions, their random key, Original Practice, Jazz Progressions):
@@ -68,7 +69,7 @@ export function PracticeCard({degree,name,notes,state,hint,playing,sound=true,ma
 export function DojoHelp({label,text,testId}:{label:string;text:string;testId?:string}){
  const [open,setOpen]=useState(false),id=useId();
  return <span className="dojo-help">
-  <button type="button" className="dojo-help-button" aria-label={label} aria-expanded={open} aria-controls={id} title={text} data-testid={testId} onClick={()=>setOpen(o=>!o)}>?</button>
+  <button type="button" className="dojo-help-button lv-tip-host" aria-label={label} aria-expanded={open} aria-controls={id} data-testid={testId} onClick={()=>setOpen(o=>!o)}>?<HoverTip placement="bottom">{text}</HoverTip></button>
   <span id={id} className="dojo-help-text" role="note" hidden={!open}>{text}</span>
  </span>;
 }

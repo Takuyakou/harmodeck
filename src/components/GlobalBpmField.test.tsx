@@ -244,21 +244,25 @@ it("a preset sets the value, closes the list and puts the cursor on the value; o
   expect(document.activeElement).toBe(value());
   await press();
   expect(pressed()).toEqual(["80"]);
-  for (const preset of ["60", "100", "140"]) {
+  for (const preset of ["40", "60", "100", "140"]) {
     await click(presetButton(preset));
     expect(shown()).toBe(Number(preset));
     await press();
   }
 });
 
-it("−5 and +5 change by 5 and keep the list open", async () => {
+it("−10 / −5 / +5 / +10 change by that step and keep the list open", async () => {
   await render();
   await press();
-  await click(popover()!.querySelector("[aria-label='5 上げる']")!);
-  expect(shown()).toBe(125);
+  await click(popover()!.querySelector("[aria-label='10 上げる']")!);
+  expect(shown()).toBe(130);
   expect(popover()).not.toBeNull();
+  await click(popover()!.querySelector("[aria-label='5 上げる']")!);
+  expect(shown()).toBe(135);
   await click(popover()!.querySelector("[aria-label='5 下げる']")!);
   await click(popover()!.querySelector("[aria-label='5 下げる']")!);
+  expect(shown()).toBe(125);
+  await click(popover()!.querySelector("[aria-label='10 下げる']")!);
   expect(shown()).toBe(115);
   expect(popover()).not.toBeNull();
 });

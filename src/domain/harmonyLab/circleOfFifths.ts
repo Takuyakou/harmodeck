@@ -136,6 +136,25 @@ export const COF_SCALE_FINGERINGS: Record<HarmonyKey, { readonly right: readonly
   10: { right: [2, 1, 2, 3, 1, 2, 3, 4], left: [3, 2, 1, 4, 3, 2, 1, 2] },
 };
 
+/**
+ * V410-01: Step 3 (I – IV – V7 – I) left-hand bass fingering, in fifths position. When V is a white key the thumb
+ * takes it; when V is black the thumb stays off it and L3 → L2 walk down to the black key.
+ */
+const WHITE_V_KEYS = new Set<HarmonyKey>([0, 7, 2, 9, 4, 5, 10]);
+export const COF_CADENCE_BASS_FINGERINGS: Record<HarmonyKey, readonly [number, number, number, number]> = Object.fromEntries(
+  COF_ORDER.map((key) => [key, WHITE_V_KEYS.has(key) ? [5, 2, 1, 5] : [5, 3, 2, 5]]),
+) as unknown as Record<HarmonyKey, readonly [number, number, number, number]>;
+
+/** Step 2: the key's standard scale left hand, one finger for each of the seven triads' bass notes. */
+export function cofStep2BassFinger(key: HarmonyKey, index: number): number {
+  return COF_SCALE_FINGERINGS[key].left.slice(0, 7)[index] ?? 1;
+}
+
+/** Step 3: the fifths-position bass finger of the chord at `index`. */
+export function cofStep3BassFinger(key: HarmonyKey, index: number): number {
+  return COF_CADENCE_BASS_FINGERINGS[key][index] ?? 1;
+}
+
 export function cofScaleFingerLabels(keyPc: HarmonyKey, rootMidi: number, hand: CofFingeringHand): ReadonlyMap<number, string> {
   const fingers = COF_SCALE_FINGERINGS[keyPc][hand];
   const labels = new Map<number, string>();

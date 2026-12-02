@@ -69,6 +69,23 @@ export class MiniWindowController {
   }
 }
 
+/**
+ * V410-01: ← メイン画面 brings the main window forward first; only a real success closes the mini window.
+ * A failed restore leaves it open, so a player never loses the place they were playing.
+ */
+export async function showMainThenCloseMini(
+  controller: Pick<MiniWindowController, "showMain">,
+  closeMini: () => Promise<void>,
+): Promise<boolean> {
+  try {
+    await controller.showMain();
+  } catch {
+    return false;
+  }
+  await closeMini();
+  return true;
+}
+
 export function clampWindowBounds(
   bounds: WindowBounds,
   monitors: readonly MonitorWorkArea[],

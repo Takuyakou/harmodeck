@@ -19,7 +19,9 @@ async function saveTextProgression(page: Page, name = "P22-03 Home Fixture") {
   await capture.getByTestId("text-progression-input").fill("| Cmaj7 | Am7 | Dm7 | G7 | Em7 | A7 | Dm7 | G7 |");
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   await page.locator('[data-nav="home"]').click();
   await expect(page.getByTestId("home-continue")).toBeVisible();
 }

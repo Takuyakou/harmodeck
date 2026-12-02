@@ -1,4 +1,4 @@
-import {expect,test,type Page} from '@playwright/test';
+﻿import {expect,test,type Page} from '@playwright/test';
 import {assertNoHorizontalOverflow} from './helpers/app';
 import { stageMicrophone } from './helpers/bass-stage';
 import { backToVault, bassPracticeFromVault, practiceFromVault } from "./helpers/practice";
@@ -26,11 +26,11 @@ test('P10.4 range loops for its full span, endpoints adjust, version defaults to
  await cards(page).first().click({button:'right'});await page.getByRole('menuitem',{name:'ここから保存する範囲を選ぶ'}).click();await cards(page).nth(2).click({button:'right'});await page.keyboard.press('Escape');await expect(page.getByTestId('correction-range-chip')).toHaveCount(0);
 });
 test('P10.4 candidates, note move/add, split/delete/boundary, save-aware navigation and text keyboard',async({page})=>{
- await open(page);await cards(page).first().click();await page.getByTestId('correction-name-candidates').getByRole('button').first().click();await expect(cards(page).first()).toContainText('変更');
+ await open(page);await cards(page).first().click();await page.locator('[data-testid=correction-name-candidates] button:not([data-start])').nth(1).click();await expect(cards(page).first()).toContainText('変更');
  await page.getByRole('combobox',{name:'この曲の進行',exact:true}).selectOption('10400000-0000-4000-8000-000000000002');const guard=page.getByRole('dialog',{name:'変更を保存しますか？'});await expect(guard).toBeVisible();await guard.getByRole('button',{name:/^戻る/}).click();await expect(page.getByRole('combobox',{name:'この曲の進行',exact:true})).toHaveValue('10400000-0000-4000-8000-000000000001');
  await page.getByTestId('correction-undo').click();await page.getByTestId('correction-mode-edit').click();const note=notes(page).first();await note.scrollIntoViewIfNeeded();const box=await note.boundingBox();if(!box)throw new Error('note missing');await page.mouse.move(box.x+12,box.y+2);await page.mouse.down();await page.mouse.move(box.x+12,box.y-4,{steps:3});await page.mouse.up();await expect(page.locator('.lv-cw-note[data-card="p104-0"][data-kind="manual"]')).toHaveCount(1);
  await page.getByTestId('correction-add-note').click();await page.getByRole('group',{name:'足す音を選ぶ'}).getByRole('button').nth(1).click();await expect(page.locator('.lv-cw-note[data-card="p104-0"][data-kind="manual"]')).toHaveCount(2);
- await page.getByTestId('correction-card-actions').getByRole('button',{name:/分けて足す/}).click();await expect(cards(page)).toHaveCount(9);await page.getByTestId('correction-undo').click();await expect(cards(page)).toHaveCount(8);
+ await page.getByTestId('correction-card-actions').getByRole('button',{name:/2つに分割|分ける/}).click();await expect(cards(page)).toHaveCount(9);await page.getByTestId('correction-undo').click();await expect(cards(page)).toHaveCount(8);
  if(await page.getByTestId('progression-memo-add').isVisible())await page.getByTestId('progression-memo-add').click();await page.getByLabel('メモ',{exact:true}).fill('Space N S Del メモ');await page.keyboard.press('Space');await expect(page.getByTestId('correction-play-song')).toHaveText('▶ 再生');
  await page.locator('[data-nav="home"]').click();const leave=page.getByRole('dialog');await expect(leave).toContainText('保存して移る');await leave.getByRole('button',{name:'保存して移る',exact:true}).click();await expect(page.locator('[data-progression-detail-view]')).toHaveCount(0);
  // P26 C9e: the left nav's Vault brings back the progression page that was left.
@@ -54,7 +54,7 @@ test('C9e: left nav away from a progression page, then left nav Vault, reopens t
  await page.locator('[data-nav="home"]').click();await expect(main).toHaveAttribute('aria-label','ホーム');await page.locator('[data-nav="vault"]').click();await expect(page.locator('.lv-vault')).toBeVisible();await expect(detail).toHaveCount(0);
 });
 test('C9e: 保存しない on leaving a changed progression page by the left nav; the left nav Vault reopens the page as saved',async({page})=>{
- await open(page);await cards(page).first().click();await page.getByTestId('correction-name-candidates').getByRole('button').first().click();await expect(cards(page).first()).toContainText('変更');
+ await open(page);await cards(page).first().click();await page.locator('[data-testid=correction-name-candidates] button:not([data-start])').nth(1).click();await expect(cards(page).first()).toContainText('変更');
  await page.locator('[data-nav="home"]').click();const leave=page.getByRole('dialog',{name:'変更を保存しますか？'});await expect(leave).toBeVisible();await leave.getByRole('button',{name:'保存しない',exact:true}).click();
  await expect(page.locator('#main-content')).toHaveAttribute('aria-label','ホーム');
  await page.locator('[data-nav="vault"]').click();await expect(page.locator('[data-progression-detail-view]')).toBeVisible();
@@ -64,7 +64,7 @@ test('C9e: 保存しない on leaving a changed progression page by the left nav
 test('P10.4 long progression and four viewport sizes have no horizontal overflow',async({page})=>{await open(page,true);await page.getByRole('button',{name:'全体',exact:true}).click();await expect(cards(page)).toHaveCount(70);for(const [width,height] of [[1920,1080],[1440,900],[960,1032],[768,640]]){await page.setViewportSize({width:width!,height:height!});await assertNoHorizontalOverflow(page);await expect(page.getByTestId('correction-piano-roll')).toBeVisible();}await page.getByTestId('correction-go-start').click();await expect(page.getByTestId('correction-position')).toHaveCount(0);});
 
 test('P10.4 edited text split and range version enter Voicing Loop using saved cards',async({page})=>{
- await open(page,'text');await cards(page).first().click();await page.getByTestId('correction-card-actions').getByRole('button',{name:/分けて足す/}).click();await expect(cards(page)).toHaveCount(6);
+ await open(page,'text');await cards(page).first().click();await page.getByTestId('correction-card-actions').getByRole('button',{name:/2つに分割|分ける/}).click();await expect(cards(page)).toHaveCount(6);
  await backToVault(page);await page.getByRole('dialog',{name:'変更を保存しますか？'}).getByRole('button',{name:'保存して移る',exact:true}).click();await practiceFromVault(page,'Voicing Loop','P10.4 合成曲');await expect(page.getByTestId('voicing-loop-workspace')).toBeVisible();
  await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/進行を開く/}).click();await expect(cards(page)).toHaveCount(6);
  await cards(page).nth(3).click({button:'right'});await page.getByRole('menuitem',{name:'ここから保存する範囲を選ぶ'}).click();await cards(page).nth(4).click({button:'right'});await expect(page.getByTestId('correction-range-chip')).toBeVisible();await page.getByRole('button',{name:'別の版として保存',exact:true}).click();const dialog=page.getByRole('dialog',{name:'別の版として保存',exact:true});await expect(dialog.getByRole('radio').nth(1)).toBeChecked();await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(cards(page)).toHaveCount(2);
@@ -86,7 +86,7 @@ test('P10.4 saved edited MIDI notes reach Bass Listen/Play and discard uses the 
  await expect(bassline.getByTestId('bassline-record')).toBeEnabled();
  await bassline.getByTestId('bassline-record').click();await expect.poll(async()=>(await played())?.mode).toBe('play');expect((await played())?.notes[0]).toEqual([64,67]);
  await bassline.getByTestId('bassline-stop').click();
- await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/進行を開く/}).click();await cards(page).first().click();await page.getByTestId('correction-name-candidates').getByRole('button').first().click();
+ await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/進行を開く/}).click();await cards(page).first().click();await page.locator('[data-testid=correction-name-candidates] button:not([data-start])').nth(1).click();
  await backToVault(page);await page.getByRole('dialog',{name:'変更を保存しますか？'}).getByRole('button',{name:'保存しない',exact:true}).click();await bassPracticeFromVault(page,'P10.4 合成曲');await closeConditions();await expect(bassline).toBeVisible();
  await bassline.getByTestId('bassline-listen').click();await expect.poll(async()=>(await played())?.mode).toBe('listen');expect((await played())?.notes[0]).toEqual([64,67]);
 });

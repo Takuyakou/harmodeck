@@ -139,7 +139,7 @@ export function useCorrectionShortcuts(options: CorrectionShortcutsOptions) {
       else if ((key === "s" || key === "S") && selected) { handled(); edit((model) => splitCard(model, selected.id)); }
       else if (key === "y" || key === "Y") { handled(); markAndNext(); }
       else if (key === "F2" && selected) { handled(); openNameEditor(selected.id); }
-      else if (/^[1-4]$/.test(key) && selected) {
+      else if (/^[1-9]$/.test(key) && selected) {
         const name = (progression ? progression.namesFor(present, selected) : nameCandidatesFor(selected, present.notes.filter((note) => note.cardId === selected.id)))[Number(key) - 1];
         if (name) { handled(); pickName(name, selected.id); }
       }

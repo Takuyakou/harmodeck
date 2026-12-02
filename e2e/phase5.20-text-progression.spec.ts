@@ -102,8 +102,8 @@ test("P5.20 production Text Progression Entry saves and reaches its supported do
   // The panel's own save goes through the text save adapter and never starts MIDI analysis.
   await capture.getByTestId("text-progression-name").fill(textTitle);
   await capture.getByTestId("text-progression-save").click();
-  // P26 C12y: no notice after a save from 取り込む; the saved text opens from the Vault's 「Voicing Loop で弾く」.
-  await expect(capture.getByTestId("text-progression-save")).toContainText("保存しました");
+  // V410: a successful save lands in the Vault with the new progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
   await openSavedProgressionInVoicingLoop(page, textTitle);
   const voicingLoop = page.getByTestId("voicing-loop-workspace");
   await expect(voicingLoop).toBeVisible();

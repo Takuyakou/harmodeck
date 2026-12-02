@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.1.0 - 2026-12-02
+
+- **Branding**: new **1-B fan-deck** icon across the title bar, startup screen, MIDI analysis cover, app icons (PNG/ICO/ICNS) and the Windows installers. NSIS and WiX installers now use the Japanese A-1 dark-navy layout and Japanese UI (`ja-JP` MSI), with sidebar/header/dialog/banner images.
+- **Harmony Lab**: expanded to **19 units / 64 drills** (Unit 5-4 canon bass; Unit 18 pedal points and line clichés; Unit 19 passing diminished chords). Added A/B checks, all-key bass envelopes, the circle-of-fifths left-hand fingering for Steps 2–3, and a keyboard fix so keys still held from the previous card are not drawn red while released.
+- **Progression editor**: two-row save footer with the session-start chord chip, a note-range baseline taken from every sounding pitch (5 semitones of air, at least 24 rows, edge-aware), a compact two-row 和音/ベース/外した display in 確かめる, a custom teal align-notes check with no toggle jitter, and a stable inspector gutter.
+- **MIDI capture**: one-click save from the form name (no second popover), a startup-style loading cover that keeps the current editor and undo history mounted while reading, no more “解析しました” toast, and removal of save-by-section.
+- **Live MIDI**: ×/Esc now only closes the import dialog (the small window is not reopened), 「続けて弾く」returns to Live MIDI, and the footer is reordered around the primary save with an outlined destructive action.
+- **Everywhere**: native `title=` tooltips replaced by the shared `<HoverTip>` (header, playback, Vault, progression editor, Harmony Lab/Circle of Fifths, title bar), with auto-flip for Vault list rows and folder drawers; Vault chips stay inside the scrolled list.
+- **Docs**: refreshed README/README.en with the new hero, 19-unit/64-drill Harmony Lab, a 7-shot gallery and the `HarmoDeck_<version>_x64_ja-JP.msi` download name; added a GitHub Social Preview.
+- **Data**: v3.3.0/v4.0.0 data opens as-is (`fileVersion` 1–4, `harmony-lab-v1.json`, all `loop-vault:*` keys unchanged). See [release notes](docs/release/v4.1.0/release-notes.md).
+
 ## 4.0.0 - 2026-12-02
 
 - **App rename to HarmoDeck**: Renamed from Loop Vault to **HarmoDeck** across the window title, in-app header, Settings, dialogs, Live MIDI window, MIDI export track names, and documentation. App identifier (`com.takuyakou.loopvault`) and all local storage keys/paths remain unchanged, so v3.3.0 data opens as-is.

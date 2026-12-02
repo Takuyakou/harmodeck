@@ -1,60 +1,24 @@
-import { FingeringRankerComparisonSettings } from "../voicingPractice/FingeringRankerComparisonSettings";
 import { appDataDir } from "@tauri-apps/api/path";
 import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { prefersReducedMotion } from "../components/motion/Presence";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { CorrectionMetricsSettings } from "../components/CorrectionMetricsSettings";
 import { LiveMidiSettingsSection } from "../components/LiveMidiSettingsSection";
 import { SettingsRow } from "../components/SettingsRow";
 import { BassPracticeRecordingSettingsSection } from "../features/bass-practice/recording/ui/BassPracticeRecordingSettingsSection";
 import { deleteOpenAiApiKey, getOpenAiApiKeyStatus, isLlmDesktopAvailable } from "../llm/bridge";
 import { loadUseStandardTitleBar, saveUseStandardTitleBar } from "../components/shell/shellPreferences";
-import { ChevronDownIcon } from "../components/icons";
 import { Button, Select, StatusMessage, Switch } from "../components/ui";
 import { useMidiConnection } from "../liveMidi/useMidiConnection";
 import { JAZZ_VAULT_DATA_PATH } from "../storage/jazzVaultStorage";
 import type { SongIdea } from "../domain/types";
 import type { AppCopy } from "../i18n";
 import { defaultVaultStore } from "../store/defaultVaultStore";
-import {
-  deleteAnalysisFeedback,
-  exportAnalysisFeedback,
-  isAnalysisFeedbackEnabled,
-  setAnalysisFeedbackEnabled,
-} from "../storage/analysisFeedbackStorage";
-import {
-  deleteLabelCorrectionLog,
-  exportLabelCorrectionLog,
-} from "../storage/labelCorrectionLogStorage";
-import {
-  deleteRoleCorrectionLog,
-  exportRoleCorrectionLog,
-} from "../storage/roleCorrectionLogStorage";
-import {
-  deleteDifferenceReviews,
-  deletePromotedCorrections,
-  deleteRealEvaluationData,
-  openRealEvaluationFolder,
-  rebuildLocalMidiSourceIndex,
-} from "../storage/realEvaluationStorage";
-import {
-  analysisProfileFeatureDefaults,
-  getAccuracyFirstFeatureFlags,
-  getAnalysisProfileSettings,
-  setAccuracyFirstFeatureFlags,
-  setAnalysisProfile,
-  type AnalysisProfile,
-} from "../storage/accuracyFirstSettings";
-import {
-  getPreAnalysisSourceSelectionSettings,
-  setPreAnalysisSourceSelectionSettings,
-} from "../storage/preAnalysisSettings";
 import { Copy, Download, FolderOpen, RotateCcw, Trash2, Upload } from "lucide-react";
 import type { StoreApi } from "zustand/vanilla";
 import type { LiveMidiStoreState } from "../liveMidi/liveMidiStore";
 import { loopVaultBuildInfo } from "../buildInfo";
-
 /**
  * Scrolls only the app's content area (#main-content) to a section. `scrollIntoView` would also
  * scroll the fixed app frame, which clips the title bar and header.
@@ -63,16 +27,17 @@ function scrollToSection(id: string) {
   const section = document.getElementById(id);
   const main = document.getElementById("main-content");
   if (!section || !main) return;
-  main.scrollTop += section.getBoundingClientRect().top - main.getBoundingClientRect().top - 12;
+  // V410-01: glide to the section (the reduced-motion setting keeps the jump).
+  const top = main.scrollTop + section.getBoundingClientRect().top - main.getBoundingClientRect().top - 12;
+  main.scrollTo({ top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
 }
 
-/** Left list of the settings screen: [section id, label]. P23-26 S1: five groups, the MIDI one merged. */
+/** Left list of the settings screen: [section id, label]. V410-01: four groups (「開発者向け」 is gone). */
 const settingsSections = [
   ["settings-general", "表示"],
   ["settings-audio-midi", "MIDI 入力"],
   ["settings-data", "データ"],
   ["settings-about", "このアプリについて"],
-  ["settings-developer", "開発者向け"],
 ] as const;
 
 /** P23-26 S6: `data-20261111-0930.json` → 「11月11日 9:30」 in this PC's own clock. */
@@ -145,16 +110,7 @@ export function SettingsView({
   const [dataPath, setDataPath] = useState<string>(ui.dataPathFallback);
   const [importMode, setImportMode] = useState<"replace" | "merge">("merge");
   const [showAllBackups, setShowAllBackups] = useState(false);
-  const [analysisExpanded, setAnalysisExpanded] = useState(false);
-  const [feedbackEnabled, setFeedbackEnabled] = useState(isAnalysisFeedbackEnabled);
   const [standardTitleBar, setStandardTitleBar] = useState(loadUseStandardTitleBar);
-  const [analysisProfile, setAnalysisProfileState] = useState(
-    () => getAnalysisProfileSettings().profile,
-  );
-  const [accuracyFirst, setAccuracyFirst] = useState(getAccuracyFirstFeatureFlags);
-  const [preAnalysisSettings, setPreAnalysisSettings] = useState(
-    getPreAnalysisSourceSelectionSettings,
-  );
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation>();
   const [confirmationBusy, setConfirmationBusy] = useState(false);
   const [dataOperation, setDataOperation] = useState<"export" | "import">();
@@ -289,127 +245,6 @@ export function SettingsView({
     });
   }
 
-  function updateFeedbackEnabled(enabled: boolean) {
-    setFeedbackEnabled(enabled);
-    setAnalysisFeedbackEnabled(enabled);
-  }
-
-  function updateAccuracyFirst(
-    key: keyof typeof accuracyFirst,
-    enabled: boolean,
-  ) {
-    if (!analysisProfileFeatureDefaults[analysisProfile][key]) return;
-    setAccuracyFirst((current) => {
-      const next = { ...current, [key]: enabled };
-      setAccuracyFirstFeatureFlags(next);
-      return next;
-    });
-  }
-
-  function updateAnalysisProfile(profile: AnalysisProfile) {
-    setAnalysisProfile(profile);
-    setAnalysisProfileState(profile);
-    setAccuracyFirst(getAnalysisProfileSettings().flags);
-  }
-
-  function updatePreAnalysisSetting(
-    key: keyof typeof preAnalysisSettings,
-    enabled: boolean,
-  ) {
-    setPreAnalysisSettings((current) => {
-      const next = { ...current, [key]: enabled };
-      setPreAnalysisSourceSelectionSettings(next);
-      return next;
-    });
-  }
-
-  function clearFeedback() {
-    setPendingConfirmation({
-      title: ui.deleteCorrectionTitle,
-      description: ui.deleteCorrectionDescription,
-      confirmLabel: ui.delete,
-      action: async () => {
-        await Promise.all([
-          deleteAnalysisFeedback(),
-          deleteLabelCorrectionLog(),
-          deleteRoleCorrectionLog(),
-        ]);
-        setToast(ui.correctionDeleted);
-      },
-    });
-  }
-
-  async function exportCorrectionLog() {
-    if (!("__TAURI_INTERNALS__" in window)) {
-      setToast(ui.exportDesktopOnly);
-      return;
-    }
-    const target = await saveFileDialog({
-      defaultPath: `loopvault-label-corrections-${timestampForFile(new Date())}.jsonl`,
-      filters: [{ name: "JSONL", extensions: ["jsonl"] }],
-    });
-    if (!target) return;
-    try {
-      const count = await exportLabelCorrectionLog(target);
-      setToast(ui.correctionExported(count));
-    } catch {
-      setToast(ui.correctionExportFailed);
-    }
-  }
-
-  async function exportProgressionFeedback() {
-    if (!("__TAURI_INTERNALS__" in window)) {
-      setToast(ui.exportDesktopOnly);
-      return;
-    }
-    const target = await saveFileDialog({
-      defaultPath: `loopvault-analysis-feedback-${timestampForFile(new Date())}.jsonl`,
-      filters: [{ name: "JSONL", extensions: ["jsonl"] }],
-    });
-    if (!target) return;
-    try {
-      const count = await exportAnalysisFeedback(target);
-      setToast(ui.feedbackExported(count));
-    } catch {
-      setToast(ui.correctionExportFailed);
-    }
-  }
-
-  async function exportRoleCorrections() {
-    if (!("__TAURI_INTERNALS__" in window)) {
-      setToast(ui.exportDesktopOnly);
-      return;
-    }
-    const target = await saveFileDialog({
-      defaultPath: `loopvault-role-corrections-${timestampForFile(new Date())}.jsonl`,
-      filters: [{ name: "JSONL", extensions: ["jsonl"] }],
-    });
-    if (!target) return;
-    try {
-      const count = await exportRoleCorrectionLog(target);
-      setToast(`役割修正ログを${count}件書き出しました。`);
-    } catch {
-      setToast("役割修正ログを書き出せませんでした。");
-    }
-  }
-
-  async function runEvaluationAction(action: () => Promise<void>, successMessage: string) {
-    try {
-      await action();
-      setToast(successMessage);
-    } catch (actionError) {
-      setToast(actionError instanceof Error ? actionError.message : ui.operationFailed);
-    }
-  }
-
-  function confirmEvaluationDeletion(action: () => Promise<void>, title: string, successMessage: string) {
-    setPendingConfirmation({
-      title,
-      description: ui.irreversibleConfirm(title),
-      confirmLabel: ui.delete,
-      action: () => runEvaluationAction(action, successMessage),
-    });
-  }
 
   async function confirmPendingAction() {
     if (!pendingConfirmation || confirmationLockRef.current) return;
@@ -426,14 +261,6 @@ export function SettingsView({
     }
   }
 
-  async function rebuildSourceIndex() {
-    try {
-      const count = await rebuildLocalMidiSourceIndex(ideas);
-      setToast(ui.sourceIndexRebuilt(count));
-    } catch (actionError) {
-      setToast(actionError instanceof Error ? actionError.message : ui.sourceIndexFailed);
-    }
-  }
 
   return (
     <div className="lv-settings-host" data-testid="settings-view">
@@ -447,7 +274,6 @@ export function SettingsView({
             data-current={currentSection === target || undefined}
             aria-current={currentSection === target ? "true" : undefined}
             onClick={() => {
-              if (target === "settings-developer") setAnalysisExpanded(true);
               setCurrentSection(target);
               window.requestAnimationFrame(() => scrollToSection(target));
             }}
@@ -583,6 +409,8 @@ export function SettingsView({
                 {showAllBackups ? ui.showLatestFive : ui.showAll}
               </Button>
             ) : null}
+            {/* V410-01: only an environment that still has an old key shows this (nothing is drawn otherwise). */}
+            <StoredApiKeyRemoval setToast={setToast} />
           </div>
         </section>
 
@@ -609,175 +437,15 @@ export function SettingsView({
               Salamander Grand Piano V3 by Alexander Holm · CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
             </p>
           </div>
+          {/* V410-01: the build information lives here now (the 「開発者向け」 tab is gone). */}
+          <div className="lv-settings-divider grid gap-1 text-xs text-[var(--lv-text-muted)] sm:grid-cols-2" aria-label="ビルドの情報" data-testid="loop-vault-build-info">
+            <h3 className="lv-settings-subtitle sm:col-span-2">ビルドの情報</h3>
+            <span>{ui.appVersion(loopVaultBuildInfo.version)}</span>
+            <span>{ui.buildCommit(loopVaultBuildInfo.commit)}</span>
+            <span>{ui.buildDate(loopVaultBuildInfo.builtAt)}</span>
+          </div>
         </section>
 
-        <section id="settings-developer" className="lv-settings-card" aria-labelledby="settings-developer-title">
-          <h2 id="settings-developer-title">
-            <button
-              type="button"
-              className="lv-settings-disclosure"
-              aria-expanded={analysisExpanded}
-              aria-controls="settings-analysis-content"
-              aria-describedby="settings-analysis-help"
-              onClick={() => setAnalysisExpanded((value) => !value)}
-            >
-              <span className="lv-settings-card-title">開発者向け</span>
-              <ChevronDownIcon size={16} className={analysisExpanded ? "rotate-180" : ""} />
-            </button>
-          </h2>
-          <p id="settings-analysis-help" className="lv-settings-help">{ui.analysisHelp}</p>
-          {analysisExpanded ? (
-            <div id="settings-analysis-content" className="text-sm">
-              <FingeringRankerComparisonSettings />
-              <CorrectionMetricsSettings />
-              <div className="lv-settings-divider">
-                <h3 className="lv-settings-subtitle">{ui.analysis}</h3>
-                <h4 className="mt-3 font-semibold">{ui.accuracyFirstTitle}</h4>
-                <p className="mt-1 text-[var(--lv-text-muted)]">{ui.accuracyFirstHelp}</p>
-                <fieldset className="mt-4">
-                  <legend className="text-xs font-semibold text-[var(--lv-text-secondary)]">
-                    {ui.analysisProfile}
-                  </legend>
-                  <div className="lv-segmented mt-2" role="group" aria-label={ui.analysisProfile}>
-                    {([
-                      ["stable", ui.stableProfile],
-                      ["accuracy-first", ui.accuracyProfile],
-                    ] as const).map(([profile, label]) => (
-                      <button
-                        type="button"
-                        key={profile}
-                        className="lv-segment"
-                        aria-pressed={analysisProfile === profile}
-                        onClick={() => updateAnalysisProfile(profile)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="mt-2 text-xs text-[var(--lv-text-muted)]">
-                    {analysisProfile === "stable"
-                      ? ui.stableProfileHelp
-                      : ui.accuracyProfileHelp}
-                  </p>
-                </fieldset>
-                <label className="lv-settings-check">
-                  <input
-                    type="checkbox"
-                    checked={accuracyFirst.bassCompanionCandidates}
-                    disabled={!analysisProfileFeatureDefaults[analysisProfile].bassCompanionCandidates}
-                    onChange={(event) => updateAccuracyFirst("bassCompanionCandidates", event.target.checked)}
-                  />
-                  <span>
-                    <strong>{ui.bassCompanionCandidates}</strong>
-                    <span>{ui.bassCompanionCandidatesHelp}</span>
-                  </span>
-                </label>
-                <div className="lv-settings-divider">
-                  <h4 className="font-semibold">
-                    {"MIDI解析前のパート選択"}
-                  </h4>
-                  <label className="lv-settings-check">
-                    <input
-                      type="checkbox"
-                      checked={preAnalysisSettings.enablePreAnalysisSourceSelection}
-                      onChange={(event) => updatePreAnalysisSetting(
-                        "enablePreAnalysisSourceSelection",
-                        event.target.checked,
-                      )}
-                    />
-                    <span>
-                      <strong>{"解析前のパート選択を有効にする"}</strong>
-                      <span>{"オフにすると、以前の解析の流れ（Phase 5）へすぐ戻ります。"}</span>
-                    </span>
-                  </label>
-                  <p className="mt-3 text-xs text-[var(--lv-text-muted)]">
-                    {"安定・精度優先のどちらでも有効です。単純な MIDI は簡単な表示、複雑な MIDI は自動で広げて表示します。"}
-                  </p>
-                </div>
-                <label className="lv-settings-check">
-                  <input
-                    type="checkbox"
-                    checked={accuracyFirst.melodyContaminationFilter}
-                    disabled={!analysisProfileFeatureDefaults[analysisProfile].melodyContaminationFilter}
-                    onChange={(event) => updateAccuracyFirst("melodyContaminationFilter", event.target.checked)}
-                  />
-                  <span>
-                    <strong>{ui.melodyContaminationFilter}</strong>
-                    <span>{ui.melodyContaminationFilterHelp}</span>
-                  </span>
-                </label>
-                <label className="lv-settings-check">
-                  <input
-                    type="checkbox"
-                    checked={accuracyFirst.enableObservedFlatNineDominantCandidate}
-                    disabled={!analysisProfileFeatureDefaults[analysisProfile].enableObservedFlatNineDominantCandidate}
-                    onChange={(event) => updateAccuracyFirst(
-                      "enableObservedFlatNineDominantCandidate",
-                      event.target.checked,
-                    )}
-                  />
-                  <span>
-                    <strong>{ui.observedFlatNineCandidate}</strong>
-                    <span>{ui.observedFlatNineCandidateHelp}</span>
-                  </span>
-                </label>
-                <label className="lv-settings-check">
-                  <input
-                    type="checkbox"
-                    checked={accuracyFirst.enableAccuracyCandidateUnion}
-                    disabled={!analysisProfileFeatureDefaults[analysisProfile].enableAccuracyCandidateUnion}
-                    onChange={(event) => updateAccuracyFirst(
-                      "enableAccuracyCandidateUnion",
-                      event.target.checked,
-                    )}
-                  />
-                  <span>
-                    <strong>{ui.accuracyCandidateUnion}</strong>
-                    <span>{ui.accuracyCandidateUnionHelp}</span>
-                  </span>
-                </label>
-              </div>
-              <div className="lv-settings-divider">
-                <h3 className="lv-settings-subtitle">{ui.correctionTitle}</h3>
-                <label className="lv-settings-check">
-                  <input type="checkbox" checked={feedbackEnabled} onChange={(event) => updateFeedbackEnabled(event.target.checked)} />
-                  <span><strong>{ui.correctionStore}</strong><span>{ui.correctionStoreHelp}</span></span>
-                </label>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button variant="neutral" onClick={() => void exportProgressionFeedback()}><Download aria-hidden="true" size={16} />{ui.exportAnalysisFeedback}</Button>
-                  <Button variant="neutral" onClick={() => void exportCorrectionLog()}><Download aria-hidden="true" size={16} />{ui.exportCorrectionLog}</Button>
-                  <Button variant="neutral" onClick={() => void exportRoleCorrections()}><Download aria-hidden="true" size={16} />{"役割修正ログを書き出す"}</Button>
-                  <Button variant="neutral" className="lv-settings-destructive" onClick={clearFeedback}><Trash2 aria-hidden="true" size={16} />{ui.deleteCorrectionLog}</Button>
-                </div>
-              </div>
-              <div className="lv-settings-divider">
-                <h3 className="lv-settings-subtitle">{ui.evaluationTitle}</h3>
-                <p className="mt-1 text-[var(--lv-text-muted)]">{ui.evaluationDescription}</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <Button variant="neutral" onClick={() => void runEvaluationAction(openRealEvaluationFolder, ui.evaluationFolderOpened)}>{ui.openEvaluationFolder}</Button>
-                  <Button variant="neutral" onClick={() => void rebuildSourceIndex()}>{ui.rebuildSourceIndex}</Button>
-                  <Button variant="neutral" className="lv-settings-destructive" onClick={() => confirmEvaluationDeletion(deleteDifferenceReviews, ui.deleteReviewsTitle, ui.reviewsDeleted)}><Trash2 aria-hidden="true" size={16} />{ui.deleteReviews}</Button>
-                  <Button variant="neutral" className="lv-settings-destructive" onClick={() => confirmEvaluationDeletion(deletePromotedCorrections, ui.deletePromotedTitle, ui.promotedDeleted)}><Trash2 aria-hidden="true" size={16} />{ui.deletePromoted}</Button>
-                  <Button variant="neutral" className="lv-settings-destructive" onClick={() => confirmEvaluationDeletion(deleteRealEvaluationData, ui.deleteEvaluationTitle, ui.evaluationDeleted)}><Trash2 aria-hidden="true" size={16} />{ui.deleteEvaluation}</Button>
-                </div>
-              </div>
-              <div
-                className="lv-settings-divider grid gap-1 text-xs text-[var(--lv-text-muted)] sm:grid-cols-2"
-                aria-label="ビルドの情報"
-                data-testid="loop-vault-build-info"
-              >
-                <h3 className="lv-settings-subtitle sm:col-span-2">ビルドの情報</h3>
-                <span>{ui.appVersion(loopVaultBuildInfo.version)}</span>
-                <span>{ui.buildCommit(loopVaultBuildInfo.commit)}</span>
-                <span>{ui.buildDate(loopVaultBuildInfo.builtAt)}</span>
-                <span>{ui.preAnalysisStatus(
-                  preAnalysisSettings.enablePreAnalysisSourceSelection,
-                )}</span>
-              </div>
-              <StoredApiKeyRemoval setToast={setToast} />
-            </div>
-          ) : null}
-        </section>
       </div>
       <ConfirmDialog
         open={Boolean(pendingConfirmation)}
@@ -819,20 +487,20 @@ function StoredApiKeyRemoval({ setToast }: { setToast: (message: string) => void
   }
 
   return (
-    <div className="lv-settings-divider" data-testid="stored-api-key-removal">
+    registered ? <div className="lv-settings-divider" data-testid="stored-api-key-removal">
       <h3 className="lv-settings-subtitle">保存した API キー</h3>
       <p className="mt-1 text-[var(--lv-text-muted)]">
-        {registered ? "以前の AI 展開案のために保存した OpenAI の API キーがあります。" : "保存されている API キーはありません。"}
+        以前の AI 展開案のために保存した OpenAI の API キーがあります。
       </p>
       <Button
         variant="neutral"
-        disabled={busy || !registered}
+        disabled={busy}
         className="lv-settings-destructive mt-3"
         onClick={() => void remove()}
       >
         <Trash2 aria-hidden="true" size={16} />
         保存した API キーを削除
       </Button>
-    </div>
+    </div> : null
   );
 }

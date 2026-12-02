@@ -29,7 +29,6 @@ import { CloseDialogHost } from "./components/shell/CloseDialogHost";
 import { FirstCaptureGuide } from "./components/FirstCaptureGuide";
 import { LiveMidiSettingsDialog } from "./components/LiveMidiSettingsDialog";
 import { QuarantineNotice, StartupState } from "./components/StartupStates";
-import { DetailView } from "./views/DetailView";
 import { HomeView } from "./views/HomeView";
 import { formatHomeDate } from "./views/home/useHomeSummary";
 import { SettingsView } from "./views/SettingsView";
@@ -100,7 +99,7 @@ import { defaultLiveMidiStore } from "./liveMidi/defaultLiveMidiStore";
 import { LiveMidiOpenGate } from "./liveMidi/activationLease";
 import { registerClosePreparation } from "./store/closePreparation";
 import { connectionController } from "./liveMidi/connectionController";
-import { createTauriMiniWindowAdapter, MiniWindowController } from "./liveMidi/miniWindowController";
+import { createTauriMiniWindowAdapter, MiniWindowController, showMainThenCloseMini } from "./liveMidi/miniWindowController";
 import { recoverMainWindowIfOffscreen } from "./voicingPractice/mainWindowWorkArea";
 import { loadLiveMidiPreferences, saveLiveMidiPreferences, type WindowBounds } from "./liveMidi/preferences";
 import { historyToSavedProgressionBlock, type LiveChordHistoryEntry } from "./domain/liveMidi";
@@ -257,7 +256,6 @@ function App() {
     navigateTo,
     openVaultFromNav,
     vaultRowRef,
-    openDetail: openIdeaDetail,
     openProgression,
   } = useAppNavigation({
     onNavigate: (nextView, previousView) => {
@@ -550,7 +548,9 @@ function App() {
           if (command.type === "ready") {
             sendSnapshot();
           } else if (command.type === "show-main") {
-            void miniWindowControllerRef.current?.showMain();
+            // V410-01: the mini window closes only after the main window really came forward.
+            const controller = miniWindowControllerRef.current;
+            if (controller) void showMainThenCloseMini(controller, leaveLiveMidiMode);
           } else if (command.type === "close") {
             void leaveLiveMidiMode();
           } else if (command.type === "refresh-devices") {
@@ -649,7 +649,7 @@ function App() {
   function openDetail(id:string) {
     const idea=ideas.find(entry=>entry.id===id);
     const first=orderedProgressions(idea?.progressionBlocks??[])[0];
-    if(first)openProgression(id,first.id);else openIdeaDetail(id);
+    if(first)openProgression(id,first.id);
   }
 
   function openChordDojo(target?: { ideaId: string; blockId: string }) {
@@ -717,6 +717,16 @@ function App() {
 
   async function loadMidiSource(path: string) {
     return parseMidi(await readBoundedMidiPath(path));
+  }
+
+  /** V410-01: a save made from the capture screen lands in the Vault with its progression chosen. */
+  function showSavedProgressionInVault(ideaId: string, blockId?: string) {
+    const targetBlock = blockId
+      ?? defaultVaultStore.getState().ideas
+        .find((candidate) => candidate.id === ideaId)
+        ?.progressionBlocks?.[0]?.id;
+    if (targetBlock) vaultRowRef.current = targetBlock;
+    setView("library");
   }
 
   async function enterLiveMidiMode() {
@@ -1010,7 +1020,6 @@ function App() {
               <VaultView
                 ideas={visibleIdeas}
                 storedIdeas={ideas}
-                openDetail={openDetail}
                 openProgression={openProgression}
                 openCapture={() => navigateTo("capture")}
                 openTextCapture={() => openTextProgressionInput()}
@@ -1057,16 +1066,17 @@ function App() {
                   clearAnalysis={clearAnalysis}
                   createIdeaFromDraft={(draft, options) => {
                     const id = createIdeaFromDraft(draft);
-                    if (id && !options?.stayOnCapture) {
-                      openDetail(id);
-                    }
+                    if (id && !options?.stayOnCapture) showSavedProgressionInVault(id);
                     return id;
                   }}
                   onWorkspaceDirtyChange={setCaptureWorkspaceDirty}
                   createIdeaFromTextProgression={(draft) => {
                     const id = createIdeaFromTextProgression(draft);
                     if (!id) return undefined;
-                    return findSavedTextProgressionTarget(defaultVaultStore.getState().ideas, id);
+                    const target = findSavedTextProgressionTarget(defaultVaultStore.getState().ideas, id);
+                    // Voicing Loop's 「テキストで入力」 keeps its own way back after saving.
+                    if (target && !textCaptureFromVoicingLoop) showSavedProgressionInVault(target.ideaId, target.blockId);
+                    return target;
                   }}
                   appendBlockToIdea={appendBlockToIdea}
                   appendTextProgressionToIdea={(ideaId, draft) => {
@@ -1088,20 +1098,6 @@ function App() {
                   showRomanNumerals={settings.showRomanNumerals ?? true}
                 />
               </CaptureRenderBoundary>
-            ) : null}
-            {view === "detail" && selectedIdea && !selectedIdea.progressionBlocks?.length ? (
-              <DetailView
-                idea={selectedIdea}
-                updateIdea={updateIdea}
-                removeProgressionBlock={removeProgressionBlock}
-                openProgression={openProgression}
-                enqueueUndo={undoQueue.enqueue}
-                vaultEpoch={vaultEpoch}
-                requestDelete={requestDelete}
-                setToast={setToast}
-                copy={copy}
-                recoveryPending={Boolean(sizeRecovery)}
-              />
             ) : null}
             {view === "progression-detail" && progressionIdea && progressionBlock ? (
               <ProgressionDetailView
@@ -1284,10 +1280,11 @@ function App() {
       {pendingLiveMidiHistory ? (
         <LiveMidiImportDialog
           history={pendingLiveMidiHistory}
-          ideas={visibleIdeas}
           copy={copy.liveMidi}
           onCancel={discardLiveMidiHistory}
           onContinue={continueLiveMidi}
+          // V410-01-fix-1: × / Esc only closes the dialog; the played chords stay and Live MIDI is not reopened.
+          onClose={() => setPendingLiveMidiHistory(undefined)}
           onSave={importLiveMidiHistory}
         />
       ) : null}

@@ -10,6 +10,8 @@ export interface PianoKeyStateInput {
    * Absent everywhere else, so every other keyboard keeps exactly the picture it had.
    */
   foreignNotes?: ReadonlySet<number>;
+  /** V410-01-fix-1: still-held keys from the card just passed; not foreign until they are lifted. */
+  carryNotes?: ReadonlySet<number>;
 }
 
 export function pianoKeyVisualState(
@@ -21,6 +23,8 @@ export function pianoKeyVisualState(
   const sustained = input.sustainedNotes.has(note);
   const allowed = input.allowedPitchClasses.has(positiveModulo(note, 12));
 
+  // V410-01-fix-1: a carried key is drawn by the new card's guide, never as a foreign key, until it is released.
+  if (held && input.carryNotes?.has(note)) return guide ? "guide-and-held" : "held-correct";
   if (held && input.foreignNotes?.has(note)) return "held-foreign";
   if (held && !allowed) return "held-foreign";
   if (held && guide) return "guide-and-held";

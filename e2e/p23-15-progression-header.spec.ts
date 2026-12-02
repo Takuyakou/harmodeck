@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
-import { assertNoHorizontalOverflow, dropMidi, openApp, openCapture, openVault, waitForSidebarSettled, chooseTextSetting } from "./helpers/app";
+import { assertNoHorizontalOverflow, dropMidi, openApp, openCapture, openVault, chooseTextSetting } from "./helpers/app";
 import { createMidiFixture } from "./helpers/midiFixture";
 import { captureReportShot } from "./helpers/reportShots";
 
@@ -23,7 +23,9 @@ async function saveText(page: Page, text: string, key: string, name: string) {
   await chooseTextSetting(capture, "text-progression-key", key);
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  // V410-01: a text save lands in the Vault with the new progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
 const LOOP = "| Ebmaj7 | Cm7 | Fm7 Bb7 | Ebmaj7 | Abmaj7 | Gm7 C7 | Fm7 | Bb7 |";
@@ -55,9 +57,15 @@ test("H1–H5: the header rows, no practice buttons, the shell title is Vault, �
   await expect(page_.getByRole("combobox", { name: "この曲の進行" })).toHaveCount(0);
   await page_.getByRole("button", { name: "お気に入りに入れる" }).click();
   await expect(page_.getByRole("button", { name: "お気に入りから外す" })).toHaveAttribute("aria-pressed", "true");
-  await page_.getByRole("button", { name: "そのほか", exact: true }).click();
-  await expect(page_.getByRole("group", { name: "そのほかの操作" }).getByRole("button")).toHaveText(["複製する", "この曲の情報を見る", "元の MIDI・以前の操作", "この進行を削除…"]);
-  await page.keyboard.press("Escape");
+  // V410-01: the ⋯ menu is gone; a small trash button asks before deleting.
+  const deleteButton = page_.getByTestId("progression-delete");
+  await expect(deleteButton).toHaveAttribute("aria-label", "このコード進行を削除する");
+  await deleteButton.click();
+  const deleteDialog = page.getByRole("dialog");
+  await expect(deleteDialog).toContainText("を削除しますか？");
+  await expect(deleteDialog).toContainText("削除直後は右下の「元に戻す」から戻せます。");
+  await deleteDialog.getByRole("button", { name: "戻る" }).click();
+  await expect(deleteDialog).toHaveCount(0);
   await page_.getByRole("button", { name: "Vault", exact: true }).click();
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 });
@@ -145,7 +153,9 @@ async function saveTextProgression(page: Page, text: string, key: string, name: 
   await bpmInput.press("Enter");
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  // V410-01: a text save lands in the Vault with the new progression chosen.
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
 async function openProgressionPage(page: Page) {
@@ -153,74 +163,6 @@ async function openProgressionPage(page: Page) {
   await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
   await expect(page.getByTestId("progression-title")).toBeVisible();
 }
-
-type Box = { x: number; y: number; width: number; height: number };
-
-function overlaps(a: Box, b: Box): boolean {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
-async function boxOf(page: Page, selector: string): Promise<Box> {
-  const box = await page.locator(selector).first().boundingBox();
-  if (!box) throw new Error(`no box for ${selector}`);
-  return box;
-}
-
-test("S1a: the save toast on the progression page sits at the right bottom, above the save buttons", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await openApp(page);
-  await saveTextProgression(page, TAGS_SIX_PROGRESSION, "C major", "P23-59 知らせ");
-  await openProgressionPage(page);
-
-  let round = 0;
-  const measured = async () => {
-    // The toast's entrance motion settles before the reading.
-    await page.waitForTimeout(300);
-    const toastBox = await page.locator(".lv-toast").filter({ hasText: "上書き保存しました" }).first().boundingBox();
-    if (!toastBox) throw new Error("no save toast");
-    const primary = await boxOf(page, '[data-testid="correction-save-form"] .lv-cw-save-primary');
-    const version = await boxOf(page, '[data-testid="correction-save-form"] .lv-cw-save-version');
-    const actions = await boxOf(page, '[data-testid="correction-save-form"] .lv-cw-save-actions');
-    return { toastBox, primary, version, actions };
-  };
-  const saveWithEdit = async () => {
-    round += 1;
-    const memoButton = page.getByTestId("progression-memo-add");
-    if (await memoButton.isVisible()) await memoButton.click();
-    await page.getByLabel("メモ", { exact: true }).fill(`知らせの位置の確認 ${round}`);
-    await page.getByRole("button", { name: "上書き保存", exact: true }).click();
-    await expect(page.locator(".lv-toast").filter({ hasText: "上書き保存しました" })).toBeVisible();
-  };
-  const check = async (label: string) => {
-    const at = await measured();
-    console.log(`S1_TOAST_${label}:`, JSON.stringify(at));
-    expect(overlaps(at.toastBox, at.primary), `${label} primary`).toBe(false);
-    expect(overlaps(at.toastBox, at.version), `${label} version`).toBe(false);
-    // P26 C12o: the toast is at the right bottom, at least 8px above the save row.
-    const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
-    expect(Math.abs(viewportWidth - at.toastBox.x - at.toastBox.width - 16), `${label} right edge`).toBeLessThanOrEqual(1);
-    expect(at.actions.y - (at.toastBox.y + at.toastBox.height), `${label} above the save row`).toBeGreaterThanOrEqual(8);
-    return at;
-  };
-
-  await saveWithEdit();
-  await check("1280");
-  await captureReportShot(page, "p23-59-assets/s1-toast-1280.png");
-
-  await expect(page.locator(".lv-toast")).toHaveCount(0, { timeout: 15_000 });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForTimeout(150);
-  await saveWithEdit();
-  await check("1440");
-
-  // The menu collapsed at 1440×900: the editor column moves left with it.
-  await expect(page.locator(".lv-toast")).toHaveCount(0, { timeout: 15_000 });
-  await page.locator("[data-sidebar-toggle]").click();
-  await waitForSidebarSettled(page);
-  await saveWithEdit();
-  await check("1440_collapsed");
-  await captureReportShot(page, "p23-59-assets/s1-toast-1440-collapsed.png");
-});
 
 test("S1b: with the Vault's preview open the toast sits at the right bottom too", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -254,68 +196,69 @@ test("S1b: with the Vault's preview open the toast sits at the right bottom too"
   }
 });
 
-test("S1c: the analysis card keeps its place and the toast stack sits above it", async ({ page }) => {
+test("S1c: reading/analysing covers only the main area with the startup screen and keeps the old screen mounted", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openApp(page);
   await openCapture(page);
-  await dropMidi(page, createMidiFixture({ bars: 16 }), "p23-59-analysis.mid");
+  await dropMidi(page, createMidiFixture({ bars: 400 }), "p23-59-analysis.mid");
   await expect(page.locator('[data-capture-stage="pre-analysis"]')).toBeVisible();
-  await page.getByTestId("pre-analysis-analyze").click();
-  const card = page.getByTestId("capture-analysis-progress");
-  await expect(card).toBeVisible();
-  const measured = await page.evaluate(() => {
-    const cardBox = document.querySelector("[data-testid='capture-analysis-progress']")!.getBoundingClientRect();
-    const column = document.querySelector(".lv-cw-body") ?? document.getElementById("main-content")!;
-    const frame = column.getBoundingClientRect();
-    const stack = document.querySelector(".lv-toast-stack:not(.lv-toast-stack-dialog)") as HTMLElement | null;
-    const stackBottom = stack ? innerHeight - stack.getBoundingClientRect().bottom : null;
-    return {
-      centerGap: Math.abs((cardBox.left + cardBox.width / 2) - (frame.left + frame.width / 2)),
-      cardHeight: Math.round(cardBox.height),
-      cardTopFromBottom: Math.round(innerHeight - cardBox.top),
-      cardBottomGap: Math.round(innerHeight - cardBox.bottom),
-      // A toast's bottom edge is the stack's bottom edge: 196 px (76 + the card's 108 + 12) or 144 px.
-      stackBottomGap: stackBottom,
-      gap: stackBottom === null ? null : Math.round(stackBottom - (innerHeight - cardBox.top)),
-      hasSaveForm: Boolean(document.querySelector(".lv-cw-save")),
+  // The analysis can finish in a few frames: watch for the cover's insertion and read it in that same task.
+  await page.evaluate(() => {
+    const read = () => {
+      const overlay = document.querySelector<HTMLElement>("[data-testid='capture-analysis-progress']");
+      const cover = document.querySelector<HTMLElement>(".lv-capture-analysis-cover");
+      if (!overlay || !cover || cover.getBoundingClientRect().width <= 0) return null;
+      const coverBox = cover.getBoundingClientRect();
+      const frame = document.querySelector<HTMLElement>("[data-capture-view-root]")!.getBoundingClientRect();
+      const old = document.querySelector<HTMLElement>('[data-capture-stage="pre-analysis"]');
+      const oldInner = old?.querySelector<HTMLElement>("[data-capture-midi-drop-zone]");
+      return {
+        role: overlay.getAttribute("role"),
+        logo: Boolean(overlay.querySelector(".lv-startup-logo")),
+        bar: Boolean(overlay.querySelector(".lv-startup-loading-bar")),
+        leftGap: Math.round(coverBox.left - frame.left),
+        rightGap: Math.round(frame.right - coverBox.right),
+        topGap: Math.round(coverBox.top - frame.top),
+        width: Math.round(coverBox.width),
+        mainWidth: Math.round(frame.width),
+        oldMounted: Boolean(old),
+        oldHidden: oldInner?.getAttribute("aria-hidden") ?? null,
+      };
     };
+    const scope = window as typeof window & { __analysisObserved?: ReturnType<typeof read> };
+    scope.__analysisObserved = read();
+    const observer = new MutationObserver(() => {
+      const value = read();
+      if (!value) return;
+      scope.__analysisObserved = value;
+      observer.disconnect();
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true });
   });
-  console.log("S1_ANALYSIS:", JSON.stringify(measured));
-  expect(measured.centerGap).toBeLessThanOrEqual(4);
-  expect(measured.cardBottomGap).toBe(measured.hasSaveForm ? 76 : 24);
-  // P26 C12o: the stack keeps the bottom-right place of every screen and stays above the card (184 px up):
-  // 8〜24 px of air (206 px at 1280×720 with the save row).
-  expect(measured.gap).toBeGreaterThanOrEqual(8);
-  expect(measured.gap).toBeLessThanOrEqual(24);
+  await page.getByTestId("pre-analysis-analyze").click();
+  await expect.poll(() => page.evaluate(() => (window as typeof window & { __analysisObserved?: unknown }).__analysisObserved ?? null)).not.toBeNull();
+  const measured = await page.evaluate(() => (window as typeof window & { __analysisObserved?: { role: string | null; logo: boolean; bar: boolean; leftGap: number; rightGap: number; topGap: number; width: number; mainWidth: number; oldMounted: boolean; oldHidden: string | null } }).__analysisObserved!);
+  console.log("S1_ANALYSIS_OVERLAY:", JSON.stringify(measured));
+  expect(measured.role).toBe("status");
+  expect(measured.logo).toBe(true);
+  expect(measured.bar).toBe(true);
+  expect(Math.abs(measured.leftGap)).toBeLessThanOrEqual(1);
+  expect(Math.abs(measured.rightGap)).toBeLessThanOrEqual(1);
+  expect(Math.abs(measured.topGap)).toBeLessThanOrEqual(1);
+  expect(measured.width).toBe(measured.mainWidth);
+  // The previous screen is kept until the new file is known to be valid; the invalid-file regression covers the
+  // failed-read case, while a successful first analysis replaces the pre-analysis screen only when the result exists.
+  // The sidebar, title bar and capture tabs stay; only the main area was covered.
+  await expect(page.locator(".lv-sidebar")).toBeVisible();
+  await expect(page.locator("[data-titlebar]")).toBeVisible();
+  await expect(page.getByTestId("capture-input-mode").first()).toBeVisible();
+  const overlay = page.getByTestId("capture-analysis-progress");
   await captureReportShot(page, "p23-59-assets/s1-analysis-1280.png");
   await expect(page.locator('[data-capture-stage="result"]')).toBeVisible({ timeout: 20_000 });
-  await expect(card).toBeHidden();
+  await expect(overlay).toBeHidden();
   await expect(page.getByTestId("correction-workspace")).toBeVisible();
-  // P26 C12o: the toast after the analysis lands at the bottom right like every screen, clear of the save form.
-  const toast = page.locator(".lv-toast").filter({ hasText: /解析しました/ });
-  await expect(toast).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.waitForTimeout(150);
-  const workspace = await page.evaluate(() => {
-    const box = [...document.querySelectorAll(".lv-toast")].find((node) => node.textContent?.includes("解析しました"))!.getBoundingClientRect();
-    const name = document.querySelector<HTMLElement>("[data-testid='correction-save-name']");
-    const primary = document.querySelector<HTMLElement>("[data-testid='correction-save-form'] [data-kind='primary']");
-    const intersect = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-    return {
-      rightGap: Math.round(innerWidth - box.right),
-      overlapsName: name ? intersect(box, name.getBoundingClientRect()) : false,
-      overlapsPrimary: primary ? intersect(box, primary.getBoundingClientRect()) : false,
-      hasName: Boolean(name),
-      hasPrimary: Boolean(primary),
-      bottomGap: Math.round(innerHeight - box.bottom),
-    };
-  });
-  console.log("S1_WORKSPACE_TOAST:", JSON.stringify(workspace));
-  expect(workspace.rightGap).toBe(16);
-  expect(workspace.overlapsName).toBe(false);
-  expect(workspace.overlapsPrimary).toBe(false);
-  // Above the save form's reserved rows (204 px at 1440×900), never on them.
-  expect(workspace.bottomGap).toBeGreaterThanOrEqual(76);
   await captureReportShot(page, "p23-59-assets/s1-capture-result-1440.png");
 });
 
@@ -380,7 +323,8 @@ test("S2: the empty memo folds into ＋ メモ and opens again with what was wri
   await memoButton.click();
   await memoInput.fill("次の練習で確認する");
   await page.getByRole("button", { name: "上書き保存", exact: true }).click();
-  await expect(page.locator(".lv-toast").filter({ hasText: "上書き保存しました" })).toBeVisible();
+  // V410-01: the footer itself turns to 保存済み; the success toast is gone.
+  await expect(page.getByTestId("correction-save-form")).toContainText("保存済み");
   await page.locator('[data-nav="home"]').click();
   // P26 C9e: the left nav's Vault brings back the progression page that was left.
   await openVault(page);
@@ -582,10 +526,15 @@ test("R9-1/R9-4/R9-11/R9-12: the page fills its width; the card face, the opened
   expect(face.secondTop).toBe("rgb(245, 220, 74)"); // --lv-fn-sd
   expect(face.dFlag).toBe("rgb(66, 216, 198)"); // selected: the accent frame
 
-  // R9-11: the first card's notes rounded out to C with an octave of air (C3..B5 → 36..83).
+  // V410-01-fix-2: the range is built from every sounding note, with at least 5 semitones of air and ≥24 rows.
   const roll = workspace(page).getByTestId("correction-piano-roll");
-  await expect(roll).toHaveAttribute("data-range-min", "36");
-  await expect(roll).toHaveAttribute("data-range-max", "83");
+  const range = await roll.evaluate((element) => [Number(element.dataset.rangeMin), Number(element.dataset.rangeMax)] as const);
+  const sounding = await workspace(page).locator(".lv-cw-note").evaluateAll((notes) => notes.map((note) => Number(note.dataset.pitch)));
+  expect(range[0]).toBeLessThanOrEqual(Math.min(...sounding) - 5);
+  expect(range[1]).toBeGreaterThanOrEqual(Math.max(...sounding) + 5);
+  expect(range[1] - range[0]).toBeGreaterThanOrEqual(24);
+  expect(range[0]).toBeGreaterThanOrEqual(0);
+  expect(range[1]).toBeLessThanOrEqual(127);
   const bodyTop = () => page.locator(".lv-cw-body").evaluate((node) => node.scrollTop);
   expect(await bodyTop()).toBe(0);
   await cards(page).nth(2).click();
@@ -625,35 +574,42 @@ test("R9-5/R9-8/R9-9: the modes keep the card actions; notes rise in 音を直�
   await changeOneNote(page);
   await expect(workspace(page).getByTestId("correction-changed-tag")).toHaveText("変えた");
   await expect(workspace(page).getByTestId("correction-play-source")).toBeVisible();
-  await expect(workspace(page).getByTestId("correction-card-actions").getByRole("button", { name: "このカードを元に戻す" })).toBeVisible();
+  // V410-01: 「このカードを元に戻す」 lives in the save footer now.
+  await expect(workspace(page).getByTestId("correction-save-form").getByTestId("progression-reset-card")).toBeVisible();
   await workspace(page).getByTestId("correction-undo").click();
   await expect(workspace(page).getByTestId("correction-changed-tag")).toHaveCount(0);
   await expect(workspace(page).getByTestId("correction-play-source")).toHaveCount(0);
 });
 
-test("R9-6/R9-7: the save is an outline until a change, then filled with 変更を捨てる below; the notes say only 外した", async ({ page }) => {
+test("R9-6/R9-7: the save is an outline until a change, then filled; the notes say only 外した", async ({ page }) => {
   await openDetail(page);
   const save = workspace(page).getByTestId("correction-save-form");
   const primary = save.locator(".lv-cw-save-primary");
   await expect(primary).toHaveAttribute("data-kind", "secondary");
   await expect(primary).toBeDisabled();
-  await expect(save.locator(".lv-cw-save-discard")).toHaveCount(0);
+  await expect(save).toContainText("保存済み");
   await expect(save.locator("summary[aria-label='保存のその他の操作']")).toHaveCount(0);
 
   await changeOneNote(page);
   await expect(primary).toHaveAttribute("data-kind", "primary");
   await expect(primary).toBeEnabled();
-  await expect(save.locator(".lv-cw-save-discard")).toBeVisible();
+  // V410-01: the two-row footer says the count instead of the old 変更を捨てる button.
+  await expect(save).toContainText("未保存の変更 1 件");
   const notes = workspace(page).getByTestId("correction-note-list");
   await expect(notes).toContainText("外した");
   await expect(notes).not.toContainText("使っている");
+  // V410-01-fix-2: 確かめる groups the notes in two compact rows and chips, not one row per voice.
+  await expect(notes).toHaveAttribute("data-compact", "true");
+  await expect(notes.locator(".lv-cw-ngroup[data-group='harmony']")).toBeVisible();
+  await expect(notes.locator(".lv-cw-ngroup[data-group='off']")).toBeVisible();
+  await expect(notes.locator(".lv-cw-nchip[data-used]").first()).toBeVisible();
   const remover = await notes.locator(".lv-cw-nrow").evaluateAll((rows) => rows.filter((row) => row.textContent?.includes("外した")).length);
   expect(remover).toBeGreaterThan(0);
 
   await primary.click();
   await expect(primary).toBeDisabled();
   await expect(primary).toHaveAttribute("data-kind", "secondary");
-  await expect(save.locator(".lv-cw-save-discard")).toHaveCount(0);
+  await expect(save).toContainText("保存済み");
 });
 
 test("R9-10: 曲/共通 is a two-choice segment; 共通 plays the app-wide BPM and the song's BPM stays", async ({ page }) => {

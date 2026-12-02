@@ -1,5 +1,5 @@
 /**
- * P27-01/P27-02/P27-03: the Harmony Lab map. All four tracks (17 units, 56 small tasks) are open from the first visit.
+ * P27-01/P27-02/P27-03: the Harmony Lab map. All four tracks (19 units, 64 small tasks) are open from the first visit.
  * Each track is a four-column grid of unit cards — the unit number and its state, the title, the one-line summary, the
  * A/B comparison, and a divider carrying the key progress and the drill count — with the track's own progress beside its
  * name. P27-03-fix-2 F15 gives the map the mock's large-window layout: at 1680px and up the resume / 5度圏 warm-up /
@@ -13,6 +13,7 @@ import { HARMONY_TRACK_IDS, getAllUnits, getDrillMeta, getUnitsByTrack } from ".
 import { TRACK_LABELS, unitNumber } from "../../../domain/harmonyLab/curriculum/catalog";
 import { drillRecordOf, runtimeHarmonyLabRepository } from "../../../domain/harmonyLab/records";
 import { harmonyKeyName, harmonyKeyTonicName } from "../../../domain/harmonyLab/spelling";
+import { formatUnitRanges } from "../../../domain/harmonyLab/mapText";
 import type { HarmonyDrillMeta, HarmonyKey, HarmonyLabFile, HarmonyUnitMeta } from "../../../domain/harmonyLab/types";
 import { DojoBackButton } from "../DojoBackButton";
 import {
@@ -94,7 +95,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
       trackUnits,
       drillTotal,
       drillDone,
-      range: first && last ? `Unit ${unitNumber(first.unitId)}〜${unitNumber(last.unitId)}` : "",
+      range: first && last ? formatUnitRanges(trackUnits.map((unit) => unitNumber(unit.unitId))) : "",
     };
   });
 
@@ -124,7 +125,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
     <header className="hl-map-head">
       <DojoBackButton label="Chord Dojo" onBack={props.onBack} />
       <div className="hl-map-title">
-        <span className="hl-kicker">和声ラボ · 全4トラック / 17ユニット / {drillCount} 小課題</span>
+        <span className="hl-kicker">和声ラボ · 全4トラック / {units.length}ユニット / {drillCount} 小課題</span>
         <h1>和声ラボ — 和声のしくみを、聴き比べて弾く</h1>
       </div>
       <div className="hl-map-pills" data-testid="harmony-lab-map-progress">
@@ -184,10 +185,10 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
 
       <aside className="hl-map-rail" data-resume={resume ? "true" : "false"} aria-label="続きから・5度圏ウォームアップ・進み具合">
         {resume && resumeMeta ? <section className="hl-map-resume" data-testid="harmony-lab-map-resume">
-          <span className="hl-kicker">続きから</span>
+          <span className="hl-kicker">前回のつづき</span>
           <p className="hl-map-resume-what" data-testid="harmony-lab-map-resume-what">Unit {unitNumber(resume.unitId)} · {resumeMeta.title}</p>
           <p className="hl-map-resume-meta" data-testid="harmony-lab-map-resume-meta">{resumeMeta.keyline}</p>
-          <button type="button" className="hl-primary" data-testid="harmony-lab-map-resume-go" onClick={() => props.onOpenUnit(resume)}>続ける →</button>
+          <button type="button" className="hl-primary" data-testid="harmony-lab-map-resume-go" onClick={() => props.onOpenUnit(resume)}>続きから</button>
         </section> : null}
 
         <section className="hl-map-cof" aria-label="5度圏ウォームアップ" data-freshness={freshness}>
@@ -203,7 +204,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
               {COF_FRESHNESS_MARK[freshness]} {freshnessText(freshness)}
             </span>
             <button type="button" className="hl-primary" data-testid="harmony-lab-map-cof" onClick={() => props.onOpenCof(recommended)}>
-              今日の1キーを始める →
+              今日の1キーを始める
             </button>
           </div>
           <ol className="hl-cof-strip" aria-label="12キーの鮮度と選択">

@@ -146,7 +146,9 @@ test("C1 P5 + C4: one attempt feeds 続きから/最後/この 7 日, and the Ho
   await capture.getByTestId("text-progression-input").fill("| Cmaj7 | Am7 | Dm7 | G7 |");
   await capture.getByTestId("text-progression-name").fill("P23-25 Home fixture");
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 
   await enterBassHome(page);
   await card(page, "degree").click();

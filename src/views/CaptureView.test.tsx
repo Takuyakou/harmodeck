@@ -115,8 +115,7 @@ async function openSaveForRecommendedRange(container: HTMLElement, from: "recomm
   }
   const picker = container.querySelector<HTMLButtonElement>(from === "recommended" ? '[data-testid="correction-recommended"] button' : '[data-testid="correction-segment"]');
   await act(async () => picker?.click());
-  const saveForm = container.querySelector<HTMLElement>('[data-testid="correction-save-form"]')!;
-  await act(async () => buttons(saveForm, "Vault に保存")[0]?.click());
+  // V410-01-fix-1: the form's save button saves directly; opening the range is all this helper does now.
 }
 
 describe("CaptureView helpers", () => {
@@ -169,7 +168,8 @@ describe("CaptureView helpers", () => {
       <CaptureAnalysisProgress stage="analyzing" copy={appCopy.ja} />,
     );
     expect(markup).toContain('role="status"');
-    expect(markup).toContain('role="progressbar"');
+    expect(markup).toContain("lv-startup-logo");
+    expect(markup).toContain("lv-startup-loading-bar");
     expect(markup).toContain("解析中");
     expect(markup).not.toContain("%");
   });
@@ -237,9 +237,9 @@ describe("CaptureView result (the correction workspace, P10.0-07)", () => {
     });
     const view = await renderCapture(workspaceAnalysis(), { createIdeaFromDraft });
     await openSaveForRecommendedRange(view.container);
-    const dialog = view.container.querySelector<HTMLElement>('[role="dialog"]');
+    const save = view.container.querySelector<HTMLButtonElement>('[data-testid="correction-save-direct"]');
     await act(async () => {
-      dialog?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+      save?.click();
       await Promise.resolve();
     });
     expect(createIdeaFromDraft).toHaveBeenCalledOnce();
@@ -264,7 +264,8 @@ describe("CaptureView result (the correction workspace, P10.0-07)", () => {
 
     // The segment band covers the renamed first card.
     await openSaveForRecommendedRange(view.container, "segment");
-    const save = () => buttons(document.body, "保存").find((button) => button.closest('[role="dialog"]'));
+    // V410-01-fix-1: one click on the form's save button saves with the name already in the form.
+    const save = () => view.container.querySelector<HTMLButtonElement>('[data-testid="correction-save-direct"]');
     await act(async () => save()?.click());
     expect(createIdeaFromDraft).toHaveBeenCalledTimes(1);
     expect(feedbackSpies.append).not.toHaveBeenCalled();
@@ -274,13 +275,12 @@ describe("CaptureView result (the correction workspace, P10.0-07)", () => {
     feedbackSpies.append.mockRejectedValueOnce(new Error("feedback write failed"));
     await act(async () => save()?.click());
     expect(createIdeaFromDraft).toHaveBeenCalledTimes(2);
-    expect(createIdeaFromDraft).toHaveBeenLastCalledWith(
+    expect(createIdeaFromDraft).toHaveBeenCalledWith(
       expect.objectContaining({
         progressionBlock: expect.objectContaining({
           chords: expect.arrayContaining([expect.objectContaining({ chord: expect.objectContaining({ label: picked }) })]),
         }),
       }),
-      { stayOnCapture: true },
     );
     expect(feedbackSpies.append).toHaveBeenCalledTimes(1);
     expect(feedbackSpies.append).toHaveBeenCalledWith(expect.arrayContaining([

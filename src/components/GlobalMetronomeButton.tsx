@@ -1,8 +1,8 @@
 import { MetronomeIcon } from "./icons";
 import { useMetronome } from "./MetronomeProvider";
-import { IconButton } from "./ui";
+import { HoverTip, IconButton } from "./ui";
 
-/** P8.9-08: icon-only state button (purple while on); the name is in the tooltip. Shared metronome state. */
+/** P8.9-08: icon-only state button (purple while on); the name is in the hover chip. Shared metronome state. */
 export function GlobalMetronomeButton() {
   const { enabled, toggle } = useMetronome();
   const label = "メトロノーム：" + (enabled ? "ON" : "OFF");
@@ -10,12 +10,15 @@ export function GlobalMetronomeButton() {
     <IconButton
       variant="state"
       label={label}
+      title=""
       aria-pressed={enabled}
       data-testid="global-metronome"
-      className="lv-global-metronome !h-[30px] !min-h-[30px] !w-[34px]"
+      className="lv-global-metronome lv-tip-host !h-[30px] !min-h-[30px] !w-[34px]"
       onClick={toggle}
     >
       <MetronomeIcon size={17} />
+      {/* V410-01: the shared hover chip, in the header's own line. */}
+      <HoverTip>{`練習中メトロノーム音を再生します ${enabled ? "ON" : "OFF"}`}</HoverTip>
     </IconButton>
   );
 }

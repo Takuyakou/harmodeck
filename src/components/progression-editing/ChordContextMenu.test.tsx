@@ -25,7 +25,6 @@ async function mount() {
     onPreview: vi.fn(),
     onApply: vi.fn(),
     onReset: vi.fn(),
-    onOpenInspector: vi.fn(),
   };
   await act(async () => root.render(
     <EditableProgressionGrid

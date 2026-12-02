@@ -1,4 +1,4 @@
-/** P27-02: the canonical 17-unit order (design §3). Phase 1b implements Track 1 only. */
+/** P27-02: the canonical 19-unit order (design §3, V410-01 adds Units 18–19). */
 import type { TrackId } from "../types";
 
 export const HARMONY_LAB_UNIT_SLUGS = [
@@ -19,6 +19,8 @@ export const HARMONY_LAB_UNIT_SLUGS = [
   "sus4-sharp9-and-secondary", // Unit 15 (Phase 4)
   "tritone-substitution",      // Unit 16 (Phase 4)
   "chromatic-tension-scales",  // Unit 17 (Phase 4)
+  "pedal-and-line-cliche",     // Unit 18 (V410-01)
+  "passing-diminished",        // Unit 19 (V410-01)
 ] as const;
 
 export function unitNumber(unitId: string): number {
@@ -34,7 +36,7 @@ export interface HarmonyUnitCatalogEntry {
   readonly phase: 1 | 2 | 3 | 4;
 }
 
-/** The 17 units' public labels (the map shows Track 1 as open and the rest as coming later). */
+/** The 19 units' public labels (the map shows Track 1 as open and the rest as coming later). */
 export const HARMONY_LAB_UNIT_CATALOG: readonly HarmonyUnitCatalogEntry[] = [
   { unitId: "triad-foundation", trackId: "T1", title: "主要三和音と4声の基本配置", phase: 1 },
   { unitId: "dominant-seventh", trackId: "T1", title: "ドミナントセブンスの解決", phase: 1 },
@@ -53,6 +55,8 @@ export const HARMONY_LAB_UNIT_CATALOG: readonly HarmonyUnitCatalogEntry[] = [
   { unitId: "sus4-sharp9-and-secondary", trackId: "T4", title: "sus4・♯9・セカンダリードミナント", phase: 4 },
   { unitId: "tritone-substitution", trackId: "T4", title: "裏コード（トライトーン代理）", phase: 4 },
   { unitId: "chromatic-tension-scales", trackId: "T4", title: "クロマチック・テンション・スケール", phase: 4 },
+  { unitId: "pedal-and-line-cliche", trackId: "T2", title: "ペダルポイントとラインクリシェ", phase: 2 },
+  { unitId: "passing-diminished", trackId: "T2", title: "ディミニッシュの使い方 ― 上行・下行・共通音", phase: 2 },
 ];
 
 export const TRACK_LABELS: Record<TrackId, string> = {

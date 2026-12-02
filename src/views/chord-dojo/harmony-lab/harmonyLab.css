@@ -1379,6 +1379,17 @@ section.hl .hl-map-cof-today .hl-primary {
 }
 section.hl .hl-map-resume .hl-primary { margin-top: 12px; }
 section.hl .hl-map-cof-today .hl-primary { margin-top: 8px; }
+/* V410-01: both rail buttons answer the pointer with the accent frame, a pale accent wash and accent words. */
+section.hl .hl-map-resume .hl-primary,
+section.hl .hl-map-cof-today .hl-primary {
+  transition: background-color 160ms var(--lv-ease-out), border-color 160ms var(--lv-ease-out), color 160ms var(--lv-ease-out);
+}
+section.hl .hl-map-resume .hl-primary:hover,
+section.hl .hl-map-cof-today .hl-primary:hover {
+  border-color: var(--lv-accent);
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent);
+}
 section.hl .hl-unit-card-ab {
   display: flex;
   flex-direction: row;

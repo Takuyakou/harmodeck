@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 import { allHarmonyDrills, getDrillSpec } from "../curriculum/allUnits";
 import { writtenPitchOf } from "../chordSpelling";
 import type { HarmonyKey, HarmonyStepSpec } from "../types";
@@ -76,9 +76,9 @@ describe("P27-03-fix-2 F3: a chord spells its own notes", () => {
     expect(step.motionBadge).toBe("G♯2 ↓ G2");
   });
 
-  it("gives every chord of all 56 drills × 12 keys one name per voice that reads back as its MIDI", () => {
+  it("gives every chord of all 64 drills × 12 keys one name per voice that reads back as its MIDI", () => {
     const drills = allHarmonyDrills();
-    expect(drills).toHaveLength(56);
+    expect(drills).toHaveLength(64);
     let checked = 0;
     for (const drill of drills) {
       for (const key of KEYS) {

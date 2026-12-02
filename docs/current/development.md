@@ -24,7 +24,7 @@
 - 出力は `src-tauri/target/` の下。exe の名前は `HarmoDeck.exe`(`src-tauri/Cargo.toml` の `[[bin]]` / `src-tauri/tauri.conf.json` の `mainBinaryName`)、インストーラーは `target/release/bundle/` に出る。
 - インストーラーを作らず exe だけ作る時は `npm run tauri -- build --no-bundle`(README の「ビルド」)。
 - 出力はリポジトリに入れない。`.gitignore` が `dist/`・`target/`・`src-tauri/target/` を除外し、`npm run check:staged` も `src-tauri/target` を拒む(`scripts/check-staged-files.mjs`)。
-- 配布するファイルの名前は `HarmoDeck_<version>_x64-setup.exe`・`HarmoDeck_<version>_x64_en-US.msi`・`HarmoDeck.exe`・`SHA256SUMS`(README の「ダウンロードするファイル」)。
+- 配布するファイルの名前は `HarmoDeck_<version>_x64-setup.exe`・`HarmoDeck_<version>_x64_ja-JP.msi`・`HarmoDeck.exe`・`SHA256SUMS`(README の「ダウンロードするファイル」)。NSIS と WiX は日本語 UI で、A-1 のダークネイビー画像 (`src-tauri/icons/nsis-*.bmp`・`wix-*.bmp`) を使う(`src-tauri/tauri.conf.json` の `bundle.windows`)。
 
 ## テストの組
 

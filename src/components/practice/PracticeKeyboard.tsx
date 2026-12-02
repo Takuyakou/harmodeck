@@ -46,6 +46,11 @@ interface PracticeKeyboardProps {
   resultMarks?: ReadonlyMap<number, "hit" | "wrong" | "miss">;
   /** P25-10 I4: Voicing Loop's play-along — a right key green with ●, a wrong key red with × (default appearance). */
   playAlongMarks?: ReadonlyMap<number, "ok" | "wrong">;
+  /**
+   * V410-01-fix-1: keys still held from the card just passed. They are not foreign to the new card until the
+   * player lifts them; after a note-off they leave this set and a fresh press is judged as usual.
+   */
+  carryNotes?: readonly number[];
 }
 
 const copy = {
@@ -86,6 +91,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
   foreignNotes: forcedForeignNotes,
   resultMarks,
   playAlongMarks,
+  carryNotes,
 }: PracticeKeyboardProps) {
   const liveNoteState = useStore(defaultLiveMidiStore, (state) => state.notes);
   const currentHeldNotes = useMemo(() => heldNotes(liveNoteState), [liveNoteState]);
@@ -93,6 +99,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
     () => sustainedNotes(liveNoteState),
     [liveNoteState],
   );
+  const carry = useMemo(() => new Set(carryNotes ?? []), [carryNotes]);
   const heldPitchClasses = useMemo(
     () => new Set(currentHeldNotes.map(positivePitchClass)),
     [currentHeldNotes],
@@ -101,7 +108,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
     (pitchClass) => !heldPitchClasses.has(positivePitchClass(pitchClass)),
   );
   const foreignHeldNotes = interactionMode === "neutral-monitor" ? [] : currentHeldNotes.filter(
-    (note) => !allowedPitchClasses.includes(positivePitchClass(note)),
+    (note) => !carry.has(note) && !allowedPitchClasses.includes(positivePitchClass(note)),
   );
   const heldBassNote = currentHeldNotes[0];
   const displayGuideNotes = useMemo(() => referenceBassNote === undefined ? guideNotes
@@ -123,6 +130,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
         rightHandGuideNotes={rightHandGuideNotes}
         heldNotes={currentHeldNotes}
         sustainedNotes={currentSustainedNotes}
+        {...(carryNotes === undefined ? {} : { carryNotes })}
         allowedPitchClasses={interactionMode === "neutral-monitor" ? ALL_PITCH_CLASSES : allowedPitchClasses}
         requiredPitchClasses={interactionMode === "neutral-monitor" ? [] : requiredPitchClasses}
         guideBassNote={guideBassNote}

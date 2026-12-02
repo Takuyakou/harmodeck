@@ -7,7 +7,7 @@ import type { SavedProgressionBlock } from '../types';
 import { addNote,deleteNotes,movePitch } from '../correction/edits';
 import { splitCard,mergeWithNext,moveBoundary } from '../correction/cardEdits';
 import { isValidVoicingSnapshot,resolveTimelineItemVoicing } from '../voicing';
-import { progressionToWorkspace,workspaceToProgression,progressionChanges,usedNotes,replaceProgressionName,guardProgressionNotes,deleteProgressionCard,progressionVersion,editProgressionMemo,splitProgressionMemo,progressionChangeCount,resetProgressionCard } from './progressionWorkspace';
+import { progressionToWorkspace,workspaceToProgression,progressionChanges,usedNotes,replaceProgressionName,guardProgressionNotes,deleteProgressionCard,progressionVersion,editProgressionMemo,splitProgressionMemo,progressionChangeCount,resetProgressionCard,progressionStartCard,restoreProgressionStartCard,startNameWouldRestoreStart } from './progressionWorkspace';
 export function block():SavedProgressionBlock{return {id:'test',summaryText:'Original spacing',chords:['C','F','G'].map((label,i)=>({eventId:`event-${i}`,bar:7+i,beat:1,durationBeats:4,chord:parseChordLabel(label)!,confidence:0.91,alternatives:[],warnings:['synthetic-warning']})),memo:'ambiguous-bass; 区切り7（7〜9小節）; 自由メモ',tags:['test'],bpm:93.5,detectedKey:'C',timeSignature:'4/4',capturedAt:'2026-10-04T00:00:00.000Z',analyzerVersion:'synthetic',sourceFingerprint:'kept',pinned:true,userVerified:true};}
 describe('saved progression workspace adapter',()=>{
  it('retains every field and absent fields through an untouched round trip',()=>{for(const b of [block(),{...block(),chords:block().chords.map(c=>({...c,chord:{...c.chord,label:'N.C.'}}))}, {...block(),chords:Array.from({length:70},(_,i)=>({...block().chords[0]!,eventId:`e${i}`,bar:i+1}))}]){expect(workspaceToProgression(b,progressionToWorkspace(b))).toEqual(b);expect(progressionChanges(b,progressionToWorkspace(b))).toEqual({});}});
@@ -69,4 +69,36 @@ it('does not mistake ordinary parenthesized free memo for a progression name',()
  expect(splitProgressionMemo('warm (take 2); verse-2')).toEqual({name:undefined,free:'warm (take 2); verse-2',codes:[]});
  const renamed=editProgressionMemo('区切り7（7–9小節）; warm (take 2)',{name:'サビ (広め)'});
  expect(splitProgressionMemo(renamed)).toEqual({name:'サビ (広め)（7–9小節）',free:'warm (take 2)',codes:[]});
+});
+
+describe('V410-01 start-of-session chord',()=>{
+ it('restores the name and the notes the card had when the edit session began',()=>{
+  const start=progressionToWorkspace(block());
+  const renamed=replaceProgressionName(start,'event-0',parseChordLabel('Dm7')!,false).model;
+  expect(progressionStartCard(start,renamed,'event-0')?.name.label).toBe('C');
+  const back=restoreProgressionStartCard(renamed,start,'event-0');
+  expect(back.changed).toBe(true);
+  expect(back.model.cards[0]!.name.label).toBe('C');
+  expect(usedNotes(back.model,'event-0')).toEqual(usedNotes(start,'event-0'));
+  expect(restoreProgressionStartCard(start,start,'event-0').changed).toBe(false);
+ });
+ it('drops the start chord when a split or merge means the card no longer stands for one start card',()=>{
+  const start=progressionToWorkspace(block());
+  const split=splitCard(start,'event-0').model;
+  expect(progressionStartCard(start,split,'event-0')).toBeUndefined();
+  expect(restoreProgressionStartCard(split,start,'event-0').changed).toBe(false);
+  const merged=mergeWithNext(start,'event-0').model;
+  expect(progressionStartCard(start,merged,'event-0')).toBeUndefined();
+  const boundary=moveBoundary(start,'event-0',start.cards[0]!.start+3).model;
+  expect(progressionStartCard(start,boundary,'event-0')).toBeUndefined();
+ });
+ it('folds a candidate into the start chip only when the name and the sound both match',()=>{
+  const start=progressionToWorkspace(block());
+  const renamed=replaceProgressionName(start,'event-0',parseChordLabel('Dm7')!,false).model;
+  expect(startNameWouldRestoreStart(start,renamed,'event-0',parseChordLabel('C')!,false)).toBe(true);
+  expect(startNameWouldRestoreStart(start,renamed,'event-0',parseChordLabel('Dm7')!,false)).toBe(false);
+  expect(startNameWouldRestoreStart(start,renamed,'event-0',parseChordLabel('C')!,true)).toBe(false);
+  const moved=movePitch(renamed,[renamed.notes.find(n=>n.cardId==='event-0')!.id],1).model;
+  expect(startNameWouldRestoreStart(start,moved,'event-0',parseChordLabel('C')!,false)).toBe(false);
+ });
 });

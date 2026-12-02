@@ -20,15 +20,18 @@ export function GlobalMidiMonitorMuteButton() {
       aria-pressed={muted}
       data-testid="global-midi-mute"
       data-muted={muted || undefined}
-      className="h-10 min-h-10 w-10 shrink-0 !px-0 lv-global-midi-mute !h-[30px] !min-h-[30px] !w-[34px]"
+      className="h-10 min-h-10 w-10 shrink-0 !px-0 lv-global-midi-mute lv-tip-host !h-[30px] !min-h-[30px] !w-[34px]"
       onClick={() => {
         toggleMidiMonitorMuted();
       }}
     >
       {muted ? <VolumeX aria-hidden="true" size={16} /> : <Volume2 aria-hidden="true" size={16} />}
-      <span className="lv-global-midi-mute-tip" aria-hidden="true" data-midi-mute-tooltip>
-        {muted ? "MIDI演奏の音を出す" : "MIDI演奏の音を出さない"}
-      </span>
+      <span
+        className="lv-tip lv-tip-bottom"
+        aria-hidden="true"
+        data-tip={muted ? "MIDI演奏の音を出す" : "MIDI演奏の音を出さない"}
+        data-midi-mute-tooltip
+      />
     </Button>
   );
 }

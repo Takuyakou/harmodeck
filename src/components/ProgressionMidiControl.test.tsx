@@ -6,6 +6,13 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ProgressionMidiExportResult } from "../domain/midiExport";
 import { ProgressionMidiControl } from "./ProgressionMidiControl";
 
+const tauriMocks = vi.hoisted(() => ({
+  showSaveDialog: vi.fn(),
+  invoke: vi.fn(),
+}));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ save: tauriMocks.showSaveDialog }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: tauriMocks.invoke }));
+
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -40,6 +47,32 @@ function pointerEvent(
 }
 
 describe("ProgressionMidiControl", () => {
+  test("a click save sends the progression's name as the dialog's default path", async () => {
+    tauriMocks.showSaveDialog.mockResolvedValue(null);
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <ProgressionMidiControl
+          result={result}
+          setToast={vi.fn()}
+          progressionName="夜の進行"
+        />,
+      );
+    });
+    const button = container.querySelector<HTMLButtonElement>("button")!;
+    await act(async () => {
+      button.click();
+      await Promise.resolve();
+    });
+    expect(tauriMocks.showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({
+      defaultPath: "夜の進行.mid",
+    }));
+    expect(tauriMocks.invoke).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+  });
+
   test("click and context menu use the accessible save path", async () => {
     const save = vi.fn().mockResolvedValue({ status: "saved", bytesLength: 4 });
     const prepare = vi.fn().mockResolvedValue(preparedArtifact());
@@ -66,7 +99,7 @@ describe("ProgressionMidiControl", () => {
     expect(button.getAttribute("aria-label")).toContain("MIDIとして保存");
     expect(container.textContent).toContain("保存ボイシング");
     await act(async () => button.click());
-    expect(save).toHaveBeenCalledWith(result);
+    expect(save).toHaveBeenCalledWith(result, "harmodeck-progression.mid");
     expect(setToast).toHaveBeenCalledWith("MIDIファイルを保存しました。", "success");
 
     await act(async () => {
@@ -167,7 +200,7 @@ describe("ProgressionMidiControl", () => {
     expect(container.querySelector("[data-midi-export-control]")?.getAttribute("data-dragging")).toBe("true");
     expect(container.querySelector("[role='status']")?.textContent).toBe("");
     const ghost = container.querySelector(".lv-midi-drag-ghost");
-    expect(ghost?.textContent).toBe("MIDIloop-vault-progression.mid");
+    expect(ghost?.textContent).toBe("MIDIharmodeck-progression.mid");
     expect(ghost?.getAttribute("style")).toContain("left: 34px");
     expect(ghost?.getAttribute("style")).toContain("top: 22px");
     expect(button.className).toContain("lv-midi-export-button");

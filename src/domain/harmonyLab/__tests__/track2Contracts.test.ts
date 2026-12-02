@@ -8,18 +8,23 @@ const pc = (value: number) => ((value % 12) + 12) % 12;
 const notesOf = (unitId: string, drillId: string, key: HarmonyKey = 0) =>
   getDrillSpec(unitId, drillId, key)!.steps.map((step) => step.expectedVoicing);
 
-describe("P27-03 Track 2: Units 5–8 and 10 drills", () => {
+describe("P27-03 Track 2: Units 5–8, 18–19 and 18 drills", () => {
   it("keeps the design order, the track, and the drill counts", () => {
     const units = getTrack2Units();
-    expect(units.map((unit) => unit.unitId)).toEqual(["triad-inversions", "passing-chords", "borrowed-chords", "diatonic-7th-cycle"]);
+    expect(units.map((unit) => unit.unitId)).toEqual([
+      "triad-inversions", "passing-chords", "borrowed-chords", "diatonic-7th-cycle",
+      "pedal-and-line-cliche", "passing-diminished",
+    ]);
     expect(units.every((unit) => unit.trackId === "T2")).toBe(true);
-    expect(units.map((unit) => unit.drills.length)).toEqual([3, 3, 2, 2]);
-    expect(allTrack2Drills()).toHaveLength(10);
+    expect(units.map((unit) => unit.drills.length)).toEqual([4, 3, 2, 2, 4, 3]);
+    expect(allTrack2Drills()).toHaveLength(18);
     expect(units.map((unit) => unit.drills.map((drill) => drill.drillId))).toEqual([
-      ["first-inversion", "second-inversion-cadential", "pedal-plagal"],
+      ["first-inversion", "second-inversion-cadential", "pedal-plagal", "canon-descending-bass"],
       ["passing-hold-top", "passing-move-top", "chromatic-dim-shape"],
       ["borrowed-iv", "borrowed-bvi-bvii"],
       ["remaining-sevenths", "cycle-8chords"],
+      ["tonic-pedal", "dominant-pedal", "minor-line-cliche", "major-line-cliche"],
+      ["ascending-dim7", "descending-dim7", "common-tone-dim7"],
     ]);
   });
 
@@ -28,7 +33,7 @@ describe("P27-03 Track 2: Units 5–8 and 10 drills", () => {
     for (const drill of allTrack2Drills()) {
       const spec = getDrillSpec(drill.unitId, drill.drillId)!;
       expect(spec.defaultKeys.length, drill.drillId).toBe(3);
-      expect(spec.tonality, drill.drillId).toBe("major");
+      expect(spec.tonality, drill.drillId).toBe(drill.drillId === "minor-line-cliche" ? "minor" : "major");
     }
   });
 
@@ -50,8 +55,8 @@ describe("P27-03 Track 2: Units 5–8 and 10 drills", () => {
   });
 });
 
-describe("P27-03 Track 2: 10 drills × 12 keys pass the strict guide (120)", () => {
-  it("passes every step in all 120 combinations", () => {
+describe("P27-03 Track 2: 18 drills × 12 keys pass the strict guide (216)", () => {
+  it("passes every step in all 216 combinations", () => {
     let combinations = 0;
     for (const drill of allTrack2Drills()) {
       for (let key = 0; key < 12; key += 1) {
@@ -67,7 +72,7 @@ describe("P27-03 Track 2: 10 drills × 12 keys pass the strict guide (120)", () 
         combinations += 1;
       }
     }
-    expect(combinations).toBe(120);
+    expect(combinations).toBe(216);
   });
 });
 

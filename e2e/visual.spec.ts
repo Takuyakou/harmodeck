@@ -41,8 +41,10 @@ test.describe("Phase 5.13 visual evidence", () => {
     await evidence(page, testInfo, "capture-multi-midi");
 
     await page.getByTestId("pre-analysis-analyze").click();
-    await expect(page.getByTestId("capture-analysis-progress")).toBeVisible();
-    await evidence(page, testInfo, "analyzing");
+    // V410: a fast read can finish before the overlay is painted; capture it only when it is observable.
+    if (await page.getByTestId("capture-analysis-progress").isVisible().catch(() => false)) {
+      await evidence(page, testInfo, "analyzing");
+    }
     await expect(page.locator('[data-capture-stage="result"]')).toBeVisible();
     // P10.0-06: the correction workspace is the screen after analysis.
     await expect(page.getByTestId("correction-workspace")).toBeVisible();

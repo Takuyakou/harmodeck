@@ -26,9 +26,8 @@ import { beatsPerBar as beatsPerBarFor } from "../../domain/midi/timing";
 import type { ChordSymbol, ChordTimelineItem, ProgressionBlockCandidate } from "../../domain/types";
 import { cardsInRange, type SaveRange } from "../../domain/correction/saveCandidate";
 import { registerCloseBlocker } from "../../store/closeBlocker";
-import { sectionSaveRows, wholeSongRange, type SectionSaveRow } from "../../domain/correction/sectionSave";
+import { wholeSongRange } from "../../domain/correction/sectionSave";
 import type { SaveKind } from "../../domain/correction/metrics";
-import { SectionSaveDialog } from "./SectionSaveDialog";
 import { GearIcon, UndoIcon } from "../icons";
 import { useFadingNotice } from "./useFadingNotice";
 import { useCorrectionPlayback } from "./useCorrectionPlayback";
@@ -42,13 +41,13 @@ import { NoSaveRange, RecommendedRanges, rangeKey, useRecommendedOpen, Workspace
 import { PianoRoll, ROW_PX } from "./PianoRoll";
 import { ChordCard } from "./ChordCard";
 import { cardHarmony } from "./cardHarmony";
-import { Popover } from "../ui";
+import { HoverTip, Popover } from "../ui";
 import { PlaybackRow } from "../PlaybackRow";
 import { bestInitialCardZoom, cardSize, followScrollLeft, overlaps, playheadBeatAt, visibleBeatRange } from "./workspaceGeometry";
 import { useCardPreviewSound } from "../useCardPreviewSound";
 import { CardPreviewSoundSwitch } from "../CardPreviewSoundSwitch";
 import { getLegendVisible, setLegendVisible as storeLegendVisible } from "../../storage/workspaceLegendSettings";
-import { usedNotes, guardProgressionNotes, replaceProgressionName, changedProgressionCards, progressionChanges, deleteProgressionCard, resetProgressionCard } from "../../domain/progressionWorkspace/progressionWorkspace";
+import { usedNotes, guardProgressionNotes, replaceProgressionName, changedProgressionCards, progressionChanges, deleteProgressionCard, resetProgressionCard, progressionStartCard, restoreProgressionStartCard, startNameWouldRestoreStart } from "../../domain/progressionWorkspace/progressionWorkspace";
 import { getAlignProgressionNotes, setAlignProgressionNotes } from "../../storage/progressionWorkspaceSettings";
 import { UNSAVED_TITLE, unsavedMessage } from "./unsavedText";
 import { TempoField } from "./CorrectionTempoField";
@@ -70,6 +69,8 @@ export interface ProgressionWorkspaceOptions {
   selectedCardId?:string;
   onSelectedCardChange?:(id:string|undefined)=>void;
   base: import("../../domain/types").SavedProgressionBlock;
+  /** V410-01: the model as the edit session began; the inspector's 「開始時」 chip reads it and keeps it across saves. */
+  startModel: CorrectionModel;
   namesFor: (model: CorrectionModel, card: CorrectionCard) => ChordSymbol[];
   header: (model: CorrectionModel, apply: (result: EditResult) => void) => ReactNode;
   save: (model: CorrectionModel, range: SaveRange | undefined, reset: () => void) => ReactNode;
@@ -191,8 +192,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const [segmentsOpen, setSegmentsOpen] = useState(() => typeof window === "undefined" || !window.matchMedia?.("(max-width: 959px)").matches);
   const [panelOpen, setPanelOpen] = useState(false);
   const [saveRange, setSaveRange] = useState<SaveRange>();
-  // P10.2 addendum 2 §2: the rows of 「区切りごとに保存」 while its dialog is open.
-  const [sectionRows, setSectionRows] = useState<SectionSaveRow[]>();
   // P10.2 §9: 「ここから」 after a first right-click on a card, and the card the pointer is on.
   const [rangeFrom, setRangeFrom] = useState<string>();
   const [rangeHover, setRangeHover] = useState<string>();
@@ -243,15 +242,29 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     if(!initialScroll.current || zoom==='all') {scrollRef.current.scrollLeft=firstBeat*pxPerBeat;setScrollLeft(firstBeat*pxPerBeat);initialScroll.current=true;}
   },[Boolean(progression),viewportWidth,zoom,firstBeat,pxPerBeat]);
   const canvasWidth = Math.max(viewportWidth, present.totalBeats * pxPerBeat);
-  // P26 C3 R9-11 + C9k: the roll opens on the first card's lowest and highest sounding note, rounded out to C
-  // with an octave of air. That range fills the room by stretching (no rows are added); only +/- brings pitches
-  // outside it into view, by making every row taller and letting the body scroll.
-  const firstCard = present.cards[0];
-  const firstPitches = firstCard ? present.notes.filter((note) => note.cardId === firstCard.id && note.used).map((note) => note.pitch) : [];
-  const soundingLow = firstPitches.length ? Math.min(...firstPitches) : present.pitchRange.low;
-  const soundingHigh = firstPitches.length ? Math.max(...firstPitches) : present.pitchRange.high;
-  const rangeMin = Math.max(0, Math.floor(soundingLow / 12) * 12 - 12);
-  const rangeMax = Math.min(127, Math.ceil((soundingHigh + 1) / 12) * 12 - 1 + 12);
+  // V410-01-fix-2: the roll opens on every sounding pitch in the whole progression (not only card 1), with at
+  // least 5 semitones of air on each side. Near 0/127 the missing air moves to the other side; the span is always
+  // at least 24 semitones, widened evenly (and toward the free side at an edge).
+  const usedPitches = present.notes.filter((note) => note.used).map((note) => note.pitch);
+  const soundingLow = usedPitches.length ? Math.min(...usedPitches) : present.pitchRange.low;
+  const soundingHigh = usedPitches.length ? Math.max(...usedPitches) : present.pitchRange.high;
+  const AIR = 5;
+  const MIN_SPAN = 24;
+  let rangeMin = soundingLow - AIR;
+  let rangeMax = soundingHigh + AIR;
+  if (rangeMin < 0) { rangeMax += -rangeMin; rangeMin = 0; }
+  if (rangeMax > 127) { rangeMin -= rangeMax - 127; rangeMax = 127; }
+  rangeMin = Math.max(0, rangeMin);
+  if (rangeMax - rangeMin < MIN_SPAN) {
+    let missing = MIN_SPAN - (rangeMax - rangeMin);
+    const down = Math.min(rangeMin, Math.floor(missing / 2));
+    rangeMin -= down;
+    missing -= down;
+    const up = Math.min(127 - rangeMax, missing);
+    rangeMax += up;
+    missing -= up;
+    if (missing > 0) rangeMin = Math.max(0, rangeMin - missing);
+  }
   const rangeRows = rangeMax - rangeMin + 1;
   /** 24px for the note bar plus its 1px gap. */
   const maxRollRowPx = 25;
@@ -459,7 +472,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       }
       return out;
     });
-    setSectionRows(undefined);
     setBarMenu(undefined);
     setCardMenu(undefined);
     apply(result);
@@ -712,6 +724,13 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   useEffect(()=>{progression?.onSelectedCardChange?.(selectedId);},[selectedId,progression?.onSelectedCardChange]);
   useEffect(() => { progression?.onModelChange?.(present); }, [present, progression?.onModelChange]);
   const changedCards = progression ? changedProgressionCards(progression.base, present) : [];
+  // V410-01: 「開始時」 — the chord and the notes the card had when this edit session began. A normal candidate
+  // whose name is the start name is folded into the chip only when pressing it would leave exactly that state.
+  const startCard = progression && selected ? progressionStartCard(progression.startModel, present, selected.id) : undefined;
+  const inspectorNames = progression && selected
+    ? progression.namesFor(present, selected).filter((name) =>
+        !startNameWouldRestoreStart(progression.startModel, present, selected.id, name, alignNotes))
+    : [];
   const dirty = progression ? Object.keys(progressionChanges(progression.base,present)).length>0 : count > 0 && savedContentDiffers(history.present, savedPresent);
   const unsavedCount = dirty ? Math.max(1, count - savedCount) : 0;
   const { onDirtyChange } = props;
@@ -828,7 +847,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                   <span className="lv-cw-chip-long">{rangeChipText(saveRange, chords)}{loop ? "・くり返し" : ""}</span>
                   <span className="lv-cw-chip-short" aria-hidden="true">{rangeChipText(saveRange, chords, true)}</span>
                 </button>
-                <button type="button" className="lv-cw-range-chip-clear" aria-label="範囲を外す（Esc）" title="範囲を外す（Esc）" onClick={() => setSaveRange(undefined)} data-testid="correction-range-chip-clear">×</button>
+                <button type="button" className="lv-cw-range-chip-clear lv-tip-host" aria-label="範囲を外す（Esc）" onClick={() => setSaveRange(undefined)} data-testid="correction-range-chip-clear">×<HoverTip>範囲を外す（Esc）</HoverTip></button>
               </span>
             );
   })() : null;
@@ -947,26 +966,28 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           {/* P10.2 §1: no review buttons when there is nothing to review (the file bar still says 0). */}
           {reviewCards.length ? (
             <div className="lv-cw-group" role="group" aria-label="要確認">
-              <button type="button" className="lv-cw-btn lv-cw-icon" onClick={() => nextReview(-1)} aria-label="前の要確認" title="前の要確認（[）">◀</button>
+              <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={() => nextReview(-1)} aria-label="前の要確認">◀<HoverTip>前の要確認（[）</HoverTip></button>
               <span className="lv-cw-nav-count"><span className="lv-cw-nav-word">要確認</span> <span data-testid="correction-review-position">{reviewIndex >= 0 ? reviewIndex + 1 : "–"} / {reviewCards.length}</span></span>
-              <button type="button" className="lv-cw-btn lv-cw-icon" onClick={() => nextReview(1)} aria-label="次の要確認" title="次の要確認（]）">▶</button>
+              <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={() => nextReview(1)} aria-label="次の要確認">▶<HoverTip>次の要確認（]）</HoverTip></button>
             </div>
           ) : null}
           <div className="lv-cw-group" role="group" aria-label="モード">
-            <span className="lv-cw-seg" title="N で音を直す・Enter で確かめるに戻る">
+            <span className="lv-cw-seg lv-tip-host" aria-describedby="lv-cw-mode-help">
               <button type="button" aria-pressed={mode === "check"} onClick={() => setMode("check")} data-testid="correction-mode-check">確かめる</button>
               <button type="button" aria-pressed={mode === "edit"} onClick={() => { if (mode !== "edit") enterEdit(); }} data-testid="correction-mode-edit">音を直す</button>
+              <HoverTip placement="top">N で音を直す・Enter で確かめるに戻る</HoverTip>
             </span>
+            <span id="lv-cw-mode-help" className="sr-only">N で音を直す・Enter で確かめるに戻る</span>
           </div>
           <div className="lv-cw-group" role="group" aria-label="履歴">
-            <button type="button" className="lv-cw-btn lv-cw-icon" onClick={undoOnce} disabled={!history.past.length} aria-label={last ? `元に戻す：${last}（Ctrl+Z）` : "元に戻す（Ctrl+Z）"} title={last ? `元に戻す：${last}（Ctrl+Z）` : "元に戻す（Ctrl+Z）"} data-testid="correction-undo"><UndoIcon size={15} /></button>
-            <button type="button" className="lv-cw-btn lv-cw-icon" onClick={() => setHistory(redo)} disabled={!history.future.length} aria-label={next ? `やり直す：${next}（Ctrl+Y）` : "やり直す（Ctrl+Y）"} title={next ? `やり直す：${next}（Ctrl+Y）` : "やり直す（Ctrl+Y）"} data-testid="correction-redo"><UndoIcon size={15} className="lv-cw-mirror" /></button>
+            <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={undoOnce} disabled={!history.past.length} aria-label={last ? `元に戻す：${last}（Ctrl+Z）` : "元に戻す（Ctrl+Z）"} data-testid="correction-undo"><UndoIcon size={15} /><HoverTip>元に戻す（Ctrl+Z）</HoverTip></button>
+            <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={() => setHistory(redo)} disabled={!history.future.length} aria-label={next ? `やり直す：${next}（Ctrl+Y）` : "やり直す（Ctrl+Y）"} data-testid="correction-redo"><UndoIcon size={15} className="lv-cw-mirror" /><HoverTip>やり直す（Ctrl+Y）</HoverTip></button>
           </div>
           {progression ? rangeChip : null}
           <span className="lv-cw-notice" role="status" data-testid="correction-notice" title={notice} onMouseEnter={() => holdNotice(true)} onMouseLeave={() => holdNotice(false)}>{notice}</span>
           <span className="sr-only" aria-live="polite" data-testid="correction-announce">{announcement}</span>
-          <div className="lv-cw-group lv-cw-settings" ref={settingsRef}>
-            <button type="button" className="lv-cw-btn lv-cw-icon" aria-haspopup="true" aria-expanded={settingsOpen} aria-label="この画面の設定" title="この画面の設定" onClick={() => setSettingsOpen((value) => !value)} data-testid="correction-settings"><GearIcon size={15} /></button>
+          {progression ? null : <div className="lv-cw-group lv-cw-settings" ref={settingsRef}>
+            <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" aria-haspopup="true" aria-expanded={settingsOpen} aria-label="この画面の設定" onClick={() => setSettingsOpen((value) => !value)} data-testid="correction-settings"><GearIcon size={15} /><HoverTip>この画面の設定</HoverTip></button>
             {settingsOpen ? (
               <div className="lv-cw-menu" role="group" aria-label="この画面の設定" data-testid="correction-settings-menu">
                 <label className="lv-cw-check">
@@ -980,11 +1001,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                 </label>
                 <hr />
                 <button type="button" className="lv-cw-menu-danger" disabled={history.present === props.model} onClick={() => { setSettingsOpen(false); setConfirm("restart"); }} data-testid="correction-restart">
-                  {progression ? "保存した時に戻す…" : "最初からやり直す…"}
+                  最初からやり直す…
                 </button>
               </div>
             ) : null}
-          </div>
+          </div>}
         </div>
 
       <div className="lv-cw-work">
@@ -1187,7 +1208,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                     const rightReach = Math.min(4, Math.max(1, rightWidth / 5));
                     return (
                       <Fragment key={`edge-${card.id}`}>
-                      {progression && !thin ? <button type="button" className="lv-cw-insert" aria-label={`${card.name.label}の後に分けて足す`} style={{left:next.start*pxPerBeat-9}} onClick={()=>edit(model=>splitCard(model,card.id))}>＋</button> : null}
+                      {progression && !thin ? <button type="button" className="lv-cw-insert" aria-label={`${card.name.label}の後に2つに分割`} style={{left:next.start*pxPerBeat-9}} onClick={()=>edit(model=>splitCard(model,card.id))}>＋</button> : null}
                       <span
                         key={`edge-${card.id}`}
                         className="lv-cw-handle"
@@ -1272,12 +1293,12 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             </div>
           </div>
 
-          {legendVisible ? <div className="lv-cw-legend" aria-label="凡例" data-testid="correction-legend">
+          {progression || legendVisible ? <div className="lv-cw-legend" aria-label="凡例" data-testid="correction-legend">
             {/* P26 C9k: 縦に縮める / 縦に広げる, 12px left of the first legend item. */}
             <span className="lv-cw-legend-lead">
               <span className="lv-cw-roll-zoom" role="group" aria-label="ロールの縦の大きさ">
-                <button type="button" aria-label="縦に縮める" title="縦に縮める" data-testid="correction-roll-shrink" disabled={rowZoom <= 0} onClick={() => changeRowZoom(-2)}>−</button>
-                <button type="button" aria-label="縦に広げる" title="縦に広げる" data-testid="correction-roll-grow" disabled={!canGrowRoll} onClick={() => changeRowZoom(2)}>+</button>
+                <button type="button" className="lv-tip-host" aria-label="縦に縮める" data-testid="correction-roll-shrink" disabled={rowZoom <= 0} onClick={() => changeRowZoom(-2)}>−<HoverTip>縦に縮める</HoverTip></button>
+                <button type="button" className="lv-tip-host" aria-label="縦に広げる" data-testid="correction-roll-grow" disabled={!canGrowRoll} onClick={() => changeRowZoom(2)}>+<HoverTip>縦に広げる</HoverTip></button>
               </span>
               <span><i data-kind="harmony" />使っている和音の音</span>
             </span>
@@ -1307,7 +1328,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             {selected ? (
               <CorrectionInspector
                 progression={progression ? {
-                  names:progression.namesFor(present,selected), alignNotes, onAlignNotes:(value)=>{setAlignNotes(value);setAlignProgressionNotes(value);},
+                  names:inspectorNames, alignNotes, onAlignNotes:(value)=>{setAlignNotes(value);setAlignProgressionNotes(value);},
+                  ...(startCard ? { startChip: { name: startCard.name, onChoose: () => edit(model => restoreProgressionStartCard(model, progression.startModel, selected.id)) } } : {}),
                   singleCard:present.cards.length===1, changed:changedCards.some(c=>c.id===selected.id), onReset:()=>edit(model=>resetProgressionCard(progression.base,model,selected.id)),
                   onDeleteCard:kind=>edit(model=>deleteProgressionCard(progression.base,model,selected.id,kind)),
                 } : undefined}
@@ -1357,11 +1379,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               actions={props.save}
               onGoToCard={(cardId) => selectCard(present.cards.find((card) => card.id === cardId))}
               onSaved={() => markSaved([formRange], saveRange ? "range" : "whole")}
-              {...(present.segments.length ? { menuExtras: [{
-                label: <>区切りごとに保存… <small className="lv-cw-muted">{present.segments.length}個・同じものは1つに</small></>,
-                onSelect: () => setSectionRows(sectionSaveRows(present, timeline, savedRanges)),
-                testId: "correction-save-by-section",
-              }] } : {})}
             />
           ) : <NoSaveRange />}
           </div>
@@ -1374,7 +1391,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           label="キーの操作"
           className="lv-cw-keys-all"
           trigger={(triggerProps) => (
-            <button type="button" className="lv-cw-keys-more" aria-label="キーの操作を全部見る" title="キーの操作を全部見る" data-testid="correction-keys-more" {...triggerProps}>?</button>
+            <button type="button" className="lv-cw-keys-more lv-tip-host" aria-label="キーの操作を全部見る" data-testid="correction-keys-more" {...triggerProps}>?<HoverTip>キーの操作を全部見る</HoverTip></button>
           )}
         >
           <div className="lv-cw-keys-list">{keyHelp.all}</div>
@@ -1394,24 +1411,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
         onCancel={() => setPendingLeave(undefined)}
         onConfirm={() => { const action = pendingLeave; setPendingLeave(undefined); action?.(); }}
       />
-      {sectionRows ? (
-        <SectionSaveDialog
-          rows={sectionRows}
-          ideas={props.save.ideas}
-          ideaTitle={props.fileName.replace(/\.midi?$/i, "")}
-          onCreate={(ready, title, memoNote) => props.save.onCreate(ready, title, props.save.defaultNextAction, false, { memoNote })}
-          onAppend={(ready, ideaId, memoNote) => props.save.onAppend(ready, ideaId, false, { memoNote })}
-          onGoToCard={(cardId) => selectCard(present.cards.find((card) => card.id === cardId))}
-          onClose={() => setSectionRows(undefined)}
-          onDone={(saved, failed) => {
-            setSectionRows(undefined);
-            if (saved.length) markSaved(saved.map((row) => row.range), "section");
-            setNotice(failed
-              ? `${saved.length}個を保存しました。${failed.segment.label}で止まりました（${failed.segment.label}から後は保存していません）`
-              : `${saved.length}個の進行を保存しました`);
-          }}
-        />
-      ) : null}
       <ConfirmDialog
         open={confirm === "restart"}
         title={progression ? "保存した時に戻しますか？" : "最初からやり直しますか？"}
@@ -1446,6 +1445,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
         <QuickChordEditor
           key={editorCard.id}
           slot={slotFor(editorCard, timeline)}
+          slotIndex={present.cards.findIndex((card) => card.id === editorCard.id)}
+          slotCount={present.cards.length}
           anchorElement={nameEditor.anchor}
           resetLabel="自動の名前に戻す"
           onPreview={(chord) => auditionCard(editorCard, chord)}

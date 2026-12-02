@@ -14,7 +14,9 @@ async function saveProgression(page: Page, name: string, chords: string) {
   await capture.getByTestId("text-progression-input").fill(`| ${chords} |`);
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   await page.locator('[data-nav="home"]').click();
 }
 
@@ -135,12 +137,10 @@ test("E9 Ctrl+K does nothing while a confirmation is open", async ({ page }) => 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
   await saveProgression(page, "夜のループ", "Dm7 | G7 | Cmaj7 | A7");
-  await page.locator('[data-nav="settings"]').click();
-  await expect(page.getByTestId("settings-view")).toBeVisible();
-  // The correction buttons live in the developer section, which opens from the settings nav.
-  await page.locator(".lv-settings-nav").getByRole("button", { name: "開発者向け" }).click();
-  await page.getByRole("button", { name: "修正ログを削除" }).click();
-  await expect(page.getByRole("dialog", { name: "修正ログを削除" })).toBeVisible();
+  await page.locator('[data-nav="vault"]').click();
+  await page.locator(".lv-vault-row").first().click();
+  await page.getByTestId("vault-preview-delete").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(palette(page)).toHaveCount(0);
   await page.keyboard.press("Escape");

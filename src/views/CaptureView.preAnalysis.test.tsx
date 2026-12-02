@@ -315,7 +315,8 @@ describe("Phase 5.12 Capture product path", () => {
     await mounted.unmount();
   });
 
-  it("restores the Phase 5 direct path when the feature flag is off", async () => {
+  it("opens the part selection even when an older build saved the rollback", async () => {
+    // V410-01: the experimental switch is gone from the product; the stored rollback is ignored.
     setPreAnalysisSourceSelectionSettings({
       enablePreAnalysisSourceSelection: false,
       alwaysShowPreAnalysis: false,
@@ -325,11 +326,11 @@ describe("Phase 5.12 Capture product path", () => {
 
     await dropMidi(mounted.container, "piano.mid", simplePianoMidi());
     await waitFor(() =>
-      mounted.container.querySelector("[data-capture-stage='result']") !== null);
+      mounted.container.querySelector("[data-capture-stage='pre-analysis']") !== null);
 
-    expect(analyzerCalls).toHaveLength(1);
+    expect(analyzerCalls).toHaveLength(0);
     expect(mounted.container.querySelector("[data-testid='pre-analysis-workspace']"))
-      .toBeNull();
+      .not.toBeNull();
 
     await mounted.unmount();
   });

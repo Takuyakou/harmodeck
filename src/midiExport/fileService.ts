@@ -2,7 +2,7 @@ import { save as showSaveDialog } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProgressionMidiExportResult } from "../domain/midiExport";
 
-export const DEFAULT_PROGRESSION_MIDI_FILE_NAME = "loop-vault-progression.mid";
+export const DEFAULT_PROGRESSION_MIDI_FILE_NAME = "harmodeck-progression.mid";
 
 export interface SavedProgressionMidiFile {
   status: "saved";
@@ -44,9 +44,10 @@ const defaultDependencies: MidiExportFileDependencies = {
 export async function saveProgressionMidi(
   result: ProgressionMidiExportResult,
   dependencies: MidiExportFileDependencies = defaultDependencies,
+  fileName: string = DEFAULT_PROGRESSION_MIDI_FILE_NAME,
 ): Promise<ProgressionMidiSaveResult> {
   const selectedPath = await dependencies.showSaveDialog({
-    defaultPath: DEFAULT_PROGRESSION_MIDI_FILE_NAME,
+    defaultPath: fileName,
     filters: [{ name: "MIDI", extensions: ["mid", "midi"] }],
   });
   if (selectedPath === null) return { status: "cancelled" };
@@ -102,7 +103,7 @@ export function sanitizeProgressionMidiFileName(value: string): string {
     .replace(/-+/g, "-")
     .slice(0, 96);
   const base = normalized.replace(/-+$/g, "");
-  const safe = base && !isWindowsReservedName(base) ? base : "loop-vault-progression";
+  const safe = base && !isWindowsReservedName(base) ? base : "harmodeck-progression";
   return ensureMidiExtension(safe);
 }
 

@@ -12,7 +12,9 @@ async function saveTextProgression(page: Page, text: string, key: string, name: 
   await chooseTextSetting(capture, "text-progression-key", key);
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 }
 
 test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish", () => {
@@ -34,21 +36,12 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     await bpmInput.press("Enter");
     await capture.getByTestId("text-progression-name").fill("P23-58 テスト進行");
 
-    // A3: idle -> busy -> done -> idle; button width stays constant and no adjacent 「保存しました」 outside the button.
+    // A3: the save button is idle before the click; a successful save goes straight to the Vault.
     const saveBtn = capture.getByTestId("text-progression-save");
     await expect(saveBtn).toHaveAttribute("data-save-state", "idle");
-    const idleBox = await saveBtn.boundingBox();
     await saveBtn.click();
-    await expect(saveBtn).toHaveAttribute("data-save-state", "busy");
-    const busyBox = await saveBtn.boundingBox();
-    await expect(saveBtn).toHaveAttribute("data-save-state", "done", { timeout: 2000 });
-    const doneBox = await saveBtn.boundingBox();
-    expect(Math.abs(busyBox!.width - idleBox!.width)).toBeLessThanOrEqual(1);
-    expect(Math.abs(doneBox!.width - idleBox!.width)).toBeLessThanOrEqual(1);
-    await captureReportShot(page, "p23-58-assets/a3-save-done.png");
-    const adjacentSaved = await capture.locator('footer [role="status"]').filter({ hasText: "保存しました" }).count();
-    expect(adjacentSaved).toBe(0);
-    await expect(saveBtn).toHaveAttribute("data-save-state", "idle", { timeout: 3000 });
+    await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+    await expect(page.getByTestId("vault-preview")).toBeVisible();
 
     // Open Vault for A1, A2, B3
     await openVault(page);
@@ -296,50 +289,42 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     // B11 song page: open 「この曲の情報を見る」 or DetailView via 「そのほか」
     await page.keyboard.press("Escape");
 
-    // D1: the progression save (R9-6): one 40px column, the version below, 「変更を捨てる」 under it,
-    // and no ▾ menu; after saving the overwrite turns into the disabled outline without moving.
+    // D1: the progression save (R9-6/V410): the two-row footer has the state and the card reset above,
+    // then 別の版として保存 and 上書き保存 side by side. The save goes to the Vault.
     await page.getByTestId("correction-card").first().click();
-    await page.getByTestId("correction-name-candidates").getByRole("button").first().click();
+    await page.getByTestId("correction-name-candidates").getByRole("button").nth(1).click();
     const saveForm = page.getByTestId("correction-save-form");
     const primaryBtn = saveForm.locator(".lv-cw-save-primary");
     const versionBtn = saveForm.getByRole("button", { name: "別の版として保存", exact: true });
-    const discardBtn = saveForm.getByRole("button", { name: "変更を捨てる", exact: true });
     await expect(primaryBtn).toHaveAttribute("data-kind", "primary");
     await expect(primaryBtn).toBeEnabled();
-    await expect(discardBtn).toBeVisible();
+    await expect(saveForm.getByTestId("progression-reset-card")).toBeVisible();
     await expect(saveForm.locator('summary[aria-label="保存のその他の操作"]')).toHaveCount(0);
     const d1Boxes = await page.evaluate(() => {
       const form = document.querySelector('[data-testid="correction-save-form"]')!;
       const p = form.querySelector<HTMLElement>(".lv-cw-save-primary")!.getBoundingClientRect();
       const v = form.querySelector<HTMLElement>(".lv-cw-save-version")!.getBoundingClientRect();
-      const d = form.querySelector<HTMLElement>(".lv-cw-save-discard")!.getBoundingClientRect();
+      const state = form.querySelector<HTMLElement>(".lv-cw-save-state-row")!.getBoundingClientRect();
       const ps = getComputedStyle(form.querySelector<HTMLElement>(".lv-cw-save-primary")!);
       return {
         primary: { left: Math.round(p.left), right: Math.round(p.right), top: Math.round(p.top), bottom: Math.round(p.bottom), width: Math.round(p.width), height: Math.round(p.height), radius: ps.borderTopLeftRadius },
-        version: { left: Math.round(v.left), top: Math.round(v.top), width: Math.round(v.width), height: Math.round(v.height) },
-        discard: { left: Math.round(d.left), top: Math.round(d.top), width: Math.round(d.width), height: Math.round(d.height) },
+        version: { left: Math.round(v.left), right: Math.round(v.right), top: Math.round(v.top), width: Math.round(v.width), height: Math.round(v.height) },
+        state: { top: Math.round(state.top), bottom: Math.round(state.bottom) },
       };
     });
     console.log("D1_SAVE:", JSON.stringify(d1Boxes));
     expect(d1Boxes.primary.height).toBe(40);
     expect(d1Boxes.primary.radius).toBe("10px");
     expect(d1Boxes.version.height).toBe(40);
-    expect(d1Boxes.discard.height).toBe(32);
-    expect(d1Boxes.primary.width).toBe(d1Boxes.version.width);
-    expect(Math.abs(d1Boxes.primary.left - d1Boxes.version.left)).toBeLessThanOrEqual(1);
-    expect(d1Boxes.version.top).toBeGreaterThan(d1Boxes.primary.bottom);
-    expect(d1Boxes.discard.top).toBeGreaterThan(d1Boxes.version.top + d1Boxes.version.height - 1);
+    expect(d1Boxes.primary.width).toBeGreaterThan(0);
+    expect(Math.abs(d1Boxes.primary.top - d1Boxes.version.top)).toBeLessThanOrEqual(1);
+    expect(d1Boxes.primary.left).toBeGreaterThan(d1Boxes.version.left);
+    expect(d1Boxes.state.bottom).toBeLessThan(d1Boxes.primary.top);
     await primaryBtn.click();
+    // A save on the progression page stays there; the footer becomes the disabled saved state.
     await expect(primaryBtn).toBeDisabled();
     await expect(primaryBtn).toHaveAttribute("data-kind", "secondary");
-    await expect(discardBtn).toHaveCount(0);
-    const afterSaveBox = await primaryBtn.boundingBox();
-    expect(Math.abs(afterSaveBox!.width - d1Boxes.primary.width)).toBeLessThanOrEqual(1);
-    expect(await versionBtn.isVisible()).toBe(true);
-
-    await page.getByRole("button", { name: "そのほか" }).click();
-    await page.getByRole("button", { name: "この曲の情報を見る" }).click();
-    await page.waitForTimeout(150);
+    await expect(versionBtn).toBeVisible();
     await captureReportShot(page, "p23-58-assets/b11-song-page.png");
 
     // B4: 1440x900 correction workspace toolbar

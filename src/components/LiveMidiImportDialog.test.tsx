@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeChordSymbol } from "../domain/chords";
 import type { LiveChordHistoryEntry } from "../domain/liveMidi";
-import { makeIdea } from "../domain/testFactory";
 import { appCopy } from "../i18n";
 import { LiveMidiImportDialog, liveMidiImportTitle, type LiveMidiImportRequest } from "./LiveMidiImportDialog";
 
@@ -33,7 +32,6 @@ const entry = (index: number, notes: number[] = []): LiveChordHistoryEntry => ({
 });
 
 const history = Array.from({ length: 10 }, (_, index) => entry(index + 1, index === 2 ? [60, 64, 67] : []));
-const idea = makeIdea({ id: "idea-1", title: "夜のループ", progressionBlocks: [] });
 
 function controller() {
   return { play: vi.fn(async () => undefined), toggle: vi.fn(async () => undefined), stop: vi.fn() };
@@ -41,9 +39,9 @@ function controller() {
 
 async function mount(options: {
   items?: readonly LiveChordHistoryEntry[];
-  ideas?: readonly typeof idea[];
   onCancel?: () => void;
   onContinue?: () => void;
+  onClose?: () => void;
   onSave?: (request: LiveMidiImportRequest) => void;
 } = {}) {
   const playback = controller();
@@ -53,10 +51,10 @@ async function mount(options: {
   await act(async () => root?.render(
     <LiveMidiImportDialog
       history={options.items ?? history}
-      ideas={options.ideas ?? [idea]}
       copy={appCopy.ja.liveMidi}
       onCancel={options.onCancel ?? vi.fn()}
       onContinue={options.onContinue ?? vi.fn()}
+      onClose={options.onClose ?? vi.fn()}
       onSave={options.onSave ?? vi.fn()}
       controller={playback}
     />,
@@ -91,7 +89,12 @@ describe("the Live MIDI save dialog (P23-19)", () => {
     expect(chords()).toHaveLength(10);
     expect(chords().every((button) => button.getAttribute("aria-pressed") === "true")).toBe(true);
     expect(titleInput().value).toBe("C1 - C2 - C3 - C4");
-    expect(document.querySelector<HTMLInputElement>("input[name='live-midi-import-target'][value='new']")?.checked).toBe(true);
+    // V410-01: one name field only, and the × in the header.
+    expect(document.querySelector("input[name='live-midi-import-target']")).toBeNull();
+    expect(document.querySelector("[data-testid='live-midi-import-idea']")).toBeNull();
+    expect(document.querySelector("button[aria-label='閉じる']")).not.toBeNull();
+    expect(document.querySelector(".lv-live-import-hint")?.textContent)
+      .toBe("始まりのコードを押し、次に終わりのコードを押します。");
   });
 
   it("D2 the first press starts a one-chord range and sounds it", async () => {
@@ -168,26 +171,22 @@ describe("the Live MIDI save dialog (P23-19)", () => {
     expect(onSave).toHaveBeenCalledWith({ startIndex: 2, endIndex: 7, newIdeaTitle: "夜" });
   });
 
-  it("D9 can add the range to a song already in the Vault", async () => {
+  it("D9 always saves as a new song, with no 今ある曲に足す choice", async () => {
     const onSave = vi.fn();
     await mount({ onSave });
-    await act(async () => document.querySelector<HTMLInputElement>("input[name='live-midi-import-target'][value='existing']")?.click());
-    const select = document.querySelector<HTMLSelectElement>("[data-testid='live-midi-import-idea']")!;
-    expect(select.disabled).toBe(false);
-    expect(titleInput().disabled).toBe(true);
+    expect(document.querySelector("[data-testid='live-midi-import-idea']")).toBeNull();
     await act(async () => saveButton().click());
-    expect(onSave).toHaveBeenCalledWith({ startIndex: 0, endIndex: 10, ideaId: "idea-1" });
+    expect(onSave).toHaveBeenCalledWith({
+      startIndex: 0,
+      endIndex: 10,
+      newIdeaTitle: "C1 - C2 - C3 - C4",
+    });
   });
 
-  it("D10 refuses a blank name, and hides the song picker when the Vault is empty", async () => {
+  it("D10 refuses a blank name", async () => {
     await mount();
     await editTitle("   ");
     expect(saveButton().disabled).toBe(true);
-    await act(async () => root?.unmount());
-    root = undefined;
-    host?.remove();
-    await mount({ ideas: [] });
-    expect(document.querySelector("[data-testid='live-midi-import-idea']")).toBeNull();
   });
 
   it("D11 plays the chosen range at the app-wide BPM", async () => {
@@ -201,24 +200,32 @@ describe("the Live MIDI save dialog (P23-19)", () => {
     expect(typeof options.bpm).toBe("number");
   });
 
-  it("D12 Esc keeps the chords, the discard throws them away, the backdrop does nothing", async () => {
+  it("D12 閉じる/Esc closes only the dialog, 続けて弾く returns to Live MIDI, the discard throws the chords away", async () => {
     const onCancel = vi.fn();
     const onContinue = vi.fn();
-    await mount({ onCancel, onContinue });
+    const onClose = vi.fn();
+    await mount({ onCancel, onContinue, onClose });
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>(".lv-live-import-actions button")];
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(["10 小節を Vault へ保存", "続けて弾く", "履歴を破棄して終了"]);
     await click("live-midi-import-discard");
     expect(onCancel).toHaveBeenCalledTimes(1);
     await click("live-midi-import-continue");
     expect(onContinue).toHaveBeenCalledTimes(1);
+    await act(async () => document.querySelector<HTMLButtonElement>("button[aria-label='閉じる']")?.click());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onContinue).toHaveBeenCalledTimes(1);
     await act(async () => document.querySelector("[role='dialog']")?.dispatchEvent(
       new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
     ));
-    expect(onContinue).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledTimes(2);
     expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onContinue).toHaveBeenCalledTimes(1);
     await act(async () => document.querySelector("[data-modal-backdrop]")?.dispatchEvent(
       new MouseEvent("mousedown", { bubbles: true }),
     ));
     expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(onContinue).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onContinue).toHaveBeenCalledTimes(1);
   });
 
   it("D13 stops the sound when the dialog goes away", async () => {

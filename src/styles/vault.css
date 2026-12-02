@@ -943,8 +943,9 @@
 .lv-vault-chip[data-fn="SDm"] .lv-vault-chip-degree { color: var(--lv-fn-sdm); }
 .lv-vault-chip[data-fn="D"] .lv-vault-chip-degree { color: var(--lv-fn-d); }
 .lv-vault-chip-more { flex: none; padding-left: 4px; color: #94a3b8; font-size: 10.5px; white-space: nowrap; }
-.lv-vault-actions { display: flex; flex: none; align-items: center; gap: 8px; }
-.lv-vault-fav { display: inline-flex; align-items: center; padding: 0 2px; color: #475569; }
+/* V410-01: every row's right edge (date, pencil, ♥) lines up, whatever the folder or the date's length. */
+.lv-vault-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
+.lv-vault-fav { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; padding: 0; color: #475569; }
 .lv-vault-fav[aria-pressed="true"] { color: #42d8c6; }
 .lv-vault-fav:hover { color: #cbd5e1; }
 .lv-vault-fav svg { width: 14px; height: 14px; }
@@ -952,7 +953,7 @@
 .lv-vault-edit { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: #94a3b8; }
 .lv-vault-edit:hover { color: #42d8c6; background: #162338; }
 .lv-vault-edit svg { width: 16px; height: 16px; }
-.lv-vault-date { flex: none; color: #94a3b8; font-size: 11px; font-variant-numeric: tabular-nums; }
+.lv-vault-date { width: 52px; flex: none; color: #94a3b8; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* right pane */
 .lv-vault-preview { width: 348px; padding: 16px; gap: 12px; border: 1px solid rgba(150,170,195,.14); border-radius: 12px; background: #0d1522; align-self: start; position: sticky; top: 16px; }
@@ -966,6 +967,11 @@
 .lv-vault-preview-delete:hover, .lv-vault-preview-delete:focus-visible { border-color: rgba(240,106,122,.38); background: rgba(240,106,122,.16); color: #ff99a4; }
 .lv-vault-preview-delete:active { transform: scale(.95); }
 .lv-vault-preview-delete svg { width: 15px; height: 15px; }
+/* V410-01: the head's favourite toggle sits between the folder tag and the trash, like the list rows. */
+.lv-vault-preview-pin { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #64748b; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
+.lv-vault-preview-pin[aria-pressed="true"] { color: #42d8c6; }
+.lv-vault-preview-pin:hover, .lv-vault-preview-pin:focus-visible { border-color: rgba(66,216,198,.35); background: rgba(66,216,198,.12); color: #7ff0e2; }
+.lv-vault-preview-pin svg { width: 16px; height: 16px; }
 .lv-vault-preview-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .lv-vault-preview-meta { color: #94a3b8; font-size: 11.5px; }
 .lv-vault-preview-week { flex: none; padding: 2px 6px; border: 1px solid rgba(30,41,59,1); border-radius: 4px; background: #0a1019; color: #cbd5e1; font-size: 10.5px; font-variant-numeric: tabular-nums; }
@@ -1002,6 +1008,8 @@
 
 /* P26 C5 R18: folder rows (48px), children (58px), 未分類, create/rename, context menu. */
 .lv-vault-list-item { position: relative; }
+/* V410-01-fix-2: the date's chip is a sibling of the button, so the button's own scrollWidth stays the date's. */
+.lv-vault-date-host { display: inline-flex; }
 /* V401-01: a folder's rows fold away under its heading (a grid row 0fr → 1fr, so the height itself moves).
    The closing drawer keeps the rows it last drew on screen, then leaves the DOM. */
 .lv-folder-drawer {
@@ -1148,3 +1156,25 @@ body.lv-vault-dragging { cursor: grabbing; user-select: none; }
 .lv-vault-row[data-drop-edge]::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: #42d8c6; pointer-events: none; }
 .lv-vault-row[data-drop-edge="before"]::after { top: -2px; }
 .lv-vault-row[data-drop-edge="after"]::after { bottom: -2px; }
+
+/* V410-01-fix-2: a chip inside a folder/list row may leave the drawer and the list's clip while it is shown;
+   the hovered row is lifted so a neighbour or the folder header cannot cover the chip. */
+.lv-folder-drawer[data-presence="shown"]:has(.lv-tip-host:hover),
+.lv-folder-drawer[data-presence="shown"]:has(.lv-tip-host:focus-visible) {
+  overflow: visible;
+  transform: none;
+  z-index: 20;
+}
+.lv-vault-list:has(.lv-tip-host:hover),
+.lv-vault-list:has(.lv-tip-host:focus-visible) {
+  overflow: visible;
+}
+.lv-vault-list-item:has(.lv-tip-host:hover),
+.lv-vault-list-item:has(.lv-tip-host:focus-visible),
+.lv-vault-folder-child:has(.lv-tip-host:hover),
+.lv-vault-folder-child:has(.lv-tip-host:focus-visible),
+.lv-vault-row:has(.lv-tip-host:hover),
+.lv-vault-row:has(.lv-tip-host:focus-visible) {
+  position: relative;
+  z-index: 20;
+}

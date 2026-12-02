@@ -57,6 +57,44 @@
 .lv-vault-preview-play-button { width: auto; flex: none; justify-content: center; white-space: nowrap; }
 .lv-vault-preview-play-button .lv-vault-play-icon { width: 14px; height: 14px; }
 
+/* V410-01: the quick chord editor (progression editing and text replacement): rounded 14px corners, a soft
+   shadow, the chord in one central stage and the name reset beside the apply button. */
+.lv-quick-chord {
+  padding: 16px;
+  border: 1px solid var(--lv-border-strong);
+  border-radius: 14px;
+  background: var(--lv-surface);
+  box-shadow: 0 20px 44px rgb(0 0 0 / 52%), 0 2px 8px rgb(0 0 0 / 35%);
+  transform-origin: top left;
+  transition: opacity 160ms var(--lv-ease-out), transform 160ms var(--lv-ease-out);
+}
+.lv-quick-chord[data-presence="enter"],
+.lv-quick-chord[data-presence="exit"] {
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+}
+.lv-quick-chord[data-presence="exit"] {
+  pointer-events: none;
+  transition-duration: 120ms;
+}
+.lv-quick-chord-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lv-quick-chord-title { margin: 0; color: var(--lv-text-muted); font-size: var(--lv-text-12); font-weight: 700; letter-spacing: 0.04em; }
+.lv-quick-chord-head-right { display: flex; flex: none; align-items: center; gap: 8px; }
+.lv-quick-chord-pos { padding: 1px 8px; border: 1px solid var(--lv-border); border-radius: 999px; color: var(--lv-text-secondary); font-size: var(--lv-text-11); font-variant-numeric: tabular-nums; }
+.lv-quick-chord-close { display: grid; width: 32px; height: 32px; flex: none; place-items: center; border-radius: 8px; color: var(--lv-text-muted); }
+.lv-quick-chord-close:hover { background: var(--lv-surface-raised); color: var(--lv-text); }
+.lv-quick-chord-stage { display: grid; grid-template-columns: 36px minmax(0, 1fr) 36px; align-items: center; gap: 8px; margin-top: 16px; padding: 10px 8px; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-bg); }
+.lv-quick-chord-arrow { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--lv-border-strong); border-radius: 8px; }
+.lv-quick-chord-arrow:hover { border-color: var(--lv-accent); color: var(--lv-accent); }
+.lv-quick-chord-stage-main { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 10px; }
+.lv-quick-chord-name { overflow: hidden; font-size: 20px; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
+.lv-quick-chord-preview { display: inline-flex; height: 28px; flex: none; align-items: center; gap: 4px; padding: 0 8px; font-size: var(--lv-text-12); }
+.lv-quick-chord-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--lv-border); }
+.lv-quick-chord-reset { display: inline-flex; height: 32px; align-items: center; padding: 0 12px; border: 1px solid var(--lv-border-strong); border-radius: 8px; background: var(--lv-surface-raised); color: var(--lv-text-secondary); font-size: var(--lv-text-12); }
+.lv-quick-chord-reset:hover { border-color: var(--lv-warning); color: var(--lv-warning); }
+.lv-quick-chord-apply { min-width: 96px; height: 32px; }
+.lv-quick-chord-candidate:hover { border-color: var(--lv-border-strong); background: var(--lv-surface-raised); }
+
 /* P26 C9n: the line and the degree take the one function colour. */
 .lv-progression-chord[data-fn="T"] { border-top-color: var(--lv-fn-t); }
 .lv-progression-chord[data-fn="SD"] { border-top-color: var(--lv-fn-sd); }

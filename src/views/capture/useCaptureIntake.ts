@@ -23,7 +23,6 @@ import {
   isMidiFileName,
   stopCapturePlayback,
   waitForNextPaint,
-  waitForStatusFeedback,
   type CaptureAnalysisProgressStage,
 } from "./captureRuntime";
 
@@ -40,6 +39,7 @@ export function useCaptureIntake({
   copy,
   mountedRef,
   onAnalysisReset,
+  appendDrops = true,
 }: {
   controller: PlaybackController;
   analyzeMidiBytes: (bytes: Uint8Array, options?: AnalyzeMidiOptions) => MidiProgressionAnalysis | undefined;
@@ -49,10 +49,14 @@ export function useCaptureIntake({
   mountedRef: MutableRefObject<boolean>;
   /** Drops the active draft and the expanded candidate. Read through a ref, so it may change every render. */
   onAnalysisReset: () => void;
+  /** V410-01-fix-2: true only while the pre-analysis screen is the one in front; a drop on the result adds nothing. */
+  appendDrops?: boolean;
 }) {
   const captureViewMountedRef = mountedRef;
   const onAnalysisResetRef = useRef(onAnalysisReset);
   onAnalysisResetRef.current = onAnalysisReset;
+  const appendDropsRef = useRef(appendDrops);
+  appendDropsRef.current = appendDrops;
   const [isDraggingMidi, setIsDraggingMidi] = useState(false);
   const [sourcePath, setSourcePath] = useState<string>();
   const [preAnalysisSession, setPreAnalysisSession] = useState<AnalysisSession>();
@@ -81,16 +85,17 @@ export function useCaptureIntake({
       });
       if (!captureViewMountedRef.current) return false;
       setAnalysisRunGeneration((current) => current + 1);
+      // V410-01-fix-2: the overlay is cleared as soon as the result is ready to paint; the old floating card's
+      // status dwell kept it over the workspace for a moment and swallowed the first click.
       setAnalysisProgress("finalizing");
       await waitForNextPaint();
       if (!captureViewMountedRef.current) return false;
-      setToast(analyzed ? copy.toast.midiAnalyzed : copy.toast.midiFailed, analyzed ? "info" : "error");
-      await waitForStatusFeedback();
-      if (!captureViewMountedRef.current) return false;
+      // V410-01-fix-1: a successful analysis says nothing (the result screen is the notice); only failure speaks.
+      if (!analyzed) setToast(copy.toast.midiFailed, "error");
       setAnalysisProgress(undefined);
       return Boolean(analyzed);
     },
-    [analyzeMidiBytes, controller, copy.toast.midiAnalyzed, copy.toast.midiFailed, setToast],
+    [analyzeMidiBytes, controller, copy.toast.midiFailed, setToast],
   );
 
   const prepareMidiInputs = useCallback(
@@ -334,7 +339,7 @@ export function useCaptureIntake({
       return;
     }
 
-    void analyzeDroppedFile(files, Boolean(preAnalysisSession));
+    void analyzeDroppedFile(files, appendDropsRef.current);
   }
 
   const dropHandlers = {

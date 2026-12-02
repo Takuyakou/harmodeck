@@ -9,7 +9,7 @@ import {
 } from "./helpers/app";
 import { createMidiFixture } from "./helpers/midiFixture";
 
-test("Vault save form stays visible with the sidebar expanded at the reported narrow size", async ({ page }) => {
+test("the direct save form stays visible with the sidebar expanded at the reported narrow size", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 786, height: 836 });
   await openApp(page);
@@ -29,9 +29,10 @@ test("Vault save form stays visible with the sidebar expanded at the reported na
   // P10.0-07: the workspace's save form (the narrow panel opens first).
   await analyzeCurrentMidi(page);
   await chooseFirstCandidate(page);
-  await page.getByTestId("correction-save-form").getByRole("button", { name: /Vault に保存/, exact: true }).click();
-  const form = page.locator('form[role="dialog"]:has(input[name="progression-title"])');
+  const form = page.getByTestId("correction-save-form");
   await expect(form).toBeVisible();
+  await expect(form.getByTestId("correction-save-direct")).toBeVisible();
+  await form.scrollIntoViewIfNeeded();
 
   const bounds = await form.evaluate((element) => {
     const formBounds = element.getBoundingClientRect();
@@ -43,13 +44,15 @@ test("Vault save form stays visible with the sidebar expanded at the reported na
       formBottom: formBounds.bottom,
       mainLeft: mainBounds.left,
       mainRight: mainBounds.right,
+      viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
     };
   });
-  expect(bounds.formLeft).toBeGreaterThanOrEqual(bounds.mainLeft + 7);
-  expect(bounds.formRight).toBeLessThanOrEqual(bounds.mainRight - 7);
-  expect(bounds.formTop).toBeGreaterThanOrEqual(7);
-  expect(bounds.formBottom).toBeLessThanOrEqual(bounds.viewportHeight - 7);
-  await expect(form.locator('input[name="progression-title"]')).toBeFocused();
+  expect(bounds.formLeft).toBeGreaterThanOrEqual(0);
+  expect(bounds.formRight).toBeLessThanOrEqual(bounds.viewportWidth);
+  expect(bounds.formTop).toBeGreaterThanOrEqual(0);
+  expect(bounds.formBottom).toBeLessThanOrEqual(bounds.viewportHeight);
   await assertNoHorizontalOverflow(page);
+  await form.getByTestId("correction-save-direct").click();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
 });

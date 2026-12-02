@@ -39,7 +39,7 @@ describe("QuickChordEditor", () => {
     const root = createRoot(container);
     const onPreview = vi.fn(), onApply = vi.fn();
     await act(async () => root.render(<QuickChordEditor slot={{...slot,originalChord:chord,currentChord:chord,alternatives:[]}}
-      anchorElement={anchor} onPreview={onPreview} onApply={onApply} onReset={vi.fn()} onOpenInspector={vi.fn()} onClose={vi.fn()} />));
+      anchorElement={anchor} onPreview={onPreview} onApply={onApply} onReset={vi.fn()} onClose={vi.fn()} />));
     const panel = document.querySelector<HTMLElement>("[data-quick-chord-editor]")!;
     await act(async () => panel.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true})));
     await act(async () => panel.dispatchEvent(new KeyboardEvent("keydown",{key:" ",bubbles:true})));
@@ -66,7 +66,6 @@ describe("QuickChordEditor", () => {
           onPreview={onPreview}
           onApply={onApply}
           onReset={vi.fn()}
-          onOpenInspector={vi.fn()}
           onClose={vi.fn()}
         />,
       );
@@ -112,17 +111,22 @@ describe("QuickChordEditor", () => {
       root.render(
         <QuickChordEditor
           slot={slot}
+          slotIndex={2}
+          slotCount={8}
           anchorElement={anchor}
           onPreview={onPreview}
           onApply={onApply}
           onReset={vi.fn()}
-          onOpenInspector={vi.fn()}
           onClose={onClose}
         />,
       );
     });
     const panel = document.querySelector<HTMLElement>("[data-quick-chord-editor]")!;
     expect(Number.parseFloat(panel.style.left)).toBeGreaterThanOrEqual(8);
+    // V410-01: the header names the editor and the card's place; the chord lives in the one central stage.
+    expect(panel.querySelector(".lv-quick-chord-title")?.textContent).toBe("コードを編集");
+    expect(panel.querySelector("[data-testid='quick-chord-position']")?.textContent).toBe("3 / 8");
+    expect(panel.querySelector("[data-testid='quick-chord-name']")?.textContent).toContain("C");
 
     await act(async () => {
       panel.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
@@ -145,6 +149,7 @@ describe("QuickChordEditor", () => {
       expect.objectContaining({ root: 1 }),
       "structure-editor",
     );
+    await waitForClose();
     expect(onClose).toHaveBeenCalledOnce();
     await act(async () => root.unmount());
     expect(document.activeElement).toBe(anchor);
@@ -169,7 +174,6 @@ describe("QuickChordEditor", () => {
           onPreview={vi.fn()}
           onApply={onApply}
           onReset={vi.fn()}
-          onOpenInspector={vi.fn()}
           onClose={onClose}
         />,
       );
@@ -188,6 +192,7 @@ describe("QuickChordEditor", () => {
       .find((button) => button.textContent === "破棄して閉じる")!;
     await act(async () => discard.click());
     expect(onApply).not.toHaveBeenCalled();
+    await waitForClose();
     expect(onClose).toHaveBeenCalledOnce();
 
     await act(async () => root.unmount());
@@ -210,7 +215,6 @@ describe("QuickChordEditor", () => {
           onPreview={vi.fn()}
           onApply={vi.fn()}
           onReset={onReset}
-          onOpenInspector={vi.fn()}
           onClose={onClose}
         />,
       );
@@ -220,6 +224,7 @@ describe("QuickChordEditor", () => {
       panel.dispatchEvent(new KeyboardEvent("keydown", { key: "u", bubbles: true }));
     });
     expect(onReset).toHaveBeenCalledOnce();
+    await waitForClose();
     expect(onClose).toHaveBeenCalledOnce();
 
     await act(async () => root.unmount());
@@ -254,7 +259,6 @@ describe("QuickChordEditor", () => {
           onPreview={onPreview}
           onApply={onApply}
           onReset={vi.fn()}
-          onOpenInspector={vi.fn()}
           onClose={vi.fn()}
         />,
       );
@@ -277,6 +281,13 @@ describe("QuickChordEditor", () => {
     await act(async () => root.unmount());
   });
 });
+
+/** The panel keeps its 120ms leaving motion before the caller unmounts it (V410-01). */
+async function waitForClose() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 160));
+  });
+}
 
 function rect(left: number, top: number, right: number, bottom: number): DOMRect {
   return {

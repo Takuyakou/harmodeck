@@ -6,7 +6,7 @@ import { connectionController } from "../liveMidi/connectionController";
 import { defaultLiveMidiStore } from "../liveMidi/defaultLiveMidiStore";
 import { useMidiConnection } from "../liveMidi/useMidiConnection";
 import type { LiveMidiWindowSnapshot } from "../liveMidi/windowProtocol";
-import { Button, IconButton, Select, StatusMessage } from "./ui";
+import { Button, HoverTip, IconButton, Select, StatusMessage } from "./ui";
 import { LiveMidiKeyStrip } from "./LiveMidiKeyStrip";
 
 /** How many chords of the trail the bottom row shows (the newest is on the right). */
@@ -87,9 +87,10 @@ export function LiveMidiMiniMode({
   return (
     <main className="lv-live-mini">
       <header className="lv-live-mini-head">
-        <Button variant="ghost" size="sm" aria-label={copy.showMain} title={copy.showMain} onClick={onShowMain ?? onBack}>
+        <Button className="lv-tip-host" variant="ghost" size="sm" aria-label={copy.showMain} onClick={onShowMain ?? onBack}>
           <ArrowLeft aria-hidden="true" size={16} />
           <span className="lv-live-mini-back-text">メイン画面</span>
+          <HoverTip placement="top" start>{copy.showMain}</HoverTip>
         </Button>
         <label className="lv-live-mini-device" data-status={status} data-midi-kind={connection.kind} title={connection.label}>
           <span className="lv-live-mini-dot" aria-hidden="true" />
@@ -107,8 +108,9 @@ export function LiveMidiMiniMode({
             {devices.map((device) => <option key={device.backendId} value={device.backendId}>{device.name}</option>)}
           </Select>
         </label>
-        <IconButton variant="ghost" onClick={refreshDevices} label={copy.refreshDevices}>
+        <IconButton variant="ghost" onClick={refreshDevices} label={copy.refreshDevices} title="" className="lv-tip-host">
           <RefreshCw aria-hidden="true" size={16} />
+          <HoverTip>機器一覧を更新</HoverTip>
         </IconButton>
       </header>
       <span className="sr-only" role="status" aria-live="polite">{connection.label}</span>
@@ -191,16 +193,21 @@ export function LiveMidiMiniMode({
                 if (last) removeHistoryEntry(last.id);
               }}
               label="直近の1個を消す"
+              title=""
+              className="lv-tip-host"
             >
               <Trash2 aria-hidden="true" size={16} />
+              <HoverTip>直近の1個を消す</HoverTip>
             </IconButton>
-            <IconButton variant="ghost" data-testid="live-midi-mini-reset" onClick={clearHistory} label="弾いた並びをリセット">
+            <IconButton variant="ghost" data-testid="live-midi-mini-reset" onClick={clearHistory} label="弾いた並びをリセット" title="" className="lv-tip-host">
               <RotateCcw aria-hidden="true" size={16} />
+              <HoverTip>弾いた並びをリセット</HoverTip>
             </IconButton>
           </>
         ) : null}
-        <Button variant="primary" size="sm" data-testid="live-midi-mini-save" title="窓を閉じて、保存の窓を開きます" disabled={history.length === 0} onClick={save}>
-          保存…
+        <Button variant="primary" size="sm" data-testid="live-midi-mini-save" className="lv-tip-host" disabled={history.length === 0} onClick={save}>
+          保存
+          <HoverTip placement="top">窓を閉じて、保存の窓を開きます</HoverTip>
         </Button>
       </section>
     </main>

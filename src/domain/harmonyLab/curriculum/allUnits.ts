@@ -1,10 +1,11 @@
 /**
- * P27-03: the one catalog of all four tracks (17 units, 56 drills). The home, the map, the stage, the resume and the
+ * P27-03: the one catalog of all four tracks (19 units, 64 drills). The home, the map, the stage, the resume and the
  * Chord Dojo's 続きから all ask this module, so a unit that exists here is exactly a unit the UI can open. The raw
  * music stays inside each `trackX.ts`; this file only merges their lookups in curriculum order.
  */
 import type { HarmonyDrillMeta, HarmonyKey, HarmonyUnitMeta, TrackId } from "../types";
 import type { DrillSpec } from "./builder";
+import { unitNumber } from "./catalog";
 import { getTrack1Drill, getTrack1Units, getDrillSpec as getTrack1Spec } from "./track1";
 import { getTrack2Drill, getTrack2Units, getDrillSpec as getTrack2Spec } from "./track2";
 import { getTrack3Drill, getTrack3Units, getDrillSpec as getTrack3Spec } from "./track3";
@@ -34,12 +35,14 @@ const TRACK_SPEC: Readonly<Record<TrackId, (unitId: string, drillId: string, key
   T4: getTrack4Spec,
 };
 
-const UNITS: readonly HarmonyUnitMeta[] = HARMONY_TRACK_IDS.flatMap((trackId) => TRACK_UNITS[trackId]());
+const UNITS: readonly HarmonyUnitMeta[] = HARMONY_TRACK_IDS
+  .flatMap((trackId) => TRACK_UNITS[trackId]())
+  .sort((left, right) => unitNumber(left.unitId) - unitNumber(right.unitId));
 
 /** The unit a drill belongs to (`undefined` for an id no track owns). */
 const TRACK_OF_UNIT: ReadonlyMap<string, TrackId> = new Map(UNITS.map((unit) => [unit.unitId, unit.trackId]));
 
-/** All 17 units, in curriculum order (Track 1 through Track 4). */
+/** All 19 units, in curriculum order (Track 1 through Track 4; V410-01's Units 18–19 sit after Unit 17). */
 export function getAllUnits(): readonly HarmonyUnitMeta[] {
   return UNITS;
 }
@@ -49,7 +52,7 @@ export function getUnitsByTrack(trackId: TrackId): readonly HarmonyUnitMeta[] {
   return UNITS.filter((unit) => unit.trackId === trackId);
 }
 
-/** The unit with this slug, if it is one of the 17. */
+/** The unit with this slug, if it is one of the 19. */
 export function getHarmonyUnit(unitId: string): HarmonyUnitMeta | undefined {
   return UNITS.find((unit) => unit.unitId === unitId);
 }
@@ -60,7 +63,7 @@ export function getDrillMeta(unitId: string, drillId: string): HarmonyDrillMeta 
   return trackId === undefined ? undefined : TRACK_DRILL[trackId](unitId, drillId);
 }
 
-/** All 79 drills, in curriculum order (the Chord Dojo's fallback reads the first one). */
+/** All 64 drills, in curriculum order (the Chord Dojo's fallback reads the first one). */
 export function allHarmonyDrills(): readonly HarmonyDrillMeta[] {
   return UNITS.flatMap((unit) => unit.drills);
 }
@@ -79,7 +82,7 @@ export interface HarmonyNextStep {
   readonly nextUnit: boolean;
 }
 
-/** The drill after this one across all 17 units (`undefined` after the very last one). */
+/** The drill after this one across all 19 units (`undefined` after the very last one). */
 export function nextHarmonyStep(unitId: string, drillId: string): HarmonyNextStep | undefined {
   const unitIndex = UNITS.findIndex((unit) => unit.unitId === unitId);
   if (unitIndex < 0) return undefined;

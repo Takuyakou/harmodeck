@@ -30,16 +30,16 @@ test("スキップリンク、主ナビゲーション、設定をキーボー�
 });
 
 test("ダイアログはフォーカスを閉じ込め、Escape後に起点へ戻す", async ({ page }) => {
-  await openApp(page);
-  // P8.9-08: Settings became a screen; its confirmation dialog carries the focus-trap check.
-  await page.locator('[data-nav="settings"]').click();
-  const settingsView = page.getByTestId("settings-view");
-  await settingsView.locator("#settings-developer button[aria-expanded]").click();
-  const opener = settingsView.getByRole("button", { name: "修正ログを削除" });
+  await page.goto("/?p104=vault");
+  await page.locator('[data-nav="vault"]').click();
+  const row = page.locator(".lv-vault-row").first();
+  await expect(row).toBeVisible();
+  await row.locator(".lv-vault-progression").click();
+  const opener = page.getByTestId("vault-preview-delete");
   await opener.focus();
   await page.keyboard.press("Enter");
 
-  const dialog = page.getByRole("dialog", { name: /修正ログを削除/ });
+  const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   const cancel = dialog.getByRole("button", { name: /戻る/ });
   await expect(cancel).toBeFocused();

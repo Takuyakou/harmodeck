@@ -31,28 +31,21 @@ PreAnalysisSourceSelectionSettings = {
   alwaysShowPreAnalysis: false,
 };
 
+/**
+ * V410-01: the experimental switch is gone from the product. The part selection before analysis is always on,
+ * whatever an older build saved (that is what keeps a former rollback safe and reversible). The stored key and its
+ * shape stay as they were so an older build can still read what this one writes.
+ */
 export function getPreAnalysisSourceSelectionSettings():
 PreAnalysisSourceSelectionSettings {
-  if (typeof localStorage === "undefined") {
-    return { ...defaultPreAnalysisSourceSelectionSettings };
-  }
-  try {
-    const raw = localStorage.getItem(storageKey);
-    if (!raw) return { ...defaultPreAnalysisSourceSelectionSettings };
-    const value = JSON.parse(raw) as Record<string, unknown>;
-    if (value.version !== settingsVersion) {
-      return { ...defaultPreAnalysisSourceSelectionSettings };
-    }
-    return {
-      enablePreAnalysisSourceSelection:
-        value.enablePreAnalysisSourceSelection !== false,
-      alwaysShowPreAnalysis: value.alwaysShowPreAnalysis === true,
-    };
-  } catch {
-    return { ...defaultPreAnalysisSourceSelectionSettings };
-  }
+  return { ...defaultPreAnalysisSourceSelectionSettings };
 }
 
+/**
+ * V410-01: only writes the legacy shape now. The reader above pins the value, so a saved rollback can never
+ * turn the part selection off again. The function stays because the storage key is part of the documented
+ * data contract.
+ */
 export function setPreAnalysisSourceSelectionSettings(
   settings: PreAnalysisSourceSelectionSettings,
 ): void {
@@ -67,10 +60,11 @@ export function setPreAnalysisSourceSelectionSettings(
 
 export function shouldOpenPreAnalysis(
   _profile: AnalysisProfile,
-  settings = getPreAnalysisSourceSelectionSettings(),
+  _settings = getPreAnalysisSourceSelectionSettings(),
   _session?: PreAnalysisReviewSession,
 ): boolean {
-  return settings.enablePreAnalysisSourceSelection;
+  // V410-01: fixed on. The return value no longer depends on the saved settings or the session.
+  return true;
 }
 
 export function needsPreAnalysisReview(

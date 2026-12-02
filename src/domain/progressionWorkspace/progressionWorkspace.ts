@@ -134,6 +134,38 @@ export function resetProgressionCard(base:SavedProgressionBlock,model:Correction
   return {changed:true,kind:'name',label:'このカードを元に戻した',model:{...model,progressionVoicingMemories:memories,cards:model.cards.map(c=>c.id===id?restored:c),notes:[...model.notes.filter(n=>n.cardId!==id),...pitches.map(n=>({...n,start:now.start,duration:now.duration}))]}};
 }
 
+/**
+ * V410-01: the card as the edit session began, while it still stands for exactly one current card.
+ * A split, merge or boundary move changes the card's span, so that card no longer has one start card.
+ */
+export function progressionStartCard(start:CorrectionModel,model:CorrectionModel,id:string):CorrectionCard|undefined {
+  const before=start.cards.find(card=>card.id===id);const now=model.cards.find(card=>card.id===id);
+  return before&&now&&equal(at(before),at(now))?before:undefined;
+}
+
+/**
+ * V410-01: a normal candidate folds into the start chip only when pressing it would leave exactly the start state.
+ * Same name with another sound must stay its own candidate; an aligned pick rebuilds the sound from the name and
+ * so is never folded.
+ */
+export function startNameWouldRestoreStart(start:CorrectionModel,model:CorrectionModel,id:string,name:ChordSymbol,alignNotes:boolean):boolean {
+  const before=progressionStartCard(start,model,id);
+  if(!before||alignNotes||name.label!==before.name.label) return false;
+  return equal(usedNotes(start,id),usedNotes(model,id));
+}
+
+/** V410-01: back to the name and the notes the card had when the edit session began. */
+export function restoreProgressionStartCard(model:CorrectionModel,start:CorrectionModel,id:string):EditResult {
+  const before=progressionStartCard(start,model,id);const now=model.cards.find(card=>card.id===id);
+  if(!before||!now) return unchanged(model);
+  if(equal(before.name,now.name)&&equal(usedNotes(start,id),usedNotes(model,id))) return unchanged(model);
+  const memories=Object.fromEntries(Object.entries(model.progressionVoicingMemories??{}).filter(([key])=>key!==id));
+  const notes=start.notes.filter(note=>note.cardId===id).map(note=>({...note,start:now.start,duration:now.duration}));
+  return {changed:true,kind:'name',label:'編集開始時のコードに戻した',model:{...model,progressionVoicingMemories:memories,
+    cards:model.cards.map(card=>card.id===id?{...card,name:before.name,nameSource:before.nameSource,edited:true}:card),
+    notes:[...model.notes.filter(note=>note.cardId!==id),...notes]}};
+}
+
 export function progressionVersion(base:SavedProgressionBlock,model:CorrectionModel,name:string,range?:SaveRange):SavedProgressionBlock {
   const next=workspaceToProgression(base,model);
   const meter=model.context.meter;

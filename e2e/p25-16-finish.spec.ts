@@ -45,8 +45,8 @@ test("N2: the band's reset reads 「最初から」", async ({ page }) => {
   const capture = await openText(page, 1440, 900);
   await chooseEm7(capture);
   await capture.getByTestId("text-card-dock").getByRole("button", { name: "転回を上げる" }).click();
-  await expect(capture.getByTestId("text-dock-reset")).toHaveText("最初から");
-  await expect(capture.getByTestId("text-dock-reset")).toHaveAttribute("title", "このカードを最初の音(基本のおすすめ)に戻します");
+  await expect(capture.getByTestId("text-dock-reset")).toContainText("最初から");
+  await expect(capture.getByTestId("text-dock-reset").locator(".lv-tip")).toHaveAttribute("data-tip", "このカードを最初の音(基本のおすすめ)に戻します");
 });
 
 test("N3: the band rises in and sinks out; with reduced motion it is there and gone at once", async ({ page }) => {

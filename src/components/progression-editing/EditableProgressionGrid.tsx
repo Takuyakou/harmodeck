@@ -23,8 +23,6 @@ export interface QuickChordEditorControls {
     selection?: QuickCandidateSelectionMetadata,
   ) => void;
   onReset: (slotId: string) => void;
-  /** P24-07: only the screens that can show an inspector pass this. */
-  onOpenInspector?: (slotId: string, index: number) => void;
 }
 
 export interface ChordContextActionControls {
@@ -159,6 +157,8 @@ export function EditableProgressionGrid({
         <QuickChordEditor
           key={quickSlot.id}
           slot={quickSlot}
+          slotIndex={quickEdit.index}
+          slotCount={editable.slots.length}
           candidates={quickCandidates}
           anchorElement={quickEdit.anchorElement}
           resetLabel={quickEditor.resetLabel}
@@ -170,9 +170,6 @@ export function EditableProgressionGrid({
             selection,
           )}
           onReset={() => quickEditor.onReset(quickSlot.id)}
-          {...(quickEditor.onOpenInspector === undefined ? {} : {
-            onOpenInspector: () => quickEditor.onOpenInspector!(quickSlot.id, quickEdit.index),
-          })}
           onClose={() => setQuickEdit(undefined)}
         />
       ) : null}

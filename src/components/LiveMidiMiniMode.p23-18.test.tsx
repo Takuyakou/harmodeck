@@ -182,6 +182,10 @@ describe("the small Live MIDI window (P23-18)", () => {
     await act(async () => clear.click());
     expect(onClearHistory).toHaveBeenCalledTimes(1);
     const save = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-save']")!;
+    // V410-01: 「保存…」 is 「保存」 now, and its explanation is the shared chip.
+    expect(save.textContent?.startsWith("保存")).toBe(true);
+    expect(save.getAttribute("title")).toBeNull();
+    expect(save.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("窓を閉じて、保存の窓を開きます");
     expect(save.disabled).toBe(false);
     await act(async () => save.click());
     expect(onSave).toHaveBeenCalledTimes(1);

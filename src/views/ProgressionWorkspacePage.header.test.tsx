@@ -100,7 +100,7 @@ describe("P23-15 progression page header", () => {
     expect(labels[2]).toBe("お気に入りに入れる");
     expect(labels[3]).toBe("コードをコピー");
     expect(row.querySelector("[data-midi-export-control]")?.textContent).toContain("MIDI を DAW へ");
-    expect(labels[labels.length - 1]).toBe("そのほか");
+    expect(labels[labels.length - 1]).toBe("このコード進行を削除する");
     expect(m.container.querySelector("nav[aria-label='現在の場所']")).toBeNull();
 
     await m.click("Vault");
@@ -155,12 +155,18 @@ describe("P23-15 progression page header", () => {
     expect(two.props.openProgression).toHaveBeenCalledWith("idea", "other");
   });
 
-  it("H4: ⋯ has 複製する・この曲の情報を見る・元の MIDI・以前の操作・この進行を削除…", async () => {
+  it("H4: the trash button asks first, then deletes the progression", async () => {
     const m = await mount();
-    await m.click("そのほか");
-    const menu = m.container.querySelector("[role='group'][aria-label='そのほかの操作']")!;
-    expect([...menu.querySelectorAll("button")].map((element) => element.textContent)).toEqual(["複製する", "この曲の情報を見る", "元の MIDI・以前の操作", "この進行を削除…"]);
-    await m.click("この進行を削除…");
+    const dialogs = () => [...document.querySelectorAll<HTMLElement>("[role='dialog']")];
+    await m.click("このコード進行を削除する");
+    expect(dialogs().length).toBe(1);
+    expect(dialogs()[0]?.textContent).toContain("「夜のループ（1〜4小節）」を削除しますか？");
+    const cancel = [...dialogs()[0]!.querySelectorAll("button")].find((element) => element.textContent?.includes("戻る"));
+    await act(async () => cancel?.click());
+    expect(m.props.requestDelete).not.toHaveBeenCalled();
+    await m.click("このコード進行を削除する");
+    const confirm = [...dialogs().slice(-1)[0]!.querySelectorAll("button")].find((element) => element.textContent?.includes("進行を削除"));
+    await act(async () => confirm?.click());
     expect(m.props.requestDelete).toHaveBeenCalledWith(m.props.idea, m.props.block);
   });
 

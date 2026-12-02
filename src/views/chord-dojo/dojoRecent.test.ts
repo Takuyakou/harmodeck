@@ -79,7 +79,7 @@ describe("P20 recent practices", () => {
 
   it("resolves every Harmony Lab unit and small task across all four tracks", () => {
     const drills = allHarmonyDrills();
-    expect(drills).toHaveLength(56);
+    expect(drills).toHaveLength(64);
     for (const drill of drills) {
       const labels = dojoRecentLabels({ kind: "harmony-lab", id: `${drill.unitId}:${drill.drillId}`, key: 0, stage: "see", at: at(1) });
       expect(labels.exists, `${drill.unitId}:${drill.drillId} opens`).toBe(true);

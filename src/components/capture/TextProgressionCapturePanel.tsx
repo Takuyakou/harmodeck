@@ -37,7 +37,7 @@ import { parseExtendedTextChordLabel } from "../../domain/extendedTextProgressio
 import { barAt, unifiedAsPreviewResult, unifiedEvents } from "./textUnifiedView";
 import { detectTextMetadataHints } from "./textMetadataHints";
 import { TextCaptureShell } from "./TextCaptureShell";
-import { TEXT_CAPTURE_DEFAULT_NAME, TextKeySelect, TextMeterSelect, textSaveBlockedReason } from "./TextCaptureFields";
+import { ConfirmDialog } from "../ConfirmDialog";import { TEXT_CAPTURE_DEFAULT_NAME, TextKeySelect, TextMeterSelect, textSaveBlockedReason } from "./TextCaptureFields";
 import { TextCardMenu } from "./TextCardMenu";
 import { METER_OPTIONS, livePlayedSnapshot, parseExplicitBpm } from "./textCaptureHelpers";
 import { roleColor as roleColorOf, TextUnifiedWorkspace } from "./TextUnifiedWorkspace";
@@ -169,6 +169,9 @@ export function TextProgressionCapturePanel({
   const helpRef = useRef<HTMLDivElement>(null);
   const [saveTitle, setSaveTitle] = useState(TEXT_CAPTURE_DEFAULT_NAME);
   const [saved, setSaved] = useState(false);
+  // V410-01: リセット (confirmed) and the signal that returns the pane split to its first ratio.
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetLayoutKey, setResetLayoutKey] = useState(0);
   const saveBtn = useSaveButtonState();
   const [saveFailed, setSaveFailed] = useState(false);
   const [selectedEventKey, setSelectedEventKey] = useState<string>();
@@ -605,6 +608,23 @@ export function TextProgressionCapturePanel({
     repeatSource, repeatKeyboard, pendingText, pendingCards, commitKeyboardSlot, flushKeyboard, undoKeyboard, toggleKeyboard,
   } = keyboard;
 
+  /** V410-01: リセット — the text, the name, the manual sounds, the dock, playback and the pane split all go back. */
+  function resetTextIntake() {
+    onStop();
+    setInput("");
+    setSaveTitle(TEXT_CAPTURE_DEFAULT_NAME);
+    setSaved(false); saveBtn.reset(); setSaveFailed(false);
+    setSelectedEventKey(undefined); setSelectedAttackBeat(undefined); setSelectedCardStart(undefined);
+    setHoveredCardStart(undefined); setCardMenu(undefined);
+    setAttackVoicing(new Map()); setVoicingOverrides(new Map());
+    setReadAsCode([]); setReplacedFrom(undefined);
+    setKeyChoice({ kind: "auto" }); setBpmInput(""); setMatchGlobalBpm(false);
+    setKeyboardOn(false); setKeyboardStack([]); setKeyboardBase("");
+    setSelectedPending(undefined); deleteUndoRef.current = undefined;
+    dock.setDockScope("one"); dock.setDockMidiOn(false); dock.closeDock(); resetDockHistory();
+    setResetLayoutKey((value) => value + 1);
+  }
+
   const suggestions = useNextChordSuggestions({
     input, setInput, unified, result, transportState, playbackBpm, keyDecision, vaultTasteBlocks,
     keyboardOn, draftActive, dockHistorySize, saveBtn, setSaved, setSaveFailed, setFollowTick,
@@ -850,6 +870,7 @@ export function TextProgressionCapturePanel({
         onMoveDiagnostic={moveToDiagnostic} onFixDiagnostic={fixDiagnostic}
         fixOf={diagnosticFixOf} locationOf={diagnosticLocationOf}
         keyboardOn={keyboardOn} onToggleKeyboard={toggleKeyboard} followTick={followTick}
+        onReset={() => setResetConfirmOpen(true)} resetLayoutKey={resetLayoutKey}
         keyboardBand={<Presence show={keyboardOn} exitMs={230}>{(presence) => (
           // V20: it rises in like the card band, while the input above shrinks (text-intake.css).
           <div className="lv-text-rise-slot" data-presence={presence.state} data-testid="keyboard-entry-slot">
@@ -958,6 +979,16 @@ export function TextProgressionCapturePanel({
           </button> : null}
         </div>
       </footer>
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        title="入力内容をリセットしますか？"
+        description="テキスト・進行名・手動で決めた音・再生状態・左右の幅を最初に戻します。元に戻すでは戻せません。"
+        confirmLabel="リセット"
+        cancelLabel="戻る"
+        tone="danger"
+        onConfirm={() => { setResetConfirmOpen(false); resetTextIntake(); }}
+        onCancel={() => setResetConfirmOpen(false)}
+      />
       </div>
     </TextCaptureShell>
   );

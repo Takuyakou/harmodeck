@@ -44,3 +44,14 @@
 }
 .lv-transport-button:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: 2px; }
 .lv-transport-button:disabled { cursor: not-allowed; opacity: 0.48; }
+
+/* V410-01: 「押したら鳴らす」 ON — the teal frame and wash of the chosen segment, with readable teal words. */
+.lv-card-preview-sound[aria-pressed="true"] {
+  border-color: var(--lv-accent);
+  background: var(--lv-accent-soft);
+  color: #7fe8da;
+}
+.lv-card-preview-sound[aria-pressed="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lv-accent) 24%, var(--lv-surface));
+  color: var(--lv-text);
+}

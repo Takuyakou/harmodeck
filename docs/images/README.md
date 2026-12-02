@@ -1,5 +1,23 @@
 # README用スクリーンショット
 
+## v4.1.0 用画像（2026-12-02 撮影）
+
+`README.md` および `README.en.md` 用の静止画 7 枚を、2026-12-02 に、local `master`（`38836356`）に V410-02 の S1（1-B ロゴ・チェック揺れ修正）を加えた production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。左上のアプリ名は **HarmoDeck**、タイトルバーと起動画面のロゴは新しい **1-B（ファン・デッキ）** です。
+
+専用の新しいブラウザコンテキスト（`1440×900`・ダークテーマ・`ja-JP`・`Asia/Tokyo`）とメモリ内 Vault を使い、通常の操作（ホームの「サンプル進行を 3 件入れて試す」・合成の 8 小節 MIDI `night-loop.mid` をドロップして「パートを確かめる」→「解析する」→ 保存範囲「1〜8小節」と最初のカードを選ぶ → 名前「夜のループ」で Vault へ保存 → その進行を Voicing Loop で開く → ホーム → Chord Dojo → 和声ラボ Unit 1）だけで表示しています。実 Vault・個人 MIDI・録音・機器 ID・個人パスは一切使用していません。知らせ（トースト）と Chord Dojo の MIDI の帯は閉じてから撮りました。和声ラボのステージ内にある MIDI 未接続の案内は、撮影時だけ非表示にしています（アプリの状態は変えていません）。
+
+| 画像 | 内容 |
+| --- | --- |
+| [v3-home.png](v3-home.png) | ホーム画面（今日のループ、続きから、最近入れた進行、取り込む・練習・自分の引き出し） |
+| [v3-voicing-loop.png](v3-voicing-loop.png) | Voicing Loop の練習画面（夜のループ C–Am–F–G7 の 8 小節。現在/次/その次、左右の運指、進行タイムライン、88 鍵盤） |
+| [v3-vault.png](v3-vault.png) | Vault 画面（合成の進行 3 件と MIDI の「夜のループ」・右の欄のプレビュー・DAW 書き出し・練習への受け渡し） |
+| [v3-correction-workspace.png](v3-correction-workspace.png) | 進行エディタ（合成 MIDI 8 小節の解析後。コードカード、ピアノロール、おすすめの範囲、Vault への保存） |
+| [v3-chord-dojo.png](v3-chord-dojo.png) | Chord Dojo ホーム（定番の進行・2-5-1 Master・耳で弾く・ポインティングドリル・ガイド練習・和声ラボ） |
+| [v4-harmony-lab.png](v4-harmony-lab.png) | 和声ラボ Unit 1「主要三和音と4声の基本配置」の学習画面（大譜表・音名・指番号・鍵盤・A/B 聴き比べ・キー/ユニット表示） |
+| [v3-bass-practice.png](v3-bass-practice.png) | Bass Practice ホーム（度数・リズム・ルートの動き・コード進行のベース・MIDI のベースライン） |
+
+`v3-demo.gif` は v4.0.0 のものをそのまま使っています。
+
 ## v4.0.0 用画像（2026-12-02 撮影）
 
 `README.md` および `README.en.md` 用の静止画 6 枚とデモ GIF を、2026-12-02 に、local `release/v4.0.0`（`ec7fb8ba` のツリー、`master` `dffff0a8`）の production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。左上のアプリ名は **HarmoDeck**、ヘッダーの MIDI ミュートボタン・2-5-1 Master の「まわす／つかむ／ためす」・Vault 右の欄のゴミ箱など、v4.0.0 の画面です。

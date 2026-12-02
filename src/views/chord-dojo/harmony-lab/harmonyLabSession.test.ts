@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { allHarmonyDrills, getAllUnits, getDrillSpec } from "../../../domain/harmonyLab/curriculum/allUnits";
 import type { HarmonyKey, HarmonyStepSpec } from "../../../domain/harmonyLab/types";
 import type { ChordQuality, Tension } from "../../../domain/types";
-import { chordSymbolOfStep } from "./harmonyLabSession";
+import { chordSymbolOfStep, isCarryRelease } from "./harmonyLabSession";
 
 /**
  * P27-03 §4-2: every unit, every small task and every key the UI can open must draw through `chordSymbolOfStep`
@@ -18,13 +18,26 @@ const QUALITIES: readonly ChordQuality[] = [
 const TENSIONS: readonly Tension[] = ["9", "b9", "#9", "11", "#11", "13", "b13", "#5"];
 const PICKS = (step: HarmonyStepSpec) => [step];
 
-describe("P27-03 chordSymbolOfStep over all 17 units", () => {
+describe("V410-01 carry notes between cards", () => {
+  it("treats only the previous card's still-held keys as a release", () => {
+    const carry = new Set([60, 64, 67]);
+    expect(isCarryRelease([], carry)).toBe(false);
+    expect(isCarryRelease([60, 64], carry)).toBe(true);
+    expect(isCarryRelease([60, 64, 67], carry)).toBe(true);
+    expect(isCarryRelease([60, 64, 72], carry)).toBe(false);
+    carry.delete(64);
+    expect(isCarryRelease([60, 64], carry)).toBe(false);
+    expect(isCarryRelease([60, 67], carry)).toBe(true);
+  });
+});
+
+describe("P27-03 chordSymbolOfStep over all 19 units", () => {
   const units = getAllUnits();
   const drills = allHarmonyDrills();
 
-  it("covers all 17 units and all 56 small tasks", () => {
-    expect(units).toHaveLength(17);
-    expect(drills).toHaveLength(56);
+  it("covers all 19 units and all 64 small tasks", () => {
+    expect(units).toHaveLength(19);
+    expect(drills).toHaveLength(64);
     expect(new Set(units.map((unit) => unit.trackId)).size).toBe(4);
     for (const unit of units) expect(unit.abSummary.length, `${unit.unitId} has an A/B summary`).toBeGreaterThan(0);
   });

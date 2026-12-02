@@ -1,5 +1,5 @@
 import { ChordName } from "../ChordName";
-import { PlayingMark } from "../ui";
+import { PlayingMark, HoverTip } from "../ui";
 import { displayChordLabel } from "../../ui/chordText";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
@@ -20,7 +20,9 @@ import { chordToneDiff, nameCandidatesFor } from "../../domain/correction/nameCa
  * tool row keeps it); 「このカードを元に戻す」 and 「聴き比べ」 show only once the card changed.
  */
 export interface CorrectionInspectorProps {
-  progression?: { singleCard?:boolean; names:ChordSymbol[];alignNotes:boolean;onAlignNotes:(value:boolean)=>void;changed:boolean;onReset:()=>void;onDeleteCard:(kind:import("../../domain/progressionEditing/contextActions").DeleteChordMode)=>void };
+  progression?: { singleCard?:boolean; names:ChordSymbol[];alignNotes:boolean;onAlignNotes:(value:boolean)=>void;changed:boolean;onReset:()=>void;onDeleteCard:(kind:import("../../domain/progressionEditing/contextActions").DeleteChordMode)=>void;
+    /** V410-01: the chord and the notes this card had when the edit session began. */
+    startChip?: { name: ChordSymbol; onChoose: () => void } };
   card: CorrectionCard;
   notes: readonly CorrectionNote[];
   /** P26 C3 R9-8: 「確かめる」 (check) or 「音を直す」 (edit). */
@@ -99,8 +101,8 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
           ))}
         </div>
       ) : null}
-      <ul ref={notesRef} className="lv-cw-nlist" data-testid="correction-note-list" data-editing={editing || undefined} data-overflow={notesOverflow || undefined}>
-        {rows.map(({ pitch, notes: same, lead }) => {
+      <ul ref={notesRef} className="lv-cw-nlist" data-testid="correction-note-list" data-editing={editing || undefined} data-compact={!editing || undefined} data-overflow={notesOverflow || undefined}>
+        {editing ? rows.map(({ pitch, notes: same, lead }) => {
           const used = same.filter((note) => note.used);
           const manualOnly = same.every((note) => note.provenance === "MANUAL_ADDED");
           const moved = Boolean(props.progression&&same.some(note=>note.originalPitch!==undefined));
@@ -110,7 +112,7 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
                 {noteLabel(pitch)}
               </span>
               <span className="lv-cw-nrow-why">{noteWhy(lead)}{same.length > 1 ? `・${same.length}つ` : ""}</span>
-              {!editing ? null : manualOnly ? (
+              {manualOnly ? (
                 <button type="button" className="lv-cw-tog" onClick={() => props.onDelete(same.map((note) => note.id))}>{props.progression?"外す":"消す"}</button>
               ) : used.length ? (
                 <button type="button" className="lv-cw-tog" onClick={() => props.onDelete(used.map((note) => note.id))}>外す</button>
@@ -119,7 +121,32 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
               )}
             </li>
           );
-        })}
+        }) : (() => {
+          // V410-01-fix-2: 確かめる shows two compact rows (和音 / ベース) plus 外した, one chip per pitch.
+          const usedRows = rows.filter((row) => row.notes.some((note) => note.used));
+          const harmonyRows = usedRows.filter((row) => row.lead.roleHint !== "bass");
+          const bassRows = usedRows.filter((row) => row.lead.roleHint === "bass");
+          const offRows = rows.filter((row) => !row.notes.some((note) => note.used));
+          const chip = ({ pitch, notes: same, lead }: (typeof rows)[number], off: boolean) => {
+            const manualOnly = same.every((note) => note.provenance === "MANUAL_ADDED");
+            const moved = Boolean(props.progression&&same.some(note=>note.originalPitch!==undefined));
+            return (
+              <span key={pitch} className="lv-cw-nrow lv-cw-nchip" data-used={off ? undefined : true}>
+                <span className="lv-cw-nrow-pitch" data-kind={manualOnly||moved ? "manual" : same.some((note) => warnIds.has(note.id)) ? "warn" : off ? "off" : lead.roleHint === "bass" ? "bass" : "harmony"}>
+                  {noteLabel(pitch)}
+                </span>
+                {off ? <span className="sr-only">外した</span> : null}
+              </span>
+            );
+          };
+          const group = (kind: "harmony" | "bass" | "off", label: string, groupRows: typeof rows) => groupRows.length ? (
+            <li className="lv-cw-ngroup" data-group={kind}>
+              <span className="lv-cw-ngroup-label">{label}</span>
+              <span className="lv-cw-ngroup-chips">{groupRows.map((row) => chip(row, kind === "off"))}</span>
+            </li>
+          ) : null;
+          return <>{group("harmony", "和音", harmonyRows)}{group("bass", "ベース", bassRows)}{group("off", "外した", offRows)}</>;
+        })()}
       </ul>
     </section>
   );
@@ -164,7 +191,7 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
               </button>
             ) : null}
             {reason.kind === "same-chord-split" && props.onMergeNext ? (
-              <button type="button" className="lv-cw-btn" data-kind="accent" onClick={props.onMergeNext}>次とつなぐ</button>
+              <button type="button" className="lv-cw-btn" data-kind="accent" onClick={props.onMergeNext}>次のカードと結合</button>
             ) : <button type="button" className="lv-cw-btn" onClick={props.onEditNotes}>音を直す</button>}
             <button type="button" className="lv-cw-btn" onClick={props.onReviewed} data-testid="correction-reviewed">このままでよい</button>
           </div>
@@ -177,16 +204,16 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
       <section>
         <h4 className="lv-cw-h4">カードの操作</h4>
         <div className="lv-cw-actions" role="group" aria-label="カードの操作" data-testid="correction-card-actions">
-          <button type="button" className="lv-cw-btn" onClick={props.onMergePrevious} disabled={!props.onMergePrevious}>前とつなぐ</button>
-          <button type="button" className="lv-cw-btn" onClick={props.onMergeNext} disabled={!props.onMergeNext}>次とつなぐ <kbd>M</kbd></button>
-          <button type="button" className="lv-cw-btn" onClick={props.onSplit}>{props.progression?"分けて足す":"分ける"} <kbd>S</kbd></button>
+          <button type="button" className="lv-cw-btn" onClick={props.onMergePrevious} disabled={!props.onMergePrevious}>前のカードと結合</button>
+          <button type="button" className="lv-cw-btn" onClick={props.onMergeNext} disabled={!props.onMergeNext}>次のカードと結合 <kbd>M</kbd></button>
+          <button type="button" className="lv-cw-btn" onClick={props.onSplit}>{props.progression?"2つに分割":"分ける"} <kbd>S</kbd></button>
           <button type="button" className="lv-cw-btn" onClick={props.onTypeName}>名前を入力 <kbd>F2</kbd></button>
-          {props.progression && changed ? <button type="button" className="lv-cw-btn" title="保存時の音と名前に戻します。境目・分割はUndoで戻します" onClick={props.progression.onReset}>このカードを元に戻す</button> : null}
+          {/* V410-01: 「このカードを元に戻す」 lives in the save footer now, not halfway down this panel. */}
           {/* R9-9: the right panel's own undo is gone from the progression page (the tool row keeps it). */}
-          {!props.progression ? <button type="button" className="lv-cw-btn" onClick={props.onUndo} disabled={!props.canUndo} data-testid="correction-inspector-undo">元に戻す <kbd>Ctrl+Z</kbd></button> : null}
+          {!props.progression ? <button type="button" className="lv-cw-btn lv-tip-host" onClick={props.onUndo} disabled={!props.canUndo} data-testid="correction-inspector-undo">元に戻す <kbd>Ctrl+Z</kbd><HoverTip>元に戻す（Ctrl+Z）</HoverTip></button> : null}
           {props.progression || props.onDeleteCard ? (
             <details className="lv-cw-danger-menu lv-cw-insp-delete">
-              <summary className="lv-cw-btn" data-danger title="カードを消す"><Trash2 aria-hidden="true" size={16} /><span>カードを消す</span> <kbd>Del</kbd></summary>
+              <summary className="lv-cw-btn lv-tip-host" data-danger><Trash2 aria-hidden="true" size={16} /><span>カードを消す</span> <kbd>Del</kbd><HoverTip placement="top">カードを消す（Del）</HoverTip></summary>
               <div className="lv-cw-delete-menu">
                 {(props.progression
                   ? ([['extend-previous','消して前を伸ばす','前のカードがこの長さまで伸びる'],['extend-next','消して次を伸ばす','次のカードがここから始まる'],['close-gap','消して詰める','後ろのカードが前に詰まる'],['replace-no-chord','無音（N.C.）にする','長さはそのまま、音を鳴らさない']] as const)
@@ -203,28 +230,42 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
       <section>
         <h4 className="lv-cw-h4">{props.progression?"コードを替える":"名前の候補"}</h4>
         {props.progression ? (
-          <div>
-            <label className="lv-cw-check"><input type="checkbox" checked={props.progression.alignNotes} onChange={event=>props.progression!.onAlignNotes(event.target.checked)}/>鳴らす音も作り直す</label>
+          <div className="lv-cw-align">
+            <label className="lv-cw-check"><input className="lv-cw-check-input" type="checkbox" checked={props.progression.alignNotes} onChange={event=>props.progression!.onAlignNotes(event.target.checked)}/>鳴らす音も作り直す</label>
             <p className="lv-cw-muted" data-testid="correction-align-notes-hint">
               {props.progression.alignNotes
-                ? "候補を選ぶと、音も新しいコードの形に作り直します。"
-                : "候補を選んでも、名前だけ替えて今の音は残します。"}
+                ? "候補を選ぶと音も作り直します"
+                : "通常候補は名前だけ替えます"}
             </p>
           </div>
         ) : null}
         <div className="lv-cw-alts" data-testid="correction-name-candidates">
+          {props.progression?.startChip ? (
+            <button
+              type="button"
+              className="lv-cw-alt lv-tip-host"
+              data-start
+              aria-label="開始時: 編集を始めた時のコード名と鳴らす音に戻します"
+              onClick={props.progression.startChip.onChoose}
+            >
+              <span className="lv-cw-alt-start">開始時</span>
+              <ChordName className="lv-cw-alt-name" label={props.progression.startChip.name.label} />
+              <HoverTip placement="top">編集を始めた時のコード名と鳴らす音に戻します</HoverTip>
+            </button>
+          ) : null}
           {names.map((name, index) => (
             <button
               key={name.label}
               type="button"
-              className="lv-cw-alt"
+              className="lv-cw-alt lv-tip-host"
               aria-pressed={name.label === card.name.label}
+              aria-label={index < 9 ? `${name.label}（${index + 1} を押しても選べます）` : name.label}
               onClick={() => props.onChooseName(name)}
-              title={`${index + 1} を押しても選べます`}
             >
-              {!props.progression || index<4 ? <span className="lv-cw-alt-no">{index + 1}</span> : null}
+              {index < 9 ? <span className="lv-cw-alt-no">{index + 1}</span> : null}
               {/* P23-16 W5: the candidate names as every chord name is shown (root large, ♯ ♭). */}
               <ChordName className="lv-cw-alt-name" label={name.label} />
+              {index < 9 ? <HoverTip placement="top">{index + 1} を押しても選べます</HoverTip> : null}
             </button>
           ))}
         </div>
@@ -239,8 +280,8 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
         <section>
           <h4 className="lv-cw-h4">聴き比べ</h4>
           <div className="lv-cw-ab">
-            <button type="button" className="lv-cw-btn" aria-pressed={props.playing === "source"} data-playing={props.playing === "source" ? "true" : undefined} onClick={props.onPlaySource} title="区間に鳴っている音すべて（A）" data-testid="correction-play-source">{props.playing === "source" ? <PlayingMark /> : "▶"} {props.progression ? "A 保存してある音" : "A 元の音"}</button>
-            <button type="button" className="lv-cw-btn" aria-pressed={props.playing === "card"} data-playing={props.playing === "card" ? "true" : undefined} onClick={props.onPlayCard} title="保存すると鳴る音（B）" data-testid="correction-play-card">{props.playing === "card" ? <PlayingMark /> : "▶"} {props.progression ? "B 今の音" : "B カードの音"}</button>
+            <button type="button" className="lv-cw-btn lv-tip-host" aria-pressed={props.playing === "source"} data-playing={props.playing === "source" ? "true" : undefined} onClick={props.onPlaySource} data-testid="correction-play-source">{props.playing === "source" ? <PlayingMark /> : "▶"} {props.progression ? "A 保存してある音" : "A 元の音"}<HoverTip placement="top">区間に鳴っている音すべて（A）</HoverTip></button>
+            <button type="button" className="lv-cw-btn lv-tip-host" aria-pressed={props.playing === "card"} data-playing={props.playing === "card" ? "true" : undefined} onClick={props.onPlayCard} data-testid="correction-play-card">{props.playing === "card" ? <PlayingMark /> : "▶"} {props.progression ? "B 今の音" : "B カードの音"}<HoverTip placement="top">保存すると鳴る音（B）</HoverTip></button>
           </div>
         </section>
       ) : null}

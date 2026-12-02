@@ -27,7 +27,9 @@ async function saveProgression(page: Page, name = "P23-08 の進行") {
   await capture.getByTestId("text-progression-input").fill("| Dm7 | G7 | Cmaj7 | A7 |");
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(capture.getByText(/保存しました/, { exact: true })).toBeVisible();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   await page.locator('[data-nav="home"]').click();
   await settle(page);
 }

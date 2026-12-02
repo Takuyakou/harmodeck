@@ -15,6 +15,11 @@ import { CardPreviewSoundSwitch } from "../CardPreviewSoundSwitch";
 /** P23-17 V4/C10: the example in the empty input; it must read with no errors. */
 export { STANDARD_TEXT_PLACEHOLDER };
 
+/** V410-01: the left pane's share of the two-pane text intake. */
+const DEFAULT_SPLIT_PERCENT = 40;
+const SPLIT_MIN_PERCENT = 26;
+const SPLIT_MAX_PERCENT = 65;
+
 export interface TextIntakeHints {
   readonly key?: string;
   readonly bpm?: number;
@@ -62,6 +67,10 @@ interface Props {
   /** P24-06: 「鍵盤で入れる」 — the toggle, its band, the open bar and the held chord. */
   readonly keyboardOn?: boolean;
   readonly onToggleKeyboard?: () => void;
+  /** V410-01: リセット beside 「鍵盤で入れる」 — the panel owns the confirmation and the state. */
+  readonly onReset?: () => void;
+  /** V410-01: bumped by リセット, so the left/right split returns to its first ratio. */
+  readonly resetLayoutKey?: number;
   readonly keyboardBand?: ReactNode;
   readonly pendingText?: string;
   readonly pendingCards?: readonly PendingPreviewCard[];
@@ -107,13 +116,27 @@ export function TextUnifiedWorkspace({
   onInput, onSelectEvent, onSeekBar, transport, transportState, harmonyFor, selectedSourceStart, selectedCardStart, onSelectCardStart, onCardHover, onCardMenu,
   hints, appliedKey, appliedBpm, onApplyKey, onApplyBpm, onReadAsCode, hiddenLines,
   onMoveDiagnostic, onFixDiagnostic, fixOf, locationOf,
-  keyboardOn = false, onToggleKeyboard, keyboardBand, pendingText, pendingCards = [], selectedPendingIndex,
+  keyboardOn = false, onToggleKeyboard, onReset, resetLayoutKey = 0, keyboardBand, pendingText, pendingCards = [], selectedPendingIndex,
   onSelectPending, heldCard, followTick = 0, suggestion,
 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const editor = editorRef ?? textareaRef;
   /** Under 899px only one pane fits; the two tabs are the old P23-17 way of choosing it. */
   const [visiblePane, setVisiblePane] = useState<"input" | "preview">("input");
+  // V410-01: the left/right ratio of the two panes (26%..65%; double-click or リセット puts it back).
+  const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT_PERCENT);
+  const splitGridRef = useRef<HTMLDivElement>(null);
+  const splitPointer = useRef<number>();
+  useEffect(() => {
+    setSplitPercent(DEFAULT_SPLIT_PERCENT);
+    setVisiblePane("input");
+  }, [resetLayoutKey]);
+  const splitFromClientX = (clientX: number) => {
+    const bounds = splitGridRef.current?.getBoundingClientRect();
+    if (!bounds || bounds.width <= 0) return;
+    const percent = ((clientX - bounds.left) / bounds.width) * 100;
+    setSplitPercent(Math.min(SPLIT_MAX_PERCENT, Math.max(SPLIT_MIN_PERCENT, percent)));
+  };
   /** P26 R2: the editor's height once the person drags the splitter; undefined = fill the pane as before. */
   const [editorHeight, setEditorHeight] = useState<number>();
   const inputPaneRef = useRef<HTMLElement>(null);
@@ -214,7 +237,7 @@ export function TextUnifiedWorkspace({
         <button type="button" role="tab" aria-selected={visiblePane === "preview"}
           className="lv-button-secondary lv-choice px-3 py-2" onClick={() => setVisiblePane("preview")}>{"プレビュー"}</button>
       </div>
-      <div className="lv-text-intake-grid">
+      <div ref={splitGridRef} className="lv-text-intake-grid" style={{ gridTemplateColumns: `minmax(0, ${splitPercent}fr) 12px minmax(0, ${100 - splitPercent}fr)` }}>
         <section ref={inputPaneRef}
           className={"lv-text-intake-pane relative min-w-0 border-r border-[var(--lv-border)]"
           + (visiblePane === "input" ? " lv-text-intake-pane-active" : "")}
@@ -261,6 +284,11 @@ export function TextUnifiedWorkspace({
                   <path d="M5.5 3.5v5M10.5 3.5v5M8 8.5v4" />
                 </svg>
                 {"鍵盤で入れる"}
+              </button>
+            )}
+            {onReset === undefined ? null : (
+              <button type="button" className="lv-text-reset" data-testid="text-intake-reset" disabled={input.trim().length === 0} onClick={onReset}>
+                {"リセット"}
               </button>
             )}
           </div>
@@ -337,6 +365,29 @@ export function TextUnifiedWorkspace({
               onMove={onMoveDiagnostic} onFix={onFixDiagnostic} />
           ) : null}
         </section>
+        {/* V410-01: drag the boundary to resize; the ratio stays in this component (no localStorage). */}
+        <div className="lv-text-intake-col-splitter" role="separator" aria-label="入力とプレビューの幅" aria-orientation="vertical"
+          aria-valuemin={SPLIT_MIN_PERCENT} aria-valuemax={SPLIT_MAX_PERCENT} aria-valuenow={Math.round(splitPercent)}
+          tabIndex={0} data-testid="text-intake-col-splitter"
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            splitPointer.current = event.pointerId;
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+          }}
+          onPointerMove={(event) => { if (splitPointer.current === event.pointerId) splitFromClientX(event.clientX); }}
+          onPointerUp={(event) => {
+            if (splitPointer.current !== event.pointerId) return;
+            splitPointer.current = undefined;
+            if (event.currentTarget.hasPointerCapture?.(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+          }}
+          onPointerCancel={() => { splitPointer.current = undefined; }}
+          onDoubleClick={() => setSplitPercent(DEFAULT_SPLIT_PERCENT)}
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") { event.preventDefault(); setSplitPercent((value) => Math.max(SPLIT_MIN_PERCENT, value - 5)); }
+            else if (event.key === "ArrowRight") { event.preventDefault(); setSplitPercent((value) => Math.min(SPLIT_MAX_PERCENT, value + 5)); }
+            else if (event.key === "Home") { event.preventDefault(); setSplitPercent(DEFAULT_SPLIT_PERCENT); }
+          }} />
         <section ref={previewRef} aria-label={"入力中のプレビュー"}
           className={"lv-text-intake-pane min-w-0" + (visiblePane === "preview" ? " lv-text-intake-pane-active" : "")}
           data-testid="standard-text-preview">

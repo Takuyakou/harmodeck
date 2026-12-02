@@ -56,12 +56,6 @@ export function useAppNavigation(options: UseAppNavigationOptions = {}) {
     navigateTo(!inVault && leftVaultOnProgression.current && selectedProgression ? "progression-detail" : "library");
   }
 
-  function openDetail(id: string) {
-    setSelectedProgression(undefined);
-    setSelectedId(id);
-    setView("detail");
-  }
-
   function openProgression(ideaId: string, blockId: string) {
     setSelectedId(ideaId);
     setSelectedProgression({ ideaId, blockId });
@@ -87,7 +81,6 @@ export function useAppNavigation(options: UseAppNavigationOptions = {}) {
     navigateTo,
     openVaultFromNav,
     vaultRowRef,
-    openDetail,
     openProgression,
   };
 }

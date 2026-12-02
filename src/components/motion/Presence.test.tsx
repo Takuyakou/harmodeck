@@ -75,4 +75,18 @@ describe("P25-16 N3: Presence", () => {
     expect(view.part()).toBeNull();
     await view.unmount();
   });
+
+  it("starts already shown when animateInitial is false", async () => {
+    reducedMotion(false);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => root.render(
+      <Presence show exitMs={140} animateInitial={false}>
+        {(presence) => <div data-testid="part" data-presence={presence.state} onTransitionEnd={presence.onTransitionEnd} />}
+      </Presence>,
+    ));
+    expect(host.querySelector<HTMLElement>("[data-testid='part']")?.dataset.presence).toBe("shown");
+    await act(async () => root.unmount());
+  });
 });

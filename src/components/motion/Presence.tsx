@@ -20,15 +20,17 @@ export function prefersReducedMotion(): boolean {
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-export function Presence({ show, exitMs, after = null, children }: {
+export function Presence({ show, exitMs, after = null, animateInitial = true, children }: {
   readonly show: boolean;
   /** Drawn in the part's place once it has gone (and before it first comes). */
   readonly after?: ReactNode;
   /** How long the leaving motion runs (the same number as in `motion.css`). */
   readonly exitMs: number;
+  /** V410-01: a part already shown when it mounts starts shown, without its entering motion. */
+  readonly animateInitial?: boolean;
   readonly children: (presence: PresenceRender) => ReactNode;
 }) {
-  const [state, setState] = useState<PresenceState | undefined>(() => show ? (prefersReducedMotion() ? "shown" : "enter") : undefined);
+  const [state, setState] = useState<PresenceState | undefined>(() => show ? (prefersReducedMotion() || !animateInitial ? "shown" : "enter") : undefined);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
     clearTimeout(timer.current);

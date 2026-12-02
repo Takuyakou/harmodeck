@@ -4,6 +4,7 @@
 // inputs are not drag regions.
 import { useEffect, useState } from "react";
 import { CloseIcon, MaximizeIcon, MinimizeIcon, RestoreIcon, SearchIcon } from "../icons";
+import { HoverTip } from "../ui";
 import { canControlWindow, minimizeWindow, requestWindowClose, toggleMaximizeWindow, watchMaximized } from "./windowControls";
 
 export interface TitleBarProps {
@@ -30,30 +31,28 @@ export function TitleBar({ onSearch }: TitleBarProps) {
         </button>
       </div>
       <div className="lv-titlebar-controls">
-        <button type="button" className="lv-titlebar-button" aria-label="最小化" title={unavailable ?? "最小化"} disabled={!desktop} onClick={() => void minimizeWindow()}>
-          <MinimizeIcon size={16} />
-        </button>
+        <button type="button" className="lv-titlebar-button lv-tip-host" aria-label="最小化" disabled={!desktop} onClick={() => void minimizeWindow()}><MinimizeIcon size={16} /><HoverTip placement="top" end>{unavailable ?? "最小化"}</HoverTip></button>
         <button
           type="button"
-          className="lv-titlebar-button"
+          className="lv-titlebar-button lv-tip-host"
           aria-label={maximized ? "元に戻す" : "最大化"}
-          title={unavailable ?? (maximized ? "元に戻す" : "最大化")}
           disabled={!desktop}
           onClick={() => void toggleMaximizeWindow()}
           data-titlebar-maximize={maximized ? "restore" : "maximize"}
         >
           {maximized ? <RestoreIcon size={16} /> : <MaximizeIcon size={16} />}
+          <HoverTip placement="top" end>{unavailable ?? (maximized ? "元に戻す" : "最大化")}</HoverTip>
         </button>
         <button
           type="button"
-          className="lv-titlebar-button lv-titlebar-close"
+          className="lv-titlebar-button lv-titlebar-close lv-tip-host"
           aria-label="閉じる"
-          title={unavailable ?? "閉じる"}
           disabled={!desktop}
           onClick={() => void requestWindowClose()}
           data-titlebar-close
         >
           <CloseIcon size={16} />
+          <HoverTip placement="top" end>{unavailable ?? "閉じる"}</HoverTip>
         </button>
       </div>
     </header>

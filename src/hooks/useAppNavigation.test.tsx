@@ -20,17 +20,13 @@ function mount(onNavigate = vi.fn()) {
 }
 
 describe("useAppNavigation", () => {
-  it("opens an Idea or a progression and navigates with the before-navigate hook", () => {
+  it("opens a progression and navigates with the before-navigate hook", () => {
     const nav = mount();
     act(() => nav.api().openProgression("idea-1", "block-1"));
     expect(nav.api().view).toBe("progression-detail");
     expect(nav.api().selectedProgression).toEqual({ ideaId: "idea-1", blockId: "block-1" });
-    act(() => nav.api().openDetail("idea-2"));
-    expect(nav.api().view).toBe("detail");
-    expect(nav.api().selectedId).toBe("idea-2");
-    expect(nav.api().selectedProgression).toBeUndefined();
     act(() => nav.api().navigateTo("capture"));
-    expect(nav.onNavigate).toHaveBeenCalledWith("capture", "detail");
+    expect(nav.onNavigate).toHaveBeenCalledWith("capture", "progression-detail");
     expect(nav.api().view).toBe("capture");
     nav.unmount();
   });

@@ -1,23 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
-  <title id="title">Loop Vault</title>
-  <rect width="1024" height="1024" rx="224" fill="#0b0e14"/>
-  <rect x="44" y="44" width="936" height="936" rx="184" fill="none" stroke="#26303e" stroke-width="28"/>
-
-  <circle cx="512" cy="512" r="330" fill="#11161f" stroke="#26303e" stroke-width="54"/>
-  <circle cx="512" cy="512" r="330" fill="none" stroke="#46dfc7" stroke-width="46"/>
-
-  <path d="M774 234l104 15-63 84z" fill="#46dfc7"/>
-  <path d="M250 790l-104-15 63-84z" fill="#46dfc7"/>
-
-  <rect x="285" y="246" width="126" height="72" rx="24" fill="#f5f7fa"/>
-  <rect x="628" y="706" width="126" height="72" rx="24" fill="#f5f7fa"/>
-  <rect x="713" y="354" width="72" height="126" rx="24" fill="#e6ae4a"/>
-  <rect x="239" y="544" width="72" height="126" rx="24" fill="#46dfc7"/>
-
-  <circle cx="512" cy="512" r="204" fill="#171d28" stroke="#3a4658" stroke-width="30"/>
-  <circle cx="512" cy="512" r="128" fill="#0b0e14" stroke="#46dfc7" stroke-width="22"/>
-  <circle cx="512" cy="478" r="38" fill="#e6ae4a"/>
-  <path d="M487 500h50l25 112H462z" fill="#e6ae4a"/>
-
-  <circle cx="512" cy="512" r="286" fill="none" stroke="#8792a4" stroke-width="12" stroke-dasharray="12 52" opacity="0.62"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="hd-bg" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#142339"/>
+      <stop offset="100%" stop-color="#09101b"/>
+    </linearGradient>
+    <radialGradient id="hd-glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(66 64) rotate(90) scale(52)">
+      <stop offset="0%" stop-color="#42d8c6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#42d8c6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hd-rim" x1="20" y1="10" x2="108" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#42d8c6" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#42d8c6" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="hd-card" x1="38" y1="30" x2="102" y2="104" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#182e4a"/>
+      <stop offset="100%" stop-color="#0d1929"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#hd-bg)" stroke="url(#hd-rim)" stroke-width="3.5"/>
+  <circle cx="66" cy="64" r="52" fill="url(#hd-glow)"/>
+  <g transform="rotate(-11 64 90)">
+    <rect x="27" y="25" width="64" height="72" rx="13" fill="#0f2336" stroke="#319e96" stroke-width="3.2"/>
+    <rect x="38" y="38" width="24" height="6" rx="3" fill="#42d8c6" opacity="0.45"/>
+  </g>
+  <rect x="36" y="34" width="68" height="72" rx="14" fill="#060b13" opacity="0.52"/>
+  <rect x="40" y="31" width="66" height="73" rx="14" fill="url(#hd-card)" stroke="#42d8c6" stroke-width="3.6"/>
+  <rect x="52" y="46" width="42" height="8" rx="4" fill="#7ff0e2"/>
+  <rect x="52" y="60" width="32" height="8" rx="4" fill="#42d8c6"/>
+  <rect x="52" y="74" width="39" height="8" rx="4" fill="#42d8c6" opacity="0.88"/>
+  <circle cx="56" cy="91" r="4.5" fill="#f2c66d"/>
+  <rect x="65" y="87.5" width="29" height="7" rx="3.5" fill="#f2c66d"/>
 </svg>

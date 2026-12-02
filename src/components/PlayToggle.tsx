@@ -7,6 +7,7 @@ import {
 } from "../audio/playbackController";
 import { usePlaybackState } from "../hooks/usePlaybackState";
 import { Play, Square } from "lucide-react";
+import { HoverTip } from "./ui";
 
 export function PlayToggle({
   source,
@@ -34,15 +35,15 @@ export function PlayToggle({
   return (
     <button
       type="button"
-      className={className}
+      className={`${className ?? ""} lv-tip-host`.trim()}
       onClick={() => void controller.toggle(source, request).catch((error) => onError?.(error))}
       aria-label={label}
       aria-pressed={active}
       aria-busy={active && state.status === "starting"}
-      title={label}
     >
       {active ? <Square aria-hidden="true" size={16} /> : <Play aria-hidden="true" size={16} />}
       {showLabel ? <span>{label}</span> : null}
+      <HoverTip placement="top" start>{label}</HoverTip>
     </button>
   );
 }
