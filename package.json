@@ -61,7 +61,7 @@
     "@tauri-apps/api": "^2.0.0",
     "@tauri-apps/plugin-dialog": "^2.0.0",
     "@tauri-apps/plugin-fs": "^2.0.0",
-    "@tauri-apps/plugin-opener": "^2.0.0",
+    "@tauri-apps/plugin-opener": "^2.5.5",
     "@tonejs/midi": "^2.0.28",
     "lucide-react": "^1.84.0",
     "midi-file": "^1.2.4",
