@@ -36,27 +36,34 @@ export interface PianoRollLayout {
  * Rows are sized from the room there is: the range of pitches in use ±2 semitones is fitted to
  * `height` with 6〜16 px per semitone. A shorter range is widened so the roll leaves no empty
  * space below; one that does not fit even at 6 px scrolls.
+ *
+ * V411-02 §5-1: the range comes from every part of the song (drums left out; a drum-only song uses
+ * them all), not from the parts the 👁 leaves visible — hiding a part never moves the other rows.
+ * V411-02 §5-3-4: `rowScale` is the vertical zoom (1, 1.5, 2, 3); at 1 the numbers are what they were.
  */
 export function pianoRollLayout(
   session: AnalysisSession,
   height: number,
+  rowScale = 1,
 ): PianoRollLayout {
-  const visible = visibleNotes(session);
-  const pitches = visible.map((note) => note.pitch);
+  const pitches = pitchRangeNotes(session).map((note) => note.pitch);
   let minPitch = (pitches.length ? Math.min(...pitches) : 60) - 2;
   let maxPitch = (pitches.length ? Math.max(...pitches) : 72) + 2;
   minPitch = Math.max(0, minPitch);
   maxPitch = Math.min(127, maxPitch);
   const avail = Math.max(1, height - PIANO_ROLL_RULER);
   const count = maxPitch - minPitch + 1;
-  const rowHeight = Math.max(
+  const baseRowHeight = Math.max(
     MIN_ROW_HEIGHT,
     Math.min(MAX_ROW_HEIGHT, Math.floor(avail / count)),
   );
-  const extra = Math.floor((avail - count * rowHeight) / rowHeight);
-  if (extra > 0) {
-    maxPitch = Math.min(127, maxPitch + Math.ceil(extra / 2));
-    minPitch = Math.max(0, minPitch - Math.floor(extra / 2));
+  const rowHeight = Math.max(MIN_ROW_HEIGHT, Math.min(32, Math.floor(baseRowHeight * rowScale)));
+  if (rowScale <= 1) {
+    const extra = Math.floor((avail - count * rowHeight) / rowHeight);
+    if (extra > 0) {
+      maxPitch = Math.min(127, maxPitch + Math.ceil(extra / 2));
+      minPitch = Math.max(0, minPitch - Math.floor(extra / 2));
+    }
   }
   const rows = maxPitch - minPitch + 1;
   return {
@@ -65,6 +72,13 @@ export function pianoRollLayout(
     rowHeight,
     contentHeight: Math.max(height, PIANO_ROLL_RULER + rows * rowHeight),
   };
+}
+
+/** V411-02 §5-1: every non-drum part of the song; a song of drums only falls back to all its notes. */
+export function pitchRangeNotes(session: AnalysisSession): PreAnalysisNote[] {
+  const voices = new Map(session.voices.map((voice) => [voice.id, voice]));
+  const melodic = session.notes.filter((note) => !voices.get(note.voiceId)?.isDrum);
+  return melodic.length ? melodic : session.notes;
 }
 
 /**
@@ -86,6 +100,8 @@ interface PreAnalysisPianoRollProps {
   /** Width and height of the area the roll may use (measured by the parent). */
   width: number;
   height: number;
+  /** V411-02 §5-3-4: the vertical zoom (1 is the fitted height). */
+  rowScale?: number;
   pixelsPerBeat: number;
   viewportStartBeat: number;
   playheadBeat: number;
@@ -109,6 +125,7 @@ export function PreAnalysisPianoRoll({
   highlightVoiceId,
   width,
   height,
+  rowScale = 1,
   pixelsPerBeat,
   viewportStartBeat,
   playheadBeat,
@@ -128,8 +145,8 @@ export function PreAnalysisPianoRoll({
   const pointerRef = useRef<number>();
   const lineDragRef = useRef<{ pointerId: number; voiceId: string }>();
   const layout = useMemo(
-    () => pianoRollLayout(session, height),
-    [session, height],
+    () => pianoRollLayout(session, height, rowScale),
+    [session, height, rowScale],
   );
   const visibleBeats = Math.max(1, (width - PIANO_ROLL_GUTTER) / pixelsPerBeat);
   const voiceById = useMemo(() => new Map(session.voices.map((voice) => [voice.id, voice])), [session.voices]);
@@ -296,7 +313,6 @@ export function PreAnalysisPianoRoll({
         role="img"
         tabIndex={0}
         aria-label="パートを役割の色で表したピアノロール。クリックした位置から再生できます。左右キーで表示範囲を動かせます。"
-        title="クリックで再生位置を決める。Ctrl + ホイールで拡大・縮小"
         data-testid="pre-analysis-piano-roll"
         data-pixels-per-beat={pixelsPerBeat}
         data-row-height={layout.rowHeight}
@@ -535,18 +551,16 @@ export function drawPlaybackOverlay(
   options: PlaybackOverlayOptions,
 ): number {
   const { voiceById, shownSources, pixelsPerBeat, viewportStartBeat, beat, sounding, splits } = options;
-  const { minPitch, maxPitch, rowHeight, contentHeight } = layout;
+  const { contentHeight } = layout;
   const gutter = PIANO_ROLL_GUTTER;
   const endBeat = viewportStartBeat + (width - gutter) / pixelsPerBeat;
   context.clearRect(0, 0, width, contentHeight);
 
   let lit = 0;
-  const keys = new Map<number, string>();
   for (const note of sounding) {
     const voice = voiceById.get(note.voiceId);
     if (!voice) continue;
     const color = litColor(note, voice, splits);
-    if (note.pitch >= minPitch && note.pitch <= maxPitch) keys.set(note.pitch, color);
     // A note of a hidden part is heard but not drawn: nothing to light.
     if (!voice.visible || !shownSources.has(note.sourceId)) continue;
     if (note.startBeat + note.durationBeats < viewportStartBeat || note.startBeat > endBeat) continue;
@@ -563,16 +577,8 @@ export function drawPlaybackOverlay(
     context.strokeRect(rect.x, rect.y, rect.w, rect.h);
     lit += 1;
   }
-  // The key column: the rows that sound, in the colour of the role.
+  // V411-02 §5-2-3: the key column keeps its own drawing; playing lights the notes and the line only.
   context.globalAlpha = 1;
-  for (const [pitch, color] of keys) {
-    const y = PIANO_ROLL_RULER + (maxPitch - pitch) * rowHeight;
-    context.fillStyle = color;
-    context.fillRect(0, y, gutter, rowHeight);
-    context.strokeStyle = "#ffffff";
-    context.lineWidth = 1;
-    context.strokeRect(0.5, y + 0.5, gutter - 1, Math.max(1, rowHeight - 1));
-  }
 
   if (beat >= viewportStartBeat && beat <= endBeat) {
     const x = gutter + (beat - viewportStartBeat) * pixelsPerBeat;

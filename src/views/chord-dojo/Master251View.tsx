@@ -527,7 +527,7 @@ export function Master251View({ onExit, initialChoice }: { onExit: () => void; i
             idPrefix="master251-bpm"
             inputTestId="master251-bpm"
             label="BPM"
-            dragLabel="上下にドラッグしてBPMを変更"
+            dragLabel="ドラッグ・ホイールで変える"
             min={40}
             max={140}
             value={prefs.bpm}
@@ -550,7 +550,7 @@ export function Master251View({ onExit, initialChoice }: { onExit: () => void; i
             <div className="p29-guide" role="group" aria-label="ガイド">
               {(["keys", "chord", "key"] as const).map((level) => <button key={level} type="button" aria-pressed={guide === level} data-on={guide === level || undefined} data-testid={`master251-guide-${level}`} onClick={() => changeGuide(level)}>{GUIDE_LABEL[level]}</button>)}
             </div>
-            {answerVisible ? <span className="p29-rule" title="鍵盤ガイドあり：練習として記録">練習として記録</span> : <span className="p29-rule promo">{bpmTier}</span>}
+            {answerVisible ? <span className="p29-rule" >練習として記録</span> : <span className="p29-rule promo">{bpmTier}</span>}
           </div>
         </div>
         <div className="p29-beat-strip" aria-label="8拍（前半2拍でI着地・後半2拍で次キー準備）" data-testid="master251-beats">
@@ -567,13 +567,13 @@ export function Master251View({ onExit, initialChoice }: { onExit: () => void; i
       <aside className="p29-side">
         <div className="p29-next" data-imminent={loop?.inPreparation || undefined}>
           <div className="p29-next-head"><span>NEXT ▶ 次のキー予告</span><span>{loop?.inPreparation ? "準備拍！" : "先読み"}</span></div>
-          <div className="p29-next-row"><b>Key {masterKeyLabel(KEY_NAMES[nextTarget.key])}</b><span title={chordNamesVisible ? nextTarget.chords.map((entry) => entry.symbol).join(" → ") : undefined}>{chordNamesVisible ? nextTarget.chords.map((entry) => entry.symbol).join(" → ") : "？ → ？ → ？"}</span></div>
+          <div className="p29-next-row"><b>Key {masterKeyLabel(KEY_NAMES[nextTarget.key])}</b><span >{chordNamesVisible ? nextTarget.chords.map((entry) => entry.symbol).join(" → ") : "？ → ？ → ？"}</span></div>
         </div>
         <div className="p29-vl">
           <div className="p29-vl-head"><span>指のつながり</span><span>ii → V</span></div>
           <p><b>{vl.stay}音そのまま</b>・動く指 {vl.moved}音</p>
         </div>
-        <div className={`p29-status p29-status-${status.kind}`} data-testid="master251-status" title={status.text}>{status.text}</div>
+        <div className={`p29-status p29-status-${status.kind}`} data-testid="master251-status" >{status.text}</div>
       </aside>
     </div>
     {answerVisible && prefs.staffVisible ? <div className="p29-staff" data-testid="master251-staff"><div className="p29-staff-meta"><b>{chord.symbol}</b><span>オレンジ: 左手 / 水色: 右手</span></div><GrandStaff compact fingerLayout="aligned" snapshot={visibleSnapshot} viewportSnapshots={MASTER251_RANGE_VIEWPORTS[prefs.range]} /></div> : null}

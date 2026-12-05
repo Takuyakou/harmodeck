@@ -118,7 +118,7 @@ test("P5.20 production Text Progression Entry saves and reaches its supported do
   await expect(row).toContainText("C");
   await expect(row).toContainText(/Ⅰ.*Ⅴ.*Ⅵm.*Ⅳ/);
 
-  await row.getByRole("button", { name: /\u9032\u884c\u3092\u958b\u304f|Open progression/ }).click();
+  await row.getByRole("button", { name: /開いて編集|Edit progression/ }).click();
   const detail = page.locator("[data-progression-detail-view]");
   await expect(detail).toBeVisible();
   await expect(detail).toContainText(textTitle);
@@ -129,7 +129,7 @@ test("P5.20 production Text Progression Entry saves and reaches its supported do
   await openVault(page);
   await page.locator("#vault-search").fill(textTitle);
   await page.locator(".lv-vault-row").filter({ hasText: textTitle })
-    .getByRole("button", { name: /\u9032\u884c\u3092\u958b\u304f|Open progression/ })
+    .getByRole("button", { name: /開いて編集|Edit progression/ })
     .click();
   await expect(detail).toBeVisible();
   await bassPracticeFromVault(page, textTitle);

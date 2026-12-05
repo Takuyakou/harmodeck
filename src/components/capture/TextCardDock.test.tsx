@@ -143,7 +143,6 @@ describe("P25-03 C4: the five shapes and their parts", () => {
       // Parts cannot be added to 基本.
       expect(q<HTMLButtonElement>(h, "text-dock-tension")!.disabled).toBe(true);
       expect(q(h, "text-dock-tension")!.textContent).toContain("—");
-      expect(q(h, "text-dock-tension")!.getAttribute("title")).toBe("基本は今までどおりの音なので、部品は付けられません");
       expect(q<HTMLButtonElement>(h, "text-dock-spread")!.disabled).toBe(true);
       for (const shape of ["shell", "rootless", "triad", "quartal"] as const) {
         await click(shapeButton(h, shape));
@@ -167,9 +166,7 @@ describe("P25-03 C4: the five shapes and their parts", () => {
       expect(q(h, "text-dock-source")?.textContent).toContain("おすすめの形 · シェル + テンション");
       await click(shapeButton(h, "triad"));
       expect(q(h, "text-dock-tension")!.textContent).toContain("入り済み");
-      expect(q(h, "text-dock-tension")!.getAttribute("title")).toBe("シェル+三和音 は、はじめからテンションが入っています");
       expect(q<HTMLButtonElement>(h, "text-dock-spread")!.disabled).toBe(true);
-      expect(q(h, "text-dock-spread")!.getAttribute("title")).toBe("シェルとルートレスの時だけ使えます");
       await click(cards(h)[1]!);
       await click(shapeButton(h, "shell"));
       expect(q(h, "text-dock-tension")!.textContent).toContain("なし");
@@ -180,7 +177,6 @@ describe("P25-03 C4: the five shapes and their parts", () => {
       const a = dock(h)!.querySelector<HTMLButtonElement>('[data-form="A"]')!;
       const b = dock(h)!.querySelector<HTMLButtonElement>('[data-form="B"]')!;
       expect(a.disabled).toBe(true);
-      expect(a.title).toBe("このコードでは A の並びは範囲に入りません");
       expect(b.getAttribute("aria-pressed")).toBe("true");
     } finally { await h.unmount(); }
   });
@@ -189,11 +185,10 @@ describe("P25-03 C4: the five shapes and their parts", () => {
     const h = await mount("| Cm7b5 |");
     try {
       await click(cards(h)[0]!);
-      expect(shapeButton(h, "triad").title).toContain("(このコードでは ルートレス + 広げる で鳴る)");
+      expect(shapeButton(h, "triad").parentElement?.querySelector(".lv-tip")?.getAttribute("data-tip")).toContain("(このコードでは ルートレス + 広げる で鳴る)");
       await click(shapeButton(h, "triad"));
       // V15: one line, the long words in the title.
       expect(q(h, "text-dock-notice")?.textContent).toBe("代わり:ルートレス + 広げる");
-      expect(q(h, "text-dock-notice")?.getAttribute("title")).toBe("Cm7♭5 は シェル+三和音 にできないので、ルートレス + 広げる で鳴らしています");
     } finally { await h.unmount(); }
   });
 });
@@ -341,7 +336,6 @@ describe("P25-03 C10: the card dots", () => {
       await click(keyOf(h, litNotes(h)[0]!));
       expect(dots(0)).toHaveLength(defaultCardNotes(chord("Em7")).length - 1);
       expect(dots(0)[0]!.style.background).toBe("rgb(201, 183, 255)");
-      expect(cards(h)[0]!.title).toContain("手で直した音");
     } finally { await h.unmount(); }
   });
 });
@@ -412,7 +406,6 @@ describe("P25-03 C5 / K4: 「ぜんぶ」 says how many cards fell back; a chord
       expect(litNotes(h)).toEqual(today);
       await click(shapeButton(h, "rootless"));
       expect(q(h, "text-dock-notice")?.textContent).toBe("代わり:今までの作り方");
-      expect(q(h, "text-dock-notice")?.getAttribute("title")).toBe("このコードは形で作れないので、今までの作り方の音で鳴らしています");
       expect(litNotes(h)).toEqual(today);
       await click(q(h, "text-progression-save"));
       const [result, , , voicings] = h.onSaveExtended.mock.calls[0]! as unknown as [ExtendedTextResult, string, string, TextSaveVoicings];

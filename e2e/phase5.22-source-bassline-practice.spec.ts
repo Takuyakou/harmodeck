@@ -11,6 +11,7 @@ import {
 } from "./helpers/app";
 import { createMidiFixture } from "./helpers/midiFixture";
 import { bassPracticeFromVault } from "./helpers/practice";
+import { openFold } from "./helpers/fold";
 
 function parseDuration(value: string): number {
   return Math.max(...value.split(",").map((part) => {
@@ -40,7 +41,7 @@ test("Source Bassline levels and reference-only History stay overflow-safe at 32
   await openApp(page);
   await saveSyntheticSourceBassline(page);
   await openVault(page);
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
   await bassPracticeFromVault(page);
 
   // P23-63: every setting is in the top band's 条件 panel; the Vault picker leaves it open.
@@ -102,7 +103,11 @@ test("Source Bassline levels and reference-only History stay overflow-safe at 32
   await expect(panel.getByTestId("source-bassline-projection-facts")).toContainText(/pitch置換 0/);
 
   // 段 1 ▶ → ■ (the sound starts without waiting for the whole window), then 段 3 by the short self-rated way.
+  // V420-UI-3 moved every setting into the 条件 panel; on 320px the open panel covers 聴く, so close it the way
+  // the player does before pressing the stage's own button (nothing the test checks is dropped).
   const listen = bassline.getByTestId("bassline-listen");
+  if (await panel.isVisible().catch(() => false)) await page.getByTestId("bassline-conditions").click();
+  await expect(panel).toBeHidden();
   await expect(bassline.getByTestId("bassline-record")).toBeDisabled();
   await listen.click();
   await expect(listen).toHaveAttribute("aria-label", "止める", { timeout: 10_000 });
@@ -156,7 +161,7 @@ test("Source Bassline is axe-clean and honors reduced motion at effective 200% s
   await openApp(page);
   await saveSyntheticSourceBassline(page);
   await openVault(page);
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
   await bassPracticeFromVault(page);
 
   const bassline = page.getByTestId("bassline-echo-view");
@@ -184,25 +189,21 @@ test("Source Bassline is axe-clean and honors reduced motion at effective 200% s
   await expectNoSeriousViolations(page);
 });
 
-/** P10.0-07: saved from the correction workspace, the bassline under the save form's 「詳しい設定」. */
+/** P10.0-07 / V420-UI-1: saved from the correction workspace — one switch row in the save form. */
 async function saveSyntheticSourceBassline(page: Page): Promise<void> {
   await loadMidiForPreAnalysis(page, createMidiFixture({ bars: 16, voiceCount: 3 }), "synthetic-source-practice.mid");
   await analyzeCurrentMidi(page);
   await chooseFirstCandidate(page);
   const form = page.getByTestId("correction-save-form");
-  await form.locator("summary", { hasText: "詳しい設定" }).click();
-  const panel = form.getByTestId("source-bassline-capture-panel");
-  const voice = panel.getByLabel(/Bass Voiceを選択/);
-  const range = panel.getByLabel(/保存する範囲/);
-  await voice.selectOption({ index: 1 });
-  await expect(range).toBeEnabled();
-  await range.selectOption({ index: 1 });
-  await panel.getByRole("checkbox", { name: /元ベースラインを練習用に保存/ }).check();
+  // V420-UI-3: 「詳しい設定」 is folded; open it before the bassline switch.
+  await openFold(page, "correction-save-advanced-toggle");
+  await expect(form.getByTestId("source-bassline-capture-panel")).toBeVisible();
+  await form.getByTestId("source-bassline-switch").click();
   await saveChosenRange(page, "Synthetic source practice");
 }
 
-/** P26 C9a: a song without bass has nothing under 「詳しい設定」, so the fold is not shown at all. */
-test("a MIDI without bass shows no 「詳しい設定」, a MIDI with bass still opens it", async ({ page }) => {
+/** P26 C9a / V420-UI-1: a song without bass has no source-bassline row at all. */
+test("a MIDI without bass shows no source-bassline row, a MIDI with bass shows the switch", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
@@ -211,13 +212,16 @@ test("a MIDI without bass shows no 「詳しい設定」, a MIDI with bass still
   await chooseFirstCandidate(page);
   const form = page.getByTestId("correction-save-form");
   await expect(form).toBeVisible();
-  await expect(form.locator("summary", { hasText: "詳しい設定" })).toHaveCount(0);
+  // No bass: there is no 「詳しい設定」 at all, so nothing to open.
+  if (await form.getByTestId("correction-save-advanced-toggle").count() > 0) await openFold(page, "correction-save-advanced-toggle");
+  await expect(form.getByTestId("source-bassline-capture-panel")).toHaveCount(0);
 
   await openApp(page);
   await loadMidiForPreAnalysis(page, createMidiFixture({ bars: 16, voiceCount: 3 }), "with-bass.mid");
   await analyzeCurrentMidi(page);
   await chooseFirstCandidate(page);
   const withBass = page.getByTestId("correction-save-form");
-  await withBass.locator("summary", { hasText: "詳しい設定" }).click();
+  await openFold(page, "correction-save-advanced-toggle");
   await expect(withBass.getByTestId("source-bassline-capture-panel")).toBeVisible();
+  await expect(withBass.getByTestId("source-bassline-switch")).toBeVisible();
 });

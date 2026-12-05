@@ -86,7 +86,7 @@ test("P13.1 §5 §11 readable beat widths, note titles and last bar reachability
     await page.locator("[data-testid='midi-bass-practice'] .bp-lane-scroll").evaluate(el => { el.scrollLeft = el.scrollWidth; });
     await expect(page.locator("[data-testid='midi-bass-practice'] .bp-lane-beats").getByText("8 小節", { exact: true })).toBeInViewport();
     expect(await page.locator("[data-testid='midi-bass-practice'] .bp-note").evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth))).toBe(true);
-    expect(await page.locator("[data-testid='midi-bass-practice'] .bp-note").evaluateAll(els => els.every(el => /弦 \d/.test(el.getAttribute("title")??"") && /弦 \d/.test(el.getAttribute("aria-label")??"")))).toBe(true);
+    expect(await page.locator("[data-testid='midi-bass-practice'] .bp-note").evaluateAll(els => els.every(el => /弦 \d/.test(el.getAttribute("aria-label")??"")))).toBe(true);
     await assertNoHorizontalOverflow(page);
   }
   expect(await page.getByTestId("midi-bass-practice").innerText()).not.toMatch(/\b[A-G]b\d/);

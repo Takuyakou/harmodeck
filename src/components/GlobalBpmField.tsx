@@ -159,7 +159,7 @@ export function GlobalBpmField() {
           onClick={() => setBpm(songBpm)}
         >
           曲 {songBpm}
-          <HoverTip placement="top">押すと、この曲の BPM にします</HoverTip>
+          <HoverTip placement="bottom">押すと、この曲の BPM にします</HoverTip>
         </button>
       ) : null}
 
@@ -203,14 +203,13 @@ export function GlobalBpmField() {
                 event.stopPropagation();
                 finishEdit(false);
               }
-            }}
-          />
+            }} autoComplete="off" />
         ) : (
           <b key={roll ? `roll-${roll.tick}` : "idle"} className="lv-global-bpm-number" data-roll={roll?.dir}>{bpm}</b>
         )}
         <span className="lv-global-bpm-arrows" aria-hidden="true"><ChevronsUpDown size={16} /></span>
         {/* V410-01: the shared hover chip; hidden while the list is open or a number is being typed. */}
-        {open || editing ? null : <HoverTip>上下ドラッグ・ホイールでBPMを変更</HoverTip>}
+        {open || editing ? null : <HoverTip>ドラッグ・ホイールで変える</HoverTip>}
       </div>
 
       {open ? (

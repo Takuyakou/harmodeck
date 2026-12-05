@@ -16,7 +16,8 @@ test("P11 the shape menu closes and disables after a fixed Source change, reopen
   await page.getByRole("button", { name: "元MIDI", exact: true }).click();
   await expect(menu(page)).toHaveCount(0);
   await expect(trigger(page)).toBeDisabled();
-  await expect(trigger(page)).toHaveAttribute("title", "自動生成を選択すると設定できます");
+  // V411-01 §4-1: a disabled trigger has no hover, so its wrapper carries the chip.
+  await expect(page.getByTestId("voicing-loop-shape").locator(".lv-tip")).toHaveAttribute("data-tip", "自動生成を選択すると設定できます");
   await trigger(page).dispatchEvent("click");
   await expect(menu(page)).toHaveCount(0);
   await page.getByRole("button", { name: "自動生成", exact: true }).click();

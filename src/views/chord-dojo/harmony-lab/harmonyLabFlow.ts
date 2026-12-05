@@ -1,64 +1,45 @@
-import type { HarmonyKey, HarmonyMode } from "../../../domain/harmonyLab/types";
+import type { HarmonyKey, HarmonyPhase } from "../../../domain/harmonyLab/types";
+import type { HarmonyQueue } from "../../../domain/harmonyLab/progress";
 
 /**
- * FLOW-01: what the Harmony Lab stage offers the moment a lap is cleared, so practice keeps moving without a decision:
- * ガイド in each goal key → 見本なし (記憶) in each goal key → the next small task.
- * - `key`: the same mode in the next key that is still open (the countdown may open it by itself).
- * - `mode`: ガイド is done in enough keys, so the same drill opens 見本なし (also by the countdown).
- * - `retry`: this 記憶 lap looked at the answer, so it was not recorded: once more with the answer hidden.
- * - `drill`: both goals are met; the next small task waits for the player (it never opens by itself: a new task
- *   starts with listening).
+ * FLOW-01/V420: what the Harmony Lab stage offers the moment a lap is cleared, so practice keeps moving without a
+ * decision — the stage decides the phase and the key, the player never picks them.
+ * - `phase`: the next stage of this drill (1-2 キー目 → 見本なし, 後日テスト → 復習, …; the countdown may open it).
+ * - `retry`: the same stage once more (a 見本なし lap that was not recorded).
+ * - `queue-next`: the next question of 今日の確認 / 腕試し (the countdown may open it).
+ * - `queue-end`: the last question of that run is done; its results are shown.
+ * - `drill`: the next small task waits for the player (it never opens by itself: a new task starts with listening).
  * - `done`: the last small task of the curriculum is mastered.
  */
 export type FlowStep =
-  | { readonly kind: "key"; readonly key: HarmonyKey; readonly mode: HarmonyMode }
-  | { readonly kind: "mode"; readonly key: HarmonyKey; readonly mode: "recall" }
+  | { readonly kind: "phase"; readonly phase: HarmonyPhase; readonly key: HarmonyKey }
   | { readonly kind: "retry" }
+  | { readonly kind: "queue-next" }
+  | { readonly kind: "queue-end" }
   | { readonly kind: "drill" }
   | { readonly kind: "done" };
 
-/** The order keys are offered in once the recommended ones are used up: the circle of fifths, both ways from C. */
-const FIFTHS_ORDER: readonly HarmonyKey[] = [0, 7, 5, 2, 10, 9, 3, 4, 8, 11, 1, 6];
-
 export interface FlowInput {
-  readonly mode: HarmonyMode;
-  readonly key: HarmonyKey;
-  /** The drill's recommended keys (the mastery goal is as many keys as these; 3 when there are none). */
-  readonly recommended: readonly HarmonyKey[];
-  /** Keys already recorded, this lap included when it was recorded. */
-  readonly guidedDone: readonly HarmonyKey[];
-  readonly recallDone: readonly HarmonyKey[];
-  /** This 記憶 lap showed the answer (it is not recorded). */
-  readonly assisted: boolean;
-  readonly hasNextDrill: boolean;
-}
-
-export function flowGoal(recommended: readonly HarmonyKey[]): number {
-  return recommended.length || 3;
-}
-
-function nextOpenKey(input: FlowInput, done: readonly HarmonyKey[]): HarmonyKey | undefined {
-  const taken = new Set<HarmonyKey>([...done, input.key]);
-  return [...input.recommended, ...FIFTHS_ORDER].find((key) => !taken.has(key));
+  readonly phase: HarmonyPhase; readonly key: HarmonyKey; readonly passed: boolean;
+  readonly keys: readonly [HarmonyKey, HarmonyKey];
+  readonly queue?: HarmonyQueue; readonly hasNextDrill: boolean;
 }
 
 export function nextFlowStep(input: FlowInput): FlowStep {
-  const goal = flowGoal(input.recommended);
-  if (input.mode === "guided") {
-    if (input.guidedDone.length < goal) {
-      const key = nextOpenKey(input, input.guidedDone);
-      if (key !== undefined) return { kind: "key", key, mode: "guided" };
-    }
-    if (input.recallDone.length >= goal) return input.hasNextDrill ? { kind: "drill" } : { kind: "done" };
-    const recallKey = [...input.recommended, ...FIFTHS_ORDER].find((key) => !input.recallDone.includes(key)) ?? input.key;
-    return { kind: "mode", key: recallKey, mode: "recall" };
+  const after = (): FlowStep => input.queue
+    ? (input.queue.index + 1 < input.queue.items.length ? { kind: "queue-next" } : { kind: "queue-end" })
+    : (input.hasNextDrill ? { kind: "drill" } : { kind: "done" });
+  switch (input.phase) {
+    case "same-day-guide": return { kind: "phase", phase: "same-day-recall", key: input.key };
+    case "same-day-recall":
+      if (!input.passed) return { kind: "retry" };
+      return input.key === input.keys[0] ? { kind: "phase", phase: "same-day-recall", key: input.keys[1] } : after();
+    case "delay": case "check":
+      return input.passed ? after() : { kind: "phase", phase: "review-guide", key: input.key };
+    case "review-guide": return { kind: "phase", phase: "review-recall", key: input.key };
+    case "review-recall": return input.passed ? after() : { kind: "retry" };
+    default: return { kind: "retry" };
   }
-  if (input.assisted) return { kind: "retry" };
-  if (input.recallDone.length < goal) {
-    const key = nextOpenKey(input, input.recallDone);
-    if (key !== undefined) return { kind: "key", key, mode: "recall" };
-  }
-  return input.hasNextDrill ? { kind: "drill" } : { kind: "done" };
 }
 
 // ---- 連続 (the streak of chords passed without a miss); kept while the app is open, across keys and drills ----------

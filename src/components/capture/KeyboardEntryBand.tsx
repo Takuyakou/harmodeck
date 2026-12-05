@@ -1,6 +1,7 @@
 import { useRef, type CSSProperties } from "react";
 import { KeyCap } from "./TextHelpKeyList";
 import type { PresenceRender } from "../motion/Presence";
+import { HoverTip } from "../ui/HoverTip";
 
 /**
  * P24-06: the 「鍵盤で入れる」 band (見本 KeysEntry.dc.html の「案」, V20).
@@ -73,7 +74,7 @@ export function KeyboardEntryBand({
           </>
         )}
         <span style={{ flex: 1 }} />
-        <button type="button" className="lv-dock-ghost" data-testid="keyboard-close" aria-label="閉じる" title="閉じる (Esc)" onClick={onClose} style={{
+        <button type="button" className="lv-dock-ghost" data-testid="keyboard-close" aria-label="閉じる"  onClick={onClose} style={{
           flex: "none", display: "grid", placeItems: "center", width: 28, height: 28, padding: 0, border: 0, borderRadius: 8,
           background: "transparent", color: "#a5b2c6",
         }}>
@@ -120,17 +121,18 @@ export function KeyboardEntryBand({
           </div>
         </div>
         <div style={{ display: "flex", flex: "1 1 auto", flexWrap: "wrap", alignItems: "center", gap: 8, rowGap: 6 }}>
-          <button type="button" data-testid="keyboard-repeat" onClick={onRepeat} disabled={!repeatEnabled}
-            title="前のコードを、今の長さでもう一度足します(テキストの % と同じ)" style={{ ...ACTION, opacity: repeatEnabled ? 1 : 0.45, cursor: repeatEnabled ? "pointer" : "default" }}>
+          <button type="button" className="lv-tip-host" data-testid="keyboard-repeat" onClick={onRepeat} disabled={!repeatEnabled}
+ style={{ ...ACTION, opacity: repeatEnabled ? 1 : 0.45, cursor: repeatEnabled ? "pointer" : "default" }}>
             <KeyCap>{"R"}</KeyCap>{"もう一度"}
+            <HoverTip>前のコードを、今の長さでもう一度足します(テキストの % と同じ)</HoverTip>
           </button>
           <button type="button" data-testid="keyboard-rest" onClick={onRest} style={ACTION}>
             <KeyCap>{"0"}</KeyCap>{"休符"}
           </button>
           <span style={{ flex: 1 }} />
-          <button type="button" data-testid="keyboard-undo" onClick={onUndo} disabled={!undoEnabled} aria-label="1 つ戻す(Backspace)" title="1 つ戻す(Backspace)" style={{
+          <button type="button" className="lv-tip-host" data-testid="keyboard-undo" onClick={onUndo} disabled={!undoEnabled} aria-label="1 つ戻す(Backspace)"  style={{
             ...ACTION, opacity: undoEnabled ? 1 : 0.45, cursor: undoEnabled ? "pointer" : "default",
-          }}><KeyCap>{"Back"}</KeyCap>{"戻す"}</button>
+          }}><KeyCap>{"Back"}</KeyCap>{"戻す"}<HoverTip>1 つ戻す(Backspace)</HoverTip></button>
         </div>
       </div>
     </div>

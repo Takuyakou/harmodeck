@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { SourceBasslineCapturePanel } from "../../components/capture/SourceBasslineCapturePanel";
 import type { AnalysisSession } from "../../domain/midi";
 import {
@@ -16,9 +16,14 @@ import type { ProgressionBlockCandidate } from "../../domain/types";
  */
 export function useWorkspaceBassline(session: AnalysisSession | undefined, fingerprint: string | undefined, beatsPerBar: number) {
   const voices = useMemo(() => sourceBasslineCandidateVoices(session), [session]);
-  const [voiceId, setVoiceId] = useState("");
-  const [rangeKey, setRangeKey] = useState("");
+  const [voiceId, setVoiceId] = useState(() => voices[0]?.id ?? "");
   const [authorization, setAuthorization] = useState("");
+
+  // V420-UI-1: the first eligible part is chosen from the start; a part that is gone hands over to the first one.
+  useEffect(() => {
+    if (voiceId && voices.some((voice) => voice.id === voiceId)) return;
+    setVoiceId(voices[0]?.id ?? "");
+  }, [voiceId, voices]);
 
   const state = (candidate: ProgressionBlockCandidate) => {
     const assessment = assessManualSourceBasslineCapture(session, candidate, { startBeat: 1, endBeat: beatsPerBar }, beatsPerBar, voiceId, fingerprint);
@@ -26,7 +31,7 @@ export function useWorkspaceBassline(session: AnalysisSession | undefined, finge
     return {
       assessment,
       authorizationKey,
-      rangeSelected: rangeKey === assessment.rangeKey,
+      rangeSelected: assessment.snapshot !== undefined,
       optedIn: authorization !== "" && authorization === authorizationKey,
     };
   };
@@ -39,10 +44,8 @@ export function useWorkspaceBassline(session: AnalysisSession | undefined, finge
         voices={voices}
         selectedVoiceId={voiceId}
         assessment={current.assessment}
-        rangeSelected={current.rangeSelected}
         optedIn={current.optedIn}
-        onVoiceChange={(next) => { setVoiceId(next); setRangeKey(""); setAuthorization(""); }}
-        onRangeChange={(selected) => { setRangeKey(selected ? current.assessment.rangeKey : ""); setAuthorization(""); }}
+        onVoiceChange={(next) => { setVoiceId(next); setAuthorization(""); }}
         onOptInChange={(enabled) => setAuthorization(enabled ? current.authorizationKey : "")}
       />
     );
@@ -74,5 +77,5 @@ export function useWorkspaceBassline(session: AnalysisSession | undefined, finge
     return mapped.snapshot ?? (globalThis.confirm("元ベースラインを付けられません。コード進行だけを保存しますか？") ? undefined : null);
   }
 
-  return { panel, forSave };
+  return { panel, forSave, optedIn: (candidate: ProgressionBlockCandidate) => state(candidate).optedIn };
 }

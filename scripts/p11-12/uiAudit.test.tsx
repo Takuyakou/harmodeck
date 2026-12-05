@@ -30,7 +30,7 @@ function observe(container:HTMLElement,model:ReturnType<typeof project>,event:nu
  for(const hand of ["left","right"]as const){const panel=container.querySelector(`[data-testid='voicing-loop-${hand}-hand']`);card[hand]=panel?.textContent??null;if(frame.hands[hand].length){const label=frame.cardLabels[hand]!;if(/^[LR]\d/.test(label)){const used=[...panel!.querySelectorAll("[data-testid='voicing-loop-hand-slot'][data-used='true'] .voicing-hand-slot-finger")].map(n=>n.textContent!).sort();expect(used).toEqual(label.split(" · ").sort());}else expect(panel?.textContent).toContain(label);}}
  const keys=[...container.querySelectorAll<HTMLElement>("[data-midi-note] [data-finger-label]")].map(e=>({note:Number(e.closest("[data-midi-note]")!.getAttribute("data-midi-note")),label:e.getAttribute("data-finger-label")}));
  for(const [note,label]of Object.entries(frame.keyboardLabels))expect(keys.some(k=>k.note===Number(note)&&k.label===label)).toBe(true);
- const slots=[...container.querySelectorAll<HTMLElement>("[data-testid='voicing-loop-finger-slot']")].map(e=>({finger:e.dataset.finger,title:e.title,strength:e.dataset.strength}));
+ const slots=[...container.querySelectorAll<HTMLElement>("[data-testid='voicing-loop-finger-slot']")].map(e=>({finger:e.dataset.finger,title:e.getAttribute("aria-label")??"",strength:e.dataset.strength}));
  for(const slot of fixedFingerSlots(model.moves[event]!.moves)){
   const id=`${slot.hand==="left"?"L":"R"}${slot.finger}`;const actual=slots.find(s=>s.finger===id)!;expect(actual).toBeDefined();
   if(!slot.moves.length)expect(actual.strength).toBe("EMPTY");

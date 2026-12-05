@@ -4,7 +4,6 @@
 // inputs are not drag regions.
 import { useEffect, useState } from "react";
 import { CloseIcon, MaximizeIcon, MinimizeIcon, RestoreIcon, SearchIcon } from "../icons";
-import { HoverTip } from "../ui";
 import { canControlWindow, minimizeWindow, requestWindowClose, toggleMaximizeWindow, watchMaximized } from "./windowControls";
 
 export interface TitleBarProps {
@@ -15,7 +14,6 @@ export function TitleBar({ onSearch }: TitleBarProps) {
   const desktop = canControlWindow();
   const [maximized, setMaximized] = useState(false);
   useEffect(() => watchMaximized(setMaximized), []);
-  const unavailable = desktop ? undefined : "デスクトップ版で使えます";
 
   return (
     <header className="lv-titlebar" data-tauri-drag-region data-titlebar>
@@ -31,7 +29,7 @@ export function TitleBar({ onSearch }: TitleBarProps) {
         </button>
       </div>
       <div className="lv-titlebar-controls">
-        <button type="button" className="lv-titlebar-button lv-tip-host" aria-label="最小化" disabled={!desktop} onClick={() => void minimizeWindow()}><MinimizeIcon size={16} /><HoverTip placement="top" end>{unavailable ?? "最小化"}</HoverTip></button>
+        <button type="button" className="lv-titlebar-button" aria-label="最小化" disabled={!desktop} onClick={() => void minimizeWindow()}><MinimizeIcon size={16} /></button>
         <button
           type="button"
           className="lv-titlebar-button lv-tip-host"
@@ -41,7 +39,7 @@ export function TitleBar({ onSearch }: TitleBarProps) {
           data-titlebar-maximize={maximized ? "restore" : "maximize"}
         >
           {maximized ? <RestoreIcon size={16} /> : <MaximizeIcon size={16} />}
-          <HoverTip placement="top" end>{unavailable ?? (maximized ? "元に戻す" : "最大化")}</HoverTip>
+
         </button>
         <button
           type="button"
@@ -52,7 +50,7 @@ export function TitleBar({ onSearch }: TitleBarProps) {
           data-titlebar-close
         >
           <CloseIcon size={16} />
-          <HoverTip placement="top" end>{unavailable ?? "閉じる"}</HoverTip>
+
         </button>
       </div>
     </header>

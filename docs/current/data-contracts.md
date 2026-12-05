@@ -50,6 +50,8 @@ Vault は `loopvault/txt-jazz-v3/data.json`(Tauri の AppData)に 1 ファイル
 | ガイド付きコース | `src/domain/chordDojo/guidedCourse/store.ts` と `.../advanced/store.ts` | 基本 Lv1–3 と上級の試行・位置・`bankVersion`。2 つは別ファイル(`.../advanced/store.ts:17-34`) |
 | Bass の練習 | `src/features/bass-practice/infra/repository/practiceRepository.ts` | `settings`・`exercises`・`attempts`・`sessions`・`reviewQueue`・リズム/コード文脈/根音/元ベースラインの履歴(`:122`) |
 | 完奏・耳・ドリル・MIDI 曲庫 | `src/domain/chordDojo/jazzRecords.ts`・`originalRecords.ts`・`src/domain/earPractice/earRecordRepository.ts`・`src/domain/chordDojo/voicingDrillRecords.ts`・`src/features/bass-practice/midi/library.ts` | 記録ごとの別ファイル。`jazz-progressions`・`original-practice`・`ear-practice`・`voicing-drill`・`bass-midi-library` の名前で分かれる |
+| 和声ラボの記録 | `src/domain/harmonyLab/records.ts`（`harmony-lab` の記録） | 小課題ごとの段階の合格(`passes`)・`sameDayCompletedAt`・`delayFrom`・`masteredAt`・`checkedAt`・`review` と、5 度圏ウォームアップの回数。`fileVersion: 2`(v1 は読む時に移す) |
+| Custom Drill の記録 | `src/domain/customDrill/records.ts`（`custom-drill` の記録） | `entries`(パック・段階の進み・直前の 1 周)・`seededSamples`・`calibration`。`fileVersion: 1` |
 | 続きから・今日のループ・開いた回数 | `src/views/chord-dojo/dojoRecent.ts`(zustand)・`src/views/home/todayLoop.ts`・`src/views/home/practiceOpens.ts`・`src/voicingPractice/lastPractice.ts`・`src/voicingPractice/recentProgressions.ts` | 画面の案内に使う小さな記憶だけ。練習の記録ではない |
 | 音と表示の設定 | `src/audio/`・`src/storage/`・`src/voicingPractice/`・`src/liveMidi/`・`src/llm/`・`src/components/shell/` | 設定。関数の集まりで、置き場所は `localStorage`(下の節) |
 | 画面の中だけの状態 | 各 view の `useState`、`sessionStorage`(`loop-vault.vault-library:v1`: `src/views/vault/useVaultLibraryFilters.ts:16`) | 保存しない。閉じると消える |
@@ -69,6 +71,9 @@ Vault は `loopvault/txt-jazz-v3/data.json`(Tauri の AppData)に 1 ファイル
 | `loop-vault:original-practice-v1:` | Original Practice の完奏(laps)(`app: "loopvault-original-practice"`) | `src/domain/chordDojo/originalRecords.ts:9-16` |
 | `loop-vault:jazz-progressions-v1:` | Jazz Progressions の完奏(laps)(`app: "loopvault-jazz-progressions"`) | `src/domain/chordDojo/jazzRecords.ts:10-16` |
 | `loop-vault:voicing-drill-v1:` | ボイシングドリルの記録(`app: "loopvault-voicing-drill"`、set → 版 → キー → ①/②) | `src/domain/chordDojo/voicingDrillRecords.ts:13-16,214` |
+| `loop-vault:harmony-lab-v1:` | 和声ラボの記録(`app: "loopvault-harmony-lab"`、`fileVersion: 2`。v1 は読む時に移す) | `src/domain/harmonyLab/records.ts:215-216` |
+| `loop-vault:custom-drill-v1:` | Custom Drill の記録(`app: "loopvault-custom-drill"`、`fileVersion: 1`、`revision`・`entries`・`seededSamples`・`calibration`) | `src/domain/customDrill/records.ts:221-222` |
+| `loop-vault:custom-drill-sort:v1` | Custom Drill の一覧の並び順 `"played"`/`"created"`/`"name"`/`"progress"` | `src/views/custom-drill/DrillListScreen.tsx:27` |
 | `loop-vault:chord-dojo-txt-jazz-v1:` | Chord Dojo の記録。いま書く方(`app: "loopvault-chord-dojo"`、`fileVersion: 4`) | `src/domain/chordDojo/storage.ts:183-186,321-325` |
 | `loop-vault:chord-dojo-v1:`(読むだけ) | 旧 Dojo の記録。移行の時だけ読む | `src/domain/chordDojo/storage.ts:10-13,307` |
 | `loop-vault:chord-dojo-theme-v1:`(読むだけ) | 旧 theme の記録。移行の時だけ読む | 同 `:302-307` |

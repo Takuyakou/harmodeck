@@ -111,6 +111,12 @@ them mechanically and runs in the full gate.
    commit it. `npm run validate:docs-layout` checks the live docs with it, and
    `--release` checks every tracked text file plus the text passed on the
    command line.
+5. Every release runs `npm run validate:docs-layout -- --release` and needs it
+   to PASS on the final tree, again on the public commit, and again right
+   before the push. If it cannot run (for example `.local/publish-words.txt`
+   is missing), the release stops there. The normal mode, other checks or a
+   hand-made grep never stand in for it. Records never spell out a real user
+   name, not even inside a check command; write `<name>`.
 
 ## Phase workflow (historical)
 

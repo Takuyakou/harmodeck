@@ -66,7 +66,7 @@ function DurationBand({ band, selected, harmony, disabled = false, onSelect, onA
     style={{ left: String(band.left) + "%", width: String(band.width) + "%" }}
     onClick={() => { if (disabled) return; onSelect(band.sourceSpan); onAudition?.(band.sourceSpan); }}>
     <button type="button" className="lv-text-preview-chord absolute inset-0 flex min-w-0 w-full cursor-pointer flex-col justify-center gap-0.5 px-1 text-left"
-      aria-label={shown} title={shown} aria-pressed={selected} disabled={disabled}
+      aria-label={shown}  aria-pressed={selected} disabled={disabled}
       onClick={event => { event.stopPropagation(); if (disabled) return; onSelect(band.sourceSpan); onAudition?.(band.sourceSpan); }}>
       {harmony?.degree ? <span className="lv-text-card-degree block truncate" data-testid="text-preview-degree">{harmony.degree}</span> : null}
       <ChordName label={shown} className="lv-text-card-name block truncate" />
@@ -81,6 +81,7 @@ function RestRegion({ rest, onSelect }: {
   readonly onSelect: (sourceSpan: TextSourceRange) => void;
 }) {
   return <button type="button" data-testid="text-preview-rest"
+    data-left={String(rest.left)} data-width={String(rest.width)}
     aria-label={"休符"}
     className="absolute inset-y-0 cursor-pointer overflow-hidden rounded border border-dashed border-[var(--lv-border-strong)] text-xs text-[var(--lv-text-muted)]"
     style={{ left: String(rest.left) + "%", width: String(rest.width) + "%" }}

@@ -11,10 +11,12 @@ const BROWSER_TEMP_KEY = "loop-vault:practice-v1:tmp";
 const BROWSER_BACKUP_PREFIX = "loop-vault:practice-v1:backup:";
 const BROWSER_CORRUPT_PREFIX = "loop-vault:practice-v1:corrupt:";
 
-export type PracticeNamespace = "practice" | "bass-midi-library" | "ear-practice" | "original-practice" | "jazz-progressions" | "voicing-drill" | "harmony-lab";
-const NAMESPACE_APP: Record<PracticeNamespace, string> = { practice: "loopvault-practice", "bass-midi-library": "loopvault-bass-midi-library", "ear-practice": "loopvault-ear-practice", "original-practice": "loopvault-original-practice", "jazz-progressions": "loopvault-jazz-progressions", "voicing-drill": "loopvault-voicing-drill", "harmony-lab": "loopvault-harmony-lab" };
+export type PracticeNamespace = "practice" | "bass-midi-library" | "ear-practice" | "original-practice" | "jazz-progressions" | "voicing-drill" | "harmony-lab" | "custom-drill";
+const NAMESPACE_APP: Record<PracticeNamespace, string> = { practice: "loopvault-practice", "bass-midi-library": "loopvault-bass-midi-library", "ear-practice": "loopvault-ear-practice", "original-practice": "loopvault-original-practice", "jazz-progressions": "loopvault-jazz-progressions", "voicing-drill": "loopvault-voicing-drill", "harmony-lab": "loopvault-harmony-lab", "custom-drill": "loopvault-custom-drill" };
 /** Envelopes whose file version stays 1 (everything but the practice file). */
-const VERSION_ONE_APPS = new Set(["loopvault-bass-midi-library", "loopvault-ear-practice", "loopvault-original-practice", "loopvault-jazz-progressions", "loopvault-voicing-drill", "loopvault-harmony-lab"]);
+const VERSION_ONE_APPS = new Set(["loopvault-bass-midi-library", "loopvault-ear-practice", "loopvault-original-practice", "loopvault-jazz-progressions", "loopvault-voicing-drill", "loopvault-harmony-lab", "loopvault-custom-drill"]);
+/** V420: Harmony Lab's envelope is file version 1 or 2 (2 since v4.2); `version` stays 1. */
+const FILE_VERSION_TWO_APPS = new Set(["loopvault-harmony-lab"]);
 
 interface KeyValueStorage {
   readonly length: number;
@@ -46,7 +48,7 @@ export class BrowserPracticeStorage implements PracticeStorage {
   async listRecoveryArtifacts(): Promise<readonly string[]> {
     const corrupt = this.keys(this.corruptPrefix).filter((name) => /^\d{8}-\d{6}-\d{6}$/.test(name.slice(this.corruptPrefix.length)));
     // The lap records (Original Practice, Jazz Progressions) must not mistake unsupported/corrupt backup-only data for a first run.
-    return [...corrupt, ...(this.namespace === "original-practice" || this.namespace === "jazz-progressions" || this.namespace === "voicing-drill" || this.namespace === "harmony-lab" ? this.keys(this.backupPrefix) : [])].sort().reverse();
+    return [...corrupt, ...(this.namespace === "original-practice" || this.namespace === "jazz-progressions" || this.namespace === "voicing-drill" || this.namespace === "harmony-lab" || this.namespace === "custom-drill" ? this.keys(this.backupPrefix) : [])].sort().reverse();
   }
 
   async commit(contents: string, timestampToken: string, expectedRevision?: number, expectedToken?: string): Promise<number> {
@@ -267,7 +269,9 @@ function strictRevision(contents: string): number | undefined {
   try {
     const parsed = JSON.parse(contents) as Record<string, unknown>;
     const revision = parsed.revision;
-    return ((parsed.app === "loopvault-practice" && (parsed.fileVersion === 1 || parsed.fileVersion === 2)) || (VERSION_ONE_APPS.has(parsed.app as string) && parsed.fileVersion === 1 && parsed.version === 1))
+    return ((parsed.app === "loopvault-practice" && (parsed.fileVersion === 1 || parsed.fileVersion === 2))
+      || (VERSION_ONE_APPS.has(parsed.app as string) && parsed.version === 1
+        && (parsed.fileVersion === 1 || (FILE_VERSION_TWO_APPS.has(parsed.app as string) && parsed.fileVersion === 2))))
       && Number.isSafeInteger(revision)
       && (revision as number) >= 1
       ? revision as number
@@ -286,7 +290,11 @@ function validatedNextRevision(contents: string, expectedRevision?: number): num
 
 function withCurrentVersionAndRevision(contents: string, revision: number): string {
   const parsed = JSON.parse(contents) as Record<string, unknown>;
-  return JSON.stringify({ ...parsed, fileVersion: VERSION_ONE_APPS.has(parsed.app as string) ? 1 : 2, revision }, null, 2) + "\n";
+  return JSON.stringify({
+    ...parsed,
+    fileVersion: FILE_VERSION_TWO_APPS.has(parsed.app as string) ? parsed.fileVersion : VERSION_ONE_APPS.has(parsed.app as string) ? 1 : 2,
+    revision,
+  }, null, 2) + "\n";
 }
 
 function backupTimestamp(name: string): string | undefined {

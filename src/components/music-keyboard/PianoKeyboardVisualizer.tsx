@@ -55,6 +55,7 @@ export interface PianoKeyboardVisualizerProps {
   foreignNotes?: readonly number[];
   /** V410-01-fix-1: still-held notes from the previous card; drawn as held, never as foreign. */
   carryNotes?: readonly number[];
+  commonGuideNotes?: readonly number[];
 }
 
 const copy = {
@@ -107,6 +108,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   resultMarks,
   playAlongMarks,
   carryNotes,
+  commonGuideNotes,
 }: PianoKeyboardVisualizerProps) {
   const text = copy.ja;
   const range = useMemo(
@@ -137,6 +139,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
     () => (foreignNotes && foreignNotes.length ? new Set(foreignNotes) : undefined),
     [foreignNotes],
   );
+  const commonGuide = useMemo(() => new Set(commonGuideNotes ?? []), [commonGuideNotes]);
   const carry = useMemo(
     () => (carryNotes && carryNotes.length ? new Set(carryNotes) : undefined),
     [carryNotes],
@@ -253,6 +256,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                   ...(carry ? { carryNotes: carry } : {}),
                 })}
                 showCLabel={showCLabels}
+                {...(commonGuideNotes === undefined ? {} : { guideCommon: commonGuide.has(key.note) })}
                 guideBass={showGuide && guideBassNote === key.note}
                 heldBass={heldBassNote === key.note}
                 guideHand={showGuide
@@ -289,6 +293,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                   ...(carry ? { carryNotes: carry } : {}),
                 })}
                 showCLabel={showCLabels}
+                {...(commonGuideNotes === undefined ? {} : { guideCommon: commonGuide.has(key.note) })}
                 guideBass={showGuide && guideBassNote === key.note}
                 heldBass={heldBassNote === key.note}
                 guideHand={showGuide

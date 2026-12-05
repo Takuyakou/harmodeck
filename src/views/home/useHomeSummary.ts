@@ -57,7 +57,10 @@ export interface HomeSummary {
   lastPractised: Partial<Record<PracticeKind, number>>;
 }
 
+/** P23-09 N1: how many 最近入れた進行 rows the standard screen (1440×900, and jsdom) shows. */
 export const HOME_RECENT_LIMIT = 3;
+/** V411-01 §1-1: the aggregation is allowed one more row; the view picks 4 only on a tall screen. */
+export const HOME_RECENT_LARGE_LIMIT = 4;
 
 /** Pure Home aggregation; the view only renders what this returns. */
 export function deriveHomeSummary(
@@ -129,7 +132,8 @@ export function deriveHomeSummary(
     progressions,
     loopCandidates: progressions.map((entry) => ({ id: entry.id, pinned: Boolean(entry.block.pinned) })),
     continueFrom,
-    recent: byTouch.slice(0, HOME_RECENT_LIMIT),
+    // V411-01 §1-1: up to 4; HomeView renders HOME_RECENT_LIMIT unless the window is tall (min-height: 960px).
+    recent: byTouch.slice(0, HOME_RECENT_LARGE_LIMIT),
     activity,
     ...(extra.voicingLast ? { lastVoicingPractice: extra.voicingLast } : {}),
     topOpened,

@@ -275,7 +275,7 @@ const focusButton=<button type="button" className="dojo-jazz-focus-more" data-te
      <button type="button" data-testid="jazz-random" aria-pressed={Boolean(bag)} onClick={toggleRandom}>ランダムキー</button>
      {versionKey?<span className="dojo-jazz-key" data-testid="jazz-version-key">この版のキー <b>{versionKey}</b></span>:null}
      <button type="button" data-testid="jazz-restart" onClick={restart}>最初から</button>
-     <BpmScrubField idPrefix="jazz-bpm" inputTestId="jazz-bpm-input" label="BPM" dragLabel="上下にドラッグしてBPMを変更" value={bpm} onChange={changeBpm}/>
+     <BpmScrubField idPrefix="jazz-bpm" inputTestId="jazz-bpm-input" label="BPM" dragLabel="ドラッグ・ホイールで変える" value={bpm} onChange={changeBpm}/>
      <div className="dojo-jazz-octave" role="group" aria-label="オクターブ" data-testid="jazz-octave"><span>オクターブ</span>{[0,1].map(o=><button type="button" key={o} aria-pressed={octave===o} data-testid={`jazz-octave-${o}`} onClick={()=>chooseOctave(o)}>{o===0?'標準':'+1'}</button>)}</div>
      <RepeatToggle on={repeat} onToggle={toggleRepeat} testId="jazz-repeat"/>
     </PracticeConditions>

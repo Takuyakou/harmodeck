@@ -73,7 +73,7 @@ test("E4 a very narrow card does not show the mark", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   // 64 bars: 全体 produces the narrowest (bare) cards; the initial readable zoom keeps the names.
   await importScenario(page, "long-64");
-  await page.getByTestId("correction-workspace").getByRole("button", { name: "全体", exact: true }).click();
+  await page.getByTestId("correction-workspace").getByRole("radio", { name: "全体", exact: true }).click();
   const tiny = page.locator("[data-testid='correction-card'][data-size='bare']");
   await expect(tiny.first()).toBeVisible();
   const mark = tiny.first().getByTestId("correction-card-harmony");
@@ -86,7 +86,7 @@ test("E5 the progression page shows the degree too", async ({ page }) => {
   await openApp(page);
   await createSavedProgression(page, "P23-14 Harmony");
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: "進行を開く" }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: "開いて編集" }).click();
   await expect(page.locator("[data-progression-detail-view]")).toBeVisible();
   await settle(page);
   expect(await page.getByTestId("correction-card-harmony").count()).toBeGreaterThan(0);

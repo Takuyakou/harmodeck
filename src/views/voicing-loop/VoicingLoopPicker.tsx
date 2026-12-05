@@ -292,7 +292,6 @@ function PickerRow({
   readonly onToggleFavorite: () => void;
 }) {
   const unavailable = candidate.unavailableReason ? unavailableLine(candidate.unavailableReason, text) : undefined;
-  const unavailableFull = candidate.unavailableReason ? unavailableTitle(candidate.unavailableReason) : undefined;
   const [favPop, triggerFavPop, clearFavPop] = useTransientFlag(300);
   const chords = candidate.chordLabels;
   const shown = chords.slice(0, ROW_CHORDS);
@@ -312,7 +311,6 @@ function PickerRow({
     >
       <button type="button" data-testid="voicing-loop-favorite" aria-pressed={favorite}
         aria-label={favorite ? text.favoriteRemove : text.favoriteAdd}
-        title={favorite ? text.favoriteRemove : text.favoriteAdd}
         data-pop={favPop ? "true" : undefined}
         className={`lv-vl-row-heart lv-fav-btn${favorite ? " is-on" : ""}`}
         onClick={(event) => { event.stopPropagation(); if (!favorite) triggerFavPop(); else clearFavPop(); onToggleFavorite(); }}>
@@ -321,7 +319,7 @@ function PickerRow({
       </button>
       <div className="min-w-0 flex-1" data-testid="voicing-loop-progression-choice">
         <p className="flex min-w-0 items-baseline gap-2">
-          <span className="min-w-0 truncate text-sm font-semibold text-[var(--lv-text)]" title={candidate.title}>{candidate.title}</span>
+          <span className="min-w-0 truncate text-sm font-semibold text-[var(--lv-text)]">{candidate.title}</span>
         </p>
         <p className="lv-vl-row-facts flex min-w-0 items-center gap-1 truncate text-xs text-[var(--lv-text-secondary)]">
           {rowFacts(candidate, text).map((node, index) => (
@@ -332,7 +330,7 @@ function PickerRow({
           ))}
         </p>
         {unavailable ? (
-          <p className="lv-vl-row-reason truncate text-xs text-[var(--lv-warning)]" data-testid="voicing-loop-progression-reason" title={unavailableFull}>{unavailable}</p>
+          <p className="lv-vl-row-reason truncate text-xs text-[var(--lv-warning)]" data-testid="voicing-loop-progression-reason">{unavailable}</p>
         ) : (
           <div className="lv-vl-row-chords flex min-w-0 items-center gap-1 overflow-hidden" role="img"
             data-testid="voicing-loop-progression-chords"
@@ -427,14 +425,16 @@ function PickerPreview({
   return (
     <>
       <div className="flex min-w-0 items-start gap-2 px-3 pt-3">
-        <h2 className="min-w-0 flex-1 truncate text-xl font-bold text-[var(--lv-text)]" data-testid="voicing-loop-preview-title" title={candidate.title}>{candidate.title}</h2>
+        <h2 className="min-w-0 flex-1 truncate text-xl font-bold text-[var(--lv-text)]" data-testid="voicing-loop-preview-title">{candidate.title}</h2>
         <button type="button" data-testid="voicing-loop-preview-favorite" aria-pressed={favorite}
           aria-label={favorite ? text.favoriteRemove : text.favoriteAdd}
           data-pop={favPop ? "true" : undefined}
-          className={`lv-vl-row-heart lv-fav-btn${favorite ? " is-on" : ""}`}
+          className={`lv-vl-row-heart lv-fav-btn lv-tip-host${favorite ? " is-on" : ""}`}
           onClick={() => { if (!favorite) triggerFavPop(); else clearFavPop(); onToggleFavorite(); }}>
           <FavoriteIcon aria-hidden="true" size={16} fill={favorite ? "currentColor" : "none"} />
           <FavoriteDots />
+          {/* V411-02 §4-1: the same words the list's hearts carry, now as the shared chip. */}
+          <HoverTip placement="bottom" end>{favorite ? text.favoriteRemove : text.favoriteAdd}</HoverTip>
         </button>
       </div>
       <p className="flex min-w-0 flex-wrap gap-1 px-3 pt-1.5" data-testid="voicing-loop-preview-chips">
@@ -480,9 +480,9 @@ function PickerPreview({
       </dl>
       <div className="lv-vl-preview-actions">
         <Button variant="primary" className="lv-vl-preview-practice" data-testid="voicing-loop-preview-practice" onClick={onPractice}>{text.practiceThis}</Button>
-        {midiExport ? <ProgressionMidiControl label="MIDI を DAW へドラッグ" progressionName={candidate.title} result={midiExport.result} disabledReason={midiExport.disabledReason} setToast={toast} /> : null}
+        {midiExport ? <ProgressionMidiControl label="MIDI を DAW へドラッグ" progressionName={candidate.title} result={midiExport.result} setToast={toast} /> : null}
         <div className="lv-vault-preview-two">
-          {onOpenInVault ? <Button variant="neutral" className="lv-tip-host" data-testid="voicing-loop-preview-open" onClick={onOpenInVault}><Pencil aria-hidden="true" size={16} />開いて編集<HoverTip placement="top">進行のページを開きます。コード名・音・タグ・メモを直して保存できます</HoverTip></Button> : null}
+          {onOpenInVault ? <Button variant="neutral" data-testid="voicing-loop-preview-open" onClick={onOpenInVault}><Pencil aria-hidden="true" size={16} />開いて編集</Button> : null}
           <Button variant="neutral" data-copied={copied ? "true" : undefined} onClick={() => { void copy().then((ok) => { if (ok !== false) triggerCopied(); }); }} disabled={!block}>
             <span className="lv-copy-icon" aria-hidden="true">{copied ? <Check className="lv-copy-icon-ok" size={16} /> : <Copy size={16} />}</span>
             コードをコピー
@@ -499,19 +499,15 @@ function previewSourceOf(candidate: VoicingLoopVaultCandidate): PlayingSource {
   return { kind: "vault", id: `${PREVIEW_SOURCE_PREFIX}${candidate.id}` };
 }
 
-/** L5: the row's one line of facts — 「{キー} ・ {BPM} ・ {n} 小節」 (a provisional tempo keeps its tooltip). */
+/** L5: the row's one line of facts — 「{キー} ・ {BPM} ・ {n} 小節」. */
 function rowFacts(candidate: VoicingLoopVaultCandidate, text: VoicingLoopText): ReactNode[] {
   const provisional = candidate.tempoOrigin === "SMF_DEFAULT" || candidate.tempoOrigin === "PRACTICE_INITIAL";
-  const tempoHint = !provisional || candidate.bpm === undefined ? undefined
-    : candidate.tempoOrigin === "SMF_DEFAULT"
-      ? `MIDIにテンポが無いため、仮の ${candidate.bpm} BPM です`
-      : `BPMが保存されていないため、仮の ${candidate.bpm} BPM です`;
   return [
     candidate.key ? <span key="key">{displayChordLabel(displayKey(candidate.key) || "")}</span> : null,
     candidate.bpm === undefined
       ? <span key="bpm">{text.noBpmLabel}</span>
       : <span key="bpm" data-tempo-origin={candidate.tempoOrigin ?? "SAVED_BPM"}
-        className={provisional ? "text-[var(--lv-text-muted)]" : undefined} title={tempoHint}>{candidate.bpm} BPM</span>,
+        className={provisional ? "text-[var(--lv-text-muted)]" : undefined}>{candidate.bpm} BPM</span>,
     candidate.lengthBars === undefined ? null : <span key="bars">{text.barsCount(candidate.lengthBars)}</span>,
   ].filter((node) => node !== null) as ReactNode[];
 }

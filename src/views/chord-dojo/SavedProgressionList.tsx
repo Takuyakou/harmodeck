@@ -19,7 +19,7 @@ function SavedProgressionCard({progression:p,stateLabel,themeBusy,onPractice,onT
  const themeReason=themeBusy?'今日のレッスンを終了すると選べます。':undefined;
  return <article className="dojo-card dojo-saved-card dojo-card-whole">
   {/* P22-01 §3-2: the name is the primary (still named 「全体を練習する」), widened to the whole card. */}
-  <CardHeading className="dojo-saved-title" title={p.displayName??p.name} name={p.displayName??p.name} label="全体を練習する" focusKey={`practice:${p.key}`} onPress={()=>onPractice(task)}/>
+  <CardHeading className="dojo-saved-title" name={p.displayName??p.name} label="全体を練習する" focusKey={`practice:${p.key}`} onPress={()=>onPractice(task)}/>
   <p className="dojo-saved-size">全{to-from+1}小節 <span>・ 自分の進行</span></p>
   <p className="dojo-saved-state">練習状況：<span className="dojo-badge">{stateLabel(p.key)}</span></p>
   <div className="dojo-saved-secondary"><button type="button" aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(!expanded)}>区間を選んで練習</button><details className="dojo-saved-details"><summary>詳細</summary><div>
@@ -30,12 +30,12 @@ function SavedProgressionCard({progression:p,stateLabel,themeBusy,onPractice,onT
    <p>テーマでは保存内の先頭から最大8小節を使います。時間予算や今日の確認枠によって選ばれない場合があります。</p>
   </div></details></div>
   {expanded?<div id={id} className="dojo-section-picker" data-testid={`section-picker:${p.key}`}>
-   <label>開始小節<input type="number" min={from} max={to} step="1" value={start} aria-invalid={Boolean(reason)} aria-describedby={reason?`${id}-reason`:undefined} onChange={e=>setStart(e.target.value)}/></label>
-   <label>終了小節<input type="number" min={from} max={to} step="1" value={end} aria-invalid={Boolean(reason)} aria-describedby={reason?`${id}-reason`:undefined} onChange={e=>setEnd(e.target.value)}/></label>
+   <label>開始小節<input type="number" min={from} max={to} step="1" value={start} aria-invalid={Boolean(reason)} aria-describedby={reason?`${id}-reason`:undefined} onChange={e=>setStart(e.target.value)} autoComplete="off" /></label>
+   <label>終了小節<input type="number" min={from} max={to} step="1" value={end} aria-invalid={Boolean(reason)} aria-describedby={reason?`${id}-reason`:undefined} onChange={e=>setEnd(e.target.value)} autoComplete="off" /></label>
    {reason?<p id={`${id}-reason`} role="status">{reason}</p>:null}
    <button type="button" data-testid={`section-practice:${p.key}`} disabled={Boolean(reason)||themeBusy} onClick={()=>onPractice({...task,range:{startBar:a,endBar:b}})}>{a}〜{b}小節を練習する</button>
    {themeReason?<p>{themeReason}</p>:null}
   </div>:null}
-  <div className="dojo-saved-theme"><button type="button" disabled={themeBusy} title={themeReason} aria-describedby={themeBusy?`${id}-theme`:undefined} onClick={()=>onTheme(task)}>今日のテーマにする</button>{themeReason?<small id={`${id}-theme`}>{themeReason}</small>:null}</div>
+  <div className="dojo-saved-theme"><button type="button" disabled={themeBusy}  aria-describedby={themeBusy?`${id}-theme`:undefined} onClick={()=>onTheme(task)}>今日のテーマにする</button>{themeReason?<small id={`${id}-theme`}>{themeReason}</small>:null}</div>
  </article>;
 }

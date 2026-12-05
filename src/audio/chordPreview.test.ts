@@ -398,7 +398,7 @@ describe("chord preview instruments", () => {
     expect(electric.triggerAttackRelease).toHaveBeenNthCalledWith(
       1,
       sourceNotes.map(midiNoteName),
-      0.9,
+      1,
       undefined,
       0.7,
     );
@@ -406,7 +406,7 @@ describe("chord preview instruments", () => {
     expect(electric.triggerAttackRelease).toHaveBeenNthCalledWith(
       2,
       voiceChordForPreview(fallbackChord).notes.map(midiNoteName),
-      0.9,
+      1,
       undefined,
       0.7,
     );

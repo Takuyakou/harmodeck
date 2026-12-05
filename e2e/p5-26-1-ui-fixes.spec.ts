@@ -22,12 +22,12 @@ async function openSavedLong(page: Page) {
   await page.locator('[data-nav="vault"]').click();
   const row = page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first();
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("correction-piano-roll")).toBeVisible();
 }
 
 const cards = (page: Page) => page.getByTestId("correction-workspace").getByTestId("correction-card");
-const names = (page: Page) => cards(page).evaluateAll((entries) => entries.map((entry) => entry.getAttribute("title")));
+const names = (page: Page) => cards(page).evaluateAll((entries) => entries.map((entry) => entry.querySelector(".lv-cw-card-name")?.getAttribute("data-full-name") ?? null));
 
 /** Where the workspace scrolls: the page column (down) and the piano roll (across). */
 async function layout(page: Page) {

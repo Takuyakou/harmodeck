@@ -104,7 +104,7 @@ test("P5.33 exposes independent source/study axes and explains the active rule",
   await expect(explanation.locator(".lv-vl-rule-info")).toHaveAttribute("aria-label", /ルール P5\.33-GEN-TEACHER-MAJ7/);
   // P25-16 N5: the top note is read from the i.
   await expect(explanation).not.toContainText("トップ");
-  await expect(explanation.locator(".lv-vl-rule-info")).toHaveAttribute("title", /いちばん上の音:上の音の候補/);
+  await expect(explanation.locator(".lv-vl-rule-info .lv-tip")).toHaveAttribute("data-tip", /いちばん上の音:上の音の候補/);
 
   // A K shape plays K's notes without a lesson-rule explanation.
   await chooseShape(workspace, "shell");

@@ -88,6 +88,7 @@ describe("the harmony mark on a card (P23-14)", () => {
     })()).card;
     expect(card.getAttribute("aria-label")).toBe(plain.getAttribute("aria-label"));
     expect(card.getAttribute("title")).toBe(plain.getAttribute("title"));
+    expect(card.hasAttribute("title")).toBe(false);
   });
 
   it("B3 keeps the dot and hides the degree when degrees are off", async () => {

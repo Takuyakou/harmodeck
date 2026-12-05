@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { openFold } from "./fold";
 
 export async function openApp(page: Page): Promise<void> {
   await page.goto("/");
@@ -72,9 +73,9 @@ export async function analyzeCurrentMidi(page: Page): Promise<void> {
 
 /** P10.2 addendum 1 §2: 「おすすめの範囲」 starts closed at the top of the panel; open it. */
 export async function openRecommendedRanges(page: Page): Promise<void> {
-  const toggle = page.getByTestId("correction-workspace").getByTestId("correction-recommended-toggle");
-  if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
-  await expect(page.getByTestId("correction-workspace").getByTestId("correction-recommended")).toBeVisible();
+  const workspace = page.getByTestId("correction-workspace");
+  await openFold(page, "correction-recommended-toggle");
+  await expect(workspace.getByTestId("correction-recommended")).toBeVisible();
 }
 
 /** The first recommended range (おすすめの範囲) becomes the save range; a closed narrow panel is opened first. */

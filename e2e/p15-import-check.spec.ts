@@ -171,11 +171,13 @@ test("P15-03: 前回と同じ並びの MIDI には「前回の設定を使う」
   });
   await loadMidiForPreAnalysis(page, createMidiFixture({ voiceCount: 3 }), "again.mid");
   const parts = page.locator("[data-voice-id]");
-  await expect(page.getByTestId("pre-analysis-offer-memory")).toBeVisible();
+  // V411-02 §5-5: the offer is gone; the remembered roles are applied from 「詳しい設定」.
+  await page.locator(".lv-pa-bottom").getByRole("button", { name: /詳しい設定/ }).click();
+  await expect(page.getByTestId("pre-analysis-use-memory")).toBeEnabled();
   const before = await parts.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.role));
 
   // Nothing has changed yet.
-  await page.getByTestId("pre-analysis-offer-memory").click();
+  await page.getByTestId("pre-analysis-use-memory").click();
   await expect(page.getByTestId("pre-analysis-memory-applied")).toContainText("前回の役割を使いました");
   const applied = await parts.evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.role));
   expect(applied).toEqual(["off", "bass", "melody"]);

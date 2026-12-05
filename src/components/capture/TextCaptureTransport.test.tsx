@@ -73,6 +73,11 @@ describe("Text Capture exact seek", () => {
     await write(input, "| Dm % = _ | G |");
     expect(h.container.querySelector("[data-testid='text-transport-frozen']")).not.toBeNull();
     expect(h.container.querySelector<HTMLElement>("[data-testid='extended-text-bar'][data-bar='1']")?.dataset.playheadVisible).toBe("false");
+    // Pausing and resuming applies the edits and clears the frozen notice.
+    await press(h.container.querySelector<HTMLElement>("[data-testid='text-transport-primary']")!);
+    await press(h.container.querySelector<HTMLElement>("[data-testid='text-transport-primary']")!);
+    expect(h.container.querySelector("[data-testid='text-transport-frozen']")).toBeNull();
+    expect(h.container.querySelector("[data-testid='text-match-global-bpm']")).toBeNull();
     await h.unmount();
   });
 });

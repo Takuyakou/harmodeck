@@ -105,7 +105,7 @@ export const appCopy = {
       operationFailed: "操作に失敗しました。",
       liveMidiTitle: "Live MIDI",
       liveMidiHelp: "ミニモードを開いたときに自動接続するMIDI入力を指定します。この設定はVaultデータとは別に、このPCへ保存されます。",
-      liveMidiDevice: "既定のMIDI入力",
+      liveMidiDevice: "使う MIDI 機器",
       liveMidiChooseDevice: "MIDI入力を選択",
       liveMidiNoDevices: "MIDI入力が見つかりません",
       liveMidiRefresh: "再読み込み",

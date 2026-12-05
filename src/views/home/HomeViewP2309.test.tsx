@@ -412,3 +412,77 @@ describe("P23-09 one progression (C3)", () => {
     expect(keys.querySelector("[data-testid='home-key-count']")?.textContent).toBe("D マイナーの進行 ・ 1 件");
   });
 });
+
+/** A `matchMedia` that answers `(min-height: 960px)` and can be moved, as a resize would. */
+function stubTallViewport(initial: boolean) {
+  const listeners = new Set<(event: { matches: boolean }) => void>();
+  const query = {
+    matches: initial,
+    media: "(min-height: 960px)",
+    onchange: null,
+    addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => { listeners.add(listener); },
+    removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => { listeners.delete(listener); },
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  };
+  Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: vi.fn(() => query) });
+  return {
+    resize(matches: boolean) {
+      query.matches = matches;
+      for (const listener of listeners) listener({ matches });
+    },
+    restore() {
+      listeners.clear();
+      Reflect.deleteProperty(window, "matchMedia");
+    },
+  };
+}
+
+const recentRows = (container: Element) => container.querySelectorAll("[data-testid='home-recent-row']");
+
+describe("V411-01 S1: 大画面の 4 件表示と再生／停止の見た目", () => {
+  it("§1-1: 959 → 960 → 959px shows 3 → 4 → 3 rows without remounting the Home", async () => {
+    const viewport = stubTallViewport(false);
+    try {
+      const container = await renderHome(eight());
+      expect(recentRows(container)).toHaveLength(3);
+      await act(async () => viewport.resize(true));
+      expect(recentRows(container)).toHaveLength(4);
+      // The newest four, in the same newest-first order.
+      expect([...recentRows(container)].map((row) => row.querySelector(".lv-home-recent-name span")?.textContent))
+        .toEqual(["進行 p8", "進行 p7", "進行 p6", "進行 p5"]);
+      await act(async () => viewport.resize(false));
+      expect(recentRows(container)).toHaveLength(3);
+    } finally {
+      viewport.restore();
+    }
+  });
+
+  it("§1-2: the round play buttons carry the shared hover chip and no native title; the icons are filled", async () => {
+    const container = await renderHome(eight());
+    const loopPlay = section(container, "今日のループ").querySelector<HTMLElement>(".lv-home-loop-play")!;
+    const roundPlay = section(container, "最近入れた進行").querySelector<HTMLElement>(".lv-home-round-play")!;
+    for (const button of [loopPlay, roundPlay]) {
+      expect(button.hasAttribute("title")).toBe(false);
+      expect(button.classList.contains("lv-tip-host")).toBe(true);
+      expect(button.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe(button.getAttribute("aria-label"));
+      expect(button.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
+    }
+    // Buttons with words drop the native title instead of gaining a chip.
+    const continuePlay = section(container, "続きから").querySelector<HTMLElement>(".lv-button-neutral")!;
+    expect(continuePlay.hasAttribute("title")).toBe(false);
+    expect(continuePlay.querySelector(".lv-tip")).toBeNull();
+    const keyRow = (await (async () => {
+      await click(buttonNamed(section(container, "自分の引き出し"), "キーで聴く"));
+      return container.querySelector<HTMLElement>(".lv-home-key-row")!;
+    })());
+    expect(keyRow.hasAttribute("title")).toBe(false);
+    expect(keyRow.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
+  });
+
+  it("§1-2: no equalizer while the loop is idle", async () => {
+    const container = await renderHome(eight());
+    expect(section(container, "今日のループ").querySelector("[data-testid='home-loop-eq']")).toBeNull();
+  });
+});

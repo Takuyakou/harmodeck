@@ -83,7 +83,7 @@ test("Vault Detail opens Bass Practice in the production default", async ({ page
   await createSavedProgression(page, "P5.16 production activation");
   await openVault(page);
   const row = page.locator(".lv-vault-row").first();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   await bassPracticeFromVault(page, "P5.16 production activation");
   const bassline = page.getByTestId("bassline-echo-view");
   await expect(bassline).toBeVisible();

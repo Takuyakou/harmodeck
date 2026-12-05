@@ -208,6 +208,35 @@ it('Dojo can request scientific C2-C6 labels without changing the default keyboa
 it('Dojo reuses exact left/right production finger labels and keeps black-key labels clear of answer circles',()=>{const keyboard=renderKeyboard({appearance:'dojo',guideNotes:[60,61],leftHandGuideNotes:[60],rightHandGuideNotes:[61],fingerLabels:new Map([[60,'L2'],[61,'R3']]),heldNotes:[],sustainedNotes:[]});expect(keyboard.querySelector('[data-midi-note="60"] [data-finger-label]')?.textContent).toBe('L2');expect(keyboard.querySelector('[data-midi-note="61"] [data-finger-label]')?.textContent).toBe('R3');expect(keyboard.querySelector('[data-midi-note="60"] title')?.textContent).toContain('L2');const number=keyboard.querySelector('[data-midi-note="61"] [data-finger-label]')!,circle=keyboard.querySelector('[data-midi-note="61"] [data-answer-marker]')!;expect(Number(number.getAttribute('y'))).toBeLessThan(Number(circle.getAttribute('cy'))-Number(circle.getAttribute('r')));});
 it('hidden guide clears Dojo finger labels even when a stale map is supplied',()=>{const keyboard=renderKeyboard({appearance:'dojo',showGuide:false,concealNoteNames:true,fingerLabels:new Map([[60,'L2'],[61,'R3']])});expect(keyboard.querySelectorAll('[data-finger-label]')).toHaveLength(0);expect(keyboard.querySelectorAll('svg title')).toHaveLength(0);});
 
+describe("V420 2-7 common guide notes", () => {
+  it("marks a note the previous chord already holds as common and the others as moving", () => {
+    const container = renderKeyboard({ commonGuideNotes: [64], heldNotes: [], sustainedNotes: [] });
+    expect(container.querySelector('[data-midi-note="64"]')?.getAttribute("data-guide-kind")).toBe("common");
+    expect(container.querySelector('[data-midi-note="60"]')?.getAttribute("data-guide-kind")).toBe("move");
+    expect(container.querySelector('[data-midi-note="67"]')?.getAttribute("data-guide-kind")).toBe("move");
+    expect(container.querySelector('[data-midi-note="62"]')?.getAttribute("data-guide-kind")).toBeNull();
+  });
+
+  it("adds no guide kind at all when the stage did not name the common notes", () => {
+    const container = renderKeyboard();
+    for (const note of [60, 64, 67]) {
+      expect(container.querySelector(`[data-midi-note="${note}"]`)?.getAttribute("data-guide-kind"), `${note}`).toBeNull();
+    }
+  });
+
+  it("draws the common note's answer mark as a thin ring (not the dashed missing-note mark)", () => {
+    const container = renderKeyboard({
+      appearance: "dojo", commonGuideNotes: [64], heldNotes: [], sustainedNotes: [],
+    });
+    const circle = container.querySelector('[data-midi-note="64"] [data-answer-marker]');
+    expect(circle?.getAttribute("fill")).toBe("none");
+    expect(circle?.getAttribute("opacity")).toBe("0.75");
+    expect(circle?.getAttribute("stroke-dasharray")).toBeNull();
+    const moving = container.querySelector('[data-midi-note="60"] [data-answer-marker]');
+    expect(moving?.getAttribute("fill")).not.toBe("none");
+    expect(moving?.getAttribute("opacity")).toBeNull();
+  });
+});
 describe("Dojo appearance: the height of the keys", () => {
   const draw = (extra: Partial<PianoKeyboardVisualizerProps> = {}) =>
     renderKeyboard({ minMidiNote: 48, maxMidiNote: 59, guideNotes: [], heldNotes: [], sustainedNotes: [], allowedPitchClasses: [], requiredPitchClasses: [], showGuide: false, appearance: "dojo", ...extra });

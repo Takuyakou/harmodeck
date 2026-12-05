@@ -114,7 +114,7 @@ test.describe('§6 one-chord cards play',()=>{
   await start(page,practiceFile(SHAPE,'see'));
   await expect(page.getByRole('heading',{name:'C',exact:true})).toBeVisible();
   const button=page.locator('.dojo-prompt-play');
-  await expect(button).toHaveAttribute('aria-label','Cを聴く（L）');await expect(button).toHaveAttribute('title','押すと鳴ります（L）');
+  await expect(button).toHaveAttribute('aria-label','Cを聴く（L）');await expect(button.locator('.lv-tip')).toHaveAttribute('data-tip','押すと鳴ります（L）');
   const sounded=await starts(page);await button.click();
   await expect.poll(()=>starts(page)).toBeGreaterThan(sounded);
   await expect(page.locator('.dojo-prompt-card')).toHaveAttribute('data-playing','true');

@@ -285,7 +285,6 @@ test("P23-31 C8: 続きから → the notice → the cards; the recents on one l
       expect(recent.width).toBeLessThanOrEqual(221);
       expect(recent.height).toBe(30);
       expect(recent.decoration).toBe("none");
-      expect(recent.title, "the full name stays in the tooltip").toBeTruthy();
     }
 
     // D3/D4/D5: picture on the left at the top, the body to its right, the title's › at the right end,

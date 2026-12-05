@@ -184,7 +184,15 @@
   .lv-cw-group:first-child, .lv-cw-bar-lead:first-child > .lv-cw-group:first-child { padding-left: 0; border-left: 0; }
   .lv-cw-bar-lead { display: inline-flex; flex: none; flex-wrap: nowrap; align-items: center; }
   .lv-cw-bar .lv-cw-btn { padding-inline: 8px; }
-  .lv-cw-bar .lv-cw-group[aria-label="表示"] .lv-cw-seg button { padding: 0 7px; }
+  /* V411-02 3-2-1 / 3-2-3: the mode and the zoom rows are the shared SegmentedControl; one pill says the choice. */
+  .lv-cw-mode, .lv-cw-zoom { flex: none; gap: 0; padding: 1px; border-radius: var(--lv-radius-sm); }
+  .lv-cw-mode .lv-segment, .lv-cw-zoom .lv-segment { min-height: 26px; padding: 0 8px; }
+  .lv-cw-mode .lv-segment-pill, .lv-cw-zoom .lv-segment-pill { top: 1px; bottom: 1px; }
+  .lv-cw-mode .lv-segment-pill { border: 1px solid transparent; }
+  .lv-cw-mode[data-value="check"] .lv-segment-pill { background: var(--lv-accent-soft); border-color: var(--lv-accent); }
+  .lv-cw-mode[data-value="edit"] .lv-segment-pill { background: #3b2b11; border-color: rgba(242,193,78,0.45); }
+  .lv-cw-mode[data-value="edit"] .lv-segment[aria-checked="true"] { color: #f2c14e; }
+  .lv-cw-zoom-unit { display: inline-flex; align-items: center; padding: 0 2px 0 4px; color: var(--lv-text-muted); font-size: var(--lv-text-11); }
   /* P23-16 W1: the shared playback row at the bar's height (30px, like the other buttons). */
   .lv-cw-bar .lv-playback-row { gap: 4px; }
   .lv-cw-bar .lv-playback-row .lv-transport-button { min-height: 30px; padding: 3px 7px; font-size: var(--lv-text-12); }
@@ -194,8 +202,6 @@
   .lv-cw-word-short { display: none; }
   .lv-cw-word-short::before { content: attr(data-text); }
   @container (max-width: 1180px) {
-    .lv-cw-bar .lv-cw-time-total { display: none; }
-    .lv-cw-bar .lv-cw-time { min-width: 4em; }
   }
   @container (max-width: 1105px) {
     .lv-cw-bar .lv-playback-word, .lv-cw-bar .lv-cw-word-long { display: none; }
@@ -234,10 +240,9 @@
     .lv-cw-bar .lv-cw-nav-word { display: none; }
     .lv-cw-bar .lv-card-preview-sound { gap: 4px; }
     .lv-cw-bar .lv-cw-tempo-choice-cell { padding: 0 6px; }
-    .lv-cw-bar .lv-cw-seg button { padding: 0 5px; }
-    .lv-cw-bar .lv-cw-seg small { display: none; }
+    .lv-cw-bar .lv-cw-mode .lv-segment, .lv-cw-bar .lv-cw-zoom .lv-segment { padding: 0 5px; }
+    .lv-cw-bar .lv-cw-zoom-unit { display: none; }
     .lv-cw-bar .lv-cw-btn { padding-inline: 4px; }
-    .lv-cw-bar .lv-cw-time { display: none; }
     .lv-cw-bar .lv-cw-nav-count { font-size: 10px; }
     .lv-cw-bar .lv-cw-range-chip { margin-left: 2px; padding: 0 2px 0 6px; }
     .lv-cw-bar .lv-cw-group[aria-label="要確認"] .lv-cw-icon { min-width: 24px; padding-inline: 2px; }
@@ -247,7 +252,6 @@
   @container (max-width: 520px) {
     .lv-cw-bar-lead { flex-wrap: wrap; max-width: 100%; row-gap: 6px; }
     .lv-cw-group { flex-wrap: wrap; max-width: 100%; }
-    .lv-cw-time { min-width: 0; }
   }
   /* A wrapped bar would hide the cards under it; on a very narrow screen it scrolls away with the page. */
   @media (max-width: 520px) {
@@ -444,8 +448,6 @@
   .lv-cw-legend i[data-kind="melody"] { outline: 1px solid rgb(116 109 244 / 85%); outline-offset: -1px; }
   .lv-cw-legend i[data-kind="off"] { outline: 1px dashed var(--lv-text-muted); outline-offset: -1px; }
 
-  /* Fixed width so the numbers changing never move the buttons beside it. */
-  .lv-cw-time { display: inline-block; min-width: 8.5em; color: var(--lv-text-secondary); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--lv-text-12); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .lv-cw-insp-empty { display: grid; gap: 8px; justify-items: start; margin-bottom: 14px; }
 
   .lv-cw-insp { display: flex; min-width: 0; flex-direction: column; background: var(--lv-bg-subtle); scrollbar-gutter: stable; }
@@ -472,7 +474,18 @@
   .lv-cw-ab { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 
-  .lv-cw-alts { display: grid; gap: 6px; }
+  /* V411-02 3-3-2: 選んだカード and the state pill share one 22px row, so nothing moves when the pill comes and goes. */
+  .lv-cw-insp-head-row { display: flex; min-height: 22px; align-items: center; justify-content: space-between; gap: 8px; }
+  .lv-cw-name-tag { display: inline-flex; flex: none; align-items: center; padding: 1px 8px; border: 1px solid var(--lv-border); border-radius: 999px; color: var(--lv-text-muted); font-size: var(--lv-text-11); white-space: nowrap; }
+  .lv-cw-name-tag[data-user] { border-color: var(--lv-accent); color: var(--lv-accent); }
+  .lv-cw-name-tag[data-source="chosen"], .lv-cw-name-tag[data-source="typed"] { border-color: color-mix(in srgb, var(--lv-accent) 45%, transparent); background: var(--lv-accent-soft); color: var(--lv-accent); }
+  .lv-cw-change-pill { display: inline-flex; flex: none; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid rgba(242,193,78,0.45); border-radius: 999px; background: #3b2b11; color: #f2c14e; font-size: var(--lv-text-11); font-weight: 600; white-space: nowrap; }
+  .lv-cw-change-pill::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+  .lv-cw-insp-name-row .lv-cw-harmony { flex: none; }
+
+  /* V411-02 3-3-3: four candidates sit as an even 2 x 2; 開始時 spans the row. */
+  .lv-cw-alts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .lv-cw-alts > [data-start] { grid-column: 1 / -1; }
   .lv-cw-alt { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--lv-border); border-radius: var(--lv-radius-sm); background: var(--lv-surface); }
   .lv-cw-alt[data-current] { border-color: var(--lv-accent); }
   /* V410-01: 「開始時」 — the chord this card had when the edit session began, pinned at the head of the list. */
@@ -531,7 +544,8 @@
   .lv-cw-nchip:not([data-used]) { color: var(--lv-text-muted); opacity: .72; }
   .lv-cw-tog { padding: 1px 10px; border: 1px solid var(--lv-border-strong); border-radius: 4px; background: var(--lv-surface); font-size: var(--lv-text-11); }
   .lv-cw-tog[data-out] { border-color: var(--lv-accent); color: var(--lv-accent); }
-  .lv-cw-alts { display: flex; flex-wrap: wrap; }
+  .lv-cw-alts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .lv-cw-alts > [data-start] { grid-column: 1 / -1; }
   .lv-cw-alt[aria-pressed="true"] { border-color: var(--lv-accent); }
   .lv-cw-alt:disabled { cursor: default; opacity: 0.8; }
 
@@ -574,7 +588,7 @@
   .lv-cw-save[data-mode="progression"] { gap: 6px; }
   .lv-cw-save-state-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
   .lv-cw-save-state { display: inline-flex; align-items: center; gap: 6px; color: var(--lv-text-muted); font-size: 12px; }
-  .lv-cw-save-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--lv-border-strong); }
+  .lv-cw-save-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--lv-success); }
   .lv-cw-save-state[data-dirty] { color: var(--lv-text); }
   .lv-cw-save-state[data-dirty] .lv-cw-save-dot { background: var(--lv-warning); }
   .lv-cw-save-card-reset { display: inline-flex; height: 28px; flex: none; align-items: center; padding: 0 10px; border: 1px solid var(--lv-border-strong); border-radius: 8px; background: var(--lv-surface-raised); color: var(--lv-text-secondary); font-size: 12px; }
@@ -592,15 +606,22 @@
   /* R9-5: the card's delete is a trash icon + Del at the end of the card's actions; no ▶ / ▾ marker. */
   .lv-cw-insp-delete > summary { display: inline-flex; list-style: none; align-items: center; gap: 4px; }
   .lv-cw-insp-delete > summary::-webkit-details-marker { display: none; }
-  .lv-cw-details summary { cursor: pointer; color: var(--lv-text-secondary); font-size: var(--lv-text-12); }
+  .lv-cw-details summary { display: flex; align-items: center; gap: 6px; height: 28px; list-style: none; cursor: pointer; color: var(--lv-text-secondary); font-size: var(--lv-text-12); }
+  .lv-cw-details summary::-webkit-details-marker { display: none; }
+  .lv-cw-details summary::marker { content: ""; }
+  .lv-cw-details-chev { flex: none; transition: transform 150ms ease; }
+  .lv-cw-details[open] .lv-cw-details-chev { transform: rotate(90deg); }
+  .lv-cw-reco-chev { flex: none; }
+  @media (prefers-reduced-motion: reduce) { .lv-cw-details-chev { transition: none; } }
+  .lv-cw-details > :not(summary) { margin-top: 6px; padding: 10px; border: 1px solid var(--lv-border); border-radius: var(--lv-radius-sm); background: var(--lv-surface); }
   /* P10.2 addendum 1 §2: 「おすすめの範囲」 on top of the panel; the heading row opens it. */
   .lv-cw-reco { display: flex; flex: none; flex-direction: column; border-bottom: 1px solid var(--lv-border-strong); }
   .lv-cw-reco-head { display: flex; width: 100%; align-items: center; gap: 6px; padding: 10px 16px; color: var(--lv-text); font-size: var(--lv-text-13); font-weight: 600; text-align: left; }
   .lv-cw-reco-head:hover { background: var(--lv-surface-raised); }
   .lv-cw-recommend { display: grid; max-height: 40vh; gap: 4px; overflow-y: auto; padding: 0 12px 10px; }
-  .lv-cw-recommend-item[aria-current="true"] { border-color: var(--lv-accent); background: var(--lv-accent-soft); }
-  .lv-cw-recommend-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 5px 10px; border: 1px solid var(--lv-border); border-radius: var(--lv-radius-sm); background: var(--lv-surface); text-align: left; }
-  .lv-cw-recommend-item:hover { border-color: var(--lv-accent); }
+  .lv-cw-recommend-item[aria-current="true"] { border-color: var(--lv-accent); background: var(--lv-accent-soft); box-shadow: inset 3px 0 0 var(--lv-accent); }
+  .lv-cw-recommend-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 7px 10px; border: 1px solid var(--lv-border); border-radius: var(--lv-radius-sm); background: var(--lv-surface); text-align: left; }
+  .lv-cw-recommend-item:hover { border-color: var(--lv-accent); background: var(--lv-surface-raised); }
   .lv-cw-recommend-item .lv-cw-reco-names { overflow: hidden; text-overflow: ellipsis; color: var(--lv-text-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--lv-text-12); white-space: nowrap; }
 
   /* P10.1 */
@@ -626,10 +647,13 @@
   .lv-cw-tempo { display: inline-flex; align-items: center; gap: 4px; color: var(--lv-text-secondary); font-size: var(--lv-text-12); white-space: nowrap; }
   .lv-cw-tempo-box { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 5px; border: 1px solid var(--lv-border-strong); border-radius: 6px; background: var(--lv-surface); cursor: ns-resize; }
   /* P26 C3 R9-10: the 曲 / 共通 segment; the song's BPM keeps the editable field inside it. */
-  .lv-cw-tempo-choice { display: inline-flex; height: 30px; overflow: hidden; border: 1px solid var(--lv-border-strong); border-radius: 8px; background: var(--lv-surface); }
-  .lv-cw-tempo-choice-cell { display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-right: 1px solid var(--lv-border-strong); color: var(--lv-text-secondary); font-size: var(--lv-text-11); white-space: nowrap; }
+  .lv-cw-tempo-choice { position: relative; display: inline-flex; height: 30px; overflow: hidden; border: 1px solid var(--lv-border-strong); border-radius: 8px; background: var(--lv-surface); }
+  /* V411-02 3-2-2: one pill marks 曲 or 共通; the cells keep their words and gaps. */
+  .lv-cw-tempo-pill { position: absolute; top: 0; bottom: 0; left: 0; z-index: 0; background: var(--lv-accent-soft); pointer-events: none; transition: transform 180ms ease, width 180ms ease; }
+  @media (prefers-reduced-motion: reduce) { .lv-cw-tempo-pill { transition: none; } }
+  .lv-cw-tempo-choice-cell { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px; border-right: 1px solid var(--lv-border-strong); color: var(--lv-text-secondary); font-size: var(--lv-text-11); white-space: nowrap; }
   .lv-cw-tempo-choice > :last-child { border-right: 0; }
-  .lv-cw-tempo-choice [data-selected] { background: var(--lv-accent-soft); color: var(--lv-accent); }
+  .lv-cw-tempo-choice [data-selected] { color: var(--lv-accent); }
   .lv-cw-tempo-choice-label { color: inherit; font-size: inherit; }
   .lv-cw-tempo-choice b { color: inherit; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; font-weight: 700; }
   .lv-cw-tempo[data-bare] .lv-cw-tempo-box { height: auto; border: 0; background: transparent; padding: 0; }
@@ -756,7 +780,13 @@
 .lv-progression-title svg { flex:none;color:var(--lv-text-muted);opacity:0; }
 .lv-progression-title:hover,.lv-progression-title:focus-visible { border-color:var(--lv-border-strong); }
 .lv-progression-title:hover svg,.lv-progression-title:focus-visible svg { opacity:1; }
-.lv-progression-file .lv-progression-title-input { width:min(320px,100%);height:34px;border:1.5px solid var(--lv-accent);border-radius:8px;font-size:20px;font-weight:700; }
+/* V420-REL 1-4b: the field takes the button's own box — same height, same corner, the width the button had.
+   The title's `strong` computes to 400 in this app, so the field keeps 400 too (the words must not change). */
+.lv-progression-file .lv-progression-title-input {
+  box-sizing: border-box; height: 33px; min-width: min(var(--lv-title-w, 80px), 100%); max-width: 100%;
+  field-sizing: content; padding: 2px 8px; border: 1.5px solid var(--lv-accent); border-radius: 8px;
+  background: transparent; color: var(--lv-text); font: inherit; font-size: 20px; font-weight: 400; line-height: 1.3;
+}
 .lv-progression-icon { display:grid;width:32px;height:32px;flex:none;place-items:center;border-radius:8px;color:var(--lv-text-muted);font-size:18px; }
 .lv-progression-icon:hover { background:var(--lv-surface-raised);color:var(--lv-text); }
 .lv-progression-icon[aria-pressed=true] { color:var(--lv-accent); }
@@ -888,3 +918,30 @@
 .lv-progression-delete { color: #64748b; }
 .lv-progression-delete:hover, .lv-progression-delete:focus-visible { border-radius: 8px; background: rgba(240,106,122,.16); color: #ff99a4; }
 .lv-progression-delete svg { width: 15px; height: 15px; }
+/* V420-UI-1: the save form's source-bassline row is one switch (no 詳しい設定, no range to pick). */
+.lv-cw-bassline { display: flex; align-items: flex-start; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--lv-border); border-radius: 8px; }
+.lv-cw-bassline .lv-switch { flex: none; margin-top: 1px; }
+.lv-cw-bassline-body { display: grid; gap: 3px; min-width: 0; }
+.lv-cw-bassline-title { margin: 0; font-size: var(--lv-text-14); font-weight: 600; color: var(--lv-text); }
+.lv-cw-bassline:not([data-available]) .lv-cw-bassline-title { color: var(--lv-text-muted); }
+.lv-cw-bassline-sub { margin: 0; font-size: var(--lv-text-12); color: var(--lv-text-muted); }
+.lv-cw-bassline-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 0; font-size: var(--lv-text-12); color: var(--lv-text-muted); }
+.lv-cw-bassline-meta b { color: var(--lv-text); font-weight: 600; }
+.lv-cw-bassline-select { min-width: 0; max-width: 240px; }
+
+  /* V420-UI-3: a fold that opens under a heading row — the same motion as a Vault folder. */
+  .lv-fold-drawer { display: grid; grid-template-rows: 1fr; overflow: hidden; opacity: 1; transform: translateY(0);
+    transition: grid-template-rows 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms ease-out, transform 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .lv-fold-drawer[data-presence="enter"], .lv-fold-drawer[data-presence="exit"] { grid-template-rows: 0fr; opacity: 0; transform: translateY(-4px); pointer-events: none; }
+  .lv-fold-drawer[data-presence="exit"] { transition-duration: 180ms; }
+  .lv-fold-drawer-inner { min-height: 0; }
+  .lv-cw-reco-chev { color: #94a3b8; transition: transform 180ms cubic-bezier(.22, 1, .36, 1), color 180ms ease; }
+  .lv-cw-reco-chev[data-open] { transform: rotate(90deg); color: var(--lv-accent); }
+  .lv-cw-adv-head { display: flex; width: 100%; align-items: center; gap: 6px; padding: 7px 8px 7px 4px; border-radius: 8px; color: var(--lv-text); font-size: var(--lv-text-13); font-weight: 600; text-align: left; }
+  .lv-cw-adv-head:hover { background: var(--lv-surface-raised); }
+  .lv-cw-adv-pill { margin-left: auto; padding: 1px 8px; border: 1px solid rgb(66 216 198 / 40%); border-radius: 999px; background: var(--lv-accent-soft); color: var(--lv-accent); font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .lv-cw-adv-body .lv-cw-bassline { margin: 2px 0 0 26px; }
+  @media (prefers-reduced-motion: reduce) {
+    .lv-fold-drawer, .lv-cw-reco-chev { transition: none; }
+    .lv-fold-drawer[data-presence="enter"], .lv-fold-drawer[data-presence="exit"] { transform: none; }
+  }

@@ -147,7 +147,8 @@ describe("the one text intake, through the extended-only inputs", () => {
       await press(harness.container.querySelector<HTMLButtonElement>('[data-testid="text-transport-primary"]')!);
       await press(harness.container.querySelector<HTMLButtonElement>('[data-testid="text-transport-primary"]')!);
       expect(calls).toHaveLength(2);
-      expect(calls[1]!.notes).not.toEqual(original);
+      expect(harness.container.querySelector('[data-testid="text-transport-frozen"]')).toBeNull();
+      expect(calls[1]!.notes.map((n) => n.pitch)).not.toEqual(original.map((n) => n.pitch));
     } finally {
       await harness.unmount();
     }
@@ -196,7 +197,6 @@ describe("the one text intake, through the extended-only inputs", () => {
       await write(harness.input(), "| C Dm G7 F Am |");
       const notice = harness.container.querySelector('[data-testid="text-practice-limit"]');
       expect(notice?.textContent).toBe("保存できますが、Voicing Loop ではこのタイミングを練習できません");
-      expect(notice?.getAttribute("title")).toContain("invalid-timing");
       expect(harness.save().disabled).toBe(false);
       await press(harness.save());
       expect(harness.onSaveExtended).toHaveBeenCalledOnce();

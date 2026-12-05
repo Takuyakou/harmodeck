@@ -292,7 +292,8 @@ test("C4: the repeated stretch uses amber markers, clears on right-click inside 
 
   await cards.nth(3).click({ button: "right" });
   await expect(page.getByTestId("voicing-loop-range-chip")).toContainText("2〜4");
-  await expect(page.getByTestId("voicing-loop-range-chip")).toHaveAttribute("title", "区間を解除(区間の中を右クリックでも外せます)");
+  // V411-01 §4-1: the sentence is the shared hover chip, not the Windows title.
+  await expect(page.getByTestId("voicing-loop-range-chip").locator(".lv-tip")).toHaveAttribute("data-tip", "区間を解除(区間の中を右クリックでも外せます)");
   const band = page.getByTestId("voicing-loop-range-band");
   await expect(band).toBeVisible();
   const bandBox = await box(page, '[data-testid="voicing-loop-range-band"]');
@@ -330,6 +331,10 @@ test("C4: the repeated stretch uses amber markers, clears on right-click inside 
   await page.locator("#voicing-loop-count-in").selectOption("0");
   await page.getByRole("button", { name: "開始" }).click();
   await expect(cards.nth(2)).toHaveAttribute("aria-current", "step", { timeout: 15_000 });
+  // The card that just stopped being current fades its cyan ring out over a transition; wait for the fade rather
+  // than reading a half-finished box-shadow (the same end state the next assertion pins).
+  await expect.poll(async () => cards.nth(1).evaluate((element) => getComputedStyle(element).boxShadow))
+    .not.toContain("rgba(59, 224, 206");
   const card2Playing = await cards.nth(1).evaluate((element) => ({
     current: element.getAttribute("aria-current"),
     boxShadow: getComputedStyle(element).boxShadow,

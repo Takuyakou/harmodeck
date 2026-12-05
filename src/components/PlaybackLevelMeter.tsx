@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
 import type { PlaybackStatus } from "../audio/playbackController";
-import { HoverTip } from "./ui";
 
 interface MeterStyle extends CSSProperties {
   "--lv-meter-level": number;
@@ -58,7 +57,7 @@ export function PlaybackLevelMeter({
           } as MeterStyle}
         />
       </span>
-      <HoverTip placement="top" end>{active ? "再生レベルの表示（押すと停止）" : "再生レベルの表示"}</HoverTip>
+
     </button>
   );
 }

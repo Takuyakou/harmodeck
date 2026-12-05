@@ -141,6 +141,12 @@ function song(): AnalysisSession {
   return createAnalysisSession([{ sourceId: "s", displayName: "s.mid", bytes: songBytes() }]).session!;
 }
 
+/** V411-02 §5-3-4: a 16-bar song, so 4 小節 leaves pages to turn. */
+function longSong(): AnalysisSession {
+  const base = song();
+  return { ...base, sources: base.sources.map((source) => ({ ...source, durationBeats: 64 })) };
+}
+
 async function mount(session: AnalysisSession, onRender?: () => void) {
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -151,6 +157,7 @@ async function mount(session: AnalysisSession, onRender?: () => void) {
       onSessionChange={vi.fn()}
       onAddMidi={vi.fn()}
       onRemoveSource={vi.fn()}
+      onCancel={() => undefined}
       onAnalyze={vi.fn()}
     />
   );
@@ -184,7 +191,9 @@ describe("再生中の縦線 (P15-04)", () => {
   });
 
   it("2. does not draw the lower layer (grid and notes) again while playing, only when the page turns", async () => {
-    const { unmount } = await mount(song());
+    // V411-02 §5-3-4: 4 小節 makes the roll page as the line moves (全体 would fit the whole song).
+    const { unmount } = await mount(longSong());
+    await act(async () => document.querySelector<HTMLButtonElement>("[data-testid='pre-analysis-zoom-4']")!.click());
     await press(toggle());
     const lower = contextOf("pre-analysis-piano-roll");
     const drawn = lower.clearRect.mock.calls.length;
@@ -212,10 +221,12 @@ describe("再生中の縦線 (P15-04)", () => {
     await press(toggle());
     await advance(1, 0);
     expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER, 5);
+    // V411-02 §5-3-4: the pixels per beat come from 表示, not from the old fixed 26.
     await advance(1, 1500); // 1.5 s → 3 beats
-    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 3 * 26, 3);
+    const perBeat = Number(base().dataset.pixelsPerBeat);
+    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 3 * perBeat, 3);
     await advance(1, 500); // 2 s → 4 beats
-    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 4 * 26, 3);
+    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 4 * Number(base().dataset.pixelsPerBeat), 3);
     expect(contextOf("pre-analysis-roll-overlay").stroke).toBeDefined();
     await unmount();
   });
@@ -232,14 +243,14 @@ describe("再生中の縦線 (P15-04)", () => {
     expect(Number(base().dataset.playheadBeat)).toBeCloseTo(3, 3);
     expect(toggle().getAttribute("aria-label")).toBe("再生");
     // the line stays where it stopped
-    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 3 * 26, 3);
+    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 3 * Number(base().dataset.pixelsPerBeat), 3);
 
     clock += 5000; // time passes while stopped
     await press(toggle());
     await advance(1, 0);
-    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 3 * 26, 3);
+    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 3 * Number(base().dataset.pixelsPerBeat), 3);
     await advance(1, 1000); // +2 beats
-    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 5 * 26, 3);
+    expect(playheadX()).toBeCloseTo(PIANO_ROLL_GUTTER + 5 * Number(base().dataset.pixelsPerBeat), 3);
     await unmount();
   });
 
@@ -256,6 +267,68 @@ describe("再生中の縦線 (P15-04)", () => {
     expect(Number.parseFloat(head.style.left)).toBeCloseTo(6 / 48 * 100, 2);
     expect(label.textContent).toBe("2小節目 / 12");
     await unmount();
+  });
+
+  it("V411-02 §5-2-2: the end timer stops at the song's length and puts the head back at the top", async () => {
+    const { unmount } = await mount(song());
+    // The timer is taken over after mounting, so only the playback's own timer is captured.
+    const timers = new Map<number, () => void>();
+    let nextTimer = 1;
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((callback: () => void) => {
+      const id = nextTimer++;
+      timers.set(id, callback);
+      return id;
+    }) as typeof setTimeout);
+    const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout").mockImplementation(((id: number) => {
+      timers.delete(Number(id));
+    }) as typeof clearTimeout);
+    try {
+      await press(toggle());
+      expect(toggle().getAttribute("aria-label")).toBe("停止");
+      expect(timers.size).toBe(1);
+      // The song is 8 beats at 120 BPM: 4 s, not the sound's 5.1 s tail.
+      const [, fire] = [...timers.entries()][0]!;
+      await act(async () => { fire(); });
+      expect(toggle().getAttribute("aria-label")).toBe("再生");
+      expect(Number(base().dataset.playheadBeat)).toBe(0);
+      expect(base().dataset.playheadBeat).toBe("0");
+      expect(Number(base().dataset.viewportStartBeat)).toBe(0);
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+      await unmount();
+    }
+  });
+
+  it("V411-02 §5-2-2: a manual stop leaves no timer behind, and the head stays where it stopped", async () => {
+    const { unmount } = await mount(song());
+    const timers = new Map<number, () => void>();
+    let nextTimer = 1;
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((callback: () => void) => {
+      const id = nextTimer++;
+      timers.set(id, callback);
+      return id;
+    }) as typeof setTimeout);
+    const clearTimeoutSpy = vi.spyOn(globalThis, "clearTimeout").mockImplementation(((id: number) => {
+      timers.delete(Number(id));
+    }) as typeof clearTimeout);
+    try {
+      await press(toggle());
+      expect(timers.size).toBe(1);
+      await advance(1, 1500); // 3 beats
+      await press(toggle()); // stop by hand
+      expect(timers.size).toBe(0);
+      expect(Number(base().dataset.playheadBeat)).toBeCloseTo(3, 3);
+      // The old timer cannot fire into the next playback.
+      await press(toggle());
+      expect(timers.size).toBe(1);
+      await press(toggle());
+      expect(timers.size).toBe(0);
+    } finally {
+      setTimeoutSpy.mockRestore();
+      clearTimeoutSpy.mockRestore();
+      await unmount();
+    }
   });
 });
 
@@ -451,13 +524,14 @@ describe("鳴っている音 (P15-04)", () => {
       beat: 1.5,
       sounding: soundingAt(buildSoundingIndex(session), 1.5),
     });
+    // V411-02 §5-2-3: the notes that sound are lit; the key column keeps its own drawing.
     expect(lit).toBe(5);
     expect(strokes).toContain(PLAYHEAD_COLOR);
     expect(strokes.filter((value) => value === "#ffffff").length).toBeGreaterThanOrEqual(5);
     expect(context.strokeRect).toHaveBeenCalled();
-    // the key column: one lit row for each sounding pitch
+    // V411-02 §5-2-3: the gutter is no longer painted, so nothing fills the key column's full width.
     const keyRows = (context.fillRect as ReturnType<typeof vi.fn>).mock.calls
       .filter((call) => call[0] === 0 && call[2] === PIANO_ROLL_GUTTER);
-    expect(keyRows).toHaveLength(5);
+    expect(keyRows).toHaveLength(0);
   });
 });

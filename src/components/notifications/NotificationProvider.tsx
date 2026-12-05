@@ -178,7 +178,7 @@ function NotificationToast({ closeLabel, item, store }: { item: NotificationItem
           {item.action.label}
         </button>
       ) : null}
-      <button type="button" className="lv-toast-close" aria-label={closeLabel} title={closeLabel} onClick={() => store.dismiss(item.id)}>
+      <button type="button" className="lv-toast-close" aria-label={closeLabel}  onClick={() => store.dismiss(item.id)}>
         <CloseIcon size={12} />
       </button>
       {item.durationMs !== undefined ? (

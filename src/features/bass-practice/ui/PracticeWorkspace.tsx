@@ -1,11 +1,12 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 
-export type PracticeWorkspaceMode = "chord-dojo" | "voicing-loop" | "bass-practice";
+export type PracticeWorkspaceMode = "chord-dojo" | "voicing-loop" | "bass-practice" | "custom-drill";
 
 export function PracticeWorkspace({
   bassPractice,
   bassPracticeAvailable = true,
   chordDojo,
+  customDrill,
   mode,
   onModeChange,
   voicingLoop,
@@ -13,12 +14,13 @@ export function PracticeWorkspace({
   bassPractice: ReactNode;
   bassPracticeAvailable?: boolean;
   chordDojo: ReactNode;
+  customDrill: ReactNode;
   mode: PracticeWorkspaceMode;
   onModeChange: (mode: PracticeWorkspaceMode) => void;
   voicingLoop: ReactNode;
 }) {
   const compact = mode === "voicing-loop" || mode === "bass-practice";
-  const dojo = mode === "chord-dojo";
+  const dojo = mode === "chord-dojo" || mode === "custom-drill";
 
   return (
     <div data-bass-practice-workspace={mode === "bass-practice" || undefined} className={dojo ? "flex h-full min-h-0 min-w-0 flex-col" : compact ? "flex h-full min-h-0 min-w-0 flex-col gap-2" : "min-w-0 space-y-4"}>
@@ -41,7 +43,9 @@ export function PracticeWorkspace({
           ? bassPractice
           : mode === "voicing-loop"
             ? voicingLoop
-            : chordDojo}
+            : mode === "custom-drill"
+              ? customDrill
+              : chordDojo}
       </div>
     </div>
   );
@@ -61,9 +65,10 @@ export function PracticeModeTabs({
   const chordTabRef = useRef<HTMLButtonElement>(null);
   const voicingTabRef = useRef<HTMLButtonElement>(null);
   const bassTabRef = useRef<HTMLButtonElement>(null);
+  const drillTabRef = useRef<HTMLButtonElement>(null);
   const availableModes: readonly PracticeWorkspaceMode[] = bassPracticeAvailable
-    ? ["chord-dojo", "voicing-loop", "bass-practice"]
-    : ["chord-dojo", "voicing-loop"];
+    ? ["chord-dojo", "voicing-loop", "bass-practice", "custom-drill"]
+    : ["chord-dojo", "voicing-loop", "custom-drill"];
 
   function selectMode(next: PracticeWorkspaceMode) {
     if (!availableModes.includes(next)) return;
@@ -72,7 +77,9 @@ export function PracticeModeTabs({
       ? chordTabRef
       : next === "voicing-loop"
         ? voicingTabRef
-        : bassTabRef;
+        : next === "custom-drill"
+          ? drillTabRef
+          : bassTabRef;
     target.current?.focus();
   }
 
@@ -139,6 +146,20 @@ export function PracticeModeTabs({
           Bass Practice
         </button>
         ) : null}
+        <button
+          id={`${idPrefix}-custom-drill`}
+          ref={drillTabRef}
+          type="button"
+          className={`${tabClassName} rounded-[var(--lv-radius-sm)] font-semibold transition-colors ${mode === "custom-drill" ? "bg-[var(--lv-practice-drill-soft)] text-[var(--lv-practice-drill)]" : "text-[var(--lv-text-secondary)] hover:text-[var(--lv-text)]"}`}
+          aria-controls="practice-workspace-panel"
+          aria-selected={mode === "custom-drill"}
+          onClick={() => selectMode("custom-drill")}
+          onKeyDown={handleTabKeyDown}
+          role="tab"
+          tabIndex={mode === "custom-drill" ? 0 : -1}
+        >
+          Custom Drill
+        </button>
       </nav>
   );
 }

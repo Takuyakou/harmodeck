@@ -74,6 +74,25 @@ describe("loopRollNotes (P23-09b)", () => {
     const many = Array.from({ length: 10 }, (_, index) => item("C", index + 1));
     expect(Math.max(...loopRollNotes(block(many), 8).map((note) => note.chord))).toBe(7);
   });
+
+  // V420-UI-3: a note held into the next chord runs across the gap between the cells.
+  it("joins a note that stays into the next chord", () => {
+    const held = [item("C", 1), item("C", 2), item("B7", 3)];
+    const notes = loopRollNotes(block(held), 8);
+    const first = notes.filter((note) => note.chord === 0);
+    expect(first.length).toBeGreaterThan(0);
+    expect(first.every((note) => note.tieRight)).toBe(true);
+    expect(first.every((note) => note.tieLeft)).toBe(false);
+    expect(notes.filter((note) => note.chord === 1).every((note) => note.tieLeft)).toBe(true);
+    // The last chord (B7) shares no pitch with C, so nothing is joined there.
+    expect(notes.filter((note) => note.chord === 2).every((note) => !note.tieLeft && !note.tieRight)).toBe(true);
+  });
+
+  it("does not join across a gap between the chords", () => {
+    const spaced = [item("C", 1, 1, 2), item("C", 2, 1, 4)];
+    const notes = loopRollNotes(block(spaced), 8);
+    expect(notes.every((note) => !note.tieRight && !note.tieLeft)).toBe(true);
+  });
 });
 
 describe("loopRollPosition (P23-09b Q5)", () => {

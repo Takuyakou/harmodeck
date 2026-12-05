@@ -79,7 +79,14 @@ for (const [width, height] of [[768, 640], [1024, 768], [1280, 720], [1440, 900]
         band: band.scrollWidth - band.clientWidth,
         row: row.scrollWidth - row.clientWidth,
         inside: buttons.every((button) => { const r = button.getBoundingClientRect(); return r.left >= box.left - 0.5 && r.right <= box.right + 0.5; }),
-        whole: buttons.every((button) => button.scrollWidth <= button.clientWidth),
+        // V411-01 §4-1: a hover chip is an overlay; the words must fit without it.
+        whole: buttons.every((button) => {
+          const chips = [...button.querySelectorAll<HTMLElement>(".lv-tip")];
+          chips.forEach((chip) => { chip.style.display = "none"; });
+          const fits = button.scrollWidth <= button.clientWidth;
+          chips.forEach((chip) => { chip.style.display = ""; });
+          return fits;
+        }),
         words: buttons.map((button) => button.textContent),
       };
     });
@@ -89,7 +96,8 @@ for (const [width, height] of [[768, 640], [1024, 768], [1280, 720], [1440, 900]
     expect(fit.whole).toBe(true);
     expect(fit.words).toEqual(["コード一致", "押さえ方どおり"]);
     expect(await fields()).toEqual(off);
-    await expect(page.getByTestId("voicing-loop-play-along-judge")).toHaveAttribute("title", "判定");
+    // V411-01 §4-1: the group keeps its accessible name only (no Windows title).
+    await expect(page.getByTestId("voicing-loop-play-along-judge")).toHaveAttribute("aria-label", "判定");
     // The judge is no longer in the band (案 D).
     await expect(page.getByTestId("voicing-loop-transport").getByRole("group", { name: "判定" })).toHaveCount(0);
   });
@@ -118,7 +126,7 @@ test("I2: the progress row keeps one line at 768x640", async ({ page }) => {
   expect(on).toEqual(off);
   expect(on.spread).toBeLessThan(8);
   expect(on.overflow).toBeLessThanOrEqual(0);
-  await expect(page.getByTestId("voicing-loop-source-meter")).toHaveAttribute("title", "元の拍子 4/4");
-  await expect(page.getByTestId("voicing-loop-play-along-count")).toHaveAttribute("title", "この周で、そろったカードの数");
+  await expect(page.getByTestId("voicing-loop-source-meter").locator(".lv-tip")).toHaveAttribute("data-tip", "元の拍子 4/4");
+  await expect(page.getByTestId("voicing-loop-play-along-count").locator(".lv-tip")).toHaveAttribute("data-tip", "この周で、そろったカードの数");
   await expect(page.getByTestId("voicing-loop-play-along-count")).toContainText("0/");
 });

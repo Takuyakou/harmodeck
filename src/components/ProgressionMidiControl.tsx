@@ -42,7 +42,6 @@ export interface ProgressionMidiControlActions {
 
 interface ProgressionMidiControlProps {
   result?: ProgressionMidiExportResult;
-  disabledReason?: string;
   setToast: ToastFn;
   actions?: ProgressionMidiControlActions;
   /** P23-09 T3: the Home's 「MIDI を DAW へ」; a labelled control leaves out the voicing note beside it. */
@@ -77,7 +76,6 @@ const defaultActions: ProgressionMidiControlActions = {
 
 export function ProgressionMidiControl({
   actions = defaultActions,
-  disabledReason,
   result,
   setToast,
   label,
@@ -98,7 +96,7 @@ export function ProgressionMidiControl({
   const statusId = useId();
   const gesture = useRef<PointerGesture>();
   const suppressClick = useRef(false);
-  const disabled = !result || Boolean(disabledReason) || state !== "idle";
+  const disabled = !result || state !== "idle";
   const accessibleName = "このコード進行をMIDIとして保存。ドラッグするとDAWへ追加できます。";
   const tooltip = "ドラッグしてDAWへ・クリックしてMIDI保存";
   const statusText = state === "preparing"
@@ -109,7 +107,7 @@ export function ProgressionMidiControl({
   const dragging = state === "preparing" || state === "dragging";
 
   async function save() {
-    if (!result || disabledReason || state !== "idle") return;
+    if (!result || state !== "idle") return;
     setInlineError(undefined);
     setState("saving");
     try {
@@ -127,7 +125,7 @@ export function ProgressionMidiControl({
   }
 
   function beginPointerGesture(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (!result || disabledReason || state !== "idle" || event.button !== 0) return;
+    if (!result || state !== "idle" || event.button !== 0) return;
     const prepared = actions.prepare(result, fileName).then(
       (artifact) => {
         setPreparedName(artifact.fileName);
@@ -261,7 +259,7 @@ export function ProgressionMidiControl({
         <FileMusic aria-hidden="true" size={16} />
         <span className="lv-midi-export-label">{label ?? "MIDI"}</span>
         <GripVertical aria-hidden="true" size={16} />
-        <HoverTip placement="top">{disabledReason ?? tooltip}</HoverTip>
+        <HoverTip placement="top">{tooltip}</HoverTip>
       </Button>
       {result && !label ? (
         <span className="whitespace-nowrap text-xs text-[var(--lv-text-muted)]">
@@ -276,7 +274,7 @@ export function ProgressionMidiControl({
         aria-live="polite"
         role={inlineError ? "alert" : "status"}
       >
-        {inlineError ?? (dragging ? "" : statusText ?? disabledReason)}
+        {inlineError ?? (dragging ? "" : statusText)}
       </span>
       {ghost ? (
         <span

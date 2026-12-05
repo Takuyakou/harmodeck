@@ -22,6 +22,7 @@ import { displayChordLabel } from "./label";
 import type { EarSettings } from "./earSettings";
 import { ResultScore } from "./ResultScore";
 import { secondsLines } from "./earResultLines";
+import { HoverTip } from "../../components/ui/HoverTip";
 
 const NAMES = ["C", "D♭", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const noteName = (note: number) => `${NAMES[((note % 12) + 12) % 12]}${Math.floor(note / 12) - 1}`;
@@ -526,7 +527,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
               data-lap={lapIndex === index || undefined}
               data-retry={card.mistakes > 0 && !card.done || undefined}
             >
-              <span className="ear-card-top"><span className="ear-card-no">{index + 1}</span><span className="ear-marks">{session.marks(card).map((mark) => <i key={mark} className="ear-mark" data-mark={mark} title={MARK_LABEL[mark]}>{MARK_TEXT[mark]}</i>)}</span></span>
+              <span className="ear-card-top"><span className="ear-card-no">{index + 1}</span><span className="ear-marks">{session.marks(card).map((mark) => <i key={mark} className="ear-mark" data-mark={mark}>{MARK_TEXT[mark]}</i>)}</span></span>
               <b className="ear-card-name" data-testid={`ear-card-name-${index}`}>{visible ? displayChordLabel(card.label) : "?"}</b>
               {showInfo ? <DegreeLines info={info} index={index} /> : null}
               <small className="ear-card-sub">
@@ -554,7 +555,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
           ))}
         </div>
         {onShowDegrees && !benchmarkStep && known ? (
-          <label className="ear-toggle" title="合う前から、度数と機能を全部のカードに出します(出したコードは、一発などの成績に入りません)">
+          <label className="ear-toggle">
             <input type="checkbox" data-testid="ear-degree-toggle" checked={settings.showDegrees} onChange={(event) => onShowDegrees(event.target.checked)} />
             度数と機能を見せる
           </label>
@@ -565,9 +566,8 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
         <section className="ear-zone ear-listen" aria-label="聴く">
           <div className="ear-zone-head"><b>聴く</b></div>
           <div className="ear-listen-body">
-            <button type="button" className="ear-orb" data-testid={phase === "listen" ? "ear-lap-again" : "ear-listen-chord"}
-              title={phase === "play" ? "今のコードを聴く(L)" : "全体をもう一度聴く(R)"}
-              aria-label={phase === "play" ? "今のコードを聴く" : "全体をもう一度聴く"}
+            <button type="button" className="ear-orb lv-tip-host" data-testid={phase === "listen" ? "ear-lap-again" : "ear-listen-chord"}
+              aria-label={phase === "play" ? "今のコードを聴く(L)" : "全体をもう一度聴く(R)"}
               onClick={() => listen(phase === "listen" ? "lap" : "chord")}>
               <svg className="ear-orb-ring" viewBox="0 0 100 100" aria-hidden="true">
                 <circle className="ear-orb-ring-track" cx="50" cy="50" r="46" />
@@ -691,7 +691,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
 
         <div className="ear-score" data-testid="ear-score" data-open={scoreOpen || undefined}>
           <div className="ear-score-head">
-            <b title="楽譜(押している音・答えは合ってから)"><span className="ear-score-long">楽譜(押している音・答えは合ってから)</span><span className="ear-score-short">楽譜</span></b>
+            <b><span className="ear-score-long">楽譜(押している音・答えは合ってから)</span><span className="ear-score-short">楽譜</span></b>
             <button type="button" className="ear-zoom" data-testid="ear-score-zoom" onClick={() => setScoreOpen((open) => !open)}>
               {scoreOpen ? "閉じる" : "拡大"}
             </button>
@@ -892,7 +892,7 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
         <div className="ear-trend-axis"><span>{series.length - 1} 問前</span><span>今回 {pct(rateNow)}</span></div>
       </figure>
       <figure className="ear-trend-chart" data-testid="ear-trend-seconds" role="img" aria-label={secLabel}>
-        <figcaption title="秒数の中央値(低いほど速い)">秒数の中央値</figcaption>
+        <figcaption>秒数の中央値</figcaption>
         <div className="ear-trend-bars">
           {series.map((point, index) => (
             <i key={point.play || index} className="ear-trend-bar" data-current={index === currentIndex || undefined}
@@ -944,7 +944,7 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
             <EarResultNowLines resultName={resultName} keyName={keyName} degrees={degrees} />
             <dl className="ear-summary" data-testid="ear-summary">
               <div className="ear-summary-card">
-                <dt title="最初の答えで合った(聴き直しは何回でもよい・ヒントなし)">一発</dt>
+                <dt className="lv-tip-host">一発<HoverTip>最初の答えで合った(聴き直しは何回でもよい・ヒントなし)</HoverTip></dt>
                 <dd data-testid="ear-summary-first">{summary.firstTry} / {summary.counted}</dd>
                 {compared.plays ? <dd className="ear-summary-note">{rateDiff ? <span className="ear-diff" data-better={rateDiff.better}>{rateDiff.text}</span> : null}これまで {pct(compared.figures.firstTryRate)}</dd> : null}
               </div>
@@ -997,7 +997,7 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => pressCard(card.index)}
               >
-                <span className="ear-card-top"><span className="ear-card-no">{card.index + 1}</span><span className="ear-marks">{session.marks(card).map((mark) => <i key={mark} className="ear-mark" data-mark={mark} title={MARK_LABEL[mark]}>{MARK_TEXT[mark]}</i>)}</span></span>
+                <span className="ear-card-top"><span className="ear-card-no">{card.index + 1}</span><span className="ear-marks">{session.marks(card).map((mark) => <i key={mark} className="ear-mark" data-mark={mark}>{MARK_TEXT[mark]}</i>)}</span></span>
                 <b className="ear-card-name">{displayChordLabel(card.label)}</b>
                 {infos[card.index] ? <DegreeLines info={infos[card.index]!} index={card.index} result /> : null}
                 <small className="ear-card-sub">{card.self ? "自分で判定" : card.shownFromStart ? "最初から表示" : card.sec !== undefined ? `${card.sec.toFixed(1)}s` : ""}</small>

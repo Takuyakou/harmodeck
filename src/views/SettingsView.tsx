@@ -19,6 +19,7 @@ import { Copy, Download, FolderOpen, RotateCcw, Trash2, Upload } from "lucide-re
 import type { StoreApi } from "zustand/vanilla";
 import type { LiveMidiStoreState } from "../liveMidi/liveMidiStore";
 import { loopVaultBuildInfo } from "../buildInfo";
+import { TruncText } from "./../components/ui/TruncText";
 /**
  * Scrolls only the app's content area (#main-content) to a section. `scrollIntoView` would also
  * scroll the fixed app frame, which clips the title bar and header.
@@ -343,7 +344,7 @@ export function SettingsView({
                   <span>曲 <b>{ideas.length}</b></span>
                 </span>
               </b>
-              <code title={dataPath}>{dataPath}</code>
+              <TruncText as="code" text={dataPath} />
             </div>
             <Button variant="neutral" size="sm" onClick={() => void openDataFolder()}><FolderOpen aria-hidden="true" size={16} />{ui.openFolder}</Button>
             <Button variant="neutral" size="sm" onClick={() => void copyDataPath()}><Copy aria-hidden="true" size={16} />{ui.copyPath}</Button>
@@ -399,7 +400,7 @@ export function SettingsView({
                     {readableBackupDate(backup.name) ?? backup.name}
                     {index === 0 ? <small>いちばん新しい</small> : null}
                   </span>
-                  <code title={backup.name}>{backup.name}</code>
+                  <TruncText as="code" text={backup.name} />
                   <Button variant="neutral" size="sm" onClick={() => restore(backup.name)}><RotateCcw aria-hidden="true" size={16} />{ui.restore}</Button>
                 </div>
               ))}

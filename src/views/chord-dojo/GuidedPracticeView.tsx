@@ -703,7 +703,7 @@ export function GuidedPracticeView({ material, progressions, onExit, onChangeMat
         ? <div className="dojo-guided-bpm-row">
           <label>テンポ <input type="number" inputMode="numeric" min={30} max={240} step={1} data-testid="guided-bpm"
             aria-label="テンポ（30〜240 BPM）" value={bpmText} disabled={tempoRunning || previewing}
-            onChange={(event) => changeBpm(event.target.value)} /> BPM</label>
+            onChange={(event) => changeBpm(event.target.value)} autoComplete="off" /> BPM</label>
           <span className="dojo-muted">この練習だけの速さです（保存しません）</span>
           {bpmError ? <span role="alert" data-testid="guided-bpm-error">{bpmError}</span> : null}
         </div>

@@ -391,7 +391,7 @@ export function BassPracticeHome({ modes, info = {}, resume, instrument, onInstr
           <h2 id="bass-home-week-title">この 7 日<small>弾き終えた回数</small></h2>
           <div className="lv-bh-week" data-testid="bass-home-week">
             {week.map((day, index) => (
-              <div key={index} className="lv-bh-week-day" data-today={index === week.length - 1 ? "true" : undefined} title={`${day.label} ${day.count} 回`}>
+              <div key={index} className="lv-bh-week-day" data-today={index === week.length - 1 ? "true" : undefined} >
                 <i style={{ height: `${Math.round((day.count / highest) * 100)}%` }} />
                 <span>{day.label}</span>
               </div>

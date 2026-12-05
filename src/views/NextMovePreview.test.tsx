@@ -33,7 +33,9 @@ it("keeps ten fixed fingers while KEEP has a continuation band and empty slots s
     expect(keep.textContent).toContain("C4");
     const empty = host.querySelector("[data-strength='EMPTY']")!;
     expect(empty.textContent).toBe(empty.getAttribute("data-finger"));
+    // V411-02 §4-2-1: only the finger's ID is drawn; no chip repeats the movement on the slot.
     expect(empty.querySelectorAll("span")).toHaveLength(1);
+    expect(empty.querySelector(".lv-tip")).toBeNull();
     expect(groups[0]!.querySelector("[data-testid='voicing-loop-next-move-summary']")?.textContent).toContain("左手そのまま");
     expect(groups[1]!.querySelector("[data-testid='voicing-loop-next-move-summary']")?.textContent).toContain("右手");
   } finally {

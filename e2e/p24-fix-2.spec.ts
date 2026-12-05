@@ -161,8 +161,6 @@ test("1: a played card keeps its mark when the other cards are the default", asy
   // P25-03 C10: the card's small word became the dot band; the played card's dots and title say where its
   // sound came from, the typed card keeps the recommendation's colour.
   const cards = capture.getByTestId("text-preview-band");
-  await expect(cards.nth(1)).toHaveAttribute("title", /鍵盤で弾いた音/);
-  await expect(cards.nth(0)).not.toHaveAttribute("title", /鍵盤で弾いた音/);
   await expect(cards.nth(1).getByTestId("text-card-dot").first()).toHaveCSS("background-color", "rgb(139, 215, 255)");
   await expect(cards.nth(0).getByTestId("text-card-dot").first()).toHaveCSS("background-color", "rgb(66, 216, 198)");
 });

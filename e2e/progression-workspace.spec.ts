@@ -1,8 +1,8 @@
-﻿import {expect,test,type Page} from '@playwright/test';
+import {expect,test,type Page} from '@playwright/test';
 import {assertNoHorizontalOverflow} from './helpers/app';
 import { stageMicrophone } from './helpers/bass-stage';
 import { backToVault, bassPracticeFromVault, practiceFromVault } from "./helpers/practice";
-async function open(page:Page,long:boolean|'text'=false){await page.goto(`/?p104=${long==='text'?'text':long?'long':'normal'}`);await page.locator('[data-nav="vault"]').click();const row=page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first();await expect(row).toBeVisible();await row.getByRole('button',{name:/進行を開く/}).click();await expect(page.getByTestId('correction-piano-roll')).toBeVisible();}
+async function open(page:Page,long:boolean|'text'=false){await page.goto(`/?p104=${long==='text'?'text':long?'long':'normal'}`);await page.locator('[data-nav="vault"]').click();const row=page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first();await expect(row).toBeVisible();await row.getByRole('button',{name:/開いて編集/}).click();await expect(page.getByTestId('correction-piano-roll')).toBeVisible();}
 const cards=(page:Page)=>page.getByTestId('correction-card');
 const notes=(page:Page)=>page.locator('.lv-cw-note[data-card="p104-0"]');
 test('P10.4 manual notes retain source, minimum two, overwrite reload and shared undo',async({page})=>{
@@ -17,7 +17,10 @@ test('P10.4 manual notes retain source, minimum two, overwrite reload and shared
  await practiceFromVault(page,'Voicing Loop',{blockId:'10400000-0000-4000-8000-000000000001'});await expect(page.getByTestId('voicing-loop-workspace')).toBeVisible();
 });
 test('P10.4 range loops for its full span, endpoints adjust, version defaults to range and original stays intact',async({page})=>{
- await open(page);await cards(page).first().click({button:'right'});await page.getByRole('menuitem',{name:'ここから保存する範囲を選ぶ'}).click();await cards(page).nth(1).click({button:'right'});await expect(page.getByTestId('correction-range-chip')).toContainText('くり返し');
+ await open(page);await cards(page).first().click({button:'right'});await page.getByRole('menuitem',{name:'ここから保存する範囲を選ぶ'}).click();await cards(page).nth(1).click({button:'right'});
+ // V411-01 §3-3: the editor opens with ↻ ループ off; this case is about the range looping, so switch it on.
+ await expect(page.getByTestId('correction-loop')).toHaveAttribute('aria-pressed','false');await page.getByTestId('correction-loop').click();
+ await expect(page.getByTestId('correction-range-chip')).toContainText('くり返し');
  await page.getByRole('button',{name:'範囲の終わり',exact:true}).focus();await page.keyboard.press('ArrowLeft');await expect(page.getByTestId('correction-range-chip')).toContainText('25小節');
  await page.getByTestId('correction-play-song').click();await expect.poll(()=>page.evaluate(()=>(window as typeof window&{__lvProgressionPlayback?:{count:number}}).__lvProgressionPlayback?.count??0)).toBeGreaterThanOrEqual(2);
  await page.getByTestId('correction-play-song').click();const count=await page.evaluate(()=>(window as typeof window&{__lvProgressionPlayback?:{count:number}}).__lvProgressionPlayback?.count);await page.waitForTimeout(1100);expect(await page.evaluate(()=>(window as typeof window&{__lvProgressionPlayback?:{count:number}}).__lvProgressionPlayback?.count)).toBe(count);
@@ -61,12 +64,12 @@ test('C9e: 保存しない on leaving a changed progression page by the left nav
  await expect(page.getByRole('combobox',{name:'この曲の進行',exact:true})).toHaveValue('10400000-0000-4000-8000-000000000001');
  await expect(cards(page).first()).not.toContainText('変更');await expect(page.getByRole('button',{name:'上書き保存',exact:true})).toBeDisabled();
 });
-test('P10.4 long progression and four viewport sizes have no horizontal overflow',async({page})=>{await open(page,true);await page.getByRole('button',{name:'全体',exact:true}).click();await expect(cards(page)).toHaveCount(70);for(const [width,height] of [[1920,1080],[1440,900],[960,1032],[768,640]]){await page.setViewportSize({width:width!,height:height!});await assertNoHorizontalOverflow(page);await expect(page.getByTestId('correction-piano-roll')).toBeVisible();}await page.getByTestId('correction-go-start').click();await expect(page.getByTestId('correction-position')).toHaveCount(0);});
+test('P10.4 long progression and four viewport sizes have no horizontal overflow',async({page})=>{await open(page,true);await page.getByRole('radio',{name:'全体',exact:true}).click();await expect(cards(page)).toHaveCount(70);for(const [width,height] of [[1920,1080],[1440,900],[960,1032],[768,640]]){await page.setViewportSize({width:width!,height:height!});await assertNoHorizontalOverflow(page);await expect(page.getByTestId('correction-piano-roll')).toBeVisible();}await page.getByTestId('correction-go-start').click();await expect(page.getByTestId('correction-position')).toHaveCount(0);});
 
 test('P10.4 edited text split and range version enter Voicing Loop using saved cards',async({page})=>{
  await open(page,'text');await cards(page).first().click();await page.getByTestId('correction-card-actions').getByRole('button',{name:/2つに分割|分ける/}).click();await expect(cards(page)).toHaveCount(6);
  await backToVault(page);await page.getByRole('dialog',{name:'変更を保存しますか？'}).getByRole('button',{name:'保存して移る',exact:true}).click();await practiceFromVault(page,'Voicing Loop','P10.4 合成曲');await expect(page.getByTestId('voicing-loop-workspace')).toBeVisible();
- await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/進行を開く/}).click();await expect(cards(page)).toHaveCount(6);
+ await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/開いて編集/}).click();await expect(cards(page)).toHaveCount(6);
  await cards(page).nth(3).click({button:'right'});await page.getByRole('menuitem',{name:'ここから保存する範囲を選ぶ'}).click();await cards(page).nth(4).click({button:'right'});await expect(page.getByTestId('correction-range-chip')).toBeVisible();await page.getByRole('button',{name:'別の版として保存',exact:true}).click();const dialog=page.getByRole('dialog',{name:'別の版として保存',exact:true});await expect(dialog.getByRole('radio').nth(1)).toBeChecked();await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(cards(page)).toHaveCount(2);
  const version=await page.getByRole('combobox',{name:'この曲の進行',exact:true}).inputValue();await practiceFromVault(page,'Voicing Loop',{blockId:version});await expect(page.getByTestId('voicing-loop-workspace')).toBeVisible();
 });
@@ -86,7 +89,7 @@ test('P10.4 saved edited MIDI notes reach Bass Listen/Play and discard uses the 
  await expect(bassline.getByTestId('bassline-record')).toBeEnabled();
  await bassline.getByTestId('bassline-record').click();await expect.poll(async()=>(await played())?.mode).toBe('play');expect((await played())?.notes[0]).toEqual([64,67]);
  await bassline.getByTestId('bassline-stop').click();
- await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/進行を開く/}).click();await cards(page).first().click();await page.locator('[data-testid=correction-name-candidates] button:not([data-start])').nth(1).click();
+ await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/開いて編集/}).click();await cards(page).first().click();await page.locator('[data-testid=correction-name-candidates] button:not([data-start])').nth(1).click();
  await backToVault(page);await page.getByRole('dialog',{name:'変更を保存しますか？'}).getByRole('button',{name:'保存しない',exact:true}).click();await bassPracticeFromVault(page,'P10.4 合成曲');await closeConditions();await expect(bassline).toBeVisible();
  await bassline.getByTestId('bassline-listen').click();await expect.poll(async()=>(await played())?.mode).toBe('listen');expect((await played())?.notes[0]).toEqual([64,67]);
 });

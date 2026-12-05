@@ -71,7 +71,8 @@ test("VL-15 picker rows stay compact, readable and inside the window at every de
     // The BPM is the number only; the provisional one is faded and explained on hover.
     const provisional = workspace.locator("[data-tempo-origin='PRACTICE_INITIAL']");
     await expect(provisional).toHaveText("120 BPM");
-    await expect(provisional).toHaveAttribute("title", "BPMが保存されていないため、仮の 120 BPM です");
+    // V411-02 §4-1: the stand-in tempo is only the muted colour now; no native title explains it.
+  expect(await provisional.getAttribute("title")).toBeNull();
 
     await assertNoHorizontalOverflow(page);
     if (size.width === 1440) {

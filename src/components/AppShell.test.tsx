@@ -120,9 +120,9 @@ describe("AppShell (P8.9-02)", () => {
   it("lists the Japanese sidebar in the mock order with stable data-nav hooks", async () => {
     const openSettings = vi.fn();
     const { container, root } = await renderShell({ view: "detail", openSettings });
-    expect(navKeys(container)).toEqual(["home", "capture", "vault", "voicing-loop", "chord-dojo", "bass-practice", "live-midi", "settings"]);
+    expect(navKeys(container)).toEqual(["home", "capture", "vault", "voicing-loop", "chord-dojo", "bass-practice", "custom-drill", "live-midi", "settings"]);
     expect([...container.querySelectorAll("[data-nav]")].map((item) => item.querySelector(".lv-nav-label")?.textContent)).toEqual([
-      "ホーム", "取り込む", "Vault", "Voicing Loop", "Chord Dojo", "Bass Practice", "Live MIDI", "設定",
+      "ホーム", "取り込む", "Vault", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "Live MIDI", "設定",
     ]);
     expect(container.textContent).not.toMatch(/WORKSPACE|SYSTEM/);
     expect(container.querySelector('[aria-current="page"]')?.getAttribute("data-nav")).toBe("vault");
@@ -258,7 +258,7 @@ describe("AppShell (P8.9-02)", () => {
     await act(async () => root.unmount());
   });
 
-  it("shows the shared MIDI state on the button, opens the panel (not Live MIDI) on click, and the panel links reach Live MIDI and the detailed settings", async () => {
+  it("shows the shared MIDI state on the button, opens the compact panel on click, and the panel footer reaches the detailed settings", async () => {
     vi.spyOn(connectionController, "refreshDevices").mockResolvedValue();
     const openLiveMidi = vi.fn();
     const openMidiSettings = vi.fn();
@@ -272,11 +272,15 @@ describe("AppShell (P8.9-02)", () => {
     expect(container.querySelector("[data-testid='midi-panel']")).not.toBeNull();
     expect(chip?.getAttribute("aria-expanded")).toBe("true");
     expect(openLiveMidi).not.toHaveBeenCalled();
-    const link = (name: string) => [...container.querySelectorAll<HTMLButtonElement>(".lv-midi-panel-links button")].find((entry) => entry.textContent?.includes(name));
-    await act(async () => link("詳しい設定")?.click());
+    // V411-01 §2-1: the Live MIDI link is gone; the footer button opens the detailed settings.
+    expect(container.querySelector(".lv-midi-panel-links")).toBeNull();
+    const footer = container.querySelector<HTMLButtonElement>(".lv-midi-panel-footer button");
+    expect(footer?.textContent).toContain("詳しい設定を開く");
+    await act(async () => footer?.click());
     expect(openMidiSettings).toHaveBeenCalledOnce();
-    await act(async () => chip?.click());
-    await act(async () => link("Live MIDI")?.click());
+    expect(container.querySelector("[data-testid='midi-panel']")).toBeNull();
+    // Live MIDI is still reachable from the sidebar.
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-nav="live-midi"]')?.click());
     expect(openLiveMidi).toHaveBeenCalledOnce();
     await act(async () => root.unmount());
     vi.restoreAllMocks();

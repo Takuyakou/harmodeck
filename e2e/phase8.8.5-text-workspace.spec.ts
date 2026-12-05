@@ -115,7 +115,6 @@ test("interactive cards show hover/focus and a blocked save explains itself", as
   await capture.getByTestId("text-progression-input").fill("| C ??? |");
   await expect(capture.getByTestId("text-progression-save")).toBeDisabled();
   // fix-1 item 3: the error case has no reason sentence; the hint's title explains it and points at nothing.
-  await expect(capture.getByTestId("text-save-blocked-hint")).toHaveAttribute("title", /エラー/);
   expect(await capture.getByTestId("text-save-blocked-hint").getAttribute("aria-describedby")).toBeNull();
   await expect(capture.locator("#text-progression-save-reason")).toHaveCount(0);
 });
@@ -150,7 +149,6 @@ test("the one screen keeps its fields, footer and pane geometry at four sizes", 
     await waitForSidebarSettled(page);
     await expect(capture.getByTestId("text-progression-name")).toHaveValue("テキスト進行");
     await expect(capture.getByTestId("text-progression-save")).toBeDisabled();
-    await expect(capture.getByTestId("text-progression-save")).toHaveAttribute("title", "コード進行を入れると保存できます");
     await capture.getByTestId("text-progression-key").click();
   await expect(capture.getByTestId("text-progression-key-list").getByRole("option")).toHaveCount(26);
   await capture.page().keyboard.press("Escape");

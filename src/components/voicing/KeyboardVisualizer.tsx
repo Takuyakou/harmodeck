@@ -1,4 +1,3 @@
-import { midiNoteName } from "./midiNoteName";
 
 interface KeyboardVisualizerProps {
   notes: readonly number[];
@@ -23,7 +22,6 @@ export function KeyboardVisualizer({ notes, bassNote }: KeyboardVisualizerProps)
           return (
             <span
               key={note}
-              title={midiNoteName(note)}
               data-midi-note={note}
               data-active={selected ? "true" : "false"}
               className={[

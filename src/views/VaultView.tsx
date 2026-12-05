@@ -650,7 +650,6 @@ export function VaultView({
               type="button"
               className="lv-vault-auto"
               aria-pressed={autoPlay}
-              title="行を選んだら、その進行を鳴らします。↑↓ で次々に聴けます"
               onClick={() => setAutoPlay((value) => !value)}
             >
               <span className="lv-vault-auto-mark" aria-hidden="true" />選ぶと鳴らす
@@ -730,8 +729,7 @@ export function VaultView({
                 onKeyDown={(event) => {
                   if (event.key === "Enter") { event.preventDefault(); folderCreate(); }
                   else if (event.key === "Escape") { event.preventDefault(); setCreatingFolder(false); setFolderDraft(""); setFolderError(undefined); }
-                }}
-              />
+                }} autoComplete="off" />
               <button type="button" className="lv-vault-facet-clear" onClick={folderCreate}>作成</button>
               <button type="button" className="lv-vault-folder-cancel" onClick={() => { setCreatingFolder(false); setFolderDraft(""); setFolderError(undefined); }}>キャンセル</button>
               {folderError ? <span className="lv-vault-folder-error" role="alert">{folderError}</span> : null}
@@ -837,21 +835,22 @@ function KeyBand({ counts, active, onChoose, onClear }: {
             {KEY_BAND[mode].map((cell) => {
               const count = counts.get(cell.id) ?? 0;
               return (
-                <button
-                  key={cell.id}
-                  type="button"
-                  className="lv-vault-key-cell"
-                  data-key-cell={cell.id}
-                  aria-pressed={active === cell.id}
-                  aria-label={`${cell.name} ${count}件`}
-                  title={`${cell.name} ${count}件`}
-                  disabled={count === 0 && active !== cell.id}
-                  style={{ "--lv-key-weight": count ? 0.12 + 0.5 * (count / most) : 0 } as CSSProperties}
-                  onClick={() => onChoose(cell.id)}
-                >
-                  {cell.label}
-                  {count ? <small>{count}</small> : null}
-                </button>
+                // V411-01 §2-3: the chip's host is the wrapper, so a 0-count (disabled) cell still shows its count.
+                <span key={cell.id} className="lv-vault-key-host">
+                  <button
+                    type="button"
+                    className="lv-vault-key-cell"
+                    data-key-cell={cell.id}
+                    aria-pressed={active === cell.id}
+                    aria-label={`${cell.name} ${count}件`}
+                    disabled={count === 0 && active !== cell.id}
+                    style={{ "--lv-key-weight": count ? 0.12 + 0.5 * (count / most) : 0 } as CSSProperties}
+                    onClick={() => onChoose(cell.id)}
+                  >
+                    {cell.label}
+                    {count ? <small>{count}</small> : null}
+                  </button>
+                </span>
               );
             })}
           </div>
@@ -1102,8 +1101,7 @@ function FolderRow({ folder, open, count, selected, renaming, dropState, onToggl
                 if (event.key === "Enter") { event.preventDefault(); onRename(event.currentTarget.value); }
                 else if (event.key === "Escape") { event.preventDefault(); onCancelRename(); }
               }}
-              onBlur={(event) => onRename(event.currentTarget.value)}
-            />
+              onBlur={(event) => onRename(event.currentTarget.value)} autoComplete="off" />
           : <span className="lv-folder-label">{folder.name}</span>}
       </span>
       {dropState === "over" ? <span className="lv-folder-drop">ここへ移動</span> : null}
@@ -1216,7 +1214,7 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
   };
   const compact = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1439px)").matches;
   const titleWidth = row.folderId ? (compact ? 150 : 187) : (compact ? 171 : 215);
-  const bandWidth = width ? Math.max(120, width - titleWidth - 227) : undefined;
+  const bandWidth = width ? Math.max(120, width - titleWidth - 167) : undefined;
   return (
     <div
       ref={rowRef}
@@ -1238,24 +1236,22 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
       onClick={press}
       onDoubleClick={onOpen}
     >
-      <span className="lv-vault-drag" aria-hidden="true" title="ドラッグしてフォルダ移動">⋮⋮</span>
+      <span className="lv-vault-drag" aria-hidden="true">⋮⋮</span>
       <div className="lv-vault-play" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
         <button
           type="button"
-          className="lv-vault-play-button lv-tip-host"
+          className="lv-vault-play-button"
           aria-label={playing ? copy.common.stop : copy.common.preview}
           aria-pressed={playing}
           onClick={() => void playbackController.toggle(source, requestOf(row, previewSound)).catch(onPreviewError)}
         >
           {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
-          <HoverTip placement={tipPlacement}>{playing ? copy.common.stop : copy.common.preview}</HoverTip>
         </button>
       </div>
       <button
         type="button"
         className="lv-vault-progression"
         aria-current={selected ? "true" : undefined}
-        title={`${row.name} — ${allChords}`}
         onKeyDown={(event) => {
           if (event.key !== "Enter") return;
           event.preventDefault();
@@ -1287,24 +1283,10 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
         onPreviewError={onPreviewError}
       />
       <div className="lv-vault-actions" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-        <span className="lv-vault-date-host lv-tip-host">
-          <button
-            type="button"
-            className="lv-vault-date"
-            aria-label={copy.library.openProgression}
-            onClick={(event) => {
-              if (event.detail > 1) return;
-              onOpen();
-            }}
-          >
-            {formatDate(row.block.capturedAt)}
-          </button>
-          <HoverTip placement={tipPlacement}>{copy.library.openProgression}</HoverTip>
-        </span>
-        {/* P26 C9i: the date, then 開いて編集, then ♥. The pencil opens the detail without choosing the row. */}
+        {/* V411-02 §2-2: the row's right edge is 開いて編集 and ♥ only; the date moved to the preview. */}
         <button
           type="button"
-          className="lv-vault-edit lv-tip-host"
+          className="lv-vault-edit"
           aria-label="開いて編集"
           onClick={(event) => {
             if (event.detail > 1) return;
@@ -1312,7 +1294,6 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
           }}
         >
           <Pencil size={16} />
-          <HoverTip placement={tipPlacement} end>開いて編集</HoverTip>
         </button>
         <button
           type="button"
@@ -1376,7 +1357,6 @@ function ChordBand({ row, match, width, current, degrees, roles, label, sound, o
             data-current={group.indices.includes(current) || auditioning}
             data-match={Boolean(match && group.indices.some((index) => index >= match.start && index <= match.end))}
             aria-label={`${group.label} を試聴`}
-            title={group.label}
             onClick={(event) => {
               event.stopPropagation();
               void auditionSavedChord(row.block, group.first, source, sound).catch(onPreviewError);
@@ -1465,11 +1445,15 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
     progressionSourceLabels[row.source],
   ].join(" · ");
   const pinned = Boolean(row.block.pinned);
+  // V411-02 §2-2: 保存 always; 更新 only when the overwrite happened on another calendar day.
+  const savedDate = formatFullDate(row.block.capturedAt);
+  const updatedDate = row.block.updatedAt ? formatFullDate(row.block.updatedAt) : "";
+  const showUpdatedDate = updatedDate !== "" && updatedDate !== savedDate;
   return (
     <aside className="lv-vault-preview" aria-label="選んだ進行" data-testid="vault-preview" data-fading={fading || undefined}>
       <div className="lv-vault-preview-body">
         <div className="lv-vault-preview-head">
-          <h2 className="lv-vault-preview-title" title={row.name}>{row.name}</h2>
+          <h2 className="lv-vault-preview-title">{row.name}</h2>
           <span className="lv-vault-preview-folder" data-none={folder ? undefined : true}>{folder?.name ?? "未分類"}</span>
           {onPin ? (
             <button
@@ -1530,6 +1514,11 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
             {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
             <span>{playing ? "停止" : "再生"}</span>
           </button>
+          {/* V411-02 §2-2: the saved date, and the overwrite date only when it fell on another day. */}
+          <span className="lv-vault-preview-dates" data-testid="vault-preview-dates">
+            <span style={{ color: "#7f90aa" }}>保存 {formatFullDate(row.block.capturedAt)}</span>
+            {showUpdatedDate ? <span style={{ color: "#a5b2c6" }}> · 更新 {updatedDate}</span> : null}
+          </span>
         </div>
         <section aria-label="タグ">
           <ProgressionTagPills tags={tagEntries} onRemove={removeTag} onAdd={addTag} testId="vault-preview-tags"/>
@@ -1541,14 +1530,12 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
             label="MIDI を DAW へドラッグ"
             progressionName={row.name}
             result={midiExport.result}
-            disabledReason={midiExport.disabledReason}
             setToast={(message) => setToast(message)}
           />
         ) : null}
         <div className="lv-vault-preview-two">
-          <Button variant="neutral" className="lv-tip-host" onClick={onOpen}>
+          <Button variant="neutral" onClick={onOpen}>
             <Pencil aria-hidden="true" size={16} />開いて編集
-            <HoverTip placement="top">進行のページを開きます。コード名・音・タグ・メモを直して保存できます</HoverTip>
           </Button>
           <Button
             variant="neutral"
@@ -1604,9 +1591,10 @@ function useElementWidth(ref: RefObject<HTMLElement | null>): number | undefined
   return width;
 }
 
-function formatDate(value: string): string {
+/** V411-02 §2-2: a saved date as `2026/12/3` (no zero padding), or "" when the value is not a date. */
+function formatFullDate(value: string): string {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "" : `${date.getMonth() + 1}月${date.getDate()}日`;
+  return Number.isNaN(date.getTime()) ? "" : `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
 }
 function sourceOf(row: VaultRow): PlayingSource { return { kind: "vault", id: `idea:${row.idea.id}:block:${row.block.id}` }; }
 function requestOf(row: VaultRow, sound: PreviewSound) {

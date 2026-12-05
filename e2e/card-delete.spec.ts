@@ -169,6 +169,6 @@ async function openProgression(page: Page) {
   await page.locator('[data-nav="vault"]').click();
   const row = page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first();
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("correction-piano-roll")).toBeVisible();
 }

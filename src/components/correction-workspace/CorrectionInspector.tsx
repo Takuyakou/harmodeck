@@ -8,6 +8,7 @@ import { noteNameFromPitchClass } from "../../domain/chords";
 import type { CorrectionCard, CorrectionNote } from "../../domain/correction/correctionModel";
 import { noteLabel } from "../../domain/correction/correctionModel";
 import { chordToneDiff, nameCandidatesFor } from "../../domain/correction/nameCandidates";
+import type { CardHarmony } from "./cardHarmony";
 
 /**
  * The right-hand panel for the selected card (spec v2.3 §4.4, §6.3, §6.4, §7.5), in the P10.2
@@ -52,6 +53,10 @@ export interface CorrectionInspectorProps {
   onUndo: () => void;
   /** Spec §12: other cards with the same notes that still have the old name. */
   sameFix?: { count: number; onApply: () => void };
+  /** V411-02 §3-3-2: the selected card's degree and function colour (`--lv-fn-*`), as the timeline draws them. */
+  harmony?: CardHarmony | undefined;
+  /** V411-02 §3-3-2: false hides the degree text; the colour dot stays. */
+  showDegree?: boolean;
 }
 
 export function CorrectionInspector(props: CorrectionInspectorProps) {
@@ -154,22 +159,40 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
   return (
     <div className="lv-cw-insp-body" aria-live="polite" data-testid="correction-inspector" data-mode={mode}>
       <div>
-        <p className="lv-cw-eyebrow">選んだカード</p>
+        {/* V411-02 §3-3-2: one header row — the eyebrow left, the state's badge on the right edge. */}
+        <div className="lv-cw-insp-head-row">
+          <p className="lv-cw-eyebrow">選んだカード</p>
+          {!props.progression ? (
+            <span className="lv-cw-name-tag lv-tip-host" data-user={card.nameSource !== "auto" || undefined} data-source={card.nameSource} data-testid="correction-name-tag">
+              {card.nameSource === "typed" ? "手入力で固定" : card.nameSource === "chosen" ? "候補から選択" : "自動判定"}
+              <HoverTip placement="bottom" end className="lv-tip-wrap">
+                {card.nameSource === "typed" ? "手入力したコードです。音を直してもコードは変わりません"
+                  : card.nameSource === "chosen" ? "候補から選んだコードです。音を直すと自動判定に戻ります"
+                    : "音から自動判定しています。音を直すと再判定されます"}
+              </HoverTip>
+            </span>
+          ) : props.progression.changed ? (
+            <span className="lv-cw-change-pill" data-testid="correction-changed-tag">変更</span>
+          ) : null}
+        </div>
         <div className="lv-cw-insp-name-row">
           <h3 className="lv-cw-insp-name" data-testid="correction-inspector-name">{displayChordLabel(card.name.label)}</h3>
+          {props.harmony ? (
+            <span className="lv-cw-harmony" data-fn={props.harmony.role || undefined} data-testid="correction-inspector-harmony">
+              {props.harmony.role ? <i className="lv-cw-harmony-dot" aria-hidden="true" /> : null}
+              {props.showDegree ?? true ? <span className="lv-cw-harmony-degree">{props.harmony.degree}</span> : null}
+            </span>
+          ) : null}
         </div>
         <p className="lv-cw-muted">
           {card.bar}小節{card.beat}拍から・{formatBeats(card.duration)}拍{card.attacks > 1 ? `・打ち直し ×${card.attacks}` : ""}
         </p>
         {!props.progression && card.reviewed && !card.reviewReasons.length ? <p className="lv-cw-muted" data-testid="correction-reviewed-note">このままでよい にしたカード</p> : null}
-        {!props.progression ? <span className="lv-cw-name-tag" data-user={card.nameSource !== "auto" || undefined} data-testid="correction-name-tag">
-          {card.nameSource === "typed" ? "手で打った名前" : card.nameSource === "chosen" ? "候補から選んだ名前（音を直すと自動に戻る）" : "自動の名前（音を直すと変わる）"}
-        </span> : props.progression.changed ? <span className="lv-cw-name-tag" data-testid="correction-changed-tag">{"変えた"}</span> : null}
-        {card.nameUnreadable ? <p className="lv-cw-name-note" data-testid="correction-name-unreadable">音から名前を決められません（前の名前のまま）</p> : null}
+        {card.nameUnreadable ? <p className="lv-cw-name-note" data-testid="correction-name-unreadable">音からコードを決められません（前のコードのまま）</p> : null}
         {card.suggestedName ? (
           <p className="lv-cw-name-note" data-testid="correction-name-suggestion">
             音からの判別：<b>{card.suggestedName.label}</b>
-            <button type="button" className="lv-cw-btn" onClick={() => props.onUseSuggestedName(card.suggestedName!)}>この名前にする</button>
+            <button type="button" className="lv-cw-btn" onClick={() => props.onUseSuggestedName(card.suggestedName!)}>このコードにする</button>
           </p>
         ) : null}
       </div>
@@ -204,16 +227,26 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
       <section>
         <h4 className="lv-cw-h4">カードの操作</h4>
         <div className="lv-cw-actions" role="group" aria-label="カードの操作" data-testid="correction-card-actions">
-          <button type="button" className="lv-cw-btn" onClick={props.onMergePrevious} disabled={!props.onMergePrevious}>前のカードと結合</button>
-          <button type="button" className="lv-cw-btn" onClick={props.onMergeNext} disabled={!props.onMergeNext}>次のカードと結合 <kbd>M</kbd></button>
-          <button type="button" className="lv-cw-btn" onClick={props.onSplit}>{props.progression?"2つに分割":"分ける"} <kbd>S</kbd></button>
-          <button type="button" className="lv-cw-btn" onClick={props.onTypeName}>名前を入力 <kbd>F2</kbd></button>
+          <button type="button" className="lv-cw-btn" onClick={props.onMergePrevious} disabled={!props.onMergePrevious}>
+            前のカードと結合
+          </button>
+          <button type="button" className="lv-cw-btn" onClick={props.onMergeNext} disabled={!props.onMergeNext}>
+            次のカードと結合 <kbd>M</kbd>
+          </button>
+          <button type="button" className="lv-cw-btn" onClick={props.onSplit}>
+            {props.progression?"2つに分割":"分ける"} <kbd>S</kbd>
+          </button>
+          <button type="button" className="lv-cw-btn lv-tip-host" onClick={props.onTypeName}>
+            コードを入力 <kbd>F2</kbd>
+            <HoverTip placement="top" className="lv-tip-wrap">コード名を直接入力して書き換えます</HoverTip>
+          </button>
           {/* V410-01: 「このカードを元に戻す」 lives in the save footer now, not halfway down this panel. */}
           {/* R9-9: the right panel's own undo is gone from the progression page (the tool row keeps it). */}
           {!props.progression ? <button type="button" className="lv-cw-btn lv-tip-host" onClick={props.onUndo} disabled={!props.canUndo} data-testid="correction-inspector-undo">元に戻す <kbd>Ctrl+Z</kbd><HoverTip>元に戻す（Ctrl+Z）</HoverTip></button> : null}
           {props.progression || props.onDeleteCard ? (
             <details className="lv-cw-danger-menu lv-cw-insp-delete">
-              <summary className="lv-cw-btn lv-tip-host" data-danger><Trash2 aria-hidden="true" size={16} /><span>カードを消す</span> <kbd>Del</kbd><HoverTip placement="top">カードを消す（Del）</HoverTip></summary>
+              {/* V411-02 §3-3-1: 「カードを消す」 needs no chip. */}
+              <summary className="lv-cw-btn" data-danger><Trash2 aria-hidden="true" size={16} /><span>カードを消す</span> <kbd>Del</kbd></summary>
               <div className="lv-cw-delete-menu">
                 {(props.progression
                   ? ([['extend-previous','消して前を伸ばす','前のカードがこの長さまで伸びる'],['extend-next','消して次を伸ばす','次のカードがここから始まる'],['close-gap','消して詰める','後ろのカードが前に詰まる'],['replace-no-chord','無音（N.C.）にする','長さはそのまま、音を鳴らさない']] as const)
@@ -228,7 +261,7 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
       </section>
 
       <section>
-        <h4 className="lv-cw-h4">{props.progression?"コードを替える":"名前の候補"}</h4>
+        <h4 className="lv-cw-h4">コードの候補</h4>
         {props.progression ? (
           <div className="lv-cw-align">
             <label className="lv-cw-check"><input className="lv-cw-check-input" type="checkbox" checked={props.progression.alignNotes} onChange={event=>props.progression!.onAlignNotes(event.target.checked)}/>鳴らす音も作り直す</label>
@@ -257,7 +290,7 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
             <button
               key={name.label}
               type="button"
-              className="lv-cw-alt lv-tip-host"
+              className="lv-cw-alt"
               aria-pressed={name.label === card.name.label}
               aria-label={index < 9 ? `${name.label}（${index + 1} を押しても選べます）` : name.label}
               onClick={() => props.onChooseName(name)}
@@ -265,7 +298,6 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
               {index < 9 ? <span className="lv-cw-alt-no">{index + 1}</span> : null}
               {/* P23-16 W5: the candidate names as every chord name is shown (root large, ♯ ♭). */}
               <ChordName className="lv-cw-alt-name" label={name.label} />
-              {index < 9 ? <HoverTip placement="top">{index + 1} を押しても選べます</HoverTip> : null}
             </button>
           ))}
         </div>
@@ -291,7 +323,9 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
       {diff.addable.length || extraTones.length ? (
         // P10.2 addendum 1 §3: the name's tones from the root; the missing ones dashed (press to add).
         <section data-testid="correction-tones">
-          <h4 className="lv-cw-h4" title="点線の音は、名前の構成音にあって今の音に無い音です。押すと足せます。省くのが普通の音もあるので、足すかどうかは耳で決めてください。">構成音との違い（参考）</h4>
+          <h4 className="lv-cw-h4 lv-tip-host">構成音との違い（参考）
+            <HoverTip placement="bottom" start className="lv-tip-wrap">点線の音は、コードの構成音にあって今の音に無い音です。押すと足せます。省くのが普通の音もあるので、足すかどうかは耳で決めてください。</HoverTip>
+          </h4>
           <div className="lv-cw-chips-row" data-testid="correction-addable">
             {diff.chordTones.map((tone) => diff.addable.includes(tone) && editing ? (
               <button key={tone} type="button" className="lv-cw-tone" data-add onClick={() => props.onAddPitchClass(pitchClassOf(tone))}>＋{tone}</button>
@@ -299,7 +333,7 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
           </div>
           {extraTones.length ? (
             <div className="lv-cw-chips-row" data-testid="correction-extra-tones">
-              <span className="lv-cw-muted">名前に無い音</span>
+              <span className="lv-cw-muted">コードにない音</span>
               {extraTones.map((tone) => <span key={tone} className="lv-cw-tone" data-extra>{tone}</span>)}
             </div>
           ) : null}

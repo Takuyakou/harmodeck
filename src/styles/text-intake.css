@@ -85,6 +85,15 @@
   max-height: min(660px, 68dvh);
   overflow: auto;
 }
+/* V411-02 §2-1: inside the two head rows, 押したら鳴らす takes the height and corners of 鍵盤で入れる / リセット.
+   Only here: the same switch keeps its Vault tool-row size. */
+.lv-text-unified-head .lv-card-preview-sound {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+  border-radius: 8px;
+}
 .lv-text-intake-editor {
   height: clamp(300px, 52dvh, 560px);
 }
@@ -294,10 +303,6 @@
 .lv-text-selected-details { flex: 1 1 320px; min-width: 0; }
 .lv-text-selected-notes { margin-left: 8px; color: var(--lv-text-muted); }
 .lv-text-selected-row > button { flex: none; white-space: nowrap; }
-/* P23-17 V6: the speed of the try-out is the field's value, or the common BPM while it is empty or matched. */
-.lv-text-bpm-match { flex: none; min-height: 28px; padding: 0 8px; border: 1px solid var(--lv-border-strong); border-radius: var(--lv-radius-sm); background: transparent; color: var(--lv-text-secondary); font-size: 0.6875rem; white-space: nowrap; }
-.lv-text-bpm-match:hover { border-color: var(--lv-accent); color: var(--lv-text); }
-.lv-text-bpm-match[aria-pressed="true"] { border-color: var(--lv-accent); background: var(--lv-accent-soft); color: var(--lv-accent); }
 @media (max-width: 899px) { .lv-text-transport .lv-playback-word { display: none; } }
 .lv-text-transport-position { width: 4.5rem; overflow: hidden; text-overflow: ellipsis; }
 

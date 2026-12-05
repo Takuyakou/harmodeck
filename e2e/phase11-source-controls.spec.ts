@@ -10,7 +10,7 @@ test("P11 zero sources and persisted stale selection recover without an availabi
     const control = page.getByRole("button", { name: label!, exact: true });
     await expect(control).toBeDisabled();
     await expect(page.getByTestId(`voicing-loop-${id}-availability`)).toHaveText("0/8");
-    await expect(control).toHaveAttribute("title", /Voicingがありません/);
+    await expect(control.locator(".lv-tip")).toHaveAttribute("data-tip", /Voicingがありません/);
   }
   await expect(page.getByTestId("voicing-loop-source-info")).toHaveCount(0);
   // Record a genuine preference, then reload the same progression after its Source is gone.

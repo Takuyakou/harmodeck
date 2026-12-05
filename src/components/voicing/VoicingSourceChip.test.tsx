@@ -39,7 +39,7 @@ describe("VoicingSourceChip", () => {
     expect(chip?.textContent).toContain(label);
     expect(chip?.querySelector("svg")).not.toBeNull();
     expect(chip?.getAttribute("data-voicing-source")).toBe(status);
-    expect(chip?.getAttribute("title")).toBeTruthy();
+    expect(chip?.querySelector(".lv-tip")?.getAttribute("data-tip")).toBeTruthy();
     expect(chip?.getAttribute("aria-label")).toContain(label);
   });
 });

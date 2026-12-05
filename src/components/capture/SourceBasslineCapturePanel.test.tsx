@@ -13,6 +13,7 @@ const voice = {
   id: "voice-a",
   displayName: "Bass candidate 1",
 } as AnalysisSessionVoice;
+/** V420-UI-1: no range to pick any more — the assessment either has a snapshot or says why not. */
 const available = {
   bars: 2,
   noteCount: 4,
@@ -30,94 +31,68 @@ function render(overrides: Partial<React.ComponentProps<typeof SourceBasslineCap
   host.style.width = "320px";
   document.body.append(host);
   const onVoiceChange = vi.fn();
-  const onRangeChange = vi.fn();
   const onOptInChange = vi.fn();
   const root = createRoot(host);
   act(() => root.render(
     <SourceBasslineCapturePanel
       voices={[voice]}
-      selectedVoiceId=""
-      assessment={{ ...available, snapshot: undefined, reason: "select-voice" }}
-      rangeSelected={false}
+      selectedVoiceId={voice.id}
+      assessment={available}
       optedIn={false}
       onVoiceChange={onVoiceChange}
-      onRangeChange={onRangeChange}
       onOptInChange={onOptInChange}
       {...overrides}
     />,
   ));
-  return { onVoiceChange, onRangeChange, onOptInChange };
+  return { onVoiceChange, onOptInChange, root };
 }
 
-describe("SourceBasslineCapturePanel", () => {
-  it("defaults OFF with no silent Voice or range selection and native keyboard controls", () => {
+describe("SourceBasslineCapturePanel (V420-UI-1: one switch row)", () => {
+  it("names the only part and shows its notes and bars from the start", () => {
     render();
-    const selects = host.querySelectorAll("select");
-    const toggle = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(selects[0]?.value).toBe("");
-    expect(selects[1]?.value).toBe("");
-    expect(toggle.checked).toBe(false);
-    expect(toggle.disabled).toBe(true);
-    expect(selects[0]?.getAttribute("aria-describedby")).toBeTruthy();
+    expect(host.querySelector("select")).toBeNull();
+    expect(host.textContent).toContain("Bass candidate 1");
+    expect(host.querySelector('[data-testid="source-bassline-summary"]')?.textContent).toBe("· 4 音 · 2 小節");
+    expect(host.querySelector('[data-testid="source-bassline-sub"]')?.textContent)
+      .toBe("Bass Practice で、この曲のベースを練習できます");
   });
 
-  it("emits explicit Voice, range, and opt-in choices through semantic controls", () => {
-    const events = render({
-      selectedVoiceId: voice.id,
-      assessment: available,
-      rangeSelected: true,
-    });
-    const voiceSelect = host.querySelectorAll("select")[0]!;
-    const rangeSelect = host.querySelectorAll("select")[1]!;
-    const toggle = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    act(() => {
-      voiceSelect.value = voice.id;
-      voiceSelect.dispatchEvent(new Event("change", { bubbles: true }));
-      rangeSelect.value = available.rangeKey;
-      rangeSelect.dispatchEvent(new Event("change", { bubbles: true }));
-      toggle.click();
-    });
-    expect(events.onVoiceChange).toHaveBeenCalledWith(voice.id);
-    expect(events.onRangeChange).toHaveBeenCalledWith(true);
+  it("turns on with the switch alone", () => {
+    const events = render();
+    const toggle = host.querySelector<HTMLButtonElement>('[data-testid="source-bassline-switch"]')!;
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(toggle.disabled).toBe(false);
+    act(() => toggle.click());
     expect(events.onOptInChange).toHaveBeenCalledWith(true);
   });
 
-  it("keeps JA/EN disclosure, live facts, and narrow-width wrapping semantics", () => {
-    render({
-      selectedVoiceId: voice.id,
-      assessment: available,
-      rangeSelected: true,
-      optedIn: true,
-    });
-    expect(host.textContent).toContain("元ベースラインを練習用に保存");
-    expect(host.textContent).toContain("Vault書き出しに含まれます");
-    expect(host.textContent).toContain("4音・2小節・同時発音あり・重なりあり");
-    expect(host.querySelector('[aria-live="polite"]')).not.toBeNull();
-    expect(host.querySelector("section")?.className).toContain("min-w-0");
-    expect(host.querySelector("select")?.className).toContain("max-w-full");
-  });
-
-  it("disables Voice selection with an explicit described reason when no Voice is eligible", () => {
-    render({ voices: [] });
-    const voiceSelect = host.querySelector<HTMLSelectElement>("select");
-    expect(voiceSelect?.disabled).toBe(true);
-    const describedBy = voiceSelect?.getAttribute("aria-describedby")?.split(" ") ?? [];
-    expect(describedBy.length).toBeGreaterThanOrEqual(2);
-    expect(describedBy.some((id) => document.getElementById(id)?.textContent
-      ?.includes("保存可能なBass Voiceがありません。"))).toBe(true);
-  });
-
-  it("describes disabled range and opt-in controls", () => {
-    const expectedReason = "先にBass Voiceを選択してください。";
-    render();
-    const rangeSelect = host.querySelectorAll<HTMLSelectElement>("select")[1]!;
-    const toggle = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
-    expect(rangeSelect.disabled).toBe(true);
+  it("cannot be turned on when the meter changes, and says why", () => {
+    render({ assessment: { ...available, snapshot: undefined, reason: "meter-ineligible" } });
+    const toggle = host.querySelector<HTMLButtonElement>('[data-testid="source-bassline-switch"]')!;
     expect(toggle.disabled).toBe(true);
-    for (const control of [rangeSelect, toggle]) {
-      const descriptions = control.getAttribute("aria-describedby")?.split(" ") ?? [];
-      expect(descriptions.some((id) => document.getElementById(id)?.textContent?.includes(expectedReason)))
-        .toBe(true);
-    }
+    expect(host.querySelector('[data-testid="source-bassline-sub"]')?.textContent)
+      .toBe("途中で拍子が変わる曲なので、保存できません");
+    expect(host.querySelector('[data-testid="source-bassline-summary"]')).toBeNull();
+    expect(host.querySelector("section")?.hasAttribute("data-available")).toBe(false);
+  });
+
+  it("lets a second part be chosen, and shows the voice selector only then", () => {
+    const second = { id: "voice-b", displayName: "Bass candidate 2" } as AnalysisSessionVoice;
+    const events = render({ voices: [voice, second], selectedVoiceId: voice.id });
+    const select = host.querySelector<HTMLSelectElement>('[data-testid="source-bassline-voice"]')!;
+    expect([...select.options].map((option) => option.value)).toEqual(["voice-a", "voice-b"]);
+    act(() => {
+      select.value = "voice-b";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(events.onVoiceChange).toHaveBeenCalledWith("voice-b");
+  });
+
+  it("shows the reason and no parts row when the song has no eligible part", () => {
+    render({ voices: [], selectedVoiceId: "", assessment: { ...available, snapshot: undefined, reason: "select-voice" } });
+    expect(host.querySelector('[data-testid="source-bassline-voice"]')).toBeNull();
+    expect(host.querySelector('[data-testid="source-bassline-sub"]')?.textContent)
+      .toBe("ベースのパートを選んでください");
+    expect(host.querySelector<HTMLButtonElement>('[data-testid="source-bassline-switch"]')!.disabled).toBe(true);
   });
 });

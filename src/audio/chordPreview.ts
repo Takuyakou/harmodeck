@@ -147,7 +147,8 @@ export async function previewChordTimeline(
       0,
       (absoluteBeat(item.bar, item.beat, beatsPerBar) - firstBeat) * beatSeconds * 1000,
     );
-    const durationSeconds = Math.max(0.4, item.durationBeats * beatSeconds * 0.9);
+    // V420-UI-3: each chord sounds to the next one (no 10% gap).
+    const durationSeconds = Math.max(0.4, item.durationBeats * beatSeconds);
     completionDelayMs = Math.max(completionDelayMs, delayMs + durationSeconds * 1000);
     const notes = previewNotesOfTimelineItem(item, explicitMidiNotesByEventId).map(midiToNoteName);
     scheduledTimers.push(

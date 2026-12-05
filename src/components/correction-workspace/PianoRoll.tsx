@@ -233,7 +233,6 @@ export function PianoRoll(props: PianoRollProps) {
               data-kind={props.present.context.savedProgression&&note.originalPitch!==undefined&&note.used ? "manual" : noteKind(note, props.warnNoteIds)}
               data-moved={note.originalPitch !== undefined || undefined}
               data-selected={props.selectedNoteIds.has(note.id) || undefined}
-              title={noteTitle(note)}
               style={{ left: note.start * pxPerBeat, width: Math.max(4, note.duration * pxPerBeat - 1), top, height: Math.max(1, rowPx - 1) }}
             />
           </span>

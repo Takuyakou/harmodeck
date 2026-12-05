@@ -33,15 +33,23 @@ describe("PlaybackRow (P23-16 W1)", () => {
     expect(row.handlers.onPrimary).toHaveBeenCalledOnce();
     await act(async () => root!.render(<PlaybackRow label="再生" status="playing" pausable={false} loop={false} {...row.handlers} />));
     expect(row.texts()).toEqual(["■ 停止", "|◀ 最初から", "↻ ループ"]);
+    // V411-01 §3-1: the workspace's ■ 停止 is flagged so the CSS can draw it in the Vault's rose.
+    expect(row.host.querySelectorAll("button")[0]!.getAttribute("data-stopping")).toBe("true");
+    await act(async () => root!.render(<PlaybackRow label="再生" status="stopped" pausable={false} loop={false} {...row.handlers} />));
+    expect(row.host.querySelectorAll("button")[0]!.hasAttribute("data-stopping")).toBe(false);
   });
 
   it("the text form pauses: Ⅱ 一時停止 / ▶ 再開 and its own ■ 停止", async () => {
     const row = await render({ pausable: true, status: "playing" });
     expect(row.texts()).toEqual(["Ⅱ 一時停止", "■ 停止", "|◀ 最初から", "↻ ループ"]);
+    // V420-REL 1-9: while it sounds, Ⅱ 一時停止 stops the sound too, so it takes the Vault's rose like ■ 停止.
+    expect(row.host.querySelectorAll("button")[0]!.getAttribute("data-stopping")).toBe("true");
     await act(async () => row.host.querySelectorAll("button")[1]!.click());
     expect(row.handlers.onStop).toHaveBeenCalledOnce();
     await act(async () => root!.render(<PlaybackRow label="再生" status="paused" pausable loop={false} {...row.handlers} />));
     expect(row.texts()[0]).toBe("▶ 再開");
+    // The paused ▶ 再開 starts the sound again: the play colour, no stop mark.
+    expect(row.host.querySelectorAll("button")[0]!.hasAttribute("data-stopping")).toBe(false);
     await act(async () => root!.render(<PlaybackRow label="再生" status="stopped" pausable loop={false} {...row.handlers} />));
     expect(row.host.querySelectorAll("button")[1]!.disabled).toBe(true);
   });

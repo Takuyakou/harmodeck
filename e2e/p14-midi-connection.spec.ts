@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+﻿import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { dateKey, emptyStore, type DojoStore, type Task } from "../src/domain/chordDojo/store";
 import { emptyMaster, type CellKey } from "../src/domain/master251/model";
@@ -91,7 +91,7 @@ test("4 auto-connect off keeps the next start disconnected; on connects it again
   await openApp(page);
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "connected", { timeout: 3000 });
   await openPanel(page);
-  await panel(page).getByLabel("起動した時に自動でつなぐ").uncheck();
+  await panel(page).getByRole("switch", { name: "起動時に自動接続" }).click();
   expect(await page.evaluate((key) => localStorage.getItem(key), CONNECTION)).toBe('{"autoConnect":false}');
   await page.reload();
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
@@ -99,7 +99,10 @@ test("4 auto-connect off keeps the next start disconnected; on connects it again
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
   expect((await midi(page).stats()).opens).toBe(0);
   await openPanel(page);
-  await panel(page).getByLabel("起動した時に自動でつなぐ").check();
+  const autoSwitch = panel(page).getByRole("switch", { name: "起動時に自動接続" });
+  await expect(autoSwitch).toHaveAttribute("aria-checked", "false");
+  await autoSwitch.click();
+  await expect(autoSwitch).toHaveAttribute("aria-checked", "true");
   await page.reload();
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "connected", { timeout: 3000 });
 });
@@ -198,14 +201,23 @@ test.describe("MIDI panel", () => {
   test("the buttons follow the state table", async ({ page }) => {
     await openApp(page, { autoConnect: false });
     await openPanel(page);
-    const names = async () => (await panel(page).locator(".lv-midi-panel-buttons button").allTextContents()).map((text) => text.trim());
-    expect(await names()).toEqual(["接続", "機器を探し直す"]);
+    // V411-01 §2-1: one action on the status band; the ↻ sits beside 使う機器; no Live MIDI link.
+    const names = async () => (await panel(page).locator(".lv-midi-panel-actions button").allTextContents()).map((text) => text.trim());
+    expect(await names()).toEqual(["接続"]);
+    await expect(panelButton(page, "再検出")).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: /Live MIDI/ })).toHaveCount(0);
+    // The select fills its row (the ▾ used to float halfway across).
+    const widths = await panel(page).locator(".lv-midi-panel-device").evaluate((row) => ({
+      row: row.getBoundingClientRect().width,
+      select: (row.querySelector(".lv-select")!.getBoundingClientRect().width),
+    }));
+    expect(widths.select).toBeGreaterThan(widths.row * 0.7);
     await panelButton(page, "接続").click();
     await expect(chip(page)).toHaveAttribute("data-midi-kind", "connected");
-    expect(await names()).toEqual(["切断", "機器を探し直す"]);
+    expect(await names()).toEqual(["切断"]);
     await midi(page).unplug();
     await expect(chip(page)).toHaveAttribute("data-midi-kind", "lost");
-    expect(await names()).toEqual(["機器を探し直す", "切断"]);
+    expect(await names()).toEqual(["切断"]);
     await expect(panel(page)).toContainText("USB をつなぎ直すと、自動でもう一度つなぎます");
   });
 

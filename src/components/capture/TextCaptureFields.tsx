@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Presence } from "../motion/Presence";
+import { HoverTip } from "../ui/HoverTip";
 /**
  * P8.9-09b: the fields both text readers (通常 and 拡張) share, so they look and behave
  * the same. A field a reader cannot use is shown disabled with the reason as its tooltip.
@@ -130,13 +131,14 @@ export function TextSettingMenu({ testId, name, value, valueLabel, options, disa
   return (
     <div ref={rootRef} style={{ position: "relative", flex: "none" }}>
       <button ref={buttonRef} type="button" data-testid={testId} data-value={value}
-        className="lv-text-setting-button" aria-label={name}
+        className="lv-text-setting-button lv-tip-host" aria-label={name}
         aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
-        disabled={disabled} title={title} onClick={() => (open ? setOpen(false) : openMenu())}
+        disabled={disabled}  onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}>
         <span className="lv-text-setting-name">{name}</span>
         <span className="lv-text-setting-value" data-testid={`${testId}-value`}>{valueLabel}</span>
         <span className="lv-text-setting-arrow" aria-hidden="true">▾</span>
+        <HoverTip>{title}</HoverTip>
       </button>
       <Presence show={open} exitMs={100}>{(presence) => (
         <div id={listId} data-testid={listId} role="listbox" aria-label={name} className="lv-text-setting-menu"
@@ -178,14 +180,14 @@ export function TextSaveControls({ nameTestId, saveTestId, reasonId, name, block
     <div className="lv-text-toolbar-save flex shrink-0 items-center gap-1.5">
       <label className="text-xs">{"名前"}
         <input className="lv-field-control ml-1 min-h-9 w-24 px-2" maxLength={80} data-testid={nameTestId}
-          value={name} onChange={(event) => onName(event.target.value)} />
+          value={name} onChange={(event) => onName(event.target.value)} autoComplete="off" />
       </label>
       <button type="button" className="lv-button-primary min-h-9 whitespace-nowrap px-2 text-xs" data-testid={saveTestId}
-        disabled={disabled || blockedReason !== undefined} title={blockedReason}
+        disabled={disabled || blockedReason !== undefined}
         aria-describedby={blockedReason !== undefined ? reasonId : undefined} onClick={onSave}>
         {"Vaultに保存"}
       </button>
-      {blockedReason !== undefined ? <span tabIndex={0} role="note" aria-describedby={reasonId} title={blockedReason}
+      {blockedReason !== undefined ? <span tabIndex={0} role="note" aria-describedby={reasonId}
         className="cursor-help text-xs text-[var(--lv-text-secondary)]" data-testid="text-save-blocked-hint">ⓘ</span> : null}
     </div>
   );

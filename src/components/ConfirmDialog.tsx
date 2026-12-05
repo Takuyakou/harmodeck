@@ -50,10 +50,19 @@ export function ConfirmDialog({
   const cancelRef = useRef<HTMLButtonElement>(null);
   const id = useId();
 
+  // V411-02 §1-4: the callers clear their own state (the name of what goes, for one) as they set `open` false, so
+  // the 120ms leaving window used to draw the emptied words. Keep the last open face and draw that while leaving.
+  const openFace = useRef({ title, description, confirmLabel, cancelLabel, secondaryLabel, secondaryTone, tone, changeCount, confirmKey });
+  if (open) {
+    openFace.current = { title, description, confirmLabel, cancelLabel, secondaryLabel, secondaryTone, tone, changeCount, confirmKey };
+  }
+  const face = openFace.current;
+  const leaving = !open;
+
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
   // D4: with only 「取り消す」 and 「消える方」, the destructive one is the filled red button.
-  const dangerIsPrimary = tone === "danger" && !secondaryLabel;
+  const dangerIsPrimary = face.tone === "danger" && !face.secondaryLabel;
 
   // P26 C12n: the window stays drawn for the 120ms leaving motion after `open` turns false.
   return (
@@ -62,8 +71,8 @@ export function ConfirmDialog({
       ariaLabelledBy={titleId}
       ariaDescribedBy={descriptionId}
       initialFocusRef={cancelRef}
-      onClose={busy ? () => undefined : onClose}
-      closeOnBackdrop={!busy}
+      onClose={busy || leaving ? () => undefined : onClose}
+      closeOnBackdrop={!busy && !leaving}
       panelClassName="lv-confirm p-5"
       layerClassName="z-[70]"
       presence={presence.state}
@@ -71,39 +80,39 @@ export function ConfirmDialog({
     >
       <div className="lv-confirm-head">
         <h2 id={titleId} className="lv-confirm-title">
-          {tone === "danger" ? <TriangleAlert aria-hidden="true" size={16} className="lv-confirm-warn" /> : null}
-          {title}
+          {face.tone === "danger" ? <TriangleAlert aria-hidden="true" size={16} className="lv-confirm-warn" /> : null}
+          {face.title}
         </h2>
-        {changeCount !== undefined && changeCount > 0 ? (
-          <span className="lv-confirm-count" data-testid="confirm-change-count">変更 {changeCount}</span>
+        {face.changeCount !== undefined && face.changeCount > 0 ? (
+          <span className="lv-confirm-count" data-testid="confirm-change-count">変更 {face.changeCount}</span>
         ) : null}
       </div>
       <p id={descriptionId} className="lv-confirm-desc">
-        {description}
+        {face.description}
       </p>
       <div className="lv-confirm-actions">
-        <Button ref={cancelRef} variant="ghost" className="lv-dlg-btn lv-dlg-back" disabled={busy} onClick={onCancel}>
-          {cancelLabel}
+        <Button ref={cancelRef} variant="ghost" className="lv-dlg-btn lv-dlg-back" disabled={busy || leaving} onClick={onCancel}>
+          {face.cancelLabel}
           <kbd>Esc</kbd>
         </Button>
-        {secondaryLabel && onSecondary ? (
+        {face.secondaryLabel && onSecondary ? (
           <Button
-            variant={secondaryTone === "danger" ? "danger" : "neutral"}
-            className={secondaryTone === "danger" ? "lv-dlg-btn lv-dlg-danger" : "lv-dlg-btn"}
-            disabled={busy}
+            variant={face.secondaryTone === "danger" ? "danger" : "neutral"}
+            className={face.secondaryTone === "danger" ? "lv-dlg-btn lv-dlg-danger" : "lv-dlg-btn"}
+            disabled={busy || leaving}
             onClick={onSecondary}
           >
-            {secondaryLabel}
+            {face.secondaryLabel}
           </Button>
         ) : null}
         <Button
           variant={dangerIsPrimary ? "danger-solid" : "primary"}
           className={`lv-dlg-btn ${dangerIsPrimary ? "lv-dlg-danger-solid" : "lv-dlg-primary"}`}
-          disabled={busy}
+          disabled={busy || leaving}
           onClick={onConfirm}
         >
-          {confirmLabel}
-          {confirmKey === "enter" ? <kbd>Enter</kbd> : null}
+          {face.confirmLabel}
+          {face.confirmKey === "enter" ? <kbd>Enter</kbd> : null}
         </Button>
       </div>
     </Modal>

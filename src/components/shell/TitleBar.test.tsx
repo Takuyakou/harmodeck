@@ -107,7 +107,6 @@ describe("TitleBar", () => {
     await act(async () => root.render(<TitleBar onSearch={vi.fn()} />));
     for (const label of ["最小化", "最大化", "閉じる"]) {
       expect(button(label).disabled).toBe(true);
-      expect(button(label).querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("デスクトップ版で使えます");
     }
     expect(container.querySelector<HTMLButtonElement>("[data-titlebar-search]")?.disabled).toBe(false);
   });

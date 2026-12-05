@@ -134,7 +134,6 @@ export function StageLane({ lengthBeats, beatsPerBar, rows, playhead, wide, minB
                       data-narrow={width < 4 ? "true" : undefined}
                       role="img"
                       aria-label={note.label}
-                      title={note.label}
                       style={{ left: `calc(${percent(note.startBeat)} + 2px)`, width: `calc(${width}% - 4px)` }}
                     >
                       {note.text ? <span>{note.text}</span> : null}{note.sub ? <small>{note.sub}</small> : null}

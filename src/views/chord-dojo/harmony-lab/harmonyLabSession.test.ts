@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { allHarmonyDrills, getAllUnits, getDrillSpec } from "../../../domain/harmonyLab/curriculum/allUnits";
-import type { HarmonyKey, HarmonyStepSpec } from "../../../domain/harmonyLab/types";
+import type { HarmonyDrillState } from "../../../domain/harmonyLab/progress";
+import type { HarmonyKey, HarmonyMode, HarmonyPhase, HarmonyStepSpec } from "../../../domain/harmonyLab/types";
 import type { ChordQuality, Tension } from "../../../domain/types";
-import { chordSymbolOfStep, isCarryRelease } from "./harmonyLabSession";
+import { chordSymbolOfStep, harmonyConcealedFeedback, harmonyStageButtons, isCarryRelease } from "./harmonyLabSession";
 
 /**
  * P27-03 §4-2: every unit, every small task and every key the UI can open must draw through `chordSymbolOfStep`
@@ -119,5 +120,75 @@ describe("P27-03 chordSymbolOfStep over all 19 units", () => {
       qualities.add(chord.quality);
     }
     expect(qualities.size).toBeGreaterThanOrEqual(14);
+  });
+});
+
+describe("V420 2-2 the stage's controls by phase", () => {
+  const buttons = (
+    phase: HarmonyPhase,
+    mode: HarmonyMode = "recall",
+    options: { readonly inQueue?: boolean; readonly firstKey?: boolean; readonly state?: HarmonyDrillState["id"] } = {},
+  ) => harmonyStageButtons({
+    phase,
+    mode,
+    inQueue: options.inQueue ?? false,
+    firstKey: options.firstKey ?? true,
+    state: options.state ?? "active",
+  });
+
+  it("a guide shows 自由練習 and 最初からやり直す (no answer button, no 12 keys)", () => {
+    for (const phase of ["same-day-guide", "review-guide"] as const) {
+      expect(buttons(phase, "guided"), phase).toMatchObject({
+        reveal: false, restart: true, free: true, backToFlow: false, keys: false, modes: false,
+      });
+    }
+  });
+
+  it("same-day-recall 1 キー目: 自由練習 and 答えを見る; 2 キー目: the same, and 最初からやり直す", () => {
+    expect(buttons("same-day-recall")).toMatchObject({ free: true, restart: true, reveal: true, keys: false, modes: false });
+    expect(buttons("same-day-recall", "recall", { firstKey: false })).toMatchObject({ free: true, restart: true, reveal: true });
+  });
+
+  it("review-recall: 自由練習 and 答えを見る", () => {
+    expect(buttons("review-recall")).toMatchObject({ free: true, restart: true, reveal: true });
+  });
+
+  it("delay and check: only 答えを見る — no restart and no free practice", () => {
+    for (const phase of ["delay", "check"] as const) {
+      expect(buttons(phase), phase).toMatchObject({
+        reveal: true, restart: false, free: false, backToFlow: false, keys: false, modes: false,
+      });
+    }
+  });
+
+  it("free practice: the 12 keys and the mode pair, and 練習に戻る only from open / active / review", () => {
+    expect(buttons("free", "guided", { state: "open" })).toMatchObject({
+      keys: true, modes: true, reveal: false, restart: true, free: false, backToFlow: true,
+    });
+    expect(buttons("free", "recall", { state: "active" })).toMatchObject({ keys: true, modes: true, reveal: true, backToFlow: true });
+    expect(buttons("free", "guided", { state: "review" })).toMatchObject({ backToFlow: true });
+    for (const state of ["delay-waiting", "delay-ready", "mastered"] as const) {
+      expect(buttons("free", "guided", { state }).backToFlow, state).toBe(false);
+    }
+  });
+
+  it("a queued run hides 自由練習", () => {
+    expect(buttons("same-day-recall", "recall", { inQueue: true }).free).toBe(false);
+    expect(buttons("review-recall", "recall", { inQueue: true }).free).toBe(false);
+  });
+});
+
+describe("V420 2-6 the feedback of a no-model lap", () => {
+  it("says one of two things and never a note name, a hint or a count", () => {
+    const wrong = harmonyConcealedFeedback("wrong");
+    const hint = harmonyConcealedFeedback("voice-hint");
+    expect(wrong).toEqual({ status: "wrong", message: "音がちがいます" });
+    expect(hint).toEqual({ status: "voice-hint", message: "和音は合っています。配置がちがいます" });
+    expect(harmonyConcealedFeedback(undefined)).toEqual({ status: "idle" });
+    for (const value of [wrong, hint]) {
+      expect(value.message).not.toMatch(/[A-G][♯♭]?\d/);
+      expect(value.message).not.toContain("ヒント");
+      expect(value.message).not.toMatch(/[0-9]/);
+    }
   });
 });

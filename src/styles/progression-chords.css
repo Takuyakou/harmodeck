@@ -92,7 +92,9 @@
 .lv-quick-chord-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--lv-border); }
 .lv-quick-chord-reset { display: inline-flex; height: 32px; align-items: center; padding: 0 12px; border: 1px solid var(--lv-border-strong); border-radius: 8px; background: var(--lv-surface-raised); color: var(--lv-text-secondary); font-size: var(--lv-text-12); }
 .lv-quick-chord-reset:hover { border-color: var(--lv-warning); color: var(--lv-warning); }
-.lv-quick-chord-apply { min-width: 96px; height: 32px; }
+.lv-quick-chord-apply.lv-button-primary { min-width: 84px; height: 32px; min-height: 32px; padding: 0 14px; font-size: var(--lv-text-12); border-radius: 8px; }
+/* V411-02 3-3-6: ルート音 fits beside its arrow; the selects keep their own padding. */
+.lv-chord-structure-grid { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.25fr); }
 .lv-quick-chord-candidate:hover { border-color: var(--lv-border-strong); background: var(--lv-surface-raised); }
 
 /* P26 C9n: the line and the degree take the one function colour. */

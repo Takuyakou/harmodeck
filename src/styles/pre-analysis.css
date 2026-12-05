@@ -26,7 +26,7 @@
   }
   .lv-pa-spacer { flex: 1 1 0; }
 
-  .lv-pa-head { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 16px 8px; }
+  .lv-pa-head { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px 6px; }
   .lv-pa-head h2 { margin: 0; font-size: 19px; font-weight: 700; white-space: nowrap; }
 
   /* A1 / P23-31 P1: the three steps — a done ✓, the accent pill with its round number, the next number.
@@ -46,9 +46,7 @@
   .lv-pa-file-name { overflow: hidden; max-width: 26vw; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .lv-pa-file-meta { overflow: hidden; color: var(--lv-text-secondary); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
   .lv-pa-ok { color: #5fd69a; font-size: 12px; white-space: nowrap; }
-  .lv-pa-help { position: relative; }
   .lv-pa-popover { position: absolute; z-index: 20; border: 1px solid var(--lv-border-strong); border-radius: 10px; background: var(--lv-surface-raised); box-shadow: 0 10px 30px rgb(0 0 0 / 40%); }
-  .lv-pa-help-text { top: 100%; right: 0; width: 280px; margin: 4px 0 0; padding: 10px 12px; color: var(--lv-text-secondary); font-size: 12px; }
 
   .lv-pa-notices { display: grid; flex: none; gap: 4px; padding: 0 16px 8px; }
   .lv-pa-notice { display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 12px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--lv-warning) 40%, var(--lv-border)); border-radius: 8px; background: var(--lv-warning-soft); color: var(--lv-warning); font-size: 13px; white-space: nowrap; }
@@ -80,11 +78,10 @@
   .lv-pa-mix-q:focus-visible + .lv-pa-mix-note,
   .lv-pa-mix-note[data-open] { display: block; }
   .lv-pa-guide { margin: 0 12px 6px; color: var(--lv-text-secondary); font-size: 12px; line-height: 1.6; }
-  .lv-pa-seg { display: flex; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 6px; }
-  .lv-pa-seg button { height: 24px; padding: 0 8px; border: 0; border-right: 1px solid var(--lv-border); background: transparent; color: var(--lv-text-secondary); font-size: 11.5px; white-space: nowrap; cursor: pointer; }
-  .lv-pa-seg button:last-child { border-right: 0; }
-  .lv-pa-seg button[data-on] { background: var(--lv-accent-soft); color: var(--lv-accent); font-weight: 600; }
-  .lv-pa-mix .lv-pa-seg button { height: 28px; padding: 0 8px; }
+  /* V411-02 §5-3-3: 混ざったパートの扱い is the shared sliding pills now. */
+  .lv-pa-seg { flex: none; }
+  .lv-pa-mix .lv-pa-seg { padding: 1px; }
+  .lv-pa-mix .lv-pa-seg .lv-segment { min-height: 24px; padding: 0 8px; font-size: 11.5px; }
 
   .lv-pa-plist { display: flex; min-height: 0; flex: 1 1 0; flex-direction: column; gap: 8px; padding: 0 10px 10px; overflow-x: hidden; overflow-y: auto; }
   .lv-pa-source { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -128,10 +125,26 @@
   .lv-pa-split-warn { margin: 6px 0 0; padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--lv-warning) 40%, var(--lv-border)); border-radius: 6px; background: var(--lv-warning-soft); color: var(--lv-warning); font-size: 12px; line-height: 1.4; }
 
   .lv-pa-stage { display: flex; min-height: 0; min-width: 0; flex-direction: column; }
-  .lv-pa-transport { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; border-bottom: 1px solid var(--lv-border); }
+  .lv-pa-transport { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 6px 14px; border-bottom: 1px solid var(--lv-border); }
+  .lv-pa-transport { flex-wrap: nowrap; }
+  .lv-pa-transport [data-testid="pre-analysis-playback-toggle"] { flex: none; width: 6.25rem; height: 2.5rem; padding-inline: 12px; justify-content: center; white-space: nowrap; }
+  .lv-pa-transport .lv-pa-sum { min-width: 0; }
+  .lv-pa-time { font-variant-numeric: tabular-nums; }
   .lv-pa-time { color: var(--lv-text-secondary); font-size: 12px; white-space: nowrap; }
-  .lv-pa-follow, .lv-pa-zoom { display: inline-flex; align-items: center; gap: 6px; color: var(--lv-text-secondary); font-size: 12px; white-space: nowrap; }
-  .lv-pa-zoom input[type="range"] { width: 90px; accent-color: var(--lv-accent); }
+  /* V411-02 §5-3-4: 追従 is the Vault editor's toggle button, and 表示 its sliding pills. */
+  .lv-pa-follow { display: inline-flex; min-height: 28px; align-items: center; padding: 0 12px; border: 1px solid var(--lv-border-strong); border-radius: 8px; color: var(--lv-text-secondary); font-size: 12px; white-space: nowrap; }
+  .lv-pa-follow[aria-pressed="true"] { border-color: var(--lv-accent); background: var(--lv-accent-soft); color: var(--lv-accent); }
+  .lv-pa-display { display: inline-flex; align-items: center; gap: 6px; color: var(--lv-text-secondary); font-size: 12px; white-space: nowrap; }
+  .lv-pa-zoom-pills { flex: none; }
+  .lv-pa-zoom-pills .lv-segment { min-height: 26px; padding: 0 9px; }
+  /* V411-02 §5-3-4: ＋ / − for the vertical zoom, in the 38px the overview leaves at its left. */
+  .lv-pa-vzoom { display: inline-flex; flex: none; }
+  .lv-pa-vzoom-btn { display: inline-flex; width: 28px; height: 24px; align-items: center; justify-content: center; border: 1px solid var(--lv-border-strong); background: var(--lv-surface); color: var(--lv-text-secondary); }
+  .lv-pa-vzoom-btn:first-child { border-radius: 6px 0 0 6px; }
+  .lv-pa-vzoom-btn:last-child { border-left: 0; border-radius: 0 6px 6px 0; }
+  .lv-pa-vzoom-btn:hover:not(:disabled) { border-color: var(--lv-accent); color: var(--lv-accent); }
+  .lv-pa-vzoom-btn:disabled { opacity: .45; cursor: default; }
+  .lv-pa-vzoom-btn svg { width: 14px; height: 14px; }
   .lv-pa-legend { display: flex; gap: 12px; color: var(--lv-text-secondary); font-size: 12px; white-space: nowrap; }
   .lv-pa-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; vertical-align: -1px; }
 
@@ -142,7 +155,7 @@
   .lv-pa-transport .lv-pa-chip i { width: 8px; height: 8px; margin-right: 5px; }
 
   /* A4: 「曲全体」 sits above the roll and starts where the roll's plot starts. */
-  .lv-pa-overview-head { display: flex; flex: none; align-items: baseline; gap: 8px; padding: 6px 14px 0; }
+  .lv-pa-overview-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 28px; padding: 4px 14px 0; }
   .lv-pa-overview-head h3 { margin: 0; color: var(--lv-text-secondary); font-size: 12px; font-weight: 700; }
 
   /* A7: 「前回と同じ並びです」 under the part heading. */
@@ -165,9 +178,9 @@
   .lv-pa-soundline { display: flex; flex: none; align-items: baseline; gap: 6px; margin: 0; padding: 0 14px 6px; overflow: hidden; color: var(--lv-text-muted); font-size: 12px; white-space: nowrap; }
   .lv-pa-soundline b { min-width: 0; overflow: hidden; color: var(--lv-text); font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
   .lv-pa-roll:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: -2px; }
-  .lv-pa-overview { display: flex; flex: none; padding: 6px 14px 8px 38px; }
+  .lv-pa-overview { position: relative; display: flex; flex: none; padding: 4px 14px 6px 38px; }
 
-  .lv-pa-bottom { position: relative; display: flex; flex: none; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--lv-border); background: var(--lv-surface); }
+  .lv-pa-bottom { position: relative; display: flex; flex: none; align-items: center; gap: 10px; padding: 8px 16px; border-top: 1px solid var(--lv-border); background: var(--lv-surface); }
   .lv-pa-bottom-warn { display: grid; min-width: 0; flex: 1 1 0; gap: 2px; }
   .lv-pa-sum { display: flex; min-width: 0; max-height: 54px; flex: 1 1 0; flex-wrap: wrap; align-content: flex-start; gap: 4px 8px; overflow: hidden; }
   .lv-pa-chip { display: inline-flex; max-width: 100%; align-items: center; padding: 2px 10px; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 999px; background: var(--lv-bg); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
@@ -175,11 +188,21 @@
   .lv-pa-warn { margin: 0; color: var(--lv-warning); font-size: 13px; }
   .lv-pa-keys { overflow: hidden; max-width: 30%; flex: 0 1 auto; color: var(--lv-text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
   .lv-pa-adv-wrap { position: relative; flex: none; }
-  .lv-pa-adv { right: 0; bottom: calc(100% + 8px); width: 400px; max-width: 90vw; padding: 12px 14px; }
-  .lv-pa-adv .lv-pa-seg button { white-space: nowrap; }
+  .lv-pa-adv { right: 0; bottom: calc(100% + 8px); width: 420px; max-width: 90vw; padding: 12px 14px; }
+  /* V411-02 §5-5: the headings, the 手動設定中 pill and the rules between the sections. */
+  .lv-pa-adv-head { display: flex; min-height: 22px; align-items: center; justify-content: space-between; gap: 8px; }
+  .lv-pa-adv-manual { display: inline-flex; flex: none; align-items: center; padding: 1px 8px; border: 1px solid rgba(242,193,78,0.45); border-radius: 999px; background: #3b2b11; color: #f2c14e; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .lv-pa-adv-divider { height: 1px; margin: 12px 0; border: 0; background: var(--lv-border); }
+  .lv-pa-adv-pills { display: grid; width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lv-pa-adv-pills .lv-segment { min-width: 0; padding: 0 4px; font-size: 11.5px; white-space: nowrap; }
+  .lv-pa-adv-wide { width: 100%; }
+  /* V411-02 §5-5: the trigger's letters are chevrons; an open popover frames the button. */
+  .lv-pa-adv-trigger { display: inline-flex; align-items: center; gap: 6px; }
+  .lv-pa-adv-trigger[data-open] { border-color: var(--lv-accent); color: var(--lv-accent); }
   .lv-pa-adv h4 { margin: 0 0 4px; font-size: 13px; }
   .lv-pa-adv p { margin: 4px 0 10px; color: var(--lv-text-secondary); font-size: 12px; }
   .lv-pa-adv .lv-pa-adv-note { margin: 8px 0 0; color: var(--lv-text-muted); }
+  .lv-pa-adv .lv-pa-adv-note[data-reserve] { min-height: 1lh; }
   .lv-pa-go { flex: none; padding-inline: 22px; font-weight: 800; font-size: 15px; }
 
   @media (max-width: 1366px) {
@@ -192,11 +215,11 @@
     .lv-pa-main { grid-template-columns: 260px minmax(0, 1fr); }
     .lv-pa-keys { display: none; }
     .lv-pa-roles { grid-template-columns: repeat(2, 1fr); }
-    /* P23-31b A3: the mixed-parts row takes two lines — the words, then the full-width switch. */
+    /* P23-31b A3: the mixed-parts row keeps its words and the switch on one line. */
     .lv-pa-mix { flex-wrap: wrap; row-gap: 6px; }
     .lv-pa-mix .lv-pa-spacer { display: none; }
-    .lv-pa-mix .lv-pa-seg { flex: 1 1 100%; }
-    .lv-pa-mix .lv-pa-seg button { flex: 1 1 0; min-width: 0; }
+    .lv-pa-mix .lv-pa-seg { flex: 0 1 auto; min-width: 0; }
+    .lv-pa-mix .lv-pa-seg .lv-segment { min-width: 0; padding: 0 6px; }
     /* P23-31b A4: the part's name line takes the row; the badge and its buttons go under it. */
     .lv-pa-prow { flex-wrap: wrap; row-gap: 4px; }
     .lv-pa-pname { flex: 1 0 calc(100% - 16px); }

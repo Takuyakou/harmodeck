@@ -42,7 +42,7 @@ NSIS/WiX の日本語設定（`languages: ["Japanese", "English"]`・`displayLan
 | 確認対象 | 結果 |
 |---|---|
 | `reference-notes` / `P27-reference` | `git ls-files` に **0 件**。和声ラボの元資料は追跡ツリーに入っていません。 |
-| 実際の開発機パス・ユーザー名 | `git grep 'C:\Users\fdfff'`・`git grep 'Loop Vault-(dev|rel410|v410)'` とも **0 件**。`AGENTS.md` の `C:\Users\<name>` は書き方の例、テストの `C:/Users/<username>/private.mid` は検査用の架空パスです。`D:\dev\lv-handoff\...` はリポジトリ外の記録にのみ現れます。 |
+| 実際の開発機パス・ユーザー名 | `git grep 'C:\Users\<name>'`・`git grep 'Loop Vault-(dev|rel410|v410)'` とも **0 件**。`AGENTS.md` の `C:\Users\<name>` は書き方の例、テストの `C:/Users/<username>/private.mid` は検査用の架空パスです。`D:\dev\lv-handoff\...` はリポジトリ外の記録にのみ現れます。 |
 | 実録音・私物 MIDI | 追跡している音声は Salamander Piano 8・FreePats Bass 25 の **33 個**（同梱音源）のみ。`.mid` / `.midi` の追跡ファイルは **0 件**。録音・私物 MIDI はありません。 |
 | 一時撮影スクリプト | `git ls-files` に `docs-shots`・`render-icon`・`*.tmp.*` は **0 件**。V410-02 の撮影スクリプトは実行後に削除済み。 |
 | README 画像・ビジュアル基準 | 合成データのみ。新しい 1-B ロゴとチェック修正を反映したビジュアル基準 8 枚も合成データの画面です。 |

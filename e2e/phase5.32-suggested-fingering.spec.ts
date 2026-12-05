@@ -62,13 +62,13 @@ test("P5.32 shows the resolved two-hand plan, edits personal fingering, and pres
   const editor = page.getByRole("dialog", { name: "運指を編集" });
   await expect(editor.getByText("左手", { exact: true })).toBeVisible();
   await expect(editor.getByText("右手", { exact: true })).toBeVisible();
-  await editor.getByRole("combobox").nth(1).selectOption("2");
+  await editor.getByRole("group").nth(1).getByRole("button").nth(1).click();
   await editor.getByRole("button", { name: "保存", exact: true }).click();
   await expect(workspace.getByTestId("voicing-loop-right-hand")).toContainText("自分の運指");
 
   await workspace.getByRole("button", { name: "運指を編集", exact: true }).click();
   await page.getByRole("dialog", { name: "運指を編集" })
-    .getByRole("button", { name: "おすすめに戻す", exact: true }).click();
+    .getByTestId("fingering-reset").click();
   await page.getByRole("dialog", { name: "運指を編集" })
     .getByRole("button", { name: "キャンセル", exact: true }).click();
   await expect(workspace.getByTestId("voicing-loop-right-hand")).toContainText("おすすめ");
@@ -100,9 +100,9 @@ test("P5.32 is keyboard-operable, 320px/200%, reduced-motion, and axe clean", as
   await page.keyboard.press("Enter");
   const editor = page.getByRole("dialog", { name: "運指を編集" });
   await expect(editor).toBeVisible();
-  const firstFinger = editor.getByRole("combobox").first();
-  await firstFinger.focus();
-  await page.keyboard.press("ArrowDown");
+  // V411-02 §4-3: the pills are buttons; Escape still leaves the dialog.
+  const firstPill = editor.getByRole("group").first().getByRole("button").first();
+  await firstPill.focus();
   await page.keyboard.press("Escape");
   await expect(editor).toBeHidden();
   const keyboardRegion = workspace.getByRole("region", { name: "ピアノ鍵盤" });

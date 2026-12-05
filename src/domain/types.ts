@@ -119,6 +119,8 @@ export interface SavedProgressionBlock {
   tags: string[];
   suppressedAutoTags?: SuppressedAutoTag[];
   capturedAt: string;
+  /** V411-02 §2-2: when this progression was last overwritten in the workspace; absent = never. */
+  updatedAt?: string;
   analyzerVersion: string;
   sourceAnalyzerVersion?: string;
   sourceWeightsVersion?: string;

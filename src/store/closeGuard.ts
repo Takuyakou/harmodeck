@@ -50,15 +50,12 @@ export function registerBrowserCloseGuard(
   const pageHideHandler = (event: PageTransitionEvent) => {
     if (!event.persisted) stopPlaybackOnce();
   };
-  const unloadHandler = () => stopPlaybackOnce();
 
   window.addEventListener("beforeunload", beforeUnloadHandler);
   window.addEventListener("pagehide", pageHideHandler);
-  window.addEventListener("unload", unloadHandler);
   return () => {
     window.removeEventListener("beforeunload", beforeUnloadHandler);
     window.removeEventListener("pagehide", pageHideHandler);
-    window.removeEventListener("unload", unloadHandler);
   };
 }
 

@@ -154,4 +154,38 @@ describe("Text transport", () => {
     transport.seek(1);
     expect(played[1]!.notes[0]!.pitch).toBe(60);
   });
+
+  it("refreshes the frozen snapshot when play(snapshot) is called from paused", () => {
+    vi.useFakeTimers();
+    const { transport, played, advance } = setup();
+    transport.play(snapshot);
+    advance(500);
+    transport.pause();
+    expect(transport.getState()).toMatchObject({ status: "paused", positionBeats: 1 });
+    const updated: TextPlaybackSnapshot = {
+      sourceText: "| Dm A |", lengthBeats: 4, beatsPerBar: 4,
+      notes: [
+        { pitch: 62, startBeat: 0, durationBeats: 2, velocity: 88 },
+        { pitch: 69, startBeat: 2, durationBeats: 2, velocity: 88 },
+      ],
+    };
+    transport.play(updated);
+    expect(transport.getState().status).toBe("playing");
+    expect(transport.getState().snapshot?.sourceText).toBe("| Dm A |");
+    expect(played[1]!.notes.map((n) => n.pitch)).toEqual([62, 69]);
+    // Shorter score past current beat restarts from 0
+    advance(1250);
+    transport.pause();
+    const shorter: TextPlaybackSnapshot = {
+      sourceText: "| Em |", lengthBeats: 2, beatsPerBar: 4,
+      notes: [{ pitch: 64, startBeat: 0, durationBeats: 2, velocity: 88 }],
+    };
+    transport.play(shorter);
+    expect(transport.getState().positionBeats).toBe(0);
+    expect(played[2]!.notes[0]).toMatchObject({ pitch: 64, startBeat: 0 });
+    // Empty replacement stops cleanly
+    transport.pause();
+    transport.play({ sourceText: "", lengthBeats: 0, beatsPerBar: 4, notes: [] });
+    expect(transport.getState()).toMatchObject({ status: "stopped", snapshot: undefined });
+  });
 });

@@ -77,7 +77,7 @@ test("P10.0-02 a long song opens at the readable scale and the page never scroll
   // P26 C6: the opening scale is the widest one where at least 80% of the card names are whole.
   const zoom = await workspace.getAttribute("data-zoom");
   const zoomLabel = zoom === "all" ? "全体" : `${zoom}小節`;
-  await expect(workspace.getByRole("button", { name: zoomLabel, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(workspace.getByRole("radio", { name: zoomLabel, exact: true })).toHaveAttribute("aria-checked", "true");
   const overflow = await page.evaluate(() => {
     const main = document.querySelector<HTMLElement>("#main-content");
     return Math.max(document.documentElement.scrollWidth - innerWidth, main ? main.scrollWidth - main.clientWidth : 0);
@@ -294,7 +294,7 @@ test("P10.0-04 names: 1–4 picks a candidate, F2 types one", async ({ page }) =
   await workspace.getByTestId("correction-review-count").focus();
   await page.keyboard.press("2");
   await expect(workspace.getByTestId("correction-inspector-name")).toHaveText(second);
-  await expect(inspector).toContainText("候補から選んだ名前（音を直すと自動に戻る）"); // P10.1 §11: chosen
+  await expect(inspector).toContainText("候補から選択"); // V411-02 3-3-2: the state is one short pill now
   // Bar 5 plays the same notes under the old name: offer the same fix, confirm, one step.
   await workspace.getByTestId("correction-same-fix").click();
   await page.getByRole("dialog", { name: "同じ直しを他にも反映" }).getByRole("button", { name: /反映する/ }).click();
@@ -437,7 +437,7 @@ test("P10.0-05 Ctrl+wheel keeps the beat under the pointer; the wheel scrolls si
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
-  await expect(workspace.getByRole("button", { name: "16小節", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(workspace.getByRole("radio", { name: "16小節", exact: true })).toHaveAttribute("aria-checked", "false");
   await expect.poll(beatAt).toBeGreaterThan(before - 0.5);
   expect(Math.abs((await beatAt()) - before)).toBeLessThan(0.5);
 
@@ -507,7 +507,7 @@ test("P10.0-06 root letters from 14px, segment names stay in view, one row per p
   expect(new Set(pitches).size).toBe(pitches.length);
 
   // Zoomed in and scrolled into the first segment: its name is still on screen.
-  await workspace.getByRole("button", { name: "4小節", exact: true }).click();
+  await workspace.getByRole("radio", { name: "4小節", exact: true }).click();
   const scroller = workspace.getByTestId("correction-timeline-scroll");
   await scroller.evaluate((element) => { element.scrollLeft = element.clientWidth * 1.2; });
   const name = workspace.getByTestId("correction-segment").first().locator(".lv-cw-segment-name");
@@ -515,7 +515,7 @@ test("P10.0-06 root letters from 14px, segment names stay in view, one row per p
 
   // 768: cards at least 22px wide always show something (a root letter at the least).
   await page.setViewportSize({ width: 768, height: 640 });
-  await workspace.getByRole("button", { name: "16小節", exact: true }).click();
+  await workspace.getByRole("radio", { name: "16小節", exact: true }).click();
   const empty = await workspace.getByTestId("correction-card").evaluateAll((cards) => cards
     .filter((card) => card.getBoundingClientRect().width >= 22 && !card.querySelector(".lv-cw-card-name")?.textContent)
     .length);
@@ -604,35 +604,31 @@ test("P10.1 the control bar is on top, then 曲全体・小節・区切り・コ
   await expect(workspace.locator(".lv-cw-transport, .lv-cw-tools")).toHaveCount(0);
   // 再生 and 表示 always share the first line of the bar.
   const playY = (await workspace.getByRole("group", { name: "再生" }).boundingBox())!.y;
-  const viewY = (await workspace.getByRole("group", { name: "表示" }).boundingBox())!.y;
+  const viewY = (await workspace.getByRole("radiogroup", { name: "表示" }).boundingBox())!.y;
   expect(Math.abs(playY - viewY)).toBeLessThan(4);
   // 8 bars sits between 16 and 4.
-  const zooms = await workspace.getByRole("group", { name: "表示" }).getByRole("button").evaluateAll((buttons) => buttons.map((button) => button.getAttribute("aria-label")));
+  const zooms = await workspace.getByRole("radiogroup", { name: "表示" }).getByRole("radio").evaluateAll((radios) => radios.map((radio) => radio.getAttribute("aria-label")));
   expect(zooms).toEqual(["全体", "16小節", "8小節", "4小節"]);
-  await workspace.getByRole("button", { name: "8小節", exact: true }).click();
-  await expect(workspace.getByRole("button", { name: "8小節", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await workspace.getByRole("radio", { name: "8小節", exact: true }).click();
+  await expect(workspace.getByRole("radio", { name: "8小節", exact: true })).toHaveAttribute("aria-checked", "true");
 });
 
 test("P10.1 plays from the selected card or from the start; following turns on with every play", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const play = workspace.getByTestId("correction-play-song");
-  const position = workspace.getByTestId("correction-position");
   const follow = workspace.getByTestId("correction-follow");
 
   // Nothing selected on open: from the start.
   await expect(workspace.getByTestId("correction-inspector-empty")).toContainText("カードを押すと、ここに音と名前が出ます。");
-  await expect(position).toHaveText("1.1 から ／ 8小節");
   await expect(play).toHaveAttribute("aria-label", "1.1 から再生（Space）"); // P10.2 §3: the first card in view
   await play.click();
   const tag = workspace.locator(".lv-cw-playline-tag");
   await expect(tag).toHaveText(/^1\.\d/);
-  await expect(position).toHaveText(/^1\.\d ／ 8小節$/);
   await play.click();
 
   // A card selected: from that card; following was turned off by hand and comes back on.
   await workspace.getByTestId("correction-card").nth(3).click();
-  await expect(position).toHaveText("4.1 から ／ 8小節");
   await expect(play).toHaveAttribute("aria-label", "4.1 から再生（Space）");
   await follow.click();
   await expect(follow).toHaveAttribute("aria-pressed", "false");
@@ -652,7 +648,6 @@ test("P10.1 plays from the selected card or from the start; following turns on w
   }, { x: box.x + box.width - 8, top: box.y, bottom: Math.min(box.y + box.height, 900) });
   await page.mouse.click(box.x + box.width - 8, empty!);
   await expect(workspace.locator('[data-testid="correction-card"][aria-pressed="true"]')).toHaveCount(0);
-  await expect(position).toHaveText("1.1 から ／ 8小節");
 });
 
 // ---- P10.1 keys and selection ----------------------------------------------------------
@@ -661,13 +656,13 @@ test("P10.1 Space plays and stops after any button or checkbox, without pressing
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const play = workspace.getByTestId("correction-play-song");
-  const zoom16 = workspace.getByRole("button", { name: "16小節", exact: true });
-  await workspace.getByRole("button", { name: "全体", exact: true }).click();
+  const zoom16 = workspace.getByRole("radio", { name: "16小節", exact: true });
+  await workspace.getByRole("radio", { name: "全体", exact: true }).click();
   await zoom16.click();
-  await workspace.getByRole("button", { name: "全体", exact: true }).click(); // focus stays on 全体
+  await workspace.getByRole("radio", { name: "全体", exact: true }).click(); // focus stays on 全体
   await page.keyboard.press("Space");
   await expect(play).toHaveAttribute("aria-pressed", "true");
-  await expect(zoom16).toHaveAttribute("aria-pressed", "false"); // the focused button was not pressed again
+  await expect(zoom16).toHaveAttribute("aria-checked", "false"); // the focused option was not chosen again
   await page.keyboard.press("Space");
   await expect(play).toHaveAttribute("aria-pressed", "false");
 
@@ -706,7 +701,7 @@ test("P10.1 no focus ring after a mouse press and Esc; Tab still shows it", asyn
   await workspace.getByTestId("correction-select-above-line").click();
   await page.keyboard.press("Escape");
   expect(await ring()).toBe(false);
-  await workspace.getByRole("button", { name: "16小節", exact: true }).click();
+  await workspace.getByRole("radio", { name: "16小節", exact: true }).click();
   await page.keyboard.press("Escape");
   expect(await ring()).toBe(false);
   await page.keyboard.press("Tab");
@@ -768,7 +763,7 @@ test("P10.1 names follow the notes: automatic changes with a notice, a typed nam
   const workspace = page.getByTestId("correction-workspace");
   await selectCard(page, 0); // C
   const name = workspace.getByTestId("correction-inspector-name");
-  await expect(workspace.getByTestId("correction-name-tag")).toHaveText("自動の名前（音を直すと変わる）");
+  await expect(workspace.getByTestId("correction-name-tag")).toHaveText("自動判定");
   await workspace.getByTestId("correction-mode-edit").click();
   await workspace.getByTestId("correction-add-note").click();
   await workspace.getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(10).click(); // B♭
@@ -783,77 +778,14 @@ test("P10.1 names follow the notes: automatic changes with a notice, a typed nam
   await editor.press("ArrowRight");
   await editor.press("Enter");
   const typed = (await name.textContent())!;
-  await expect(workspace.getByTestId("correction-name-tag")).toHaveText("手で打った名前");
+  await expect(workspace.getByTestId("correction-name-tag")).toHaveText("手入力で固定");
   await workspace.getByTestId("correction-note-list").getByRole("button", { name: "外す" }).first().click();
   await expect(name).toHaveText(typed);
   const suggestion = workspace.getByTestId("correction-name-suggestion");
   await expect(suggestion).toContainText("音からの判別：");
-  await suggestion.getByRole("button", { name: "この名前にする" }).click();
-  await expect(workspace.getByTestId("correction-name-tag")).toHaveText("自動の名前（音を直すと変わる）");
+  await suggestion.getByRole("button", { name: "このコードにする" }).click();
+  await expect(workspace.getByTestId("correction-name-tag")).toHaveText("自動判定");
 });
-
-test("P10.1 BPM sets the speed of the sound and the playhead together, can be undone, and is saved", async ({ page }) => {
-  await importScenario(page, "plain-8");
-  const workspace = page.getByTestId("correction-workspace");
-  const tempo = workspace.getByTestId("correction-tempo");
-  await expect(tempo).toHaveValue("120");
-  await workspace.getByRole("button", { name: "4小節", exact: true }).click();
-
-  /** Beats the playhead moves in about 600 ms. */
-  const beatsPerSlice = async () => {
-    await workspace.getByTestId("correction-play-song").click();
-    const line = workspace.getByTestId("correction-playhead");
-    await expect(line).toBeAttached();
-    const moved = await line.evaluate((element) => new Promise<number>((resolve) => {
-      const x = () => new DOMMatrixReadOnly(getComputedStyle(element).transform).m41;
-      const px = Number.parseFloat(getComputedStyle(element.parentElement!).getPropertyValue("--lv-cw-beat"));
-      requestAnimationFrame(() => {
-        const start = x();
-        const t0 = performance.now();
-        setTimeout(() => resolve(((x() - start) / px) / ((performance.now() - t0) / 600)), 600);
-      });
-    }));
-    await workspace.getByTestId("correction-play-song").click();
-    return moved;
-  };
-  const at120 = await beatsPerSlice();
-  await tempo.fill("60");
-  await tempo.press("Enter");
-  await expect(tempo).toHaveValue("60");
-  await expect(workspace.getByTestId("correction-tempo-midi")).toHaveAttribute("title", "MIDI の値（120）に戻す");
-  await expect(workspace.getByTestId("capture-analysis-preset-summary")).not.toContainText("BPM");
-  await lastEdit(page, "テンポを 120 → 60");
-  const at60 = await beatsPerSlice();
-  expect(at120 / at60).toBeGreaterThan(1.6);
-  expect(at120 / at60).toBeLessThan(2.5);
-
-  // Out of range goes back; ↑ adds one; Ctrl+Z undoes.
-  await tempo.fill("999");
-  await tempo.press("Enter");
-  await expect(tempo).toHaveValue("60");
-  await tempo.focus();
-  await tempo.press("ArrowUp");
-  await expect(tempo).toHaveValue("61");
-  await editCount(page, 2);
-  await lastEdit(page, "テンポを 60 → 61");
-  await tempo.blur(); // in the field Ctrl+Z is the field's own text undo
-  await page.keyboard.press("Control+z");
-  await expect(tempo).toHaveValue("60");
-  await editCount(page, 1);
-  await lastEdit(page, "テンポを 120 → 60");
-
-  // Saved with the progression.
-  await openRecommendedRanges(page);
-  await workspace.getByTestId("correction-recommended").getByRole("button").first().click();
-  const form = workspace.getByTestId("correction-save-form");
-  await form.getByTestId("correction-save-name").fill("テンポ 60");
-  await form.getByTestId("correction-save-direct").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
-  await expect(page.locator("[data-progression-detail-view]").getByTestId("correction-tempo")).toHaveValue("60");
-});
-
-// ---- P10.2 playback ----------------------------------------------------------------------
 
 interface SongRequest { type: string; fromBeat: number; bpm: number; notes: { pitch: number; startBeat: number; velocity: number }[] }
 /** The last song request (the E2E build keeps it on window; P10.2 §2). */
@@ -916,7 +848,6 @@ test("P10.2 with no card selected the song starts at the first card in view, mar
   await importScenario(page, "long-64");
   const workspace = page.getByTestId("correction-workspace");
   const scroll = workspace.getByTestId("correction-timeline-scroll");
-  const position = workspace.getByTestId("correction-position");
   const cue = workspace.locator("[data-start-cue]");
   await expect(cue).toHaveCount(1);
   await expect(cue).toHaveAttribute("aria-label", /^1小節1拍/);
@@ -934,7 +865,6 @@ test("P10.2 with no card selected the song starts at the first card in view, mar
   await expect(cue).not.toHaveAttribute("data-card-id", passed!);
   const label = (await cue.getAttribute("aria-label"))!;
   const [, bar, beat] = /^(\d+)小節(\d+)拍/.exec(label)!;
-  await expect(position).toHaveText(new RegExp(`^${bar}\\.${beat} から ／ \\d+小節$`));
   await expect(workspace.getByTestId("correction-play-song")).toHaveAttribute("aria-label", `${bar}.${beat} から再生（Space）`);
   await page.locator("body").press("Space");
   await expect(workspace.locator(".lv-cw-playline-tag")).toHaveText(new RegExp(`^${bar}\\.`));
@@ -947,14 +877,15 @@ test("P10.2 ⏮ and Home go to the start; playing, the song starts over", async 
   const workspace = page.getByTestId("correction-workspace");
   const scroll = workspace.getByTestId("correction-timeline-scroll");
   const play = workspace.getByTestId("correction-play-song");
-  await workspace.getByTestId("correction-go-start").evaluate((element) => element.getAttribute("title")).then((title) => expect(title).toBe("曲の先頭へ（Home）"));
+  // V411-02 3-1: the words are the button's name; no native title repeats them.
+  await expect(workspace.getByTestId("correction-go-start")).toHaveAttribute("aria-label", "曲の先頭へ（Home）");
+  expect(await workspace.getByTestId("correction-go-start").getAttribute("title")).toBeNull();
 
   await scroll.evaluate((element) => { element.scrollLeft = 900; });
   await selectCard(page, 4);
   await workspace.getByTestId("correction-go-start").click();
   await expect(workspace.locator('[data-testid="correction-card"][aria-pressed="true"]')).toHaveCount(0);
   await expect.poll(() => scroll.evaluate((element) => element.scrollLeft)).toBe(0);
-  await expect(workspace.getByTestId("correction-position")).toHaveText(/^1\.1 から ／ \d+小節$/);
 
   await selectCard(page, 4);
   await play.click();
@@ -1001,7 +932,6 @@ test("P10.2 a click anywhere on the bar row selects the card on that bar's first
   const barWidth = box.width / 8;
   // Not on the number: the right part of bar 3.
   await page.mouse.move(box.x + barWidth * 2.8, box.y + box.height / 2);
-  await expect(ruler).toHaveAttribute("title", "3小節の頭のカードを選ぶ");
   await page.mouse.click(box.x + barWidth * 2.8, box.y + box.height / 2);
   await expect(workspace.locator('[data-testid="correction-card"][aria-pressed="true"]')).toHaveAttribute("aria-label", /^3小節1拍/);
   await expect(workspace.getByTestId("correction-play-song")).toHaveAttribute("aria-pressed", "false"); // 押して鳴らす does not play from the bar row
@@ -1135,53 +1065,14 @@ test("P10.2 the ⚙ menu holds 凡例を出す and the card switch lives in the 
   await expect(page.getByTestId("correction-legend")).toBeVisible();
 });
 
-test("P10.2 the tempo changes by dragging up and down and by the wheel, one history entry each; ↺ MIDI goes back", async ({ page }) => {
-  await importScenario(page, "plain-8");
-  const workspace = page.getByTestId("correction-workspace");
-  const tempo = workspace.getByTestId("correction-tempo");
-  const point = await center(tempo);
-  await page.mouse.move(point.x, point.y);
-  await page.mouse.down();
-  await page.mouse.move(point.x, point.y - 20, { steps: 5 }); // 4px a step
-  await expect(tempo).toHaveValue("125");
-  await editCount(page, 0); // nothing in the history while dragging
-  await page.mouse.move(point.x, point.y - 40, { steps: 5 });
-  await page.mouse.up();
-  await expect(tempo).toHaveValue("130");
-  await editCount(page, 1);
-  await lastEdit(page, "テンポを 120 → 130");
-  await expect(tempo).not.toBeFocused(); // a press is for dragging, not typing
-
-  await page.mouse.move(point.x, point.y);
-  for (let i = 0; i < 3; i += 1) await page.mouse.wheel(0, 100);
-  await expect(tempo).toHaveValue("127");
-  await editCount(page, 2);
-  await lastEdit(page, "テンポを 130 → 127");
-
-  await page.keyboard.press("Control+z");
-  await expect(tempo).toHaveValue("130");
-  const midi = workspace.getByTestId("correction-tempo-midi");
-  await expect(midi).toHaveAttribute("title", "MIDI の値（120）に戻す");
-  await midi.click();
-  await expect(tempo).toHaveValue("120");
-  await expect(midi).toHaveCount(0);
-
-  // A double-click types.
-  await tempo.dblclick();
-  await expect(tempo).toBeFocused();
-  await page.keyboard.type("90");
-  await page.keyboard.press("Enter");
-  await expect(tempo).toHaveValue("90");
-});
-
 test("P10.2 「最初からやり直す」 asks first; 戻る keeps everything, confirming goes back to the import, with no leave question", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   await selectCard(page, 0);
   await workspace.getByTestId("correction-mode-edit").click();
   await workspace.getByTestId("correction-note-list").getByRole("button", { name: "外す" }).first().click();
-  await workspace.getByTestId("correction-tempo").fill("100");
-  await workspace.getByTestId("correction-tempo").press("Enter");
+  // V420-UI-3: the tempo is fixed on this screen now, so the second edit is another note.
+  await workspace.getByTestId("correction-note-list").getByRole("button", { name: "外す" }).first().click();
   await workspace.getByTestId("correction-segment").first().click();
   await editCount(page, 2);
 
@@ -1197,7 +1088,6 @@ test("P10.2 「最初からやり直す」 asks first; 戻る keeps everything, 
   await workspace.getByTestId("correction-restart").click();
   await page.getByRole("dialog", { name: "最初からやり直しますか？" }).getByRole("button", { name: "最初からやり直す" }).click();
   await editCount(page, 0);
-  await expect(workspace.getByTestId("correction-tempo")).toHaveValue("120");
   await expect(workspace.getByTestId("correction-save-form")).toHaveAttribute("data-whole"); // no range: the whole song (addendum 2)
   await expect(workspace.getByTestId("correction-inspector-empty")).toBeVisible();
   await expect(workspace.getByTestId("correction-undo")).toBeDisabled(); // the history is empty too
@@ -1270,7 +1160,7 @@ test("P26 C9b: a recommended range scrolls its first bar to one bar from the lef
   await page.setViewportSize({ width: 1440, height: 900 });
   await importScenario(page, "long-64");
   const workspace = page.getByTestId("correction-workspace");
-  await workspace.getByRole("button", { name: "4小節", exact: true }).click();
+  await workspace.getByRole("radio", { name: "4小節", exact: true }).click();
   await expect(workspace.getByTestId("card-preview-sound-toggle")).toHaveAttribute("aria-pressed", "true");
   const scroll = workspace.getByTestId("correction-timeline-scroll");
   const width = await scroll.evaluate((element) => element.clientWidth);
@@ -1311,7 +1201,7 @@ test("P10.2 addendum 1: the panel is おすすめ on top, the card in the middle
   const y = async (locator: ReturnType<Page["locator"]>) => (await locator.boundingBox())!.y;
   expect(await y(toggle)).toBeLessThan(await y(workspace.getByTestId("correction-inspector")));
   expect(await y(workspace.getByTestId("correction-inspector"))).toBeLessThan(await y(workspace.getByTestId("correction-save-form")));
-  await expect(toggle).toHaveText("▸ おすすめの範囲（6）");
+  await expect(toggle).toContainText("おすすめの範囲（6）");
   await expect(workspace.getByTestId("correction-save-form").getByTestId("correction-recommended-toggle")).toHaveCount(0);
   await toggle.click();
   const list = workspace.getByTestId("correction-recommended");
@@ -1332,7 +1222,7 @@ test("P10.2 addendum 1: chord tones only when they differ; the missing ones are 
   const missing = tones.locator('[data-testid="correction-addable"] button');
   await expect(missing).toHaveCount(1);
   await expect(missing).toHaveText(/^＋[A-G]/);
-  await expect(tones.getByRole("heading")).toHaveAttribute("title", /点線の音は、名前の構成音にあって今の音に無い音です。/);
+  await expect(tones.getByRole("heading").locator(".lv-tip")).toHaveAttribute("data-tip", /点線の音は、コードの構成音にあって今の音に無い音です。/);
   await expect(workspace.getByTestId("correction-inspector")).not.toContainText("足すかは耳で");
   await missing.click();
   await expect(workspace.getByTestId("correction-tones")).toHaveCount(0); // added back: no difference
@@ -1371,7 +1261,6 @@ test("P10.3 a decided range is a chip in the save form, not a sentence; × or Es
   await cards.nth(6).click({ button: "right" });
   await expect(chip.locator(".lv-cw-chip-long")).toBeVisible();
   await expect(chip.locator(".lv-cw-chip-long")).toHaveText("保存する範囲 6〜7小節・2コード");
-  await expect(chip).toHaveAttribute("title", "保存する範囲 6〜7小節・2コード");
   await expect(workspace.getByTestId("correction-notice")).toHaveText(""); // nothing written in the bar
   await expect(announce).toHaveText("保存する範囲を 6〜7小節（2コード）にしました");
   await expect(announce).toHaveClass(/sr-only/); // read out, not shown
@@ -1469,7 +1358,7 @@ test("C9l: the MIDI capture keys and roll start together, the body does not scro
   for (const [width, height] of [[1440, 900], [1280, 720]] as const) {
     await page.setViewportSize({ width, height });
     for (const zoom of ["全体", "8小節", "4小節"] as const) {
-      await workspace.getByRole("button", { name: zoom, exact: true }).click();
+      await workspace.getByRole("radio", { name: zoom, exact: true }).click();
       await page.waitForTimeout(200);
       const measured = await page.evaluate(() => {
         const body = document.querySelector<HTMLElement>(".lv-cw-body")!;

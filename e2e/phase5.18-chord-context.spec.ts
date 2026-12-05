@@ -148,7 +148,7 @@ test("P5.18.1 selects a preset and key before confirming a Vault source from Bas
   await openApp(page);
   await createSavedProgression(page, "P5.18.1 Bassline source picker");
   await openVault(page);
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
   await bassPracticeFromVault(page, "P5.18.1 Bassline source picker");
 
   const bassline = page.getByTestId("bassline-echo-view");

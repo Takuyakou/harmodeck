@@ -197,6 +197,46 @@ describe("P23-15 progression page header", () => {
     expect(vi.mocked(m.props.updateProgressionBlock).mock.calls[0]![2].memo).toContain("朝のループ（1〜4小節）");
   });
 
+  it("V411-02 §2-2: an overwrite stamps updatedAt; nothing changed means nothing is saved", async () => {
+    const m = await mount();
+    expect(m.button("上書き保存")!.disabled).toBe(true);
+    await m.click("上書き保存");
+    expect(m.props.updateProgressionBlock).not.toHaveBeenCalled();
+
+    await type(m.container.querySelector<HTMLInputElement>("input[aria-label='メモ']")!, "サビ前に");
+    await m.click("上書き保存");
+    const changes = vi.mocked(m.props.updateProgressionBlock).mock.calls[0]![2];
+    const updatedAt = changes.updatedAt;
+    expect(typeof updatedAt).toBe("string");
+    expect(Number.isNaN(Date.parse(String(updatedAt)))).toBe(false);
+    expect(Math.abs(Date.parse(String(updatedAt)) - Date.now())).toBeLessThan(60_000);
+    // The date is not a change of its own: it travels with the file's own edits only.
+    expect(changes.memo).toContain("サビ前に");
+  });
+
+  it("V411-02 §3-2-2: 共通, then the song's own number, puts 鳴らす速さ back on 曲", async () => {
+    const m = await mount();
+    const song = () => m.container.querySelector<HTMLButtonElement>("[data-testid='correction-bpm-song']")!;
+    const global = () => m.container.querySelector<HTMLButtonElement>("[data-testid='correction-bpm-global']")!;
+    const input = m.container.querySelector<HTMLInputElement>("[data-testid='correction-tempo']")!;
+    expect(song().getAttribute("aria-pressed")).toBe("true");
+
+    await act(async () => global().click());
+    expect(global().getAttribute("aria-pressed")).toBe("true");
+    expect(song().getAttribute("aria-pressed")).toBe("false");
+
+    // The number is inside the 曲 cell: a press there (the start of a drag) returns to the song's tempo.
+    await act(async () => { input.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
+    expect(song().getAttribute("aria-pressed")).toBe("true");
+    expect(global().getAttribute("aria-pressed")).toBe("false");
+
+    // 共通 again, then a plain click on the cell's gap: same result, and the drag itself is untouched.
+    await act(async () => global().click());
+    expect(global().getAttribute("aria-pressed")).toBe("true");
+    await act(async () => { input.focus(); });
+    expect(song().getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("H1: a progression without its own name shows the song's title with its bars; a new name keeps the bars", async () => {
     const m = await mount({ block: block({ memo: "自由メモ" }) });
     expect(m.title()).toBe("夜のスケッチ（1〜4小節）");

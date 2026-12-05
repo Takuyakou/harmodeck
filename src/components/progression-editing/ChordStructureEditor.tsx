@@ -50,7 +50,7 @@ export function ChordStructureEditor({
       <legend className="text-xs text-[var(--lv-text-muted)]">
         {text.chordStructure}
       </legend>
-      <div className="mt-2 grid grid-cols-3 gap-2">
+      <div className="lv-chord-structure-grid mt-2 grid gap-2">
         <StructureSelect
           label={text.root}
           value={String(chord.root)}

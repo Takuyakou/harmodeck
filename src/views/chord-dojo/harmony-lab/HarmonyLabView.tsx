@@ -16,8 +16,13 @@ import { harmonyKeyName, harmonyKeyTonicName } from "../../../domain/harmonyLab/
 import { writtenPitchOf } from "../../../domain/harmonyLab/chordSpelling";
 import { renderKeyText } from "../../../domain/harmonyLab/keyText";
 import type {
-  CompareExample, HarmonyJudgeStrictness, HarmonyKey, HarmonyLabFile, HarmonyMode, HarmonyStepSpec, HarmonyTonality,
+  CompareExample, HarmonyKey, HarmonyLabFile, HarmonyMode, HarmonyPhase, HarmonyStepSpec, HarmonyTonality,
 } from "../../../domain/harmonyLab/types";
+import {
+  createMissTracker, drillPhase, drillState, isMissCandidate, lapPassed, sameDayKeys, trackMiss,
+  MAX_MISSES, REVEAL_AFTER_MISSES, type HarmonyQueue, type MissTracker,
+} from "../../../domain/harmonyLab/progress";
+import { nextDelayAvailableAt } from "../../../domain/chordDojo/guidedCourse/review";
 import {
   createVoiceLeadingSession, judgeVoiceLeading, noteOff, noteOn, startCard,
   SETTLE_MS, type VoiceLeadingResult, type VoiceLeadingSession,
@@ -33,19 +38,20 @@ import { GrandStaff } from "../GrandStaff";
 import { useDojoFingering } from "../useDojoFingering";
 import type { FingeringChord } from "../fingering";
 import { ComparePanel } from "./ComparePanel";
+import { StageSteps, type StageStep } from "../../../components/practice/StageSteps";
 import { PracticeCard } from "../PracticeFrame";
 import { HoverTip } from "../../../components/ui";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
 import { useCardStrip } from "./harmonyLabStrip";
 import {
-  chordSymbolOfStep, harmonyDrillTabLabel, harmonyDrillTitle, harmonyStepFunctions, harmonyTrackLabel, harmonyUnitLabel, harmonyUnitTitle,
-  isCarryRelease, newHarmonyAttemptId, nextHarmonyStep, useLowWindow,
+  chordSymbolOfStep, harmonyConcealedFeedback, harmonyDrillTabLabel, harmonyDrillTitle, harmonyStageButtons, harmonyStepFunctions,
+  harmonyTrackLabel, harmonyUnitLabel, harmonyUnitTitle, isCarryRelease, newHarmonyAttemptId, nextHarmonyStep, useLowWindow,
 } from "./harmonyLabSession";
 import { VoiceLeadingFeedback, type HarmonyFeedbackStatus } from "./VoiceLeadingFeedback";
 import "./harmonyLab.css";
 import { tallMarkScale, useStageFit } from "../tallKeyHeight";
 import {
-  FLOW_AUTO_MS, flowGoal, flowStreak, flowStreakHit, flowStreakMiss, nextFlowStep, readFlowAuto, streakMilestone, writeFlowAuto,
+  FLOW_AUTO_MS, flowStreak, flowStreakHit, flowStreakMiss, nextFlowStep, readFlowAuto, streakMilestone, writeFlowAuto,
 } from "./harmonyLabFlow";
 
 const KEYS = Array.from({ length: 12 }, (_, index) => index as HarmonyKey);
@@ -66,17 +72,19 @@ export interface HarmonyLabViewProps {
     readonly key: HarmonyKey;
     readonly mode: HarmonyMode;
     readonly attemptId: string;
+    readonly phase?: HarmonyPhase;
+    readonly queue?: HarmonyQueue;
   };
   readonly midiView: MidiConnectionView;
   readonly connected: boolean;
   readonly onBack: () => void;
-  /** A new key starts a new attempt (the same trial is never continued in another key). */
-  readonly onKeyChange: (key: HarmonyKey) => void;
-  readonly onModeChange: (mode: HarmonyMode) => void;
   /** Another drill of Track 1 (a form/unit tab or 「次へ」) is opened as a fresh attempt. */
   readonly onDrillChange: (unitId: string, drillId: string) => void;
   /** FLOW-01: the cleared lap goes on in another key and/or mode of the same drill (one fresh attempt). */
-  readonly onContinue?: (key: HarmonyKey, mode: HarmonyMode) => void;
+  readonly onContinue: (next: {
+    readonly unitId?: string; readonly drillId?: string; readonly key: HarmonyKey; readonly mode: HarmonyMode;
+    readonly phase?: HarmonyPhase; readonly queue?: HarmonyQueue;
+  }) => void;
   readonly onRecorded?: (file: HarmonyLabFile) => void;
 }
 
@@ -110,18 +118,29 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   const examples = useMemo(() => (spec ? compareExamples(entry.unitId, entry.key, spec.examples) : NO_EXAMPLES), [entry.key, entry.unitId, spec]);
   const tonality = spec?.tonality ?? "major";
   const [attempt, setAttempt] = useState<AttemptState>({ attemptId: entry.attemptId, stepIndex: 0, assisted: false, revealed: false });
-  const [strictness, setStrictness] = useState<HarmonyJudgeStrictness>(entry.mode === "recall" ? "chord-match" : "voice-leading");
-  const [fingeringOn, setFingeringOn] = useState(true);
-  /** Control 4-a: the grand staff is on by default; OFF gives the cards the whole stage width. */
-  const [staffVisible, setStaffVisible] = useState(true);
+  const phase = entry.phase;
+  const queue = entry.queue;
+  const inQueue = queue !== undefined;
+  const guidePhase = phase === "same-day-guide" || phase === "review-guide";
+  const testPhase = phase === "delay" || phase === "check";
+  const mode: HarmonyMode = phase === undefined || phase === "free" ? entry.mode : guidePhase ? "guided" : "recall";
+  const fingeringOn = true;
   const [complete, setComplete] = useState(false);
+  const [misses, setMisses] = useState(0);
+  const [revealedCards, setRevealedCards] = useState<ReadonlySet<number>>(new Set());
+  const [missShown, setMissShown] = useState<"wrong" | "voice-hint">();
+  const missesRef = useRef(0);
+  const missesByCard = useRef(new Map<number, number>());
+  const revealedCardsRef = useRef(new Set<number>());
+  const tracker = useRef<MissTracker>(createMissTracker());
+  const [passedLap, setPassedLap] = useState(false);
+  const [queueNow, setQueueNow] = useState<HarmonyQueue | undefined>(queue);
   // FLOW-01: the roomy stage hands its spare height to the keyboard (150px up to 210px).
-  const { roomy, extra: keyExtra } = useStageFit(`${entry.unitId}/${entry.drillId}/${entry.mode}/${entry.key}/${staffVisible ? "staff" : "no-staff"}/${complete ? "clear" : "run"}`, 60);
+  const { roomy, extra: keyExtra } = useStageFit(`${entry.unitId}/${entry.drillId}/${mode}/${entry.key}/${phase ?? "none"}/${complete ? "clear" : "run"}`, 60);
   /** FLOW-01: the card just passed (its burst plays once), the streak, and whether this lap had a miss. */
   const [hit, setHit] = useState<{ readonly index: number; readonly n: number }>();
   const [streak, setStreak] = useState(() => flowStreak());
-  const [clean, setClean] = useState(true);
-  const missedCard = useRef(-1);
+  const clean = misses === 0;
   const [auto, setAuto] = useState(() => readFlowAuto());
   /** The countdown to the next key: running until it opens, or stopped by the player's hand. */
   const [countdown, setCountdown] = useState<"idle" | "running" | "stopped">("idle");
@@ -131,11 +150,14 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   const [file, setFile] = useState<HarmonyLabFile>();
   const [error, setError] = useState<string>();
 
-  const concealed = entry.mode === "recall" && !attempt.revealed;
-  const revealed = entry.mode === "guided" || attempt.revealed;
+  const concealed = mode === "recall" && !attempt.revealed;
+  const cardRevealed = revealedCards.has(attempt.stepIndex) && !complete;
+  const revealed = mode === "guided" || attempt.revealed || cardRevealed;
+  const staffVisible = mode === "guided" || attempt.revealed;
+  const soundLocked = concealed && !complete;
   const step: HarmonyStepSpec | undefined = steps[attempt.stepIndex];
+  const keys = useMemo(() => sameDayKeys(entry.unitId, entry.drillId), [entry.drillId, entry.unitId]);
   const record = file ? drillRecordOf(file, entry.unitId, entry.drillId) : undefined;
-  const recommended = spec?.defaultKeys ?? [];
   const unitDrills = spec?.unit.drills ?? [];
   const isUnit2 = entry.unitId === UNIT2_UNIT_ID;
 
@@ -153,13 +175,18 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   const completeRef = useRef(false);
   const assistedRef = useRef(false);
   const recordedRef = useRef(false);
+  /** V420 2-8: a 後日テスト / 腕試し lap that has begun (a card passed or one miss counted). */
+  const startedRef = useRef(false);
   const stepRef = useRef<HarmonyStepSpec | undefined>(step);
+  const modeRef = useRef<HarmonyMode>(mode);
+  modeRef.current = mode;
+  const pendingMiss = useRef(false);
   const stepsRef = useRef<readonly HarmonyStepSpec[]>(steps);
-  const strictnessRef = useRef<HarmonyJudgeStrictness>(strictness);
   const onRecordedRef = useRef(props.onRecorded);
+  const onContinueRef = useRef(props.onContinue);
+  onContinueRef.current = props.onContinue;
   stepRef.current = step;
   stepsRef.current = steps;
-  strictnessRef.current = strictness;
   assistedRef.current = attempt.assisted;
   onRecordedRef.current = props.onRecorded;
 
@@ -172,11 +199,20 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   useEffect(() => {
     let alive = true;
     runtimeHarmonyLabRepository().saveLastResume({
-      unitId: entry.unitId, drillId: entry.drillId, key: entry.key, mode: entry.mode, at: new Date().toISOString(),
-    }).then((loaded) => { if (alive) { setFile(loaded); setError(undefined); } })
+      unitId: entry.unitId, drillId: entry.drillId, key: entry.key, mode, at: new Date().toISOString(),
+    }).then((loaded) => {
+      if (!alive) return;
+      setFile(loaded); setError(undefined);
+      if (phase === undefined) {
+        const rec = drillRecordOf(loaded, entry.unitId, entry.drillId);
+        const next = drillPhase(drillState(rec, Date.now(), keys), keys, rec);
+        const nextGuide = next.phase === "same-day-guide" || next.phase === "review-guide";
+        onContinueRef.current({ key: next.key, mode: next.phase === "free" ? entry.mode : nextGuide ? "guided" : "recall", phase: next.phase });
+      }
+    })
       .catch(() => { if (alive) setError("和声ラボの記録を読めませんでした。この記録はそのまま残しています。"); });
     return () => { alive = false; };
-  }, [entry.drillId, entry.key, entry.mode, entry.unitId, syncCarryNotes]);
+  }, [entry.drillId, entry.key, entry.mode, entry.unitId, keys, mode, phase, syncCarryNotes]);
 
   useEffect(() => {
     heldRef.current = new Set(heldNotes(defaultLiveMidiStore.getState().notes));
@@ -204,14 +240,16 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     stepIndexRef.current = 0;
     completeRef.current = false;
     recordedRef.current = false;
+    startedRef.current = false;
     setAttempt({ attemptId: newHarmonyAttemptId(), stepIndex: 0, assisted: false, revealed: false });
     setResult(undefined);
     setLastHint(undefined);
     setComplete(false);
     setRecorded(false);
     setHit(undefined);
-    setClean(true);
-    missedCard.current = -1;
+    setMisses(0); missesRef.current = 0; missesByCard.current = new Map();
+    setRevealedCards(new Set()); revealedCardsRef.current = new Set();
+    tracker.current = createMissTracker(); setMissShown(undefined); setPassedLap(false);
     setCountdown("idle");
     countdownStopped.current = false;
   }, [audio, clearSettle, syncCarryNotes]);
@@ -221,8 +259,13 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     carryNotes.current.clear();
     syncCarryNotes();
     recordedRef.current = true;
-    runtimeHarmonyLabRepository().recordDrillCompletion({
-      unitId: entry.unitId, drillId: entry.drillId, key: entry.key, mode: entry.mode, assisted: assistedRef.current,
+    const passed = mode === "guided" || phase === "free" ? true : lapPassed({ assisted: assistedRef.current, revealedCards: revealedCardsRef.current.size, misses: missesRef.current });
+    setPassedLap(passed);
+    if ((phase === "delay" || phase === "check") && queue) {
+      setQueueNow({ ...queue, results: [...queue.results, { unitId: entry.unitId, drillId: entry.drillId, key: entry.key, passed }] });
+    }
+    runtimeHarmonyLabRepository().recordLap({
+      unitId: entry.unitId, drillId: entry.drillId, phase: phase ?? "free", key: entry.key, mode, passed,
     }).then((next) => {
       setFile(next);
       setRecorded(true);
@@ -233,26 +276,36 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       setRecorded(false);
       setError("記録を保存できませんでした。もう一度お試しください。");
     });
-  }, [entry.drillId, entry.key, entry.mode, entry.unitId, syncCarryNotes]);
+  }, [entry.drillId, entry.key, entry.unitId, mode, phase, queue, syncCarryNotes]);
+
+  // V420 2-8: leaving a 後日テスト / 腕試し before its last card is one failed lap — but only when it had begun.
+  useEffect(() => () => {
+    if (!startedRef.current || recordedRef.current) return;
+    if (phase !== "delay" && phase !== "check") return;
+    void runtimeHarmonyLabRepository().recordLap({
+      unitId: entry.unitId, drillId: entry.drillId, phase, key: entry.key, mode, passed: false,
+    }).catch(() => undefined);
+  }, [entry.drillId, entry.key, entry.unitId, mode, phase]);
 
   /** One judgement of the physically held keys; returns it (undefined when there was nothing to say). */
   const judgeNow = useCallback((nowMs: number): { readonly status: string; readonly advance: boolean } | undefined => {
     const current = stepRef.current;
     if (!current || completeRef.current) return undefined;
     const held = [...heldRef.current].sort((left, right) => left - right);
-    if (!held.length) { setResult(undefined); return undefined; }
+    if (!held.length) { trackMiss(tracker.current, false, 0, nowMs); setMissShown(undefined); setResult(undefined); return undefined; }
     // V410-01: while only the previous card's keys are still coming up, the next card is not judged nor shown red.
     if (isCarryRelease(held, carryNotes.current)) {
       setResult(undefined);
       return undefined;
     }
-    const judgement = judgeVoiceLeading(voice.current, current, held, strictnessRef.current, nowMs, { keyPc: entry.key, tonality });
+    const judgement = judgeVoiceLeading(voice.current, current, held, "voice-leading", nowMs, { keyPc: entry.key, tonality });
     if (judgement.advance) {
       if (judgement.hint !== undefined) setLastHint(judgement.hint);
       const next = stepIndexRef.current + 1;
       setResult(undefined);
       // FLOW-01: every passed chord is a hit of the streak; its card plays the burst once.
       const passedIndex = stepIndexRef.current;
+      startedRef.current = true;
       setStreak(flowStreakHit());
       setHit((previous) => ({ index: passedIndex, n: (previous?.n ?? 0) + 1 }));
       if (next >= stepsRef.current.length) {
@@ -261,6 +314,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
         finish();
       } else {
         stepIndexRef.current = next;
+        tracker.current = createMissTracker(); setMissShown(undefined);
         setAttempt((state) => ({ ...state, stepIndex: next }));
         // Keep the notes the player has not lifted yet: their release belongs to the card that was just passed.
         carryNotes.current = new Set(held);
@@ -269,12 +323,22 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       }
       return judgement;
     }
-    // FLOW-01: a settled wrong chord ends the streak (once per card) and the lap is no longer ノーミス.
-    if (judgement.status === "wrong" && missedCard.current !== stepIndexRef.current) {
-      missedCard.current = stepIndexRef.current;
+    const candidate = isMissCandidate(current, held, carryNotes.current, judgement.status);
+    if (trackMiss(tracker.current, candidate, held.length, nowMs)) {
+      startedRef.current = true;
+      const card = stepIndexRef.current;
+      missesRef.current += 1; setMisses(missesRef.current);
+      const cardMisses = (missesByCard.current.get(card) ?? 0) + 1;
+      missesByCard.current.set(card, cardMisses);
       flowStreakMiss();
       setStreak(0);
-      setClean(false);
+      setMissShown(judgement.status === "voice-hint" ? "voice-hint" : "wrong");
+      if (modeRef.current === "recall" && cardMisses >= REVEAL_AFTER_MISSES && !revealedCardsRef.current.has(card)) {
+        revealedCardsRef.current = new Set([...revealedCardsRef.current, card]);
+        setRevealedCards(revealedCardsRef.current);
+      }
+    } else if (candidate && !tracker.current.counted) {
+      pendingMiss.current = true;
     }
     setResult(judgement);
     return judgement;
@@ -301,7 +365,8 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       if (!changed) return;
       const outcome = judgeNow(performance.now());
       clearSettle();
-      if (outcome?.status === "settling") {
+      const pending = pendingMiss.current; pendingMiss.current = false;
+      if (outcome?.status === "settling" || pending) {
         settleTimer.current = setTimeout(() => {
           settleTimer.current = undefined;
           judgeNow(performance.now());
@@ -316,7 +381,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   const stripLabels = useMemo(() => steps.map((item, index) => ({ degree: item.degreeLabel, ...(cardFunctions[index]?.kind ? { fn: cardFunctions[index]!.kind } : {}) })), [cardFunctions, steps]);
   const modelMatch = /^model:(\d+)$/.exec(audio.playingId ?? "");
   const stripFocus = modelMatch ? Number(modelMatch[1]) : complete ? steps.length - 1 : attempt.stepIndex;
-  const strip = useCardStrip(stripLabels, stripFocus, `${entry.unitId}/${entry.drillId}/${entry.key}/${entry.mode}/${roomy ? "roomy" : low ? "low" : "base"}`);
+  const strip = useCardStrip(stripLabels, stripFocus, `${entry.unitId}/${entry.drillId}/${entry.key}/${mode}/${roomy ? "roomy" : low ? "low" : "base"}`);
   const fingerChords = useMemo<readonly FingeringChord[]>(() => steps.map((item) => ({
     chord: chordSymbolOfStep(item),
     notes: [...item.expectedVoicing],
@@ -349,14 +414,25 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     return { ...base, notes, revision: snapshotRevision({ ...base, notes }) };
   }, [attempt.attemptId, attempt.stepIndex, entry.key, fingerPlans, step, tonality]);
 
+  const commonNotes = useMemo(() => {
+    const prev = steps[attempt.stepIndex - 1];
+    if (!revealed || !step || !prev) return [];
+    const before = new Set([...prev.lhNotes, ...prev.rhNotes]);
+    return [...step.lhNotes, ...step.rhNotes].filter((note) => before.has(note));
+  }, [attempt.stepIndex, revealed, step, steps]);
   const status: HarmonyFeedbackStatus = complete ? "complete"
     : !connected || result === undefined ? "idle" : result.status;
   const drillTitle = renderKeyText(harmonyDrillTitle(entry.unitId, entry.drillId), { keyPc: entry.key, tonality });
-  const instruction = entry.mode === "recall"
-    ? concealed
-      ? `${harmonyKeyName(entry.key, tonality)} の「${drillTitle}」を、見本なしで頭から弾いてください`
-      : "答えを見ながら弾けます。この試行は記録対象外です"
-    : "表示された鍵盤を順番に弾くと、次の和音へ進みます";
+  const keyName = harmonyKeyName(entry.key, tonality);
+  const instruction = cardRevealed && mode === "recall" && !attempt.revealed
+    ? "2 回外したので、この和音だけ見本を出しています。この周は記録しません"
+    : mode === "recall"
+      ? concealed
+        ? phase === "delay" ? `後日テスト：${keyName} で、見本なしで 1 回だけ弾きます`
+          : phase === "check" ? `腕試し：${keyName} で、見本なしで 1 回だけ弾きます`
+            : `${keyName} の「${drillTitle}」を、見本なしで頭から弾いてください`
+        : "答えを見ながら弾けます。この試行は記録対象外です"
+      : "表示された鍵盤を順番に弾くと、次の和音へ進みます";
 
   // where the drill tabs / 次の形へ go
   const formOf = (drillId: string): number => Number(/form([1-3])$/.exec(drillId)?.[1] ?? 0);
@@ -382,31 +458,80 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   };
   const switchForm = (form: number) => openDrill(entry.unitId, `${tonality}-form${form}`);
 
-  // ---- FLOW-01: what the cleared lap goes on to ---------------------------------------------------------------------
-  const goal = flowGoal(recommended);
-  const guidedDone = record?.guidedDoneKeys ?? [];
-  const recallDone = record?.recallDoneKeys ?? [];
-  const assistedLap = entry.mode === "recall" && attempt.assisted;
-  const guidedNow = complete && entry.mode === "guided" && !guidedDone.includes(entry.key) ? [...guidedDone, entry.key] : guidedDone;
-  const recallNow = complete && entry.mode === "recall" && !assistedLap && !recallDone.includes(entry.key) ? [...recallDone, entry.key] : recallDone;
-  const flowStep = complete ? nextFlowStep({
-    mode: entry.mode, key: entry.key, recommended, guidedDone: guidedNow, recallDone: recallNow,
-    assisted: assistedLap, hasNextDrill: nextTarget !== undefined,
-  }) : undefined;
-  const autoStep = flowStep?.kind === "key" || flowStep?.kind === "mode";
-  const mastered = guidedNow.length >= goal && recallNow.length >= goal;
-  const flowLabel = !flowStep ? "" : flowStep.kind === "key"
-    ? `次は ${harmonyKeyName(flowStep.key, tonality)}${flowStep.mode === "recall" ? "（見本なし）" : ""} →`
-    : flowStep.kind === "mode" ? `見本なしで ${harmonyKeyName(flowStep.key, tonality)} →`
-      : flowStep.kind === "retry" ? "答えを隠してもう一度"
+  // ---- V420: what the finished lap goes on to -----------------------------------------------------------------------
+  const assistedLap = mode === "recall" && attempt.assisted;
+  const state = drillState(record, Date.now(), keys);
+  const flowStep = complete && phase ? nextFlowStep({ phase, key: entry.key, passed: passedLap, keys, ...(queueNow ? { queue: queueNow } : {}), hasNextDrill: nextTarget !== undefined }) : undefined;
+  const autoStep = flowStep?.kind === "phase" || flowStep?.kind === "queue-next";
+  const mastered = complete && phase === "delay" && passedLap;
+  const recallPhase = mode === "recall" && phase !== "free";
+  // ---- V420-REL 1-3d: the four steps' words ---------------------------------------------------------------
+  const keyText = (key: HarmonyKey) => harmonyKeyName(key, tonality);
+  const delayTimeText = (iso: string | undefined): string | undefined => {
+    if (!iso) return undefined;
+    const at = new Date(Date.parse(iso));
+    if (Number.isNaN(at.getTime())) return undefined;
+    return `${at.getMonth() + 1}月${at.getDate()}日 ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")}`;
+  };
+  const reviewing = phase === "review-guide" || phase === "review-recall";
+  const firstKeyLap = entry.key === keys[0];
+  const failLine = assistedLap ? "答えを見ました" : revealedCards.size > 0 ? "見本を出しました" : `外し ${misses} 回（2 回まで）`;
+  const delayAt = record?.sameDayCompletedAt ? nextDelayAvailableAt(record.sameDayCompletedAt) : undefined;
+  const reviewDelayAt = record?.delayFrom ? nextDelayAvailableAt(record.delayFrom) : undefined;
+  const bandWords = ((): { readonly title: string; readonly detail?: string } | undefined => {
+    if (phase === "same-day-guide") return { title: "見本で 1 周弾きました", detail: `次は ② 見本なしで弾く（${keyText(keys[0])}）` };
+    if (phase === "review-guide") return { title: "見本で 1 周弾きました", detail: `次は ② 見本なしで弾く（${keyText(entry.key)}）` };
+    if (phase === "same-day-recall" || phase === "review-recall") {
+      if (!passedLap) return { title: "今回は記録しません", detail: failLine };
+      const at = delayTimeText(phase === "review-recall" ? reviewDelayAt : delayAt);
+      if (phase === "review-recall") return { title: "復習が終わりました", detail: at ? `④ 翌日のテストは ${at} から（別のキーで 1 回）` : "④ 翌日のテスト（別のキーで 1 回）" };
+      if (firstKeyLap) return { title: "合格", detail: `外し ${misses} 回 ・ 次は ③ 別のキーで弾く（${keyText(keys[1])}・見本なし）` };
+      return { title: "今日の分は終わりです", detail: at ? `④ 翌日のテストは ${at} から（別のキーで 1 回）` : "④ 翌日のテスト（別のキーで 1 回）" };
+    }
+    if (phase === "delay") {
+      return passedLap
+        ? { title: "習得しました", detail: `${keyText(entry.key)} ・ 外し ${misses} 回 ・ この${isUnit2 ? "形" : "小課題"}は「腕試し」に出るようになります` }
+        : { title: "不合格 — 復習します", detail: `同じキー（${keyText(entry.key)}）を、見本で 1 周 → 見本なしで合格するまで。テストは翌日にもう一度` };
+    }
+    return undefined;
+  })();
+  const stageBand = complete ? bandWords : undefined;
+  const clearTitle = !complete ? "" : stageBand ? stageBand.title
+    : phase === "free" ? "1 周しました（記録しません）"
+      : !passedLap ? "不合格 — 復習します" : "腕試し合格";
+  const failReason = assistedLap ? " ・答えを見ました" : revealedCards.size > 0 ? " ・見本を出しました" : misses > MAX_MISSES ? "（2 回まで）" : "";
+  const clearDetail = stageBand?.detail ?? `${keyName} ・ 外し ${misses} 回${recallPhase && !passedLap ? failReason : ""}`;
+  const legacyFlowLabel = !flowStep ? "" : flowStep.kind === "phase"
+    ? flowStep.phase === "review-guide" ? `復習：ガイドで ${keyText(flowStep.key)} →` : `見本なしで ${keyText(flowStep.key)} →`
+    : flowStep.kind === "retry" ? (mode === "recall" && phase !== "free" ? "もう一度（見本なし）" : "もう一度")
+      : flowStep.kind === "queue-next" ? "次の確認へ →"
         : flowStep.kind === "drill" ? (nextTarget?.label ?? "") : "";
+  // 1-3d: 見本で 1 周 → ② へ進む / 1 キー目 → ③ へ進む / delay and 復習 close with 和声ラボへ戻る.
+  const nextForm = isUnit2 && nextTarget ? Number(/form([1-3])$/.exec(nextTarget.drillId)?.[1] ?? 0) : 0;
+  const nextFormTonality: HarmonyTonality = nextTarget?.drillId.startsWith("minor") ? "minor" : "major";
+  const bandBack = !inQueue && (phase === "review-recall" || phase === "delay") && passedLap;
+  const stageFlowLabel = !flowStep ? ""
+    : phase === "delay" && !passedLap ? "復習を始める"
+      : bandBack ? "和声ラボへ戻る"
+        : flowStep.kind === "phase" ? (phase === "same-day-recall" ? "③ へ進む" : "② へ進む")
+          : flowStep.kind === "retry" ? "もう一度"
+            : flowStep.kind === "done" ? "和声ラボへ戻る"
+              : flowStep.kind === "drill"
+                ? isUnit2 && nextForm ? `次の形（${TONALITY_LABEL[nextFormTonality]} 形 ${nextForm}）へ` : (nextTarget?.label ?? "").replace(" →", "")
+                : flowStep.kind === "queue-next" ? "次の確認へ" : "";
+  const flowLabel = !flowStep ? ""
+    : phase === "delay" && passedLap && inQueue ? "次の確認へ"
+      : inQueue || phase === "free" || phase === "check" ? legacyFlowLabel : stageFlowLabel;
+  const flowBack = !inQueue && !(phase === "free" || phase === "check") && (bandBack || flowStep?.kind === "done");
   const goNextRef = useRef<() => void>(() => undefined);
   goNextRef.current = () => {
     if (!flowStep) return;
-    if (flowStep.kind === "key" || flowStep.kind === "mode") {
-      if (props.onContinue) props.onContinue(flowStep.key, flowStep.mode);
-      else if (flowStep.mode !== entry.mode) props.onModeChange(flowStep.mode);
-      else props.onKeyChange(flowStep.key);
+    if (flowStep.kind === "phase") {
+      const nextGuide = flowStep.phase === "review-guide" || flowStep.phase === "same-day-guide";
+      props.onContinue({ key: flowStep.key, mode: nextGuide ? "guided" : "recall", phase: flowStep.phase, ...(queueNow ? { queue: queueNow } : {}) });
+    } else if (flowStep.kind === "queue-next" && queueNow) {
+      const item = queueNow.items[queueNow.index + 1]!;
+      props.onContinue({ unitId: item.unitId, drillId: item.drillId, key: item.key, mode: "recall", phase: queueNow.kind === "today" ? "delay" : "check", queue: { ...queueNow, index: queueNow.index + 1 } });
     } else if (flowStep.kind === "retry") restart();
     else if (flowStep.kind === "drill" && nextTarget) openDrill(nextTarget.unitId, nextTarget.drillId);
   };
@@ -435,7 +560,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     };
   }, [auto, autoStep, complete, recorded]);
   // Enter takes the cleared lap on (the hands stay near the keys); a focused button keeps its own Enter.
-  const canGoNext = complete && flowStep !== undefined && flowStep.kind !== "done";
+  const canGoNext = complete && flowStep !== undefined && flowStep.kind !== "done" && flowStep.kind !== "queue-end";
   useEffect(() => {
     if (!canGoNext) return undefined;
     const onKey = (event: KeyboardEvent) => {
@@ -450,7 +575,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   const keyHeight = low ? 132 : 150 + keyExtra;
 
   if (!spec) {
-    return <section className="dojo hl" data-testid="harmony-lab-view" data-mode={entry.mode}>
+    return <section className="dojo hl" data-testid="harmony-lab-view" data-mode={mode}>
       <header className="hl-head">
         <DojoBackButton label="和声ラボ" onBack={props.onBack} />
         <div className="hl-head-main"><h1>この小課題は開けません</h1></div>
@@ -459,110 +584,161 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     </section>;
   }
 
-  return <section className="dojo hl" data-testid="harmony-lab-view" data-mode={entry.mode} data-low={low || undefined} data-roomy={roomy || undefined} data-complete={complete || undefined} data-staff={staffVisible ? "on" : "off"}>
-    <header className="hl-head">
-      <DojoBackButton label="和声ラボ" onBack={props.onBack} />
-      <div className="hl-head-main">
-        <span className="hl-kicker">{harmonyTrackLabel(spec.unit.trackId)} · {harmonyUnitLabel(entry.unitId)} · {harmonyUnitTitle(entry.unitId)}</span>
-        <h1 title={drillTitle}>{drillTitle}</h1>
-        <span className="hl-mastery" data-testid="harmony-lab-mastery">
-          習得 ガイド {record?.guidedDoneKeys.length ?? 0}/{recommended.length || 3}・記憶 {record?.recallDoneKeys.length ?? 0}/{recommended.length || 3} キー
-          <span className="hl-pips" aria-hidden="true" data-testid="harmony-lab-pips">
-            {Array.from({ length: goal }, (_, index) => <i key={`g${index}`} data-kind="guided" data-on={index < guidedNow.length || undefined} />)}
-            <i className="hl-pips-gap" />
-            {Array.from({ length: goal }, (_, index) => <i key={`r${index}`} data-kind="recall" data-on={index < recallNow.length || undefined} />)}
-          </span>
-        </span>
-      </div>
-      <div className="hl-head-right">
-        {isUnit2 ? <div className="hl-tonality" role="group" aria-label="調性">
-          {(["major", "minor"] as const).map((value) => <button
-            key={value}
-            type="button"
-            aria-pressed={tonality === value}
-            data-testid={`harmony-lab-tonality-${value}`}
-            onClick={() => switchTonality(value)}
-          >{TONALITY_LABEL[value]}</button>)}
-        </div> : null}
-        <button type="button" className="hl-midi" onClick={(event) => openMidiPanel(event.currentTarget)}>MIDI 設定</button>
-      </div>
-    </header>
+  const PHASE_NAME: Record<HarmonyPhase, string> = {
+    "same-day-guide": "当日 1 キー目・ガイド",
+    "same-day-recall": `当日 ${entry.key === keys[1] ? 2 : 1} キー目・見本なし`,
+    delay: queueNow?.kind === "today" ? `今日の確認 ${queueNow.index + 1}/${queueNow.items.length}` : "後日テスト",
+    check: queueNow ? `腕試し ${queueNow.index + 1}/${queueNow.items.length}` : "腕試し",
+    "review-guide": "復習・ガイド", "review-recall": "復習・見本なし", free: "自由練習",
+  };
+  const PHASE_NOTE: Record<HarmonyPhase, string> = {
+    "same-day-guide": "見本を見ながら 1 周。記録はしません",
+    "same-day-recall": "見本なしで 1 周。外しは 2 回まで",
+    delay: "見本なし・1 回勝負。外しは 2 回まで", check: "見本なし・1 回勝負。外しは 2 回まで",
+    "review-guide": "外した所を、見本で確かめます", "review-recall": "見本なしで 1 周。外しは 2 回まで", free: "",
+  };
+  const recallFeedback = mode === "recall" && !attempt.revealed && !cardRevealed;
+  const buttons = harmonyStageButtons({ phase, mode, inQueue, firstKey: entry.key === keys[0], state: state.id });
 
-    {/* The 12 keys keep their own line: every key from C to B is visible and pressable without clipping. */}
-    <div className="hl-keys-row">
+  // ---- V420-REL 1-3a: the four named steps (今日の確認・腕試し keep the phase's own tag) -----------------------
+  const stageNumberOfPhase = phase === "same-day-guide" || phase === "review-guide" ? 1
+    : phase === "same-day-recall" ? (firstKeyLap ? 2 : 3)
+      : phase === "review-recall" ? 2
+        : phase === "delay" ? 4 : 0;
+  const passedSameDay = (key: HarmonyKey) => (record?.passes ?? []).some((pass) => pass.kind === "same-day" && pass.key === key);
+  const firstKeyDone = !reviewing && passedSameDay(keys[0]);
+  const otherKeyDone = passedSameDay(keys[1]) || record?.sameDayCompletedAt !== undefined;
+  const testDone = record?.masteredAt !== undefined;
+  const keyOfStep = (n: number): HarmonyKey => n === 3 ? keys[1] : reviewing ? entry.key : keys[0];
+  const goToStep = (n: number) => {
+    if (n === 1) props.onContinue({ key: keyOfStep(1), mode: "guided", phase: reviewing ? "review-guide" : "same-day-guide" });
+    else if (n === 2) props.onContinue({ key: keyOfStep(2), mode: "recall", phase: reviewing ? "review-recall" : "same-day-recall" });
+    else if (n === 3) props.onContinue({ key: keys[1], mode: "recall", phase: "same-day-recall" });
+    else if (state.id === "delay-ready") props.onContinue({ key: state.key, mode: "recall", phase: "delay" });
+  };
+  const waitingText = state.id === "delay-waiting" ? (() => {
+    const at = new Date(Date.parse(state.availableAt));
+    return Number.isNaN(at.getTime()) ? undefined : `${at.getMonth() + 1}/${at.getDate()} ${at.getHours()}:${String(at.getMinutes()).padStart(2, "0")} から`;
+  })() : undefined;
+  const testSub = waitingText ?? (state.id === "delay-ready" ? keyText(state.key) : reviewing ? "もう一度" : undefined);
+  const stepState = (n: number, done: boolean, selectable: boolean): StageStep["state"] =>
+    done ? "done" : n === stageNumberOfPhase ? "current" : selectable ? "todo" : "locked";
+  const stageSteps: readonly StageStep[] | undefined = !inQueue && stageNumberOfPhase > 0 ? [
+    { n: 1, label: "見本で弾く", sub: keyText(reviewing ? entry.key : keys[0]), state: stepState(1, firstKeyDone || stageNumberOfPhase >= 2, true), onSelect: () => goToStep(1) },
+    { n: 2, label: "見本なしで弾く", sub: keyText(reviewing ? entry.key : keys[0]), state: stepState(2, firstKeyDone, true), onSelect: () => goToStep(2) },
+    { n: 3, label: "別のキーで弾く", sub: keyText(keys[1]), state: stepState(3, otherKeyDone, firstKeyDone), ...(firstKeyDone ? { onSelect: () => goToStep(3) } : {}) },
+    { n: 4, label: "翌日のテスト", ...(testSub === undefined ? {} : { sub: testSub }), state: stepState(4, testDone, state.id === "delay-ready"), ...(state.id === "delay-ready" ? { onSelect: () => goToStep(4) } : {}) },
+  ] : undefined;
+  // 1-3c: the ✓ of a shape/task whose day's work is done, and the unit's count for today.
+  const finishedToday = (drillId: string) => (file ? drillRecordOf(file, entry.unitId, drillId)?.sameDayCompletedAt !== undefined : false);
+  const unitFinished = unitDrills.filter((drill) => finishedToday(drill.drillId)).length;
+  const unitCountText = unitFinished === 0 ? "まだ 1 つも終えていません" : `${unitDrills.length} つのうち ${unitFinished} つ、今日の分を終了`;
+  const concealedFeedback = recallFeedback && !complete ? harmonyConcealedFeedback(missShown) : undefined;
+  const head = <header className="hl-head">
+    <DojoBackButton label="和声ラボ" onBack={props.onBack} />
+    <div className="hl-head-main">
+      <span className="hl-kicker">{harmonyTrackLabel(spec.unit.trackId)} · {harmonyUnitLabel(entry.unitId)} · {harmonyUnitTitle(entry.unitId)}</span>
+      <h1 >{drillTitle}</h1>
+    </div>
+    <div className="hl-head-right">
+      {isUnit2 && !inQueue ? <div className="hl-tonality" role="group" aria-label="調性">
+        {(["major", "minor"] as const).map((value) => <button
+          key={value}
+          type="button"
+          aria-pressed={tonality === value}
+          data-testid={`harmony-lab-tonality-${value}`}
+          onClick={() => switchTonality(value)}
+        >{TONALITY_LABEL[value]}</button>)}
+      </div> : null}
+      <button type="button" className="hl-midi" onClick={(event) => openMidiPanel(event.currentTarget)}>MIDI 設定</button>
+    </div>
+  </header>;
+
+  // 2-1: an entry without a phase (home, map, tab, recent) reads the record first: the head and this one row only,
+  // and nothing is judged until `onContinue` has handed the stage its phase.
+  if (phase === undefined) {
+    return <section className="dojo hl" data-testid="harmony-lab-view" data-mode={mode}>
+      {head}
+      {error
+        ? <p className="hl-error" role="status">{error}</p>
+        : <div className="hl-keys-row hl-phase-row" data-testid="harmony-lab-phase"><span className="hl-keys-note">記録を読んでいます</span></div>}
+    </section>;
+  }
+
+  return <section className="dojo hl" data-testid="harmony-lab-view" data-mode={mode} data-phase={phase} data-low={low || undefined} data-roomy={roomy || undefined} data-complete={complete || undefined} data-staff="on">
+    {head}
+
+    {buttons.keys ? <div className="hl-keys-row">
       <span className="hl-keys-label">練習キー</span>
       <div className="hl-keys" role="group" aria-label="練習キー">
         {KEYS.map((key) => <button
           key={key}
           type="button"
           data-testid={`harmony-lab-key-${key}`}
-          data-recommended={recommended.includes(key) ? "true" : undefined}
-          data-guided={guidedNow.includes(key) || undefined}
-          data-recall={recallNow.includes(key) || undefined}
+          data-recommended={keys.includes(key) ? "true" : undefined}
+          data-passed={(record?.passes ?? []).some((pass) => pass.key === key) || undefined}
           aria-pressed={entry.key === key}
-          title={recommended.includes(key) ? `${harmonyKeyName(key, tonality)}（おすすめ）` : harmonyKeyName(key, tonality)}
-          onClick={() => { if (entry.key !== key) props.onKeyChange(key); }}
+          onClick={() => { if (entry.key !== key) props.onContinue({ key, mode, phase: "free" }); }}
         >{harmonyKeyTonicName(key, tonality)}</button>)}
       </div>
       <span className="hl-keys-note" data-testid="harmony-lab-key-note">
-        {harmonyKeyName(entry.key, tonality)}
-        {recommended.length ? ` ・ おすすめ ${recommended.map((key) => harmonyKeyName(key, tonality)).join(" / ")}` : ""}
+        {keyName} ・ 自由練習（記録しません）
+        {state.id === "delay-waiting" ? " ・ 弾いた日は、この小課題の後日テストは出ません（翌日から受けられます）" : state.id === "mastered" ? " ・ 弾いた日は、この小課題は腕試しに出ません" : ""}
       </span>
-    </div>
+    </div> : <div className="hl-keys-row hl-phase-row" data-testid="harmony-lab-phase" data-phase={phase}>
+      {phase ? <>
+        {stageSteps
+          ? <StageSteps label="練習の段階" testId="harmony-lab-stage" steps={stageSteps} disabled={phase === "delay"} />
+          : <span className="hl-phase-tag">{PHASE_NAME[phase]}</span>}
+        <b className="hl-phase-key">{keyName}</b>
+        <span className="hl-keys-note">{PHASE_NOTE[phase]}</span>
+        {mode === "recall" ? <span className="hl-miss-count" data-testid="harmony-lab-miss-count" data-over={misses > MAX_MISSES || undefined}>外し <b>{misses}</b> / {MAX_MISSES}</span> : null}
+      </> : <span className="hl-keys-note">記録を読んでいます</span>}
+    </div>}
 
     <div className="hl-controls">
-      <div className="hl-modes" role="group" aria-label="練習モード">
-        <button type="button" data-testid="harmony-lab-mode-guided" aria-pressed={entry.mode === "guided"} onClick={() => { if (entry.mode !== "guided") props.onModeChange("guided"); }}>ガイド</button>
-        <button type="button" data-testid="harmony-lab-mode-recall" aria-pressed={entry.mode === "recall"} onClick={() => { if (entry.mode !== "recall") props.onModeChange("recall"); }}>記憶で弾く</button>
-      </div>
-      {isUnit2 ? <div className="hl-shapes" role="group" aria-label="押さえ方の形">
-        {[1, 2, 3].map((shape) => <button
-          key={shape}
-          type="button"
-          data-testid={`harmony-lab-form-${shape}`}
-          aria-pressed={currentForm === shape}
-          title={`${TONALITY_LABEL[tonality]} 形 ${shape}`}
-          onClick={() => switchForm(shape)}
-        >形 {shape}</button>)}
-      </div> : <div className="hl-drill-tabs" role="group" aria-label="このユニットの小課題">
-        {unitDrills.map((drill) => <button
-          key={drill.drillId}
-          type="button"
-          data-testid={`harmony-lab-drill-${drill.drillId}`}
-          aria-pressed={drill.drillId === entry.drillId}
-          title={drill.title}
-          onClick={() => openDrill(entry.unitId, drill.drillId)}
-        >{renderKeyText(harmonyDrillTabLabel(drill), { keyPc: 0, tonality: drill.tonality })}</button>)}
-      </div>}
-      <button
-        type="button"
-        className="hl-toggle lv-tip-host"
-        data-testid="harmony-lab-strictness-toggle"
-        aria-pressed={strictness === "voice-leading"}
-        onClick={() => setStrictness((current) => current === "voice-leading" ? "chord-match" : "voice-leading")}
-      >{strictness === "voice-leading" ? "声部どおり" : "コード一致"}<HoverTip placement="bottom">声部どおり / コード一致 を切り替えます</HoverTip></button>
-      <button
-        type="button"
-        className="hl-toggle"
-        data-testid="harmony-lab-fingering-toggle"
-        aria-pressed={fingeringOn}
-        onClick={() => setFingeringOn((on) => !on)}
-      >運指 {fingeringOn ? "ON" : "OFF"}</button>
-      <button
-        type="button"
-        className="hl-toggle hl-staff-toggle lv-tip-host"
-        data-testid="harmony-lab-staff-toggle"
-        aria-pressed={staffVisible}
-        onClick={() => setStaffVisible((visible) => !visible)}
-      >大譜表 {staffVisible ? "ON" : "OFF"}<HoverTip placement="bottom">大譜表を表示 / 非表示にします</HoverTip></button>
-      {entry.mode === "recall" ? <button
+      {buttons.modes ? <div className="hl-modes" role="group" aria-label="練習モード">
+        <button type="button" data-testid="harmony-lab-mode-guided" aria-pressed={mode === "guided"} onClick={() => { if (mode !== "guided") props.onContinue({ key: entry.key, mode: "guided", phase: "free" }); }}>ガイド</button>
+        <button type="button" data-testid="harmony-lab-mode-recall" aria-pressed={mode === "recall"} onClick={() => { if (mode !== "recall") props.onContinue({ key: entry.key, mode: "recall", phase: "free" }); }}>記憶で弾く</button>
+      </div> : null}
+      {inQueue ? null : <>
+        {/* V420-REL 1-3c: the unit's other shapes/tasks, a round mark on today's finished ones and the day's count. */}
+        <span className="hl-drill-label">{isUnit2 ? "このユニットの形" : "このユニットの小課題"}</span>
+        {isUnit2 ? <div className="hl-shapes" role="group" aria-label="押さえ方の形">
+          {[1, 2, 3].map((shape) => {
+            const done = finishedToday(`${tonality}-form${shape}`);
+            return <button
+              key={shape}
+              type="button"
+              data-testid={`harmony-lab-form-${shape}`}
+              aria-pressed={currentForm === shape}
+              onClick={() => switchForm(shape)}
+            >{done ? <span className="lv-stage-n" aria-hidden="true">✓</span> : null}形 {shape}</button>;
+          })}
+        </div> : <div className="hl-drill-tabs" role="group" aria-label="このユニットの小課題">
+          {unitDrills.map((drill) => {
+            const done = finishedToday(drill.drillId);
+            return <button
+              key={drill.drillId}
+              type="button"
+              data-testid={`harmony-lab-drill-${drill.drillId}`}
+              aria-pressed={drill.drillId === entry.drillId}
+              onClick={() => openDrill(entry.unitId, drill.drillId)}
+            >{done ? <span className="lv-stage-n" aria-hidden="true">✓</span> : null}{renderKeyText(harmonyDrillTabLabel(drill), { keyPc: 0, tonality: drill.tonality })}</button>;
+          })}
+        </div>}
+        <span className="hl-drill-count" data-testid="harmony-lab-drill-count">{unitCountText}</span>
+      </>}
+      {buttons.reveal ? <button
         type="button"
         className="hl-toggle"
         data-testid="harmony-lab-reveal-toggle"
         onClick={() => setAttempt((current) => ({ ...current, revealed: !current.revealed, assisted: current.assisted || !current.revealed }))}
       >{attempt.revealed ? "答えを隠す" : "答えを見る"}</button> : null}
-      <button type="button" className="hl-quiet" data-testid="harmony-lab-restart-attempt" onClick={restart}>最初からやり直す</button>
-      {entry.mode === "recall" && attempt.assisted ? <span className="hl-assisted" data-testid="harmony-lab-assisted">今回のみ練習・記録対象外</span> : null}
+      {buttons.restart ? <button type="button" className="hl-quiet" data-testid="harmony-lab-restart-attempt" onClick={restart}>最初からやり直す</button> : null}
+      {buttons.free ? <button type="button" className="hl-quiet" data-testid="harmony-lab-free" onClick={() => props.onContinue({ key: entry.key, mode, phase: "free" })}>自由練習（記録しません）</button> : null}
+      {buttons.backToFlow ? <button type="button" className="hl-toggle" data-testid="harmony-lab-back-to-flow" onClick={() => props.onContinue({ key: entry.key, mode: "guided" })}>練習に戻る</button> : null}
+      {mode === "recall" && attempt.assisted ? <span className="hl-assisted" data-testid="harmony-lab-assisted">{testPhase ? "答えを見たので、この確認は不合格になります" : "今回のみ練習・記録対象外"}</span> : null}
     </div>
 
     {!connected ? <MidiRequiredNotice view={midiView} compact description="実技判定と記録には MIDI 接続が必要です。試聴と構成音の確認はこのまま使えます。" /> : null}
@@ -578,6 +754,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       onPlayStep={(exampleId, _index, notes) => { void audio.play(exampleId, notes); }}
       onStop={audio.stop}
       principle={renderKeyText(spec.principle, { keyPc: entry.key, tonality })}
+      soundLocked={soundLocked}
     />
 
     <div className="hl-stage">
@@ -592,8 +769,9 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
             const passed = index < attempt.stepIndex || (complete && index === steps.length - 1);
             const current = index === attempt.stepIndex && !complete;
             // FLOW-01: in 記憶 a chord the player has just recalled turns its card over (the ones ahead stay hidden).
-            const hiddenCard = concealed && !passed;
-            const fn = hiddenCard ? undefined : cardFunctions[index];
+            const shownCard = revealedCards.has(index);
+            const hiddenCard = mode === "recall" && !attempt.revealed && !passed && !(shownCard && current);
+            const fn = cardFunctions[index];
             return <PracticeCard
               key={`${item.degreeLabel}:${index}`}
               className="hl-card"
@@ -601,13 +779,14 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
               degreeTestId={`harmony-lab-card-degree-${index}`}
               state={passed ? "done" : current ? "current" : "todo"}
               playing={audio.isPlaying(`step:${index}`)}
-              label={hiddenCard ? `${index + 1}番目の和音を聴く` : `${item.chordSymbol}（${item.degreeLabel}）を聴く`}
+              label={hiddenCard ? `${index + 1}番目の和音（${item.degreeLabel}）` : `${item.chordSymbol}（${item.degreeLabel}）を聴く`}
+              disabled={hiddenCard && soundLocked}
               onPress={() => { void audio.play(`step:${index}`, item.expectedVoicing); }}
-              degree={hiddenCard ? "\u00a0" : item.degreeLabel}
+              degree={item.degreeLabel}
               name={hiddenCard ? "?" : item.chordSymbol}
               {...(fn?.kind ? { fn: fn.kind, fnBorrowed: fn.borrowedDominant } : {})}
               {...(hiddenCard ? {} : { notes: item.noteNames.slice(item.lhNotes.length).join(" ") })}
-              {...(revealed && item.motionBadge !== undefined ? {
+              {...((mode === "guided" || attempt.revealed || (shownCard && current)) && item.motionBadge !== undefined ? {
                 status: <span className="hl-card-motion" data-testid={`harmony-lab-card-motion-${index}`} data-motion-kind={item.motionKind ?? "resolve"}>{item.motionBadge}</span>,
               } : {})}
               mark={<>
@@ -618,7 +797,8 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
                 "data-current": current || undefined,
                 "data-passed": passed || undefined,
                 "data-hidden": hiddenCard || undefined,
-                "data-turned": concealed && passed ? "true" : undefined,
+                "data-turned": mode === "recall" && !attempt.revealed && passed ? "true" : undefined,
+                "data-revealed": shownCard ? "true" : undefined,
                 "aria-current": current ? "step" : undefined,
               }}
             />;
@@ -626,14 +806,25 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
         </div>
         </div>
         </div>
-        {complete && flowStep ? <div className="hl-clear" data-testid="harmony-lab-clear" data-clean={clean || undefined} data-mastered={mastered || undefined}>
-          <span className="hl-clear-burst" aria-hidden="true">{Array.from({ length: 10 }, (_, index) => <i key={index} style={{ "--i": index } as CSSProperties} />)}</span>
-          <b className="hl-clear-title">{mastered ? "習得しました" : clean ? "ノーミスでクリア" : "クリア"}</b>
-          <span className="hl-clear-detail" data-testid="harmony-lab-clear-detail">
-            {harmonyKeyName(entry.key, tonality)} ・ {assistedLap ? "答えを見たので記録しません" : entry.mode === "guided" ? `ガイド ${Math.min(guidedNow.length, goal)}/${goal}` : `記憶 ${Math.min(recallNow.length, goal)}/${goal}`}
-          </span>
+        {complete && flowStep ? <div className="hl-clear" data-testid="harmony-lab-clear" data-clean={(clean && passedLap) || undefined} data-mastered={mastered || undefined} data-phase={phase} data-passed={passedLap ? "true" : "false"} data-summary={flowStep.kind === "queue-end" || undefined}>
+          {passedLap ? <span className="hl-clear-burst" aria-hidden="true">{Array.from({ length: 10 }, (_, index) => <i key={index} style={{ "--i": index } as CSSProperties} />)}</span> : null}
+          {flowStep.kind === "queue-end" && queueNow ? <>
+            <b className="hl-clear-title">{queueNow.kind === "today" ? "今日の確認 おわり" : "腕試し おわり"}</b>
+            <span className="hl-clear-detail" data-testid="harmony-lab-clear-detail">合格 {queueNow.results.filter((item) => item.passed).length}・復習 {queueNow.results.filter((item) => !item.passed).length}</span>
+            <ol className="hl-queue-summary" data-testid="harmony-lab-queue-summary">
+              {queueNow.results.map((item, index) => {
+                const itemTonality = getDrillSpec(item.unitId, item.drillId, item.key)?.tonality ?? "major";
+                return <li key={index} data-passed={item.passed ? "true" : "false"} >
+                  {harmonyUnitLabel(item.unitId)} · {harmonyKeyName(item.key, itemTonality)} <b>{item.passed ? "合格" : "復習"}</b>
+                </li>;
+              })}
+            </ol>
+          </> : <>
+            <b className="hl-clear-title">{clearTitle}</b>
+            <span className="hl-clear-detail" data-testid="harmony-lab-clear-detail">{clearDetail}</span>
+          </>}
           <span className="hl-clear-space" />
-          <button type="button" className="hl-quiet" data-testid="harmony-lab-again" onClick={restart}>もう一度</button>
+          {testPhase || flowStep.kind === "retry" || flowStep.kind === "queue-end" ? null : <button type="button" className="hl-quiet" data-testid="harmony-lab-again" onClick={restart}>もう一度</button>}
           {autoStep ? <button
             type="button"
             className="hl-toggle lv-tip-host"
@@ -641,7 +832,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
             aria-pressed={auto}
             onClick={() => { const next = !auto; if (next) countdownStopped.current = false; setAuto(next); writeFlowAuto(next); }}
           >自動で次へ {auto ? "ON" : "OFF"}<HoverTip placement="bottom">クリアすると、少し待って次のキーへ自動で進みます</HoverTip></button> : null}
-          {flowStep.kind === "done" ? <span className="hl-clear-detail">和声ラボの最後の小課題です</span> : <button
+          {flowStep.kind === "done" && !stageBand ? <span className="hl-clear-detail">和声ラボの最後の小課題です</span> : flowStep.kind === "queue-end" ? <button type="button" className="hl-continue" data-testid="harmony-lab-queue-back" onClick={props.onBack}><span>和声ラボへ戻る</span></button> : <button
             type="button"
             className="hl-continue"
             data-flow-continue="true"
@@ -649,30 +840,25 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
             data-kind={flowStep.kind}
             data-countdown={countdown === "running" ? "running" : undefined}
             style={{ "--hl-auto-ms": `${FLOW_AUTO_MS}ms` } as CSSProperties}
-            onClick={() => goNextRef.current()}
+            onClick={() => (flowBack ? props.onBack() : goNextRef.current())}
           ><span>{flowLabel}</span><kbd>Enter</kbd></button>}
-        </div> : <div className="hl-hands" data-hidden={concealed || undefined} data-testid="harmony-lab-hands">
+        </div> : <div className="hl-hands" data-hidden={!revealed || undefined} data-testid="harmony-lab-hands">
           {revealed && step ? <>
             <span><i data-hand="left" aria-hidden="true" />左手（最低音）<b>{step.noteNames[0]}</b></span>
             <span><i data-hand="right" aria-hidden="true" />右手（{step.rhNotes.length}音）<b>{step.noteNames.slice(step.lhNotes.length).join("・")}</b></span>
-          </> : <span className="hl-muted">声部の高さは、答えを表示すると出ます</span>}
+          </> : <span className="hl-muted">見本なし：度数から、自分で組み立てます</span>}
         </div>}
         <div className="hl-feedback-row">
           <VoiceLeadingFeedback
-            status={status}
-            {...(result?.message === undefined ? {} : { message: result.message })}
-            {...(lastHint === undefined ? {} : { hint: lastHint })}
+            status={concealedFeedback ? concealedFeedback.status : status}
+            {...(concealedFeedback
+              ? (concealedFeedback.message === undefined ? {} : { message: concealedFeedback.message })
+              : result?.message === undefined ? {} : { message: result.message })}
+            {...(lastHint === undefined || recallFeedback ? {} : { hint: lastHint })}
             instruction={instruction}
             recorded={recorded}
           />
           {streak >= 2 && !complete ? <span key={streak} className="hl-streak" data-testid="harmony-lab-streak" data-milestone={streakMilestone(streak) || undefined}><b>{streak}</b>連続</span> : null}
-          {nextTarget ? <button
-            type="button"
-            className="hl-next"
-            data-testid="harmony-lab-next"
-            data-target={`${nextTarget.unitId}:${nextTarget.drillId}`}
-            onClick={() => openDrill(nextTarget.unitId, nextTarget.drillId)}
-          >{nextTarget.label}</button> : null}
         </div>
         {revealed && step && !complete ? <p className="hl-resolve" data-testid="harmony-lab-resolve-note">
           <i className="hl-resolve-swatch" aria-hidden="true" />
@@ -689,11 +875,11 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
           compact={low}
           showFingering={false}
           cropX={STAFF_CROP_X}
-          {...(revealed && snapshot ? { snapshot } : {})}
-          hiddenText="答えは隠しています。音だけで確かめましょう"
+          {...(staffVisible && snapshot ? { snapshot } : {})}
+          hiddenText="見本なしの間は、譜面も隠しています"
           captionNode={<span className="hl-staff-head">
-            <span className="hl-staff-caption">{revealed && step ? `${step.chordSymbol} の構成音` : "構成音と声部の高さ"}</span>
-            {revealed && step?.motionBadge !== undefined ? <span
+            <span className="hl-staff-caption">{staffVisible && step ? `${step.chordSymbol} の構成音` : "構成音と声部の高さ"}</span>
+            {staffVisible && step?.motionBadge !== undefined ? <span
               className="hl-resolve-pill"
               data-testid="harmony-lab-resolve-pill"
               data-motion-kind={step.motionKind ?? "resolve"}
@@ -719,6 +905,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
           type="button"
           className="hl-quiet hl-model"
           data-testid="harmony-lab-play-model"
+          disabled={soundLocked}
           onClick={() => { void audio.playSequence("model", steps.map((item) => item.expectedVoicing), { gapMs: 560 }); }}
         >この形をお手本再生</button>
       </div>
@@ -730,6 +917,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
         colorGuideHands
         range={range}
         guideNotes={revealed && step ? [...step.lhNotes, ...step.rhNotes] : []}
+        commonGuideNotes={commonNotes}
         leftHandGuideNotes={revealed && step ? [...step.lhNotes] : []}
         rightHandGuideNotes={revealed && step ? [...step.rhNotes] : []}
         allowedPitchClasses={revealed && step ? [...step.requiredPcs, ...step.optionalPcs] : []}

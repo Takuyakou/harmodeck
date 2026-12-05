@@ -47,7 +47,6 @@ test("the guide is its own group under the four cards: where the course is, what
   await expect(stops).toHaveCount(9);
   await expect(guide.locator('.dojo-home-guide-rail li[data-state="now"]')).toHaveCount(1);
   await expect(guide.locator(".dojo-home-guide-name")).toHaveText(["メジャーとマイナー", "4種類のセブンス", "12キーで引き出す", "配置を選ぶ", "進行をつなぐ", "キーを変える", "耳から進行", "響きを広げる", "取り出す"]);
-  await expect(stops.nth(4)).toHaveAttribute("title", "Lv5 進行を覚えてつなぐ");
   // Not started: the level, what the first step is, and 「始める」. No arrow (the filled words say what pressing does).
   await expect(page.getByTestId("home-guide-material")).toHaveText("Lv1");
   await expect(page.getByTestId("home-guide-hint")).toContainText("最初の響き C");

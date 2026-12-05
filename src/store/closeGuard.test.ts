@@ -128,6 +128,8 @@ describe("close guards", () => {
     const pageHide = new Event("pagehide");
     Object.defineProperty(pageHide, "persisted", { value: false });
 
+    // V420-REL 第 2 部: the browser blocks `unload` now (Chromium 159 logs a permissions-policy violation),
+    // so `pagehide` alone stops the sound; it fires on the same close and navigation.
     window.dispatchEvent(pageHide);
     window.dispatchEvent(new Event("unload"));
 

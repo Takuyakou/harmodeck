@@ -80,10 +80,15 @@ it("shows session-only markers when Saved changes adjacent Auto without reassign
   const {container}=await mount(snapshots);const before=JSON.stringify(snapshots);
   const findButton=(text:string)=>[...document.querySelectorAll<HTMLButtonElement>("button")].find(b=>b.textContent===text)!;
   await act(async()=>findButton("運指を編集").click());
-  const editor=document.querySelector('[data-testid="voicing-loop-fingering-editor"]')!;
-  const field=editor.querySelector<HTMLSelectElement>("select")!;
-  await act(async()=>{field.value=field.value==="1"?"5":"1";field.dispatchEvent(new Event("change",{bubbles:true}));});
-  await act(async()=>findButton("保存").click());
+  // V411-02 §4-3: the rows are finger pills now. Take the first finger that leaves the hand valid.
+  const saveButton=()=>[...document.querySelectorAll<HTMLButtonElement>("button")].find(b=>b.textContent==="保存")!;
+  const firstRow=document.querySelector<HTMLElement>("[data-testid^='fingering-row-']")!;
+  for(const pill of [...firstRow.querySelectorAll<HTMLButtonElement>("[data-testid^='fingering-pill-']")]){
+    if(pill.getAttribute("aria-pressed")==="true")continue;
+    await act(async()=>pill.click());
+    if(!saveButton().disabled)break;
+  }
+  await act(async()=>saveButton().click());
   expect(container.querySelectorAll('[data-fingering-adjusted="true"]').length).toBeGreaterThan(0);
   expect(JSON.stringify(snapshots)).toBe(before);
   expect(window.localStorage.getItem("loop-vault:voicing-loop-fingering-preferences:v1")).not.toContain("前後に合わせて変化");

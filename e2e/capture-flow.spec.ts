@@ -28,14 +28,14 @@ test("MIDIをドロップし、Voice確認から解析結果へ進める", async
   const pianoRoll = page.getByTestId("pre-analysis-piano-roll");
   await expect(pianoRoll).toHaveAttribute("data-weighted-note-count", "0");
   await page.locator(
-    "[data-analysis-contribution-preset='harmonic-core']",
+    "[data-testid='contribution-harmonic-core']",
   ).click();
   await expect(page.locator("#pre-analysis-mix-note")).toContainText("結果が変わらないこともあります");
   await expect(pianoRoll).not.toHaveAttribute("data-weighted-note-count", "0");
   await expect(page.locator('[data-capture-stage="pre-analysis"]')).toBeVisible();
 
   await page.locator(
-    "[data-analysis-contribution-preset='standard']",
+    "[data-testid='contribution-standard']",
   ).click();
   await expect(pianoRoll).toHaveAttribute("data-weighted-note-count", "0");
 

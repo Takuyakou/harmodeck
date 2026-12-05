@@ -26,6 +26,7 @@ import type { BassAnalysis } from "./analysis";
 import { midiBassWindow, bestMidiBassAttempt, type MidiBassSong, type MidiBassSettings } from "./model";
 import { noteName } from "./noteName";
 import type { DegreeUiSettings } from "../ui/BassPracticeView";
+import { TruncText } from "../../../components/ui/TruncText";
 
 export interface MidiBassPracticeProps {
   song: MidiBassSong;
@@ -399,7 +400,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
   const songBar = (
     <div className="bass-midi-bar">
       <div className="bass-midi-bar-song">
-        <h2 title={song.title}>{song.title}</h2>
+        <TruncText as="h2" text={song.title} />
         <span>{totalBars} 小節 · {Math.round(window.bpm)} BPM</span>
       </div>
       <div className="bass-midi-bar-controls">

@@ -25,7 +25,8 @@ describe("shared UI primitives", () => {
       <IconButton label="Add chord"><Plus aria-hidden="true" /></IconButton>,
     );
     expect(markup).toContain('aria-label="Add chord"');
-    expect(markup).toContain('title="Add chord"');
+    expect(markup).not.toContain("title=");
+    expect(markup).toContain('data-tip="Add chord"');
   });
 
   it("renders persistent field labels and recoverable inline errors", () => {

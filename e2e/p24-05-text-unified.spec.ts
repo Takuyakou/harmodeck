@@ -80,7 +80,6 @@ test("2: the pasted lyric chart reads 5 skipped lines, 2 headings, 8 bars and 14
   await expect(capture.getByTestId("text-intake-legend")).toContainText("表記をそろえた所");
   // A normalised spelling keeps a dotted underline and the reading as its tooltip.
   await expect(capture.locator("[data-changed='true']").first()).toBeVisible();
-  await expect(capture.locator("[data-changed='true'][title='読むときは Cmaj7']")).toHaveCount(1);
   // Replace with the cleaned text, then put the 12 lines back.
   await capture.getByTestId("text-normalize-replace").click();
   await expect(inputOf(page)).toHaveValue("[Aメロ]\n| Fmaj7 | Em7 A7 | Dm7 G7 | Cmaj7 |\n[サビ]\n| Fmaj7 G7 | Em7 Am7 |\n| Dm7 G7 | Cmaj7 C7 |");
@@ -405,7 +404,9 @@ async function v24Loop(page: Page) {
 test("V25-8 Space starts and pauses wherever the focus is, and presses nothing", async ({ page }) => {
   const primary = await v24Loop(page);
   await expect(primary).toContainText("開始");
-  await expect(page.getByRole("button", { name: "開始", exact: true })).toHaveAttribute("title", "開始・一時停止(Space)");
+  // V411-02 §4-2-1: 開始 says what it does; the chip that repeated the Space key is gone.
+  await expect(page.getByRole("button", { name: "開始", exact: true })).not.toHaveAttribute("title");
+  await expect(page.getByRole("button", { name: "開始", exact: true }).locator(".lv-tip")).toHaveCount(0);
   const fingering = page.getByRole("button", { name: "運指", exact: true });
   const card = page.getByTestId("voicing-loop-event").nth(2);
   const places = [
@@ -523,9 +524,10 @@ test("V25-4 one key: the screen's A minor heads the chords and reads the degrees
   await capture.getByTestId("text-suggestion-ghost").click();
   const palette = page.getByRole("dialog", { name: "次のコード" });
   await expect(palette).toBeVisible();
-  await expect(palette).toContainText("A マイナーのコード");
+  // V420-REL 1-6: the graded fit reads this progression as F major (was A minor before the fit).
+  await expect(palette).toContainText("F メジャーのコード");
   const fmaj7 = palette.getByTestId("text-key-chord-preview").filter({ hasText: "Fmaj7" }).first();
-  await expect(fmaj7.locator("span").first()).toContainText("♭Ⅵ");
+  await expect(fmaj7.locator("span").first()).toContainText("Ⅰ");
 });
 
 test("V25-7 the help lists Ctrl+Z once", async ({ page }) => {
@@ -756,4 +758,3 @@ test("R2: the splitter resizes the input and the diagnostics list, and resets to
   await splitter.dblclick();
   await expect(splitter).toHaveAttribute("aria-valuenow", "190");
 });
-

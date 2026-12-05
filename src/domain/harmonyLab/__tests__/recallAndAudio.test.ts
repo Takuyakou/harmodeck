@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HarmonyLabRepository } from "../records";
+import { sameDayKeys } from "../progress";
 import type { PracticeStorage, PracticeStoredDocument } from "../../../features/bass-practice/infra/repository/practiceRepository";
 import type { HarmonyKey, HarmonyLabFile } from "../types";
 
@@ -24,27 +25,33 @@ const enterUnitFresh = (attemptId: string): RecallAttempt => ({ attemptId, stepI
 const revealAnswer = (attempt: RecallAttempt): RecallAttempt => ({ ...attempt, assisted: true, revealed: true });
 const roundTripMidiSettings = (attempt: RecallAttempt): RecallAttempt => ({ ...attempt });
 
-const drillRecord = (file: HarmonyLabFile) => file.units["dominant-seventh"]?.drills["major-form1"];
+const DRILL = { unitId: "dominant-seventh", drillId: "major-form1" } as const;
+const KEYS = sameDayKeys(DRILL.unitId, DRILL.drillId);
+const drillRecord = (file: HarmonyLabFile) => file.units[DRILL.unitId]?.drills[DRILL.drillId];
+const otherKey = (): HarmonyKey => ((KEYS[0] + 5) % 12) as HarmonyKey;
 
-describe("P27-01 Recall state and recording", () => {
-  it("path 1: ホームの続きから starts at the head and records a self-completed Recall key", async () => {
+describe("P27-01 Recall state and recording (V420: a lap is recorded by recordLap)", () => {
+  it("path 1: ホームの続きから starts at the head and records a self-completed same-day key", async () => {
     const repo = new HarmonyLabRepository(new MemoryStorage());
     await repo.load();
     const attempt = enterUnitFresh("home-1");
     expect(attempt).toMatchObject({ stepIndex: 0, assisted: false, revealed: false });
-    const file = await repo.recordDrillCompletion({ unitId: "dominant-seventh", drillId: "major-form1", key: 0, mode: "recall", assisted: attempt.assisted });
-    expect(drillRecord(file)?.recallDoneKeys).toEqual([0]);
+    const file = await repo.recordLap({ ...DRILL, phase: "same-day-recall", key: KEYS[0], mode: "recall", passed: true });
+    expect(drillRecord(file)?.passes).toEqual([{ key: KEYS[0], at: expect.any(String), kind: "same-day" }]);
+    expect(drillRecord(file)?.sameDayCompletedAt).toBeUndefined();
   });
 
-  it("path 2: a map click also starts at the head and records the same way", async () => {
+  it("path 2: a map click records the same way, but only the drill's two keys count", async () => {
     const repo = new HarmonyLabRepository(new MemoryStorage());
     await repo.load();
-    const attempt = enterUnitFresh("map-1");
-    const file = await repo.recordDrillCompletion({ unitId: "dominant-seventh", drillId: "major-form1", key: 7, mode: "recall", assisted: attempt.assisted });
-    expect(drillRecord(file)?.recallDoneKeys).toEqual([7]);
+    const file = await repo.recordLap({ ...DRILL, phase: "same-day-recall", key: otherKey(), mode: "recall", passed: true });
+    expect(drillRecord(file)?.passes).toEqual([]);
+    expect(file.lastResume).toMatchObject({ ...DRILL, key: otherKey(), mode: "recall" });
+    const recorded = await repo.recordLap({ ...DRILL, phase: "same-day-recall", key: KEYS[1], mode: "recall", passed: true });
+    expect(drillRecord(recorded)?.passes.map((entry) => entry.key)).toEqual([KEYS[1]]);
   });
 
-  it("path 3: the MIDI settings round trip keeps the position and assisted=true; no mastery key", async () => {
+  it("path 3: the MIDI settings round trip keeps the position and assisted=true; no pass is recorded", async () => {
     const repo = new HarmonyLabRepository(new MemoryStorage());
     await repo.load();
     let attempt = enterUnitFresh("midway-1");
@@ -52,29 +59,30 @@ describe("P27-01 Recall state and recording", () => {
     attempt = revealAnswer(attempt);
     const back = roundTripMidiSettings(attempt);
     expect(back).toMatchObject({ stepIndex: 2, assisted: true, revealed: true });
-    const file = await repo.recordDrillCompletion({ unitId: "dominant-seventh", drillId: "major-form1", key: 5, mode: "recall", assisted: back.assisted });
-    expect(drillRecord(file)?.recallDoneKeys).toEqual([]);
-    expect(file.lastResume).toMatchObject({ unitId: "dominant-seventh", drillId: "major-form1", key: 5, mode: "recall" });
+    const file = await repo.recordLap({ ...DRILL, phase: "same-day-recall", key: otherKey(), mode: "recall", passed: false });
+    expect(drillRecord(file)?.passes).toEqual([]);
+    expect(file.lastResume).toMatchObject({ ...DRILL, key: otherKey(), mode: "recall" });
     // Re-clicking the same mode and key does not clear the revealed flag.
     const reentered = attempt;
     expect(reentered.assisted).toBe(true);
     expect(drillRecord(file)?.lastMode).toBe("recall");
   });
 
-  it("keeps guided and recall keys apart and never duplicates a key", async () => {
+  it("records each same-day key once, keeps a guide lap out of the record, and completes the block with both", async () => {
     const repo = new HarmonyLabRepository(new MemoryStorage());
     await repo.load();
-    const guided = await repo.recordDrillCompletion({ unitId: "dominant-seventh", drillId: "major-form1", key: 0, mode: "guided", assisted: false });
-    expect(drillRecord(guided)?.guidedDoneKeys).toEqual([0]);
-    const again = await repo.recordDrillCompletion({ unitId: "dominant-seventh", drillId: "major-form1", key: 0, mode: "guided", assisted: false });
-    expect(drillRecord(again)?.guidedDoneKeys).toEqual([0]);
-    const recall = await repo.recordDrillCompletion({ unitId: "dominant-seventh", drillId: "major-form1", key: 0, mode: "recall", assisted: false });
-    expect(drillRecord(recall)).toMatchObject({ guidedDoneKeys: [0], recallDoneKeys: [0] });
+    const guided = await repo.recordLap({ ...DRILL, phase: "same-day-guide", key: KEYS[0], mode: "guided", passed: true });
+    expect(drillRecord(guided)?.passes).toEqual([]);
+    const first = await repo.recordLap({ ...DRILL, phase: "same-day-recall", key: KEYS[0], mode: "recall", passed: true });
+    expect(drillRecord(first)?.passes).toHaveLength(1);
+    const again = await repo.recordLap({ ...DRILL, phase: "same-day-recall", key: KEYS[0], mode: "recall", passed: true });
+    expect(drillRecord(again)?.passes).toHaveLength(1);
+    const second = await repo.recordLap({ ...DRILL, phase: "same-day-recall", key: KEYS[1], mode: "recall", passed: true });
+    expect(drillRecord(second)?.passes.map((entry) => entry.kind)).toEqual(["same-day", "same-day"]);
+    expect(drillRecord(second)?.sameDayCompletedAt).toBeDefined();
+    expect(drillRecord(second)?.delayFrom).toBe(drillRecord(second)?.sameDayCompletedAt);
+    expect(second.fileVersion).toBe(2);
   });
 
   // The playback ownership/playRunId test lives with the Stage 4 module (harmonyLabAudio.test.ts).
 });
-
-/** The keys used above are HarmonyKeys; this keeps the import honest for the contract. */
-const _keys: HarmonyKey[] = [0, 5, 7];
-void _keys;

@@ -1,4 +1,5 @@
 import { AlertTriangle, FileMusic, Sparkles } from "lucide-react";
+import { HoverTip } from "./../ui/HoverTip";
 import type {
   VoicingSourceReason,
   VoicingSourceStatus,
@@ -59,14 +60,14 @@ export function VoicingSourceChip({
 
   return (
     <span
-      className={`inline-flex min-h-6 items-center gap-1.5 border px-2 py-1 text-xs font-semibold ${colors}`}
+      className={`lv-tip-host inline-flex min-h-6 items-center gap-1.5 border px-2 py-1 text-xs font-semibold ${colors}`}
       data-testid={testId}
       data-voicing-source={status}
       aria-label={`${"ボイシング"}: ${label}`}
-      title={description}
     >
       <Icon aria-hidden="true" size={16} />
       {label}
+      <HoverTip>{description}</HoverTip>
     </span>
   );
 }

@@ -47,7 +47,7 @@ test("C1: the band, the help, the input's rules and the preview cards (V1-V4, V7
   await capture.getByTestId("text-help").click();
   // P25 V19: the writing rules are one table (書く | 意味); the prose (the automatic key and the rest) is gone.
   const writing = page.getByTestId("text-help-writing");
-  await expect(writing.locator("tbody tr")).toHaveCount(10); // P25 V37: + the {C3 G3 …} row
+  await expect(writing.locator("tbody tr")).toHaveCount(11); // P25 V37: + the {C3 G3 …} row; V420-REL 1-10: + the 2・1・1 row
   await expect(writing).toContainText("1 小節に 2 つ(等分)");
   await expect(writing).toContainText("のばす");
   await expect(writing).toContainText("行の頭に付けるとメモ");
@@ -109,7 +109,6 @@ test("C1/C6/C7/C8: the card list is gone, the chosen card's band, the save line 
   await expect(capture.getByTestId("text-progression-save")).toContainText("Vault に保存");
   await capture.getByTestId("text-progression-name").fill("");
   await expect(capture.getByTestId("text-progression-save")).toBeDisabled();
-  await expect(capture.getByTestId("text-save-blocked-hint")).toHaveAttribute("title", "名前を入れると保存できます");
   await capture.getByTestId("text-progression-name").fill("新しい進行");
   await chooseTextSetting(capture, "text-progression-key", "C major");
   await capture.getByTestId("text-progression-bpm").fill("96"); await capture.getByTestId("text-progression-bpm").press("Enter");
@@ -154,16 +153,32 @@ test("C2/C3: the playback row and the try-out speed (V5, V6)", async ({ page }) 
   await page.waitForTimeout(5200);
   await expect(primary).toContainText("Ⅱ 一時停止");
 
-  // V6: the field's BPM or the common BPM; the match button flips and the small text follows the common BPM.
+  // Explicit BPM applies directly without a separate global-BPM match toggle.
   await capture.getByTestId("text-transport-stop").click();
   await capture.getByTestId("text-progression-bpm").fill("96"); await capture.getByTestId("text-progression-bpm").press("Enter");
-  const match = capture.getByTestId("text-match-global-bpm");
-  await expect(match).toHaveAttribute("aria-pressed", "false");
-  await match.click();
-  await expect(match).toHaveAttribute("aria-pressed", "true");
-  await expect(match).toHaveText("曲の BPM に戻す");
-  await match.click();
-  await expect(match).toHaveText("共通の BPM に合わせる");
+  await expect(capture.getByTestId("text-match-global-bpm")).toHaveCount(0);
+  await expect(capture.getByTestId("text-progression-bpm")).toHaveValue("96");
+
+  // Long chord names fit inside their preview cards without overflowing past the card border.
+  await fill(page, "| Abmaj9/G Gbmaj7(#11) | Fm9 Bb13/D | Cm9 F7(#9,b13) | Bbm9 Eb13 |");
+  const cards = capture.getByTestId("standard-text-preview").getByTestId("text-preview-band");
+  const count = await cards.count();
+  expect(count).toBe(8);
+  for (let i = 0; i < count; i += 1) {
+    const card = cards.nth(i);
+    const cardBox = await card.boundingBox();
+    const nameEl = card.locator(".lv-text-card-root").locator("..");
+    const overflow = await nameEl.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+      right: el.getBoundingClientRect().right,
+    }));
+    expect(overflow.right, `card ${i} right edge`).toBeLessThanOrEqual(cardBox!.x + cardBox!.width + 0.5);
+    // A name too long for the smallest size is allowed to end in an ellipsis (the author's decision), so the
+    // check is that the text stays inside the card's border and would be clipped with `...` — not that every glyph fits.
+    await expect(nameEl, `card ${i} ellipsis`).toHaveCSS("text-overflow", "ellipsis");
+    await expect(nameEl, `card ${i} clips`).toHaveCSS("overflow", "hidden");
+  }
 });
 
 test("C11/C12: four widths, axe, the tab order and the bottom line inside the window (V13)", async ({ page }) => {

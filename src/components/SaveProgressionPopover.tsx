@@ -301,7 +301,7 @@ export function SaveProgressionPopover({
               <h3 id={panelTitleId}>{copy.capture.createIdea}</h3>
               <button type="button" className="lv-save-close lv-tip-host" aria-label="閉じる" onClick={() => close(true)}>
                 <X aria-hidden="true" size={16} />
-                <HoverTip end>閉じる</HoverTip>
+
               </button>
             </div>
             {note ? <p className="lv-save-note" data-testid="save-progression-note">{note}</p> : null}

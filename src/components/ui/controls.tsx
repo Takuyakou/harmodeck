@@ -19,6 +19,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDownIcon } from "../icons";
+import { HoverTip } from "./HoverTip";
 
 /** Hover / keyboard-focus tooltip (0.12 s). The child is described by the tip. */
 export function Tooltip({ content, children }: { content: string; children: ReactElement<{ "aria-describedby"?: string }> }) {
@@ -37,6 +38,10 @@ export interface SegmentOption<T extends string> {
   label: ReactNode;
   disabled?: boolean;
   title?: string;
+  /** V411-02 §R5: the option's own `data-testid` (the workspace's mode and zoom rows). */
+  testId?: string;
+  /** V411-02 §R5: the option's own accessible name, when the words on the button are not enough. */
+  ariaLabel?: string;
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -45,14 +50,30 @@ export interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (value: T) => void;
   className?: string;
+  /**
+   * V411-01 §2-2: `native` keeps each option's browser `title`; `styled` swaps it for the shared hover chip
+   * (`HoverTip`), so the header's ピアノ／エレピ read like the rest of the app.
+   */
+  tooltip?: "native" | "styled";
+  /** Where the styled chip sits; defaults to below the option. */
+  tipPlacement?: "top" | "bottom";
 }
 
 /** Single-choice radio group; ←→ (and ↑↓, Home, End) move and select. */
-export function SegmentedControl<T extends string>({ className = "", label, onChange, options, value }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({
+  className = "",
+  label,
+  onChange,
+  options,
+  value,
+  tooltip = "native",
+  tipPlacement = "bottom",
+}: SegmentedControlProps<T>) {
   const groupRef = useRef<HTMLDivElement>(null);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const [pill, setPill] = useState<{ left: number; width: number } | undefined>();
   const enabled = options.map((option, index) => (option.disabled ? -1 : index)).filter((index) => index >= 0);
+  const styled = tooltip === "styled";
 
   const measure = useCallback(() => {
     const idx = options.findIndex((option) => option.value === value);
@@ -93,10 +114,11 @@ export function SegmentedControl<T extends string>({ className = "", label, onCh
     : undefined;
 
   return (
-    <div ref={groupRef} role="radiogroup" aria-label={label} className={`lv-segmented ${className}`} data-has-pill={pillStyle ? "true" : undefined}>
+    <div ref={groupRef} role="radiogroup" aria-label={label} className={`lv-segmented ${className}`} data-value={value} data-has-pill={pillStyle ? "true" : undefined}>
       {pillStyle ? <span aria-hidden="true" data-segment-pill className="lv-segment-pill" style={pillStyle} /> : null}
       {options.map((option, index) => {
         const checked = option.value === value;
+        const tip = styled ? option.title : undefined;
         return (
           <button
             key={option.value}
@@ -104,15 +126,17 @@ export function SegmentedControl<T extends string>({ className = "", label, onCh
             type="button"
             role="radio"
             aria-checked={checked}
+            aria-label={option.ariaLabel}
+            data-testid={option.testId}
             tabIndex={checked ? 0 : -1}
             disabled={option.disabled}
-            title={option.title}
             data-value={option.value}
-            className="lv-segment"
+            className={`lv-segment${tip ? " lv-tip-host" : ""}`}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => move(event, index)}
           >
             {option.label}
+            {tip ? <HoverTip placement={tipPlacement} end={index === options.length - 1}>{tip}</HoverTip> : null}
           </button>
         );
       })}

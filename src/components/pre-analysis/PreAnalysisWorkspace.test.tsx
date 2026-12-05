@@ -145,10 +145,13 @@ describe("PreAnalysisWorkspace (取り込み前の確認)", () => {
     const badge = () => card().querySelector<HTMLElement>(".lv-pa-badge")!;
 
     expect(badge().textContent).toBe("自動");
-    expect(badge().title).toContain("自信：低い");
-    expect(badge().title).toContain("高い音域");
-    expect(badge().title).toContain("順に動く");
-    expect(badge().title).not.toContain("90%");
+    // V411-02 §5-3-1: the explanation is the shared chip now, not a native title.
+    const badgeTip = () => badge().querySelector(".lv-tip")?.getAttribute("data-tip") ?? "";
+    expect(badgeTip()).toContain("自信：低い");
+    expect(badgeTip()).toContain("高い音域");
+    expect(badgeTip()).toContain("順に動く");
+    expect(badgeTip()).not.toContain("90%");
+    expect(badge().getAttribute("title")).toBeNull();
 
     const other = card().dataset.role === "bass" ? "melody" : "bass";
     await act(async () => {
@@ -191,10 +194,10 @@ describe("PreAnalysisWorkspace (取り込み前の確認)", () => {
   it("puts the one mixed-notes choice above the part list, and not in the cards", async () => {
     const { container, unmount } = await renderStatefulWorkspace(fixtureSession());
     const standard = container.querySelector<HTMLButtonElement>(
-      "[data-analysis-contribution-preset='standard']",
+      "[data-testid='contribution-standard']",
     )!;
     const harmonicCore = container.querySelector<HTMLButtonElement>(
-      "[data-analysis-contribution-preset='harmonic-core']",
+      "[data-testid='contribution-harmonic-core']",
     )!;
     const list = container.querySelector("[data-testid='pre-analysis-part-list']")!;
 
@@ -235,14 +238,15 @@ describe("PreAnalysisWorkspace (取り込み前の確認)", () => {
       [...container.querySelectorAll<HTMLButtonElement>("button")]
         .find((button) => button.textContent?.includes("詳しい設定"))!.click();
     });
-    const options = [...container.querySelectorAll<HTMLElement>("[data-analysis-preset]")];
-    expect(options.map((option) => option.dataset.analysisPreset))
-      .toEqual(["auto", "harmony-bass", "accompaniment-only", "all-pitched"]);
-    expect(container.querySelector('[data-analysis-preset="custom"]')).toBeNull();
+    // V411-02 §5-5: the four choices are the shared pills now, each with its own test id.
+    const options = [...container.querySelectorAll<HTMLElement>("[data-testid^='bulk-preset-']")];
+    expect(options.map((option) => option.getAttribute("data-testid"))).toEqual([
+      "bulk-preset-auto", "bulk-preset-harmony-bass", "bulk-preset-accompaniment-only", "bulk-preset-all-pitched",
+    ]);
 
     for (const preset of ["auto", "harmony-bass", "accompaniment-only", "all-pitched"] as const) {
       await act(async () => {
-        container.querySelector<HTMLButtonElement>(`[data-analysis-preset="${preset}"]`)!.click();
+        container.querySelector<HTMLButtonElement>(`[data-testid="bulk-preset-${preset}"]`)!.click();
       });
       expect(lastSession(onSessionChange)).toEqual(applyAnalysisSessionPreset(session, preset));
     }
@@ -271,7 +275,8 @@ describe("PreAnalysisWorkspace (取り込み前の確認)", () => {
     const summary = container.querySelector("[data-testid=pre-analysis-summary]")!;
     expect(summary.textContent).toContain("使わない ");
     const offChip = summary.querySelector("[data-role='off']");
-    expect(offChip?.getAttribute("title") ?? "").toContain(target.displayName);
+    // V411-02 §5-3-1: the names behind the chip are the shared chip now.
+    expect(offChip?.querySelector(".lv-tip")?.getAttribute("data-tip") ?? "").toContain(target.displayName);
     await unmount();
   });
 
@@ -364,6 +369,10 @@ describe("PreAnalysisWorkspace (取り込み前の確認)", () => {
       sources: base.sources.map((source) => ({ ...source, durationBeats: 64 })),
     };
     const { container, unmount } = await renderStatefulWorkspace(session);
+    // V411-02 §5-3-4: a 16-bar song opens at 全体, where there is nothing to scroll; 8 小節 makes room.
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>("[data-testid='pre-analysis-zoom-8']")!.click();
+    });
     const strip = container.querySelector<HTMLDivElement>("[data-testid='pre-analysis-overview']")!;
     const canvas = container.querySelector<HTMLCanvasElement>("[data-testid='pre-analysis-piano-roll']")!;
     strip.getBoundingClientRect = () => ({
@@ -389,13 +398,11 @@ describe("PreAnalysisWorkspace (取り込み前の確認)", () => {
     const { container, unmount } = await renderStatefulWorkspace(session);
     const canvas = container.querySelector<HTMLCanvasElement>("[data-testid='pre-analysis-piano-roll']")!;
     const before = Number(canvas.dataset.pixelsPerBeat);
-    const zoom = container.querySelector<HTMLInputElement>("#pre-analysis-zoom")!;
+    // V411-02 §5-3-4: 表示 is the sliding pills; 4 小節 fits four bars in the same plot.
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(zoom, "4");
-      zoom.dispatchEvent(new Event("input", { bubbles: true }));
-      zoom.dispatchEvent(new Event("change", { bubbles: true }));
+      container.querySelector<HTMLButtonElement>("[data-testid='pre-analysis-zoom-4']")!.click();
     });
-    expect(Number(canvas.dataset.pixelsPerBeat)).toBe(before * 4);
+    expect(Number(canvas.dataset.pixelsPerBeat)).toBeCloseTo(before * 4, 3);
 
     canvas.getBoundingClientRect = () => ({
       x: 0, y: 0, top: 0, right: 1000, bottom: 300, left: 0, width: 1000, height: 300, toJSON: () => ({}),
@@ -535,6 +542,7 @@ async function renderWorkspace(
       onSessionChange={vi.fn()}
       onAddMidi={vi.fn()}
       onRemoveSource={vi.fn()}
+      onCancel={() => undefined}
       onAnalyze={vi.fn()}
       {...overrides}
     />,
@@ -568,6 +576,7 @@ async function renderStatefulWorkspace(
         }}
         onAddMidi={vi.fn()}
         onRemoveSource={vi.fn()}
+        onCancel={() => undefined}
         onAnalyze={onAnalyze}
         {...(handlers.onPlay ? { onPlay: handlers.onPlay } : {})}
       />

@@ -2,7 +2,7 @@
  * P25-08 L1: Voicing Loop's 「形 ▼」 — one button for 基本 and the four K shapes, their two parts and ②'s order
  * (the mock `Source.dc.html`). It replaces 「基本 ▼」 and 「詳しい設定」.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { parseExtendedTextChordLabel } from "../../domain/extendedTextProgression";
 import {
   buildShapeVoicing, pickShapeForm, placementNotes,
@@ -18,6 +18,7 @@ import { requestedShapeName, SHAPE_LABEL } from "../../domain/voicingShapes/name
 import { spellMidi } from "../../domain/chordDojo/targetSnapshot";
 import { resolveProgressionPracticeVoicings } from "../../domain/progressionVoicingPractice/voicingResolution";
 import { Presence } from "../../components/motion/Presence";
+import { HoverTip } from "../../components/ui/HoverTip";
 import { Switch } from "../../components/ui/controls";
 
 const ITEMS: readonly (readonly [VoicingLoopShapeChoice, string, string])[] = [
@@ -37,6 +38,28 @@ const pct = (note: number) => Math.round(((Math.min(HIGH, Math.max(LOW, note)) -
 /** TL-01: the menu's own name for a choice (the shared SHAPE_LABEL has no 「トップライン」). */
 function choiceLabel(choice: VoicingLoopShapeChoice): string {
   return choice === "topline" ? TOPLINE_LABEL : SHAPE_LABEL[choice];
+}
+
+/**
+ * V411-01 §4-2: the menu's right-hand preview dots. 基本 keeps a dashed track and quiet slate dots (no shape is
+ * decided), トップライン holds the chord dots back in soft teal and marks only its highest note in 8px gold, and the
+ * four forms stay crisp teal.
+ */
+function previewDotStyle(choice: VoicingLoopShapeChoice, dots: readonly number[], index: number, note: number): CSSProperties {
+  const base: CSSProperties = { position: "absolute", left: `${pct(note)}%`, borderRadius: "50%" };
+  if (choice === "basic") return { ...base, top: 2, width: 6, height: 6, marginLeft: -3, background: "#7f90aa" };
+  if (choice === "topline") {
+    let topIndex = 0;
+    dots.forEach((value, at) => { if (value > dots[topIndex]!) topIndex = at; });
+    if (index === topIndex) {
+      return {
+        ...base, top: 1, width: 8, height: 8, marginLeft: -4, background: "#f2c66d",
+        boxShadow: "0 0 0 2px rgba(242,198,109,.28), 0 0 8px rgba(242,198,109,.55)",
+      };
+    }
+    return { ...base, top: 2, width: 6, height: 6, marginLeft: -3, background: "rgba(66,216,198,.45)" };
+  }
+  return { ...base, top: 2, width: 6, height: 6, marginLeft: -3, background: "#42d8c6" };
 }
 
 function menuShapeName(options: VoicingLoopShapeOptions): string {
@@ -135,9 +158,9 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
   const spreadTip = spreadOk ? "左手をルート+5 度に広げ、右手を上に離す" : "基本・シェル・ルートレス・トップラインの時だけ使えます";
 
   return (
-    <span ref={wrap} className="relative inline-flex" data-testid="voicing-loop-shape">
+    <span ref={wrap} className={`relative inline-flex${enabled ? "" : " lv-tip-host"}`} data-testid="voicing-loop-shape">
       <button ref={button} type="button" aria-haspopup="menu" aria-expanded={open} disabled={!enabled}
-        aria-label={`形: ${menuShapeName(value)}`} title={enabled ? "自動生成で作る形" : "自動生成を選択すると設定できます"}
+        aria-label={`形: ${menuShapeName(value)}`} className={enabled ? "lv-tip-host" : undefined}
         data-testid="voicing-loop-shape-button"
         onClick={() => { if (enabled) setOpen((current) => !current); }}
         style={{ height: 34, padding: "0 12px", border: "1px solid rgba(150,170,195,.28)", borderRadius: 8, background: "#111b2a",
@@ -147,7 +170,10 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
         <span style={{ fontWeight: 700 }} data-testid="voicing-loop-shape-label">{choiceLabel(shape)}</span>
         {parts.length > 0 ? <span style={{ color: "#42d8c6" }}>{parts.map((part) => `+ ${part}`).join(" ")}</span> : null}
         <span aria-hidden="true" className="lv-motion-chevron" style={{ fontSize: 9, color: "#a5b2c6" }}>{"▼"}</span>
+        {enabled ? <HoverTip placement="top" start>自動生成で作る形</HoverTip> : null}
       </button>
+      {/* V411-01 §4-1: a disabled button is no hover target, so its wrapper carries the chip. */}
+      {enabled ? null : <HoverTip placement="top" start>自動生成を選択すると設定できます</HoverTip>}
       <Presence show={open} exitMs={120}>{(presence) => (
         <div role="group" aria-label="形" data-testid="voicing-loop-shape-menu" className="lv-motion-pop" data-presence={presence.state}
           onTransitionEnd={presence.onTransitionEnd} style={{ position: "absolute", left: 0, top: 40, zIndex: 30, width: 340, transformOrigin: "top left",
@@ -166,9 +192,10 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
                   <span style={{ fontSize: 13, fontWeight: 700 }}>{item.label}</span>
                   <span style={{ fontSize: 11, color: "#a5b2c6" }}>{item.desc}</span>
                 </span>
-                <span aria-hidden="true" style={{ position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, background: "rgba(150,170,195,.13)" }}>
-                  {item.dots.map((note, index) => <span key={`${note}-${index}`} style={{ position: "absolute", top: 2, left: `${pct(note)}%`, width: 6, height: 6,
-                    marginLeft: -3, borderRadius: "50%", background: "#42d8c6" }} />)}
+                <span aria-hidden="true" style={item.id === "basic"
+                  ? { position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, border: "1px dashed rgba(150,170,195,.34)", background: "rgba(150,170,195,.06)" }
+                  : { position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, background: "rgba(150,170,195,.13)" }}>
+                  {item.dots.map((note, index) => <span key={`${note}-${index}`} style={previewDotStyle(item.id, item.dots, index, note)} />)}
                 </span>
               </button>
             );
@@ -196,9 +223,7 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
               The remembered value (`smooth`) is neither read nor written here; another shape shows it again. */}
           <div data-testid="voicing-loop-shape-smooth" data-locked={topline ? "true" : undefined}
             style={{ margin: "4px 0 2px", padding: "8px 10px 4px", borderTop: "1px solid rgba(150,170,195,.14)" }}>
-            <label style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 2px", cursor: topline ? "not-allowed" : "pointer", opacity: topline ? 0.55 : 1 }}
-              title={topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
-                : "最後から先頭まで含む進行全体で、トップノートと内声のつながりを選びます。OFFでは各コード単体の代表候補を使います。"}>
+            <label className="lv-tip-host" style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 2px", cursor: topline ? "not-allowed" : "pointer", opacity: topline ? 0.55 : 1 }}>
               <Switch checked={topline ? true : smooth} label={"進行に合わせてなめらかにつなぐ"} disabled={topline}
                 onChange={(checked) => { if (!topline) onSmooth(checked); }} />
               <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
@@ -208,6 +233,8 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
                 <span style={{ fontSize: 11, color: "#a5b2c6" }}>{topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
                   : "進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます"}</span>
               </span>
+              <HoverTip placement="top" start className="lv-tip-wrap">{topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
+                : "最後から先頭まで含む進行全体で、トップノートと内声のつながりを選びます。OFFでは各コード単体の代表候補を使います。"}</HoverTip>
             </label>
           </div>
           <p style={{ margin: "4px 10px 4px", fontSize: 11, lineHeight: 1.6, color: "#7f90aa" }}>
@@ -224,7 +251,7 @@ function PartCheck({ label, sub, tip, on, disabled, testId, onChange }: {
   readonly testId: string; readonly onChange: (checked: boolean) => void;
 }) {
   return (
-    <label title={tip} style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 6px", borderRadius: 8, opacity: disabled ? 0.4 : 1,
+    <label style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 6px", borderRadius: 8, opacity: disabled ? 0.4 : 1,
       cursor: disabled ? "not-allowed" : "pointer" }}>
       <input type="checkbox" checked={on} disabled={disabled} data-testid={testId}
         onChange={(event) => onChange(event.currentTarget.checked)}

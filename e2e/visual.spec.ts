@@ -84,7 +84,7 @@ test.describe("Phase 5.13 visual evidence", () => {
     await expect(page).toHaveScreenshot("vault.png", { fullPage: true });
 
     const row = page.locator(".lv-vault-row").first();
-    await row.getByRole("button", { name: /進行を開く/ }).click();
+    await row.getByRole("button", { name: /開いて編集/ }).click();
     await evidence(page, testInfo, "progression-detail-default");
     await expect(page).toHaveScreenshot("progression-detail-default.png", { fullPage: true });
 

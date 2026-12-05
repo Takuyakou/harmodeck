@@ -327,11 +327,13 @@ test("VL-07 selector clipping remains absent at 200 percent", async ({ page }) =
   // VL-15: the picker shows the BPM number only; a provisional tempo is faded and explained on hover.
   const provisional = choices.filter({ hasText: "Public missing BPM" }).locator("[data-tempo-origin='PRACTICE_INITIAL']");
   await expect(provisional).toHaveText("120 BPM");
-  await expect(provisional).toHaveAttribute("title", "BPMが保存されていないため、仮の 120 BPM です");
+  // V411-02 §4-1: the stand-in tempo is only the muted colour now; no native title explains it.
+  expect(await provisional.getAttribute("title")).toBeNull();
   // P22-02 §1-6: the reason sits on the chords line (the full sentence stays in its tooltip).
   const capacity = page.getByTestId("voicing-loop-progression-row").filter({ hasText: "Public capacity case" });
   await expect(capacity).toContainText("長すぎるため、ここでは練習できません(範囲を分けて保存してください)");
-  await expect(capacity.getByTestId("voicing-loop-progression-reason")).toHaveAttribute("title", /256/);
+  // V411-02 §4-1: the long reason no longer carries a native title.
+  expect(await capacity.getByTestId("voicing-loop-progression-reason").getAttribute("title")).toBeNull();
   await page.screenshot({ path: ".local-evaluation/vl07/selector.png", fullPage: true });
   await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
   await assertNoHorizontalOverflow(page);

@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
-import { Popover } from "./ui";
+import { HoverTip, Popover } from "./ui";
 
 /**
  * P26 C3 R9-3 / R10: the tag pills shared by the progression page and the Vault's right column.
@@ -30,14 +30,14 @@ export function ProgressionTagPills({ tags, max = 3, onRemove, onAdd, testId = "
   const shown = tags.slice(0, max);
   const rest = tags.slice(max);
   const pill = (tag: ProgressionTagEntry) => (
-    <span key={`${tag.mine ? "mine" : "auto"}:${tag.id}`} className="lv-progression-tag" data-mine={tag.mine || undefined} title={tag.mine ? "自分で付けたタグ" : "自動で付いたタグ"}>
+    // V411-01 §2-3: no Windows title on the pill or its ✖; the aria-labels already say what they are.
+    <span key={`${tag.mine ? "mine" : "auto"}:${tag.id}`} className="lv-progression-tag" data-mine={tag.mine || undefined}>
       {tag.label}
       {onRemove ? (
         <button
           type="button"
           className="lv-tag-x"
           aria-label={`${tag.label} を外す`}
-          title={`${tag.label} を外す`}
           onClick={(event) => { event.stopPropagation(); onRemove(tag); }}
           onKeyDown={(event) => {
             if (event.key !== "Delete" && event.key !== "Backspace") return;
@@ -60,7 +60,10 @@ export function ProgressionTagPills({ tags, max = 3, onRemove, onAdd, testId = "
           className="lv-tag-pop"
           topLayer
           trigger={(triggerProps) => (
-            <button type="button" className="lv-progression-tag lv-tag-more" aria-label={`ほかのタグ ${rest.length} 個`} title="すべてのタグを出す" {...triggerProps}>＋{rest.length}</button>
+            <button type="button" className="lv-progression-tag lv-tag-more lv-tip-host" aria-label={`ほかのタグ ${rest.length} 個`} {...triggerProps}>
+              ＋{rest.length}
+              <HoverTip placement="top">すべてのタグを出す</HoverTip>
+            </button>
           )}
         >
           <div className="lv-tag-pop-list">{tags.map(pill)}</div>
