@@ -11,6 +11,10 @@ on:
 permissions:
   contents: read
 
+# The app is a Japanese-local desktop app; the Harmony Lab tests build days from +09:00 dates.
+env:
+  TZ: Asia/Tokyo
+
 jobs:
   application:
     runs-on: windows-latest
