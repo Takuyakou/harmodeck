@@ -39,7 +39,7 @@ HarmoDeck は、コード進行を **貯める（Vault）**・**弾き回す（V
 <tr>
 <th width="33%">① 貯める<br><small>取り込む・Vault</small></th>
 <th width="33%">② 弾き回す<br><small>Voicing Loop</small></th>
-<th width="33%">③ 鍛える<br><small>Chord Dojo・和声ラボ・Custom Drill</small></th>
+<th width="33%">③ 鍛える<br><small>Chord Dojo・Custom Drill</small></th>
 </tr>
 <tr>
 <td valign="top">
@@ -54,7 +54,7 @@ MIDI ファイルやコード譜テキストから進行を取り込み、音を
 </td>
 <td valign="top">
 
-ガイド練習・**和声ラボ（19 ユニット・64 小課題、5 度圏ウォームアップ付き）**・定番の進行・2-5-1 Master・耳で弾く・ボイシングドリルでコードと和声を身体に入れ、Bass Practice でベースの耳と演奏も鍛えられます。アプリに無い練習は、Custom Drill で AI に書かせて取り込めます。
+ガイド練習・定番の進行・2-5-1 Master・耳で弾く・ボイシングドリル・和声ラボでコードと和声を身体に入れ、Bass Practice でベースの耳と演奏も鍛えられます。アプリに無い練習は、Custom Drill で AI に書かせて取り込めます。
 
 </td>
 </tr>
@@ -100,7 +100,7 @@ MIDI ファイルとコード譜テキストに対応。解析前にパートの
 
 ### Chord Dojo
 
-ガイド練習（Lv1〜Lv8＋総合）・定番の進行・2-5-1 Master・耳で弾く・ボイシングドリル・和声ラボを 1 か所に。和声ラボは 4 トラック・19 ユニット・64 小課題を、見本で弾く → 見本なし → 別のキー → 翌日のテストの順に進めます。5 度圏ウォームアップは 1 日 3〜8 分の日課です。MIDI 鍵盤がなくても「弾けた / まだ」の自己判定で進められます。
+ガイド練習（Lv1〜Lv8＋総合）・定番の進行・2-5-1 Master・耳で弾く・ボイシングドリル・和声ラボを 1 か所に。MIDI 鍵盤がなくても「弾けた / まだ」の自己判定で進められます。
 
 <img src="docs/images/v3-chord-dojo.png" width="100%" alt="Chord Dojo">
 
@@ -120,7 +120,7 @@ MIDI ファイルとコード譜テキストに対応。解析前にパートの
 
 ### Custom Drill
 
-アプリに無い練習を、AI（ChatGPT・Claude・Gemini）に書かせて取り込めます。バッキングのリズム・単音ライン・コード進行の 3 種類。聴く → 型だけ → ゆっくり → 目標テンポ → クリックなし の 5 つの段階で進め、1 周ごとにずれと崩れた小節が分かります。
+アプリに無い練習を、AI（ChatGPT・Claude・Gemini）に書かせて取り込めます。バッキングのリズム・単音ライン・コード進行の 3 種類を、聴く → 型だけ → ゆっくり → 目標テンポ → クリックなし の 5 つの段階で進めます。
 
 <img src="docs/images/v4-custom-drill.png" width="100%" alt="Custom Drill">
 

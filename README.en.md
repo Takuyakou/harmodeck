@@ -39,7 +39,7 @@ HarmoDeck is a Windows desktop songwriting and practice companion built around t
 <tr>
 <th width="33%">1. Store<br><small>Capture &amp; Vault</small></th>
 <th width="33%">2. Loop<br><small>Voicing Loop</small></th>
-<th width="33%">3. Train<br><small>Chord Dojo, Harmony Lab &amp; Custom Drill</small></th>
+<th width="33%">3. Train<br><small>Chord Dojo &amp; Custom Drill</small></th>
 </tr>
 <tr>
 <td valign="top">
@@ -54,7 +54,7 @@ Practise a saved progression with the current and next chord, left/right fingeri
 </td>
 <td valign="top">
 
-Build chord and harmony vocabulary with the Guided Course, **Harmony Lab (19 units, 64 drills, plus circle-of-fifths warm-ups)**, Standard Progressions, 2-5-1 Master, Play by Ear and Voicing Drill, and train your bass ear and playing in Bass Practice. For anything the app does not cover, Custom Drill lets an AI write the drill and brings it in.
+Build chord and harmony vocabulary with the Guided Course, Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and Harmony Lab, and train your bass ear and playing in Bass Practice. For anything the app does not cover, Custom Drill lets an AI write the drill and brings it in.
 
 </td>
 </tr>
@@ -100,7 +100,7 @@ Filter by key, chord/degree search, favourites, source, length and tags. Preview
 
 ### Chord Dojo
 
-Guided Course (Lv1–Lv8 plus a final review), Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and Harmony Lab in one place. Harmony Lab runs 4 tracks, 19 units and 64 drills in four steps — with the model, without it, in another key, and a test the next day — and the circle-of-fifths warm-up takes 3–8 minutes a day. Without a MIDI keyboard, self-marking with "played / not yet" keeps practice moving.
+Guided Course (Lv1–Lv8 plus a final review), Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and Harmony Lab. Without a MIDI keyboard, self-marking with "played / not yet" keeps practice moving.
 
 <img src="docs/images/v3-chord-dojo.png" width="100%" alt="Chord Dojo">
 
@@ -111,7 +111,7 @@ Guided Course (Lv1–Lv8 plus a final review), Standard Progressions, 2-5-1 Mast
 
 ### Bass Practice
 
-Four listen-and-copy exercises (degrees, rhythm, root motion, chord-progression bass) plus practice against a MIDI bassline. Record and check timing and pitch note by note, with 4/5-string, right/left-handed and fret-range settings.
+Four listen-and-copy exercises (degrees, rhythm, root motion, chord-progression bass) plus practice against a MIDI bassline. Record and check timing and pitch, with 4/5-string, right/left-handed and fret-range settings.
 
 <img src="docs/images/v3-bass-practice.png" width="100%" alt="Bass Practice">
 
@@ -120,7 +120,7 @@ Four listen-and-copy exercises (degrees, rhythm, root motion, chord-progression 
 
 ### Custom Drill
 
-Have an AI (ChatGPT, Claude or Gemini) write a drill the app does not have, and paste it in: comping rhythms, single lines or chord progressions. Five stages — listen, pattern only, slow, target tempo, no click — and every lap shows your timing and the bar that broke down.
+Have an AI (ChatGPT, Claude or Gemini) write a drill the app does not have, and paste it in: comping rhythms, single lines or chord progressions, in five stages — listen, pattern only, slow, target tempo, no click.
 
 <img src="docs/images/v4-custom-drill.png" width="100%" alt="Custom Drill">
 
