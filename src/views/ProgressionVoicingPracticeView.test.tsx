@@ -250,7 +250,8 @@ describe("ProgressionVoicingPracticeView", () => {
   it("shows unspecific legacy playback as automatic without changing stored intent", async () => {
     const container = await renderView(new FakeTransport(), { "basic-full": snapshot("basic-full") }, "basic-full");
     expect(container.querySelector("[data-testid='voicing-loop-playback-choice']")?.textContent).toBe("未設定（自動）");
-    expect(container.querySelector("[data-testid='voicing-loop-playback-choice']")?.getAttribute("title"))
+    // V411-01 §4-1: the words moved from the Windows title to the shared hover chip.
+    expect(container.querySelector("[data-testid='voicing-loop-playback-choice'] .lv-tip")?.getAttribute("data-tip"))
       .toContain("保存時に再生方法");
   });
 
@@ -289,9 +290,10 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(tempos.map((element) => element.textContent).sort()).toEqual(["120 BPM", "120 BPM", "96 BPM"]);
     const tempoOf = (origin: string) => tempos.find((element) => element.dataset.tempoOrigin === origin)!;
     expect(tempoOf("SMF_DEFAULT").className).toContain("text-[var(--lv-text-muted)]");
-    expect(tempoOf("SMF_DEFAULT").getAttribute("title")).toBe("MIDIにテンポが無いため、仮の 120 BPM です");
+    // V411-02 §4-1: the stand-in tempo is only the muted colour now; no native title explains it.
+    expect(tempoOf("SMF_DEFAULT").getAttribute("title")).toBeNull();
     expect(tempoOf("PRACTICE_INITIAL").className).toContain("text-[var(--lv-text-muted)]");
-    expect(tempoOf("PRACTICE_INITIAL").getAttribute("title")).toBe("BPMが保存されていないため、仮の 120 BPM です");
+    expect(tempoOf("PRACTICE_INITIAL").getAttribute("title")).toBeNull();
     expect(tempoOf("SAVED_BPM").className).not.toContain("text-[var(--lv-text-muted)]");
     expect(tempoOf("SAVED_BPM").getAttribute("title")).toBeNull();
   });
@@ -315,7 +317,7 @@ describe("ProgressionVoicingPracticeView", () => {
     const container = await renderView(new FakeTransport(), undefined, "source-midi", false,
       { onSelectProgression: vi.fn(), onEnterText: vi.fn(), onToggleFavorite }, candidates);
     const titles = () => Array.from(container.querySelectorAll("[data-testid='voicing-loop-progression-choice']"))
-      .map((choice) => choice.querySelector("span[title]")?.textContent?.trim());
+      .map((choice) => choice.querySelector("span")?.textContent?.trim());
     expect(titles()).toEqual(["Progression 2", "Progression 1", "Progression 0"]);
 
     const star = container.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-favorite']")!;
@@ -780,7 +782,9 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(button(container, "元MIDI").getAttribute("aria-pressed")).toBe("true");
     const shapeButton = () => container.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-shape-button']")!;
     expect(shapeButton().disabled).toBe(true);
-    expect(shapeButton().title).toBe("自動生成を選択すると設定できます");
+    // V411-01 §4-1: a disabled trigger has no hover, so its wrapper carries the chip.
+    expect(container.querySelector("[data-testid='voicing-loop-shape'] .lv-tip")?.getAttribute("data-tip"))
+      .toBe("自動生成を選択すると設定できます");
 
     await act(async () => button(container, "自動生成").click());
     expect(shapeButton().disabled).toBe(false);
@@ -799,11 +803,29 @@ describe("ProgressionVoicingPracticeView", () => {
       .toContain("ルール P5.33-GEN-TEACHER-MAJ7");
     // P25-16 N5: the top note moved into the i.
     expect(explanation.textContent).not.toContain("トップ");
-    expect(explanation.querySelector(".lv-vl-rule-info")?.getAttribute("title")).toContain("いちばん上の音:上の音の候補");
+    expect(explanation.querySelector(".lv-vl-rule-info .lv-tip")?.getAttribute("data-tip")).toContain("いちばん上の音:上の音の候補");
 
     await act(async () => button(container, "カスタム").click());
     expect(shapeButton().disabled).toBe(true);
     expect(container.querySelector("[data-testid='voicing-loop-current-explanation']")).toBeNull();
+  });
+
+  it("V411-01 §4-1: the card's own note (why the shape changed) is read in the current card's details", async () => {
+    const base = snapshot("basic-full");
+    const sus: ProgressionVoicingPracticeSnapshot = {
+      ...base,
+      fingerprint: "card-note-g7sus4",
+      spans: [{ kind: "chord", eventIndex: 0, startBeat: 0, durationBeats: 4 }],
+      events: [{ id: "sus", startBeat: 0, durationBeats: 4, chord: parseChordLabel("G7sus4")! }],
+    };
+    const container = await renderView(new FakeTransport(), { "basic-full": sus }, "basic-full");
+    await chooseShape(container, "rootless");
+    const menu = await openShapeMenu(container);
+    await act(async () => menu.querySelector<HTMLButtonElement>("[data-order='A']")!.click());
+    expect(container.querySelector("[data-testid='voicing-loop-current-card-note']")?.textContent)
+      .toBe("このコードは B の並びだけ置けます");
+    // The timeline card no longer carries the sentence as a Windows title.
+    expect(container.querySelector("[data-testid='voicing-loop-event']")?.hasAttribute("title")).toBe(false);
   });
 
   it("hot-swaps lesson modifiers and OCT without stopping the running or paused clock", async () => {
@@ -1132,7 +1154,7 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(container.textContent).not.toContain("このコードにはこの生成タイプの形がありません。");
     const marks = container.querySelectorAll("[data-testid='voicing-loop-auto-fallback']");
     expect(marks.length).toBeGreaterThan(0);
-    expect(marks[0]!.getAttribute("title")).toBe("このコードは基本では作れないので、テキスト取り込みのおすすめの音で鳴らしています");
+    expect(marks[0]!.getAttribute("aria-label")).toBe("このコードは基本では作れないので、テキスト取り込みのおすすめの音で鳴らしています");
     expect(button(container, "開始").disabled).toBe(false);
   });
 
@@ -1141,7 +1163,7 @@ describe("ProgressionVoicingPracticeView", () => {
     const container = await renderView(runtime, { "source-midi": snapshot("source-midi") }, "source-midi");
     await act(async () => button(container, "カスタム").click());
     expect(button(container, "カスタム").disabled).toBe(true);
-    expect(button(container, "カスタム").title).toContain("カスタムのVoicingがありません");
+    expect(button(container, "カスタム").closest(".lv-tip-host")?.querySelector(".lv-tip")?.getAttribute("data-tip")).toContain("カスタムのVoicingがありません");
     expect(container.querySelector("[data-testid='voicing-loop-source-info']")).toBeNull();
     expect(button(container, "元MIDI").getAttribute("aria-pressed")).toBe("true");
     expect(container.textContent).not.toContain("練習する進行を選択してください");
@@ -1166,7 +1188,7 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(container.querySelector("[data-testid='voicing-loop-source-info']")).toBeNull();
     await act(async () => button(container, "元MIDI").click());
     expect(button(container, "元MIDI").disabled).toBe(true);
-    expect(button(container, "元MIDI").title).toContain("元MIDIのVoicingがありません");
+    expect(button(container, "元MIDI").closest(".lv-tip-host")?.querySelector(".lv-tip")?.getAttribute("data-tip")).toContain("元MIDIのVoicingがありません");
     expect(button(container, "カスタム").getAttribute("aria-pressed")).toBe("true");
     expect(container.querySelector("[data-testid='voicing-loop-source-info']")).toBeNull();
     expect(button(container, "カスタム").getAttribute("aria-pressed")).toBe("true");
@@ -1468,6 +1490,27 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(usedCells(container, "voicing-loop-right-hand", "finger")[0]).toBe("R1");
   });
 
+  it("V411-02 §4-3: a repeated finger marks the pill in rose, says why, and blocks 保存", async () => {
+    const container = await renderView(
+      new FakeTransport(),
+      { "source-midi": snapshot("source-midi") },
+      "source-midi",
+    );
+    await act(async () => button(container, "運指を編集").click());
+    expect(document.body.querySelectorAll("[data-testid^='fingering-row-right-']").length).toBeGreaterThan(1);
+    // The second note takes the first note's finger: two R1 in one hand.
+    await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-pill-right-1-1']")!.click());
+    expect(document.body.querySelector("[data-testid='fingering-error']")?.textContent)
+      .toContain("同じ手の中で指が重なるか、順番が逆になっています");
+    expect(document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-save']")!.disabled).toBe(true);
+    expect(document.body.querySelectorAll("[data-testid='fingering-pill-right-1-1'][data-invalid='true']")).toHaveLength(1);
+
+    await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-reset']")!.click());
+    expect(document.body.querySelector("[data-testid='fingering-error']")).toBeNull();
+    expect(document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-save']")!.disabled).toBe(false);
+    await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-save']")!.click());
+  });
+
   it("can hide, save, and reset a personal fingering by exact physical pitch signature", async () => {
     const container = await renderView(
       new FakeTransport(),
@@ -1475,21 +1518,19 @@ describe("ProgressionVoicingPracticeView", () => {
       "source-midi",
     );
     await act(async () => button(container, "運指を編集").click());
-    const selects = document.body.querySelectorAll<HTMLSelectElement>("[data-testid='voicing-loop-fingering-editor'] select");
-    expect(selects).toHaveLength(3);
-    await act(async () => {
-      const valueSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
-      valueSetter?.call(selects[1], "2");
-      selects[1]!.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    await act(async () => button(document.body, "保存").click());
+    // V411-02 §4-3: one pill per finger; the editor keeps no select.
+    expect(document.body.querySelectorAll("[data-testid='voicing-loop-fingering-editor'] select")).toHaveLength(0);
+    const rightRows = document.body.querySelectorAll("[data-testid^='fingering-row-right-']");
+    expect(rightRows.length).toBeGreaterThan(1);
+    await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-pill-right-0-2']")!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-save']")!.click());
     expect(usedCells(container, "voicing-loop-right-hand", "finger")).toEqual(["R2", "R5"]);
     expect(container.querySelector("[data-testid='voicing-loop-right-hand']")?.textContent).toContain("自分の運指");
     expect(window.localStorage.getItem("loop-vault:voicing-loop-fingering-preferences:v1"))
       .toContain("R:55,59");
 
     await act(async () => button(container, "運指を編集").click());
-    await act(async () => button(document.body, "おすすめに戻す").click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-reset']")!.click());
     expect(usedCells(container, "voicing-loop-right-hand", "finger")).toEqual(["R1", "R5"]);
     expect(container.querySelector("[data-testid='voicing-loop-right-hand']")?.textContent).toContain("おすすめ");
     await act(async () => button(document.body, "キャンセル").click());
@@ -1632,7 +1673,7 @@ describe("ProgressionVoicingPracticeView", () => {
   it("movement follows the resolved current/next pitches and updates after Source, generated type and card changes", async () => {
     const source = snapshot("source-midi");
     const container = await renderView(new SeekingTransport(), { "source-midi": source, "basic-full": snapshot("basic-full") }, "source-midi");
-    const hints = () => Array.from(container.querySelectorAll("[data-testid='voicing-loop-finger-slot']"), node => node.getAttribute("title")).join(";");
+    const hints = () => Array.from(container.querySelectorAll("[data-testid='voicing-loop-finger-slot']"), node => node.getAttribute("aria-label")).join(";");
     const original = hints();
     for (const pitch of ["C4", "G4", "B4", "D4", "A4", "C5"]) expect(original).toContain(pitch);
     await act(async () => button(container, "自動生成").click());
@@ -1869,7 +1910,7 @@ describe("P11 generated substitute and fingering acceptance", () => {
     };
     const container = await renderView(new SeekingTransport(), { "basic-full": value }, "basic-full");
     await chooseShape(container, "triad");
-    const marks = Array.from(container.querySelectorAll('[data-testid="voicing-loop-auto-fallback"]'), (mark) => mark.getAttribute("title"));
+    const marks = Array.from(container.querySelectorAll('[data-testid="voicing-loop-auto-fallback"]'), (mark) => mark.getAttribute("aria-label"));
     const expected = ["Ebmaj7", "Cm7b5", "Cm7", "Cdim"].flatMap((label) => {
       const built = buildShapeVoicing(parseChordLabel(label)!, { shape: "triad", tension: false, spread: false, rootlessOrder: "auto" });
       return built.fellBack ? [`この形では作れないため「${usedShapeName(built.used)}」で鳴らしています`] : [];
@@ -1919,7 +1960,8 @@ describe("P25-11 I: 弾き合わせ in Voicing Loop", () => {
     const noMidi = container.querySelector("[data-testid='voicing-loop-play-along-no-midi']");
     expect(noMidi?.textContent).toBe("・ MIDI 未接続");
     expect(noMidi?.closest("[data-testid='voicing-loop-head']")).not.toBeNull();
-    expect(noMidi?.getAttribute("title")).toBe("MIDI 鍵盤がつながっていません。弾き合わせは、つなぐと使えます");
+    // V411-01 §4-1: the sentence is the shared hover chip, not the Windows title.
+    expect(noMidi?.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("MIDI 鍵盤がつながっていません。弾き合わせは、つなぐと使えます");
     expect(container.querySelector("[data-testid='voicing-loop-transport']")?.textContent).not.toContain("MIDI 未接続");
     expect(legend(container)).toContain("押鍵中");
     expect(countShown(container)).toBe("false");
@@ -1980,7 +2022,7 @@ describe("P25-11 I: 弾き合わせ in Voicing Loop", () => {
       await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
       const mark = container.querySelector("[data-testid='voicing-loop-play-along-mark']");
       expect(mark?.getAttribute("data-result")).toBe("hit");
-      expect(mark?.getAttribute("title")).toBe("そろった");
+      expect(mark?.getAttribute("aria-label")).toBe("そろった");
       expect(container.querySelector("[data-testid='voicing-loop-play-along-count']")?.textContent).toContain("1/2");
       await act(async () => defaultLiveMidiStore.setState({ status: "disconnected" }));
       expect(container.querySelector("[data-testid='voicing-loop-play-along-mark']")).toBeNull();
@@ -2301,8 +2343,10 @@ describe("P23-06 the app-wide BPM", () => {
         { ...vaultCandidate(1), bpm: 120, tempoOrigin: "PRACTICE_INITIAL" as const }],
       undefined, { globalBpm: 100 });
     const titleOf = (origin: string) => container.querySelector(`[data-tempo-origin='${origin}']`)?.getAttribute("title");
-    expect(titleOf("SMF_DEFAULT")).toBe("MIDIにテンポが無いため、仮の 120 BPM です");
-    expect(titleOf("PRACTICE_INITIAL")).toBe("BPMが保存されていないため、仮の 120 BPM です");
+    // V411-02 §4-1: the provisional tempo is marked by its muted colour alone now.
+    expect(titleOf("SMF_DEFAULT")).toBeNull();
+    expect(titleOf("PRACTICE_INITIAL")).toBeNull();
+    expect(container.querySelector("[data-tempo-origin='SMF_DEFAULT']")?.className).toContain("text-[var(--lv-text-muted)]");
   });
   it("P23-29 C2: the first press picks, the picked row starts, and the star never starts", async () => {
     const runtime = new FakeTransport();

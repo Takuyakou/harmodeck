@@ -1,4 +1,4 @@
-﻿import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   createSavedProgression,
   openApp,
@@ -67,7 +67,7 @@ test.skip("Progression Detail keeps cards first and exposes accessible click, ke
 async function openFirstProgression(page: Page) {
   const row = page.locator(".lv-vault-row").first();
   await row.getByRole("button", {
-    name: /^(進行を開く)$/,
+    name: /^(開いて編集)$/,
   }).click();
   await expect(page.locator("[data-progression-detail-view]")).toBeVisible();
 }

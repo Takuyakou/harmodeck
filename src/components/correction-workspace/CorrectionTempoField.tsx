@@ -7,7 +7,7 @@ import { TEMPO_MAX, TEMPO_MIN } from "../../domain/correction/edits";
  * or when the wheel has been still for 400ms. A double-click (or reaching it by keyboard)
  * types: Enter or leaving commits, ↑/↓ ±1 (Shift ±10) commit at once, Esc goes back.
  */
-export function TempoField({ value, title, onCommit, bare = false }: { value: number; title: string; onCommit: (bpm: number) => void; /** R9-10: inside the 曲/共通 segment, without its own label and frame. */ bare?: boolean }) {
+export function TempoField({ value, onCommit, bare = false }: { value: number; onCommit: (bpm: number) => void; /** R9-10: inside the 曲/共通 segment, without its own label and frame. */ bare?: boolean }) {
   const [text, setText] = useState(String(value));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<number>();
@@ -60,7 +60,7 @@ export function TempoField({ value, title, onCommit, bare = false }: { value: nu
     if (current.moved && bpm !== undefined && bpm !== value) onCommit(bpm);
   };
   return (
-    <label className="lv-cw-tempo" title={title} data-bare={bare || undefined}>
+    <label className="lv-cw-tempo" data-bare={bare || undefined}>
       {bare ? null : "BPM"}
       <span className="lv-cw-tempo-box" data-editing={editing || undefined}>
         <input
@@ -103,8 +103,7 @@ export function TempoField({ value, title, onCommit, bare = false }: { value: nu
               setText(String(next));
               if (next !== value) onCommit(next);
             }
-          }}
-        />
+          }} autoComplete="off" />
         <i aria-hidden="true">↕</i>
       </span>
     </label>

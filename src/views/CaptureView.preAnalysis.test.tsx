@@ -12,6 +12,7 @@ import { appCopy } from "../i18n";
 import { setPreAnalysisSourceSelectionSettings } from "../storage/preAnalysisSettings";
 import type { AnalysisState } from "../store/vaultStore";
 import { CaptureView, captureAnalysisTargetLabel } from "./CaptureView";
+import { clearCaptureSession } from "./capture/captureSessionStore";
 
 const tauriMocks = vi.hoisted(() => ({
   openFileDialog: vi.fn(),
@@ -47,6 +48,8 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   Reflect.deleteProperty(window, "__TAURI_INTERNALS__");
+  // V420-REL 1-4: ② lives above the view now, so each test starts from an empty capture session.
+  clearCaptureSession();
 });
 
 afterEach(() => {
@@ -131,7 +134,7 @@ describe("Phase 5.12 Capture product path", () => {
       mounted.container.querySelectorAll("[data-voice-id]").length === 11);
 
     const harmonicCore = mounted.container.querySelector<HTMLButtonElement>(
-      "[data-analysis-contribution-preset='harmonic-core']",
+      "[data-testid='contribution-harmonic-core']",
     )!;
     expect(mounted.container.querySelector("#pre-analysis-mix-note")?.textContent).toContain("今までの「標準」");
 
@@ -156,11 +159,13 @@ describe("Phase 5.12 Capture product path", () => {
       "[data-testid='capture-analysis-preset-summary']",
     );
     // P10.0-07: the workspace's file bar names the analysis mode (the old header's description is gone).
-    expect(summary?.getAttribute("title")).toContain("和声コアで解析済み");
+    // V411-02 §3-4-1: the same words are the bar's own text; the native title is gone.
+    expect(summary?.textContent).toContain("和声コアで解析済み");
+    expect(summary?.getAttribute("title")).toBeNull();
 
     await act(async () => {
       mounted.container.querySelector<HTMLButtonElement>(
-        "[data-testid='capture-change-part-selection']",
+        "[data-testid='correction-part-settings']",
       )?.click();
     });
     await waitFor(() =>
@@ -349,13 +354,12 @@ describe("Phase 5.12 Capture product path", () => {
       firstPart.querySelector<HTMLButtonElement>("[data-r='off']")?.click();
     });
     expect(mounted.container.querySelector<HTMLElement>(`[data-voice-id="${firstPartId}"]`)?.dataset.role).toBe("off");
-    const zoom = mounted.container.querySelector<HTMLInputElement>("#pre-analysis-zoom")!;
+    // V411-02 §5-3-4: 表示 is the sliding pills; choosing one must survive adding another MIDI.
+    const zoomOf = () => mounted.container.querySelector<HTMLElement>("[data-testid='pre-analysis-zoom-4']")?.getAttribute("aria-checked");
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")
-        ?.set?.call(zoom, "3");
-      zoom.dispatchEvent(new Event("input", { bubbles: true }));
+      mounted.container.querySelector<HTMLButtonElement>("[data-testid='pre-analysis-zoom-4']")!.click();
     });
-    expect(zoom.value).toBe("3");
+    expect(zoomOf()).toBe("true");
 
     await dropMidi(mounted.container, "bass.mid", bassMidi());
     await waitFor(() =>
@@ -363,8 +367,7 @@ describe("Phase 5.12 Capture product path", () => {
 
     expect(mounted.container.querySelector("[data-testid='pre-analysis-workspace']"))
       .toBe(workspace);
-    expect(mounted.container.querySelector<HTMLInputElement>("#pre-analysis-zoom")?.value)
-      .toBe("3");
+    expect(zoomOf()).toBe("true");
     expect(mounted.container.querySelector<HTMLElement>(`[data-voice-id="${firstPartId}"]`)?.dataset.role).toBe("off");
     expect(mounted.container.querySelectorAll("[data-testid='pre-analysis-analyze']"))
       .toHaveLength(1);

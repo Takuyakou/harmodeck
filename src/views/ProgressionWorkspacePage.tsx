@@ -12,7 +12,7 @@ import { progressionBars, progressionSourceKind, progressionSourceLabels } from 
 import { registerCloseBlocker } from "../store/closeBlocker";
 import { PracticeProgressBadge } from "../components/practice/PracticeProgressBadge";
 import { describeBlockMemo } from "./captureLabels";
-import { useCallback,useEffect,useMemo,useRef,useState } from 'react';
+import { useCallback,useEffect,useMemo,useRef,useState,type CSSProperties } from 'react';
 import { CorrectionWorkspace, type ProgressionWorkspaceOptions } from '../components/correction-workspace/CorrectionWorkspace';
 import { WorkspaceSaveForm } from '../components/correction-workspace/WorkspaceSaveForm';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -42,6 +42,8 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
  const [memoOpen,setMemoOpen]=useState(false);
  const [deleteOpen,setDeleteOpen]=useState(false);
  const [title,setTitle]=useState<string>();
+ // V420-REL 1-4b: the button's own width, so the field takes the same place when it opens.
+ const [titleWidth,setTitleWidth]=useState<number>();
  const [leave,setLeave]=useState<()=>void>();
  const [dirty,setDirty]=useState(false);
  const [selectedCardId,setSelectedCardId]=useState<string>();
@@ -51,9 +53,11 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
  const overwrite=useCallback((model:CorrectionModel)=>{
    const changes=progressionChanges(base,model);
    if(!Object.keys(changes).length) return true;
-   const result=props.updateProgressionBlock(idea.id,base.id,changes);
+   // V411-02 §2-2: only a real overwrite moves the date; favourites, folders, tags and order never come here.
+   const updatedAt=new Date().toISOString();
+   const result=props.updateProgressionBlock(idea.id,base.id,{...changes,updatedAt});
    if(result!==true){if(result===false)setToast('保存できませんでした','error');return false;}
-   controller.stop();const saved=workspaceToProgression(base,model);setBase(saved);setRevision(v=>v+1);current.current=progressionToWorkspace(saved);setDirty(false);props.onDirtyChange?.(false);return true;
+   controller.stop();const saved={...workspaceToProgression(base,model),updatedAt};setBase(saved);setRevision(v=>v+1);current.current=progressionToWorkspace(saved);setDirty(false);props.onDirtyChange?.(false);return true;
  },[base,controller,idea.id,props.updateProgressionBlock,props.onDirtyChange,setToast]);
  useEffect(()=>()=>controller.stop(),[controller]);
  useEffect(()=>dirty?registerCloseBlocker({title:'変更を保存しますか？',message:'保存して閉じるか、保存しないか選んでください。',confirmLabel:'保存しない',cancelLabel:'戻る',saveLabel:'保存して閉じる',onSave:()=>overwrite(current.current)}):undefined,[dirty,overwrite]);
@@ -77,6 +81,19 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
  const [midiEnabled]=useState(isProgressionMidiExportEnabled);
  const showMidi=props.midiExportEnabled??midiEnabled;
  const renaming=useRef(false);
+ /** V420-FIX1: where the title input starts its caret; `"all"` keeps the keyboard's select-all. */
+ const titleCaret=useRef<number|"all">("all");
+ /** The caret nearest a point, only when the point lands on a character inside the title. */
+ const caretAtPoint=(x:number,y:number,strong:HTMLElement):number|undefined=>{
+  const doc=document as Document&{caretPositionFromPoint?:(x:number,y:number)=>{offsetNode:Node;offset:number}|null;caretRangeFromPoint?:(x:number,y:number)=>Range|null};
+  const position=doc.caretPositionFromPoint?.(x,y);
+  const range=position?undefined:doc.caretRangeFromPoint?.(x,y);
+  const node=position?.offsetNode??range?.startContainer;
+  const offset=position?.offset??range?.startOffset;
+  if(node===undefined||offset===undefined)return undefined;
+  if(node!==strong&&!strong.contains(node))return undefined;
+  return node.nodeType===Node.TEXT_NODE?offset:undefined;
+ };
  /** H1: the progression's own name, else the song's title with the bars (as the Vault row names it) instead of 「進行」. */
  const shownName=(b:typeof base)=>splitProgressionMemo(b.memo).name??progressionName(b).replace(/^進行/,idea.title.trim()||'進行');
  /** H1/C3: Enter or leaving the field decides; Esc goes back; an empty name keeps the old one. Saved only by 「保存」. */
@@ -111,14 +128,14 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
    const saved=new Date(base.capturedAt);
    return <div className="lv-cw-file lv-progression-file">
     <div className="lv-progression-row">
-     <button type="button" className="lv-progression-back lv-tip-host" onClick={()=>guard(props.openVault)}><ChevronLeft size={16} aria-hidden="true"/>Vault<HoverTip placement="top" start>Vault の一覧へ戻る</HoverTip></button>
+     <button type="button" className="lv-progression-back" onClick={()=>guard(props.openVault)}><ChevronLeft size={16} aria-hidden="true"/>Vault</button>
      {title!==undefined
-      ?<input className="lv-progression-title-input" aria-label="進行の題名" autoFocus defaultValue={title} onFocus={e=>e.currentTarget.select()} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();rename(e.currentTarget.value);}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();rename(undefined);}}} onBlur={e=>rename(e.currentTarget.value)}/>
-      :<button type="button" className="lv-progression-title lv-tip-host" aria-label={`題名「${name}」を変える`} onClick={()=>{renaming.current=true;setTitle(name);}}><strong data-testid="progression-title" data-selectable>{name}</strong><Pencil size={16} aria-hidden="true"/><HoverTip placement="top">押すと題名を変えられます</HoverTip></button>}
+      ?<input className="lv-progression-title-input" aria-label="進行の題名" autoFocus defaultValue={title} style={titleWidth===undefined?undefined:{"--lv-title-w":`${titleWidth}px`} as CSSProperties} onFocus={e=>{const at=titleCaret.current;if(typeof at==='number')e.currentTarget.setSelectionRange(at,at);else e.currentTarget.select();}} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();rename(e.currentTarget.value);}else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();rename(undefined);}}} onBlur={e=>rename(e.currentTarget.value)} autoComplete="off" />
+      :<button type="button" className="lv-progression-title lv-tip-host" aria-label={`題名「${name}」を変える`} onClick={(event)=>{setTitleWidth(event.currentTarget.getBoundingClientRect().width);renaming.current=true;const strong=event.currentTarget.querySelector<HTMLElement>('strong');titleCaret.current=event.detail>0&&strong?caretAtPoint(event.clientX,event.clientY,strong)??name.length:"all";setTitle(name);}}><strong data-testid="progression-title" data-selectable>{name}</strong><Pencil size={16} aria-hidden="true"/><HoverTip placement="top">押すと題名を変えられます</HoverTip></button>}
      <button type="button" className="lv-progression-icon lv-fav-btn lv-tip-host" data-pop={favPop?"true":undefined} aria-label={block.pinned?'お気に入りから外す':'お気に入りに入れる'} aria-pressed={Boolean(block.pinned)} onClick={()=>{if(!block.pinned)triggerFavPop();else clearFavPop();props.updateProgressionBlock(idea.id,base.id,{pinned:!block.pinned});}}><FavoriteIcon size={16} fill={block.pinned?'currentColor':'none'}/><FavoriteDots/><HoverTip placement="top">{block.pinned?'お気に入りから外す':'お気に入りに入れる'}</HoverTip></button>
      <button type="button" className="lv-progression-icon lv-tip-host" data-copied={copied?"true":undefined} aria-label="コードをコピー" onClick={()=>copyChords(editing.chords)}><span className="lv-copy-icon" aria-hidden="true">{copied?<Check className="lv-copy-icon-ok" size={16}/>:<Copy size={16}/>}</span><HoverTip placement="top">{copied?'コピーしました':'コードをコピー'}</HoverTip></button>
      <span className="lv-progression-spacer"/>
-     {midi?<ProgressionMidiControl label="MIDI を DAW へ" ariaLabel="MIDI を DAW へ" progressionName={name} result={midi.result} disabledReason={midi.disabledReason} setToast={setToast} actions={props.midiExportActions}/>:null}
+     {midi?<ProgressionMidiControl label="MIDI を DAW へ" ariaLabel="MIDI を DAW へ" progressionName={name} result={midi.result} setToast={setToast} actions={props.midiExportActions}/>:null}
      <button type="button" className="lv-progression-icon lv-progression-delete lv-tip-host" data-testid="progression-delete" aria-label="このコード進行を削除する" onClick={()=>setDeleteOpen(true)}><Trash2 size={16} aria-hidden="true"/><HoverTip end>このコード進行を削除する</HoverTip></button>
     </div>
     <div className="lv-progression-row lv-progression-row2">
@@ -131,8 +148,8 @@ export function ProgressionWorkspacePage(props:ProgressionDetailViewProps&{showR
      <span className="lv-progression-cap">タグ</span>
      <ProgressionTagPills tags={shownTags} onRemove={removeTag} onAdd={addTag}/>
      {memo.free||memoOpen
-       ?<label className="lv-progression-memo"><span className="lv-progression-cap">メモ</span><input aria-label="メモ" placeholder="メモを書く（あとで思い出すための一言）" autoFocus={memoOpen&&!memo.free} value={memo.free} onBlur={e=>{if(!e.currentTarget.value)setMemoOpen(false);}} onChange={e=>editMeta(model,{progressionMemo:editProgressionMemo(editing.memo,{free:e.target.value})},'メモを変更')}/></label>
-       :<button type="button" className="lv-progression-tag lv-tip-host" data-add data-testid="progression-memo-add" onClick={()=>setMemoOpen(true)}>＋ メモ<HoverTip placement="top">メモを書く</HoverTip></button>}
+       ?<label className="lv-progression-memo"><span className="lv-progression-cap">メモ</span><input aria-label="メモ" placeholder="メモを書く（あとで思い出すための一言）" autoFocus={memoOpen&&!memo.free} value={memo.free} onBlur={e=>{if(!e.currentTarget.value)setMemoOpen(false);}} onChange={e=>editMeta(model,{progressionMemo:editProgressionMemo(editing.memo,{free:e.target.value})},'メモを変更')} autoComplete="off" /></label>
+       :<button type="button" className="lv-progression-tag" data-add data-testid="progression-memo-add" onClick={()=>setMemoOpen(true)}>＋ メモ</button>}
      {memo.codes.length?<Popover label="取り込みのメモ" className="lv-progression-memo-pop" openOnHover trigger={props=><button type="button" className="lv-progression-memo-pill" data-testid="progression-memo-codes" {...props}><span aria-hidden="true">●</span> 取り込みのメモ {memo.codes.length}</button>}><p className="lv-progression-memo-full">{describeBlockMemo(memo.codes.join("; "))}</p></Popover>:null}
      {ordered.length>1?<label className="lv-progression-selector">この曲の進行 {ordered.length}<Select aria-label="この曲の進行" value={base.id} onChange={e=>{const id=e.target.value;guard(()=>openProgression(idea.id,id));}}>{ordered.map(b=><option key={b.id} value={b.id}>{progressionName(b)}{b.memo?.includes('別の版')?'・別の版':''}</option>)}</Select></label>:null}
     </div>

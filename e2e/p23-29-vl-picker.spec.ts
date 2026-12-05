@@ -75,7 +75,7 @@ test("P23-31 C9: the fixture's keyed rows show degrees and role colours; the key
   await seed(page, true);
   await openPicker(page, [1440, 900]);
   const rows = await page.evaluate(() => {
-    const titleOf = (row: HTMLElement) => row.querySelector<HTMLElement>(".lv-vl-picker-row .min-w-0 p span")?.getAttribute("title") ?? "";
+    const titleOf = (row: HTMLElement) => row.querySelector<HTMLElement>(".lv-vl-picker-row .min-w-0 p span")?.textContent?.trim() ?? "";
     return [...document.querySelectorAll<HTMLElement>("[data-testid='voicing-loop-progression-row']")].map((row) => ({
       title: titleOf(row),
       chips: [...row.querySelectorAll<HTMLElement>(".lv-vl-row-chord")].map((chip) => ({

@@ -230,7 +230,7 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     await openApp(page);
     await saveTextProgression(page, "| Ebmaj7 | Cm7 | Fm7 Bb7 | Ebmaj7 | Abmaj7 | Gm7 C7 | Fm7 | Bb7 |", "Eb major", "夜のループ");
     await page.locator('[data-nav="vault"]').click();
-    await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+    await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
     await expect(page.getByTestId("progression-title")).toBeVisible();
 
     const b1 = await page.evaluate(() => {
@@ -346,8 +346,8 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     console.log("B4_FINAL:", JSON.stringify(b4));
     expect(b4.rows).toBe(1);
     // R9-10 made the bar tighter at 1440; the MIDI intake keeps its position, the 「／ N小節」 total steps aside.
-    expect(b4.positionVisible).toBe(true);
-    expect(b4.positionText).toContain("から");
+    // V420-UI-3: the playback position text is gone, so only the one-row reading is checked here.
+    // V420-UI-3: the playback position text is gone, so only the one-row reading is checked here.
     await captureReportShot(page, "p23-58-assets/b4-after-1440.png");
   });
 

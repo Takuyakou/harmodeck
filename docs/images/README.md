@@ -1,5 +1,25 @@
 # README用スクリーンショット
 
+## v4.2.0 用画像（2026-12-05 撮影）
+
+`README.md` および `README.en.md` 用の静止画を、2026-12-05 に、local `release/v4.2.0`（`5a859c96` のツリー。B7 の文書だけを足した状態）の production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。左のメニューに **Custom Drill（DR）** が加わり、取り込む画面は「キャンセル」・曲/共通の BPM・たたんだ「詳しい設定」・つながったロールのある v4.2.0 の画面です。
+
+専用の新しいブラウザコンテキスト（`1440×900`・ダークテーマ・`ja-JP`・`Asia/Tokyo`）とメモリ内 Vault を使い、通常の操作（ホームの「サンプル進行を 3 件入れて試す」・合成の 8 小節 MIDI `night-loop.mid`（和音＋ベース）をドロップして「解析する」→ おすすめの範囲を開いて「1〜4小節」を選び、名前「夜のループ」で Vault へ保存 → その進行を Voicing Loop で開いて再生 → ホーム → Chord Dojo → Bass Practice）だけで表示しています。実 Vault・個人 MIDI・録音・機器 ID・個人パスは一切使用していません。知らせ（トースト）と Chord Dojo の MIDI の帯は閉じてから撮りました。
+
+**Custom Drill の 1 枚だけ**は、段階を走らせた所を撮るため、合成の MIDI 入力を有効にした撮影用のビルド（`VITE_P527_E2E_FIXTURE=1`）と `?p12` を使っています。パックは見本「4拍目裏の先取り」を ③ まで進めた合成の記録、入力は合成（ヘッダーには「合成入力」と出ます）で、実 Vault・実 MIDI は使っていません。画面と操作は production と同じ物です。
+
+| 画像 | 内容 |
+| --- | --- |
+| [v3-home.png](v3-home.png) | ホーム画面（今日のループ、続きから、最近入れた進行、取り込む・練習・自分の引き出し） |
+| [v3-voicing-loop.png](v3-voicing-loop.png) | Voicing Loop の練習画面（夜のループ C–Am–F–G の 4 小節。現在/次/その次、左右の運指、進行タイムライン、88 鍵盤） |
+| [v3-vault.png](v3-vault.png) | Vault 画面（合成の進行 3 件と MIDI の「夜のループ」・右の欄のプレビューと、残る音がつながったロール・DAW 書き出し・練習への受け渡し） |
+| [v3-correction-workspace.png](v3-correction-workspace.png) | 進行エディタ（合成 MIDI 8 小節の解析後。おすすめの範囲を開き、詳しい設定は閉じたまま、Vault への保存） |
+| [v3-chord-dojo.png](v3-chord-dojo.png) | Chord Dojo ホーム（定番の進行・2-5-1 Master・耳で弾く・ボイシングドリル・ガイド練習・和声ラボ） |
+| [v4-custom-drill.png](v4-custom-drill.png) | Custom Drill の練習画面（見本「4拍目裏の先取り」の ③ ゆっくり弾く を走らせ、今 Cmaj7 と次 Am7、段階 1・2 に済みの印） |
+| [v3-bass-practice.png](v3-bass-practice.png) | Bass Practice ホーム（度数・リズム・ルートの動き・コード進行のベース・MIDI のベースライン・楽器の設定） |
+
+`v3-demo.gif` は、同じツリーで `npm run build` の後に `node scripts/demo/record-demo.mjs` を回して録り直しました（960px・15fps・音なし・26 秒・7.05MB）。`v4-harmony-lab.png` は README から使わなくなりましたが、v4.1.0 の物をファイルとして残しています（README では未使用）。
+
 ## v4.1.0 用画像（2026-12-02 撮影）
 
 `README.md` および `README.en.md` 用の静止画 7 枚を、2026-12-02 に、local `master`（`38836356`）に V410-02 の S1（1-B ロゴ・チェック揺れ修正）を加えた production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。左上のアプリ名は **HarmoDeck**、タイトルバーと起動画面のロゴは新しい **1-B（ファン・デッキ）** です。

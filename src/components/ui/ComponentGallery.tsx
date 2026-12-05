@@ -108,16 +108,16 @@ export function ComponentGallery() {
             )],
             ["削除 danger", buttonRow("danger")],
             ["アイコン", (state) => state === "オン" ? <span>—</span> : (
-              <IconButton label="設定" tooltip="styled" variant="ghost" data-force={state === "ホバー" ? "open" : force(state)} disabled={state === "押せない"}>
+              <IconButton label="設定" variant="ghost" data-force={state === "ホバー" ? "open" : force(state)} disabled={state === "押せない"}>
                 <SettingsIcon />
               </IconButton>
             )],
           ]} />
           <div className="mt-6 flex items-center gap-4 text-[length:var(--lv-text-12)] text-[var(--lv-text-muted)]">
             <span className="w-[120px] text-[var(--lv-text-secondary)]">押せない理由</span>
-            <Button variant="primary" disabled disabledReason="MIDIを読み込むと再生できます">再生</Button>
+            <Button variant="primary" disabled>再生</Button>
             <span data-force="open" className="pt-10">
-              <Button variant="primary" disabled disabledReason="MIDIを読み込むと再生できます">再生（理由を固定表示）</Button>
+              <Button variant="primary" disabled>再生（理由を固定表示）</Button>
             </span>
           </div>
         </Section>
@@ -152,7 +152,7 @@ export function ComponentGallery() {
               <Tooltip content="いまのループを最初から"><Button variant="neutral">最初から</Button></Tooltip>
             </span>
             <div className="pb-24">
-              <Popover label="音量" defaultOpen trigger={(props) => <IconButton label="音量" tooltip="styled" variant="neutral" {...props}><VolumeIcon /></IconButton>}>
+              <Popover label="音量" defaultOpen trigger={(props) => <IconButton label="音量" variant="neutral" {...props}><VolumeIcon /></IconButton>}>
                 <label className="flex items-center gap-3 text-[length:var(--lv-text-12)] text-[var(--lv-text-secondary)]">
                   音量 <input type="range" min={0} max={100} defaultValue={80} aria-label="音量の値" />
                 </label>

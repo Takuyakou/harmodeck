@@ -9,27 +9,48 @@ export interface LoopRollNote {
   readonly chord: number;
   readonly pitch: number;
   readonly y: number;
+  /** V420-UI-3: the same pitch sounds in the next cell too, so this note runs across the gap. */
+  readonly tieRight: boolean;
+  /** V420-UI-3: the same pitch sounded in the previous cell too (this note starts at the cell's left edge). */
+  readonly tieLeft: boolean;
 }
 
 /**
  * P23-09b: the notes of the chords shown as boxes (the first `limit`), the same notes ▶ plays
  * (`previewNotesOfTimelineItem`, P26 C12d: the resolved voicing, else the chord symbol's own notes).
  * Highest note at the top, lowest at the bottom; one height only → the middle.
+ * V420-UI-3: a pitch held into the next chord joins the two cells (tieRight / tieLeft).
  */
-export function loopRollNotes(block: SavedProgressionBlock, limit: number): LoopRollNote[] {
+export function loopRollNotes(block: SavedProgressionBlock, limit: number, beatsPerBar = 4): LoopRollNote[] {
+  const shown = block.chords.slice(0, limit);
   const voicings = resolveTimelineVoicings(block.chords, Boolean(block.textSource));
-  const perChord = block.chords.slice(0, limit).map((item) => [...previewNotesOfTimelineItem(item, voicings)]);
+  const perChord = shown.map((item) => [...previewNotesOfTimelineItem(item, voicings)]);
   const pitches = perChord.flat();
   if (!pitches.length) return [];
   const low = Math.min(...pitches);
   const high = Math.max(...pitches);
+  const endOf = (item: ChordTimelineItem) => (item.bar - 1) * beatsPerBar + (item.beat - 1) + item.durationBeats;
+  const ties = perChord.map((notes, chord) => {
+    const next = perChord[chord + 1];
+    if (!next) return { right: new Set<number>(), left: new Set<number>() };
+    const right = new Set(notes.filter((pitch) => next.includes(pitch)).map((pitch) => pitch));
+    // Only when the two chords actually meet (a gap means nothing is held across it).
+    const meets = Math.abs(endOf(shown[chord]!) - ((shown[chord + 1]!.bar - 1) * beatsPerBar + (shown[chord + 1]!.beat - 1))) < 1e-6;
+    return { right: meets ? right : new Set<number>(), left: meets ? right : new Set<number>() };
+  });
   return perChord.flatMap((notes, chord) =>
-    [...new Set(notes)].map((pitch) => ({ chord, pitch, y: high === low ? 0.5 : (high - pitch) / (high - low) })));
+    [...new Set(notes)].map((pitch) => ({
+      chord,
+      pitch,
+      y: high === low ? 0.5 : (high - pitch) / (high - low),
+      tieRight: ties[chord]!.right.has(pitch),
+      tieLeft: chord > 0 && ties[chord - 1]!.left.has(pitch),
+    })));
 }
 
 const beatOf = (item: ChordTimelineItem, beatsPerBar: number) => (item.bar - 1) * beatsPerBar + (item.beat - 1);
 
-/** Where the playhead is after `elapsedMs`: the cell (chord index among the first `limit`) and how far through it (0–1); undefined when outside them. */
+/** Where the playhead is after `elapsedMs`: the cell (chord index among the first `limit`) and how far through it (0…1); undefined when outside them. */
 export function loopRollPosition(
   elapsedMs: number,
   timeline: readonly ChordTimelineItem[],
@@ -51,7 +72,7 @@ export function loopRollPosition(
 
 const NOTE_HEIGHT = 4;
 
-/** P23-09b: the small piano roll under the 今日のループ chord boxes. Decorative only. */
+/** P23-09b: the small piano roll under the 最近のループ chord boxes. Decorative only. */
 export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar }: {
   block: SavedProgressionBlock;
   limit: number;
@@ -61,7 +82,7 @@ export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar }: {
   bpm: number | undefined;
   beatsPerBar: number;
 }) {
-  const notes = useMemo(() => loopRollNotes(block, limit), [block, limit]);
+  const notes = useMemo(() => loopRollNotes(block, limit, beatsPerBar), [beatsPerBar, block, limit]);
   const shown = block.chords.slice(0, limit);
   const rollRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLSpanElement>(null);
@@ -107,6 +128,8 @@ export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar }: {
               key={note.pitch}
               className="lv-home-roll-note"
               data-pitch={note.pitch}
+              data-tie-left={note.tieLeft || undefined}
+              data-tie-right={note.tieRight || undefined}
               style={{ top: `calc(${note.y} * (100% - ${NOTE_HEIGHT}px))` }}
             />
           ))}

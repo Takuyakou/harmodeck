@@ -1,6 +1,5 @@
 import {
   forwardRef,
-  useId,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
   type ReactNode,
@@ -12,6 +11,7 @@ import {
   LoaderCircle,
   TriangleAlert,
 } from "lucide-react";
+import { HoverTip } from "./HoverTip";
 
 /**
  * P8.9 button levels: `primary` (teal fill, one per screen), `neutral` (outline,
@@ -27,8 +27,6 @@ type ButtonSize = "sm" | "md";
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  /** Shown as a tooltip while the button is disabled. */
-  disabledReason?: string;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({
@@ -36,63 +34,46 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   type = "button",
   variant = "secondary",
   size = "md",
-  disabledReason,
   ...props
 }, ref) {
-  const reasonId = useId();
   const sizeClass = size === "sm"
     ? "min-h-9 px-3 text-xs"
     : "min-h-10 px-4 text-sm";
-  const showReason = Boolean(props.disabled && disabledReason);
 
-  const button = (
+  return (
     <button
       {...props}
       ref={ref}
       type={type}
-      aria-describedby={showReason ? reasonId : props["aria-describedby"]}
       className={`inline-flex items-center justify-center gap-2 font-medium ${sizeClass} lv-button-${variant} ${className}`}
     />
-  );
-  if (!showReason) return button;
-  // A disabled button receives no hover or focus, so the wrapper carries the tooltip.
-  return (
-    <span className="lv-tooltip-anchor" tabIndex={0} data-disabled-reason>
-      {button}
-      <span id={reasonId} role="tooltip" className="lv-tooltip">{disabledReason}</span>
-    </span>
   );
 });
 
 export interface IconButtonProps extends Omit<ButtonProps, "children"> {
   label: string;
   children: ReactNode;
-  /**
-   * `native` (default) keeps the browser `title` tooltip that existing screens
-   * and tests rely on; `styled` shows the P8.9 tooltip (0.12 s) instead.
-   */
-  tooltip?: "native" | "styled";
+  /** `title=""` turns the chip off for a button that draws its own. */
+  title?: string;
 }
 
+/** V420-UI-3: the one hover chip; an icon-only button always names itself. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton({
   children,
   className = "",
   label,
   title,
-  tooltip = "native",
   ...props
 }, ref) {
-  const styled = tooltip === "styled";
   return (
     <Button
       {...props}
       ref={ref}
       aria-label={label}
-      title={styled ? title : (title === "" ? undefined : (title ?? label))}
-      className={`h-10 min-h-10 w-10 shrink-0 !px-0 ${styled ? "lv-tooltip-host" : ""} ${className}`}
+      className={`h-10 min-h-10 w-10 shrink-0 !px-0 lv-tip-host ${className}`}
     >
       {children}
-      {styled ? <span aria-hidden="true" className="lv-tooltip">{label}</span> : null}
+      {title === "" ? null : <HoverTip>{label}</HoverTip>}
     </Button>
   );
 });

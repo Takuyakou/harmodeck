@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getAllUnits, allHarmonyDrills, getDrillSpec, getHarmonyUnit } from "../curriculum/allUnits";
-import { emptyHarmonyLabFile, type HarmonyKey, type HarmonyLabFile } from "../types";
-import { drillRecordOf } from "../records";
+import { type HarmonyKey } from "../types";
+import { drillRecordOf, parseHarmonyLab } from "../records";
 import { createVoiceLeadingSession, judgeVoiceLeading, noteOn, startCard } from "../voiceLeadingJudge";
 import { isCarryRelease } from "../../../views/chord-dojo/harmony-lab/harmonyLabSession";
 
@@ -71,8 +71,12 @@ describe("V410-01 Harmony Lab additions", () => {
   });
 
   it("keeps an old Unit 5 record (three drills) and shows the new fourth as untouched", () => {
-    const file: HarmonyLabFile = {
-      ...emptyHarmonyLabFile(),
+    const v1 = {
+      app: "loopvault-harmony-lab",
+      fileVersion: 1,
+      version: 1,
+      contentVersion: 1,
+      revision: 1,
       units: {
         "triad-inversions": {
           drills: {
@@ -82,11 +86,17 @@ describe("V410-01 Harmony Lab additions", () => {
           },
         },
       },
+      circleOfFifthsKeys: {},
     };
+    const parsed = parseHarmonyLab(JSON.stringify(v1));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.file.fileVersion).toBe(2);
     expect(getHarmonyUnit("triad-inversions")!.drills).toHaveLength(4);
-    expect(drillRecordOf(file, "triad-inversions", "canon-descending-bass")).toBeUndefined();
-    expect(drillRecordOf(file, "triad-inversions", "first-inversion")!.guidedDoneKeys).toEqual([0, 7]);
-    expect(drillRecordOf(file, "triad-inversions", "second-inversion-cadential")!.guidedDoneKeys).toEqual([0]);
+    expect(drillRecordOf(parsed.file, "triad-inversions", "canon-descending-bass")).toBeUndefined();
+    expect(drillRecordOf(parsed.file, "triad-inversions", "first-inversion")!.guidedDoneKeys).toEqual([0, 7]);
+    expect(drillRecordOf(parsed.file, "triad-inversions", "first-inversion")!.passes).toEqual([]);
+    expect(drillRecordOf(parsed.file, "triad-inversions", "second-inversion-cadential")!.guidedDoneKeys).toEqual([0]);
   });
 
   it("holds the pedal while only the previous card's keys remain, then judges the new card", () => {

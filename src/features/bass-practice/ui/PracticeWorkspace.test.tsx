@@ -30,6 +30,7 @@ describe("PracticeWorkspace", () => {
         chordDojo={<div data-testid="dojo">existing dojo</div>}
         voicingLoop={<div data-testid="voicing">voicing loop</div>}
         bassPractice={<div data-testid="bass">degree only</div>}
+        customDrill={<div data-testid="custom-drill">custom drill</div>}
       />,
     ));
 
@@ -58,6 +59,7 @@ describe("PracticeWorkspace", () => {
           chordDojo={<div>dojo panel</div>}
           voicingLoop={<div>voicing panel</div>}
           bassPractice={<div>bass panel</div>}
+        customDrill={<div>custom drill panel</div>}
         />
       );
     }
@@ -75,6 +77,8 @@ describe("PracticeWorkspace", () => {
     expect(tabs[0].getAttribute("aria-selected")).toBe("true");
 
     await act(async () => tabs[0].dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
+    expect(tabs[3]).toBe(document.activeElement);
+    await act(async () => tabs[3].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
     expect(tabs[2]).toBe(document.activeElement);
     await act(async () => tabs[2].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
     expect(tabs[1]).toBe(document.activeElement);
@@ -94,12 +98,14 @@ describe("PracticeWorkspace", () => {
         chordDojo={<div>dojo panel</div>}
         voicingLoop={<div>voicing panel</div>}
         bassPractice={<div>bass panel</div>}
+        customDrill={<div>custom drill panel</div>}
         bassPracticeAvailable={false}
       />,
     ));
     const tabs = container.querySelectorAll("[role='tab']");
-    expect(tabs).toHaveLength(2);
+    expect(tabs).toHaveLength(3);
     expect(container.textContent).toContain("voicing panel");
+    expect(container.textContent).toContain("Custom Drill");
     expect(container.textContent).not.toContain("Bass Practice");
   });
 
@@ -117,6 +123,7 @@ describe("PracticeWorkspace", () => {
           chordDojo={<div>dojo panel</div>}
           voicingLoop={<div>voicing panel</div>}
           bassPractice={<div>bass panel</div>}
+        customDrill={<div>custom drill panel</div>}
         />
       );
     }

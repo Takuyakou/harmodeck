@@ -360,7 +360,7 @@ export function VoicingPanel({
         </div>
       )}
       {sourceApplicable && !sourceAvailable ? <p className="mt-3 text-xs text-[var(--lv-text-muted)]">{text.missing}</p> : null}
-      <p className="mt-3 text-xs text-[var(--lv-text-muted)]" title={text.detail}>{text.detail}</p>
+      <p className="mt-3 text-xs text-[var(--lv-text-muted)]" >{text.detail}</p>
     </section>
   );
 }

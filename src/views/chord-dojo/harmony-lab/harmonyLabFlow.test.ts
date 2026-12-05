@@ -1,34 +1,62 @@
 import { describe, expect, it } from "vitest";
+import type { HarmonyQueue } from "../../../domain/harmonyLab/progress";
 import {
-  flowGoal, flowStreak, flowStreakHit, flowStreakMiss, nextFlowStep, readFlowAuto, resetFlowStreakForTests, streakMilestone, writeFlowAuto,
+  flowStreak, flowStreakHit, flowStreakMiss, nextFlowStep, readFlowAuto, resetFlowStreakForTests, streakMilestone, writeFlowAuto,
   type FlowInput,
 } from "./harmonyLabFlow";
 
-const base: FlowInput = { mode: "guided", key: 0, recommended: [0, 7, 5], guidedDone: [], recallDone: [], assisted: false, hasNextDrill: true };
+const base: FlowInput = { phase: "same-day-guide", key: 0, passed: true, keys: [0, 7], hasNextDrill: true };
+const queue = (index: number): HarmonyQueue => ({
+  kind: "today",
+  items: [{ unitId: "dominant-seventh", drillId: "major-form1", key: 0 }, { unitId: "dominant-seventh", drillId: "major-form2", key: 3 }],
+  index,
+  results: [],
+});
 
-describe("FLOW-01 what comes after a cleared lap", () => {
-  it("ガイド walks the recommended keys, then opens 記憶, then the next small task", () => {
-    expect(nextFlowStep({ ...base, guidedDone: [0] })).toEqual({ kind: "key", key: 7, mode: "guided" });
-    expect(nextFlowStep({ ...base, key: 7, guidedDone: [0, 7] })).toEqual({ kind: "key", key: 5, mode: "guided" });
-    expect(nextFlowStep({ ...base, key: 5, guidedDone: [0, 7, 5] })).toEqual({ kind: "mode", key: 0, mode: "recall" });
-    expect(nextFlowStep({ ...base, mode: "recall", recallDone: [0] })).toEqual({ kind: "key", key: 7, mode: "recall" });
-    expect(nextFlowStep({ ...base, mode: "recall", key: 5, recallDone: [0, 7, 5] })).toEqual({ kind: "drill" });
-    expect(nextFlowStep({ ...base, mode: "recall", key: 5, recallDone: [0, 7, 5], hasNextDrill: false })).toEqual({ kind: "done" });
+describe("V420 1-4 what comes after a lap", () => {
+  it("same-day-guide moves to the same key without a model (a guide lap is never failed)", () => {
+    expect(nextFlowStep(base)).toEqual({ kind: "phase", phase: "same-day-recall", key: 0 });
+    expect(nextFlowStep({ ...base, passed: false })).toEqual({ kind: "phase", phase: "same-day-recall", key: 0 });
   });
-  it("keys outside the recommended ones count, and the next key is never the one just played", () => {
-    expect(nextFlowStep({ ...base, key: 2, guidedDone: [2] })).toEqual({ kind: "key", key: 0, mode: "guided" });
-    expect(nextFlowStep({ ...base, key: 0, guidedDone: [7, 5] })).toEqual({ kind: "key", key: 2, mode: "guided" });
-    expect(nextFlowStep({ ...base, key: 9, guidedDone: [2, 4, 9] })).toEqual({ kind: "mode", key: 0, mode: "recall" });
+
+  it("same-day-recall: 1 キー目 passes to 2 キー目, 2 キー目 goes on, a failure retries", () => {
+    expect(nextFlowStep({ ...base, phase: "same-day-recall", key: 0 })).toEqual({ kind: "phase", phase: "same-day-recall", key: 7 });
+    expect(nextFlowStep({ ...base, phase: "same-day-recall", key: 7 })).toEqual({ kind: "drill" });
+    expect(nextFlowStep({ ...base, phase: "same-day-recall", key: 7, hasNextDrill: false })).toEqual({ kind: "done" });
+    expect(nextFlowStep({ ...base, phase: "same-day-recall", key: 0, passed: false })).toEqual({ kind: "retry" });
+    expect(nextFlowStep({ ...base, phase: "same-day-recall", key: 7, passed: false })).toEqual({ kind: "retry" });
   });
-  it("a 記憶 lap that looked at the answer is played once more; ガイド after both goals goes on", () => {
-    expect(nextFlowStep({ ...base, mode: "recall", assisted: true, recallDone: [] })).toEqual({ kind: "retry" });
-    expect(nextFlowStep({ ...base, guidedDone: [0, 7, 5], recallDone: [0, 7, 5] })).toEqual({ kind: "drill" });
-    expect(nextFlowStep({ ...base, key: 5, guidedDone: [0, 7, 5], recallDone: [0] })).toEqual({ kind: "mode", key: 7, mode: "recall" });
+
+  it("delay and check: a pass goes on, a failure opens the review with a model", () => {
+    for (const phase of ["delay", "check"] as const) {
+      expect(nextFlowStep({ ...base, phase, key: 5 })).toEqual({ kind: "drill" });
+      expect(nextFlowStep({ ...base, phase, key: 5, hasNextDrill: false })).toEqual({ kind: "done" });
+      expect(nextFlowStep({ ...base, phase, key: 5, passed: false })).toEqual({ kind: "phase", phase: "review-guide", key: 5 });
+    }
   });
-  it("the goal is the number of recommended keys, 3 without any", () => {
-    expect(flowGoal([0, 7, 5])).toBe(3);
-    expect(flowGoal([])).toBe(3);
-    expect(nextFlowStep({ ...base, recommended: [], guidedDone: [0] })).toEqual({ kind: "key", key: 7, mode: "guided" });
+
+  it("the review: guide then no-model in the same key, then on (or once more)", () => {
+    expect(nextFlowStep({ ...base, phase: "review-guide", key: 5 })).toEqual({ kind: "phase", phase: "review-recall", key: 5 });
+    expect(nextFlowStep({ ...base, phase: "review-guide", key: 5, passed: false })).toEqual({ kind: "phase", phase: "review-recall", key: 5 });
+    expect(nextFlowStep({ ...base, phase: "review-recall", key: 5 })).toEqual({ kind: "drill" });
+    expect(nextFlowStep({ ...base, phase: "review-recall", key: 5, passed: false })).toEqual({ kind: "retry" });
+  });
+
+  it("free practice always offers the same lap once more", () => {
+    expect(nextFlowStep({ ...base, phase: "free", key: 3 })).toEqual({ kind: "retry" });
+    expect(nextFlowStep({ ...base, phase: "free", key: 3, passed: false })).toEqual({ kind: "retry" });
+  });
+
+  it("a queue wins over the next drill: next question, then the end with the results", () => {
+    expect(nextFlowStep({ ...base, phase: "delay", queue: queue(0) })).toEqual({ kind: "queue-next" });
+    expect(nextFlowStep({ ...base, phase: "check", queue: queue(1) })).toEqual({ kind: "queue-end" });
+    expect(nextFlowStep({ ...base, phase: "review-recall", key: 5, queue: queue(0) })).toEqual({ kind: "queue-next" });
+    expect(nextFlowStep({ ...base, phase: "same-day-recall", key: 7, queue: queue(1) })).toEqual({ kind: "queue-end" });
+    expect(nextFlowStep({ ...base, phase: "delay", queue: queue(0), hasNextDrill: false })).toEqual({ kind: "queue-next" });
+  });
+
+  it("a pass-less queue does not change the day's flow", () => {
+    expect(nextFlowStep({ ...base, phase: "same-day-recall", key: 7, queue: undefined })).toEqual({ kind: "drill" });
   });
 });
 

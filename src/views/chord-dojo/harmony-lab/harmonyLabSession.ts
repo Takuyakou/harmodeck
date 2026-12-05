@@ -1,3 +1,4 @@
+import type { HarmonyQueue } from "../../../domain/harmonyLab/progress";
 /**
  * P27-01/P27-02/P27-03: the Harmony Lab's shared entry vocabulary. `enterUnitFresh` is the one way a drill is opened
  * (from the home card, from the map or from the remembered practice): always the head card and always a self attempt.
@@ -10,8 +11,9 @@ import { HARMONY_LAB_UNIT_CATALOG, unitNumber } from "../../../domain/harmonyLab
 import { harmonyKeyName } from "../../../domain/harmonyLab/spelling";
 import type { ChordQuality, ChordSymbol, Tension } from "../../../domain/types";
 import { progressionFunctions, type FunctionResult } from "../../../domain/harmony/chordFunction";
+import type { HarmonyDrillState } from "../../../domain/harmonyLab/progress";
 import type {
-  HarmonyDrillMeta, HarmonyKey, HarmonyLabFile, HarmonyLabResumeTarget, HarmonyMode, HarmonyStepSpec,
+  HarmonyDrillMeta, HarmonyKey, HarmonyLabFile, HarmonyLabResumeTarget, HarmonyMode, HarmonyPhase, HarmonyStepSpec,
 } from "../../../domain/harmonyLab/types";
 
 /** One fresh attempt of one drill: the unit/drill/key/mode the screen was opened with, and a new attempt id. */
@@ -21,6 +23,8 @@ export interface HarmonyLabEntry {
   readonly key: HarmonyKey;
   readonly mode: HarmonyMode;
   readonly attemptId: string;
+  readonly phase?: HarmonyPhase;
+  readonly queue?: HarmonyQueue;
   /** Always true for an entry: `enterUnitFresh` starts at the head card with the answer hidden. */
   readonly stepIndex: number;
   readonly assisted: boolean;
@@ -38,6 +42,8 @@ export function enterUnitFresh(input: {
   readonly drillId: string;
   readonly key: HarmonyKey;
   readonly mode: HarmonyMode;
+  readonly phase?: HarmonyPhase;
+  readonly queue?: HarmonyQueue;
 }): HarmonyLabEntry {
   return { ...input, attemptId: newHarmonyAttemptId(), stepIndex: 0, assisted: false, revealed: false };
 }
@@ -244,4 +250,49 @@ export function harmonyStepFunctions(
  */
 export function isCarryRelease(held: readonly number[], carry: ReadonlySet<number>): boolean {
   return held.length > 0 && held.every((note) => carry.has(note));
+}
+
+/** V420 2-2: which controls the stage offers in a phase (the table of the instruction, in one place). */
+export interface HarmonyStageButtons {
+  /** The 12 keys, the ガイド / 記憶で弾く pair: 自由練習 only. */
+  readonly keys: boolean;
+  readonly modes: boolean;
+  readonly reveal: boolean;
+  readonly restart: boolean;
+  readonly free: boolean;
+  readonly backToFlow: boolean;
+}
+
+export function harmonyStageButtons(input: {
+  readonly phase: HarmonyPhase | undefined;
+  readonly mode: HarmonyMode;
+  readonly inQueue: boolean;
+  /** `entry.key === sameDayKeys(...)[0]`: the first of the day's two keys. */
+  readonly firstKey: boolean;
+  readonly state: HarmonyDrillState["id"];
+}): HarmonyStageButtons {
+  const phase = input.phase;
+  const testPhase = phase === "delay" || phase === "check";
+  return {
+    keys: phase === "free",
+    modes: phase === "free",
+    reveal: input.mode === "recall",
+    restart: !testPhase,
+    free: phase !== undefined && phase !== "free" && !testPhase && !input.inQueue,
+    backToFlow: phase === "free" && (input.state === "open" || input.state === "active" || input.state === "review"),
+  };
+}
+
+/**
+ * V420 2-6: the only two words a no-model lap may show. Numbers and note names never appear here; `idle` shows the
+ * stage's own instruction line instead.
+ */
+export function harmonyConcealedFeedback(miss: "wrong" | "voice-hint" | undefined): {
+  readonly status: "idle" | "wrong" | "voice-hint";
+  readonly message?: string;
+} {
+  if (miss === undefined) return { status: "idle" };
+  return miss === "voice-hint"
+    ? { status: "voice-hint", message: "和音は合っています。配置がちがいます" }
+    : { status: "wrong", message: "音がちがいます" };
 }

@@ -211,6 +211,40 @@ describe("parseVaultFileJson", () => {
     expect(result.vault.ideas[0]?.progressionBlocks?.[0]?.suppressedAutoTags).toEqual([]);
   });
 
+  it("V411-02 §2-2: keeps an overwrite date and still reads blocks that never had one", () => {
+    const blockId = "91d92f3c-fc9d-4fe5-8cc9-4bec2d7fb887";
+    const withDate = idea({
+      progressionBlocks: [{
+        id: blockId,
+        summaryText: "updated",
+        chords: [],
+        tags: [],
+        capturedAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-05T09:30:00.000Z",
+        analyzerVersion: "v411-02-test",
+      }],
+    });
+    const kept = parseVaultFileJson(JSON.stringify(vault({ ideas: [withDate] })));
+    expect(kept.ok).toBe(true);
+    if (!kept.ok) return;
+    expect(kept.vault.ideas[0]?.progressionBlocks?.[0]?.updatedAt).toBe("2026-01-05T09:30:00.000Z");
+
+    const withoutDate = idea({
+      progressionBlocks: [{
+        id: blockId,
+        summaryText: "never overwritten",
+        chords: [],
+        tags: [],
+        capturedAt: "2026-01-01T00:00:00.000Z",
+        analyzerVersion: "v411-02-test",
+      }],
+    });
+    const read = parseVaultFileJson(JSON.stringify(vault({ ideas: [withoutDate] })));
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    expect(read.vault.ideas[0]?.progressionBlocks?.[0]?.updatedAt).toBeUndefined();
+  });
+
   it("loads optional event identity and voicing memory without changing fileVersion", () => {
     const withVoicing = idea({
       progressionBlocks: [{

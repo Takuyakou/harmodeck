@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { GripVertical } from "lucide-react";
+import { HoverTip } from "./ui/HoverTip";
 
 export function BpmScrubField({
   idPrefix,
@@ -188,15 +189,14 @@ export function BpmScrubField({
               setEditing(false);
               inputRef.current?.blur();
             }
-          }}
-        />
+          }} autoComplete="off" />
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 flex w-5 items-center justify-center text-[var(--lv-text-muted)]"
+          className="lv-tip-host pointer-events-none absolute inset-y-0 right-0 flex w-5 items-center justify-center text-[var(--lv-text-muted)]"
           data-testid={`${idPrefix}-drag`}
-          title={dragLabel}
         >
           <GripVertical size={16} />
+          <HoverTip>{dragLabel}</HoverTip>
         </span>
         <span className="sr-only" id={`${idPrefix}-drag-help`}>{dragLabel}</span>
       </div>

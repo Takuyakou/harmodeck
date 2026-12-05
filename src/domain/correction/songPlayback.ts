@@ -5,7 +5,7 @@ import type { CorrectionModel } from "./correctionModel";
 import { cardAuditionNotes } from "./saveCandidate";
 
 const EPSILON = 1e-6;
-/** The old timeline player's loudness (0.7) and its 90% / 0.4s note lengths, so the song sounds as before. */
+/** The old timeline player's loudness (0.7); V420-UI-3: each card sounds to its end (0.4s at least). */
 const VELOCITY = 89;
 
 /**
@@ -27,7 +27,7 @@ export function songPlaybackNotes(
     const end = card.start + card.duration;
     if (end <= fromBeat + EPSILON) continue;
     const start = Math.max(card.start, fromBeat);
-    const durationBeats = Math.max(0.4 * bpm / 60, (end - start) * 0.9);
+    const durationBeats = Math.max(0.4 * bpm / 60, end - start);
     endBeat = Math.max(endBeat, end);
     for (const pitch of cardAuditionNotes(model, card, timeline)) {
       notes.push({ pitch, startBeat: start - fromBeat, durationBeats, velocity: VELOCITY });

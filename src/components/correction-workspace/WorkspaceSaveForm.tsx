@@ -1,8 +1,10 @@
 import { displayChordLabel } from "../../ui/chordText";
 import { useRef, useState, type ReactNode } from "react";
+import { FoldDrawer } from "./FoldDrawer";
 import { useReserveBottomSpace } from "../notifications";
 import { Check, Save } from "lucide-react";
-import { Button, HoverTip, useSaveButtonState } from "../ui";
+import { ChevronRight } from "lucide-react";
+import { Button, useSaveButtonState } from "../ui";
 import type { CorrectionModel } from "../../domain/correction/correctionModel";
 import { buildSaveCandidate, cardsInRange, type SaveCandidateResult, type SaveProblem, type SaveRange } from "../../domain/correction/saveCandidate";
 import { screenToSource } from "../../domain/correction/barMap";
@@ -26,6 +28,8 @@ export interface WorkspaceSaveActions {
   onCopyMemo: (candidate: ProgressionBlockCandidate, ideaId: string) => boolean;
   /** 「詳しい設定」: the source-bassline panel for this range, or null when the song has no bass to keep. */
   renderBassline?: (ready: SaveReady) => ReactNode;
+  /** V420-UI-3: the switch's state, for the closed 「詳しい設定」 row's small mark. */
+  basslineOn?: (ready: SaveReady) => boolean;
 }
 
 /** P10.2 §10.3: on the save button's title and in the save dialog, no longer a line of its own. */
@@ -62,6 +66,8 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
   const actionsRef = useRef<HTMLDivElement>(null);
   useReserveBottomSpace(actionsRef, true, true);
   const cards = cardsInRange(model, range);
+  // V420-UI-3: 「詳しい設定」 opens by itself on the first visit; the choice stays while the range changes.
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   // Built when needed: the form shows names; the candidate is made on save.
   const check = (): SaveReady | undefined => {
     const result = buildSaveCandidate(model, range, timeline);
@@ -69,7 +75,7 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
     return result.ok ? result : undefined;
   };
   const preview = buildSaveCandidate(model, range, timeline);
-  // C9a: 「詳しい設定」 only when there is something in it (a song without bass renders nothing).
+  // C9a / V420-UI-3: 「詳しい設定」 (folded, closed at first) holds the 元のベースライン row, only when there is something in it (a song without bass renders nothing).
   const bassline = preview.ok && actions.renderBassline ? actions.renderBassline(preview) : null;
   const removed = model.context.removedBars ?? [];
   const crossesCut = screenToSource((range.startBar - 1) * model.context.meter, range.endBar * model.context.meter, removed).length > 1;
@@ -103,7 +109,7 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
         </h4>
         {/* P10.3 §3: 範囲を外す is the × on the range chip in the control bar. */}
       </div>
-      {whole ? null : <p className="lv-cw-save-names" title={cards.map((card) => card.name.label).join("  ")}>{cards.map((card) => card.name.label).join("  ")}</p>}
+      {whole ? null : <p className="lv-cw-save-names">{cards.map((card) => card.name.label).join("  ")}</p>}
       {problems?.length ? (
         <div className="lv-cw-reason" role="alert" data-testid="correction-save-problems">
           <b>保存できません</b>
@@ -121,10 +127,16 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
         </p>
       ) : null}
       {bassline ? (
-        <details className="lv-cw-details">
-          <summary>詳しい設定</summary>
-          {bassline}
-        </details>
+        <div className="lv-cw-adv" data-testid="correction-save-advanced">
+          <button type="button" className="lv-cw-adv-head" aria-expanded={advancedOpen} data-testid="correction-save-advanced-toggle"
+            onClick={() => setAdvancedOpen((open) => !open)}>
+            <ChevronRight size={16} aria-hidden="true" className="lv-cw-reco-chev" data-open={advancedOpen || undefined} />
+            詳しい設定
+            {!advancedOpen && preview.ok && actions.basslineOn?.(preview)
+              ? <span className="lv-cw-adv-pill" data-testid="correction-save-advanced-pill">ベースラインも保存</span> : null}
+          </button>
+          <FoldDrawer open={advancedOpen}><div className="lv-cw-adv-body">{bassline}</div></FoldDrawer>
+        </div>
       ) : null}
       {rangeChip}
       <div ref={actionsRef} className="lv-cw-save-actions">
@@ -136,7 +148,7 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
         <Button
           type="button"
           variant="primary"
-          className="lv-cw-save-primary lv-tip-host"
+          className="lv-cw-save-primary"
           data-kind="primary"
           data-save-state={saveBtn.state}
           data-testid="correction-save-direct"
@@ -146,8 +158,7 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
           {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
             : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
             : <><Save aria-hidden="true" size={16} />{whole ? "曲全体を保存" : "Vault に保存"}</>}
-          <HoverTip placement="top">{blockedReason ?? SAVE_NOTE}</HoverTip>
-        </Button>
+       </Button>
       </div>
     </section>
   );
@@ -164,7 +175,7 @@ export function NoSaveRange() {
       </div>
       <p className="lv-cw-muted" data-testid="correction-save-range">保存できるカードがありません。</p>
       <div ref={actionsRef} className="lv-cw-save-actions">
-        <button type="button" className="lv-cw-btn" data-kind="primary" disabled title="範囲を選んでいません">Vault に保存</button>
+        <button type="button" className="lv-cw-btn" data-kind="primary" disabled>Vault に保存</button>
       </div>
     </section>
   );
@@ -217,10 +228,9 @@ export function RecommendedRanges({ candidates, open, onToggle, current, saved, 
   return (
     <section aria-label="おすすめの範囲" className="lv-cw-reco" data-open={open || undefined}>
       <button type="button" className="lv-cw-reco-head" aria-expanded={open} data-testid="correction-recommended-toggle" onClick={onToggle}>
-        <span aria-hidden="true">{open ? "▾" : "▸"}</span> おすすめの範囲（{shown.length}）
+        <ChevronRight size={16} aria-hidden="true" className="lv-cw-reco-chev" data-open={open || undefined} /> おすすめの範囲（{shown.length}）
       </button>
-      {open ? (
-        <div className="lv-cw-recommend" data-testid="correction-recommended">
+      <FoldDrawer open={open}><div className="lv-cw-recommend" data-testid="correction-recommended">
           {shown.map((candidate) => {
             const range = { startBar: candidate.startBar, endBar: candidate.endBar };
             return (
@@ -231,8 +241,7 @@ export function RecommendedRanges({ candidates, open, onToggle, current, saved, 
               </button>
             );
           })}
-        </div>
-      ) : null}
+        </div></FoldDrawer>
     </section>
   );
 }
@@ -267,7 +276,7 @@ function ProgressionSaveForm({options:o}:{options:ProgressionSaveOptions}) {
         <span className="lv-cw-save-dot" aria-hidden="true" />
         {dirty?`未保存の変更 ${o.changes} 件`:'保存済み'}
       </span>
-      {selectedChanged?<button type="button" className="lv-cw-save-card-reset lv-tip-host" data-testid="progression-reset-card" onClick={()=>o.onResetSelected?.()}>このカードを元に戻す<HoverTip placement="top">このカードを保存した時のコード名・音に戻す</HoverTip></button>:null}
+      {selectedChanged?<button type="button" className="lv-cw-save-card-reset" data-testid="progression-reset-card" onClick={()=>o.onResetSelected?.()}>このカードを元に戻す</button>:null}
     </div>
     <div ref={actionsRef} className="lv-cw-save-actions lv-cw-save-actions-2">
       <button type="button" className="lv-cw-save-version" onClick={openVersion}>別の版として保存</button>
@@ -280,7 +289,7 @@ function ProgressionSaveForm({options:o}:{options:ProgressionSaveOptions}) {
     {version?<Modal ariaLabel="別の版として保存" onClose={()=>setVersion(false)} panelClassName="w-full max-w-md p-5">
       <h2 className="text-xl font-semibold">別の版として保存</h2><p className="mt-3 text-sm">同じ曲の中にコピーを作ります。元の進行（{progressionName(o.base)}）はそのまま残ります。</p>
       {o.range?<fieldset className="mt-3"><legend>保存する範囲</legend>{(['whole','range'] as const).map(value=><label key={value} className="lv-cw-check"><input type="radio" name="version-scope" checked={scope===value} onChange={()=>{setScope(value);setName(defaultName(value==='range'));}}/>{value==='whole'?`この進行の全部（${o.base.startBar??o.base.chords[0]?.bar??1}〜${o.base.endBar??Math.ceil(o.model.totalBeats/o.model.context.meter)}小節）`:`選んだ範囲だけ（${rangeLabel(o.range!)}）`}</label>)}</fieldset>:null}
-      <label className="lv-progression-version-name">名前<input aria-label="別の版の名前" value={name} onChange={e=>setName(e.target.value)}/></label>
+      <label className="lv-progression-version-name">名前<input aria-label="別の版の名前" value={name} onChange={e=>setName(e.target.value)} autoComplete="off" /></label>
       <div className="mt-4 flex justify-end gap-2"><button type="button" className="lv-cw-btn" onClick={()=>setVersion(false)}>戻る</button><button type="button" className="lv-cw-btn" data-kind="primary" disabled={!name.trim()} onClick={()=>{if(o.onVersion(name.trim(),scope==='range'?o.range:undefined))setVersion(false);}}>保存</button></div>
     </Modal>:null}
   </section>;

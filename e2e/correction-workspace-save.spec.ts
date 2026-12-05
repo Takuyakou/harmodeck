@@ -28,7 +28,7 @@ async function saveDirect(page: Page, title: string) {
 }
 
 async function openFirstSaved(page: Page) {
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.locator("[data-progression-detail-view]")).toBeVisible();
 }
 
@@ -140,7 +140,7 @@ test("P10.2 addendum 2: the whole song saves by one click and opens on its progr
   await openFirstSaved(page);
   const chordCards = page.locator("[data-progression-card-stage] [data-chord-card]");
   expect(await chordCards.count()).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "全体", exact: true }).click();
+  await page.getByRole("radio", { name: "全体", exact: true }).click();
   await expect(chordCards).toHaveCount(cards);
 });
 

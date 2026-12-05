@@ -28,6 +28,7 @@ import { Modal } from "../Modal";
 import { Presence } from "../motion/Presence";
 import "../confirmDialog.css";
 import { ChordStructureEditor } from "./ChordStructureEditor";
+import { HoverTip } from "../ui/HoverTip";
 
 type QuickApplySource = Extract<
   ProgressionEditSource,
@@ -243,7 +244,6 @@ export function QuickChordEditor({
             className="lv-quick-chord-close"
             onClick={requestClose}
             aria-label={text.close}
-            title={text.close}
           >
             <X aria-hidden="true" size={16} />
           </button>
@@ -281,12 +281,12 @@ export function QuickChordEditor({
       <div className="lv-quick-chord-stage">
         <button
           type="button"
-          className="lv-quick-chord-arrow"
+          className="lv-quick-chord-arrow lv-tip-host"
           onClick={() => shiftRoot(-1)}
           aria-label={text.previousRoot}
-          title={text.previousRoot}
         >
           <ArrowLeft aria-hidden="true" size={16} />
+          <HoverTip>{text.previousRoot}</HoverTip>
         </button>
         <div className="lv-quick-chord-stage-main">
           <span className="lv-quick-chord-name" data-testid="quick-chord-name">{displayChordLabel(draftChord.label)}</span>
@@ -301,12 +301,12 @@ export function QuickChordEditor({
         </div>
         <button
           type="button"
-          className="lv-quick-chord-arrow"
+          className="lv-quick-chord-arrow lv-tip-host"
           onClick={() => shiftRoot(1)}
           aria-label={text.nextRoot}
-          title={text.nextRoot}
         >
           <ArrowRight aria-hidden="true" size={16} />
+          <HoverTip>{text.nextRoot}</HoverTip>
         </button>
       </div>
 
@@ -419,15 +419,15 @@ function CandidateGroup({
               data-quick-candidate
               data-candidate-source={candidate.primarySource}
               data-candidate-sources={candidate.sources.join(",")}
-              className={`lv-quick-chord-candidate border px-2 py-2 text-left text-sm ${draftChord.label === candidate.chord.label ? "border-teal-300 bg-teal-300/10" : "border-[var(--lv-border-strong)]"}`}
+              className={`lv-quick-chord-candidate border px-2 py-2 text-left text-sm lv-tip-host ${draftChord.label === candidate.chord.label ? "border-teal-300 bg-teal-300/10" : "border-[var(--lv-border-strong)]"}`}
               onClick={() => onChoose(candidate)}
-              title={descriptions.join(" / ")}
             >
               {index < 9 ? <span className="mr-1 text-[var(--lv-text-muted)]">{index + 1}</span> : null}
               {displayChordLabel(candidate.chord.label)}
               <span className="ml-2 text-[10px] text-teal-200">
                 {candidate.sources.map((source) => sourceLabel(source, text)).join("+")}
               </span>
+              <HoverTip>{descriptions.join(" / ")}</HoverTip>
             </button>
           );
         })}

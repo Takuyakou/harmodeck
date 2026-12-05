@@ -186,6 +186,62 @@ test("I1/I2: hover moves the MIDI arrow, the text box's arrow and boxes; with re
   expect(Number.parseFloat(await midiArrow.evaluate((element) => getComputedStyle(element).transitionDuration))).toBeLessThan(0.001);
 });
 
+test("V411-01 §1-1: at 1920×1080 four recent rows fit, the drawer keeps its content height, and 959 → 960 → 959 follows", async ({ page }) => {
+  test.setTimeout(180_000);
+  await homeWithEight(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await settle(page);
+  await expect(page.getByTestId("home-recent-row")).toHaveCount(4);
+  expect(await noVerticalScroll(page)).toBe(true);
+  // 自分の引き出し no longer stretches to the column's bottom: its body ends at the panel's padding.
+  const drawer = page.locator("section[aria-label='自分の引き出し']");
+  const box = (await drawer.boundingBox())!;
+  const body = (await drawer.locator(".lv-home-drawer-body").boundingBox())!;
+  expect(box.height - (body.y - box.y + body.height)).toBeLessThan(40);
+
+  // The same open Home follows the 960px line, not only the first mount.
+  await page.setViewportSize({ width: 1440, height: 959 });
+  await settle(page);
+  await expect(page.getByTestId("home-recent-row")).toHaveCount(3);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await settle(page);
+  await expect(page.getByTestId("home-recent-row")).toHaveCount(4);
+  await page.setViewportSize({ width: 1440, height: 959 });
+  await settle(page);
+  await expect(page.getByTestId("home-recent-row")).toHaveCount(3);
+  // The standard screen keeps its aligned bottoms.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await settle(page);
+  expect(Math.abs(await bottom(page, "最近入れた進行") - await bottom(page, "自分の引き出し"))).toBeLessThanOrEqual(1);
+});
+
+test("V411-01 §1-2: a playing 今日のループ turns its button rose and shows the three-bar mark", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page);
+  await saveText(page, "停止の色", "| Cmaj7 | Am7 | Dm7 | G7 |", "C major");
+  await page.locator('[data-nav="home"]').click();
+  await clearToasts(page);
+  await settle(page);
+  const play = page.locator(".lv-home-loop-play");
+  const style = (property: string) => play.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
+  expect(await style("background-color")).toBe("rgb(66, 216, 198)");
+  await play.click();
+  await expect(play).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("home-loop-eq")).toBeVisible();
+  // Step off the button: its hover shade is a different rose, so the resting stop colour is measured here.
+  await page.mouse.move(2, 2);
+  await expect.poll(() => style("background-color")).toBe("rgb(43, 29, 40)");
+  await expect.poll(() => style("color")).toBe("rgb(254, 205, 211)");
+  expect(await style("border-top-color")).toBe("rgba(251, 113, 133, 0.68)");
+  expect(await style("border-top-width")).toBe("2px");
+  // The stop action is the filled ■, not the stroke glyph.
+  expect(await play.locator("svg").getAttribute("fill")).toBe("currentColor");
+  await play.click();
+  await expect(play).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("home-loop-eq")).toHaveCount(0);
+});
+
 test("C4 (in the app): opening practices from the Home fills よく開く in that order with the counts", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -110,9 +110,10 @@
     font-weight: 500;
     line-height: 1.4;
     white-space: nowrap;
+    display: none;
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard);
+    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard), display var(--lv-motion-fast) allow-discrete;
   }
 
   /* The words are not in the DOM text: a button's own label must not gain the chip's sentence. */
@@ -151,11 +152,40 @@
     --lv-tip-gap: 10px;
   }
 
+  /* V411-01 §4-1: a chip with a sentence in it wraps (and keeps the line breaks the words were written with). */
+  .lv-tip-wrap {
+    width: max-content;
+    max-width: min(268px, calc(100vw - 24px));
+    white-space: pre-line;
+  }
+
   .lv-tip-host:hover > .lv-tip,
-  .lv-tip-host:focus-visible > .lv-tip,
-  .lv-tip-host[data-dragging] > .lv-tip {
+  .lv-tip-host:focus-visible > .lv-tip {
+    display: block;
     opacity: 1;
   }
+
+  /* V420-UI-3: a hidden chip is out of the layout (display: none), so it never widens a band or adds a scrollbar;
+     it still fades in from 0 when it appears. */
+  @starting-style {
+    .lv-tip-host:hover > .lv-tip,
+    .lv-tip-host:focus-visible > .lv-tip { opacity: 0; }
+  }
+
+  /* V420-UI-3: one rule for every chip (the side menu's lv-tooltip is not one of them). The first waits 0.5 s; once one
+     has shown, the next within 1 s comes at once (a long one after 0.3 s); the keyboard never waits; leaving never waits. */
+  .lv-tip-host:hover > .lv-tip { transition-delay: 500ms; }
+  :root[data-tip-warm] .lv-tip-host:hover > .lv-tip { transition-delay: 0s; }
+  :root[data-tip-warm] .lv-tip-host:hover > .lv-tip-wrap { transition-delay: 300ms; }
+  .lv-tip-host:focus-visible > .lv-tip { transition-delay: 0s; }
+  /* No chip on a control that cannot be pressed, while a button is held or dragged, while the control's own window
+     is open, or for 2 s after a MIDI key (playing). */
+  .lv-tip-host:disabled > .lv-tip,
+  .lv-tip-host[aria-disabled="true"] > .lv-tip,
+  .lv-tip-host[aria-expanded="true"] > .lv-tip,
+  .lv-tip-host[data-dragging] > .lv-tip,
+  :root[data-tip-pressed] .lv-tip,
+  :root[data-tip-quiet] .lv-tip { display: none; }
 
   /* V410-01: the save popover and its ▾ menu — 14px / 12px corners, a soft 3D shadow, a × in the head and a
      footer rule. Both fade and rise in 160ms and leave in 120ms (immediate under prefers-reduced-motion). */

@@ -171,6 +171,20 @@ export function BasslinePracticeView({
   const [playbackError, setPlaybackError] = useState<string | undefined>();
   const [conditionsOpen, setConditionsOpen] = useState(false);
   const conditionsPanelRef = useRef<HTMLDivElement>(null);
+  const conditionsChipRef = useRef<HTMLSpanElement>(null);
+  // V420-REL: the panel hangs under the chip, so its height is capped by the room below the chip. On a 320px
+  // screen the old fixed cap let it run past the window and its controls could not be reached.
+  const [conditionsMaxHeight, setConditionsMaxHeight] = useState<number>();
+  useEffect(() => {
+    if (!conditionsOpen) return;
+    const measure = () => {
+      const bottom = conditionsChipRef.current?.getBoundingClientRect().bottom ?? 0;
+      setConditionsMaxHeight(Math.min(560, Math.max(200, window.innerHeight - bottom - 12)));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [conditionsOpen]);
   const conditionsPanelId = useRef(`bassline-conditions-${Math.random().toString(36).slice(2)}`).current;
   const sessionRef = useRef<ActiveChordContextSession>();
   const generationRef = useRef(0);
@@ -1030,13 +1044,13 @@ export function BasslinePracticeView({
 
   const tools = (
     <StageTools>
-      <span className="lv-popover-anchor">
+      <span className="lv-popover-anchor" ref={conditionsChipRef}>
         <Chip
           aria-expanded={conditionsOpen}
           aria-controls={conditionsPanelId}
           data-testid="bassline-conditions"
           title={conditionsChip}
-          style={{ display: "inline-block", maxWidth: "min(420px, calc(100vw - 96px))", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+          style={{ display: "inline-block", maxWidth: "min(420px, 100%)", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
           onClick={() => setConditionsOpen((open) => !open)}
         >
           {conditionsChip}
@@ -1047,7 +1061,7 @@ export function BasslinePracticeView({
           role="dialog"
           aria-label="コード進行のベースの条件"
           className="lv-popover bp-tools-panel"
-          style={{ top: "100%", left: "auto", right: 0, width: "min(340px, calc(100vw - 48px))", maxHeight: "min(70vh, 560px)", overflowY: "auto" }}
+          style={{ top: "100%", left: "auto", right: 0, width: "min(340px, calc(100vw - 48px))", maxHeight: conditionsMaxHeight === undefined ? "min(70vh, 560px)" : `${conditionsMaxHeight}px`, overflowY: "auto" }}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
             event.stopPropagation();
@@ -1217,7 +1231,7 @@ export function BasslinePracticeView({
           <fieldset data-testid="chord-context-tempo">
             <legend className="text-xs text-[var(--lv-text-secondary)]">{"テンポ"}</legend>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <input id="chord-context-effective-bpm" data-testid="chord-context-effective-bpm" aria-label="BPM" type="number" min={30} max={240} step={1} value={effectiveBpm} disabled={takeRunning} onChange={(event) => chooseEffectiveBpm(event.currentTarget.valueAsNumber)} onBlur={(event) => chooseEffectiveBpm(event.currentTarget.valueAsNumber)} className="bass-input w-20" />
+              <input id="chord-context-effective-bpm" data-testid="chord-context-effective-bpm" aria-label="BPM" type="number" min={30} max={240} step={1} value={effectiveBpm} disabled={takeRunning} onChange={(event) => chooseEffectiveBpm(event.currentTarget.valueAsNumber)} onBlur={(event) => chooseEffectiveBpm(event.currentTarget.valueAsNumber)} className="bass-input w-20" autoComplete="off" />
               <Button type="button" variant="ghost" size="sm" data-testid="chord-context-bpm-plus-four" onClick={() => chooseEffectiveBpm(effectiveBpm + 4)} disabled={takeRunning || effectiveBpm >= 240}>+4 BPM</Button>
               <Button type="button" variant="ghost" size="sm" onClick={() => chooseEffectiveBpm(tempoBaselineBpm)} disabled={takeRunning || effectiveBpm === tempoBaselineBpm}>{sourceSelected ? ("目安に戻す") : ("元のテンポに戻す")}</Button>
             </div>

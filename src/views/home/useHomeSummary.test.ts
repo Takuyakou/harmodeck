@@ -3,7 +3,7 @@ import { makeIdea } from "../../domain/testFactory";
 import type { SavedProgressionBlock, SongIdea } from "../../domain/types";
 import { createEmptyPracticeFile, type PracticeFileV2 } from "../../features/bass-practice/infra/repository/practiceRepository";
 import type { DojoRecentEntry } from "../chord-dojo/dojoRecent";
-import { deriveHomeSummary } from "./useHomeSummary";
+import { deriveHomeSummary, HOME_RECENT_LARGE_LIMIT, HOME_RECENT_LIMIT } from "./useHomeSummary";
 
 /**
  * P22-03 §1: 「続きから」 is the newest of the three practices; each is only a candidate while its own destination can
@@ -96,5 +96,25 @@ describe("the Home's 続きから (P22-03 §1)", () => {
       voicingLast: { reference: { ideaId: "idea", blockId: "block-1" }, at: "2026-11-10T09:00:00.000Z" },
     });
     expect(summary.lastVoicingPractice?.at).toBe("2026-11-10T09:00:00.000Z");
+  });
+});
+
+/**
+ * V411-01 §1-1: the aggregation may hand the view four rows for a tall window, while the standard screen's three-row
+ * contract (`HOME_RECENT_LIMIT`) stays exactly as it was.
+ */
+describe("the Home's 最近入れた進行 limit (V411-01 §1-1)", () => {
+  it("keeps HOME_RECENT_LIMIT at 3 and offers a fourth row through HOME_RECENT_LARGE_LIMIT", () => {
+    expect(HOME_RECENT_LIMIT).toBe(3);
+    expect(HOME_RECENT_LARGE_LIMIT).toBe(4);
+    const many = [makeIdea({
+      id: "idea",
+      title: "Idea",
+      updatedAt: new Date(2026, 10, 1).toISOString(),
+      progressionBlocks: [1, 2, 3, 4, 5, 6].map((index) => block(index)),
+    })];
+    const summary = deriveHomeSummary(many, undefined, now);
+    expect(summary.recent).toHaveLength(HOME_RECENT_LARGE_LIMIT);
+    expect(summary.recent.map((entry) => entry.block.id)).toEqual(["block-6", "block-5", "block-4", "block-3"]);
   });
 });

@@ -12,15 +12,18 @@ const chordPitches = [
 export interface MidiFixtureOptions {
   bars?: number;
   voiceCount?: number;
+  /** The tempo written into the file (the fixture's own BPM, not the app's 共通 tempo). */
+  bpm?: number;
 }
 
 export function createMidiFixture({
   bars = 8,
   voiceCount = 3,
+  bpm = 120,
 }: MidiFixtureOptions = {}): Uint8Array {
   const conductor: MidiEvent[] = [
     { deltaTime: 0, meta: true, type: "trackName", text: "Loop Vault E2E" },
-    { deltaTime: 0, meta: true, type: "setTempo", microsecondsPerBeat: 500_000 },
+    { deltaTime: 0, meta: true, type: "setTempo", microsecondsPerBeat: Math.round(60_000_000 / bpm) },
     {
       deltaTime: 0,
       meta: true,

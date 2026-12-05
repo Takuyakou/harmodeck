@@ -20,7 +20,7 @@ test("解析結果を保存し、Vaultで検索して詳細とDojoへ渡せる",
 
   const row = page.locator(".lv-vault-row").first();
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   const detail = page.locator("[data-progression-detail-view]");
   await expect(detail.getByRole("button", { name: /Bass Practice/ })).toHaveCount(0);
 

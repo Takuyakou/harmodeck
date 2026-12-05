@@ -79,11 +79,15 @@ test("CARD-01: 記憶 hides the function with the chord; a modulation's chords a
   await expect(page.getByTestId("harmony-lab-card-degree-3")).toHaveText("Ⅰ/♭Ⅱ");
   await page.screenshot({ path: `${SHOTS}/modulation-1440.png` });
 
-  await page.getByTestId("harmony-lab-mode-recall").click();
+  await page.getByTestId("harmony-lab-stage-2").click();
+  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-recall");
   const hidden = page.locator(".hl-cards > .hl-card[data-hidden]");
   await expect(hidden.first()).toBeVisible();
-  const leaks = await hidden.evaluateAll((list) => list.filter((card) => card.hasAttribute("data-fn") || card.querySelector(".dojo-card-fn")).length);
-  expect(leaks, "a hidden card shows no function").toBe(0);
+  // V420 2-4: an unplayed card keeps its degree and function colour; its chord name and notes are hidden.
+  const leaks = await hidden.evaluateAll((list) => list.filter((card) => (card.textContent ?? "").includes("?" ) === false || card.querySelector(".dojo-endless-notes") !== null).length);
+  expect(leaks, "a hidden card shows only the degree and the function").toBe(0);
+  const functionsShown = await hidden.evaluateAll((list) => list.filter((card) => card.hasAttribute("data-fn")).length);
+  expect(functionsShown, "the function colour stays on an unplayed card").toBeGreaterThan(0);
   await page.screenshot({ path: `${SHOTS}/recall-1440.png` });
   expect(await pageOverflow(page)).toBe(0);
 });

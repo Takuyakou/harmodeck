@@ -2,6 +2,7 @@ import type { EditableChordSlot } from "../../domain/progressionEditing";
 import { progressionEditorCopy } from "../../i18n";
 import { Pencil, Plus, SquarePen, TriangleAlert } from "lucide-react";
 import { describeWarnings } from "../../views/captureLabels";
+import { HoverTip } from "../ui/HoverTip";
 
 interface EditableChordCardProps {
   slot: EditableChordSlot;
@@ -102,9 +103,10 @@ export function EditableChordCard({
           // P10.3 §5: one line, cut with 「…」 (the whole words in the title); a narrow card keeps only the mark.
           const words = `${text.review}${slot.warnings.length > 0 ? ` · ${describeWarnings(slot.warnings).join("、")}` : ""}`;
           return (
-            <span className="lv-chord-card-review mt-2 flex min-w-0 items-center gap-1.5 text-xs text-amber-200" title={words} data-testid="chord-card-review">
+            <span className="lv-chord-card-review mt-2 flex min-w-0 items-center gap-1.5 text-xs text-amber-200 lv-tip-host" data-testid="chord-card-review">
               <TriangleAlert aria-hidden="true" size={16} className="shrink-0" />
               <span className="lv-chord-card-review-text truncate">{words}</span>
+              <HoverTip>{words}</HoverTip>
             </span>
           );
         })() : null}
@@ -119,30 +121,30 @@ export function EditableChordCard({
       {onQuickEdit ? (
         <button
           type="button"
-          className="absolute right-2 top-2 grid h-9 w-9 place-items-center border border-[var(--lv-border-strong)] bg-[var(--lv-surface)] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+          className="lv-tip-host absolute right-2 top-2 grid h-9 w-9 place-items-center border border-[var(--lv-border-strong)] bg-[var(--lv-surface)] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
           onClick={(event) => {
             event.stopPropagation();
             onQuickEdit(event.currentTarget);
           }}
           aria-label={openActionLabel ?? text.quickEdit}
-          title={openActionLabel ?? text.quickEdit}
         >
           <SquarePen aria-hidden="true" size={16} />
+          <HoverTip>{openActionLabel ?? text.quickEdit}</HoverTip>
         </button>
       ) : null}
       {onInsertAfter ? (
         <button
           type="button"
           data-insert-chord-after
-          className="absolute right-12 top-2 grid h-9 w-9 place-items-center border border-[var(--lv-border-strong)] bg-[var(--lv-surface)] text-[var(--lv-text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+          className="lv-tip-host absolute right-12 top-2 grid h-9 w-9 place-items-center border border-[var(--lv-border-strong)] bg-[var(--lv-surface)] text-[var(--lv-text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
           onClick={(event) => {
             event.stopPropagation();
             onInsertAfter();
           }}
           aria-label={text.insertAfterChord}
-          title={text.insertAfterChord}
         >
           <Plus aria-hidden="true" size={16} />
+          <HoverTip>{text.insertAfterChord}</HoverTip>
         </button>
       ) : null}
     </div>

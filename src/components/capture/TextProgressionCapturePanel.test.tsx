@@ -178,7 +178,7 @@ describe("TextProgressionCapturePanel", () => {
       // V19: tables only — what to write and what it means, then the keys.
       const writing = [...face.querySelectorAll("[data-testid='text-help-writing'] tbody tr")].map((row) => [...row.children].map((cell) => cell.textContent));
       expect(writing).toEqual([
-        ["| C | Am |", "小節の区切り"], ["C G", "1 小節に 2 つ(等分)"], ["% か .", "前のコードをもう一度"], ["=", "のばす"], ["_", "休符"],
+        ["| C | Am |", "小節の区切り"], ["C G", "1 小節に 2 つ(等分)"], ["C G F", "4 拍子に 3 つは 2・1・1 拍"], ["% か .", "前のコードをもう一度"], ["=", "のばす"], ["_", "休符"],
         ["C, G・C-G", "カンマ・ダッシュでも区切れる"], ["[C]歌詞", "歌詞の中のコードも読む"], ["IIm7", "キーを選ぶと度数でも書ける"],
         ["Cmaj7{C3 G3 E4 B4 D5}", "音を決める(C4 が真ん中のド)"], ["#", "行の頭に付けるとメモ"],
       ]);

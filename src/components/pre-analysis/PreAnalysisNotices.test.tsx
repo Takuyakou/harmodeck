@@ -89,6 +89,7 @@ async function render(
       onSessionChange={vi.fn()}
       onAddMidi={vi.fn()}
       onRemoveSource={vi.fn()}
+      onCancel={() => undefined}
       onAnalyze={vi.fn()}
       {...props}
     />,
@@ -106,6 +107,13 @@ function click(container: HTMLElement, testId: string) {
   const element = container.querySelector<HTMLButtonElement>(`[data-testid='${testId}']`);
   expect(element, testId).not.toBeNull();
   return act(async () => element!.click());
+}
+
+/** V411-02 §5-5: the remembered roles are applied from 「詳しい設定」 now (no automatic offer). */
+function openAdvanced(container: HTMLElement) {
+  const trigger = [...container.querySelectorAll<HTMLButtonElement>("button")]
+    .find((button) => button.textContent?.includes("詳しい設定"))!;
+  return act(async () => trigger.click());
 }
 
 describe("取り込み前の確認: 注意の帯 (P15-03)", () => {
@@ -213,9 +221,10 @@ describe("取り込み前の確認: 前回と同じ設定 (P15-03)", () => {
     const onSessionChange = vi.fn();
     const { container, unmount } = await render(fresh, { onSessionChange });
 
-    expect(container.querySelector("[data-testid='pre-analysis-offer-memory']")).not.toBeNull();
+    expect(container.querySelector("[data-testid='pre-analysis-offer-memory']")).toBeNull();
+    await openAdvanced(container);
     expect(onSessionChange).not.toHaveBeenCalled();
-    await click(container, "pre-analysis-offer-memory");
+    await click(container, "pre-analysis-use-memory");
     const applied = onSessionChange.mock.calls[onSessionChange.mock.calls.length - 1]![0] as AnalysisSession;
     expect(applied.voices[0]!.included).toBe(false);
     expect(applied.voiceContributionPreset).toBe("harmonic-core");
@@ -226,7 +235,9 @@ describe("取り込み前の確認: 前回と同じ設定 (P15-03)", () => {
       { sourceId: "x", displayName: "x.mid", bytes: bytesFor([3, 4, 5]) },
     ]).session!;
     const { container: otherContainer, unmount: unmountOther } = await render(other);
-    expect(otherContainer.querySelector("[data-testid='pre-analysis-offer-memory']")).toBeNull();
+    await openAdvanced(otherContainer);
+    expect(otherContainer.querySelector<HTMLButtonElement>("[data-testid='pre-analysis-use-memory']")!.disabled).toBe(true);
+    expect(otherContainer.querySelector("[data-testid='pre-analysis-memory-empty']")).not.toBeNull();
     await unmountOther();
   });
 
@@ -245,6 +256,7 @@ describe("取り込み前の確認: 前回と同じ設定 (P15-03)", () => {
           }}
           onAddMidi={vi.fn()}
           onRemoveSource={vi.fn()}
+          onCancel={() => undefined}
           onAnalyze={vi.fn()}
         />
       );
@@ -254,7 +266,8 @@ describe("取り込み前の確認: 前回と同じ設定 (P15-03)", () => {
     const root = createRoot(container);
     await act(async () => root.render(<Harness />));
 
-    await click(container, "pre-analysis-offer-memory");
+    await openAdvanced(container);
+    await click(container, "pre-analysis-use-memory");
     expect(container.querySelector("[data-testid='pre-analysis-memory-applied']")!.textContent)
       .toContain("前回の役割を使いました");
     // The offer is gone while the banner is up.

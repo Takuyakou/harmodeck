@@ -98,8 +98,9 @@ test("C1 A1/A4/A5/A6: the steps, the strip above the roll, the chips and the lea
   expect((await summaryChips(page).evaluateAll((chips) => chips.map((chip) => chip.textContent))).join(" "))
     .toMatch(/コード \d+.*ベース \d+.*メロディ \d+.*使わない \d+/);
   for (const chip of await summaryChips(page).all()) {
-    const title = await chip.getAttribute("title");
-    expect(title).toMatch(/^(コード|ベース|メロディ|使わない): /);
+    // V411-02 §5-3-1: the names are the shared chip now.
+    const tip = await chip.locator(".lv-tip").getAttribute("data-tip");
+    expect(tip).toMatch(/^(コード|ベース|メロディ|使わない): /);
   }
   expect(await workspace(page).locator(".lv-pa-transport [data-testid='pre-analysis-summary']").count()).toBe(1);
   expect(await workspace(page).locator(".lv-pa-bottom [data-testid='pre-analysis-summary']").count()).toBe(0);
@@ -108,8 +109,7 @@ test("C1 A1/A4/A5/A6: the steps, the strip above the roll, the chips and the lea
   await expect(workspace(page).locator(".lv-pa-bottom .lv-pa-keys")).toHaveCount(0);
   await expect(workspace(page).locator(".lv-pa-bottom").getByRole("button", { name: /詳しい設定/ })).toBeVisible();
   await expect(workspace(page).locator(".lv-pa-bottom").getByTestId("pre-analysis-analyze")).toBeVisible();
-  await workspace(page).getByRole("button", { name: "この画面について" }).click();
-  await expect(workspace(page).getByRole("note")).toContainText("↑↓ パート");
+  // V411-02 §5-3-2: the ？ that explained the screen is gone; the shortcuts stay in 「?」.
   await page.keyboard.press("Escape");
   await expect(workspace(page).getByRole("note")).toHaveCount(0);
 });
@@ -249,7 +249,7 @@ test("C2/C5: four sizes keep the page still, the roll keeps its height, axe is c
       await page.keyboard.press("s");
       await expect(page.locator(`[data-voice-id="${first}"] [aria-label$="をソロ"]`)).toHaveAttribute("aria-pressed", "true");
       await page.keyboard.press("m");
-      await expect(page.locator(`[data-voice-id="${first}"] [title='消音']`)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(`[data-voice-id="${first}"] button[aria-label*='消音']`)).toHaveAttribute("aria-pressed", "true");
       await page.screenshot({ path: `p89-generated/p23-12/pre-analysis-${size.width}x${size.height}.png`, fullPage: true });
       // Enter analyses (the button is enabled).
       await page.keyboard.press("Enter");
@@ -286,8 +286,10 @@ test("P23-31 C1/C2/C3/C6: the steps, the mixed row, the roles and the bottom ban
   // 「?」 shows it when focused.
   const mix = space.getByTestId("pre-analysis-mix");
   expect(await mix.evaluate((element) => Math.round(element.getBoundingClientRect().height))).toBeLessThanOrEqual(36);
-  const radios = mix.getByRole("radiogroup", { name: "コードとメロディが混ざっていたら（全パート共通）" });
-  await expect(radios).toHaveAttribute("aria-describedby", "pre-analysis-mix-note");
+  // V411-02 §5-3-3: the two answers are the shared pills; the ？ button still explains them.
+  const pills = mix.getByRole("radiogroup", { name: "混ざったパートの扱い" });
+  await expect(pills).toBeVisible();
+  await expect(mix.locator(".lv-pa-mix-q")).toHaveAttribute("aria-describedby", "pre-analysis-mix-note");
   const note = space.locator("#pre-analysis-mix-note");
   await expect(note).toHaveCount(1);
   await expect(note).toBeHidden();
@@ -329,15 +331,21 @@ test("P23-31 C1/C2/C3/C6: the steps, the mixed row, the roles and the bottom ban
   const blocking = axe.violations.filter((violation) => violation.impact === "critical" || violation.impact === "serious");
   expect(blocking.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) }))).toEqual([]);
 
-  // C6: 「詳しい設定」 sits immediately left of 「解析する」 (16px at most).
-  const gap = await page.evaluate(() => {
-    const advanced = [...document.querySelectorAll<HTMLElement>(".lv-pa-bottom button")]
-      .find((button) => button.textContent?.includes("詳しい設定"))!;
+  // C6 / V420-UI-3: 「詳しい設定」 → 「キャンセル」 → 「解析する」, each pair 16px at most.
+  const gaps = await page.evaluate(() => {
+    const bottom = [...document.querySelectorAll<HTMLElement>(".lv-pa-bottom button")];
+    const advanced = bottom.find((button) => button.textContent?.includes("詳しい設定"))!;
+    const cancel = document.querySelector<HTMLElement>("[data-testid='pre-analysis-cancel']")!;
     const analyze = document.querySelector<HTMLElement>("[data-testid='pre-analysis-analyze']")!;
-    return Math.round(analyze.getBoundingClientRect().left - advanced.getBoundingClientRect().right);
+    return [
+      Math.round(cancel.getBoundingClientRect().left - advanced.getBoundingClientRect().right),
+      Math.round(analyze.getBoundingClientRect().left - cancel.getBoundingClientRect().right),
+    ];
   });
-  expect(gap).toBeGreaterThanOrEqual(0);
-  expect(gap).toBeLessThanOrEqual(16);
+  for (const gap of gaps) {
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(16);
+  }
 });
 
 test("P23-31 photos: the pre-analysis screen at four sizes, and one row hovered", async ({ page }) => {
@@ -387,7 +395,7 @@ test("P23-31b C6: the pre-analysis never cuts a word at the four sizes", async (
     await openWorkspace(page, 5);
     const measured = await page.evaluate(() => {
       const cut = (element: HTMLElement) => element.scrollWidth > element.clientWidth + 1;
-      const buttons = [...document.querySelectorAll<HTMLElement>("[data-analysis-contribution-preset]")];
+      const buttons = [...document.querySelectorAll<HTMLElement>("[data-testid^='contribution-']")];
       const names = [...document.querySelectorAll<HTMLElement>(".lv-pa-pname")];
       const mix = document.querySelector<HTMLElement>(".lv-pa-mix")!;
       const mixRect = mix.getBoundingClientRect();

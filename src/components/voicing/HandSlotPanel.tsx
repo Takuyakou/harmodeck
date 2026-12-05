@@ -58,9 +58,6 @@ export function HandSlotPanel({ hand, slots, labels, pitchLabel, degreeOf, showF
               data-slot={`${prefix}${slot.finger}`}
               data-used={usedSlot}
               data-chord-tone={degree ? degree.chordTone : undefined}
-              title={usedSlot
-                ? `${prefix}${slot.finger} ${pitchLabel(slot.pitch!)} ${degree?.label ?? ""}`.trim()
-                : `${prefix}${slot.finger} ${labels.unused}`}
             >
               <b className="voicing-hand-slot-finger">{showFingering ? `${prefix}${slot.finger}` : ""}</b>
               {usedSlot ? (
@@ -76,7 +73,7 @@ export function HandSlotPanel({ hand, slots, labels, pitchLabel, degreeOf, showF
         })}
       </div>
       {slots.overflow.length ? (
-        <p className="mt-1 truncate text-[11px] text-amber-200" data-testid="voicing-loop-hand-overflow" title={labels.extra}>
+        <p className="mt-1 truncate text-[11px] text-amber-200" data-testid="voicing-loop-hand-overflow">
           {labels.extra}: {slots.overflow.map((pitch) => `${pitchLabel(pitch)} (${degreeOf(pitch).label})`).join(" · ")}
         </p>
       ) : null}

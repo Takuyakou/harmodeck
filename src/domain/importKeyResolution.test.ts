@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseChordLabel } from "./chords";
-import { importKeyLabel, IMPORT_KEY_MIN_COVERAGE, inferImportKey, resolveImportKey } from "./importKeyResolution";
+import { importKeyLabel, IMPORT_KEY_MIN_FIT, inferImportKey, resolveImportKey } from "./importKeyResolution";
 import type { ChordSymbol } from "./types";
 
 /**
@@ -72,41 +72,19 @@ describe("P23-33 S1: the automatic key rule (design §4)", () => {
     expect(inferImportKey(chords(["C/E", "F/A", "G/B", "C/E"])).key).toBe("C major");
   });
 
-  it("does not turn sus or diminished chords into a dominant cadence", () => {
-    // C major and G major both fit three of the four chords; Gsus4 is not a dominant, so no cadence
-    // may narrow the tie — the answer stays undetermined.
-    expect(inferImportKey(chords(["C", "Gsus4", "C", "G"])).key).toBeUndefined();
-    expect(inferImportKey(chords(["C", "Gsus4", "C", "G"])).reason).toBe("cadence-not-conclusive");
-    expect(inferImportKey(chords(["C", "Bdim", "C"])).key).toBeUndefined();
+  it("keeps sus and diminished chords out of the cadence, and reads the plain key by the graded fit", () => {
+    // V420-REL 1-6: the graded fit reads C major plainly (the old cadence rule left this one undecided).
+    expect(inferImportKey(chords(["C", "Gsus4", "C", "G"]))).toMatchObject({ key: "C major", origin: "inferred" });
+    expect(inferImportKey(chords(["C", "Bdim", "C"])).reason).toBe("too-few-distinct-chords");
   });
 
-  it("P25 V33/V39: takes a key at 55% coverage and below that leaves it undetermined", () => {
-    expect(IMPORT_KEY_MIN_COVERAGE).toBe(0.55);
-    const inputs = [
-      ["C", "F", "G", "C"],
-      ["C", "F", "G", "F#"],
-      ["C", "Am", "Dm", "G", "E7", "Am"],
-      ["Dm", "Em", "Bb", "Gm", "Abm", "Am", "A7", "Dm"],
-      ["C", "Eb", "F", "G", "Ab", "Bb"],
-      ["C", "D", "E", "F#", "Ab", "Bb"],
-    ] as const;
-    let compared = 0;
-    for (const labels of inputs) {
-      const decision = inferImportKey(chords(labels));
-      const bestSupport = Math.max(...decision.candidates.map((candidate) => candidate.support));
-      const best = decision.candidates.filter((candidate) => candidate.support === bestSupport);
-      // The rule speaks only when one candidate is strongest; a tie is settled (or not) by the cadence.
-      if (best.length !== 1) continue;
-      compared += 1;
-      const winner = best[0]!;
-      const reaches = winner.support / labels.length >= IMPORT_KEY_MIN_COVERAGE;
-      // P25 V39: the key it settles on may be the winner's relative (the first chord decides), so only
-      // whether a key is settled at all is checked here.
-      expect(decision.origin === "inferred").toBe(reaches);
-      if (!reaches) expect(decision.key).toBeUndefined();
-    }
-    // `C Am Dm G E7 Am` and `C Eb F G Ab Bb` are the two with one strongest candidate.
-    expect(compared).toBeGreaterThan(0);
+  it("V420-REL 1-6: adopts at a mean fit of 0.6 and leaves less than that undetermined", () => {
+    expect(IMPORT_KEY_MIN_FIT).toBe(0.6);
+    expect(inferImportKey(chords(["C", "F", "G", "C"]))).toMatchObject({ key: "C major", reason: "settled" });
+    expect(inferImportKey(chords(["C", "Am", "Dm", "G", "E7", "Am"]))).toMatchObject({ key: "C major", reason: "settled" });
+    expect(inferImportKey(chords(["Dm", "Em", "Bb", "Gm", "Abm", "Am", "A7", "Dm"]))).toMatchObject({ key: "D minor", reason: "settled" });
+    // Six chromatic triads fit no key at 0.6.
+    expect(inferImportKey(chords(["C", "D", "E", "F#", "Ab", "Bb"])).reason).toBe("coverage-below-threshold");
   });
 
   it("P25 V39: C F G F# is C major (75%, the first chord settles the relative pair)", () => {
@@ -114,13 +92,10 @@ describe("P23-33 S1: the automatic key rule (design §4)", () => {
     expect(inferImportKey(chords(["C", "F", "G", "F#"])).key).toBe("C major");
   });
 
-  it("never claims a key below the coverage threshold", () => {
-    const labels = ["C", "F#", "Bb", "E", "Ab"] as const;
-    const decision = inferImportKey(chords(labels));
-    const best = Math.max(...decision.candidates.map((candidate) => candidate.support)) / labels.length;
-    expect(best).toBeLessThan(IMPORT_KEY_MIN_COVERAGE);
-    expect(best).toBe(0.4);
-    expect(decision.key).toBeUndefined();
+  it("never claims a key below the fit threshold or in a tie", () => {
+    // V420-REL 1-6: two ways of staying undetermined, each with its own reason.
+    expect(inferImportKey(chords(["C", "D", "E", "F#", "Ab", "Bb"])).reason).toBe("coverage-below-threshold");
+    expect(inferImportKey(chords(["C", "F#", "Bb", "E", "Ab"])).reason).toBe("not-unique");
   });
 
   it("is deterministic and does not change the input", () => {

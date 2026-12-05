@@ -36,7 +36,7 @@ async function saveProgression(page: Page, name = "P23-08 の進行") {
 
 async function openProgressionPage(page: Page) {
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: "進行を開く" }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: "開いて編集" }).click();
   await expect(page.getByTestId("progression-title")).toBeVisible();
 }
 

@@ -1,0 +1,79 @@
+/* V420-REL 1-1: the stage row of Harmony Lab and Custom Drill — the same marks as the capture screen's steps.
+   Imported by StageSteps.tsx, so it stays out of `@layer components` (that needs the main stylesheet's @tailwind). */
+.lv-stage-steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  font-size: 12.5px;
+}
+
+.lv-stage-step {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px 0 6px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--lv-text-muted);
+  font: inherit;
+  white-space: nowrap;
+}
+
+button.lv-stage-step { cursor: pointer; }
+.lv-stage-steps button.lv-stage-step:disabled { cursor: default; }
+
+/* The divider between two stages (1px, the strong border rule). */
+.lv-stage-step + .lv-stage-step { margin-left: 19px; position: relative; }
+.lv-stage-step + .lv-stage-step::before {
+  position: absolute;
+  left: -10px;
+  width: 1px;
+  height: 18px;
+  background: var(--lv-border-strong);
+  content: "";
+}
+
+.lv-stage-n {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  place-items: center;
+  border: 1.5px solid var(--lv-border-strong);
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lv-stage-label { font-size: 12.5px; }
+.lv-stage-sub { opacity: .85; font-size: 11px; }
+
+.lv-stage-step[data-state="done"] { color: var(--lv-text-secondary); }
+.lv-stage-step[data-state="done"] .lv-stage-n {
+  border-color: var(--lv-accent);
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent);
+}
+
+.lv-stage-step[data-state="current"] {
+  background: var(--lv-accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lv-accent) 55%, transparent);
+  color: var(--lv-accent);
+  font-weight: 700;
+}
+.lv-stage-step[data-state="current"] .lv-stage-n {
+  border-color: var(--lv-accent);
+  background: var(--lv-accent);
+  color: #06221f;
+}
+
+.lv-stage-step[data-state="todo"] { color: var(--lv-text-muted); }
+
+.lv-stage-step[data-state="locked"] {
+  color: var(--lv-text-muted);
+  opacity: .4;
+}

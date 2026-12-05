@@ -33,7 +33,7 @@ const LOOP = "| Ebmaj7 | Cm7 | Fm7 Bb7 | Ebmaj7 | Abmaj7 | Gm7 C7 | Fm7 | Bb7 |"
 async function openPage(page: Page) {
   await page.locator('[data-nav="vault"]').click();
   const row = page.locator(".lv-vault-row").filter({ hasText: "夜のループ" }).first();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("progression-title")).toBeVisible();
 }
 
@@ -160,7 +160,7 @@ async function saveTextProgression(page: Page, text: string, key: string, name: 
 
 async function openProgressionPage(page: Page) {
   await openVault(page);
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("progression-title")).toBeVisible();
 }
 
@@ -460,7 +460,7 @@ async function openDetail(page: Page, variant = "normal", size: { width: number;
   await page.locator('[data-nav="vault"]').click();
   const row = page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first();
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("correction-workspace")).toBeVisible();
   await expect(page.getByTestId("progression-title")).toBeVisible();
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -552,7 +552,7 @@ test("R9-5/R9-8/R9-9: the modes keep the card actions; notes rise in 音を直�
   await expect(workspace(page).getByTestId("correction-note-list").locator(".lv-cw-tog")).toHaveCount(0);
   await expect(workspace(page).getByTestId("correction-inspector-undo")).toHaveCount(0);
   await expect(workspace(page).getByTestId("correction-play-source")).toHaveCount(0);
-  expect(await sections()).toEqual(["カードの操作", "コードを替える", "鳴らす音"]);
+  expect(await sections()).toEqual(["カードの操作", "コードの候補", "鳴らす音"]);
   const actions = workspace(page).getByTestId("correction-card-actions");
   expect(await actions.evaluate((element) => element.lastElementChild?.tagName)).toBe("DETAILS");
   const summary = actions.locator(".lv-cw-danger-menu > summary");
@@ -566,13 +566,13 @@ test("R9-5/R9-8/R9-9: the modes keep the card actions; notes rise in 音を直�
 
   // 音を直す: 鳴らす音 at the top; add/remove are here.
   await workspace(page).getByTestId("correction-mode-edit").click();
-  expect(await sections()).toEqual(["鳴らす音", "カードの操作", "コードを替える"]);
+  expect(await sections()).toEqual(["鳴らす音", "カードの操作", "コードの候補"]);
   await expect(workspace(page).getByTestId("correction-add-note")).toBeVisible();
   await expect(workspace(page).getByTestId("correction-note-list").locator(".lv-cw-tog").first()).toBeVisible();
 
-  // A change brings 変えた, the card reset and 聴き比べ; the tool row's undo takes them away.
+  // A change brings 変更, the card reset and 聴き比べ; the tool row's undo takes them away.
   await changeOneNote(page);
-  await expect(workspace(page).getByTestId("correction-changed-tag")).toHaveText("変えた");
+  await expect(workspace(page).getByTestId("correction-changed-tag")).toHaveText("変更");
   await expect(workspace(page).getByTestId("correction-play-source")).toBeVisible();
   // V410-01: 「このカードを元に戻す」 lives in the save footer now.
   await expect(workspace(page).getByTestId("correction-save-form").getByTestId("progression-reset-card")).toBeVisible();

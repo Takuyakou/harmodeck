@@ -1,4 +1,4 @@
-﻿/* P8.9-02 app shell: title bar 36px, sidebar 232px / 64px, header 56px.
+/* P8.9-02 app shell: title bar 36px, sidebar 232px / 64px, header 56px.
    html / body / #root stay fixed; only .lv-app-column > main scrolls. */
 @layer components {
   .lv-app-frame {
@@ -255,6 +255,13 @@
     --lv-text-on-accent: #17123a;
   }
 
+  /* V420-CD: Custom Drill's entry carries its own amber (bar, dot, mark, row tint). */
+  .lv-nav-item[data-nav="custom-drill"] {
+    --lv-accent: var(--lv-practice-drill);
+    --lv-accent-soft: var(--lv-practice-drill-soft);
+    --lv-text-on-accent: #2a1d05;
+  }
+
   .lv-nav-item[aria-current="page"] {
     background: color-mix(in srgb, var(--lv-accent) 9%, transparent);
     color: var(--lv-text);
@@ -276,7 +283,7 @@
     flex: none;
   }
 
-  /* P23-02: the practice marks (VL / CD / BP). 24px wide; the negative margin keeps the centre where the 19px icons are. */
+  /* P23-02: the practice marks (VL / CD / BP / DR). 24px wide; the negative margin keeps the centre where the 19px icons are. */
   .lv-nav-mark {
     margin: 0 -2.5px;
   }
@@ -293,9 +300,13 @@
   .lv-nav-mark[data-mark="CD"] rect { fill: var(--lv-accent-soft); }
   .lv-nav-mark[data-mark="BP"] rect { fill: var(--lv-practice-bass-soft); }
   .lv-nav-mark[data-mark="BP"] text { fill: var(--lv-practice-bass); }
+  .lv-nav-mark[data-mark="DR"] rect { fill: var(--lv-practice-drill-soft); }
+  .lv-nav-mark[data-mark="DR"] text { fill: var(--lv-practice-drill); }
 
   .lv-nav-item[aria-current="page"] .lv-nav-mark rect { fill: var(--lv-accent); }
   .lv-nav-item[aria-current="page"] .lv-nav-mark text { fill: var(--lv-text-on-accent); }
+  .lv-nav-item[aria-current="page"] .lv-nav-mark[data-mark="DR"] rect { fill: var(--lv-practice-drill); }
+  .lv-nav-item[aria-current="page"] .lv-nav-mark[data-mark="DR"] text { fill: #2a1d05; }
   .lv-nav-item[aria-current="page"] .lv-nav-mark[data-mark="BP"] rect { fill: var(--lv-practice-bass); }
   .lv-nav-item[aria-current="page"] .lv-nav-mark[data-mark="BP"] text { fill: #17123a; }
 
@@ -520,14 +531,14 @@
 
   .lv-midi-panel-status {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 10px;
   }
 
   .lv-midi-panel-status .lv-midi-dot {
     width: 10px;
     height: 10px;
-    margin-top: 5px;
+    flex: none;
   }
 
   .lv-midi-panel-status b { font-size: 15px; }
@@ -536,6 +547,34 @@
     margin: 2px 0 0;
     color: var(--lv-text-secondary);
     font-size: 12px;
+  }
+
+  /* V411-01 §2-1: the state's one action sits on the band's right edge. */
+  .lv-midi-panel-status-text {
+    display: flex;
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  .lv-midi-panel-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* 切断 while it sounds is the Vault's rose, as on the Home and in the Vault. */
+  .lv-midi-panel-stop {
+    border: 1px solid rgba(251, 113, 133, 0.55);
+    background: #2b1d28;
+    color: #fecdd3;
+  }
+
+  .lv-midi-panel-stop:hover {
+    border-color: rgba(251, 113, 133, 0.55);
+    background: #382433;
+    color: #fecdd3;
   }
 
   .lv-midi-panel-error,
@@ -564,31 +603,52 @@
     font-size: 12px;
   }
 
-  .lv-midi-panel-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .lv-midi-panel-check {
+  /* V411-01 §2-1: the select fills its row (the ▾ can no longer float mid-field) and the ↻ sits beside it. */
+  .lv-midi-panel-device {
     display: flex;
     align-items: center;
     gap: 8px;
   }
 
-  .lv-midi-panel-links {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
-    padding-top: 10px;
-    border-top: 1px solid var(--lv-border, rgb(150 170 195 / 14%));
+  .lv-midi-panel-device > .lv-select {
+    min-width: 0;
+    flex: 1 1 auto;
+    width: 100%;
   }
 
-  .lv-midi-panel-links button {
+  .lv-midi-panel-device > .lv-select > select {
+    width: 100%;
+  }
+
+  .lv-midi-panel-refresh {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--lv-border-strong);
+    border-radius: 10px;
+    background: var(--lv-surface-raised);
     color: var(--lv-text-secondary);
-    font-size: 12px;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  }
+
+  .lv-midi-panel-refresh:hover {
+    border-color: var(--lv-accent);
+    color: var(--lv-text);
+  }
+
+  /* V411-01 §2-1: the auto-connect row is a switch now, its words on the left. */
+  .lv-midi-panel-auto {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .lv-midi-panel-footer {
+    padding-top: 10px;
+    border-top: 1px solid var(--lv-border, rgb(150 170 195 / 14%));
   }
 
   /* P14: the shared notice a mode shows when MIDI is not connected. */

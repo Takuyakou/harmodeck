@@ -109,7 +109,7 @@ test("保存、Vault検索、詳細、Dojo開始をキーボードで辿れる",
   await expect(search).not.toBeFocused();
 
   const open = page.locator(".lv-vault-row").first()
-    .getByRole("button", { name: /進行を開く/ });
+    .getByRole("button", { name: /開いて編集/ });
   await open.focus();
   await page.keyboard.press("Enter");
   const practice = page.locator('[data-nav="bass-practice"]');

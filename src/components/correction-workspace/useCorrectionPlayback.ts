@@ -35,6 +35,11 @@ export interface CorrectionPlaybackOptions {
   readonly firstBeat: number;
   readonly pxPerBeat: number;
   readonly scrollRef: { readonly current: HTMLDivElement | null };
+  readonly follow: boolean;
+  /** V411-01 §3-4: the workspace's 250ms page turn (instant under `prefers-reduced-motion: reduce`). */
+  readonly smoothScrollToBeat: (beat: number) => void;
+  /** Cancels a running page turn, so manual input takes the pane back at once. */
+  readonly cancelFollowScroll?: () => void;
   readonly setSelectedId: Dispatch<SetStateAction<string | undefined>>;
   readonly setScrollLeft: Dispatch<SetStateAction<number>>;
   readonly setFollow: Dispatch<SetStateAction<boolean>>;
@@ -45,17 +50,35 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   const {
     present, sourceModel, progression, timeline, controller, fullSource, previewSound, onPlaybackError,
     selected, saveRange, meter, scrollLeft, viewportWidth, tempoMissing, firstBeat, pxPerBeat, scrollRef,
+    follow, smoothScrollToBeat, cancelFollowScroll,
     setSelectedId, setScrollLeft, setFollow, byCard,
   } = options;
-  const loopTimer = useRef<ReturnType<typeof setTimeout>>();
-  const [loopWaiting, setLoopWaiting] = useState(false);
+  // V411-01 §3-3: one monotonically growing token and one end timer per play request. A manual stop, another sound
+  // source (a card or note audition, a new request) or the unmount invalidates the token, so an old timer can never
+  // stop — or bring back — a source that is no longer ours.
+  const endTimer = useRef<ReturnType<typeof setTimeout>>();
+  const playbackTokenRef = useRef(0);
+  const completedTokenRef = useRef<number>();
+  const spanEndBeatRef = useRef(0);
+  const spanStartBeatRef = useRef(0);
+  const rewindToStartRef = useRef(false);
+  /** True from a play request until its span's end (or a stop): the button, the playhead and 追従 read this. */
+  const [spanActive, setSpanActive] = useState(false);
+  /** The audio clock's start of the span; kept through a completed tail so the playhead still reaches `endBeat`. */
+  const [spanStartedAt, setSpanStartedAt] = useState<number>();
   const playback = usePlaybackState(controller);
   const { bpm: globalBpm } = useGlobalBpm();
   const { enabled: metronome } = useMetronome();
-  const songPlaying = loopWaiting || (playback.status !== "idle" && samePlaybackSource(playback.source, fullSource));
+  const songPlaying = spanActive;
+  const startedAt = spanActive ? spanStartedAt : undefined;
   const playingRef = useRef(songPlaying);
   playingRef.current = songPlaying;
-  const stopFollow = useCallback(() => { if (playingRef.current) setFollow(false); }, [setFollow]);
+  const followRef = useRef(follow);
+  followRef.current = follow;
+  const stopFollow = useCallback(() => {
+    cancelFollowScroll?.();
+    if (playingRef.current) setFollow(false);
+  }, [cancelFollowScroll, setFollow]);
   const songStartBeat = present.cards[0]?.start ?? 0;
   const cueCard = selected ? undefined : leftCardInView(present.cards, scrollLeft / pxPerBeat, (scrollLeft + viewportWidth) / pxPerBeat);
   const [playStartBeat, setPlayStartBeat] = useState(songStartBeat);
@@ -63,25 +86,50 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   const [matchGlobalBpm, setMatchGlobalBpm] = useState(false);
   const hasSongBpm = present.tempo !== undefined || (Boolean(present.bpm) && !tempoMissing);
   const playBpm = hasSongBpm && !matchGlobalBpm ? songBpm : globalBpm;
-  const [loop, setLoop] = useState(Boolean(progression));
+  // V411-01 §3-3: the workspace opens with ↻ ループ off, as the text capture does.
+  const [loop, setLoop] = useState(false);
   const loopRef = useRef(loop);
   loopRef.current = loop;
   const playFrom = (progression || loop) && saveRange ? Math.max(songStartBeat, (saveRange.startBar - 1) * meter) : selected?.start ?? (progression ? songStartBeat : cueCard?.start) ?? songStartBeat;
   const playBeatRef = useRef(songStartBeat);
 
+  const clearEndTimer = useCallback(() => {
+    if (endTimer.current !== undefined) clearTimeout(endTimer.current);
+    endTimer.current = undefined;
+  }, []);
+  const invalidateSong = useCallback(() => {
+    playbackTokenRef.current += 1;
+    completedTokenRef.current = undefined;
+    clearEndTimer();
+  }, [clearEndTimer]);
   const stopPlayback = useCallback(() => {
-    clearTimeout(loopTimer.current); loopTimer.current = undefined; setLoopWaiting(false); controller.stop();
-  }, [controller]);
-  useEffect(() => () => { clearTimeout(loopTimer.current); }, []);
+    invalidateSong();
+    setSpanActive(false);
+    setSpanStartedAt(undefined);
+    controller.stop();
+  }, [controller, invalidateSong]);
+  useEffect(() => () => { invalidateSong(); }, [invalidateSong]);
 
-  const playSongRef = useRef<(beat: number, bpm?: number, clicks?: boolean) => void>();
-  const loopRangeRef = useRef(saveRange); loopRangeRef.current = saveRange;
-  const playSong = useCallback((fromBeat: number, bpm = playBpm, clicks = metronome) => {
-    clearTimeout(loopTimer.current); loopTimer.current = undefined; setLoopWaiting(false);
-    let loopStarted = performance.now();
-    const looping = loop && saveRange ? saveRange : undefined;
-    const loopDuration = looping ? (Math.min(looping.endBar * meter, present.totalBeats) - fromBeat) * 60000 / bpm : 0;
-    const request: PlaybackRequest = { type: "notes", notes: progression ? progressionSongNotes(present, fromBeat, bpm, clicks, saveRange) : captureSongNotes(present, timeline, fromBeat, bpm, clicks, looping), bpm, sound: previewSound };
+  const playSongRef = useRef<(beat: number, bpm?: number, clicks?: boolean, options?: { preserveFollow?: boolean }) => void>();
+  const playSong = useCallback((fromBeat: number, bpm = playBpm, clicks = metronome, requestOptions: { preserveFollow?: boolean } = {}) => {
+    invalidateSong();
+    const token = playbackTokenRef.current;
+    // V411-01 §3-3: the span ends at the save range's end where a range ends it (progression mode, or a loop), and
+    // at the song's end otherwise. The timer — not the preview's 1.1s release tail — decides that moment.
+    const rangeEndsSpan = Boolean(saveRange) && (loop || Boolean(progression));
+    const endBeat = rangeEndsSpan && saveRange ? Math.min(saveRange.endBar * meter, present.totalBeats) : present.totalBeats;
+    const spanMs = Math.max(0, (endBeat - fromBeat) * 60000 / bpm);
+    const rangeStart = Math.max(songStartBeat, saveRange ? (saveRange.startBar - 1) * meter : songStartBeat);
+    spanEndBeatRef.current = endBeat;
+    spanStartBeatRef.current = rangeStart;
+    const request: PlaybackRequest = {
+      type: "notes",
+      notes: progression
+        ? progressionSongNotes(present, fromBeat, bpm, clicks, rangeEndsSpan ? saveRange : undefined)
+        : captureSongNotes(present, timeline, fromBeat, bpm, clicks, rangeEndsSpan ? saveRange : undefined),
+      bpm,
+      sound: previewSound,
+    };
     if (import.meta.env.VITE_P527_E2E_FIXTURE === "1") (window as { __lvWorkspaceSong?: unknown }).__lvWorkspaceSong = { fromBeat, ...request };
     playBeatRef.current = fromBeat;
     if (progression && import.meta.env.VITE_P527_E2E_FIXTURE === "1") {
@@ -89,22 +137,71 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
       target.__lvProgressionPlayback = { count: (target.__lvProgressionPlayback?.count ?? 0) + 1, request };
     }
     setPlayStartBeat(fromBeat);
-    setFollow(true);
-    void controller.play(fullSource, request, looping ? { onStarted: () => { loopStarted = performance.now(); }, onEnded: (reason) => {
-      if (reason === "completed" && loopRangeRef.current && loopRef.current) {
-        setLoopWaiting(true);
-        loopTimer.current = setTimeout(() => {
-          setLoopWaiting(false);
-          if (loopRangeRef.current) playSongRef.current?.(Math.max(songStartBeat, (loopRangeRef.current.startBar - 1) * meter));
-        }, Math.max(0, loopDuration - (performance.now() - loopStarted)));
+    setSpanStartedAt(undefined);
+    setSpanActive(true);
+    // The loop's wrap keeps the 追従 state the user chose; a fresh play turns following back on.
+    if (!requestOptions.preserveFollow) setFollow(true);
+    const requestedAt = performance.now();
+    /** Exactly one stop or wrap per span: only the request that still owns the source may act. */
+    const finishSpan = () => {
+      if (token !== playbackTokenRef.current) return;
+      const state = controller.getState();
+      const ours = samePlaybackSource(state.source, fullSource);
+      // `completedTokenRef` covers the silent spans (every card a rest): there onStarted never runs and the preview
+      // reports "completed" at once, yet the span still has to end once here.
+      if (!ours && completedTokenRef.current !== token) return;
+      clearEndTimer();
+      if (loopRef.current) {
+        playSongRef.current?.(spanStartBeatRef.current, undefined, undefined, { preserveFollow: true });
+        return;
       }
-    } } : undefined).catch(onPlaybackError);
-  }, [controller, fullSource, metronome, onPlaybackError, present, previewSound, playBpm, timeline, progression, saveRange, loop, meter, songStartBeat, setFollow]);
+      setSpanActive(false);
+      setSpanStartedAt(undefined);
+      // The card stays selected; the next ▶ 再生 starts again from the range's head (or the song's).
+      rewindToStartRef.current = true;
+      controller.stop(0.08);
+      // Only a following view goes back to the head; a hand-scrolled one is left alone.
+      if (followRef.current) smoothScrollToBeat(firstBeat);
+    };
+    endTimer.current = setTimeout(finishSpan, spanMs);
+    const scheduleFromStart = () => {
+      if (token !== playbackTokenRef.current) return;
+      clearEndTimer();
+      const elapsed = Math.max(0, performance.now() - requestedAt);
+      endTimer.current = setTimeout(finishSpan, Math.max(0, spanMs - elapsed));
+    };
+    void controller.play(fullSource, request, {
+      onStarted: () => {
+        if (token !== playbackTokenRef.current) return;
+        setSpanStartedAt(controller.getState().startedAt ?? performance.now());
+        scheduleFromStart();
+      },
+      onEnded: (reason) => {
+        if (token !== playbackTokenRef.current) return;
+        // A completed span may arrive before `endBeat` (a long N.C. or rest at the end): keep the head moving and
+        // end the span once, at `endBeat`, in finishSpan.
+        if (reason === "completed") { completedTokenRef.current = token; return; }
+        invalidateSong();
+        setSpanActive(false);
+        setSpanStartedAt(undefined);
+      },
+    }).catch((error) => {
+      if (token === playbackTokenRef.current) {
+        invalidateSong();
+        setSpanActive(false);
+        setSpanStartedAt(undefined);
+      }
+      onPlaybackError(error);
+    });
+  }, [clearEndTimer, controller, firstBeat, fullSource, invalidateSong, metronome, onPlaybackError, present, previewSound, playBpm, timeline, progression, saveRange, loop, meter, songStartBeat, setFollow, smoothScrollToBeat]);
   playSongRef.current = playSong;
   const toggleSong = useCallback(() => {
-    if (playingRef.current) stopPlayback();
-    else playSong(playFrom);
-  }, [stopPlayback, playFrom, playSong]);
+    if (playingRef.current) { stopPlayback(); return; }
+    const rewind = rewindToStartRef.current;
+    rewindToStartRef.current = false;
+    playSong(rewind ? spanStartBeatRef.current : playFrom);
+  }, [playFrom, playSong, stopPlayback]);
+  const clearRewindToStart = useCallback(() => { rewindToStartRef.current = false; }, []);
   const soundingCardStart = () => playingRef.current ? (present.cards.find((card) => playBeatRef.current >= card.start && playBeatRef.current < card.start + card.duration)?.start ?? playBeatRef.current) : undefined;
   const metronomeRef = useRef(metronome);
   const resumeRef = useRef<(clicks: boolean) => void>(() => undefined);
@@ -124,24 +221,35 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   }, [metronome]);
   const goToStart = useCallback(() => {
     setSelectedId(undefined);
-    const element = scrollRef.current;
-    if (element) element.scrollLeft = firstBeat * pxPerBeat;
-    setScrollLeft(firstBeat * pxPerBeat);
+    if (followRef.current) smoothScrollToBeat(firstBeat);
+    else {
+      const element = scrollRef.current;
+      if (element) element.scrollLeft = firstBeat * pxPerBeat;
+      setScrollLeft(firstBeat * pxPerBeat);
+    }
     if (playingRef.current) playSong(songStartBeat);
-  }, [playSong, songStartBeat, firstBeat, pxPerBeat, scrollRef, setSelectedId, setScrollLeft]);
+  }, [playSong, songStartBeat, firstBeat, pxPerBeat, scrollRef, setSelectedId, setScrollLeft, smoothScrollToBeat]);
 
   const auditionNotes = (model: CorrectionModel, card: CorrectionCard) => progression ? (card.name.label === "N.C." ? [] : usedNotes(model, card.id)) : cardAuditionNotes(model, card, timeline);
   const sourceId = (kind: string, card: CorrectionCard): PlayingSource => ({ kind: "capture", id: `${fullSource.id}:workspace-${kind}:${card.id}` });
+  /** Another sound source takes the pane: the song's span (and its timer) is over. */
+  const leaveSongSpan = useCallback(() => {
+    invalidateSong();
+    setSpanActive(false);
+    setSpanStartedAt(undefined);
+  }, [invalidateSong]);
   const playNotes = useCallback((kind: string, card: CorrectionCard, notes: readonly number[]) => {
+    leaveSongSpan();
     void controller.toggle(sourceId(kind, card), { type: "chord", chord: card.name, sound: previewSound, explicitMidiNotes: [...notes] })
       .catch(onPlaybackError);
-  }, [controller, fullSource.id, onPlaybackError, previewSound]);
+  }, [controller, fullSource.id, leaveSongSpan, onPlaybackError, previewSound]);
   // P26 C9g: the quick editor's 試聴 passes the edited name; the card's own name plays the card's notes,
   // another name plays the notes the text capture preview builds for it.
   const auditionCard = (card: CorrectionCard, chord: ChordSymbol = card.name) => {
     const same = chordsEqual(chord, card.name);
     const notes = same ? auditionNotes(present, card) : [...textPreviewNotes(chord)];
     if (!same && notes.length === 0) return; // as the text capture: no notes, no preview
+    leaveSongSpan();
     void controller.play(sourceId("card", card), { type: "chord", chord, sound: previewSound, explicitMidiNotes: notes })
       .catch(onPlaybackError);
   };
@@ -163,8 +271,9 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
     : null;
 
   return {
-    playback, songPlaying, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
+    playback, songPlaying, startedAt, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
     loop, setLoop, playFrom, stopPlayback, stopFollow, playSong, toggleSong, goToStart, playNotes, playCard,
     auditionCard, cardNotesOf, cardPlaying, metronome, globalBpm, playingRef, playBeatRef, cueCard,
+    spanEndBeatRef, clearRewindToStart,
   };
 }

@@ -39,7 +39,7 @@ HarmoDeck is a Windows desktop songwriting and practice companion built around t
 <tr>
 <th width="33%">1. Store<br><small>Capture &amp; Vault</small></th>
 <th width="33%">2. Loop<br><small>Voicing Loop</small></th>
-<th width="33%">3. Train<br><small>Chord Dojo &amp; Harmony Lab</small></th>
+<th width="33%">3. Train<br><small>Chord Dojo, Harmony Lab &amp; Custom Drill</small></th>
 </tr>
 <tr>
 <td valign="top">
@@ -54,7 +54,7 @@ Practise a saved progression with the current and next chord, left/right fingeri
 </td>
 <td valign="top">
 
-Build chord and harmony vocabulary with the Guided Course, **Harmony Lab (19 units, 64 drills, plus circle-of-fifths warm-ups)**, Standard Progressions, 2-5-1 Master, Play by Ear and Voicing Drill, and train your bass ear and playing in Bass Practice.
+Build chord and harmony vocabulary with the Guided Course, **Harmony Lab (19 units, 64 drills, plus circle-of-fifths warm-ups)**, Standard Progressions, 2-5-1 Master, Play by Ear and Voicing Drill, and train your bass ear and playing in Bass Practice. For anything the app does not cover, Custom Drill lets an AI write the drill and brings it in.
 
 </td>
 </tr>
@@ -100,7 +100,7 @@ Filter by key, chord/degree search, favourites, source, length and tags. Preview
 
 ### Chord Dojo
 
-Guided Course (Lv1–Lv8 plus a final review), Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and Harmony Lab in one place. Without a MIDI keyboard, self-marking with "played / not yet" keeps practice moving.
+Guided Course (Lv1–Lv8 plus a final review), Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and Harmony Lab in one place. Harmony Lab runs 4 tracks, 19 units and 64 drills in four steps — with the model, without it, in another key, and a test the next day — and the circle-of-fifths warm-up takes 3–8 minutes a day. Without a MIDI keyboard, self-marking with "played / not yet" keeps practice moving.
 
 <img src="docs/images/v3-chord-dojo.png" width="100%" alt="Chord Dojo">
 
@@ -109,20 +109,20 @@ Guided Course (Lv1–Lv8 plus a final review), Standard Progressions, 2-5-1 Mast
 <tr>
 <td width="50%" valign="top">
 
-### Harmony Lab & Circle of Fifths
-
-Four tracks, **19 units and 64 drills**, from four-voice triads through dominant resolution, inversions, borrowed chords, modulation, modes and jazz tensions — compare by ear, then play in all 12 keys. The circle-of-fifths warm-up is a 3–8 minute daily routine.
-
-<img src="docs/images/v4-harmony-lab.png" width="100%" alt="Harmony Lab">
-
-</td>
-<td width="50%" valign="top">
-
 ### Bass Practice
 
 Four listen-and-copy exercises (degrees, rhythm, root motion, chord-progression bass) plus practice against a MIDI bassline. Record and check timing and pitch note by note, with 4/5-string, right/left-handed and fret-range settings.
 
 <img src="docs/images/v3-bass-practice.png" width="100%" alt="Bass Practice">
+
+</td>
+<td width="50%" valign="top">
+
+### Custom Drill
+
+Have an AI (ChatGPT, Claude or Gemini) write a drill the app does not have, and paste it in: comping rhythms, single lines or chord progressions. Five stages — listen, pattern only, slow, target tempo, no click — and every lap shows your timing and the bar that broke down.
+
+<img src="docs/images/v4-custom-drill.png" width="100%" alt="Custom Drill">
 
 </td>
 </tr>
@@ -170,7 +170,7 @@ Choose a file from **Assets** on the [latest release page](https://github.com/Ta
 | Audio | Tone.js (sampled piano and bass) |
 | Testing & CI | Vitest / Playwright / cargo test / GitHub Actions (Windows & Ubuntu) |
 
-- **A music core kept apart from the UI**: MIDI analysis, chord theory and transposition, text progression parsing, voicing shapes and progression-aware voicing choice, and practice judging live in plain TypeScript under `src/domain/`, with no React, DOM or audio runtime. Every change runs through 7,300+ Vitest tests, 1,400+ Playwright checks (screens, visuals, accessibility) and 52 Rust tests. Voicing shapes are pinned by a golden table of 4,320 cases.
+- **A music core kept apart from the UI**: MIDI analysis, chord theory and transposition, text progression parsing, voicing shapes and progression-aware voicing choice, and practice judging live in plain TypeScript under `src/domain/`, with no React, DOM or audio runtime. Every change runs through 7,500+ Vitest tests, 1,500+ Playwright checks (screens, visuals, accessibility) and 54 Rust tests. Voicing shapes are pinned by a golden table of 4,320 cases.
 - **Smooth playback**: Voicing Loop uses `Tone.Transport` as its single clock and draws the playhead with `requestAnimationFrame`, outside React re-renders. Pause and stop fade the output briefly before releasing voices, so there are no clicks.
 - **Local-only data and verifiable releases**: No data leaves your PC. The repository runs automated privacy checks and npm / RustSec audits, and each release confirms that the published tree is the tree that passed the tests, with `SHA256SUMS` for the packaged files.
 - **Work shared with AI**: The author owns the requirements, the final calls and the acceptance criteria; design drafts, task instructions, implementation and verification are shared with AI. Test and check gates are set first, and only work that passes them goes in.

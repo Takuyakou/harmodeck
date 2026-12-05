@@ -293,6 +293,12 @@ fn namespaced_paths_from_root(
             harmony.temp = harmony.data.with_extension("json.tmp");
             Ok(harmony)
         }
+        Some("custom-drill") => {
+            let mut drill = paths_from_root(paths.root.join("custom-drill-storage"));
+            drill.data = paths.root.join("custom-drill-v1.json");
+            drill.temp = drill.data.with_extension("json.tmp");
+            Ok(drill)
+        }
         _ => Err(storage_error("unknown storage namespace")),
     }
 }
@@ -307,6 +313,7 @@ fn is_lap_record_file(paths: &PracticePaths) -> bool {
                 | "jazz-progressions-v1.json"
                 | "voicing-drill-v1.json"
                 | "harmony-lab-v1.json"
+                | "custom-drill-v1.json"
         )
     )
 }
@@ -423,6 +430,7 @@ fn save_document_unlocked_with_fault(
         Some("jazz-progressions-v1.json") => "loopvault-jazz-progressions",
         Some("voicing-drill-v1.json") => "loopvault-voicing-drill",
         Some("harmony-lab-v1.json") => "loopvault-harmony-lab",
+        Some("custom-drill-v1.json") => "loopvault-custom-drill",
         _ => "loopvault-practice",
     };
     if envelope["app"] != expected_app { return Err(storage_error("namespace envelope mismatch")); }
@@ -518,7 +526,21 @@ fn recover_interrupted_replace(paths: &PracticePaths) -> Result<(), String> {
     if is_lap_record_file(paths) && paths.data.exists() {
         let contents = read_bounded_utf8(&paths.data, MAX_PRACTICE_BYTES)?;
         if let Ok(value) = serde_json::from_str::<Value>(&contents) {
-            if ["fileVersion", "version"].iter().any(|key| value[*key].as_f64().is_some_and(|version| version > 1.0)) {
+            // V420: the Harmony Lab's envelope may be version 2; the other three stay at 1.
+            let file_version_limit = if paths.data.file_name().and_then(|name| name.to_str())
+                == Some("harmony-lab-v1.json")
+            {
+                2.0
+            } else {
+                1.0
+            };
+            if value["fileVersion"]
+                .as_f64()
+                .is_some_and(|version| version > file_version_limit)
+                || value["version"]
+                    .as_f64()
+                    .is_some_and(|version| version > 1.0)
+            {
                 return Err(storage_error("preserve future lap-record version"));
             }
         }
@@ -672,12 +694,15 @@ fn validate_document(contents: &str) -> Result<u64, String> {
         .ok_or_else(|| storage_error("validate JSON envelope"))?;
     let library = matches!(
         object.get("app").and_then(Value::as_str),
-        Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill" | "loopvault-harmony-lab")
+        Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill" | "loopvault-harmony-lab" | "loopvault-custom-drill")
     );
-    if library
-        && (object.get("version").and_then(Value::as_u64) != Some(1)
-            || object.get("fileVersion").and_then(Value::as_u64) != Some(1))
-    {
+    // V420: the Harmony Lab's envelope is the only library envelope that may be file version 1 or 2.
+    let app = object.get("app").and_then(Value::as_str);
+    let file_version = object.get("fileVersion").and_then(Value::as_u64);
+    let library_version_ok = object.get("version").and_then(Value::as_u64) == Some(1)
+        && (file_version == Some(1)
+            || (app == Some("loopvault-harmony-lab") && file_version == Some(2)));
+    if library && !library_version_ok {
         return Err(storage_error("validate library version"));
     }
     if !library && object.get("app").and_then(Value::as_str) != Some("loopvault-practice") {
@@ -703,7 +728,7 @@ fn with_current_version_and_revision(contents: &str, revision: u64) -> Result<St
         .ok_or_else(|| storage_error("validate backup envelope"))?;
     if !matches!(
         object.get("app").and_then(Value::as_str),
-        Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill" | "loopvault-harmony-lab")
+        Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill" | "loopvault-harmony-lab" | "loopvault-custom-drill")
     ) {
         object.insert("fileVersion".to_string(), Value::from(2));
     }
@@ -1154,7 +1179,7 @@ mod tests {
     /// and what is already stored is left untouched.
     #[test]
     fn every_storage_namespace_accepts_only_its_own_app() {
-        let files: [(Option<&str>, &str); 7] = [
+        let files: [(Option<&str>, &str); 8] = [
             (None, "loopvault-practice"),
             (Some("bass-midi-library"), "loopvault-bass-midi-library"),
             (Some("ear-practice"), "loopvault-ear-practice"),
@@ -1162,6 +1187,7 @@ mod tests {
             (Some("jazz-progressions"), "loopvault-jazz-progressions"),
             (Some("voicing-drill"), "loopvault-voicing-drill"),
             (Some("harmony-lab"), "loopvault-harmony-lab"),
+            (Some("custom-drill"), "loopvault-custom-drill"),
         ];
         let envelope = |app: &str, revision: u64| {
             if app == "loopvault-practice" {
@@ -1200,6 +1226,43 @@ mod tests {
         )
     }
 
+    fn harmony_lab_record_v2(revision: u64) -> String {
+        format!(
+            r#"{{"app":"loopvault-harmony-lab","fileVersion":2,"version":1,"contentVersion":1,"revision":{revision},"units":{{}},"circleOfFifthsKeys":{{}}}}"#
+        )
+    }
+
+    fn custom_drill_record(revision: u64) -> String {
+        format!(
+            r#"{{"app":"loopvault-custom-drill","fileVersion":1,"version":1,"contentVersion":1,"revision":{revision},"entries":{{}},"seededSamples":[]}}"#
+        )
+    }
+
+    /// V420-CD: Custom Drill is a strict version-1 record in its own file: a future version is kept byte for byte (also
+    /// through the interrupted-replace recovery), and a later version-1 save is refused without touching the file.
+    #[test]
+    fn custom_drill_preserves_future_version_without_overwriting() {
+        let base = test_paths("custom-drill-future");
+        let drill = namespaced_paths_from_root(base.root.clone(), Some("custom-drill")).unwrap();
+        assert_eq!(drill.data, base.root.join("custom-drill-v1.json"));
+        let lab = namespaced_paths_from_root(base.root.clone(), Some("harmony-lab")).unwrap();
+        assert_ne!(drill.backups, lab.backups);
+        save_document(&drill, &custom_drill_record(1), "20261203-000000", None).unwrap();
+        save_document(&drill, &custom_drill_record(2), "20261203-000001", Some(1)).unwrap();
+        for field in ["version", "fileVersion"] {
+            let mut future: Value = serde_json::from_str(&custom_drill_record(9)).unwrap();
+            future[field] = Value::from(2);
+            let bytes = serde_json::to_vec(&future).unwrap();
+            fs::write(&drill.data, &bytes).unwrap();
+            assert!(recover_interrupted_replace(&drill).is_err());
+            assert_eq!(fs::read(&drill.data).unwrap(), bytes);
+        }
+        let future_bytes = fs::read(&drill.data).unwrap();
+        assert!(save_document(&drill, &custom_drill_record(3), "20261203-000002", Some(2)).is_err());
+        assert_eq!(fs::read(&drill.data).unwrap(), future_bytes);
+        cleanup(&base);
+    }
+
     /// Harmony Lab is a strict version-1 lap record: a future version is kept byte for byte (also through the
     /// interrupted-replace recovery), and a later version-1 save is refused without touching the file.
     #[test]
@@ -1209,9 +1272,9 @@ mod tests {
         assert_eq!(lab.data, base.root.join("harmony-lab-v1.json"));
         save_document(&lab, &harmony_lab_record(1), "20261130-000000", None).unwrap();
         save_document(&lab, &harmony_lab_record(2), "20261130-000001", Some(1)).unwrap();
-        for field in ["version", "fileVersion"] {
+        for (field, version) in [("version", 2), ("fileVersion", 3)] {
             let mut future: Value = serde_json::from_str(&harmony_lab_record(9)).unwrap();
-            future[field] = Value::from(2);
+            future[field] = Value::from(version);
             let bytes = serde_json::to_vec(&future).unwrap();
             fs::write(&lab.data, &bytes).unwrap();
             assert!(recover_interrupted_replace(&lab).is_err());
@@ -1223,10 +1286,32 @@ mod tests {
         cleanup(&base);
     }
 
+    /// V420: the Harmony Lab's envelope may be version 2: it is written, read, and a v2 backup stays at version 2.
+    #[test]
+    fn harmony_lab_accepts_file_version_two() {
+        let base = test_paths("harmony-lab-v2");
+        let lab = namespaced_paths_from_root(base.root.clone(), Some("harmony-lab")).unwrap();
+        save_document(&lab, &harmony_lab_record(1), "20261201-000000", None).unwrap();
+        save_document(&lab, &harmony_lab_record_v2(2), "20261201-000001", Some(1)).unwrap();
+        save_document(&lab, &harmony_lab_record_v2(3), "20261201-000002", Some(2)).unwrap();
+        let current = read_document_if_present(&lab.data).unwrap().unwrap();
+        assert_eq!(current.revision, 3);
+        assert_eq!(serde_json::from_str::<Value>(&current.contents).unwrap()["fileVersion"], 2);
+        recover_interrupted_replace(&lab).unwrap();
+        let backups = list_valid_backups(&lab).unwrap();
+        let backup = read_document(&lab.backups.join(&backups.iter().find(|b| b.revision == 2).unwrap().name)).unwrap();
+        let restored = with_current_version_and_revision(&backup.contents, 4).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&restored).unwrap()["fileVersion"], 2);
+        save_document(&lab, &restored, "20261201-000003", Some(3)).unwrap();
+        let after = read_document_if_present(&lab.data).unwrap().unwrap();
+        assert_eq!(after.revision, 4);
+        assert_eq!(serde_json::from_str::<Value>(&after.contents).unwrap()["fileVersion"], 2);
+        cleanup(&base);
+    }
+
     /// A corrupt Harmony Lab file is neither replaced from a backup nor removed: the player keeps the bytes for inspection.
     #[test]
-    fn harmony_lab_preserves_corrupt_file_without_overwriting() {
-        let base = test_paths("harmony-lab-corrupt");
+    fn harmony_lab_preserves_corrupt_file_without_overwriting() {        let base = test_paths("harmony-lab-corrupt");
         let lab = namespaced_paths_from_root(base.root.clone(), Some("harmony-lab")).unwrap();
         save_document(&lab, &harmony_lab_record(1), "20261130-000010", None).unwrap();
         save_document(&lab, &harmony_lab_record(2), "20261130-000011", Some(1)).unwrap();

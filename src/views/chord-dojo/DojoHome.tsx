@@ -18,7 +18,8 @@ import { completionOf, earHomeScore, newestDrillBest } from "./dojoHomeProgress"
 import { DOJO_STAGE_LABEL, dojoRecentLabels, dojoRecentStore, dojoRecentTitle, relativeDayLabel, type DojoRecentEntry } from "./dojoRecent";
 import { useHomeRecords, type HomeRecordsState } from "./useHomeRecords";
 import type { HarmonyLabFile, HarmonyLabResumeTarget } from "../../domain/harmonyLab/types";
-import { harmonyPracticeLabel, harmonyTrackLabel, harmonyUnitLabel } from "./harmony-lab/harmonyLabSession";
+import { drillState, drillStateText, sameDayKeys, todayQueue, unitState } from "../../domain/harmonyLab/progress";
+import { enterUnitFresh, harmonyPracticeLabel, harmonyTrackLabel, harmonyUnitLabel, type HarmonyLabEntry } from "./harmony-lab/harmonyLabSession";
 import { getHarmonyUnit, getDrillMeta, getUnitsByTrack } from "../../domain/harmonyLab/curriculum/allUnits";
 import { unitNumber } from "../../domain/harmonyLab/curriculum/catalog";
 import type { TrackId } from "../../domain/harmonyLab/types";
@@ -74,6 +75,8 @@ export interface DojoHomeProps {
   /** P27-01: the 和声ラボ card — its title opens the map, its resume opens the drill, its CoF button the warm-up. */
   readonly onHarmonyLab: () => void;
   readonly onHarmonyLabResume: (target?: HarmonyLabResumeTarget) => void;
+  /** V420 3-2: the home's 今日の確認 starts the same queue the map's 「始める」 does. */
+  readonly onHarmonyLabToday: (entry: HarmonyLabEntry) => void;
   readonly onHarmonyLabCof: () => void;
   readonly onChangeBudget: (minutes: number) => void;
   readonly onChangeReviewLimit: (limit: number) => void;
@@ -91,50 +94,47 @@ const HARMONY_TRACKS: readonly { readonly id: TrackId; readonly label: string; r
   { id: "T4", label: "Track 4", name: "ジャズ和声" },
 ];
 
-const harmonyKeysDone = (file: HarmonyLabFile | undefined, unitId: string, drillId: string): number => {
-  const record = file?.units[unitId]?.drills[drillId];
-  if (!record) return 0;
-  return new Set([...record.guidedDoneKeys, ...record.recallDoneKeys]).size;
-};
-
 /**
- * P27-02/P27-03: the 和声ラボ card directly under ガイド練習. It has the same rhythm as ガイド練習 (a one-line head with
- * the right-edge mint CTA), four real track tiles (all open, each with its own unit/small-task progress), the 5度圏 row,
- * and both the 5度圏 and 全ユニット一覧 links. Everything it says about the resumed practice comes from
- * `HarmonyLabFile.lastResume` alone, so the card and the screen it opens cannot disagree.
+ * P27-02/P27-03/V420: the 和声ラボ card directly under ガイド練習. It has the same rhythm as ガイド練習 (a one-line head
+ * with the right-edge mint CTA), four real track tiles (all open, each counting only its mastered units / small tasks),
+ * the 5度圏 row, and both the 5度圏 and 全ユニット一覧 links. Everything it says about the resumed practice comes from
+ * `HarmonyLabFile.lastResume` alone, so the card and the screen it opens cannot disagree. When a delay test is ready,
+ * the right-hand button starts 今日の確認 with the same queue the map uses.
  */
 function HarmonyLabCard(props: {
   readonly harmony: HomeRecordsState<HarmonyLabFile>;
   readonly onOpen: () => void;
   readonly onResume: (target?: HarmonyLabResumeTarget) => void;
+  readonly onToday: (entry: HarmonyLabEntry) => void;
   readonly onCof: () => void;
 }) {
   const file = props.harmony.state === "ready" ? props.harmony.file : undefined;
+  const now = Date.now();
   const resume = file?.lastResume;
+  const today = todayQueue(file, now);
   const tracks = HARMONY_TRACKS.map((track) => {
     const units = getUnitsByTrack(track.id);
     const drills = units.flatMap((unit) => unit.drills);
-    let doneDrills = 0;
-    let doneUnits = 0;
-    for (const unit of units) {
-      let unitDone = 0;
-      for (const drill of unit.drills) {
-        if (harmonyKeysDone(file, drill.unitId, drill.drillId) > 0) { doneDrills += 1; unitDone += 1; }
-      }
-      if (unitDone === unit.drills.length) doneUnits += 1;
-    }
+    const doneDrills = drills.filter((drill) => drillState(file?.units[drill.unitId]?.drills[drill.drillId], now, sameDayKeys(drill.unitId, drill.drillId)).id === "mastered").length;
+    const doneUnits = units.filter((unit) => unitState(file, unit, now) === "mastered").length;
     const range = units.length ? `Unit ${unitNumber(units[0]!.unitId)}〜${unitNumber(units[units.length - 1]!.unitId)}` : "";
     return { ...track, units: units.length, drills: drills.length, doneUnits, doneDrills, range };
   });
   const resumeUnit = resume ? getHarmonyUnit(resume.unitId) : undefined;
   const resumeDrill = resume ? getDrillMeta(resume.unitId, resume.drillId) : undefined;
   const resumeRecord = resume && file ? file.units[resume.unitId]?.drills[resume.drillId] : undefined;
-  const resumeKeys = resumeRecord?.recallDoneKeys.length ?? 0;
-  const resumeKeyGoal = resumeDrill?.defaultKeys.length ?? 3;
+  const resumeState = resume && resumeDrill ? drillState(resumeRecord, now, sameDayKeys(resume.unitId, resume.drillId)) : undefined;
   const firstUnit = getUnitsByTrack("T1")[0];
-  const resumeText = resume
-    ? harmonyPracticeLabel(resume)
-    : firstUnit ? `${harmonyUnitLabel(firstUnit.unitId)}「主要三和音」から始められます` : "Unit 1 から始められます";
+  const resumeText = today.length > 0
+    ? `今日の確認 ${today.length} 件`
+    : resume
+      ? harmonyPracticeLabel(resume)
+      : firstUnit ? `${harmonyUnitLabel(firstUnit.unitId)}「主要三和音」から始められます` : "Unit 1 から始められます";
+  const startToday = () => {
+    const first = today[0];
+    if (!first) return;
+    props.onToday(enterUnitFresh({ ...first, mode: "recall", phase: "delay", queue: { kind: "today", items: today, index: 0, results: [] } }));
+  };
   return <article className="dojo-home-p20-card dojo-home-harmony" data-testid="home-harmony-lab" data-loading={props.harmony.state === "loading" ? "true" : undefined}>
     <div className="dojo-home-guide-head">
       <h2><button type="button" className="dojo-card-primary" aria-label="和声ラボ" data-focus-key="home:harmony-lab:open" onClick={props.onOpen}>和声ラボ</button></h2>
@@ -142,8 +142,8 @@ function HarmonyLabCard(props: {
         <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-cof" data-focus-key="home:harmony-lab:cof" onClick={props.onCof}>5度圏ウォームアップ</button>
         <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-map" data-focus-key="home:harmony-lab:map" onClick={props.onOpen}>全ユニット一覧</button>
         <button type="button" className="dojo-home-harmony-go" data-testid="home-harmony-lab-resume" data-focus-key="home:harmony-lab:resume"
-          aria-label={resume ? "和声ラボを続きから" : "和声ラボを始める"}
-          onClick={() => props.onResume(resume)}>{resume ? "続きから" : "始める"}</button>
+          aria-label={today.length > 0 ? "和声ラボの今日の確認を始める" : resume ? "和声ラボを続きから" : "和声ラボを始める"}
+          onClick={() => { if (today.length > 0) startToday(); else props.onResume(resume); }}>{today.length > 0 ? "今日の確認" : resume ? "続きから" : "始める"}</button>
       </div>
     </div>
     <p className="dojo-home-harmony-line">
@@ -151,13 +151,13 @@ function HarmonyLabCard(props: {
       <span className="dojo-home-harmony-desc">和声を、聴き比べて弾いて確かめる</span>
       <b className="dojo-home-harmony-now">{resumeUnit ? harmonyTrackLabel(resumeUnit.trackId) : "Track 1"}</b>
       <span className="dojo-home-harmony-resume-text" data-testid="home-harmony-lab-resume-text">{resumeText}</span>
-      {resume ? <span className="dojo-home-harmony-keys" data-testid="home-harmony-resume-keys">記憶 {resumeKeys}/{resumeKeyGoal}</span> : null}
+      {resume && resumeState ? <span className="dojo-home-harmony-keys" data-testid="home-harmony-resume-keys">{drillStateText(resumeState, now)}</span> : null}
     </p>
     <ol className="dojo-home-harmony-tracks" aria-label="和声ラボの4トラック">
-      {tracks.map((track) => <li key={track.id} data-state="open" data-track={track.id} title={`${track.label} · ${track.name}：${track.range}・ユニット ${track.doneUnits}/${track.units}・小課題 ${track.doneDrills}/${track.drills}`}>
+      {tracks.map((track) => <li key={track.id} data-state="open" data-track={track.id} >
         <span className="dojo-home-harmony-track-head">
           <b>{track.label}</b>
-          <em data-testid={`home-harmony-track-${track.id}`} title={`${track.label}：ユニット ${track.doneUnits}/${track.units} に着手`}>ユニット {track.doneUnits}/{track.units}</em>
+          <em data-testid={`home-harmony-track-${track.id}`} >ユニット {track.doneUnits}/{track.units}</em>
         </span>
         <span className="dojo-home-harmony-track-bar" aria-hidden="true"><i style={{ width: `${track.units ? Math.round(track.doneUnits / track.units * 100) : 0}%` }} /></span>
         <span className="dojo-home-harmony-track-name">{track.name}
@@ -245,7 +245,7 @@ function GuideCard(props: DojoHomeProps & { readonly rolled?: RolledHomeStats })
       {GUIDE_STOPS.map((item, index) => {
         const state = done || index + 1 < stop ? "done" : index + 1 === stop ? "now" : "todo";
         const width = state === "done" ? 100 : state === "now" && total ? Math.round((total - remaining) / total * 100) : 0;
-        return <li key={item.level} data-state={state} aria-current={state === "now" ? "step" : undefined} title={`${item.level} ${item.full}`}>
+        return <li key={item.level} data-state={state} aria-current={state === "now" ? "step" : undefined} >
           <span className="dojo-home-guide-level">{item.level}{state === "now" && total ? <span data-testid="home-guide-count" data-rolled={props.rolled?.guideDone ? "true" : undefined}>{total - remaining}/{total}</span> : null}</span>
           <span className="dojo-home-guide-bar" aria-hidden="true"><i style={{ width: `${width}%` }} /></span>
           <span className="dojo-home-guide-name">{item.short[0]}{item.short[1] ? <><wbr />{item.short[1]}</> : null}</span>
@@ -265,7 +265,7 @@ interface RecentView {
 }
 
 export function DojoHome(props: DojoHomeProps) {
-  const { file, today, progressions, connected, midiBusy, wanted, shapeRecord, homeShapeLabel, keyLimit, planRows, startLabel } = props;
+  const { file, today, progressions, connected, midiBusy, wanted, shapeRecord, homeShapeLabel, keyLimit, planRows } = props;
   const recent = useStore(dojoRecentStore, (state) => state.entries);
   const records = useHomeRecords();
   const [details, setDetails] = useState(false);
@@ -386,7 +386,7 @@ export function DojoHome(props: DojoHomeProps) {
       tags={main?.item ? [main.item] : undefined}
       when={main ? relativeDayLabel(main.entry.at) : "練習を始めると、ここから続けられます"}
       note={main !== undefined && main.status !== "ok" ? statusText(main.status) : undefined}
-      extra={others.length ? <><span className="lv-resume-band-extra-label">ほかの最近</span>{others.map((view, index) => <button type="button" className="lv-resume-band-chip" key={`${view.entry.kind}:${view.entry.id}`} data-testid={`home-recent-${index}`} data-focus-key={`home:recent:${index}`} data-focus-fallback="home:resume:go" disabled={view.status !== "ok"} title={titleOf(view)} onClick={() => props.onResume(view.entry)}><span className="lv-resume-band-chip-text">{view.practice}{view.item ? ` · ${view.item}` : ""}</span></button>)}</> : undefined}>
+      extra={others.length ? <><span className="lv-resume-band-extra-label">ほかの最近</span>{others.map((view, index) => <button type="button" className="lv-resume-band-chip" key={`${view.entry.kind}:${view.entry.id}`} data-testid={`home-recent-${index}`} data-focus-key={`home:recent:${index}`} data-focus-fallback="home:resume:go" disabled={view.status !== "ok"}  onClick={() => props.onResume(view.entry)}><span className="lv-resume-band-chip-text">{view.practice}{view.item ? ` · ${view.item}` : ""}</span></button>)}</> : undefined}>
       {main ? <ResumeGoButton label="続ける" data-testid="home-resume-go" data-primary="true" data-focus-key="home:resume:go" data-focus-fallback="home:standard:open" disabled={mainDisabled} onClick={() => props.onResume(main.entry)} />
         : <button type="button" className="dojo-home-p20-primary" data-primary="true" data-focus-key="home:resume:start" onClick={props.onGuide}>ガイド練習を始める</button>}
     </ResumeBand>
@@ -491,7 +491,7 @@ export function DojoHome(props: DojoHomeProps) {
           <div className="dojo-home-today-mix" data-testid="home-today-mix" aria-hidden="true">{todayCounts.map((item, index) => item.count ? <i key={item.name} data-flow={index} style={{ flexGrow: item.count }} /> : null)}</div>
           <div className="dojo-home-today-flows">{todayCounts.map((item, index) => <div key={item.name} data-flow={index} data-empty={item.count === 0 || undefined}><i aria-hidden="true" /><span>{item.name}</span><b>{item.count}</b></div>)}</div>
           <div className="dojo-home-mini-actions">
-            <button type="button" className="dojo-home-today-start" data-testid="practice-start" data-focus-key="home:today:start" aria-label="始める" title={startLabel} onClick={props.startToday}>始める</button>
+            <button type="button" className="dojo-home-today-start" data-testid="practice-start" data-focus-key="home:today:start" aria-label="始める"  onClick={props.startToday}>始める</button>
             <button type="button" className="dojo-home-p20-link" data-testid="home-today-details" data-focus-key="home:today:details" data-focus-fallback="home:today:start" aria-expanded={details || undefined} onClick={() => setDetails((open) => !open)}>{details ? "閉じる" : "中身を見る"}</button>
           </div>
           {details ? <div className="dojo-home-p20-today-details" data-testid="home-today-details-body">
@@ -502,9 +502,9 @@ export function DojoHome(props: DojoHomeProps) {
               <small>目安 約{Math.ceil(today.lesson.budget.estimatedSeconds / 60)}分 / 上限{Math.ceil(today.lesson.budget.limitSeconds / 60)}分</small>
               {today.lesson.skips.length ? <details><summary>今回外した練習と理由</summary>{today.lesson.skips.map((skip, index) => <p key={index}>{skip.unit}：{skip.reason}</p>)}</details> : null}
             </div> : <p className="dojo-home-p20-muted">{today.legacyResumeTask !== undefined ? "以前の課題をこの練習の終わりまで続けます。" : "この時間枠で安全に練習できる進行はありません。"}</p>}
-            <div className="dojo-home-p20-plan">{planRows.map((row) => <div key={row.name} data-empty={row.tasks.length===0||undefined}><b>{row.name}</b><div>{row.tasks.length ? row.tasks.map((task) => <span key={task.key} title={task.detail}>{task.label}</span>) : <small>今日はありません</small>}</div><small>{row.tasks.length}</small></div>)}</div>
+            <div className="dojo-home-p20-plan">{planRows.map((row) => <div key={row.name} data-empty={row.tasks.length===0||undefined}><b>{row.name}</b><div>{row.tasks.length ? row.tasks.map((task) => <span key={task.key} >{task.label}</span>) : <small>今日はありません</small>}</div><small>{row.tasks.length}</small></div>)}</div>
             {today.planningSkips?.length ? <details><summary>今回外した練習と理由</summary>{today.planningSkips.map((skip, index) => <p key={index}>{skip.unit}：{skip.reason}</p>)}</details> : null}
-            <div className="dojo-home-p20-budget"><label>1回の目安 <input aria-label="計画の時間枠" type="number" min="0" max="150" step="1" disabled={props.budgetDisabled} value={props.budgetMinutes} onChange={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value >= 0 && value <= 150) props.onChangeBudget(value); }} />分</label><label>確認の上限 <input aria-label="今日の確認上限" type="number" min="0" max="6" disabled={props.budgetDisabled} value={props.reviewLimit} onChange={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value >= 0 && value <= 6) props.onChangeReviewLimit(value); }} />件</label><p className="dojo-budget-summary">{budgetSummary}</p></div>
+            <div className="dojo-home-p20-budget"><label>1回の目安 <input aria-label="計画の時間枠" type="number" min="0" max="150" step="1" disabled={props.budgetDisabled} value={props.budgetMinutes} onChange={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value >= 0 && value <= 150) props.onChangeBudget(value); }} autoComplete="off" />分</label><label>確認の上限 <input aria-label="今日の確認上限" type="number" min="0" max="6" disabled={props.budgetDisabled} value={props.reviewLimit} onChange={(event) => { const value = Number(event.target.value); if (Number.isInteger(value) && value >= 0 && value <= 6) props.onChangeReviewLimit(value); }} autoComplete="off" />件</label><p className="dojo-budget-summary">{budgetSummary}</p></div>
           </div> : null}
         </section>
 
@@ -550,7 +550,7 @@ export function DojoHome(props: DojoHomeProps) {
         <div className="dojo-home-p20-section-title dojo-home-guide-group">順番に学ぶ<span className="dojo-home-p20-hint">コードと和声を、基礎から順を追って学びます</span></div>
         <div className="dojo-home-learn-pair">
           <GuideCard {...props} rolled={rolled} />
-          <HarmonyLabCard harmony={records.harmony} onOpen={props.onHarmonyLab} onResume={props.onHarmonyLabResume} onCof={props.onHarmonyLabCof} />
+          <HarmonyLabCard harmony={records.harmony} onOpen={props.onHarmonyLab} onResume={props.onHarmonyLabResume} onToday={props.onHarmonyLabToday} onCof={props.onHarmonyLabCof} />
         </div>
       </div>
     </div>

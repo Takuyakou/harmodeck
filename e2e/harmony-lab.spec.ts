@@ -1,9 +1,9 @@
-﻿import { mkdirSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoHorizontalOverflow } from "./helpers/app";
 import { openDojo, type MidiControl } from "./helpers/p12";
 import { unit2StepsFor } from "../src/domain/harmonyLab/transpose";
-import { getAllUnits, getDrillSpec } from "../src/domain/harmonyLab/curriculum/allUnits";
+import { getAllUnits, getDrillMeta, getDrillSpec } from "../src/domain/harmonyLab/curriculum/allUnits";
 import type { HarmonyKey } from "../src/domain/harmonyLab/types";
 import {
   cofStep1Guide, cofStep2Chords, cofStep3Cadence, startCofSession,
@@ -100,7 +100,7 @@ async function playDrill(page: Page, unitId: string, drillId: string, key: Harmo
   const spec = getDrillSpec(unitId, drillId, key);
   expect(spec, `${drillId} is in the curriculum`).toBeTruthy();
   for (const step of spec!.steps) await playChord(page, step.expectedVoicing);
-  await expect(page.getByTestId("harmony-lab-feedback")).toContainText("1周しました");
+  await expect(page.getByTestId("harmony-lab-clear")).toBeVisible();
 }
 
 const activeWheelKey = (page: Page) => page.evaluate(() => document.activeElement?.getAttribute("data-wheel-key") ?? null);
@@ -108,7 +108,19 @@ const activeWheelKey = (page: Page) => page.evaluate(() => document.activeElemen
 const recordOf = (page: Page) => page.evaluate(() => {
   const raw = localStorage.getItem("loop-vault:harmony-lab-v1:data");
   return raw === null ? null : JSON.parse(raw) as {
-    units: Record<string, { drills: Record<string, { guidedDoneKeys: number[]; recallDoneKeys: number[] }> }>;
+    fileVersion: number;
+    units: Record<string, { drills: Record<string, {
+      guidedDoneKeys: number[];
+      recallDoneKeys: number[];
+      passes?: { key: number; at: string; kind: "same-day" | "delay" | "review" | "check" }[];
+      sameDayCompletedAt?: string;
+      delayFrom?: string;
+      delayKey?: number;
+      masteredAt?: string;
+      checkedAt?: string;
+      review?: { key: number; since: string };
+      freePracticedAt?: string;
+    }> }>;
     circleOfFifthsKeys: Record<string, { count: number; lastSessionId?: string }>;
     lastResume?: { unitId: string; drillId: string; key: number; mode: string };
   };
@@ -162,16 +174,16 @@ test("P27-01 §5-2: 続きから, the MIDI settings round trip and the fresh att
   await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
   await expect(page.getByTestId("harmony-lab-unit-dominant-seventh")).toContainText("UNIT 2");
-  await expect(page.getByTestId("harmony-lab-unit-dominant-seventh")).toContainText("開放中");
+  await expect(page.getByTestId("harmony-lab-unit-dominant-seventh")).toContainText("未着手");
   await page.getByTestId("harmony-lab-unit-dominant-seventh").click();
   await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
 
-  // G major, 記憶で弾く, through the second card.
-  await page.getByTestId("harmony-lab-key-7").click();
-  await page.getByTestId("harmony-lab-mode-recall").click();
-  await expect(page.getByTestId("harmony-lab-key-7")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("harmony-lab-mode-recall")).toHaveAttribute("aria-pressed", "true");
-  const steps = unit2StepsFor(7, "major");
+  // The drill opens on the day's first guide key (C); 見本なしで弾く opens the same key without a model.
+  await expect(page.getByTestId("harmony-lab-stage-1")).toHaveAttribute("data-state", "current");
+  const steps = unit2StepsFor(0, "major");
+  await page.getByTestId("harmony-lab-stage-2").click();
+  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-recall");
+  await expect(page.getByTestId("harmony-lab-phase")).toContainText("C");
   await playChord(page, steps[0]!.expectedVoicing);
   await playChord(page, steps[1]!.expectedVoicing);
   await expect(page.getByTestId("harmony-lab-card-2")).toHaveAttribute("data-current", "true");
@@ -199,34 +211,33 @@ test("P27-01 §5-2: 続きから, the MIDI settings round trip and the fresh att
   await page.getByTestId("dojo-back").click();
   await expect(page.getByTestId("home-harmony-lab")).toBeVisible();
   await expect(page.getByTestId("home-harmony-lab-resume-text")).toContainText("Unit 2");
-  await expect(page.getByTestId("home-harmony-lab-resume-text")).toContainText("キー G");
+  await expect(page.getByTestId("home-harmony-lab-resume-text")).toContainText("キー C");
   await expect(page.getByTestId("home-harmony-lab-resume-text")).toContainText("記憶で弾く");
   await expect(page.getByTestId("home-harmony-lab-resume")).toHaveText("続きから");
 
-  // 続きから starts a fresh attempt at the head, with no assisted flag.
+  // 続きから starts a fresh attempt at the head, with no assisted flag; no lap is recorded yet, so it is the guide.
   await page.getByTestId("home-harmony-lab-resume").click();
   await expect(page.getByTestId("harmony-lab-card-0")).toHaveAttribute("data-current", "true");
   await expect(page.getByTestId("harmony-lab-assisted")).toHaveCount(0);
-  await expect(page.getByTestId("harmony-lab-key-7")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("harmony-lab-mode-recall")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-guide");
 
-  // A self-completed Recall of G adds that key.
-  await playChord(page, steps[0]!.expectedVoicing);
-  await playChord(page, steps[1]!.expectedVoicing);
-  await playChord(page, steps[2]!.expectedVoicing);
-  await expect(page.getByTestId("harmony-lab-feedback")).toContainText("1周しました");
+  // A self-completed no-model lap of C records that same-day key.
+  await page.getByTestId("harmony-lab-stage-2").click();
+  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-recall");
+  for (const step of steps) await playChord(page, step.expectedVoicing);
+  await expect(page.getByTestId("harmony-lab-clear")).toBeVisible();
   const record = await recordOf(page);
-  expect(record?.units["dominant-seventh"]?.drills["major-form1"]?.recallDoneKeys).toContain(7);
+  expect(record?.units["dominant-seventh"]?.drills["major-form1"]?.passes?.some((entry) => entry.kind === "same-day" && entry.key === 0)).toBe(true);
 
   // The home card says the same thing.
   await page.getByTestId("dojo-back").click();
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
   await page.getByTestId("dojo-back").click();
   await expect(page.getByTestId("home-harmony-lab")).toContainText("Unit 2");
-  await expect(page.getByTestId("home-harmony-lab")).toContainText("記憶 1/3");
+  await expect(page.getByTestId("home-harmony-resume-keys")).toHaveText("当日 1/2 キー");
 });
 
-test("P27-01 §5-3: Recall hides every answer and the Guided chord fingering can be switched off", async ({ page }) => {
+test("P27-01 §5-3: Recall hides every answer", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "midi");
@@ -234,27 +245,23 @@ test("P27-01 §5-3: Recall hides every answer and the Guided chord fingering can
   await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
   const keyboard = page.getByTestId("harmony-lab-keyboard");
 
-  // Guided: the production finger labels are on the keys; the toggle removes them.
+  // Guided: the production finger labels are on the keys (V420: 運指 is always on while the model is shown).
   await expect(keyboard.locator("[data-finger-label]").first()).toBeVisible();
   const guidedLabels = await keyboard.locator("[data-finger-label]").count();
   expect(guidedLabels).toBeGreaterThan(0);
-  await page.getByTestId("harmony-lab-fingering-toggle").click();
-  await expect(page.getByTestId("harmony-lab-fingering-toggle")).toHaveText("運指 OFF");
-  await expect(keyboard.locator("[data-finger-label]")).toHaveCount(0);
-  await page.getByTestId("harmony-lab-fingering-toggle").click();
-  await expect(keyboard.locator("[data-finger-label]").first()).toBeVisible();
 
   // Recall before the answer: cards, staff, note names and finger labels all stay hidden, even while sounding.
-  await page.getByTestId("harmony-lab-mode-recall").click();
+  await page.getByTestId("harmony-lab-stage-2").click();
+  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-recall");
   await expect(page.getByTestId("harmony-lab-card-1")).not.toContainText("7");
   await expect(page.getByTestId("harmony-lab-staff").locator("[data-score-midi]")).toHaveCount(0);
   await expect(page.getByTestId("harmony-lab-resolve-note")).toHaveCount(0);
   await expect(keyboard.locator("[data-finger-label]")).toHaveCount(0);
   await expect(keyboard.locator("[data-answer-marker]")).toHaveCount(0);
   await expect(page.getByTestId("harmony-lab-hands")).not.toContainText("左手（最低音）");
-  await page.getByTestId("harmony-lab-play-model").click();
-  await page.waitForTimeout(300);
-  await page.getByTestId("harmony-lab-card-1").click();
+  // V420 2-4: a no-model lap cannot be heard, so neither the model button nor a hidden card opens the answer.
+  await expect(page.getByTestId("harmony-lab-play-model")).toBeDisabled();
+  await expect(page.getByTestId("harmony-lab-card-1")).toBeDisabled();
   await page.waitForTimeout(300);
   await expect(page.getByTestId("harmony-lab-staff").locator("[data-score-midi]")).toHaveCount(0);
   await expect(page.getByTestId("harmony-lab-resolve-note")).toHaveCount(0);
@@ -433,6 +440,9 @@ for (const width of [1280, 960]) {
     await openDojo(page, "midi");
     await page.getByTestId("home-harmony-lab-resume").click();
     await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
+    // V420: the 12 keys live on the 自由練習 screen only.
+    await page.getByTestId("harmony-lab-free").click();
+    await expect(page.getByTestId("harmony-lab-key-note")).toContainText("自由練習（記録しません）");
     for (let index = 0; index < 12; index += 1) {
       const key = page.getByTestId(`harmony-lab-key-${index}`);
       await expect(key, `key ${index} is visible`).toBeVisible();
@@ -442,12 +452,12 @@ for (const width of [1280, 960]) {
       expect(box.y, `key ${index} is on screen`).toBeGreaterThanOrEqual(0);
       expect(box.y + box.height, `key ${index} is on screen`).toBeLessThanOrEqual(720);
     }
-    // the recommended three carry the mark (never colour alone)
+    // the day's two keys carry the mark (never colour alone)
     let recommended = 0;
     for (let index = 0; index < 12; index += 1) {
       if (await page.getByTestId(`harmony-lab-key-${index}`).getAttribute("data-recommended") === "true") recommended += 1;
     }
-    expect(recommended).toBe(3);
+    expect(recommended).toBe(2);
     // the keys at the back of the row still switch the practice key
     await page.getByTestId("harmony-lab-key-8").click();
     await expect(page.getByTestId("harmony-lab-key-8")).toHaveAttribute("aria-pressed", "true");
@@ -495,7 +505,7 @@ test("P27-02 §5-2-4a: Track 1's map opens Units 1–4; Unit 1's 3 small tasks p
   await page.getByTestId("harmony-lab-unit-triad-foundation").click();
   await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
   await expect(page.locator(".hl-head-main h1")).toContainText("I – IV – I");
-  await expect(page.getByTestId("harmony-lab-key-11")).toBeVisible();
+  await expect(page.getByTestId("harmony-lab-stage-1")).toHaveAttribute("data-state", "current");
   // A/B: the pedal bass vs the moving bass, both drawn from the same upper three notes.
   await expect(page.getByTestId("harmony-lab-example-A")).toContainText("ペダルベース");
   await expect(page.getByTestId("harmony-lab-example-B")).toContainText("バス移動");
@@ -508,14 +518,14 @@ test("P27-02 §5-2-4a: Track 1's map opens Units 1–4; Unit 1's 3 small tasks p
 
   await playDrill(page, "triad-foundation", "i-iv-i", 0);
   const record = await recordOf(page);
-  expect(record?.units["triad-foundation"]?.drills["i-iv-i"]?.guidedDoneKeys).toContain(0);
+  expect(record?.lastResume).toMatchObject({ unitId: "triad-foundation", drillId: "i-iv-i", key: 0, mode: "guided" });
   // The unit's other two small tasks are one tab away and stay in the same key.
   await page.getByTestId("harmony-lab-drill-i-v-i").click();
   await expect(page.locator(".hl-head-main h1")).toContainText("I – V – I");
-  await expect(page.getByTestId("harmony-lab-key-0")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("harmony-lab-phase")).toContainText("C");
 });
 
-test("P27-02 §5-2-4b: Unit 2's メジャー/マイナー × 形 1〜3 tabs and 「次の形へ →」", async ({ page }) => {
+test("P27-02 §5-2-4b: Unit 2's メジャー/マイナー × 形 1〜3 tabs", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "midi");
@@ -532,16 +542,15 @@ test("P27-02 §5-2-4b: Unit 2's メジャー/マイナー × 形 1〜3 tabs and 
 
   await playDrill(page, "dominant-seventh", "major-form2", 0);
   let record = await recordOf(page);
-  expect(record?.units["dominant-seventh"]?.drills["major-form2"]?.guidedDoneKeys).toContain(0);
-  expect(record?.units["dominant-seventh"]?.drills["major-form1"]?.guidedDoneKeys ?? []).toEqual([]);
+  expect(record?.lastResume).toMatchObject({ unitId: "dominant-seventh", drillId: "major-form2", key: 0, mode: "guided" });
+  expect(record?.units["dominant-seventh"]?.drills["major-form1"]?.passes ?? []).toEqual([]);
 
   await page.getByTestId("harmony-lab-tonality-minor").click();
   await expect(page.locator(".hl-head-main h1")).toContainText("マイナー 形 2");
   await page.getByTestId("harmony-lab-form-1").click();
   await expect(page.locator(".hl-head-main h1")).toContainText("マイナー 形 1");
-  const next = page.getByTestId("harmony-lab-next");
-  await expect(next).toHaveText("次の形へ →");
-  await expect(next).toHaveAttribute("data-target", "dominant-seventh:minor-form2");
+  const next = page.getByTestId("harmony-lab-form-2");
+  await expect(next, "the form tabs are the way on to the next form").toHaveAttribute("aria-pressed", "false");
   await next.click();
   await expect(page.locator(".hl-head-main h1")).toContainText("マイナー 形 2");
   await expect(page.getByTestId("harmony-lab-tonality-minor")).toHaveAttribute("aria-pressed", "true");
@@ -570,9 +579,9 @@ test("P27-02 §5-2-4c: Unit 3's nine chords fit 1280×720 and play through, incl
   expect(spec.steps[7]!.requiresFreshStrike).toBe(true);
   expect(spec.steps[7]!.expectedVoicing[0]).toBe(spec.steps[6]!.expectedVoicing[0]);
   for (const step of spec.steps) await playChord(page, step.expectedVoicing);
-  await expect(page.getByTestId("harmony-lab-feedback")).toContainText("1周しました");
+  await expect(page.getByTestId("harmony-lab-clear")).toBeVisible();
   const record = await recordOf(page);
-  expect(record?.units["voice-leading-principles"]?.drills["nine-chord-flow"]?.guidedDoneKeys).toContain(0);
+  expect(record?.lastResume).toMatchObject({ unitId: "voice-leading-principles", drillId: "nine-chord-flow", key: 0, mode: "guided" });
 });
 
 test("P27-02 §5-2-4d: Unit 4's A/B/C minors, the fixed tonality, and the Recall mask that hides C too", async ({ page }) => {
@@ -593,21 +602,21 @@ test("P27-02 §5-2-4d: Unit 4's A/B/C minors, the fixed tonality, and the Recall
   expect(new Set(examples).size, "the three examples share one row").toBe(1);
   await page.screenshot({ path: `${SHOTS_1B}/06-unit4-minor-1280x720.png` });
 
-  // P27-03-fix-2 F13: the unit now recommends Cm first, so the recorded pass moves to A minor explicitly.
-  await page.getByTestId("harmony-lab-key-9").click();
-  await playDrill(page, "minor-scales-in-practice", "harmonic-minor", 9);
+  // P27-03-fix-2 F13: the unit recommends Cm first; V420 removed the key picker, so the stage plays that key.
+  await playDrill(page, "minor-scales-in-practice", "harmonic-minor", 0);
   let record = await recordOf(page);
-  expect(record?.units["minor-scales-in-practice"]?.drills["harmonic-minor"]?.guidedDoneKeys).toContain(9);
+  expect(record?.lastResume).toMatchObject({ unitId: "minor-scales-in-practice", drillId: "harmonic-minor", key: 0, mode: "guided" });
 
   await page.getByTestId("harmony-lab-drill-mixed-minor-line").click();
   await expect(page.locator(".hl-head-main h1")).toContainText("実戦混用");
-  await expect(page.getByTestId("harmony-lab-key-9")).toHaveAttribute("aria-pressed", "true");
-  await playDrill(page, "minor-scales-in-practice", "mixed-minor-line", 9);
+  await expect(page.getByTestId("harmony-lab-phase")).toContainText("C");
+  await playDrill(page, "minor-scales-in-practice", "mixed-minor-line", 0);
   record = await recordOf(page);
-  expect(record?.units["minor-scales-in-practice"]?.drills["mixed-minor-line"]?.guidedDoneKeys).toContain(9);
+  expect(record?.lastResume).toMatchObject({ unitId: "minor-scales-in-practice", drillId: "mixed-minor-line", key: 0, mode: "guided" });
 
   // Recall before the answer: all three examples (C included) hide their names, notes and the explanation.
-  await page.getByTestId("harmony-lab-mode-recall").click();
+  await page.getByTestId("harmony-lab-stage-2").click();
+  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-recall");
   await expect(page.getByTestId("harmony-lab-example-A")).toContainText("例 A を聴く");
   await expect(page.getByTestId("harmony-lab-example-C")).toContainText("例 C を聴く");
   await expect(page.getByTestId("harmony-lab-compare")).not.toContainText("旋律的短音階");
@@ -670,7 +679,7 @@ test("P27-03 §5-2: the map draws all 19 units in track grids", async ({ page })
     await expect(card).toContainText(unit.title);
     await expect(card).toContainText("A/B");
     await expect(card).toContainText(`${unit.drills.length} 小課題`);
-    await expect(card).toContainText("開放中");
+    await expect(card).toContainText("未着手");
   }
   await expect(page.getByTestId("harmony-lab-map").getByText("順次追加予定")).toHaveCount(0);
   // F15: at 1280 the cards are two columns, so Track 1's four cards sit on two rows of two; a row's cards share a height.
@@ -797,15 +806,16 @@ test("P27-03-fix-2 F15: the map's 続きから box and the warm-up's 12 keys ope
   const resume = page.getByTestId("harmony-lab-map-resume");
   await expect(resume).toBeVisible();
   await expect(page.getByTestId("harmony-lab-map-resume-what")).toContainText("Unit 2 · 形 1（メジャー）");
-  await expect(page.getByTestId("harmony-lab-map-resume-meta")).toHaveText("G メジャー · 記憶 · 記憶 1 / 3");
+  // V420: the old v1 keys are history only, so the drill is still 未着手.
+  await expect(page.getByTestId("harmony-lab-map-resume-meta")).toHaveText("未着手");
   // The 12-key strip is pressable: exactly one key is the current warm-up key (the recommended one).
   const pressed = await page.locator('[data-testid^="map-cof-key-"]').evaluateAll((elements) => elements
     .filter((element) => element.getAttribute("aria-pressed") === "true").map((element) => element.getAttribute("data-testid")));
   expect(pressed).toHaveLength(1);
   await page.getByTestId("harmony-lab-map-resume-go").click();
   await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
-  await expect(page.getByTestId("harmony-lab-key-7")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("harmony-lab-mode-recall")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-guide");
+  await expect(page.getByTestId("harmony-lab-phase")).toContainText("C");
   await page.getByTestId("dojo-back").click();
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
   await page.getByTestId("map-cof-key-5").click();
@@ -999,7 +1009,11 @@ test("P27-03-fix-3 G1〜G5: the map's heading is 20px bold with two pills, and t
     expect(measured.cofSize, `${size.width}: the warm-up title`).toBe("15px");
     expect(measured.stripBorder, `${size.width}: the cell line is the li's only`).toBe("0px");
     expect(measured.stripPadding, `${size.width}: no button padding in a cell`).toBe("0px");
-    expect(measured.pills, `${size.width}: two pills`).toEqual([expect.stringMatching(/^習得 \d+ \/ 19 ユニット$/), expect.stringMatching(/^5度圏 \d+ \/ 12 キー$/)]);
+    expect(measured.pills, `${size.width}: the two progress pills and the check button`).toEqual([
+      expect.stringMatching(/^習得 \d+ \/ 19 ユニット$/),
+      expect.stringMatching(/^5度圏 \d+ \/ 12 キー$/),
+      expect.stringMatching(/^腕試し/),
+    ]);
     expect(measured.headHeight, `${size.width}: the heading band`).toBe(59);
     expect(measured.horizontal, `${size.width}: no sideways spill`).toBe(0);
     if (size.width >= 1680) {
@@ -1059,15 +1073,7 @@ test("P27-03 §5-3: the stage's mockup controls — staff, principle, example la
   // Control ①: the left-hand guide is orange and the right-hand guide cyan.
   expect(await markerFills(page, "harmony-lab-keyboard")).toEqual(["#22d3ee", "#f59e0b"]);
 
-  // Control ④-a: 大譜表 ON/OFF.
-  await expect(page.getByTestId("harmony-lab-staff-toggle")).toHaveText("大譜表 ON");
-  await expect(page.getByTestId("harmony-lab-staff")).toBeVisible();
-  await page.getByTestId("harmony-lab-staff-toggle").click();
-  await expect(page.getByTestId("harmony-lab-staff-toggle")).toHaveText("大譜表 OFF");
-  await expect(page.getByTestId("harmony-lab-staff")).toBeHidden();
-  const oneColumn = await page.locator(".hl-stage").evaluate((element) => getComputedStyle(element).gridTemplateColumns);
-  expect(oneColumn.trim().split(/\s+/)).toHaveLength(1);
-  await page.getByTestId("harmony-lab-staff-toggle").click();
+  // V420: the grand staff is always drawn (the stage keeps its two columns); there is no ON/OFF switch any more.
   await expect(page.getByTestId("harmony-lab-staff")).toBeVisible();
   const twoColumns = await page.locator(".hl-stage").evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   expect(twoColumns.trim().split(/\s+/)).toHaveLength(2);
@@ -1083,7 +1089,8 @@ test("P27-03 §5-3: the stage's mockup controls — staff, principle, example la
   await expect(page.getByTestId("harmony-lab-resolve-pill")).toBeVisible();
   await expect(page.getByTestId("harmony-lab-resolve-pill")).toHaveAttribute("data-motion-kind", "resolve");
   // Recall before the answer: the badges, the staff pill and the principle are all gone.
-  await page.getByTestId("harmony-lab-mode-recall").click();
+  await page.getByTestId("harmony-lab-stage-2").click();
+  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-recall");
   await expect(page.locator('[data-testid^="harmony-lab-card-motion-"]')).toHaveCount(0);
   await expect(page.getByTestId("harmony-lab-resolve-pill")).toHaveCount(0);
   await expect(page.getByTestId("harmony-lab-principle")).toHaveCount(0);
@@ -1144,7 +1151,7 @@ test("P27-03 §5-5a: Track 2 — inversions, borrowed chords and the 4度 cycle"
   await expect(page.locator(".hl-head-main h1")).toContainText("第1転回形");
   await expect(page.getByTestId("harmony-lab-card-1")).toContainText("C/E");
   await playDrill(page, "triad-inversions", "first-inversion", 0);
-  expect((await recordOf(page))?.units["triad-inversions"]?.drills["first-inversion"]?.guidedDoneKeys).toContain(0);
+  expect((await recordOf(page))?.lastResume).toMatchObject({ unitId: "triad-inversions", drillId: "first-inversion", key: 0, mode: "guided" });
 
   // Unit 7: mint (共通音) and purple (解決) voice-move pills, hand-coloured keyboard.
   await openDrill(page, "borrowed-chords", "borrowed-bvi-bvii");
@@ -1163,7 +1170,7 @@ test("P27-03 §5-5a: Track 2 — inversions, borrowed chords and the 4度 cycle"
   await expect(page.locator(".hl-cards > .hl-card")).toHaveCount(8);
   await page.screenshot({ path: `${SHOTS_3}/05-unit8-cycle-1280x720.png` });
   await playDrill(page, "diatonic-7th-cycle", "cycle-8chords", 0);
-  expect((await recordOf(page))?.units["diatonic-7th-cycle"]?.drills["cycle-8chords"]?.guidedDoneKeys).toContain(0);
+  expect((await recordOf(page))?.lastResume).toMatchObject({ unitId: "diatonic-7th-cycle", drillId: "cycle-8chords", key: 0, mode: "guided" });
 });
 
 test("P27-03 §5-5b: Track 3 — the 減7 four-way branch and the 2-triad blend", async ({ page }) => {
@@ -1176,7 +1183,7 @@ test("P27-03 §5-5b: Track 3 — the 減7 four-way branch and the 2-triad blend"
   await expect(page.locator(".hl-cards > .hl-card")).toHaveCount(7);
   await expect(page.getByTestId("harmony-lab-card-4")).toContainText("G♯dim7");
   await playDrill(page, "modulation-techniques", "dim7-branch-1", 0);
-  expect((await recordOf(page))?.units["modulation-techniques"]?.drills["dim7-branch-1"]?.guidedDoneKeys).toContain(0);
+  expect((await recordOf(page))?.lastResume).toMatchObject({ unitId: "modulation-techniques", drillId: "dim7-branch-1", key: 0, mode: "guided" });
 
   // Unit 12: the pedal two-triad drill (C – B♭/C – C – D/C).
   await openUnit(page, "modal-triads-and-blending");
@@ -1184,7 +1191,7 @@ test("P27-03 §5-5b: Track 3 — the 減7 four-way branch and the 2-triad blend"
   await expect(page.getByTestId("harmony-lab-card-1")).toContainText("B♭/C");
   await page.screenshot({ path: `${SHOTS_3}/06-unit12-modal-blend-1280x720.png` });
   await playDrill(page, "modal-triads-and-blending", "two-triad-pedal", 0);
-  expect((await recordOf(page))?.units["modal-triads-and-blending"]?.drills["two-triad-pedal"]?.guidedDoneKeys).toContain(0);
+  expect((await recordOf(page))?.lastResume).toMatchObject({ unitId: "modal-triads-and-blending", drillId: "two-triad-pedal", key: 0, mode: "guided" });
 });
 
 test("P27-03 §5-5c: Track 4 — C6/9, the tritone substitution and the 960×720 altered stage", async ({ page }) => {
@@ -1196,7 +1203,7 @@ test("P27-03 §5-5c: Track 4 — C6/9, the tritone substitution and the 960×720
   await openDrill(page, "jazz-tonic-voicings", "quartal-six-nine");
   await expect(page.getByTestId("harmony-lab-card-2")).toContainText("C6/9");
   await playDrill(page, "jazz-tonic-voicings", "quartal-six-nine", 0);
-  expect((await recordOf(page))?.units["jazz-tonic-voicings"]?.drills["quartal-six-nine"]?.guidedDoneKeys).toContain(0);
+  expect((await recordOf(page))?.lastResume).toMatchObject({ unitId: "jazz-tonic-voicings", drillId: "quartal-six-nine", key: 0, mode: "guided" });
   await expect(page.getByTestId("harmony-lab-staff").locator("[data-score-midi]")).toHaveCount(4);
 
   // Unit 16: the upper voices stay while the bass moves to ♭II.
@@ -1204,7 +1211,7 @@ test("P27-03 §5-5c: Track 4 — C6/9, the tritone substitution and the 960×720
   await expect(page.getByTestId("harmony-lab-card-1")).toContainText("D♭7♯9");
   await page.screenshot({ path: `${SHOTS_3}/07-unit16-tritone-1280x720.png` });
   await playDrill(page, "tritone-substitution", "tritone-tension-pairs", 0);
-  expect((await recordOf(page))?.units["tritone-substitution"]?.drills["tritone-tension-pairs"]?.guidedDoneKeys).toContain(0);
+  expect((await recordOf(page))?.lastResume).toMatchObject({ unitId: "tritone-substitution", drillId: "tritone-tension-pairs", key: 0, mode: "guided" });
 
   // Unit 17 at 960×720: the altered stage still fits without a scroll or a sideways overflow.
   await page.setViewportSize({ width: 960, height: 720 });
@@ -1272,11 +1279,12 @@ test("P27-03-fix-1: chord spellings, equal card heights, the passed mark, the wh
   expect(keyStyle.background).not.toBe("rgba(0, 0, 0, 0)");
   expect(Number(keyStyle.zIndex)).toBeGreaterThan(Number(ringsZ));
 
-  // 5. At 960×720 the staff is hidden by the layout, so its toggle is hidden too.
+  // 5. V420: the staff toggle is gone; the stage keeps its staff at every width.
   await page.setViewportSize({ width: 960, height: 720 });
   await openDojo(page, "midi");
   await openUnit(page, "triad-foundation");
-  await expect(page.getByTestId("harmony-lab-staff-toggle")).not.toBeVisible();
+  await expect(page.getByTestId("harmony-lab-staff-toggle")).toHaveCount(0);
+  await expect(page.getByTestId("harmony-lab-view")).toHaveAttribute("data-staff", "on");
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1297,8 +1305,11 @@ test("P27-03-fix-2 F5: Unit 14's borrowed half keeps the destination key's lette
   await expect(page.getByTestId("harmony-lab-card-3")).toContainText("下の ii9");
   await expect(page.getByTestId("harmony-lab-card-4")).toContainText("下の V13");
   await expect(page.getByTestId("harmony-lab-card-5")).toContainText("下の Imaj7");
-  // F: the borrowed half is F♯m9 – B13 – Emaj7.
+  // F: the borrowed half is F♯m9 – B13 – Emaj7 (V420: a key is chosen in 自由練習 now).
+  await page.getByTestId("harmony-lab-free").click();
+  await expect(page.getByTestId("harmony-lab-key-note")).toContainText("自由練習（記録しません）");
   await page.getByTestId("harmony-lab-key-5").click();
+  await expect(page.getByTestId("harmony-lab-key-5")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("harmony-lab-card-3")).toContainText("F♯m9");
   await expect(page.getByTestId("harmony-lab-card-4")).toContainText("B13");
   await expect(page.getByTestId("harmony-lab-card-5")).toContainText("Emaj7");
@@ -1319,7 +1330,9 @@ test("P27-03-fix-2 F6: Unit 17's rebuilt dim7 colour and altered two triads", as
   await expect(page.getByTestId("harmony-lab-card-0")).toContainText("B3 E♭4 F4 G4 B♭4");
   await expect(page.getByTestId("harmony-lab-card-1")).toContainText("E♭4 ↓ D♭4");
   await expect(page.getByTestId("harmony-lab-card-2")).toContainText("A3 D4 E4 G4");
-  // F♯: the upper triad is written A-C♯-E.
+  // F♯: the upper triad is written A-C♯-E (V420: a key is chosen in 自由練習 now).
+  await page.getByTestId("harmony-lab-free").click();
+  await expect(page.getByTestId("harmony-lab-key-note")).toContainText("自由練習（記録しません）");
   await page.getByTestId("harmony-lab-key-6").click();
   await expect(page.getByTestId("harmony-lab-card-0")).toContainText("E♯3 A3 B3 C♯4 E4");
 });
@@ -1479,14 +1492,13 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, 
   });
 }
 
-test("P27-03-fix-2 F12: the shortened title keeps its full text in the title attribute", async ({ page }) => {
+test("P27-03-fix-2 F12: the heading shortens at 1024", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1024, height: 720 });
   await openDojo(page, "midi");
   await openUnit(page, "dominant-seventh");
   const title = page.locator(".hl-head-main h1");
   await expect(title).toHaveText("ドミナントセブンスの解決（メジャー 形 1）");
-  await expect(title).toHaveAttribute("title", "ドミナントセブンスの解決（メジャー 形 1）");
   await expect(page.getByTestId("harmony-lab-view").getByRole("button", { name: "MIDI 設定" })).toBeVisible();
 });
 
@@ -1497,15 +1509,10 @@ test("P27-03-fix-2 F13: every minor small task recommends Cm / Am / Dm", async (
   await openUnit(page, "dominant-seventh");
   await page.getByTestId("harmony-lab-tonality-minor").click();
   await page.getByTestId("harmony-lab-form-1").click();
-  await expect(page.getByTestId("harmony-lab-key-note")).toContainText("おすすめ Cm / Am / Dm");
-  for (const key of [0, 9, 2]) {
-    await expect(page.getByTestId(`harmony-lab-key-${key}`)).toHaveAttribute("data-recommended", "true");
-  }
-  for (const key of [7, 5]) {
-    await expect(page.getByTestId(`harmony-lab-key-${key}`)).not.toHaveAttribute("data-recommended", "true");
-  }
-  // Unit 4 opens on Cm too, and its recommended three are the same.
+  // V420 removed the おすすめ line from the stage; the curriculum's own recommendation is unchanged.
+  expect(getDrillMeta("dominant-seventh", "minor-form1")!.defaultKeys).toEqual([0, 9, 2]);
+  // Unit 4 opens on Cm too, and its curriculum says the same three keys.
   await openDrill(page, "minor-scales-in-practice", "mixed-minor-line");
-  await expect(page.getByTestId("harmony-lab-key-note")).toContainText("おすすめ Cm / Am / Dm");
-  await expect(page.getByTestId("harmony-lab-key-0")).toHaveAttribute("aria-pressed", "true");
+  expect(getDrillMeta("minor-scales-in-practice", "mixed-minor-line")!.defaultKeys).toEqual([0, 9, 2]);
+  await expect(page.getByTestId("harmony-lab-phase")).toContainText("C");
 });

@@ -8,7 +8,7 @@ import { useGlobalBpm } from "./GlobalBpmProvider";
 import { Modal } from "./Modal";
 import { usePreviewSound } from "./PreviewSoundProvider";
 import { Check, Trash2, X } from "lucide-react";
-import { Button, HoverTip, useSaveButtonState } from "./ui";
+import { Button, useSaveButtonState } from "./ui";
 
 export interface LiveMidiImportRequest {
   startIndex: number;
@@ -115,7 +115,7 @@ export function LiveMidiImportDialog({ history, copy: _copy, onCancel, onContinu
           <h2 id="live-midi-import-title" className="lv-live-import-title">弾いたコードを Vault へ保存</h2>
           <button type="button" className="lv-live-import-close lv-tip-host" aria-label="閉じる" onClick={onClose}>
             <X aria-hidden="true" size={16} />
-            <HoverTip end>閉じる</HoverTip>
+
           </button>
         </div>
         <p className="lv-live-import-text">今回弾いた <b>{history.length}</b> 個のコードから、残す所を選びます。</p>
@@ -172,8 +172,7 @@ export function LiveMidiImportDialog({ history, copy: _copy, onCancel, onContinu
               onChange={(event) => {
                 setTitle(event.target.value);
                 setTitleEdited(true);
-              }}
-            />
+              }} autoComplete="off" />
           </label>
         </div>
 

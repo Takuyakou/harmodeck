@@ -51,6 +51,7 @@ interface PracticeKeyboardProps {
    * player lifts them; after a note-off they leave this set and a fresh press is judged as usual.
    */
   carryNotes?: readonly number[];
+  commonGuideNotes?: readonly number[];
 }
 
 const copy = {
@@ -92,6 +93,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
   resultMarks,
   playAlongMarks,
   carryNotes,
+  commonGuideNotes,
 }: PracticeKeyboardProps) {
   const liveNoteState = useStore(defaultLiveMidiStore, (state) => state.notes);
   const currentHeldNotes = useMemo(() => heldNotes(liveNoteState), [liveNoteState]);
@@ -131,6 +133,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
         heldNotes={currentHeldNotes}
         sustainedNotes={currentSustainedNotes}
         {...(carryNotes === undefined ? {} : { carryNotes })}
+        {...(commonGuideNotes === undefined ? {} : { commonGuideNotes })}
         allowedPitchClasses={interactionMode === "neutral-monitor" ? ALL_PITCH_CLASSES : allowedPitchClasses}
         requiredPitchClasses={interactionMode === "neutral-monitor" ? [] : requiredPitchClasses}
         guideBassNote={guideBassNote}

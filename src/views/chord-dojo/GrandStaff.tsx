@@ -84,7 +84,7 @@ function GrandStaffRenderer({quiet=false,snapshot,compact=false,viewportSnapshot
     <ellipse cx={p.x} cy={p.y} rx="8" ry="5.5" transform={`rotate(-18 ${p.x} ${p.y})`}/>
     {showFingering?<><path className="dojo-score-leader" d={`M ${p.x+(p.n.hand==='left'?-13:13)} ${p.y} L ${p.fingerX+(p.n.hand==='left'?25:-10)} ${p.fingerY}`}/><text className="dojo-score-finger" x={p.fingerX} y={p.fingerY+5}>{`${handName[p.n.hand]}${p.n.finger??'・'}`}</text></>:null}
    </g>;};
- return <section className="dojo-score" aria-label="構成音表示" data-testid="dojo-score" data-score-visible={Boolean(snapshot)} data-score-compact={compact||undefined} data-score-quiet={quiet||undefined} title={showFingering&&!quiet?"楽譜は構成音の表示です（リズムの指定はありません）。「左」は左手、「右」は右手。数字は指の番号（1 親指・2 人差し指・3 中指・4 薬指・5 小指）。":undefined}>
+ return <section className="dojo-score" aria-label="構成音表示" data-testid="dojo-score" data-score-visible={Boolean(snapshot)} data-score-compact={compact||undefined} data-score-quiet={quiet||undefined} >
   <div className="dojo-score-caption">{captionNode??(caption?<b>{caption}</b>:null)}</div>
   <div className="dojo-score-scroll" tabIndex={0} role="region" aria-label="譜面のスクロール">{snapshot||viewportSnapshots||answerSnapshot||alwaysStaff?<svg className="dojo-grand-staff" role="img" aria-label={snapshot?`${snapshot.chordSymbol} の構成音${showFingering?'と運指':''}${snapshot.representative?'（高さは代表例）':''}`:'譜表・答えは弾いた後に表示します'} viewBox={`${cropX?.x??0} ${minY-(compact?4:8)} ${cropX?.width??640} ${height}`} style={{height:viewportSnapshots?188:fixedExtent?'100%':height}} data-target-id={snapshot?.targetId} data-target-revision={snapshot?.revision}>
    <title>{snapshot?`${snapshot.chordSymbol}・構成音表示`:hiddenText??"答えは弾いた後に表示します"}</title>

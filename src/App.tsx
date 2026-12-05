@@ -1,6 +1,6 @@
 import { resolveVaultSavedChordNotes } from './features/bass-practice/application/vaultSavedChordNotes';
 import { progressionPracticeIdeas } from "./domain/progressionWorkspace/progressionPracticeProjection";
-import { orderedProgressions } from "./domain/progressionWorkspace/progressionWorkspace";
+import { editProgressionMemo, orderedProgressions, progressionName } from "./domain/progressionWorkspace/progressionWorkspace";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readBoundedMidiPath } from "./storage/boundedMidiReader";
@@ -36,6 +36,12 @@ import { readableBackupDate } from "./views/SettingsView";
 import { VaultView } from "./views/VaultView";
 import { ProgressionDetailView } from "./views/ProgressionDetailView";
 import { ChordDojoView } from "./views/chord-dojo/ChordDojoView";
+// After ChordDojoView: its CSS (chord-dojo.css, then voicingDrill.css) keeps its order in the bundle.
+import { CustomDrillView } from "./views/custom-drill/CustomDrillView";
+import { installTipWarmth } from "./components/ui/tipWarmth";
+import type { TextIntakeSeed } from "./domain/customDrill/intake";
+import { drillProgressionFromBlock, type DrillVaultProgression } from "./domain/customDrill/vaultChart";
+const EMPTY_DRILL_VAULT_PROGRESSIONS: readonly DrillVaultProgression[] = [];
 import { ProgressionVoicingPracticeView } from "./views/ProgressionVoicingPracticeView";
 import { progressionVoicingPracticeE2eFixture } from "./testing/progressionVoicingPracticeE2eFixture";
 import { isBassPracticeBasslineEchoEnabled, isBassPracticeDegreeEchoEnabled, isBassPracticeRhythmEchoEnabled, isBassPracticeRootMotionEnabled, isBassPracticeMidiBasslineEnabled } from "./features/bass-practice/application/featureFlag";
@@ -93,6 +99,7 @@ import {
 } from "./store/closeGuard";
 import { defaultVaultStore } from "./store/defaultVaultStore";
 import { CaptureView, type SavedTextProgressionTarget } from "./views/CaptureView";
+import { clearCaptureSession } from "./views/capture/captureSessionStore";
 import { useUndoQueue } from "./hooks/useUndoQueue";
 import type { UndoRequest } from "./hooks/useUndoQueue";
 import { defaultLiveMidiStore } from "./liveMidi/defaultLiveMidiStore";
@@ -237,6 +244,11 @@ function App() {
   const removeProgressionBlock = useStore(defaultVaultStore, (state) => state.removeProgressionBlock);
   const analyzeMidiBytes = useStore(defaultVaultStore, (state) => state.analyzeMidiBytes);
   const clearAnalysis = useStore(defaultVaultStore, (state) => state.clearAnalysis);
+  /** V420-REL 1-4: ②'s parts and lines go with the analysis when the capture screen starts over. */
+  const clearCaptureAnalysis = useCallback(() => {
+    clearAnalysis();
+    clearCaptureSession();
+  }, [clearAnalysis]);
 
   const {
     view,
@@ -274,12 +286,17 @@ function App() {
   const [BassPracticeView, setBassPracticeView] = useState<BassPracticeViewComponent>();
   const [captureInitialInputMode, setCaptureInitialInputMode] = useState<"midi" | "text">("midi");
   const [liveMidiSettingsOpen, setLiveMidiSettingsOpen] = useState(false);
+  /** V411-02 §3-4-7: bumped when a capture save goes to the Vault, so 取り込み opens empty next time. */
+  const [captureResetKey, setCaptureResetKey] = useState(0);
+  /** V420-CD-5: a chord progression opens the text intake with its own text and title. */
+  const [textIntakeSeed, setTextIntakeSeed] = useState<TextIntakeSeed>();
   const [practiceTarget, setPracticeTarget] = useState<{ ideaId: string; blockId: string }>();
   /** P22-03 §1: the Chord Dojo practice the Home resumes, and the Bass Practice tab it opens. */
   const [dojoRecentResume, setDojoRecentResume] = useState<DojoRecentEntry>();
   const [bassPracticeInitialMode, setBassPracticeInitialMode] = useState<BassPracticeMode>();
   /** P23-28 F8-1: counts the left menu's Bass Practice opens that name no practice, so the picker comes back. */
   const [bassHomeRequest, setBassHomeRequest] = useState(0);
+  const [customDrillHomeRequest, setCustomDrillHomeRequest] = useState(0);
   const [chordContextSnapshot, setChordContextSnapshot] = useState<VaultChordContextSnapshot>();
   const resolveSavedChordNotes = useCallback((snapshot: ChordContextSnapshot) => resolveVaultSavedChordNotes(defaultVaultStore.getState().ideas, snapshot), []);
   const [voicingPracticeHandoff, setVoicingPracticeHandoff] = useState<ProgressionVoicingPracticeHandoff>();
@@ -301,6 +318,8 @@ function App() {
   const [textCaptureFromVoicingLoop, setTextCaptureFromVoicingLoop] = useState(false);
   // P26 C12y-fix: leaving the capture screen forgets where the text input was opened from.
   useEffect(() => { if (view !== "capture") setTextCaptureFromVoicingLoop(false); }, [view]);
+  // V420-UI-3: the shared timing of the hover chips (one listener for the whole app).
+  useEffect(() => installTipWarmth(), []);
     const viewFadeKey = view === "practice" ? `practice:${practiceMode}` : view;
   const previousViewRef = useRef(viewFadeKey);
   const miniWindowControllerRef = useRef<MiniWindowController | undefined>(undefined);
@@ -398,6 +417,29 @@ function App() {
       : EMPTY_VAULT_SOURCE_BASSLINES,
     [practiceMode, view, visibleIdeas],
   );
+  // V420-CD-3: the Vault's progressions a Custom Drill chart can be swapped to (only while the screen is open).
+  const drillVaultProgressions = useMemo(() => {
+    if (!(view === "practice" && practiceMode === "custom-drill")) return EMPTY_DRILL_VAULT_PROGRESSIONS;
+    const list: DrillVaultProgression[] = [];
+    for (const idea of chordDojoIdeas) {
+      const title = idea.title?.trim() ? idea.title : "\u7121\u984c\u306e\u9032\u884c";
+      const blocks = idea.progressionBlocks ?? [];
+      for (const block of blocks) {
+        const bpm = block.bpm ?? idea.bpm;
+        const entry = drillProgressionFromBlock({
+          id: block.id,
+          title: blocks.length > 1 ? `${title} \u00b7 ${progressionName(block)}` : title,
+          ...(idea.key === undefined ? {} : { key: idea.key }),
+          ...(bpm === undefined ? {} : { bpm }),
+          block,
+        });
+        if (entry) list.push(entry);
+        if (list.length >= 200) break;
+      }
+      if (list.length >= 200) break;
+    }
+    return list;
+  }, [chordDojoIdeas, practiceMode, view]);
   const voicingLoopVaultCandidates = useMemo(
     () => view === "practice" && practiceMode === "voicing-loop"
       ? buildVoicingLoopVaultCandidates(
@@ -595,13 +637,30 @@ function App() {
   }
 
   /** P26 C12y-fix: `fromVoicingLoop` only from Voicing Loop's 「テキストで入力」; its save goes back to Voicing Loop. */
-  function openTextProgressionInput(fromVoicingLoop = false) {
+  function openTextProgressionInput(fromVoicingLoop = false, seed?: TextIntakeSeed) {
     requestProgressionLeave(() => {
       setCaptureInitialInputMode("text");
       setTextCaptureFromVoicingLoop(fromVoicingLoop);
+      setTextIntakeSeed(seed);
+      // V420-CD-5: a fresh screen takes the seed (the panel's input and title start from it).
+      if (seed) setCaptureResetKey((value) => value + 1);
       setView("capture");
     });
   }
+
+  /** V420-CD-5: the progression's memo lands on the block the intake just saved. */
+  function applyTextIntakeMemo(target: { readonly ideaId: string; readonly blockId: string } | undefined) {
+    if (!target || !textIntakeSeed?.memo) return;
+    const state = defaultVaultStore.getState();
+    const block = state.ideas.find((idea) => idea.id === target.ideaId)?.progressionBlocks?.find((candidate) => candidate.id === target.blockId);
+    if (!block) return;
+    state.updateProgressionBlock(target.ideaId, target.blockId, { memo: editProgressionMemo(block.memo, { free: textIntakeSeed.memo }) });
+  }
+
+  // V420-CD-5: the seed lives only while the intake is on screen.
+  useEffect(() => {
+    if (view !== "capture") setTextIntakeSeed(undefined);
+  }, [view]);
 
   /** P24-03: the empty-Vault guide's 「サンプル進行を 3 件入れて試す」. The Vault is not left. */
   function addSampleProgressions() {
@@ -688,6 +747,16 @@ function App() {
     setView("practice");
   }
 
+  function openCustomDrill() {
+    setDojoRecentResume(undefined);
+    setPracticeTarget(undefined);
+    setChordContextSnapshot(undefined);
+    setBassPracticeInitialMode(undefined);
+    setCustomDrillHomeRequest((count) => count + 1);
+    setPracticeMode("custom-drill");
+    setView("practice");
+  }
+
   // P23-10 V12: the Home's key drawer opens the Vault on one key; the Vault clears the request once it has used it.
   const [vaultKeyRequest, setVaultKeyRequest] = useState<string>();
   const clearVaultKeyRequest = useCallback(() => setVaultKeyRequest(undefined), []);
@@ -721,6 +790,10 @@ function App() {
 
   /** V410-01: a save made from the capture screen lands in the Vault with its progression chosen. */
   function showSavedProgressionInVault(ideaId: string, blockId?: string) {
+    // V411-02 §3-4-7: the capture screen starts empty the next time it opens (the save already happened).
+    playbackController.stop();
+    clearCaptureAnalysis();
+    setCaptureResetKey((value) => value + 1);
     const targetBlock = blockId
       ?? defaultVaultStore.getState().ideas
         .find((candidate) => candidate.id === ideaId)
@@ -891,6 +964,7 @@ function App() {
     ...(bassPracticeEnabled
       ? [{ id: "bass-practice", group: "screen" as const, title: "Bass Practice", keywords: "ベース 練習 bp", run: () => { navigateTo("practice"); openBassPractice(); } }]
       : []),
+    { id: "custom-drill", group: "screen", title: "Custom Drill", keywords: "カスタム ドリル 練習 llm ai dr", run: () => { navigateTo("practice"); openCustomDrill(); } },
     { id: "settings", group: "screen", title: "設定", keywords: "settings せってい", run: () => openSettings() },
     { id: "import-midi", group: "action", title: "MIDI を取り込む", keywords: "midi import 取り込み ファイル", frequent: true, run: () => navigateTo("capture") },
     { id: "import-text", group: "action", title: "コード譜のテキストを貼り付け", keywords: "text テキスト 取り込み 貼る", frequent: true, run: () => openTextProgressionInput() },
@@ -921,8 +995,10 @@ function App() {
         openVoicingLoop={openDirectVoicingLoop}
         openChordDojo={() => openChordDojo()}
         openBassPractice={() => { navigateTo("practice"); openBassPractice(); }}
+        openCustomDrill={() => { navigateTo("practice"); openCustomDrill(); }}
         bassPracticeAvailable={bassPracticeEnabled}
         bassPracticeActive={view === "practice" && practiceMode === "bass-practice"}
+        customDrillActive={view === "practice" && practiceMode === "custom-drill"}
         openSettings={openSettings}
         settingsOpen={view === "settings"}
         voicingLoopActive={view === "practice" && practiceMode === "voicing-loop"}
@@ -958,13 +1034,13 @@ function App() {
           ref={mainContentRef}
           tabIndex={-1}
           aria-label={shellTitle(view, practiceMode)}
-          className={`min-h-0 min-w-0 flex-1 outline-none ${view === "practice" && practiceMode === "chord-dojo" ? "" : "px-4 lg:px-6"} ${
-            view === "practice" && practiceMode === "chord-dojo" ? "overflow-y-auto" : view === "practice" && (practiceMode === "voicing-loop" || practiceMode === "bass-practice")
+          className={`min-h-0 min-w-0 flex-1 outline-none ${view === "practice" && (practiceMode === "chord-dojo" || practiceMode === "custom-drill") ? "" : "px-4 lg:px-6"} ${
+            view === "practice" && (practiceMode === "chord-dojo" || practiceMode === "custom-drill") ? "overflow-y-auto" : view === "practice" && (practiceMode === "voicing-loop" || practiceMode === "bass-practice")
               ? "overflow-x-hidden overflow-y-auto py-2"
               : "overflow-y-auto py-5"
           }`}
         >
-        <div className={`mx-auto flex w-full min-w-0 flex-col ${view === "practice" && practiceMode === "chord-dojo" ? "max-w-none" : "max-w-[1680px]"} ${view === "library" ? "h-full min-h-0" : ""} ${
+        <div className={`mx-auto flex w-full min-w-0 flex-col ${view === "practice" && (practiceMode === "chord-dojo" || practiceMode === "custom-drill") ? "max-w-none" : "max-w-[1680px]"} ${view === "library" ? "h-full min-h-0" : ""} ${
           view === "practice" ? "h-full min-h-0" : "min-h-full"
         }`}>
         {view === "settings" ? (
@@ -1053,11 +1129,13 @@ function App() {
                 ].filter(Boolean).join(":")}
                 onReset={() => {
                   playbackController.stop();
-                  clearAnalysis();
+                  clearCaptureAnalysis();
                 }}
               >
                 <CaptureView
+                  key={`capture-${captureResetKey}`}
                   initialInputMode={captureInitialInputMode}
+                  textIntakeSeed={textIntakeSeed}
                   onPracticeSavedText={textCaptureFromVoicingLoop ? openProgressionVoicingPractice : undefined}
                   onOpenLiveMidi={() => requestProgressionLeave(() => { void enterLiveMidiMode(); })}
                   ideas={visibleIdeas}
@@ -1076,6 +1154,8 @@ function App() {
                     const target = findSavedTextProgressionTarget(defaultVaultStore.getState().ideas, id);
                     // Voicing Loop's 「テキストで入力」 keeps its own way back after saving.
                     if (target && !textCaptureFromVoicingLoop) showSavedProgressionInVault(target.ideaId, target.blockId);
+                    applyTextIntakeMemo(target);
+                    if (textIntakeSeed) setTextIntakeSeed(undefined);
                     return target;
                   }}
                   appendBlockToIdea={appendBlockToIdea}
@@ -1086,11 +1166,14 @@ function App() {
                         ?.progressionBlocks?.map((block) => block.id) ?? [],
                     );
                     if (!appendTextProgressionToIdea(ideaId, draft)) return false;
-                    return findSavedTextProgressionTarget(
+                    const target = findSavedTextProgressionTarget(
                       defaultVaultStore.getState().ideas,
                       ideaId,
                       previousIds,
-                    ) ?? false;
+                    );
+                    applyTextIntakeMemo(target);
+                    if (textIntakeSeed) setTextIntakeSeed(undefined);
+                    return target ?? false;
                   }}
                   updateIdea={updateIdea}
                   setToast={setToast}
@@ -1129,6 +1212,7 @@ function App() {
               <PracticeWorkspace
                   mode={practiceMode}
                   onModeChange={mode=>{if(mode==='chord-dojo')setPracticeTarget(undefined);setDojoRecentResume(undefined);setBassPracticeInitialMode(undefined);setPracticeMode(mode);}}
+                  customDrill={<CustomDrillView homeRequest={customDrillHomeRequest} setToast={setToast} vaultProgressions={drillVaultProgressions} onOpenTextIntake={(seed) => openTextProgressionInput(false, seed)} />}
                   bassPracticeAvailable={bassPracticeEnabled}
                   bassPractice={(
                     BassPracticeView ? (
@@ -1417,7 +1501,7 @@ function shellTitle(view: View, practiceMode: PracticeWorkspaceMode): string {
   if (view === "settings") return "設定";
   if (view === "library" || view === "detail" || view === "progression-detail") return "Vault";
   if (view === "practice") {
-    return practiceMode === "voicing-loop" ? "Voicing Loop" : practiceMode === "bass-practice" ? "Bass Practice" : "Chord Dojo";
+    return practiceMode === "voicing-loop" ? "Voicing Loop" : practiceMode === "bass-practice" ? "Bass Practice" : practiceMode === "custom-drill" ? "Custom Drill" : "Chord Dojo";
   }
   return "ホーム";
 }

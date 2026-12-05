@@ -13,8 +13,9 @@ test("P11 a K shape a chord cannot make plays a nearer shape with today's 「代
   for (const text of await marks.evaluateAll((items) => items.map((item) => item.textContent))) {
     expect(text === "代わり" || text === "代", `the card reads 代わり (or 代 when narrow): ${text}`).toBe(true);
   }
-  for (const title of await marks.evaluateAll((items) => items.map((item) => item.getAttribute("title")))) {
-    expect(title).toMatch(/^(この形では作れないため「.+」で鳴らしています|このコードは形で作れないので、今までの作り方の音で鳴らしています)$/);
+  // V411-01 §4-1: the card's sentence is its aria-label now (the hover chip is gone from the card).
+  for (const label of await marks.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label")))) {
+    expect(label).toMatch(/^(この形では作れないため「.+」で鳴らしています|このコードは形で作れないので、今までの作り方の音で鳴らしています)$/);
   }
   await expect(page.getByRole("button", { name: "開始", exact: true })).toBeEnabled();
   for (const [width, height] of [[1920, 1080], [1440, 900]]) {

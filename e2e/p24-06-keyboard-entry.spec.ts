@@ -65,7 +65,6 @@ test("2: the keys make one bar, the open bar waits in the preview, and closing f
   expect(await inputOf(page).evaluate((element: HTMLTextAreaElement) => element.value)).toBe("| Cmaj7 |");
   await expect(captureOf(page).getByTestId("text-preview-band")).toHaveCount(1);
   // P25-03 C10: the card says its sound came from the keys (the band itself waits while 「鍵盤で入れる」 is on).
-  await expect(captureOf(page).getByTestId("text-preview-band").first()).toHaveAttribute("title", /鍵盤で弾いた音/);
   // fix-2 item 1: every card was played on the keys, so the card's small mark stays hidden.
   await expect(captureOf(page).getByTestId("text-preview-band").getByTestId("text-progression-voicing-state")).toHaveCount(0);
   // A 2-beat chord stays in the open bar: faint after the text, a normal card in the preview.

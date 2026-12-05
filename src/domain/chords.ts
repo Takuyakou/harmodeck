@@ -233,26 +233,33 @@ export function formatTextChordSymbol(symbol: ChordSymbol, options?: ChordFormat
   return base.replace("mMaj7", ninth ? "m(maj9)" : "m(maj7)");
 }
 
-function extractParenthesizedFactors(text: string): { rest: string; tensions: Tension[]; omissions: ("3" | "5")[]; valid: boolean } {
+/**
+ * The factors inside one `( … )`. V420-REL 1-8: `add9`/`add11`/`add13` are read as tensions that are
+ * **added after folding** (so `Gm7(add11)` stays min7 + 11, never min11), and the text keeps its own label.
+ */
+function extractParenthesizedFactors(text: string): { rest: string; tensions: Tension[]; added: Tension[]; omissions: ("3" | "5")[]; valid: boolean } {
   const match = /\(([^()]*)\)/.exec(text);
-  if (!match) return { rest: text, tensions: [], omissions: [], valid: true };
+  if (!match) return { rest: text, tensions: [], added: [], omissions: [], valid: true };
   const tensions: Tension[] = [];
+  const added: Tension[] = [];
   const omissions: ("3" | "5")[] = [];
   for (const token of match[1].split(/[,\s]+/)) {
     const normalized = token.trim();
     if (!normalized) continue;
     if (/^(?:omit|no)(?:3|5)$/i.test(normalized)) {
       omissions.push(normalized.endsWith("3") ? "3" : "5");
+    } else if (/^add(?:9|11|13)$/i.test(normalized)) {
+      added.push(normalized.slice(3) as Tension);
     } else {
       const tension = tensionTokens.find(candidate => candidate === normalized);
-      if (!tension) return { rest: text, tensions: [], omissions: [], valid: false };
+      if (!tension) return { rest: text, tensions: [], added: [], omissions: [], valid: false };
       tensions.push(tension);
     }
   }
-  if (new Set(omissions).size !== omissions.length) return { rest: text, tensions: [], omissions: [], valid: false };
+  if (new Set(omissions).size !== omissions.length) return { rest: text, tensions: [], added: [], omissions: [], valid: false };
   return {
     rest: `${text.slice(0, match.index)}${text.slice(match.index + match[0].length)}`,
-    tensions, omissions, valid: true,
+    tensions, added, omissions, valid: true,
   };
 }
 
@@ -329,6 +336,8 @@ function parseChordLabelWithPolicy(label: string, allowExtendedText: boolean): C
   if (allowExtendedText) {
     // P26 R16: a minor triad with an added 9 (no 7th) — `madd9`, `m(add9)`, `madd2`, `m(add2)`.
     rest = rest.replace(/^(?:m|min)(?:add9|\(add9\)|add2|\(add2\))$/i, "m(9)");
+    // V420-REL 1-8: a bare `add11` reads like `(add11)`; `Cadd9` / `Cadd13` are the add9 / add13 qualities.
+    rest = rest.replace(/^((?:m|min)?)add11$/i, "$1(add11)");
     // P26 C12p: a minor 6/9 — `Am6/9`, `Cm6/9` (the fraction's bass was already taken off above).
     if (/^(?:m|min|-)6\/9$/i.test(rest)) {
       typedLabel = trimmed;
@@ -352,6 +361,9 @@ function parseChordLabelWithPolicy(label: string, allowExtendedText: boolean): C
   }
   const parenthesized = extractParenthesizedFactors(rest);
   if (!parenthesized.valid) return null;
+  // The legacy (MIDI) path never read an added tension; it keeps refusing the whole label.
+  if (!allowExtendedText && parenthesized.added.length) return null;
+  if (allowExtendedText && parenthesized.added.length) typedLabel = trimmed;
   rest = parenthesized.rest;
   let tensions: Tension[] = [...parenthesized.tensions, ...aliasTensions];
 
@@ -380,7 +392,8 @@ function parseChordLabelWithPolicy(label: string, allowExtendedText: boolean): C
   const symbol: ChordSymbol = {
     root,
     quality: folded.quality,
-    tensions: orderTensions(folded.tensions.filter((tension) => !implied.includes(tension))),
+    // 1-8: an added tension is never folded into the quality, and it is added after the fold.
+    tensions: orderTensions([...folded.tensions, ...parenthesized.added].filter((tension) => !implied.includes(tension))),
     ...(altered ? { altered: true as const } : {}),
     ...(parenthesized.omissions.length ? { omissions: [...parenthesized.omissions].sort() as ("3" | "5")[] } : {}),
     ...(bass !== undefined ? { bass } : {}),
@@ -388,7 +401,7 @@ function parseChordLabelWithPolicy(label: string, allowExtendedText: boolean): C
   };
 
   const semantic = allowExtendedText
-    ? applyTextSemanticPolicy(symbol, writtenQuality, parenthesized.tensions) : symbol;
+    ? applyTextSemanticPolicy(symbol, writtenQuality, [...parenthesized.tensions, ...parenthesized.added]) : symbol;
   if (!allowExtendedText) return { ...semantic, label: labelFromSymbol(semantic) };
   return { ...semantic, label: typedLabel ?? keepTypedBass(formatTextChordSymbol(semantic), semantic, bassMatch?.[1]) };
 }

@@ -66,7 +66,6 @@ export function ChordCard({
       data-chord-card={progression ? true : undefined}
       aria-pressed={selected}
       aria-label={`${card.bar}小節${card.beat}拍 ${card.name.label}${review ? "（要確認）" : ""}`}
-      title={card.name.label}
       style={{ left: card.start * pxPerBeat + 1, width: Math.max(2, width) }}
       data-card-id={card.id}
       data-out-of-range={outOfRange || undefined}

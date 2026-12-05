@@ -15,6 +15,7 @@ import { createMidiFixture } from "./helpers/midiFixture";
 import { bassPracticeFromVault } from "./helpers/practice";
 import type { BassAnalysis } from "../src/features/bass-practice/midi/analysis";
 import { syntheticMicrophone, openSyntheticBass, recordSyntheticBass } from "./helpers/bass-ui";
+import { openFold } from "./helpers/fold";
 
 /**
  * P23-62: the Bass Practice stage (1 聴く → 2 弾く → 3 結果) for 度数・リズム・ルートの動き. P23-63 puts
@@ -217,13 +218,11 @@ async function saveSyntheticSourceBassline(page: Page): Promise<void> {
   await analyzeCurrentMidi(page);
   await chooseFirstCandidate(page);
   const form = page.getByTestId("correction-save-form");
-  await form.locator("summary", { hasText: "詳しい設定" }).click();
-  const panel = form.getByTestId("source-bassline-capture-panel");
-  await panel.getByLabel(/Bass Voiceを選択/).selectOption({ index: 1 });
-  const range = panel.getByLabel(/保存する範囲/);
-  await expect(range).toBeEnabled();
-  await range.selectOption({ index: 1 });
-  await panel.getByRole("checkbox", { name: /元ベースラインを練習用に保存/ }).check();
+  // V420-UI-3: 「詳しい設定」 is folded; open it before the bassline switch.
+  await openFold(page, "correction-save-advanced-toggle");
+  // V420-UI-1: the row is in the save form itself and one switch is the consent (the part is preselected).
+  await expect(form.getByTestId("source-bassline-capture-panel")).toBeVisible();
+  await form.getByTestId("source-bassline-switch").click();
   await saveChosenRange(page, "Synthetic source practice");
 }
 
@@ -466,7 +465,7 @@ test.describe("with a microphone", () => {
     await openApp(page);
     await saveSyntheticSourceBassline(page);
     await page.locator('[data-nav="vault"]').click();
-    await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+    await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
     await bassPracticeFromVault(page);
     const view = bassline(page);
     await expect(view).toBeVisible();
@@ -548,7 +547,7 @@ test.describe("with a microphone", () => {
       await page.locator('[data-nav="vault"]').click();
       // P26 C9e: coming back from another screen, the left nav's Vault reopens the progression page that was left.
       const detail = page.locator("[data-progression-detail-view]");
-      const openRow = page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ });
+      const openRow = page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ });
       await expect.poll(async () => (await detail.isVisible()) || (await openRow.isVisible())).toBe(true);
       if (!(await detail.isVisible())) await openRow.click();
       await bassPracticeFromVault(page);

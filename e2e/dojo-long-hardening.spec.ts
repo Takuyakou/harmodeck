@@ -12,7 +12,6 @@ for(const [width,height] of [[1168,764],[1280,720],[1920,1080],[1024,768],[768,9
  await expect(page.locator('.dojo-saved-list')).not.toContainText('練習範囲1');
  await expect(card(page,4).locator('h2')).toHaveText('合成進行 4小節');
  await expect(card(page,12).locator('h2')).toContainText('ユーザー名 ambiguous-bass');
- await expect(card(page,66).locator('h2')).toHaveAttribute('title',/とても長い/);
  const geometry=()=>page.locator('.dojo-saved-list').evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns,overflow:document.documentElement.scrollWidth>innerWidth,cards:[...el.querySelectorAll('.dojo-saved-card')].map(c=>({width:c.getBoundingClientRect().width,overflow:c.scrollWidth>c.clientWidth})),buttons:[...el.querySelectorAll('button')].map(b=>b.scrollWidth>b.clientWidth)}));
  let measured=await geometry();expect(measured.overflow).toBe(false);expect(measured.cards.every(c=>!c.overflow)).toBe(true);expect(measured.buttons.some(Boolean)).toBe(false);
  await page.screenshot({path:`${output}/${width}-collapsed.png`,fullPage:true});

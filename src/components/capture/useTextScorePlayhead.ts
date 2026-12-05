@@ -25,6 +25,9 @@ export function useTextScorePlayhead(
       if (activeBand) activeBand.dataset.playbackActive = "false";
       activeBar = null; activeBand = null; line = null;
     };
+    const cardsIn = (bar: HTMLElement) => [...bar.querySelectorAll<HTMLElement>("[data-testid='text-preview-band'],[data-testid='text-preview-rest']")]
+      .filter(card => card.hasAttribute("data-left") && card.closest("[data-testid='extended-text-bar']") === bar)
+      .sort((left, right) => numeric(left, "left") - numeric(right, "left"));
     const paint = () => {
       const position = transport.position();
       const barNumber = Math.min(bars, Math.max(1, Math.floor(position / beatsPerBar) + 1));
@@ -39,9 +42,34 @@ export function useTextScorePlayhead(
       if (!activeBar) return;
       activeBar.dataset.playheadVisible = "true";
       activeBar.dataset.playbackActive = state.status === "playing" ? "true" : "false";
-      if (line) line.style.left = `${progress * 100}%`;
       const percent = progress * 100;
-      const nextBand = [...activeBar.querySelectorAll<HTMLElement>("[data-testid='text-preview-band']")]
+      if (line) line.style.left = `${percent}%`;
+      const cards = cardsIn(activeBar);
+      let nextBand: HTMLElement | null = null;
+      // V420-FIX1: the cards are equal-width faces but their sounding ranges are not; the line goes inside the
+      // sounding card at the time's share of that range, so the line and the lit card never disagree.
+      if (cards.length) {
+        const index = cards.findIndex((card, cardIndex) => {
+          const left = numeric(card, "left");
+          const right = cardIndex + 1 < cards.length ? numeric(cards[cardIndex + 1]!, "left") : 100;
+          return percent >= left && percent < right;
+        });
+        if (index >= 0) {
+          const card = cards[index]!;
+          const left = numeric(card, "left");
+          const right = index + 1 < cards.length ? numeric(cards[index + 1]!, "left") : 100;
+          const ratio = right > left ? Math.max(0, Math.min(1, (percent - left) / (right - left))) : 0;
+          nextBand = card;
+          const parent = line?.offsetParent as HTMLElement | null;
+          if (line && parent) {
+            const cardRect = card.getBoundingClientRect();
+            const parentRect = parent.getBoundingClientRect();
+            line.style.left = `${cardRect.left - (parentRect.left + parent.clientLeft) + ratio * cardRect.width}px`;
+          }
+        }
+      }
+      // The older bar draws its own time-proportional bands; its percent line and highlight stay as they were.
+      nextBand ??= [...activeBar.querySelectorAll<HTMLElement>("[data-testid='text-preview-band']")]
         .find(band => percent >= numeric(band, "left") && percent < numeric(band, "left") + numeric(band, "width")) ?? null;
       if (nextBand !== activeBand) {
         if (activeBand) activeBand.dataset.playbackActive = "false";

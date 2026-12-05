@@ -66,6 +66,18 @@ describe("the song plays the workspace's notes (P10.2 §2)", () => {
     expect(Math.min(...notes.map((note) => note.startBeat))).toBe(0);
     expect(notes.some((note) => note.velocity === 46)).toBe(false);
   });
+
+  // V420-UI-3: a card sounds to its end (the old player stopped at 90%).
+  it("holds each card's notes to the card's end (no 10% gap)", () => {
+    const model = fresh();
+    const card = model.cards[0]!;
+    const notes = songPlaybackNotes(model, timeline, 0, 120).filter((note) => note.startBeat === card.start);
+    expect(notes.length).toBeGreaterThan(0);
+    for (const note of notes) {
+      expect(note.durationBeats).toBeCloseTo(Math.max(0.4 * 120 / 60, card.duration), 6);
+      expect(note.durationBeats).toBeGreaterThan(card.duration * 0.9);
+    }
+  });
 });
 
 describe("the metronome in song playback (P10.2 §6)", () => {

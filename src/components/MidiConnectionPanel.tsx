@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useId, useRef, type RefObject } from "react";
 import { useStore } from "zustand";
 import { connectionController } from "../liveMidi/connectionController";
 import { MIDI_PANEL_HEADING, type MidiConnectionKind } from "../liveMidi/connectionView";
@@ -6,7 +6,8 @@ import { defaultLiveMidiStore } from "../liveMidi/defaultLiveMidiStore";
 import { resolvePreferredInput } from "../liveMidi/deviceSelection";
 import { closeMidiPanel, midiPanelStore, openMidiPanel } from "../liveMidi/midiPanel";
 import { useMidiConnection } from "../liveMidi/useMidiConnection";
-import { Button, HoverTip, Select } from "./ui";
+import { Button, HoverTip, Select, Switch } from "./ui";
+import { GearIcon, RefreshIcon } from "./icons";
 
 /** P14 §4: the header button and the panel it opens. Both read their state from `useMidiConnection`. */
 
@@ -22,7 +23,7 @@ const DESCRIPTION: Record<MidiConnectionKind, string> = {
   choose: "下の「使う機器」から選んでください",
 };
 
-export function MidiConnectionButton({ openLiveMidi, openSettings }: { openLiveMidi: () => void; openSettings: () => void }) {
+export function MidiConnectionButton({ openSettings }: { openSettings: () => void }) {
   const view = useMidiConnection();
   const open = useStore(midiPanelStore, (state) => state.open);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -40,16 +41,21 @@ export function MidiConnectionButton({ openLiveMidi, openSettings }: { openLiveM
       >
         <span className="lv-midi-dot" aria-hidden="true" />
         <span className="lv-midi-label">{view.label}</span>
-        {!open ? <HoverTip>MIDI 入力を選ぶ</HoverTip> : null}
+
       </button>
-      {open ? <MidiConnectionPanel anchor={buttonRef} openLiveMidi={openLiveMidi} openSettings={openSettings} /> : null}
+      {open ? <MidiConnectionPanel anchor={buttonRef} openSettings={openSettings} /> : null}
     </div>
   );
 }
 
-function MidiConnectionPanel({ anchor, openLiveMidi, openSettings }: {
+/**
+ * V411-01 §2-1: the panel is one compact stack — a status band whose right edge holds the one action the state
+ * offers, the 使う機器 row with its ↻ beside the select, the auto-connect switch, and a full-width 詳しい設定 button.
+ * The nine `MidiConnectionKind` states keep the actions they had: 接続 / もう一度試す only where connecting makes
+ * sense, 切断 everywhere else (never a stray 接続 while a device still has to be chosen).
+ */
+function MidiConnectionPanel({ anchor, openSettings }: {
   anchor: RefObject<HTMLButtonElement>;
-  openLiveMidi: () => void;
   openSettings: () => void;
 }) {
   const view = useMidiConnection();
@@ -60,6 +66,8 @@ function MidiConnectionPanel({ anchor, openLiveMidi, openSettings }: {
   // The store forgets the opener as soon as the panel closes, so keep it here for the focus return.
   const openerRef = useRef(midiPanelStore.getState().opener);
   const primaryRef = useRef<HTMLButtonElement>(null);
+  const autoId = useId();
+  const deviceLabelId = useId();
   const found = resolvePreferredInput(devices, preferred);
   const missingPreferred = Boolean(preferred && !found);
   const kind = view.kind;
@@ -96,22 +104,24 @@ function MidiConnectionPanel({ anchor, openLiveMidi, openSettings }: {
     };
   }, [anchor]);
 
-  const search = <Button key="search" size="sm" variant="neutral" onClick={() => void connectionController.refreshDevices()}>機器を探し直す</Button>;
-  const disconnect = <Button key="disconnect" size="sm" variant="neutral" onClick={() => void connectionController.disconnect()}>切断</Button>;
-  const buttons =
-    kind === "connected" || kind === "connecting" ? [disconnect, search]
-      : kind === "off" ? [<Button key="connect" ref={primaryRef} size="sm" variant="primary" onClick={() => void connectionController.connect()}>接続</Button>, search]
-        : kind === "error" ? [<Button key="retry" ref={primaryRef} size="sm" variant="primary" onClick={() => void connectionController.retry()}>もう一度試す</Button>, search]
-          : [search, disconnect];
+  const stop = (key: string) => (
+    <Button key={key} size="sm" className="lv-midi-panel-stop" onClick={() => void connectionController.disconnect()}>切断</Button>
+  );
+  const action =
+    kind === "connected" || kind === "connecting" ? stop("disconnect")
+      : kind === "off" ? <Button key="connect" ref={primaryRef} size="sm" variant="primary" onClick={() => void connectionController.connect()}>接続</Button>
+        : kind === "error" ? <Button key="retry" ref={primaryRef} size="sm" variant="primary" onClick={() => void connectionController.retry()}>もう一度試す</Button>
+          : stop("disconnect-again");
 
   return (
     <div ref={panelRef} className="lv-midi-panel" role="dialog" aria-label="MIDI 接続" data-testid="midi-panel" data-midi-kind={kind}>
       <div className="lv-midi-panel-status">
         <span className="lv-midi-dot" data-midi-kind={kind} aria-hidden="true" />
-        <div>
+        <div className="lv-midi-panel-status-text">
           <b>{MIDI_PANEL_HEADING[kind]}</b>
           <p>{[view.deviceName, kind === "error" ? undefined : DESCRIPTION[kind]].filter(Boolean).join(" · ")}</p>
         </div>
+        <div className="lv-midi-panel-actions" data-testid="midi-panel-actions">{action}</div>
       </div>
       {kind === "error" ? (
         <div className="lv-midi-panel-error" role="alert">
@@ -119,27 +129,34 @@ function MidiConnectionPanel({ anchor, openLiveMidi, openSettings }: {
         </div>
       ) : null}
       {kind === "lost" ? <div className="lv-midi-panel-warn">ほかの機器を使う時は、下で選び直してください。</div> : null}
-      <label className="lv-midi-panel-field">
-        <span>使う機器</span>
-        <Select
-          value={found?.backendId ?? (missingPreferred ? "__missing__" : "")}
-          onChange={(event) => {
-            if (event.target.value && event.target.value !== "__missing__") void connectionController.chooseDevice(event.target.value);
-          }}
-        >
-          {!found && !missingPreferred ? <option value="">{devices.length === 0 ? "機器がありません" : "選んでください"}</option> : null}
-          {missingPreferred && preferred ? <option value="__missing__" disabled>{preferred.name}（見つかりません）</option> : null}
-          {devices.map((device) => <option key={device.backendId} value={device.backendId}>{device.name}</option>)}
-        </Select>
-      </label>
-      <div className="lv-midi-panel-buttons">{buttons}</div>
-      <label className="lv-midi-panel-check">
-        <input type="checkbox" checked={autoConnect} onChange={(event) => connectionController.setAutoConnect(event.target.checked)} />
-        起動した時に自動でつなぐ
-      </label>
-      <div className="lv-midi-panel-links">
-        <button type="button" onClick={() => { closeMidiPanel(); openSettings(); }}>詳しい設定…</button>
-        <button type="button" onClick={() => { closeMidiPanel(); openLiveMidi(); }}>Live MIDI（ミニ表示）を開く</button>
+      <div className="lv-midi-panel-field">
+        <span id={deviceLabelId}>使う機器</span>
+        <div className="lv-midi-panel-device">
+          <Select
+            aria-labelledby={deviceLabelId}
+            value={found?.backendId ?? (missingPreferred ? "__missing__" : "")}
+            onChange={(event) => {
+              if (event.target.value && event.target.value !== "__missing__") void connectionController.chooseDevice(event.target.value);
+            }}
+          >
+            {!found && !missingPreferred ? <option value="">{devices.length === 0 ? "機器がありません" : "選んでください"}</option> : null}
+            {missingPreferred && preferred ? <option value="__missing__" disabled>{preferred.name}（見つかりません）</option> : null}
+            {devices.map((device) => <option key={device.backendId} value={device.backendId}>{device.name}</option>)}
+          </Select>
+          <button type="button" className="lv-midi-panel-refresh lv-tip-host" aria-label="再検出" onClick={() => void connectionController.refreshDevices()}>
+            <RefreshIcon size={16} />
+            <HoverTip placement="top" end>再検出</HoverTip>
+          </button>
+        </div>
+      </div>
+      <div className="lv-midi-panel-auto">
+        <span id={autoId}>起動時に自動接続</span>
+        <Switch checked={autoConnect} onChange={(checked) => connectionController.setAutoConnect(checked)} aria-labelledby={autoId} />
+      </div>
+      <div className="lv-midi-panel-footer">
+        <Button variant="neutral" className="w-full justify-start" onClick={() => { closeMidiPanel(); openSettings(); }}>
+          <span className="flex min-w-0 items-center gap-2"><GearIcon size={16} />詳しい設定を開く</span>
+        </Button>
       </div>
     </div>
   );

@@ -37,10 +37,13 @@ import {
   type TextProgressionConvertedDraft,
 } from "../components/capture/TextProgressionCapturePanel";
 import { textProgressionDraftSavePayload } from "../domain/textProgressionDraft";
-import type { TasteBlock } from "../domain/nextChordSuggestions/tasteProfile";import { PreAnalysisWorkspace } from "../components/pre-analysis/PreAnalysisWorkspace";
+import type { TasteBlock } from "../domain/nextChordSuggestions/tasteProfile";
+import type { TextIntakeSeed } from "../domain/customDrill/intake";
+import { PreAnalysisWorkspace } from "../components/pre-analysis/PreAnalysisWorkspace";
 import { Button, LoadingState, StatusMessage } from "../components/ui";
 import { useWorkspaceBassline } from "./capture/workspaceBassline";
 import { useCaptureIntake } from "./capture/useCaptureIntake";
+import { clearCaptureSession, useCaptureSession } from "./capture/captureSessionStore";
 import { useCaptureSave } from "./capture/useCaptureSave";
 import { CaptureEntry } from "./capture/CaptureEntry";
 import { CorrectionWorkspace } from "../components/correction-workspace/CorrectionWorkspace";
@@ -50,9 +53,6 @@ import {
   buildSplitAnalysisRequest,
   deriveSplitSession,
   restorePartNames,
-  type ExcludedPart,
-  type PartMap,
-  type PartSplits,
 } from "../domain/preAnalysisParts/splitSession";
 import { partNames } from "../components/pre-analysis/sessionView";
 import { analysisSessionVoiceContributionPreset } from "../domain/midi/preAnalysis";
@@ -67,6 +67,8 @@ import {
 
 interface CaptureViewProps {
   initialInputMode?: CaptureInputMode;
+  /** V420-CD-5: a chord progression opens the text intake with its own text, title and memo. */
+  textIntakeSeed?: TextIntakeSeed;
   ideas: SongIdea[];
   analysis: AnalysisState;
   analyzeMidiBytes: (
@@ -141,14 +143,6 @@ export function captureAnalysisTargetLabel(
 }
 
 /** What the analysis left out of a split part, kept after the analysis to put the notes back for display. */
-interface AnalysisSplitState {
-  /** The analysis it belongs to: the result's `sourceFingerprint` is the request's `analysisFingerprint`. */
-  fingerprint: string | undefined;
-  excluded: readonly ExcludedPart[];
-  map: PartMap;
-  names: ReadonlyMap<string, string>;
-  channels: ReadonlyMap<string, number>;
-}
 export interface CaptureAnalysisRunSummary {
   preset: "standard" | "harmonic-core";
   amplifiedVoiceCount: number;
@@ -229,12 +223,15 @@ export function CaptureView(props: CaptureViewProps) {
     controller = playbackController,
     analysisInput,
     onPracticeSavedText,
+    textIntakeSeed,
   } = props;
   const { sound: previewSound } = usePreviewSound();
   const [captureInputMode, setCaptureInputMode] = useState<CaptureInputMode>(initialInputMode);
-  // 「線で分ける」 (P15-02): the lines (session-only), and what the last analysis left out of split parts.
-  const [partSplits, setPartSplits] = useState<PartSplits>({});
-  const [analysisSplit, setAnalysisSplit] = useState<AnalysisSplitState>();
+  // V420-REL 1-4: 「線で分ける」 and what the last analysis left out live above the screen (see captureSessionStore).
+  const partSplits = useCaptureSession((state) => state.partSplits);
+  const setPartSplits = useCaptureSession((state) => state.setPartSplits);
+  const analysisSplit = useCaptureSession((state) => state.analysisSplit);
+  const setAnalysisSplit = useCaptureSession((state) => state.setAnalysisSplit);
   const captureViewMountedRef = useRef(true);
   useEffect(() => {
     captureViewMountedRef.current = true;
@@ -316,14 +313,6 @@ export function CaptureView(props: CaptureViewProps) {
       ...(analysisInput?.roleOverrides ? { roleOverrides: analysisInput.roleOverrides } : {}),
     }, reviewThresholds);
   }, [analysis.sourceData, analysis.sourceVoices, analysisInput?.roleOverrides, analysisSplit, result]);
-  // Lines belong to the files that are open: a new set of files starts without any.
-  const hasPreAnalysisSession = preAnalysisSession !== undefined;
-  useEffect(() => {
-    if (!hasPreAnalysisSession) {
-      setPartSplits((current) => (Object.keys(current).length ? {} : current));
-      setAnalysisSplit(undefined);
-    }
-  }, [hasPreAnalysisSession]);
   const analysisTargetLabel = useMemo(
     () => captureAnalysisTargetLabel(
       preAnalysisSession?.voices,
@@ -442,6 +431,7 @@ export function CaptureView(props: CaptureViewProps) {
         disabled={false} onChange={changeCaptureInputMode}>
         <div className="lv-capture-content lv-capture-text-content grid gap-5">
           <TextProgressionCapturePanel
+            {...(textIntakeSeed ? { seed: textIntakeSeed } : {})}
             showRomanNumerals={showRomanNumerals}
             vaultTasteBlocks={tasteBlocksOf(ideas)}
             onSaveStandard={saveStandardTextProgression}
@@ -477,6 +467,7 @@ export function CaptureView(props: CaptureViewProps) {
               const next = removeMidiSource(preAnalysisSession, sourceId);
               if (next) setPreAnalysisSession(next);
             }}
+            onCancel={() => { stopCapturePlayback(controller); clearCaptureSession(); }}
             onAnalyze={() => {
               if (!master) return;
               try {
@@ -594,6 +585,7 @@ export function CaptureView(props: CaptureViewProps) {
               },
               onCopyMemo: copyMemo,
               renderBassline: (ready) => workspaceBassline.panel(ready.candidate),
+              basslineOn: (ready) => workspaceBassline.optedIn(ready.candidate),
             }}
             {...(preAnalysisSession ? {
               onPartSettings: () => {

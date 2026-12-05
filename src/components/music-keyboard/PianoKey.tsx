@@ -25,6 +25,7 @@ interface PianoKeyProps {
   /** Dojo appearance: how much larger the answer marks and the finger marks are drawn (1 as before). */
   markScale?: number;
   missingGuide?: boolean;
+  guideCommon?: boolean;
   /** P23-51 (dojo only): the answer's mark on this key after a wrong answer — played and right, played and wrong, or a chord tone not played. */
   resultMark?: "hit" | "wrong" | "miss";
   /** P25-10 I4 (default appearance): the play-along's green ● / red ×, drawn over the guide colours. */
@@ -56,6 +57,7 @@ export const PianoKey = memo(function PianoKey({
   colorGuideHands = false,
   markScale = 1,
   missingGuide = false,
+  guideCommon,
   resultMark,
   playAlongMark,
 }: PianoKeyProps) {
@@ -71,6 +73,9 @@ export const PianoKey = memo(function PianoKey({
   const isGuide = visualState === "guide"
     || visualState === "guide-and-held"
     || visualState === "guide-and-sustained";
+  const commonRing = appearance === "dojo" && isGuide && guideCommon === true && !missingGuide;
+  /** V420 2-7: `common` for a key the previous chord already holds, `move` for the others; absent when the stage did not say. */
+  const guideKind = guideCommon === undefined || !isGuide ? undefined : guideCommon ? "common" : "move";
   const isSustained = visualState === "sustained"
     || visualState === "guide-and-sustained";
 
@@ -80,11 +85,11 @@ export const PianoKey = memo(function PianoKey({
       : resultMark === "wrong" ? black ? "#7a2f36" : "#f6c5c9"
       : visualState === "held-foreign" ? black ? "#c4505a" : "#ffb3b8"
       : isHeld ? black ? "#4f7fd6" : "#8fb7ff" : black ? "#1a2230" : "#d5dce5";
-    return <g data-midi-note={note} data-key-kind={black ? "black" : "white"} data-visual-state={visualState} data-guide-hand={guideHand} data-missing-guide={missingGuide || undefined} data-result-mark={resultMark}>
+    return <g data-midi-note={note} data-key-kind={black ? "black" : "white"} data-visual-state={visualState} data-guide-hand={guideHand} data-missing-guide={missingGuide || undefined} data-result-mark={resultMark} data-guide-kind={guideKind}>
       {!concealNoteName ? <title>{`${formatMidiNoteForDisplay(note, octaveConvention, accidentalStyle)}${fingerLabel ? `, ${fingerLabel}` : ""}`}</title> : null}
       <rect x={x} y={0} width={width} height={height} fill={fill} stroke="#0a1019" strokeWidth={1} rx={black ? 3 : 5}/>
       {resultMark !== undefined ? <ResultMarkGlyph mark={resultMark} black={black} cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 7 : 9) * markScale}/> : null}
-      {isGuide && resultMark === undefined ? <circle data-answer-marker aria-hidden="true" cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 5 : 6) * markScale} fill={missingGuide ? "none" : answerColor} stroke={missingGuide ? answerColor : "#0a1019"} strokeWidth={2} strokeDasharray={missingGuide ? "3 2" : undefined}/> : null}
+      {isGuide && resultMark === undefined ? <circle data-answer-marker aria-hidden="true" cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 5 : 6) * markScale} fill={missingGuide || commonRing ? "none" : answerColor} stroke={missingGuide || commonRing ? answerColor : "#0a1019"} strokeWidth={2} opacity={commonRing ? 0.75 : undefined} strokeDasharray={missingGuide ? "3 2" : undefined}/> : null}
       <FingerLabel label={fingerLabel} geometry={geometry} hand={guideHand} dojo scale={markScale}/>
       {isSustained ? <line aria-hidden="true" x1={x+3} x2={x+width-3} y1={height-10} y2={height-10} stroke="#8bd7ff" strokeWidth={2}/> : null}
       {label && !black ? <text data-c-label={label} x={x+width/2} y={height-4} textAnchor="middle" fontSize={10} fill="#45536a">{label}</text> : null}
@@ -97,6 +102,7 @@ export const PianoKey = memo(function PianoKey({
       data-key-kind={black ? "black" : "white"}
       data-visual-state={visualState}
       data-guide-hand={guideHand}
+      data-guide-kind={guideKind}
     >
       {!concealNoteName ? (
         <title>{`${formatMidiNoteForDisplay(note, octaveConvention, accidentalStyle)} (${note})${fingerLabel ? `, ${fingerLabel}` : ""}${guideBass ? "、ベースの参考音" : ""}`}</title>

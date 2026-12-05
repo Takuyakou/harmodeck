@@ -1,0 +1,62 @@
+// @vitest-environment jsdom
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { DrillChartChord, DrillPackV1 } from "../../domain/customDrill/types";
+import type { DrillChordVoicing } from "../../domain/customDrill/voicing";
+import { ChartCards } from "./DrillLane";
+
+/**
+ * V420-UI-1: a chart card plays the chord's own model voicing (`[bass, ...rh]`) — the tone the
+ * lane judges — and a disabled card plays nothing.
+ */
+
+const { preview } = vi.hoisted(() => ({ preview: vi.fn(async () => undefined) }));
+vi.mock("../../audio/chordPreview", () => ({ previewChord: preview }));
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const pack = {
+  schemaVersion: 1, kind: "comping", title: "テスト", goal: "", focus: "", key: "C", timeSignature: "4/4",
+  bpm: 100, slotsPerBeat: 2, chart: "| Dm7 | G7 |", pattern: { rh: ["X.X.|X..X"], lh: ["B...|B..."] },
+} as DrillPackV1;
+const chords: readonly DrillChartChord[] = [
+  { chord: { root: 2, quality: "min7", tensions: [], label: "Dm7" }, label: "Dm7", startSlot: 0, endSlot: 4 },
+  { chord: { root: 7, quality: "dom7", tensions: [], label: "G7" }, label: "G7", startSlot: 4, endSlot: 8 },
+];
+const sets = { required: new Set<number>(), allowed: new Set<number>(), tones: new Set<number>(), tensions: new Set<number>() };
+const voicings: readonly DrillChordVoicing[] = [
+  { rh: [60, 65, 69], bass: 38, fifth: 45, split: 60, rhSets: sets },
+  { rh: [59, 65, 67], bass: 43, fifth: 50, split: 59, rhSets: sets },
+];
+let host: HTMLDivElement;
+
+afterEach(() => { host?.remove(); preview.mockClear(); });
+
+function render(overrides: { readonly disabled?: boolean } = {}) {
+  host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  act(() => root.render(
+    <ChartCards pack={pack} chords={chords} voicings={voicings} sound="electric-piano" {...overrides} />,
+  ));
+  return { root, cards: () => host.querySelectorAll<HTMLButtonElement>(".cd-chart .cd-chart-card") };
+}
+
+describe("ChartCards (V420-UI-1 item 15)", () => {
+  it("plays the card's model voicing when it is pressed", () => {
+    const { cards } = render();
+    expect(cards()).toHaveLength(2);
+    act(() => cards()[0]!.click());
+    expect(preview).toHaveBeenCalledTimes(1);
+    expect(preview.mock.calls[0]).toEqual([chords[0]!.chord, "electric-piano", {}, [38, 60, 65, 69]]);
+    act(() => cards()[1]!.click());
+    expect(preview.mock.calls[1]).toEqual([chords[1]!.chord, "electric-piano", {}, [43, 59, 65, 67]]);
+  });
+
+  it("plays nothing while the cards are disabled", () => {
+    const { cards } = render({ disabled: true });
+    act(() => cards()[0]!.click());
+    expect(preview).not.toHaveBeenCalled();
+  });
+});

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { TransportButton } from "./TransportButton";
-import { HoverTip } from "./ui";
 
 type ButtonExtras = { "aria-label"?: string; "aria-pressed"?: boolean; title?: string; "data-testid"?: string };
 
@@ -19,6 +18,11 @@ export interface PlaybackRowProps {
   onBeginning: () => void;
   loop: boolean;
   onLoop: (loop: boolean) => void;
+  /**
+   * V411-02 §3-4-2: the words under ↻ ループ (the screen knows whether a range loops, the whole song does, or
+   * nothing can loop yet). Drawn as the shared chip; the button stays the host while disabled.
+   */
+  loopTip?: string;
   disabled?: boolean;
   primaryDisabled?: boolean;
   loopDisabled?: boolean;
@@ -37,13 +41,16 @@ export interface PlaybackRowProps {
  * what loops and the keys stay with each screen.
  */
 export function PlaybackRow({
-  label, status, pausable, onPrimary, onStop, onBeginning, loop, onLoop, disabled = false, primaryDisabled = false,
+  label, status, pausable, onPrimary, onStop, onBeginning, loop, onLoop, loopTip, disabled = false, primaryDisabled = false,
   loopDisabled = false, primaryProps, stopProps, beginningProps, loopProps, className = "", children,
 }: PlaybackRowProps) {
   const primaryLabel = status === "playing" ? (pausable ? "Ⅱ 一時停止" : "■ 停止") : status === "paused" ? "▶ 再開" : "▶ 再生";
+  // V420-REL 1-9: while it sounds, the first button is the one that stops the sound — on a screen with a pause
+  // (Ⅱ 一時停止) and without one (■ 停止) alike — so it takes the Vault's rose, not the play row's teal.
+  const stopping = status === "playing";
   return (
     <div className={`lv-playback-row ${className}`} role="group" aria-label={label}>
-      <TransportButton variant="primary" fixedPrimary disabled={disabled || primaryDisabled} onClick={onPrimary} {...primaryProps}>
+      <TransportButton variant="primary" fixedPrimary disabled={disabled || primaryDisabled} data-stopping={stopping ? "true" : undefined} onClick={onPrimary} {...primaryProps}>
         {primaryLabel}
       </TransportButton>
       {pausable ? (
@@ -51,9 +58,9 @@ export function PlaybackRow({
           ■ 停止
         </TransportButton>
       ) : null}
-      <TransportButton className="lv-tip-host" variant="neutral" disabled={disabled} aria-label="最初から" onClick={onBeginning} {...beginningProps}>
+      {/* V411-02 §3-1: the words say 最初から; no chip repeats them. */}
+      <TransportButton variant="neutral" disabled={disabled} aria-label="最初から" onClick={onBeginning} {...beginningProps}>
         |◀<span className="lv-playback-word"> 最初から</span>
-        <HoverTip placement="top">最初から</HoverTip>
       </TransportButton>
       <TransportButton
         variant="loop"
@@ -61,10 +68,12 @@ export function PlaybackRow({
         disabled={disabled || loopDisabled}
         aria-pressed={loop}
         aria-label={`ループ ${loop ? "ON" : "OFF"}`}
+        className={loopTip ? "lv-tip-host" : undefined}
         onClick={() => onLoop(!loop)}
         {...loopProps}
       >
         ↻<span className="lv-playback-word"> ループ</span>
+
       </TransportButton>
       {children}
     </div>

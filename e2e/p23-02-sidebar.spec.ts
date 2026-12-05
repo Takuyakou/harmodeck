@@ -51,7 +51,7 @@ test("集める sits above 取り込む, and 練習 above Voicing Loop", async (
     if (child.classList.contains("lv-sidebar-rule")) return "(線)";
     return child.querySelector(".lv-nav-label")?.textContent?.trim() ?? "";
   }));
-  expect(order).toEqual(["ホーム", "集める", "取り込む", "Vault", "練習", "Voicing Loop", "Chord Dojo", "Bass Practice", "(線)", "Live MIDI", "設定"]);
+  expect(order).toEqual(["ホーム", "集める", "取り込む", "Vault", "練習", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "(線)", "Live MIDI", "設定"]);
 });
 
 test("Vault shows how many progressions there are, and the button is still called Vault", async ({ page }) => {

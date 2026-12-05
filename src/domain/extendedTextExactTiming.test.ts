@@ -9,8 +9,18 @@ describe("P8.8.1 exact Extended timing", () => {
     expect(result.slots).toHaveLength(slotCount);
     expect(result.slots.every(slot => Number.isSafeInteger(slot.startTick)
       && Number.isSafeInteger(slot.durationTicks))).toBe(true);
-    expect(result.slots.map(slot => slot.startTick))
-      .toEqual(Array.from({ length: slotCount }, (_, index) => index * 4 * EXTENDED_TEXT_TIMING_PPQ / slotCount));
+    // V420-REL 1-10: 4/4 で 3 つは 2・1・1 拍（前から余りを配る）。ほかの数は今までどおり等分。
+    const frontWeighted = slotCount < 4 && 4 % slotCount !== 0;
+    const starts: number[] = [];
+    let cursor = 0;
+    for (let index = 0; index < slotCount; index += 1) {
+      starts.push(cursor);
+      const beats = frontWeighted
+        ? Math.floor(4 / slotCount) + (index < 4 % slotCount ? 1 : 0)
+        : 4 / slotCount;
+      cursor += beats * EXTENDED_TEXT_TIMING_PPQ;
+    }
+    expect(result.slots.map(slot => slot.startTick)).toEqual(starts);
     expect(result.slots.reduce((total, slot) => total + slot.durationTicks, 0))
       .toBe(4 * EXTENDED_TEXT_TIMING_PPQ);
     expect(result.harmonicSpans).toHaveLength(1);

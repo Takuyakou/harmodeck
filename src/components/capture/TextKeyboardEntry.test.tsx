@@ -112,7 +112,6 @@ describe("P24-06 鍵盤で入れる", () => {
       expect(query(harness.container, "keyboard-keys")?.getAttribute("aria-label")).toContain("押さえている音");
       // P25-03 C10: the card's dots say where the sound came from (the band stays away while the entry is on).
       const card = query<HTMLElement>(harness.container, "text-preview-band");
-      expect(card?.getAttribute("title")).toBe("Cmaj7 · 鍵盤で弾いた音");
       expect([...card!.querySelectorAll<HTMLElement>('[data-testid="text-card-dot"]')].map((dot) => Number(dot.dataset.note))).toEqual([48, 52, 55, 59]);
       expect(harness.container.querySelector('[data-testid="text-card-dock"]')).toBeNull();
     } finally {

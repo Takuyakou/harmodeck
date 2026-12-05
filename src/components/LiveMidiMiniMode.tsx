@@ -8,6 +8,7 @@ import { useMidiConnection } from "../liveMidi/useMidiConnection";
 import type { LiveMidiWindowSnapshot } from "../liveMidi/windowProtocol";
 import { Button, HoverTip, IconButton, Select, StatusMessage } from "./ui";
 import { LiveMidiKeyStrip } from "./LiveMidiKeyStrip";
+import { TruncText } from "./ui/TruncText";
 
 /** How many chords of the trail the bottom row shows (the newest is on the right). */
 const TRAIL_LENGTH = 9;
@@ -92,7 +93,7 @@ export function LiveMidiMiniMode({
           <span className="lv-live-mini-back-text">メイン画面</span>
           <HoverTip placement="top" start>{copy.showMain}</HoverTip>
         </Button>
-        <label className="lv-live-mini-device" data-status={status} data-midi-kind={connection.kind} title={connection.label}>
+        <label className="lv-live-mini-device" data-status={status} data-midi-kind={connection.kind}>
           <span className="lv-live-mini-dot" aria-hidden="true" />
           <span className="sr-only">{copy.chooseDevice}</span>
           <Select
@@ -129,13 +130,13 @@ export function LiveMidiMiniMode({
               </Button>
             )}
           >
-            <p className="truncate" title={error}>{error}</p>
+            <TruncText as="p" className="truncate" text={error} />
           </StatusMessage>
         ) : noDevice ? (
           <div className="lv-live-mini-message" data-testid="live-midi-mini-no-device">
             <p className="lv-live-mini-message-title">MIDI 機器がつながっていません</p>
             <p className="lv-live-mini-message-text">鍵盤をつなぐと、自動で見つけます。</p>
-            <Button variant="neutral" size="sm" onClick={refreshDevices}>探し直す</Button>
+            <Button variant="neutral" size="sm" onClick={refreshDevices}>再検出</Button>
           </div>
         ) : (
           <>
@@ -171,12 +172,12 @@ export function LiveMidiMiniMode({
               <span className="lv-live-mini-history-label">{entry.label}</span>
               <button
                 type="button"
-                className="lv-live-mini-history-remove"
+                className="lv-live-mini-history-remove lv-tip-host"
                 aria-label={`${entry.label} を消す`}
-                title={`${entry.label} を消す`}
                 onClick={() => removeHistoryEntry(entry.id)}
               >
                 <X aria-hidden="true" size={16} />
+                <HoverTip>{`${entry.label} を消す`}</HoverTip>
               </button>
             </span>
           )) : <span className="lv-live-mini-trail-empty">弾いたコードが、ここに並びます。</span>}

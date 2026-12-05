@@ -12,6 +12,7 @@ import {
   HomeIcon,
   ImportIcon,
   LiveMidiIcon,
+  PracticeIcon,
   SettingsIcon,
   VaultIcon,
   VoicingLoopIcon,
@@ -49,10 +50,12 @@ interface AppShellProps {
   openVoicingLoop: () => void;
   openChordDojo?: () => void;
   openBassPractice?: () => void;
+  openCustomDrill?: () => void;
   onSearch?: () => void;
   voicingLoopActive?: boolean;
   bassPracticeActive?: boolean;
   bassPracticeAvailable?: boolean;
+  customDrillActive?: boolean;
   settingsOpen?: boolean;
   /** 「標準のタイトルバーを使う」: the OS draws the title bar, so the shell does not. */
   standardTitleBar?: boolean;
@@ -89,6 +92,7 @@ export function AppShell({
   openVoicingLoop,
   openChordDojo,
   openBassPractice,
+  openCustomDrill,
   pageNavigation,
   pageTitle,
   pageSubtitle,
@@ -100,6 +104,7 @@ export function AppShell({
   voicingLoopActive = false,
   bassPracticeActive = false,
   bassPracticeAvailable = true,
+  customDrillActive = false,
   vaultCount,
 }: AppShellProps) {
   const playback = usePlaybackState(controller);
@@ -135,7 +140,7 @@ export function AppShell({
     saveSidebarCollapsed(next);
   };
   const practiceView = view === "practice";
-  const chordDojoActive = practiceView && !voicingLoopActive && !bassPracticeActive;
+  const chordDojoActive = practiceView && !voicingLoopActive && !bassPracticeActive && !customDrillActive;
 
   return (
     <div className="lv-app-frame" data-standard-title-bar={standardTitleBar || undefined} data-sidebar-collapsed={collapsed}>
@@ -164,8 +169,10 @@ export function AppShell({
             {bassPracticeAvailable ? (
               <NavItem nav="bass-practice" label="Bass Practice" icon={BassPracticeIcon} collapsed={collapsed} active={!settingsOpen && bassPracticeActive} onClick={openBassPractice ?? (() => setView("practice"))} mark="BP" />
             ) : null}
+            <NavItem nav="custom-drill" label="Custom Drill" icon={PracticeIcon} collapsed={collapsed} active={!settingsOpen && customDrillActive} onClick={openCustomDrill ?? (() => setView("practice"))} mark="DR" />
             <div className="lv-sidebar-rule" role="separator" />
             <NavItem nav="live-midi" label="Live MIDI" icon={LiveMidiIcon} collapsed={collapsed} active={false} onClick={openLiveMidi} />
+
             <NavItem nav="settings" label="設定" icon={SettingsIcon} collapsed={collapsed} active={settingsOpen} onClick={openSettings} />
           </nav>
           <div className="lv-sidebar-footer">
@@ -191,7 +198,7 @@ export function AppShell({
               {pageNavigation && collapsed ? <div className="lv-header-practice-tabs hidden min-w-0 lg:block">{pageNavigation}</div> : null}
             </div>
             <div className="lv-app-header-actions" data-global-actions>
-              <MidiConnectionButton openLiveMidi={openLiveMidi} openSettings={openMidiSettings} />
+              <MidiConnectionButton openSettings={openMidiSettings} />
               <GlobalPreviewSoundSelector copy={copy} />
               <GlobalMidiMonitorMuteButton />
               <GlobalBpmField />
@@ -232,7 +239,7 @@ function NavItem({
   label: string;
   nav: string;
   onClick: () => void;
-  mark?: "VL" | "CD" | "BP";
+  mark?: "VL" | "CD" | "BP" | "DR";
   count?: number;
 }) {
   // The tooltip is position: fixed (the nav scrolls, so an absolute one would widen it); place it on hover/focus.

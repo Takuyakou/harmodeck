@@ -46,7 +46,6 @@ test("P17-02 bar row: right-click removes the bar, closes the gap, and Ctrl+Z re
   await expect(workspace(page).getByTestId("correction-edit-count")).toContainText("1");
   // The card that was on bar 3 now sits on bar 2.
   await expect(cards(page).nth(1)).toHaveAttribute("aria-label", /^2小節1拍/);
-  await expect(workspace(page).getByTestId("correction-position")).toContainText("7小節");
 
   await page.keyboard.press("Control+z");
   await expect(cards(page)).toHaveCount(8);
@@ -99,7 +98,7 @@ test("P17-02 saving: a range that crosses the cut says so; a range after it does
   await openVault(page);
   const row = page.locator(".lv-vault-row").filter({ hasText: "P17-02 詰めた進行" });
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   const detail = page.locator("[data-progression-detail-view]");
   await expect(detail).toBeVisible();
   for (const name of names.split(/\s+/).filter(Boolean).slice(0, 4)) await expect(detail).toContainText(name);
@@ -120,7 +119,6 @@ test("P17-02 recommended ranges: they move with the cut, and the ones touching i
  test("P17-02 after a cut: the song still plays from the start over the remaining bars", async ({ page }) => {
    await importScenario(page, "plain-8");
    await cutBarFromRuler(page, 2);
-   await expect(workspace(page).getByTestId("correction-position")).toContainText("7小節");
    await workspace(page).getByTestId("correction-play-song").click();
    await expect(workspace(page).getByTestId("correction-play-song")).toHaveAttribute("aria-pressed", "true");
    await page.waitForTimeout(250);

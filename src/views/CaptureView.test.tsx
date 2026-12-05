@@ -297,4 +297,28 @@ describe("CaptureView result (the correction workspace, P10.0-07)", () => {
     expect(view.container.querySelector('[data-testid="correction-save-range"]')?.textContent).toContain("保存済み");
     await view.dispose();
   });
+
+  it("V411-02 §3-4-6: pressing the chosen segment again lets the range go", async () => {
+    const view = await renderCapture(workspaceAnalysis());
+    const chip = () => view.container.querySelector('[data-testid="correction-range-chip"]');
+    const segments = () => [...view.container.querySelectorAll<HTMLButtonElement>('[data-testid="correction-segment"]')];
+    expect(chip()).toBeNull();
+
+    await act(async () => segments()[0]!.click());
+    expect(chip()).not.toBeNull();
+
+    // 同じ帯をもう一度: 選択が外れる。
+    await act(async () => segments()[0]!.click());
+    expect(chip()).toBeNull();
+
+    // A different band still takes the range.
+    await act(async () => segments()[0]!.click());
+    const labels = segments().map((segment) => segment.textContent);
+    if (segments()[1]) {
+      await act(async () => segments()[1]!.click());
+      expect(chip()).not.toBeNull();
+      expect(labels.length).toBeGreaterThan(0);
+    }
+    await view.dispose();
+  });
 });

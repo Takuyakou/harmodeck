@@ -33,7 +33,7 @@ async function openVoicingLoopFromHome(page: Page) {
 
 async function practiceOnceInDojo(page: Page) {
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: "進行を開く" }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: "開いて編集" }).click();
   await practiceFromVault(page, "Chord Dojo");
   await expect(page.locator("[data-dojo-screen='practice']")).toBeVisible();
   const reveal = page.getByRole("button", { name: "答えを見る（Space）" });

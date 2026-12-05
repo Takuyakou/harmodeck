@@ -139,6 +139,39 @@
     white-space: nowrap;
   }
 
+  /* V411-01 §1-2: the name keeps its single line; the equalizer sits beside it while the loop sounds. */
+  .lv-home-loop-heading {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .lv-home-loop-heading > .lv-home-loop-title {
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .lv-home-eq {
+    display: inline-flex;
+    height: 14px;
+    flex: none;
+    align-items: flex-end;
+    gap: 2.5px;
+    color: #fb7185;
+  }
+
+  .lv-home-eq > i {
+    width: 2.5px;
+    height: 4px;
+    border-radius: 2px;
+    background: currentColor;
+    animation: lvPlayingMark 700ms ease-in-out infinite;
+  }
+
+  .lv-home-eq > i:nth-child(2) { animation-duration: 850ms; animation-delay: -180ms; }
+  .lv-home-eq > i:nth-child(3) { animation-duration: 950ms; animation-delay: -360ms; }
+
   /* P23-65: ♥ · 他のループ · MIDI を DAW へ — one row, centred on the same line. */
   .lv-home-loop-tools {
     display: flex;
@@ -185,12 +218,27 @@
     background: var(--lv-accent);
     box-shadow: var(--lv-primary-glow);
     color: var(--lv-text-on-accent);
-    transition: box-shadow var(--lv-motion-fast) var(--lv-ease-standard);
+    transition: box-shadow var(--lv-motion-fast) var(--lv-ease-standard),
+      background-color var(--lv-motion-fast) var(--lv-ease-standard),
+      border-color var(--lv-motion-fast) var(--lv-ease-standard),
+      color var(--lv-motion-fast) var(--lv-ease-standard);
   }
 
-  .lv-home-loop-play:hover,
-  .lv-home-loop-play[aria-pressed="true"] {
+  .lv-home-loop-play:hover {
     box-shadow: var(--lv-primary-glow-hover);
+  }
+
+  /* V411-01 §1-2: a sounding 今日のループ shows the stop action, so it takes the Vault's rose, not the teal play colour. */
+  .lv-home-loop-play[aria-pressed="true"] {
+    border: 2px solid rgba(251, 113, 133, 0.68);
+    background: #2b1d28;
+    box-shadow: 0 0 20px rgba(251, 113, 133, 0.34);
+    color: #fecdd3;
+  }
+
+  .lv-home-loop-play[aria-pressed="true"]:hover {
+    background: #382433;
+    box-shadow: 0 0 20px rgba(251, 113, 133, 0.34);
   }
 
   /* T1: one box per chord, as wide as it lasts; the top edge is the chord's role colour when the key is known. */
@@ -254,6 +302,11 @@
     opacity: 1;
     box-shadow: 0 0 6px var(--lv-accent);
   }
+
+  /* V420-UI-3: a note that stays into the next chord runs across the gap between the cells. */
+  .lv-home-roll { --lv-roll-gap: var(--lv-space-1); }
+  .lv-home-roll-note[data-tie-right] { right: calc(-1 * var(--lv-roll-gap)); }
+  .lv-home-roll-note[data-tie-left] { left: 0; }
 
   .lv-home-roll-head {
     position: absolute;
@@ -529,12 +582,38 @@
     border-radius: 50%;
     background: var(--lv-surface-overlay);
     color: var(--lv-text-secondary);
+    transition: background-color var(--lv-motion-fast) var(--lv-ease-standard),
+      border-color var(--lv-motion-fast) var(--lv-ease-standard),
+      color var(--lv-motion-fast) var(--lv-ease-standard);
   }
 
-  .lv-home-recent-row:hover .lv-home-round-play,
-  .lv-home-round-play[aria-pressed="true"] {
+  .lv-home-recent-row:hover .lv-home-round-play:not([aria-pressed="true"]) {
     background: var(--lv-accent);
     color: var(--lv-text-on-accent);
+  }
+
+  /* V411-01 §1-2: the sounding row's button is the stop action in the Vault's rose. */
+  .lv-home-round-play[aria-pressed="true"] {
+    border: 1.5px solid rgba(251, 113, 133, 0.68);
+    background: #2b1d28;
+    color: #fecdd3;
+  }
+
+  .lv-home-round-play[aria-pressed="true"]:hover {
+    background: #382433;
+  }
+
+  /* V411-01 §1-2: 続きから's 停止 uses the same rose; the neutral button keeps its 1.5px frame and 13px label. */
+  .lv-home-continue [data-stopping="true"] {
+    border: 1.5px solid rgba(251, 113, 133, 0.55);
+    background: #2b1d28;
+    color: #fecdd3;
+  }
+
+  .lv-home-continue [data-stopping="true"]:hover {
+    border-color: rgba(251, 113, 133, 0.55);
+    background: #382433;
+    color: #fecdd3;
   }
 
   /* 取り込む */
@@ -927,10 +1006,16 @@
     background: var(--lv-surface-overlay);
   }
 
-  .lv-home-key-row:hover .lv-home-key-play,
-  .lv-home-key-row[aria-pressed="true"] .lv-home-key-play {
+  .lv-home-key-row:not([aria-pressed="true"]):hover .lv-home-key-play {
     background: var(--lv-accent);
     color: var(--lv-text-on-accent);
+  }
+
+  /* V411-01 §1-2: a sounding key row's 26px button turns rose like every other stop action on the Home. */
+  .lv-home-key-row[aria-pressed="true"] .lv-home-key-play {
+    border: 1.5px solid rgba(251, 113, 133, 0.68);
+    background: #2b1d28;
+    color: #fecdd3;
   }
 
   /* 1440×900: same order, the bar strip in two rows of eight. */
@@ -965,7 +1050,25 @@
     .lv-home-recent-chips { display: none; }
   }
 
+  /* V411-01 §1-1: on a tall window (≥960px high, e.g. 1920×1080 full screen) the fourth 最近入れた進行 row fits, so the
+     columns stop stretching: 自分の引き出し keeps the height of its content instead of floating in an empty box. */
+  @media (min-height: 960px) {
+    .lv-home-grid {
+      flex: 0 0 auto;
+      align-items: start;
+    }
+
+    .lv-home-col > :last-child {
+      flex: 0 0 auto;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    /* V411-01 §1-2: with motion off the equalizer keeps its three-bar shape, still. */
+    .lv-home-eq > i { height: 6px; animation: none; }
+    .lv-home-eq > i:nth-child(2) { height: 11px; }
+    .lv-home-eq > i:nth-child(3) { height: 8px; }
+
     .lv-home-drop,
     .lv-home-drop > svg,
     .lv-home-row-button,

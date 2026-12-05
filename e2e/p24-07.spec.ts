@@ -154,7 +154,7 @@ test("6: 「詳細編集」 is hidden in the correction workspace too", async ({
   await page.evaluate(() => document.fonts.ready);
   await page.locator('[data-nav="vault"]').click();
   const row = page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("correction-piano-roll")).toBeVisible();
   await page.getByTestId("correction-card").first().click();
   await page.keyboard.press("F2");

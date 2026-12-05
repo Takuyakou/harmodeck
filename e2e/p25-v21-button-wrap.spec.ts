@@ -88,7 +88,7 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
   vault: vaultPage,
   "progression-page": async (page) => {
     await vaultPage(page);
-    await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+    await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
     await expect(page.getByTestId("correction-piano-roll")).toBeVisible();
   },
   "vl-picker": async (page) => {

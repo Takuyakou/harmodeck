@@ -132,9 +132,9 @@ function StepGroup({ label, children, extra }: { readonly label: string; readonl
 }
 
 function StepButton({ label, title, onClick, text }: { readonly label: string; readonly title: string; readonly onClick: () => void; readonly text: string }) {
-  return <button type="button" className="lv-dock-step" aria-label={label} title={title} onClick={onClick} style={{
+  return <button type="button" className="lv-dock-step lv-tip-host" aria-label={label} onClick={onClick} style={{
     width: 30, height: 30, padding: 0, border: 0, borderLeft: "1px solid rgb(150 170 195 / 20%)", background: "transparent", color: "#f2f6fc", fontSize: 13,
-  }}>{text}</button>;
+  }}>{text}<HoverTip>{title}</HoverTip></button>;
 }
 
 export function TextCardDock(props: TextCardDockProps) {
@@ -256,7 +256,7 @@ export function TextCardDock(props: TextCardDockProps) {
           </button>
           {/* V17: right of the undo button, always there; faded and off while nothing was changed. */}
           <button type="button" className="lv-dock-ghost lv-tip-host" data-testid="text-dock-reset" onClick={props.onReset} disabled={!props.resetEnabled}
-            style={{ ...ghostButton, padding: "0 10px", color: "#a5b2c6", opacity: props.resetEnabled ? 1 : 0.4 }}>{"最初から"}<HoverTip>このカードを最初の音(基本のおすすめ)に戻します</HoverTip></button>
+            style={{ ...ghostButton, padding: "0 10px", color: "#a5b2c6", opacity: props.resetEnabled ? 1 : 0.4 }}>{"最初から"}<HoverTip>最初の音に戻す</HoverTip></button>
         </div>}
         <span style={{ flex: 1 }} />
         {rest ? null : <>
@@ -273,7 +273,7 @@ export function TextCardDock(props: TextCardDockProps) {
         <button type="button" className="lv-dock-ghost lv-tip-host" aria-label="閉じる" data-testid="text-dock-close" onClick={props.onClose}
           style={{ ...ghostButton, width: 28, border: 0, color: "#a5b2c6" }}>
           <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l8 8M10 2l-8 8" /></svg>
-          <HoverTip>閉じる (Esc)</HoverTip>
+
         </button>
       </div>
       {rest ? null : (
@@ -320,7 +320,8 @@ export function TextCardDock(props: TextCardDockProps) {
                 <span style={ROW_LABEL}>{"形"}</span>
                 <div ref={shapesRef} role="group" aria-label="形" data-testid="text-dock-shapes" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(max-content, 1fr))", gap: 8, minWidth: 0 }}>
                   {props.shapes.map((shape) => (
-                    <button key={shape.id} type="button" className="lv-dock-card" aria-pressed={shape.on} title={shapeKeys ? shape.title : `${shape.title}(キー ${shape.key})`} data-shape={shape.id} data-direct={shape.direct}
+                    <span key={shape.id} className="lv-tip-host" style={{ display: "grid", minWidth: 0 }}>
+                    <button type="button" className="lv-dock-card" aria-pressed={shape.on} data-shape={shape.id} data-direct={shape.direct}
                       onClick={() => props.onShape(shape.id)} style={{
                         opacity: shape.direct ? 1 : 0.55, display: "flex", flexDirection: "column", justifyContent: "space-between", height: 52,
                         boxSizing: "border-box", padding: "9px 8px 6px", border: `1px solid ${shape.on ? "#42d8c6" : LINE}`, borderRadius: 8,
@@ -335,6 +336,8 @@ export function TextCardDock(props: TextCardDockProps) {
                         {shapeKeys ? <KeyCap>{shape.key}</KeyCap> : null}
                       </span>
                     </button>
+                    <HoverTip>{shapeKeys ? shape.title : `${shape.title}(キー ${shape.key})`}</HoverTip>
+                    </span>
                   ))}
                 </div>
                 <span style={ROW_LABEL}>{"部品"}</span>
@@ -395,7 +398,7 @@ export function TextCardDock(props: TextCardDockProps) {
 function ChipButton({ label, chip, onColor, onBg, onClick, testId }: {
   readonly label: string; readonly chip: DockChip; readonly onColor: string; readonly onBg: string; readonly onClick: () => void; readonly testId: string;
 }) {
-  return <button type="button" className="lv-dock-ghost" aria-pressed={chip.on} disabled={chip.disabled} title={chip.title} data-testid={testId}
+  return <button type="button" className="lv-dock-ghost" aria-pressed={chip.on} disabled={chip.disabled}  data-testid={testId}
     onClick={onClick} style={{
       height: 28, padding: "0 12px", border: `1px solid ${chip.on ? onColor : LINE}`, borderRadius: 14, background: chip.on ? onBg : "transparent",
       color: chip.on ? onColor : "#c9d3e2", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", opacity: chip.disabled ? 0.45 : 1,

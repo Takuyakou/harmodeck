@@ -135,8 +135,9 @@ describe("opening a draft in the editor", () => {
     expect(harness.container.querySelector('[data-testid="draft-source"]')?.textContent)
       .toBe("\u30c6\u30ad\u30b9\u30c8\u5165\u529b\u304b\u3089\u4f5c\u6210");
     const sourceChip = harness.container.querySelector<HTMLElement>('[data-testid="capture-voicing-source-chip"]');
-    expect(sourceChip?.getAttribute("title")).toContain("\u30c6\u30ad\u30b9\u30c8\u5165\u529b");
-    expect(sourceChip?.getAttribute("title")).not.toContain("MIDI");
+    const chipTip = sourceChip?.querySelector(".lv-tip")?.getAttribute("data-tip") ?? "";
+    expect(chipTip).toContain("\u30c6\u30ad\u30b9\u30c8\u5165\u529b");
+    expect(chipTip).not.toContain("MIDI");
   });
   it("shows the range, the length and that it is unsaved", async () => {
     const harness = await mount(draftOf(14, 32));

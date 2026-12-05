@@ -311,11 +311,10 @@ function OverMarks({ raw, marks, onRun }: {
         ...(error ? [`underline wavy #ee6b73`] : []),
         ...(change ? [`underline dotted #78c8f5`] : []),
       ];
-      const title = run.title ?? error?.title ?? change?.title;
       return <span key={index} data-mark={run.kind} data-span-start={run.span.start}
         data-token={token === undefined ? undefined : "true"}
         data-changed={change === undefined ? undefined : "true"}
-        title={title} style={{
+ style={{
         whiteSpace: "pre", cursor: "pointer", pointerEvents: "auto",
         ...(decorations.length ? { textDecoration: decorations.join(", "), textUnderlineOffset: 4 } : {}),
       }} onMouseDown={(event) => { event.preventDefault(); onRun(run); }}>{raw.slice(segment.start, segment.end)}</span>;

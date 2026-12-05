@@ -37,6 +37,7 @@ import { parseExtendedTextChordLabel } from "../../domain/extendedTextProgressio
 import { barAt, unifiedAsPreviewResult, unifiedEvents } from "./textUnifiedView";
 import { detectTextMetadataHints } from "./textMetadataHints";
 import { TextCaptureShell } from "./TextCaptureShell";
+import type { TextIntakeSeed } from "../../domain/customDrill/intake";
 import { ConfirmDialog } from "../ConfirmDialog";import { TEXT_CAPTURE_DEFAULT_NAME, TextKeySelect, TextMeterSelect, textSaveBlockedReason } from "./TextCaptureFields";
 import { TextCardMenu } from "./TextCardMenu";
 import { METER_OPTIONS, livePlayedSnapshot, parseExplicitBpm } from "./textCaptureHelpers";
@@ -94,6 +95,8 @@ export interface TextProgressionConvertedDraft {
 }
 
 interface TextProgressionCapturePanelProps {
+  /** V420-CD-5: the text, title and memo a chord progression brings (the seed only starts the fields). */
+  readonly seed?: TextIntakeSeed;
   readonly showRomanNumerals: boolean;
   /** P25 V23 Stage 2: the Vault blocks the palette's taste profile learns from. */
   readonly vaultTasteBlocks?: readonly TasteBlock[];
@@ -123,6 +126,7 @@ interface TextProgressionCapturePanelProps {
  * explicitly converts a fully valid result into the existing session Draft.
  */
 export function TextProgressionCapturePanel({
+  seed,
   showRomanNumerals,
   vaultTasteBlocks,
   draftActive = false,
@@ -137,7 +141,7 @@ export function TextProgressionCapturePanel({
   const { enabled: metronomeEnabled } = useMetronome();
   const { bpm: globalBpm } = useGlobalBpm();
   const selectedSound = previewSound ?? globalSound;
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(seed?.text ?? "");
   const editorSelection = useRef({ start: 0, end: 0 });
   const statusBarRef = useRef<HTMLElement>(null);
   useReserveBottomSpace(statusBarRef);
@@ -149,7 +153,6 @@ export function TextProgressionCapturePanel({
   const [replacedFrom, setReplacedFrom] = useState<string | undefined>(undefined);
   const [keyChoice, setKeyChoice] = useState<ImportKeyChoice>({ kind: "auto" });
   const [bpmInput, setBpmInput] = useState("");
-  const [matchGlobalBpm, setMatchGlobalBpm] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   /** P25 V24-8: the face reaches 12px above the window's bottom; only its inside scrolls. */
   const [helpPlacement, setHelpPlacement] = useState<{ readonly top: number; readonly right: number; readonly height: number }>();
@@ -167,7 +170,7 @@ export function TextProgressionCapturePanel({
   }, [helpOpen]);
   const lastDock = useRef<ReactElement<TextCardDockProps>>();
   const helpRef = useRef<HTMLDivElement>(null);
-  const [saveTitle, setSaveTitle] = useState(TEXT_CAPTURE_DEFAULT_NAME);
+  const [saveTitle, setSaveTitle] = useState(seed?.title ?? TEXT_CAPTURE_DEFAULT_NAME);
   const [saved, setSaved] = useState(false);
   // V410-01: リセット (confirmed) and the signal that returns the pane split to its first ratio.
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
@@ -238,17 +241,17 @@ export function TextProgressionCapturePanel({
     ...(keyChoice.kind === "manual" ? { manualKey: keyChoice.key } : {}),
     ...(keyChoice.kind === "auto" && sheetKey !== undefined ? { existingKey: sheetKey } : {}),
     chords: keyChords,
-  }), [keyChoice, keyChords, sheetKey]);
+    // V420-REL 1-6: the graded fit weighs each chord by the length it is written with.
+    durations: result.events.map((event) => event.durationBeats),
+  }), [keyChoice, keyChords, result, sheetKey]);
   // P25 V32: a `BPM:` line fills the field once (a hand edit stays until the line changes).
   useEffect(() => {
     const value = sheet.bpm;
     if (value === undefined) return;
     if (parseExplicitBpm(String(value)) === undefined) return;
-    setMatchGlobalBpm(false);
     setBpmInput(String(value));
   }, [sheet.bpm]);
-  /** V6: the field's value when it has one, the common BPM while 「共通の BPM に合わせる」 is on, and the common BPM when the field is empty. */
-  const playbackBpm = explicitBpm === undefined || matchGlobalBpm ? globalBpm : explicitBpm;
+  const playbackBpm = explicitBpm ?? globalBpm;
   const { transport, state: transportState, setLoop } = useTextTransport(
     controller ?? playbackController, selectedSound, "standard-text-whole");
   useEffect(() => {
@@ -499,6 +502,7 @@ export function TextProgressionCapturePanel({
             ...(keyChoice.kind === "manual" ? { manualKey: keyChoice.key } : {}),
             ...(keyChoice.kind === "auto" && targetSheetKey !== undefined ? { existingKey: targetSheetKey } : {}),
             chords: targetEvents.map((event) => event.chord),
+            durations: targetEvents.map((event) => event.durationBeats),
           });
       // P24-fix-1: the just-closed bar's keys are added to the per-attack map for this save.
       const attackMap = new Map(attackVoicing);
@@ -618,7 +622,7 @@ export function TextProgressionCapturePanel({
     setHoveredCardStart(undefined); setCardMenu(undefined);
     setAttackVoicing(new Map()); setVoicingOverrides(new Map());
     setReadAsCode([]); setReplacedFrom(undefined);
-    setKeyChoice({ kind: "auto" }); setBpmInput(""); setMatchGlobalBpm(false);
+    setKeyChoice({ kind: "auto" }); setBpmInput("");
     setKeyboardOn(false); setKeyboardStack([]); setKeyboardBase("");
     setSelectedPending(undefined); deleteUndoRef.current = undefined;
     dock.setDockScope("one"); dock.setDockMidiOn(false); dock.closeDock(); resetDockHistory();
@@ -803,20 +807,12 @@ export function TextProgressionCapturePanel({
               label="BPM" labelStyle={{ fontSize: 11, fontWeight: 400, color: "#7f90aa" }}
               disabled={disabled} emptyWhenUnset={explicitBpm === undefined}
               unsetPlaceholder={String(globalBpm)}
-              dragLabel={"上下にドラッグしてBPMを変更"}
+              dragLabel={"ドラッグ・ホイールで変える"}
               value={explicitBpm ?? globalBpm}
               onChange={value => { if (transportState.status === "stopped") onStop();
-                setMatchGlobalBpm(false); setBpmInput(String(value)); }}
+                setBpmInput(String(value)); }}
               onExplicitInput={value => { if (transportState.status === "stopped") onStop();
-                setMatchGlobalBpm(false); setBpmInput(String(value)); }} />
-            {explicitBpm === undefined ? null : (
-              <button type="button" className="lv-text-bpm-match" aria-pressed={matchGlobalBpm}
-                aria-label={matchGlobalBpm ? "曲の BPM に戻す" : "共通の BPM に合わせる"}
-                title={matchGlobalBpm ? `曲の BPM（${explicitBpm}）で鳴らす` : `上の帯の共通 BPM（${globalBpm}）で鳴らす。保存する BPM は変わりません`}
-                data-testid="text-match-global-bpm" onClick={() => setMatchGlobalBpm(value => !value)}>
-                {matchGlobalBpm ? "曲の BPM に戻す" : "共通の BPM に合わせる"}
-              </button>
-            )}
+                setBpmInput(String(value)); }} />
           </div>
         </section>
         <section className="lv-text-topgroup" aria-label="試聴">
@@ -826,7 +822,7 @@ export function TextProgressionCapturePanel({
         </section>
         <div className="lv-text-top-help" ref={helpRef}>
           <button type="button" className="lv-text-help-button" data-testid="text-help" aria-expanded={helpOpen}
-            aria-label="使い方とショートカット" title="使い方とショートカット" onClick={() => setHelpOpen(open => !open)}>{"?"}</button>
+            aria-label="使い方とショートカット"  onClick={() => setHelpOpen(open => !open)}>{"?"}</button>
           <Presence show={helpOpen} exitMs={120}>{(presence) => createPortal(
             <div className="lv-text-help-face lv-motion-pop" role="dialog" aria-label="使い方とショートカット" data-testid="text-help-face"
               data-presence={presence.state} onTransitionEnd={presence.onTransitionEnd}
@@ -864,7 +860,7 @@ export function TextProgressionCapturePanel({
         {...(manualKey === undefined ? {} : { appliedKey: manualKey })}
         {...(explicitBpm === undefined ? {} : { appliedBpm: explicitBpm })}
         onApplyKey={(key) => chooseKeyChoice(key)}
-        onApplyBpm={(value) => { if (transportState.status === "stopped") onStop(); setMatchGlobalBpm(false); setBpmInput(String(value)); }}
+        onApplyBpm={(value) => { if (transportState.status === "stopped") onStop(); setBpmInput(String(value)); }}
         onReadAsCode={(line) => { setReadAsCode((current) => [...new Set([...current, line.trim()])]); }}
         hiddenLines={HIDDEN_NONE}
         onMoveDiagnostic={moveToDiagnostic} onFixDiagnostic={fixDiagnostic}
@@ -946,17 +942,17 @@ export function TextProgressionCapturePanel({
       <footer ref={statusBarRef} className="lv-text-intake-savebar lv-text-status-bar flex flex-wrap items-center gap-3 border-t border-[var(--lv-border)] pl-2 pr-4 py-1 text-xs">
         <label className="lv-text-footer-name flex items-center gap-1.5">{"名前"}
           <input className="lv-field-control min-h-8 w-80 max-w-[36vw] px-2" maxLength={80} data-testid="text-progression-name"
-            value={saveTitle} onChange={event => { setSaveTitle(event.target.value); setSaved(false); saveBtn.reset(); setSaveFailed(false); }} />
+            value={saveTitle} onChange={event => { setSaveTitle(event.target.value); setSaved(false); saveBtn.reset(); setSaveFailed(false); }} autoComplete="off" />
         </label>
         {practiceStatus?.ready === false && input.trim() !== "" ? (
-          <span data-testid="text-practice-limit" title={practiceStatus.reason} style={{ fontSize: 12, color: "var(--lv-warning)" }}>
+          <span data-testid="text-practice-limit"  style={{ fontSize: 12, color: "var(--lv-warning)" }}>
             {"保存できますが、Voicing Loop ではこのタイミングを練習できません"}
           </span>
         ) : null}
         {saveFailed ? <span role="alert" className="text-[var(--lv-danger)]">
           {"保存できませんでした。入力内容は保持されています。"}</span> : null}
         {saveBlocked !== undefined && input.trim() !== "" ? (
-          <span tabIndex={0} role="note" title={saveBlocked}
+          <span tabIndex={0} role="note"
             className="cursor-help text-[var(--lv-text-secondary)]" data-testid="text-save-blocked-hint">{"ⓘ"}</span>
         ) : null}
         <div className="ml-auto flex min-w-0 items-center gap-2">
@@ -972,7 +968,7 @@ export function TextProgressionCapturePanel({
           ) : null}
           {(onSaveStandard !== undefined || onSaveExtended !== undefined) ? <button type="button" className="lv-button-primary min-h-9 whitespace-nowrap px-3 text-xs" data-testid="text-progression-save"
             data-save-state={saveBtn.state}
-            disabled={disabled || saveBlocked !== undefined} title={saveBlocked} onClick={saveStandard}>
+            disabled={disabled || saveBlocked !== undefined}  onClick={saveStandard}>
             {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
               : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
               : "Vault に保存"}

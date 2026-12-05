@@ -332,6 +332,8 @@ export const savedProgressionBlockSchema = z
       taxonomyVersion: z.number().int().positive(),
     }).strict()).max(100).default([]),
     capturedAt: isoDateSchema,
+    // V411-02 §2-2 / R3: the overwrite time; a block saved before this version has none and still reads.
+    updatedAt: isoDateSchema.optional(),
     analyzerVersion: z.string().min(1),
     sourceAnalyzerVersion: z.string().min(1).optional(),
     sourceWeightsVersion: z.string().min(1).optional(),

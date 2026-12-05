@@ -110,7 +110,7 @@ export function LiveMidiSettingsSection({
           </div>
           <Button type="button" variant="neutral" size="sm" onClick={() => { setTestResult(undefined); void refreshDevices(); }}>
             <RefreshCw aria-hidden="true" size={16} />
-            探し直す
+            再検出
           </Button>
         </div>
         <LiveMidiKeyStrip pressed={instant.notes} className="lv-live-mini-keys lv-settings-keys" testId="settings-midi-keys" />
@@ -126,7 +126,7 @@ export function LiveMidiSettingsSection({
       <div className="lv-settings-rows">
         <SettingsRow
           title={copy.liveMidiDevice}
-          description="ここで選んだ機器に、次からも自動でつなぎます。"
+          description="練習や取り込みに使うキーボードを選びます。"
           control={(
             <Select
               id="settings-live-midi-device"
@@ -146,9 +146,9 @@ export function LiveMidiSettingsSection({
         />
         {shared ? (
           <SettingsRow
-            title="起動した時に自動でつなぐ"
-            description="切ると、上の帯の MIDI の札から自分でつなぎます。"
-            control={<Switch label="起動した時に自動でつなぐ" checked={autoConnect} onChange={(next) => connectionController.setAutoConnect(next)} />}
+            title="起動時に自動接続"
+            description="OFF のときは、上部ヘッダーの MIDI ボタンから手動で接続します。"
+            control={<Switch label="起動時に自動接続" checked={autoConnect} onChange={(next) => connectionController.setAutoConnect(next)} />}
           />
         ) : null}
         {showTest ? (
@@ -178,12 +178,12 @@ export function LiveMidiSettingsSection({
         ) : null}
         {/* S7: the new setting (the record is already there; the small window reads it when it opens). */}
         <SettingsRow
-          title="Live MIDI の小さい窓を、常に手前に出す"
+          title="Live MIDI（ミニ表示）を常に最前面に表示"
           badge="足す"
-          description="ほかのアプリを使っている間も、窓が隠れません。次に小さい窓を開いたときから効きます。"
+          description="DAW や他のアプリを開いていても隠れなくなります（次回開いたときから反映）"
           control={(
             <Switch
-              label="Live MIDI の小さい窓を、常に手前に出す"
+              label="Live MIDI（ミニ表示）を常に最前面に表示"
               data-testid="settings-live-midi-always-on-top"
               checked={preferences.alwaysOnTop ?? true}
               onChange={(next) => setAlwaysOnTop(next)}

@@ -38,21 +38,20 @@ describe("P8.9 buttons", () => {
     expect(state).toContain('aria-pressed="true"');
   });
 
-  it("explains why a button is disabled with a described tooltip", () => {
-    const markup = renderToStaticMarkup(<Button disabled disabledReason="MIDIを読み込むと押せます">再生</Button>);
-    const id = /aria-describedby="([^"]+)"/.exec(markup)?.[1];
-    expect(id).toBeTruthy();
-    expect(markup).toContain(`id="${id}" role="tooltip"`);
-    expect(markup).toContain("MIDIを読み込むと押せます");
-    expect(renderToStaticMarkup(<Button disabledReason="unused">再生</Button>)).not.toContain("role=\"tooltip\"");
+  it("never explains why a button is disabled with a native tooltip", () => {
+    const markup = renderToStaticMarkup(<Button disabled>再生</Button>);
+    expect(markup).not.toContain("role=\"tooltip\"");
+    expect(markup).not.toContain("aria-describedby");
   });
 
-  it("gives icon buttons a styled tooltip without a duplicate native title when asked", () => {
-    const styled = renderToStaticMarkup(<IconButton label="閉じる" tooltip="styled">x</IconButton>);
-    expect(styled).toContain('aria-label="閉じる"');
-    expect(styled).not.toContain("title=");
-    expect(styled).toContain('class="lv-tooltip"');
-    expect(renderToStaticMarkup(<IconButton label="閉じる">x</IconButton>)).toContain('title="閉じる"');
+  it("gives icon buttons the shared hover chip and no native title", () => {
+    const markup = renderToStaticMarkup(<IconButton label="閉じる">x</IconButton>);
+    expect(markup).toContain('aria-label="閉じる"');
+    expect(markup).not.toContain("title=");
+    expect(markup).toContain("lv-tip-host");
+    expect(markup).toContain('data-tip="閉じる"');
+    // An icon button that draws its own chip turns this one off.
+    expect(renderToStaticMarkup(<IconButton label="閉じる" title="">x</IconButton>)).not.toContain("data-tip");
   });
 });
 
@@ -78,6 +77,54 @@ describe("P8.9 controls", () => {
     expect(document.activeElement).toBe(radios[2]);
     key(radios[2], "ArrowRight");
     expect(radios[0].getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("V411-02 §R5: each option carries its own test id and accessible name, and the group says its value", () => {
+    const markup = renderToStaticMarkup(
+      <SegmentedControl
+        label="表示"
+        value="16"
+        onChange={() => undefined}
+        options={[
+          { value: "all", label: "全体", ariaLabel: "全体", testId: "correction-zoom-all" },
+          { value: "16", label: "16", ariaLabel: "16小節", testId: "correction-zoom-16" },
+        ]}
+      />,
+    );
+    expect(markup).toContain('data-value="16"');
+    expect(markup).toContain('data-testid="correction-zoom-all"');
+    expect(markup).toContain('data-testid="correction-zoom-16"');
+    expect(markup).toContain('aria-label="全体"');
+    expect(markup).toContain('aria-label="16小節"');
+    // Still the radio contract: aria-checked, not aria-pressed.
+    expect(markup).toContain('aria-checked="true"');
+    expect(markup).not.toContain("aria-pressed");
+  });
+
+  it("V411-01 §2-2: a styled tooltip replaces the segments' native title with the shared chip", () => {
+    const native = renderToStaticMarkup(
+      <SegmentedControl label="試聴音色" value="piano" onChange={() => undefined} options={[{ value: "piano", label: "ピアノ", title: "試聴音色: ピアノ" }]} />,
+    );
+    expect(native).not.toContain("title=");
+    expect(native).not.toContain("lv-tip");
+    const styled = renderToStaticMarkup(
+      <SegmentedControl
+        label="試聴音色"
+        value="piano"
+        onChange={() => undefined}
+        tooltip="styled"
+        tipPlacement="bottom"
+        options={[
+          { value: "piano", label: "ピアノ", title: "試聴音色: ピアノ" },
+          { value: "electric-piano", label: "エレピ", title: "試聴音色: エレピ" },
+        ]}
+      />,
+    );
+    expect(styled).not.toContain("title=");
+    expect(styled).toContain('class="lv-segment lv-tip-host"');
+    expect(styled).toContain('data-tip="試聴音色: ピアノ"');
+    // The last option opens its chip to the left so the header's right edge cannot clip it.
+    expect(styled).toContain("lv-tip lv-tip-bottom lv-tip-end");
   });
 
   it("describes the tooltip target and exposes chip, progress and select semantics", () => {

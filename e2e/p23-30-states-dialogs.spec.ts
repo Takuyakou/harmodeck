@@ -47,7 +47,7 @@ async function openDirtyProgression(page: Page) {
   await openApp(page);
   await createSavedProgression(page, "P23-30 Leave Fixture");
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("progression-title")).toBeVisible();
   if (await page.getByTestId("progression-memo-add").isVisible()) await page.getByTestId("progression-memo-add").click();
   await page.getByLabel("メモ", { exact: true }).fill("P23-30 leave fixture memo");

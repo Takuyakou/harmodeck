@@ -67,7 +67,8 @@ describe("ChordCard (P23-13)", () => {
     expect(button.getAttribute("data-size")).toBeNull();
     expect(button.getAttribute("aria-pressed")).toBe("false");
     expect(button.getAttribute("aria-label")).toBe("2小節1拍 F#m7b5");
-    expect(button.title).toBe("F#m7b5");
+    // V411-01 §3-2: the card has no Windows title any more; its aria-label names it.
+    expect(button.hasAttribute("title")).toBe(false);
     expect(button.getAttribute("data-card-id")).toBe("card-1");
     expect(button.style.left).toBe("121px");
     expect(button.style.width).toBe("118px");

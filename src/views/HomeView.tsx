@@ -11,8 +11,8 @@ import {
   ChordDojoIcon,
   FavoriteIcon,
   ImportIcon,
-  PlayIcon,
-  StopIcon,
+  PlayFilledIcon,
+  StopFilledIcon,
   SwapIcon,
   VoicingLoopIcon,
 } from "../components/icons";
@@ -49,7 +49,8 @@ import {
   undoTodayLoopSwap,
   type TodayLoopState,
 } from "./home/todayLoop";
-import { formatWhen, useHomeSummary, type HomeContinue, type HomeProgression, type HomeSummary } from "./home/useHomeSummary";
+import { formatWhen, useHomeSummary, HOME_RECENT_LARGE_LIMIT, HOME_RECENT_LIMIT, type HomeContinue, type HomeProgression, type HomeSummary } from "./home/useHomeSummary";
+import { TruncText } from "./../components/ui/TruncText";
 import {
   progressionBars,
   progressionBpm,
@@ -115,6 +116,23 @@ const CHEVRON = "M9.5 6l6 6-6 6";
 
 const refOf = (entry: HomeProgression): ProgressionRef => ({ ideaId: entry.idea.id, blockId: entry.block.id });
 
+/**
+ * V411-01 §1-1: whether the window is at least 960px tall. A `matchMedia` listener (not a one-shot read) so the
+ * 最近入れた進行 count follows a resize while the Home stays open; without `matchMedia` (jsdom) it stays at 3.
+ */
+export function useTallViewport(): boolean {
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    const query = typeof window === "undefined" ? undefined : window.matchMedia?.("(min-height: 960px)");
+    if (!query) return undefined;
+    const update = () => setTall(query.matches);
+    update();
+    query.addEventListener?.("change", update);
+    return () => query.removeEventListener?.("change", update);
+  }, []);
+  return tall;
+}
+
 /** A key as the Home shows it: 「F♯メジャー」, or 「キーなし」. */
 function keyLabel(key: string | undefined): string {
   return key ? displayChordLabel(displayKey(key)!) : "キーなし";
@@ -141,6 +159,7 @@ export function HomeView({
   const { sound } = usePreviewSound();
   const [now, setNow] = useState(() => new Date());
   const summary = useHomeSummary(ideas, practiceFile, now);
+  const recentLimit = useTallViewport() ? HOME_RECENT_LARGE_LIMIT : HOME_RECENT_LIMIT;
   const date = localDateKey(now);
   const [loopState, setLoopState] = useState<TodayLoopState>(() => loadTodayLoopState());
   const resolvedLoop = useMemo(
@@ -281,7 +300,7 @@ export function HomeView({
               </button>
             </div>
             <div className="lv-home-recent-list">
-              {summary.recent.map((entry) => (
+              {summary.recent.slice(0, recentLimit).map((entry) => (
                 <RecentRow
                   key={entry.id}
                   entry={entry}
@@ -364,7 +383,7 @@ function ContinueCard({ entry, label, icon, continueKind, sound, onContinue, onP
         <div className="min-w-0 flex-1">
           <p className="lv-home-continue-label"><span className="lv-home-kicker" data-accent="true">続きから</span>{label}</p>
           <div className="lv-home-continue-what">
-            <h2 className="truncate" title={progressionName(idea, block)}>{progressionName(idea, block)}</h2>
+            <TruncText as="h2" className="truncate" text={progressionName(idea, block)} />
             <ProgressionMeta idea={idea} block={block} bars={bars} inline />
           </div>
         </div>
@@ -421,8 +440,8 @@ function RecentContinueCard({ kind, label, title, subtitle, onContinue }: {
         <div className="min-w-0 flex-1">
           <p className="lv-home-continue-label"><span className="lv-home-kicker" data-accent="true">続きから</span>{label}</p>
           <div className="lv-home-continue-what">
-            <h2 className="truncate" title={title}>{title}</h2>
-            {subtitle ? <span className="lv-home-meta-inline" title={subtitle}>{subtitle}</span> : null}
+            <TruncText as="h2" className="truncate" text={title} />
+            {subtitle ? <TruncText className="lv-home-meta-inline" text={subtitle} /> : null}
           </div>
         </div>
         <Button variant="primary" className="h-9 font-bold" onClick={onContinue}>続きをやる</Button>
@@ -445,6 +464,8 @@ function TodayLoopCard({ entry, showDegrees, sound, onSwap, onPin, onVoicingLoop
   const { idea, block } = entry;
   const source: PlayingSource = { kind: "home", id: `today-loop:${entry.id}` };
   const current = useTimelinePlayhead(source, block.chords, progressionBpm(idea, block), beatsPerBar(block.timeSignature));
+  const playback = usePlaybackState();
+  const playing = playback.status !== "idle" && samePlaybackSource(playback.source, source);
   const key = progressionKey(idea, block);
   const pinned = Boolean(block.pinned);
   const roles = useMemo(() => chordRoles(block, key), [block, key]);
@@ -473,13 +494,15 @@ function TodayLoopCard({ entry, showDegrees, sound, onSwap, onPin, onVoicingLoop
         />
         <div className="min-w-0 flex-1">
           <span className="lv-home-kicker" data-accent="true">今日のループ</span>
-          <h2 className="lv-home-loop-title" data-selectable title={progressionName(idea, block)}>{progressionName(idea, block)}</h2>
+          <div className="lv-home-loop-heading">
+            <TruncText as="h2" className="lv-home-loop-title" data-selectable text={progressionName(idea, block)} />
+            {playing ? <HomeEqualizer /> : null}
+          </div>
           <ProgressionMeta idea={idea} block={block} bars={progressionBars(block)} className="mt-0.5" />
         </div>
         <div className="lv-home-loop-tools">
           <IconButton
             label={pinned ? "お気に入りから外す" : "お気に入りに追加"}
-            tooltip="styled"
             variant="ghost"
             aria-pressed={pinned}
             className={pinned ? "text-[var(--lv-accent)]" : "text-[var(--lv-text-secondary)]"}
@@ -496,7 +519,6 @@ function TodayLoopCard({ entry, showDegrees, sound, onSwap, onPin, onVoicingLoop
               label="MIDI を DAW へ"
               progressionName={progressionName(idea, block)}
               result={midiExport.result}
-              disabledReason={midiExport.disabledReason}
               compactStatus
               setToast={(message, tone) => notify({ message, tone })}
             />
@@ -532,9 +554,8 @@ function TodayLoopCard({ entry, showDegrees, sound, onSwap, onPin, onVoicingLoop
         <Button variant="neutral" className="lv-home-go" onClick={onChordDojo}>
           <ChordDojoIcon size={16} />Chord Dojo で覚える
         </Button>
-        <Button variant="neutral" className="lv-home-go lv-tip-host" onClick={onOpen}>
+        <Button variant="neutral" className="lv-home-go" onClick={onOpen}>
           <Glyph d={PENCIL} />開いて編集
-          <HoverTip placement="top">進行のページを開きます。コード名・音・タグ・メモを直して保存できます</HoverTip>
         </Button>
       </div>
     </section>
@@ -573,7 +594,6 @@ function ChordChip({ entry, index, role, degree, current, sound, onPlaybackError
       data-fn={role || undefined}
       data-home-loop-chord={index}
       aria-label={`試聴: ${event.chord.label}`}
-      title={`試聴: ${event.chord.label}`}
       onClick={() => previewChord(entry, index, source, sound, onPlaybackError)}
     >
       <span className="lv-home-chip-sub">{degree ?? `${event.bar}小節`}</span>
@@ -599,7 +619,6 @@ function StripChord({ entry, index, sound, onPlaybackError }: {
       className="lv-home-strip-chord"
       data-playing={playing}
       aria-label={`試聴: ${label}`}
-      title={label.length > 7 ? displayChordLabel(label) : undefined}
       onClick={() => previewChord(entry, index, source, sound, onPlaybackError)}
     >
       <ChordName label={label} />
@@ -695,7 +714,7 @@ function PracticeRow({ kind, title, sub, week, onOpen }: {
         <span className="truncate text-[14px] font-semibold">{title}</span>
         {sub ? <span className="truncate text-[12px] text-[var(--lv-text-muted)]">{sub}</span> : null}
       </span>
-      <span className="lv-home-week" data-testid="home-practice-week" title="この 7 日の練習した日">
+      <span className="lv-home-week" data-testid="home-practice-week">
         <span className="sr-only">この 7 日で {days} 日</span>
         {week.map((practised, index) => <i key={index} aria-hidden="true" data-practised={practised} />)}
       </span>
@@ -956,14 +975,16 @@ function TimelinePlayButton({ source, block, idea, sound, className, playLabel =
   const playback = usePlaybackState();
   const active = playback.status !== "idle" && samePlaybackSource(playback.source, source);
   const label = active ? "停止" : playLabel;
+  // V411-01 §1-2: the round buttons carry the shared hover chip; a button with words drops the native title.
+  const round = !showLabel && !children;
   return (
     <button
       type="button"
-      className={className}
+      className={`${className}${round ? " lv-tip-host" : ""}`}
       aria-label={label}
       aria-pressed={active}
       aria-busy={active && playback.status === "starting"}
-      title={label}
+      data-stopping={active ? "true" : undefined}
       onClick={() => void playbackController.toggle(source, {
         type: "timeline",
         timeline: block.chords,
@@ -973,10 +994,20 @@ function TimelinePlayButton({ source, block, idea, sound, className, playLabel =
         explicitMidiNotesByEventId: resolveTimelineVoicings(block.chords, Boolean(block.textSource)),
       }).catch(onError)}
     >
-      {children ? <span className="lv-home-key-play">{active ? <StopIcon size={iconSize} /> : <PlayIcon size={iconSize} />}</span> : active ? <StopIcon size={iconSize} /> : <PlayIcon size={iconSize} />}
+      {round ? <HoverTip placement="top">{label}</HoverTip> : null}
+      {children ? <span className="lv-home-key-play">{active ? <StopFilledIcon size={iconSize} /> : <PlayFilledIcon size={iconSize} />}</span> : active ? <StopFilledIcon size={iconSize} /> : <PlayFilledIcon size={iconSize} />}
       {showLabel ? <span>{active ? "停止" : "試聴"}</span> : null}
       {children}
     </button>
+  );
+}
+
+/** V411-01 §1-2: three quiet bars beside 今日のループ's name while it sounds; shaped still under reduced motion. */
+function HomeEqualizer() {
+  return (
+    <span aria-hidden="true" className="lv-home-eq" data-testid="home-loop-eq">
+      <i /><i /><i />
+    </span>
   );
 }
 

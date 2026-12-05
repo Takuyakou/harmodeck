@@ -28,7 +28,10 @@ export function TextTransportBar({ transport, state, snapshot, disabled, sourceM
   const primary = () => {
     if (disabled) return;
     if (state.status === "playing") transport.pause();
-    else if (state.status === "paused") transport.play();
+    else if (state.status === "paused") {
+      if (sourceMatches) transport.play();
+      else transport.play(snapshot);
+    }
     else transport.play(snapshot);
   };
   useEffect(() => {

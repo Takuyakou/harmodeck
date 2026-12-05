@@ -442,7 +442,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
     <ol className="hl-cof-strip" data-testid="cof-strip" aria-label="12キーの選択と鮮度">
       {COF_ORDER.map((stripKey) => {
         const stripFreshness = cofKeyFreshness(records[String(stripKey)]);
-        return <li key={stripKey} data-freshness={stripFreshness} data-current={stripKey === key || undefined} title={`${harmonyKeyName(stripKey)} メジャー・${FRESHNESS_TEXT[stripFreshness]}`}>
+        return <li key={stripKey} data-freshness={stripFreshness} data-current={stripKey === key || undefined} >
           <button
             type="button"
             data-testid={`cof-strip-key-${stripKey}`}

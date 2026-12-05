@@ -48,7 +48,7 @@ test("P11 unavailable source stays disabled with on-demand reason and no banner"
   await expect(unavailable).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByTestId("voicing-loop-source-info")).toHaveCount(0);
   await expect(unavailable).toBeDisabled();
-  await expect(unavailable).toHaveAttribute("title", "この進行には保存した音のVoicingがありません。");
+  await expect(unavailable.locator(".lv-tip")).toHaveAttribute("data-tip", "この進行には保存した音のVoicingがありません。");
   await expect(page.getByTestId("voicing-loop-saved-availability")).toHaveText("0/8");
   await unavailable.dispatchEvent("click");
   await unavailable.dispatchEvent("keydown", { key: "Enter" });

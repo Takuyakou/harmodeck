@@ -161,7 +161,7 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
           </div>
           <div className="ear-week-cards">
             {cards.map((card) => (
-              <div key={card.id} className="ear-week-card" data-testid={`ear-week-${card.id}`} data-few={card.faint || undefined} title={card.help}>
+              <div key={card.id} className="ear-week-card" data-testid={`ear-week-${card.id}`} data-few={card.faint || undefined} >
                 <span className="ear-week-name">{card.label}</span>
                 <span className="ear-week-value" data-faint={card.faint || undefined}>
                   {card.value}{card.unit && card.value !== "—" ? <small>{card.unit}</small> : null}

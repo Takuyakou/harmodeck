@@ -179,6 +179,15 @@
   gap: 4px 6px;
   min-height: 26px;
 }
+/* V420-REL 1-3c: the row's two ends — the unit's name on the left, today's count on the right. */
+.hl-drill-label { flex: none; font-size: 11.5px; color: var(--dojo-muted); }
+.hl-drill-count { flex: none; margin-left: auto; font-size: 11.5px; color: var(--dojo-muted); font-variant-numeric: tabular-nums; }
+.hl-shapes .lv-stage-n,
+.hl-drill-tabs .lv-stage-n { width: 16px; height: 16px; margin-right: 5px; font-size: 10px; }
+.hl-shapes button[aria-pressed="true"] .lv-stage-n,
+.hl-drill-tabs button[aria-pressed="true"] .lv-stage-n { border-color: #06221f; color: #06221f; }
+/* The stage row brings its own frame; the phase row keeps one line of the same height. */
+.hl-phase-row .lv-stage-steps { min-height: 32px; }
 /* The one-line feedback and the next step share a row, so the controls keep to their own line at 960. */
 .hl-feedback-row {
   display: flex;
@@ -1654,7 +1663,7 @@ section.hl .hl-staff .dojo-score svg { max-height: 100%; }
   align-items: center;
   gap: 8px;
   min-width: 0;
-  min-height: 30px;
+  min-height: 46px;
   padding: 2px 3px 2px 12px;
   border: 1px solid color-mix(in srgb, #36c990 60%, var(--dojo-border));
   border-radius: 9px;
@@ -1669,11 +1678,12 @@ section.hl .hl-staff .dojo-score svg { max-height: 100%; }
 .hl-clear[data-mastered] .hl-clear-title { color: #f5b942; }
 .hl-clear-detail {
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   font-size: 11px;
   color: var(--dojo-secondary);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
+  text-overflow: clip;
+  line-height: 1.35;
 }
 .hl-clear-space { flex: 1 1 auto; }
 .hl-clear-burst { position: absolute; top: 50%; left: 30px; width: 0; height: 0; pointer-events: none; }
@@ -1985,3 +1995,36 @@ section.hl.hl-cof .hl-keyboard svg { height: var(--hl-key-height, 150px); }
 @media (prefers-reduced-motion: reduce) {
   section.hl.hl-cof .hl-cards, section.hl .hl-card[data-miss], section.hl.hl-cof .hl-wheel-key[data-next] { animation: none; }
 }
+
+/* ---- V420: 練習画面（S2） ---------------------------------------------------------------------------------------- */
+.hl-phase-row { gap: 10px; min-height: 30px; }
+.hl-phase-tag { padding: 3px 12px; border: 1px solid rgb(66 216 198 / 55%); border-radius: 999px; background: var(--dojo-accent-soft); color: var(--dojo-accent); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+.hl-phase-row[data-phase="delay"] .hl-phase-tag, .hl-phase-row[data-phase="check"] .hl-phase-tag { border-color: rgba(242, 193, 78, 0.55); background: rgba(242, 193, 78, 0.14); color: #f2c14e; }
+.hl-phase-row[data-phase="review-guide"] .hl-phase-tag, .hl-phase-row[data-phase="review-recall"] .hl-phase-tag { border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.14); color: #fecdd3; }
+.hl-phase-key { font-size: 16px; color: #f2f6fc; }
+.hl-phase-row .hl-keys-note { font-size: 12px; }
+.hl-miss-count { margin-left: auto; padding: 2px 10px; border: 1px solid var(--dojo-line, #26364f); border-radius: 999px; font-size: 12px; color: var(--dojo-muted); white-space: nowrap; }
+.hl-miss-count b { color: #f2f6fc; font-size: 13px; }
+.hl-miss-count[data-over] { border-color: rgba(251, 113, 133, 0.55); color: #fecdd3; }
+.hl-miss-count[data-over] b { color: #fecdd3; }
+.hl-card[data-revealed="true"][data-current="true"] { outline: 2px dashed rgba(251, 113, 133, 0.7); outline-offset: 2px; }
+.hl-clear[data-passed="false"] { border-color: rgba(251, 113, 133, 0.55); background: color-mix(in srgb, #fb7185 9%, var(--dojo-surface)); }
+.hl-clear[data-passed="false"] .hl-clear-title { color: #fecdd3; }
+.hl-compare-locked { font-size: 12px; color: var(--dojo-muted); align-self: center; }
+.hl-compare-play:disabled, .hl-compare-chord:disabled, .hl-model:disabled { opacity: 0.4; cursor: default; }
+
+/* ---- V420: 今日の確認・腕試しの終わり（S2 2-8） ------------------------------------------------------------------ */
+.hl-queue-summary { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.hl-queue-summary li { padding: 2px 9px; border: 1px solid rgb(66 216 198 / 45%); border-radius: 999px; font-size: 11.5px; color: #cfe9e4; white-space: nowrap; }
+.hl-queue-summary li b { color: #7ff0bf; }
+.hl-queue-summary li[data-passed="false"] { border-color: rgba(251, 113, 133, 0.55); color: #fecdd3; }
+.hl-queue-summary li[data-passed="false"] b { color: #fecdd3; }
+
+/* ---- V420: マップ（S3） ------------------------------------------------------------------------------------------ */
+.hl-unit-state-delay-ready { border-color: rgba(242, 193, 78, 0.55); background: rgba(242, 193, 78, 0.14); color: #f2c14e; font-weight: 700; }
+.hl-unit-state-review { border-color: rgba(251, 113, 133, 0.55); background: rgba(251, 113, 133, 0.14); color: #fecdd3; font-weight: 700; }
+.hl-map-today { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border: 1px solid rgba(242, 193, 78, 0.45); border-radius: 12px; background: color-mix(in srgb, #f2c14e 8%, var(--dojo-surface)); font-size: 13px; }
+.hl-map-today b { color: #f2c14e; }
+section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; background: var(--dojo-accent); border-color: var(--dojo-accent); color: #06221f; font-weight: 700; padding: 6px 22px; }
+.dojo .hl-map-head .hl-pill-button { cursor: pointer; border-color: rgb(66 216 198 / 55%); color: var(--dojo-accent); }
+.dojo .hl-map-head .hl-pill-button:disabled { cursor: default; opacity: 0.45; }

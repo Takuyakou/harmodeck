@@ -2,6 +2,7 @@ import { displayChordLabel } from "../ui/chordText";
 import { useEffect, useState } from "react";
 import { resizeDraftBoundary } from "../domain/midi/draftRangeEditing";
 import type { ManualCandidateDraft } from "../domain/midi/manualDraft";
+import { HoverTip } from "./ui/HoverTip";
 
 export interface DraftBoundaryHandlesProps {
   draft: ManualCandidateDraft;
@@ -52,8 +53,9 @@ export function DraftBoundaryHandles({
                 key={`${leftId}-${right.sourceEventId ?? index + 1}`}
                 className="grid min-h-10 grid-cols-[minmax(7rem,auto)_minmax(8rem,1fr)_4rem] items-center gap-3 text-xs"
               >
-                <span className="truncate text-[var(--lv-text)]" title={label}>
+                <span className="truncate text-[var(--lv-text)] lv-tip-host">
                   {displayChordLabel(left.chord.label)} | {displayChordLabel(right.chord.label)}
+                  <HoverTip>{label}</HoverTip>
                 </span>
                 <input
                   type="range"

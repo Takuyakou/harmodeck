@@ -121,7 +121,7 @@ test("4: the app's text is not selectable; the fields and marked passages are", 
   await page.evaluate(() => document.fonts.ready);
   await page.locator('[data-nav="vault"]').click();
   const row = page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first();
-  await row.getByRole("button", { name: /進行を開く/ }).click();
+  await row.getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("correction-piano-roll")).toBeVisible();
   const select = (locator: ReturnType<Page["locator"]>) => locator.evaluate((element) => getComputedStyle(element).userSelect);
   expect(await select(page.locator("header").first())).toBe("none");

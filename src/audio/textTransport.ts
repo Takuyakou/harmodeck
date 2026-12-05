@@ -129,6 +129,23 @@ export function createTextTransport(
         const frozen = { ...snapshot, notes: snapshot.notes.map(note => ({ ...note })) };
         const position = clamp(state.positionBeats, frozen.lengthBeats);
         state = { ...state, snapshot: frozen, playAnchor: position, positionBeats: position };
+      } else if (state.status === "paused" && snapshot) {
+        if (snapshot.lengthBeats <= 0) {
+          generation += 1;
+          clearEnd();
+          controller.stop();
+          state = { ...state, status: "stopped", positionBeats: 0, playAnchor: 0, snapshot: undefined };
+          emit();
+          return;
+        }
+        const frozen = { ...snapshot, notes: snapshot.notes.map(note => ({ ...note })) };
+        const position = state.positionBeats >= frozen.lengthBeats ? 0 : clamp(state.positionBeats, frozen.lengthBeats);
+        state = {
+          ...state,
+          snapshot: frozen,
+          playAnchor: Math.min(state.playAnchor, frozen.lengthBeats),
+          positionBeats: position,
+        };
       }
       launch(state.positionBeats, true);
     },

@@ -142,6 +142,16 @@
     font-size: 10px;
   }
 
+  /* V411-01 §2-3: the cell's hover chip is anchored to a wrapper, so a 0-count (disabled) cell still shows its count. */
+  .lv-vault-key-host {
+    display: block;
+    min-width: 0;
+  }
+
+  .lv-vault-key-host > .lv-vault-key-cell {
+    width: 100%;
+  }
+
   .lv-vault-key-cell:hover:not(:disabled) {
     box-shadow: inset 0 0 0 1px var(--lv-accent);
   }
@@ -689,7 +699,19 @@
   .lv-vault-preview-play {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
+  }
+
+  /* V411-02 §2-2: 保存 2026/12/3 · 更新 2026/12/5 — one line in the 348px pane. */
+  .lv-vault-preview-dates {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* P23-15 Z1: the Home loop roll under the boxes — one cell per box, all of them (Home's narrow-width hiding does not apply). */
@@ -953,7 +975,6 @@
 .lv-vault-edit { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: #94a3b8; }
 .lv-vault-edit:hover { color: #42d8c6; background: #162338; }
 .lv-vault-edit svg { width: 16px; height: 16px; }
-.lv-vault-date { width: 52px; flex: none; color: #94a3b8; font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
 
 /* right pane */
 .lv-vault-preview { width: 348px; padding: 16px; gap: 12px; border: 1px solid rgba(150,170,195,.14); border-radius: 12px; background: #0d1522; align-self: start; position: sticky; top: 16px; }
@@ -979,7 +1000,7 @@
 .lv-vault-preview-chord b { max-width: 100%; overflow: hidden; margin-top: 2px; color: #ffffff; font-size: 12.5px; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 /* P26 C12e: back to v3.2.0 — no frame of its own, the 44px roll sits where the gap puts it. */
 .lv-vault-preview-roll { height: auto; padding: 0; border: 0; background: none; overflow: visible; }
-.lv-vault-preview-roll .lv-home-roll { height: 44px; margin-top: 0; padding: 0 4px; gap: 4px; }
+.lv-vault-preview-roll .lv-home-roll { height: 44px; margin-top: 0; padding: 0 4px; gap: 4px; --lv-roll-gap: 4px; }
 /* P26 C9h: the note bar keeps the v3.2.0 look from home.css (4px, 2px corner, the accent at .85, the striped background);
    only the playing card's column is bright (data-current), never the first column. */
 .lv-vault-preview .lv-progression-tag { height: 20px; padding: 0 8px; border-color: rgba(71,85,105,.7); background: #111b2b; font-size: 11px; }
@@ -1009,7 +1030,6 @@
 /* P26 C5 R18: folder rows (48px), children (58px), 未分類, create/rename, context menu. */
 .lv-vault-list-item { position: relative; }
 /* V410-01-fix-2: the date's chip is a sibling of the button, so the button's own scrollWidth stays the date's. */
-.lv-vault-date-host { display: inline-flex; }
 /* V401-01: a folder's rows fold away under its heading (a grid row 0fr → 1fr, so the height itself moves).
    The closing drawer keeps the rows it last drew on screen, then leaves the DOM. */
 .lv-folder-drawer {

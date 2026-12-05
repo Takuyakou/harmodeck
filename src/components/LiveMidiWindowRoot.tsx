@@ -8,6 +8,7 @@ import {
   type LiveMidiWindowSnapshot,
 } from "../liveMidi/windowProtocol";
 import { LiveMidiMiniMode } from "./LiveMidiMiniMode";
+import { SelectMenuHost } from "./ui/SelectMenuHost";
 
 export function LiveMidiWindowRoot() {
   const [snapshot, setSnapshot] = useState<LiveMidiWindowSnapshot>();
@@ -51,6 +52,8 @@ export function LiveMidiWindowRoot() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      // V411-02 §1-3: the machine menu takes Escape first (it stops the event); never close the window with it.
+      if (event.defaultPrevented) return;
       if (event.key !== "Escape") return;
       event.preventDefault();
       void sendLiveMidiCommand({ type: "close" });
@@ -59,24 +62,31 @@ export function LiveMidiWindowRoot() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  // V411-02 §1-3: the 使う機器 list is the app's own dark menu (as in the main window), not the OS dropdown.
+  const selectMenuHost = <SelectMenuHost />;
+
   if (!snapshot) {
     return (
       <main className="lv-live-mini flex h-screen items-center justify-center text-sm text-[var(--lv-text-secondary)]" role="status">
         Live MIDIを準備しています…
+        {selectMenuHost}
       </main>
     );
   }
 
   return (
-    <LiveMidiMiniMode
-      copy={appCopy.ja.liveMidi}
-      snapshot={snapshot}
-      onShowMain={() => { void sendLiveMidiCommand({ type: "show-main" }); }}
-      onRefreshDevices={() => { void sendLiveMidiCommand({ type: "refresh-devices" }); }}
-      onSelectDevice={(backendId) => { void sendLiveMidiCommand({ type: "select-device", backendId }); }}
-      onSave={() => { void sendLiveMidiCommand({ type: "close" }); }}
-      onClearHistory={() => { void sendLiveMidiCommand({ type: "clear-history" }); }}
-      onRemoveHistoryEntry={(id) => { void sendLiveMidiCommand({ type: "remove-history-entry", id }); }}
-    />
+    <>
+      <LiveMidiMiniMode
+        copy={appCopy.ja.liveMidi}
+        snapshot={snapshot}
+        onShowMain={() => { void sendLiveMidiCommand({ type: "show-main" }); }}
+        onRefreshDevices={() => { void sendLiveMidiCommand({ type: "refresh-devices" }); }}
+        onSelectDevice={(backendId) => { void sendLiveMidiCommand({ type: "select-device", backendId }); }}
+        onSave={() => { void sendLiveMidiCommand({ type: "close" }); }}
+        onClearHistory={() => { void sendLiveMidiCommand({ type: "clear-history" }); }}
+        onRemoveHistoryEntry={(id) => { void sendLiveMidiCommand({ type: "remove-history-entry", id }); }}
+      />
+      {selectMenuHost}
+    </>
   );
 }

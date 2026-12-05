@@ -34,6 +34,30 @@ function createIcon(displayName: string, shapes: ReactNode): IconComponent {
 
 const p = (d: string) => <path d={d} />;
 
+/**
+ * V411-01 §1-2: a filled glyph for the play / stop buttons. The stroke rules above stay for every catalogued
+ * icon, so the component gallery's contract is untouched.
+ */
+function createFilledIcon(displayName: string, shapes: ReactNode): IconComponent {
+  const Icon = ({ size = 20, "aria-hidden": ariaHidden = true, ...rest }: IconProps) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      stroke="none"
+      aria-hidden={ariaHidden}
+      role={ariaHidden === true || ariaHidden === "true" ? undefined : "img"}
+      focusable="false"
+      {...rest}
+    >
+      {shapes}
+    </svg>
+  );
+  Icon.displayName = displayName;
+  return Icon;
+}
+
 // Navigation
 export const HomeIcon = createIcon("HomeIcon", p("M4 10.5L12 4l8 6.5V19a1 1 0 01-1 1h-4.5v-6h-5v6H5a1 1 0 01-1-1z"));
 export const ImportIcon = createIcon("ImportIcon", p("M12 4v11M7.5 10.5L12 15l4.5-4.5M4.5 15.5v3a1.5 1.5 0 001.5 1.5h12a1.5 1.5 0 001.5-1.5v-3"));
@@ -70,12 +94,25 @@ export const ErrorIcon = createIcon("ErrorIcon", p("M7 7l10 10M17 7L7 17"));
 // Actions
 export const PlayIcon = createIcon("PlayIcon", p("M8 5l12 7-12 7z"));
 export const StopIcon = createIcon("StopIcon", p("M6.5 6.5h11v11h-11z"));
+
+// V411-01 §1-2: the Home's transport buttons read as solid shapes. The ▶ keeps the rounded corners of the stroke
+// family and sits 1.5px right of centre so the triangle's mass looks centred in its circle.
+export const PlayFilledIcon = createFilledIcon("PlayFilledIcon", (
+  <g transform="translate(1.5 0)">
+    <path d="M8.9 5.7a1.5 1.5 0 0 0-2.3 1.3v10a1.5 1.5 0 0 0 2.3 1.3l7.7-5a1.5 1.5 0 0 0 0-2.6z" />
+  </g>
+));
+export const StopFilledIcon = createFilledIcon("StopFilledIcon", (
+  <path d="M8.2 6.5h7.6a1.7 1.7 0 0 1 1.7 1.7v7.6a1.7 1.7 0 0 1-1.7 1.7H8.2a1.7 1.7 0 0 1-1.7-1.7V8.2a1.7 1.7 0 0 1 1.7-1.7z" />
+));
 export const LoopIcon = createIcon("LoopIcon", p("M17 7.5H8.5a4 4 0 00-4 4M7 16.5h8.5a4 4 0 004-4M14.5 5L17 7.5 14.5 10M9.5 19L7 16.5 9.5 14"));
 export const SwapIcon = createIcon("SwapIcon", p("M4 12a8 8 0 0113.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 01-13.7 5.6L4 15.5M4 20v-4.5h4.5"));
 export const FavoriteIcon = createIcon("FavoriteIcon", p("M12 19.5s-7.5-4.4-7.5-9.7A4.3 4.3 0 0112 7.4a4.3 4.3 0 017.5 2.4c0 5.3-7.5 9.7-7.5 9.7z"));
 export const UndoIcon = createIcon("UndoIcon", p("M9 14.5L4.5 10 9 5.5M4.5 10H14a5.5 5.5 0 010 11h-3"));
 export const PlusIcon = createIcon("PlusIcon", p("M12 5v14M5 12h14"));
 export const ChevronDownIcon = createIcon("ChevronDownIcon", p("M6 9.5l6 6 6-6"));
+/** V411-01 §2-1: the MIDI panel's 「機器を探し直す」 (a ↻). */
+export const RefreshIcon = createIcon("RefreshIcon", p("M19.5 12a7.5 7.5 0 1 1-2.6-5.72M19.6 4.4v4.3h-4.3"));
 
 /** Catalog for the component gallery (Japanese names used in the P8.9 spec). */
 export const iconCatalog: ReadonlyArray<readonly [string, IconComponent]> = [
@@ -87,4 +124,5 @@ export const iconCatalog: ReadonlyArray<readonly [string, IconComponent]> = [
   ["成功", SuccessIcon], ["お知らせ", InfoIcon], ["注意", WarningIcon], ["エラー", ErrorIcon],
   ["再生", PlayIcon], ["停止", StopIcon], ["ループ", LoopIcon], ["入れ替え", SwapIcon],
   ["お気に入り", FavoriteIcon], ["元に戻す（操作）", UndoIcon], ["追加", PlusIcon], ["開く（下向き）", ChevronDownIcon],
+  ["更新", RefreshIcon],
 ];

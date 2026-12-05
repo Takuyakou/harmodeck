@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.2.0 - 2026-12-05
+
+- **Harmony Lab**: rebuilt around voice leading — the pass is decided by the movement of the voices alone, misses are counted (two allowed), and the practice runs four named stages: with the model, without it, in another key, then the next-day test. The same-day block ends in a next-day test and a skill-check pool, finished forms and drills carry a ✓, and one band button moves the practice on.
+- **Custom Drill**: a new practice mode where an AI (ChatGPT, Claude or Gemini) writes a drill: comping, a single line, or a chord progression with a voicing for every chord. Paste the reply, listen once, then practise five named stages with lap results, a weak-bar loop and a Vault progression swap.
+- **Capture**: parts can be cancelled before analysis; the song BPM is fixed for an import while the shared BPM stays switchable; the save options fold into 詳しい設定; hover chips wait 0.5 s on the first showing and stay quiet while a control is pressed or a MIDI key is played; chords sound to the end of their card; a note held into the next chord is drawn joined in the small roll; and the parts, splits and analysis survive leaving the screen.
+- **Key detection**: text imports infer the key from a graded chord fit and tonic evidence over 24 keys, weighted by each chord's length, and leave the key unknown when two keys are too close.
+- **Dependencies**: Playwright 1.65.1, zustand 5.1.0, lucide-react 1.84.0, Tauri 2.11.6 and midir 0.11.2. jsdom, sha2, windows-core and `@tauri-apps/plugin-opener` are held until the next Tauri update.
+- **Data**: v3.3.0 / v4.0.0 / v4.1.0 data opens as-is (`fileVersion` 1, `harmony-lab-v1.json`, all `loop-vault:*` keys unchanged). Custom Drill adds `custom-drill-v1.json` and `loop-vault:custom-drill-sort:v1`. See [release notes](docs/release/v4.2.0/release-notes.md).
+
 ## 4.1.0 - 2026-12-02
 
 - **Branding**: new **1-B fan-deck** icon across the title bar, startup screen, MIDI analysis cover, app icons (PNG/ICO/ICNS) and the Windows installers. NSIS and WiX installers now use the Japanese A-1 dark-navy layout and Japanese UI (`ja-JP` MSI), with sidebar/header/dialog/banner images.

@@ -172,3 +172,57 @@ describe("TauriPracticeStorage error normalization", () => {
       .rejects.toThrow(/stale revision/i);
   });
 });
+
+/** V420: the Harmony Lab's envelope is the only library envelope that may be version 1 or 2. */
+describe("V420 Harmony Lab file version 2", () => {
+  const harmony = (revision: number, fileVersion: number) => `${JSON.stringify({
+    app: "loopvault-harmony-lab", fileVersion, version: 1, contentVersion: 1, revision, units: {}, circleOfFifthsKeys: {},
+  })}\n`;
+  const labStorage = () => new BrowserPracticeStorage(new MapStorage(), "harmony-lab");
+
+  it("commits file version 2 as well as version 1, and keeps the envelope version it was given", async () => {
+    const storage = labStorage();
+    await expect(storage.commit(harmony(1, 1), "20261201-000000")).resolves.toBe(1);
+    const first = await storage.readCommitted();
+    await expect(storage.commit(harmony(2, 2), "20261201-000001", 1, first?.token)).resolves.toBe(2);
+    const current = await storage.readCommitted();
+    expect(current?.revision).toBe(2);
+    expect(JSON.parse(current!.contents)).toMatchObject({ fileVersion: 2, version: 1, revision: 2 });
+  });
+
+  it("still refuses file version 3 (its revision cannot be read)", async () => {
+    const storage = labStorage();
+    await storage.commit(harmony(1, 1), "20261201-000010");
+    const first = await storage.readCommitted();
+    await expect(storage.commit(harmony(2, 3), "20261201-000011", 1, first?.token)).rejects.toThrow(/revision/);
+  });
+
+  it("keeps the envelope version when a v2 backup is restored", async () => {
+    const storage = labStorage();
+    await storage.commit(harmony(1, 2), "20261201-000020");
+    const first = await storage.readCommitted();
+    await storage.commit(harmony(2, 2), "20261201-000021", 1, first?.token);
+    const [backup] = await storage.listBackups();
+    const current = await storage.readCommitted();
+    const restored = await storage.restoreBackup(backup!.name, backup!.token, 2, current?.token);
+    expect(JSON.parse(restored.contents)).toMatchObject({ fileVersion: 2, revision: 3 });
+    await expect(storage.readCommitted()).resolves.toMatchObject({ revision: 3, contents: restored.contents });
+  });
+
+  it("keeps a v1 backup at version 1", async () => {
+    const storage = labStorage();
+    await storage.commit(harmony(1, 1), "20261201-000030");
+    const first = await storage.readCommitted();
+    await storage.commit(harmony(2, 1), "20261201-000031", 1, first?.token);
+    const [backup] = await storage.listBackups();
+    const current = await storage.readCommitted();
+    const restored = await storage.restoreBackup(backup!.name, backup!.token, 2, current?.token);
+    expect(JSON.parse(restored.contents)).toMatchObject({ fileVersion: 1, revision: 3 });
+  });
+
+  it("does not widen any other library envelope: voicing-drill version 2 is refused", async () => {
+    const storage = new BrowserPracticeStorage(new MapStorage(), "voicing-drill");
+    const contents = `${JSON.stringify({ app: "loopvault-voicing-drill", fileVersion: 2, version: 1, revision: 1 })}\n`;
+    await expect(storage.commit(contents, "20261201-000040")).rejects.toThrow(/revision/);
+  });
+});

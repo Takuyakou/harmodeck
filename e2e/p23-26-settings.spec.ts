@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+﻿import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoHorizontalOverflow, createSavedProgression, openApp, openVault } from "./helpers/app";
 
@@ -43,14 +43,14 @@ test("C1 S1-S6 + C2: the four groups hold every setting that was there", async (
   await expect(degreeRow.locator(".lv-settings-row-text")).toContainText("キーが分かる場合");
   await expect(degreeRow.locator(".lv-settings-row-control [role='switch']")).toHaveCount(1);
 
-  // S5: 「今の様子」 — name/state, the 88 keys, the last note, 探し直す.
+  // S5: 「今の様子」 — name/state, the 88 keys, the last note, 再検出.
   await expect(view.getByTestId("settings-midi-status")).toBeVisible();
   await expect(view.getByTestId("settings-midi-keys").locator("[data-midi]")).toHaveCount(88);
   await expect(view.getByTestId("settings-midi-last-note")).toContainText(/最後に届いた音|鍵盤を弾くと|つながると/);
-  await expect(view.getByRole("button", { name: "探し直す" })).toBeVisible();
+  await expect(view.getByRole("button", { name: "再検出" })).toBeVisible();
   // The MIDI settings themselves (the old 「音と MIDI」 and 「Live MIDI」).
   await expect(view.locator("#settings-live-midi-device")).toBeVisible();
-  await expect(view.getByRole("switch", { name: "起動した時に自動でつなぐ" })).toBeVisible();
+  await expect(view.getByRole("switch", { name: "起動時に自動接続" })).toBeVisible();
   await expect(view.locator("#settings-record-channel")).toBeVisible();
   // S7: the one setting this release adds.
   await expect(view.getByTestId("settings-live-midi-always-on-top")).toHaveAttribute("aria-checked", "true");

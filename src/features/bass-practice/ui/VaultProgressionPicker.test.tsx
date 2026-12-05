@@ -34,7 +34,6 @@ describe("VaultProgressionPicker", () => {
     const candidateButtons = document.querySelectorAll<HTMLButtonElement>("[data-testid='vault-progression-picker-candidate']");
     const candidateTitles = document.querySelectorAll<HTMLElement>("[data-testid='vault-progression-picker-candidate-title']");
     expect(candidateTitles[0]?.textContent).toBe("Candidate 1");
-    expect(candidateTitles[0]?.getAttribute("title")).toBe("Candidate 1");
     expect(candidateButtons[0]?.getAttribute("aria-label")).toContain("Candidate 1");
     expect(candidateButtons[0]?.getAttribute("aria-label")).toContain("Dmaj7");
     expect(candidateButtons[0]?.getAttribute("aria-label")).toContain("D major");

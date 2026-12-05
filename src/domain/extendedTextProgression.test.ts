@@ -54,3 +54,61 @@ describe("P8.8 extended-v1 frozen corpus", () => {
     expect(result.harmonicSpans[1]?.attacks.map(attack => attack.kind)).toEqual(["written", "written", "repeat"]);
   });
 });
+describe("V420-REL 1-8: two parenthesized chords in one bar, and an unreadable one named alone", () => {
+  it("reads a bar with two ( … ) chords, and an add11, with no error", () => {
+    const result = parseExtendedTextProgression("| Bbmaj9 Am7 | Gm7(add11) Fmaj9 B9(#11) |", { beat: "4/4" });
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.severity === "ERROR")).toEqual([]);
+    expect(result.state).toBe("VALID");
+    expect(result.harmonicSpans.length).toBe(5);
+    expect(result.harmonicSpans.map((span) => span.writtenChord)).toContain("Gm7(add11)");
+  });
+
+  it("names the unreadable chord alone (INVALID_CHORD, not SEMANTIC_GAP)", () => {
+    const result = parseExtendedTextProgression("| Gm7(add12) Fmaj9 B9(#11) |", { beat: "4/4" });
+    const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity === "ERROR");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.code).toBe("INVALID_CHORD");
+    expect(errors[0]!.rawToken).toBe("Gm7(add12)");
+  });
+});
+describe("V420-REL 1-8: the most specific unreadable word is named", () => {
+  it("takes the emoji's character error over an earlier malformed slash", () => {
+    const result = parseExtendedTextProgression("| /Dm/ 😀 |", { beat: "4/4" });
+    const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity === "ERROR");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.code).toBe("UNKNOWN_CHARACTER");
+    expect(errors[0]!.span).toEqual({ start: 7, end: 9 });
+    expect(errors[0]!.rawToken).toBe("😀");
+  });
+});
+describe("V420-REL 1-10: the front-weighted bar (3 in 4/4 is 2・1・1)", () => {
+  const beats = (source: string, meter: string) => {
+    const result = parseExtendedTextProgression(source, { beat: meter });
+    expect(result.diagnostics.filter((diagnostic) => diagnostic.severity === "ERROR"), source).toEqual([]);
+    return {
+      durations: result.slots.map((slot) => slot.durationBeats),
+      starts: result.slots.map((slot) => slot.startBeat),
+    };
+  };
+
+  it("gives whole beats from the front when the slots do not divide the meter", () => {
+    expect(beats("| Gm7 Fmaj9 B9(#11) |", "4/4")).toEqual({ durations: [2, 1, 1], starts: [1, 3, 4] });
+    expect(beats("| C G |", "3/4")).toEqual({ durations: [2, 1], starts: [1, 3] });
+    expect(beats("| C G |", "5/4")).toEqual({ durations: [3, 2], starts: [1, 4] });
+    expect(beats("| C D E |", "5/4")).toEqual({ durations: [2, 2, 1], starts: [1, 3, 5] });
+    expect(beats("| C D E F |", "6/4")).toEqual({ durations: [2, 2, 1, 1], starts: [1, 3, 5, 6] });
+    expect(beats("| C G |", "7/4")).toEqual({ durations: [4, 3], starts: [1, 5] });
+  });
+
+  it("keeps the equal division everywhere else", () => {
+    expect(beats("| C G |", "4/4")).toEqual({ durations: [2, 2], starts: [1, 3] });
+    expect(beats("| C D E F G A |", "4/4").durations).toEqual([4 / 6, 4 / 6, 4 / 6, 4 / 6, 4 / 6, 4 / 6]);
+  });
+
+  it("holds still extend the sounding chord by their own slot", () => {
+    const held = parseExtendedTextProgression("| Gm7 Fmaj9 = B9 |", { beat: "4/4" });
+    expect(held.harmonicSpans.map((span) => span.durationBeats)).toEqual([1, 2, 1]);
+    const repeated = parseExtendedTextProgression("| C % G |", { beat: "4/4" });
+    expect(repeated.harmonicSpans.map((span) => span.durationBeats)).toEqual([3, 1]);
+  });
+});

@@ -1,15 +1,18 @@
 /** P27-01: the Harmony Lab's own file (namespace `harmony-lab`), never the Vault or the Dojo record. */
 import { isTauri } from "@tauri-apps/api/core";
 import { z } from "zod";
+import { applyLap, type HarmonyLapInput } from "./progress";
 import { BrowserPracticeStorage, TauriPracticeStorage } from "../../features/bass-practice/infra/repository/practiceStorage";
 import type { PracticeStorage, PracticeStoredDocument } from "../../features/bass-practice/infra/repository/practiceRepository";
 import {
   HARMONY_LAB_APP, HARMONY_LAB_NAMESPACE, emptyHarmonyLabFile,
-  type HarmonyKey, type HarmonyLabFile, type HarmonyLabResumeTarget, type HarmonyMode,
+  type HarmonyKey, type HarmonyLabDrillRecord, type HarmonyLabFile, type HarmonyLabResumeTarget,
 } from "./types";
 
 const keySchema = z.number().int().min(0).max(11);
-const drillRecordSchema = z.object({
+
+/** The v1 record, kept byte-for-byte so a v4.1 file still reads. */
+const drillRecordSchemaV1 = z.object({
   guidedDoneKeys: z.array(keySchema),
   recallDoneKeys: z.array(keySchema),
   lastKey: keySchema.optional(),
@@ -28,10 +31,42 @@ const resumeSchema = z.object({
   mode: z.enum(["guided", "recall"]),
   at: z.string().datetime(),
 }).strict();
+const unitsSchemaV1 = z.record(z.string().min(1).max(80), z.object({ drills: z.record(z.string().min(1).max(80), drillRecordSchemaV1) }).strict());
+
+/** V420: the record v2 adds the new learning-flow fields; the v1 keys stay as recorded history. */
+export const drillRecordSchema = z.object({
+  guidedDoneKeys: z.array(keySchema),
+  recallDoneKeys: z.array(keySchema),
+  lastKey: keySchema.optional(),
+  lastMode: z.enum(["guided", "recall"]).optional(),
+  lastPracticedAt: z.string().datetime().optional(),
+  passes: z.array(z.object({
+    key: keySchema, at: z.string().datetime(), kind: z.enum(["same-day", "delay", "review", "check"]),
+  }).strict()),
+  sameDayCompletedAt: z.string().datetime().optional(),
+  delayFrom: z.string().datetime().optional(),
+  delayKey: keySchema.optional(),
+  masteredAt: z.string().datetime().optional(),
+  checkedAt: z.string().datetime().optional(),
+  review: z.object({ key: keySchema, since: z.string().datetime() }).strict().optional(),
+  freePracticedAt: z.string().datetime().optional(),
+}).strict();
+
+export const harmonyLabFileSchemaV1 = z.object({
+  app: z.literal(HARMONY_LAB_APP),
+  fileVersion: z.literal(1),
+  version: z.literal(1),
+  contentVersion: z.literal(1),
+  revision: z.number().int().positive(),
+  units: unitsSchemaV1,
+  circleOfFifthsKeys: z.record(z.string().regex(/^(?:[0-9]|1[01])$/), cofRecordSchema),
+  circleOfFifthsLastKey: keySchema.optional(),
+  lastResume: resumeSchema.optional(),
+}).strict();
 
 export const harmonyLabFileSchema = z.object({
   app: z.literal(HARMONY_LAB_APP),
-  fileVersion: z.literal(1),
+  fileVersion: z.literal(2),
   version: z.literal(1),
   contentVersion: z.literal(1),
   revision: z.number().int().positive(),
@@ -41,6 +76,38 @@ export const harmonyLabFileSchema = z.object({
   lastResume: resumeSchema.optional(),
 }).strict();
 
+export type HarmonyLabFileV1 = z.infer<typeof harmonyLabFileSchemaV1>;
+
+/** 1-2: a v1 file reads as v2 without dropping what it knew; every drill gains an empty `passes`. */
+export function migrateHarmonyLabV1(file: HarmonyLabFileV1): HarmonyLabFile {
+  const units: Record<string, { drills: Record<string, HarmonyLabDrillRecord> }> = {};
+  for (const [unitId, unit] of Object.entries(file.units)) {
+    const drills: Record<string, HarmonyLabDrillRecord> = {};
+    for (const [drillId, record] of Object.entries(unit.drills)) {
+      drills[drillId] = {
+        guidedDoneKeys: record.guidedDoneKeys as readonly HarmonyKey[],
+        recallDoneKeys: record.recallDoneKeys as readonly HarmonyKey[],
+        ...(record.lastKey === undefined ? {} : { lastKey: record.lastKey as HarmonyKey }),
+        ...(record.lastMode === undefined ? {} : { lastMode: record.lastMode }),
+        ...(record.lastPracticedAt === undefined ? {} : { lastPracticedAt: record.lastPracticedAt }),
+        passes: [],
+      };
+    }
+    units[unitId] = { drills };
+  }
+  return {
+    app: file.app,
+    fileVersion: 2,
+    version: 1,
+    contentVersion: 1,
+    revision: file.revision,
+    units,
+    circleOfFifthsKeys: file.circleOfFifthsKeys,
+    ...(file.circleOfFifthsLastKey === undefined ? {} : { circleOfFifthsLastKey: file.circleOfFifthsLastKey as HarmonyKey }),
+    ...(file.lastResume === undefined ? {} : { lastResume: file.lastResume as HarmonyLabResumeTarget }),
+  };
+}
+
 export type ParseHarmonyLab = { ok: true; file: HarmonyLabFile } | { ok: false; error: "not-json" | "future-version" | "invalid-shape" };
 
 export function parseHarmonyLab(raw: string): ParseHarmonyLab {
@@ -48,8 +115,12 @@ export function parseHarmonyLab(raw: string): ParseHarmonyLab {
   try { value = JSON.parse(raw); } catch { return { ok: false, error: "not-json" }; }
   if (!value || typeof value !== "object") return { ok: false, error: "invalid-shape" };
   const envelope = value as { fileVersion?: unknown; version?: unknown };
-  if ((typeof envelope.fileVersion === "number" && envelope.fileVersion > 1)
+  if ((typeof envelope.fileVersion === "number" && envelope.fileVersion > 2)
     || (typeof envelope.version === "number" && envelope.version > 1)) return { ok: false, error: "future-version" };
+  if (envelope.fileVersion === 1) {
+    const parsed = harmonyLabFileSchemaV1.safeParse(value);
+    return parsed.success ? { ok: true, file: migrateHarmonyLabV1(parsed.data) } : { ok: false, error: "invalid-shape" };
+  }
   const parsed = harmonyLabFileSchema.safeParse(value);
   return parsed.success ? { ok: true, file: parsed.data as unknown as HarmonyLabFile } : { ok: false, error: "invalid-shape" };
 }
@@ -112,31 +183,9 @@ export class HarmonyLabRepository {
     return result;
   }
 
-  /** Guided or Recall completion. A revealed Recall attempt keeps its resume point but not the mastery key. */
-  recordDrillCompletion(input: {
-    readonly unitId: string; readonly drillId: string; readonly key: HarmonyKey; readonly mode: HarmonyMode;
-    readonly assisted: boolean; readonly completedAt?: string;
-  }): Promise<HarmonyLabFile> {
-    return this.mutate((file) => {
-      const at = input.completedAt ?? new Date().toISOString();
-      const unit = file.units[input.unitId] ?? { drills: {} };
-      const existing = unit.drills[input.drillId] ?? { guidedDoneKeys: [], recallDoneKeys: [] };
-      const list = input.mode === "guided" ? existing.guidedDoneKeys : existing.recallDoneKeys;
-      const add = !(input.mode === "recall" && input.assisted) && !list.includes(input.key);
-      const nextRecord = {
-        ...existing,
-        guidedDoneKeys: input.mode === "guided" && add ? [...existing.guidedDoneKeys, input.key] : existing.guidedDoneKeys,
-        recallDoneKeys: input.mode === "recall" && add ? [...existing.recallDoneKeys, input.key] : existing.recallDoneKeys,
-        lastKey: input.key,
-        lastMode: input.mode,
-        lastPracticedAt: at,
-      };
-      return {
-        ...file,
-        units: { ...file.units, [input.unitId]: { drills: { ...unit.drills, [input.drillId]: nextRecord } } },
-        lastResume: { unitId: input.unitId, drillId: input.drillId, key: input.key, mode: input.mode, at },
-      };
-    });
+  /** V420: one finished lap (see `applyLap`). The record is written as v2 from the next save on. */
+  recordLap(input: HarmonyLapInput): Promise<HarmonyLabFile> {
+    return this.mutate((file) => applyLap(file, input));
   }
 
   /** One count per session: the same sessionId sent twice is an idempotent no-op. */

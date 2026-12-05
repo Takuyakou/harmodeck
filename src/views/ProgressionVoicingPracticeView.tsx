@@ -29,7 +29,7 @@ import { usePreviewSound } from "../components/PreviewSoundProvider";
 import { useMetronome } from "../components/MetronomeProvider";
 import { useAnnounceSongBpm, useGlobalBpm } from "../components/GlobalBpmProvider";
 import { TransportButton } from "../components/TransportButton";
-import { Button, IconButton, StatusMessage, Surface } from "../components/ui";
+import { Button, HoverTip, IconButton, StatusMessage, Surface } from "../components/ui";
 import {
   createProgressionPracticeClockState,
   projectProgressionPracticeClock,
@@ -801,6 +801,9 @@ export function ProgressionVoicingPracticeView({
   const thenNextDegree = chordDegreeLabel(thenNextEvent?.chord, snapshot?.key);
   const currentResolution = plan?.events[currentIndex];
   const nextResolution = plan?.events[nextIndex];
+  // V411-01 §4-1: the card's own note (why the chosen shape became another one) used to live in the card's native
+  // title; it is read in the current card's details now.
+  const currentCardNote = currentResolution?.status === "SUPPORTED" ? currentResolution.cardNote : undefined;
   const currentDegree = chordDegreeLabel(currentEvent?.chord, snapshot?.key);
   const nextDegree = chordDegreeLabel(nextEvent?.chord, snapshot?.key);
   // P23-20 L3: the role of a chord in the key (T / SD / SDm / D); empty without a key.
@@ -1607,8 +1610,9 @@ export function ProgressionVoicingPracticeView({
       {onBackToPicker ? <button type="button" className="lv-vl-back" data-testid="voicing-loop-back" aria-label="練習する進行へ戻る" onClick={onBackToPicker}>‹ <span className="lv-vl-back-label">練習する進行</span></button> : null}
       {practiceCandidate?.title ? <b className="lv-vl-head-title">{practiceCandidate.title}</b> : null}
       {practiceFacts ? <span className="lv-vl-head-facts">{practiceFacts}</span> : null}
-      {!midiConnection.connected ? <span className="lv-vl-head-no-midi text-amber-200" data-testid={inline ? undefined : "voicing-loop-play-along-no-midi"}
-        title={"MIDI 鍵盤がつながっていません。弾き合わせは、つなぐと使えます"}>{practiceFacts && !inline ? "・ MIDI 未接続" : "MIDI 未接続"}</span> : null}
+      {!midiConnection.connected ? <span className="lv-vl-head-no-midi lv-tip-host text-amber-200" data-testid={inline ? undefined : "voicing-loop-play-along-no-midi"}
+        >{practiceFacts && !inline ? "・ MIDI 未接続" : "MIDI 未接続"}
+        <HoverTip placement="bottom">MIDI 鍵盤がつながっていません。弾き合わせは、つなぐと使えます</HoverTip></span> : null}
     </>
   );
 
@@ -1642,17 +1646,18 @@ export function ProgressionVoicingPracticeView({
               const coverage = generated ? undefined : sourceCoverage(snapshots, item.id);
               const unavailable = coverage?.available === 0;
               const pressed = generated ? lessonRulesSelected : selection === item.id && !unavailable;
+              const sourceTip = unavailable ? `この進行には${item.ja}のVoicingがありません。` : undefined;
               return (
-                <Button key={item.id} size="sm" variant="secondary" className={`lv-choice ${unavailable ? "opacity-50" : ""}`}
+                <Button key={item.id} size="sm" variant="secondary" className={`lv-choice ${unavailable ? "opacity-50" : ""}${sourceTip ? " lv-tip-host" : ""}`}
                   aria-label={item.ja} aria-pressed={pressed} disabled={unavailable} aria-disabled={unavailable || undefined}
                   aria-description={unavailable ? `この進行には${item.ja}のVoicingがありません。自動生成または利用可能な音を選んでください。` : coverage ? `${coverage.available}/${coverage.total}コードで利用できます` : undefined}
-                  title={unavailable ? `この進行には${item.ja}のVoicingがありません。` : undefined}
                   onClick={() => {
                     const generatedSelection = snapshots?.[lastGeneratedSelection.current] ? lastGeneratedSelection.current : "basic-full";
                     changeSelection(generated ? generatedSelection : item.id);
                   }}>
                   {item.ja}
                   {coverage && coverage.available < coverage.total ? <span className="text-[10px]" data-testid={`voicing-loop-${item.id}-availability`}>{coverage.available}/{coverage.total}</span> : null}
+                  {sourceTip ? <HoverTip placement="bottom">{sourceTip}</HoverTip> : null}
                 </Button>
               );
             })}
@@ -1672,20 +1677,21 @@ export function ProgressionVoicingPracticeView({
             <legend className="lv-section-kicker mr-1 float-left">{text.displayGroup}</legend>
             <div ref={displayPickRef} className="lv-motion-pick flex min-w-0 flex-wrap gap-2" role="group" aria-label={text.displayMode}
               style={{ "--lv-pick-ring": "var(--lv-accent)", "--lv-pick-radius": "var(--lv-radius-control)" } as CSSProperties}>
-              <Button size="sm" variant="secondary" className="lv-choice" title={text.learnTitle} aria-label={text.learn} aria-pressed={displayMode === "learn"} onClick={() => setDisplayMode("learn")}><CompactLabel text={text.learnShort} /></Button>
-              <Button size="sm" variant="secondary" className="lv-choice" title={text.recallTitle} aria-label={text.recall} aria-pressed={displayMode === "recall"} onClick={() => setDisplayMode("recall")}><CompactLabel text={text.recallShort} /></Button>
+              <Button size="sm" variant="secondary" className="lv-choice lv-tip-host" aria-label={text.learn} aria-pressed={displayMode === "learn"} onClick={() => setDisplayMode("learn")}><CompactLabel text={text.learnShort} /><HoverTip placement="bottom">{text.learnTitle}</HoverTip></Button>
+              <Button size="sm" variant="secondary" className="lv-choice lv-tip-host" aria-label={text.recall} aria-pressed={displayMode === "recall"} onClick={() => setDisplayMode("recall")}><CompactLabel text={text.recallShort} /><HoverTip placement="bottom">{text.recallTitle}</HoverTip></Button>
             </div>
             {/* P26 C12f: a named button, not a switch with a word that low windows hide. */}
-            <Button size="sm" variant="secondary" className="lv-choice" title={text.showFingering}
-              aria-pressed={fingeringSwitch} onClick={() => setShowFingering(!fingeringSwitch)}>
+            <Button size="sm" variant="secondary" className="lv-choice lv-tip-host" aria-pressed={fingeringSwitch} onClick={() => setShowFingering(!fingeringSwitch)}>
               {text.showFingeringShort}
+              <HoverTip placement="bottom" end>{text.showFingering}</HoverTip>
             </Button>
           </fieldset>
           <span ref={shortcutsWrap} className="relative ml-auto inline-flex">
-            <IconButton ref={shortcutsButton} variant="ghost" size="sm" label="キー操作" title="キー操作"
+            <IconButton ref={shortcutsButton} variant="ghost" size="sm" label="キー操作" title="" className="lv-tip-host"
               aria-expanded={shortcutsOpen} data-testid="voicing-loop-shortcuts-button"
               onClick={() => setShortcutsOpen((current) => !current)}>
               <CircleHelp size={16} aria-hidden="true" />
+              <HoverTip placement="bottom" end>キー操作</HoverTip>
             </IconButton>
             <Presence show={shortcutsOpen} exitMs={120}>{(presence) => (
               <div role="group" aria-label="キー操作" data-testid="voicing-loop-shortcuts" className="lv-motion-pop" data-presence={presence.state}
@@ -1731,8 +1737,9 @@ export function ProgressionVoicingPracticeView({
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <p className="lv-section-kicker">{text.current} · {currentIndex + 1}/{snapshot.events.length}</p>
-                    <span className="rounded border border-[var(--lv-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--lv-text-secondary)]" data-testid="voicing-loop-playback-choice" title={currentEvent?.playbackChoice ? undefined : ("保存時に再生方法が指定されていないカードです")}>
+                    <span className={`rounded border border-[var(--lv-border)] px-2 py-0.5 text-[11px] font-semibold text-[var(--lv-text-secondary)]${currentEvent?.playbackChoice ? "" : " lv-tip-host"}`} data-testid="voicing-loop-playback-choice">
                       {currentEvent?.playbackChoice ? playbackChoiceLabels[currentEvent.playbackChoice] : "未設定（自動）"}
+                      {currentEvent?.playbackChoice ? null : <HoverTip placement="bottom">保存時に再生方法が指定されていないカードです</HoverTip>}
                     </span>
                     {currentEvent?.sourceNeedsReview
                       ? <span className="rounded border border-amber-400/40 px-2 py-0.5 text-[11px] text-amber-200" data-testid="voicing-loop-review-badge">{"要確認"}</span>
@@ -1751,12 +1758,13 @@ export function ProgressionVoicingPracticeView({
                   </div>
                 </div>
                 <div className="mt-1 flex min-w-0 items-baseline gap-3">
-                  <h2 className="lv-vl-current-chord min-w-0 truncate whitespace-nowrap font-bold tracking-tight text-[var(--lv-text)]" title={currentEvent ? displayChordLabel(currentEvent.chord.label) : restLabel}>
+                  <h2 className="lv-vl-current-chord min-w-0 truncate whitespace-nowrap font-bold tracking-tight text-[var(--lv-text)]">
                     {currentEvent ? <ChordName label={currentEvent.chord.label} /> : restLabel}
                   </h2>
                   {currentDegree || currentRole ? <DegreeTag degree={currentDegree} role={currentRole} showDegree={showDegrees}
                     size="lg" testId="voicing-loop-current-degree" roleTestId="voicing-loop-current-role" /> : null}
                 </div>
+                {currentCardNote ? <p className="mt-0.5 min-w-0 text-[11px] leading-4 text-[var(--lv-text-secondary)]" data-testid="voicing-loop-current-card-note">{currentCardNote}</p> : null}
                 <p className="sr-only" aria-live="polite" aria-atomic="true">{currentEvent ? displayChordLabel(currentEvent.chord.label) : restLabel}</p>
                 <div className="mt-1 h-1 overflow-hidden rounded bg-[var(--lv-border)]" aria-hidden="true">
                   <div ref={currentProgressRef} data-testid="voicing-loop-current-progress" className="h-full bg-[var(--lv-accent)]" style={{ width: `${Math.round((projection?.chordProgress ?? 0) * 100)}%` }} />
@@ -1820,7 +1828,7 @@ export function ProgressionVoicingPracticeView({
                     </span>
                   </div>
                   <div className="mt-2 flex min-w-0 items-baseline gap-2">
-                    <p className="lv-vl-next-chord min-w-0 truncate whitespace-nowrap font-bold text-[var(--lv-text)]" title={nextEvent ? displayChordLabel(nextEvent.chord.label) : restLabel}>{nextEvent ? displayChordLabel(nextEvent.chord.label) : restLabel}</p>
+                    <p className="lv-vl-next-chord min-w-0 truncate whitespace-nowrap font-bold text-[var(--lv-text)]">{nextEvent ? displayChordLabel(nextEvent.chord.label) : restLabel}</p>
                     {nextDegree || nextRole ? <DegreeTag degree={nextDegree} role={nextRole} showDegree={showDegrees}
                       size="sm" testId="voicing-loop-next-degree" roleTestId="voicing-loop-next-role" /> : null}
                   </div>
@@ -1850,7 +1858,7 @@ export function ProgressionVoicingPracticeView({
                   <div data-testid="voicing-loop-then-next" className="lv-vl-then">
                     <div className="flex min-w-0 items-baseline gap-2">
                       <span className="lv-section-kicker">{"その次"}</span>
-                      <strong className="min-w-0 truncate whitespace-nowrap text-lg text-[var(--lv-text)]" title={thenNextEvent ? displayChordLabel(thenNextEvent.chord.label) : restLabel}>{thenNextEvent ? displayChordLabel(thenNextEvent.chord.label) : restLabel}</strong>
+                      <strong className="min-w-0 truncate whitespace-nowrap text-lg text-[var(--lv-text)]">{thenNextEvent ? displayChordLabel(thenNextEvent.chord.label) : restLabel}</strong>
                       {thenNextDegree || thenNextRole ? <DegreeTag degree={thenNextDegree} role={thenNextRole} showDegree={showDegrees}
                         size="xs" testId="voicing-loop-then-next-degree" roleTestId="voicing-loop-then-next-role" /> : null}
                     </div>
@@ -1879,14 +1887,15 @@ export function ProgressionVoicingPracticeView({
                   <Metric compact label={"達成"} title={"この周で、そろったカードの数"} testId="voicing-loop-play-along-count" value={`${playAlong.count.hit}/${playAlong.count.total}`} />
                 </span>
                 {rangeSelection.active ? <button type="button" data-testid="voicing-loop-range-chip"
-                  className="rounded border border-[var(--lv-vl-range)] px-1.5 py-0.5 text-[var(--lv-vl-range)]"
-                  title={"区間を解除(区間の中を右クリックでも外せます)"}
+                  className="lv-tip-host rounded border border-[var(--lv-vl-range)] px-1.5 py-0.5 text-[var(--lv-vl-range)]"
                   aria-label={`区間ループ ${rangeSelection.active.first + 1}〜${rangeSelection.active.last + 1} を解除`}
-                  onClick={clearRange}>{`区間 ${rangeSelection.active.first + 1}〜${rangeSelection.active.last + 1} `}<span aria-hidden="true">×</span></button> : null}
+                  onClick={clearRange}>{`区間 ${rangeSelection.active.first + 1}〜${rangeSelection.active.last + 1} `}<span aria-hidden="true">×</span>
+                  <HoverTip placement="top" end>区間を解除(区間の中を右クリックでも外せます)</HoverTip></button> : null}
                 {rangeSelection.pendingStart !== undefined ? <span data-testid="voicing-loop-range-pending"
                   className="inline-flex items-center gap-1 text-[var(--lv-vl-range)]">{`ここから ${rangeSelection.pendingStart + 1}`}
-                  <button type="button" data-testid="voicing-loop-range-clear" aria-label="区間の始まりを取り消す" title="区間の始まりを取り消す"
-                    className="rounded px-1 leading-none text-[var(--lv-text-secondary)] hover:text-[var(--lv-text)]" onClick={clearRange}>×</button>
+                  <button type="button" data-testid="voicing-loop-range-clear" aria-label="区間の始まりを取り消す"
+                    className="lv-tip-host rounded px-1 leading-none text-[var(--lv-text-secondary)] hover:text-[var(--lv-text)]" onClick={clearRange}>×
+                    <HoverTip placement="top" end>区間の始まりを取り消す</HoverTip></button>
                 </span> : null}
               </div>
               <TimelineNavigator containerRef={navigatorRef} frameRef={navigatorFrameRef} headRef={navigatorHeadRef}
@@ -1904,7 +1913,8 @@ export function ProgressionVoicingPracticeView({
               <div className="flex items-center gap-1 text-[var(--lv-text-muted)]">
                 <button type="button" className={`rounded px-1.5 py-0.5 ${followEnabled ? "text-[var(--lv-accent)]" : "text-amber-200"}`}
                   aria-pressed={followEnabled} onClick={() => resumeTimelineFollow(true)} data-testid="voicing-loop-follow">{followEnabled ? "追従" : "手動 · F"}</button>
-                <span className="lv-vl-source-meter" data-testid="voicing-loop-source-meter" title={`元の拍子 ${snapshot.meter.numerator}/${snapshot.meter.denominator}`}>{"元の拍子"} {snapshot.meter.numerator}/{snapshot.meter.denominator}</span>
+                <span className="lv-vl-source-meter lv-tip-host" data-testid="voicing-loop-source-meter">{"元の拍子"} {snapshot.meter.numerator}/{snapshot.meter.denominator}
+                  <HoverTip placement="top" end>{`元の拍子 ${snapshot.meter.numerator}/${snapshot.meter.denominator}`}</HoverTip></span>
                 <span className="ml-2">{"表示"}</span>
                 {([8, 12, 16] as const).map((scale) => (
                   <button key={scale} type="button" className={`rounded px-2 py-1 ${timelineScale === scale ? "bg-[var(--lv-accent-soft)] text-[var(--lv-accent)]" : ""}`}
@@ -1969,7 +1979,6 @@ export function ProgressionVoicingPracticeView({
                     : resolution?.status === "SUPPORTED" && resolution.shapeFallback
                     ? `この形では作れないため「${resolution.shapeFallback.study === "teacher" ? "基本" : "骨組み"}」で鳴らしています`
                     : "代わりの形で鳴らしています";
-                  const cardNote = resolution?.status === "SUPPORTED" ? resolution.cardNote : undefined;
                   // P25-11 I5: this loop's ✓ / ✖, or the previous loop's, faded, until the card is entered again.
                   const thisLoop = playAlongActive ? playAlong.state.results.get(index) : undefined;
                   const lastLoop = playAlongActive && thisLoop === undefined ? playAlong.state.previous.get(index) : undefined;
@@ -1998,7 +2007,6 @@ export function ProgressionVoicingPracticeView({
                       data-auto-fallback={autoFallback ? "true" : "false"}
                       data-range={pendingStart ? "pending-a" : rangeStart && rangeEnd ? "a-b" : rangeStart ? "a" : rangeEnd ? "b" : rangeCard && rangeSelection.active ? "inside" : rangeSelection.active ? "outside" : "none"}
                       data-fingering-adjusted={event && adjustedFingeringIds.has(event.id) ? "true" : "false"}
-                      title={`${event ? displayChordLabel(event.chord.label) : restLabel}${event && adjustedFingeringIds.has(event.id) ? " — 前後に合わせて変化" : ""}${cardNote ? ` — ${cardNote}` : ""}`}
                       style={{ width: `${cardWidth}px` }}
                       className={`lv-vl-event relative flex w-full flex-none flex-col justify-start overflow-hidden rounded-[var(--lv-radius-sm)] border ${compact ? "px-0.5 pb-1 pt-1" : "px-2 pb-3 pt-1.5"} text-left text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--lv-accent)] disabled:cursor-not-allowed disabled:opacity-60 ${rangeSelection.active && !rangeCard ? "opacity-55" : ""} ${selected ? `border-[var(--lv-accent)] bg-[var(--lv-accent-soft)] text-[var(--lv-accent)] shadow-[inset_0_0_0_1px_rgba(59,224,206,0.12)] ${pageTurnHighlightIndex === index ? "ring-2 ring-[var(--lv-accent)]" : ""}` : auditioned ? "border-[var(--lv-accent)] bg-[var(--lv-surface-raised)] text-[var(--lv-text)]" : "border-[var(--lv-border)] bg-transparent text-[var(--lv-text-secondary)]"}`}
                       aria-current={selected ? "step" : undefined}
@@ -2042,7 +2050,7 @@ export function ProgressionVoicingPracticeView({
                       {playMark ? <PlayAlongCardMark result={playMark.result} previous={playMark.previous} compact={compact} /> : null}
                       {autoFallback ? <span className="absolute top-0.5 rounded bg-amber-400/20 px-1 text-[9px] text-amber-200"
                         style={{ right: playMark ? 26 : 4 }}
-                        data-testid="voicing-loop-auto-fallback" title={autoFallbackDescription} aria-label={autoFallbackDescription}>{cardWidth < 132 ? "代" : "代わり"}</span> : null}
+                        data-testid="voicing-loop-auto-fallback" aria-label={autoFallbackDescription}>{cardWidth < 132 ? "代" : "代わり"}</span> : null}
                       {pendingStart || rangeStart || rangeEnd ? <span aria-hidden="true"
                         className="absolute bottom-0.5 right-1 text-[10px] text-[var(--lv-vl-range)]">
                         {pendingStart ? "A?" : rangeStart && rangeEnd ? "A/B" : rangeStart ? "A" : "B"}
@@ -2057,7 +2065,7 @@ export function ProgressionVoicingPracticeView({
                       </span>
                       {!compact ? (
                         <>
-                          {event && adjustedFingeringIds.has(event.id) ? <span className="absolute top-1 text-[9px] text-[var(--lv-accent)]" style={{ right: playMark ? 26 : 4 }} title="前後に合わせて変化" aria-label="前後に合わせて変化">●</span> : null}
+                          {event && adjustedFingeringIds.has(event.id) ? <span className="absolute top-1 text-[9px] text-[var(--lv-accent)]" style={{ right: playMark ? 26 : 4 }} aria-label="前後に合わせて変化">●</span> : null}
                           <span data-testid="voicing-loop-event-timing" className={`absolute bottom-1 left-2 text-[10px] font-normal leading-3 ${selected ? "text-[var(--lv-accent)]" : "text-[var(--lv-text-muted)]"}`}>
                             {compactDurationLabel(span.durationBeats)}
                           </span>
@@ -2084,7 +2092,7 @@ export function ProgressionVoicingPracticeView({
 
           <Surface className="min-w-0 overflow-hidden px-2 py-1" data-testid="voicing-loop-detail">
             <div className="lv-vl-legend-row flex min-w-0 shrink-0 flex-wrap items-center gap-x-4 gap-y-1" data-play-along={playAlongActive ? "on" : undefined}>
-              <h3 className="lv-vl-legend-title text-[10px] font-bold tracking-[0.1em] text-[var(--lv-text-secondary)]" title={text.keyboardTitle}>{text.keyboardTitle}</h3>
+              <h3 className="lv-vl-legend-title text-[10px] font-bold tracking-[0.1em] text-[var(--lv-text-secondary)]">{text.keyboardTitle}</h3>
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[var(--lv-text-secondary)]" data-testid="voicing-loop-keyboard-legend">
                 {([
                   { label: "左手の目安", color: "border-amber-400 bg-amber-400/30" },
@@ -2102,13 +2110,13 @@ export function ProgressionVoicingPracticeView({
                   <span className="inline-flex items-center gap-1" data-testid="voicing-loop-legend-ok"><span aria-hidden="true" className="lv-vl-play-legend" style={{ background: "#36c990", color: "#05271a", fontSize: 8 }}>{"●"}</span>{"合っている音"}</span>
                   <span className="inline-flex items-center gap-1" data-testid="voicing-loop-legend-wrong"><span aria-hidden="true" className="lv-vl-play-legend" style={{ background: "#ee6b73", color: "#2a0508", fontSize: 10, fontWeight: 700 }}>{"×"}</span>{"違う音"}</span>
                   {/* P25-11 I1 / I2 (案 D): the judgement sits here, right of the two marks, only while on. */}
-                  <span ref={judgePickRef} className="lv-vl-seg lv-motion-pick" role="group" aria-label={"判定"} title={"判定"} data-testid="voicing-loop-play-along-judge">
-                    <Button size="sm" variant="secondary" className="lv-choice" aria-pressed={playAlongPreference.mode === "chord"}
-                      title={"コードの音がそろえば押さえ方は自由。3 度・7 度は必須、ルートと 5 度は省いてよい。カードに出ている音そのものを練習するなら『押さえ方どおり』"}
-                      onClick={() => changePlayAlong({ mode: "chord" })}>{"コード一致"}</Button>
-                    <Button size="sm" variant="secondary" className="lv-choice" aria-pressed={playAlongPreference.mode === "exact"}
-                      title={"カードに出ている押さえ方と同じ音で弾けたら正解。全体が 1〜2 オクターブずれていても正解"}
-                      onClick={() => changePlayAlong({ mode: "exact" })}>{"押さえ方どおり"}</Button>
+                  <span ref={judgePickRef} className="lv-vl-seg lv-motion-pick" role="group" aria-label={"判定"} data-testid="voicing-loop-play-along-judge">
+                    <Button size="sm" variant="secondary" className="lv-choice lv-tip-host" aria-pressed={playAlongPreference.mode === "chord"}
+                      onClick={() => changePlayAlong({ mode: "chord" })}>{"コード一致"}
+                      <HoverTip placement="top" end className="lv-tip-wrap">コードの音がそろえば押さえ方は自由。3 度・7 度は必須、ルートと 5 度は省いてよい。カードに出ている音そのものを練習するなら『押さえ方どおり』</HoverTip></Button>
+                    <Button size="sm" variant="secondary" className="lv-choice lv-tip-host" aria-pressed={playAlongPreference.mode === "exact"}
+                      onClick={() => changePlayAlong({ mode: "exact" })}>{"押さえ方どおり"}
+                      <HoverTip placement="top" end className="lv-tip-wrap">カードに出ている押さえ方と同じ音で弾けたら正解。全体が 1〜2 オクターブずれていても正解</HoverTip></Button>
                   </span>
                 </span>
               </div>
@@ -2178,6 +2186,7 @@ export function ProgressionVoicingPracticeView({
             >
               <FingeringEditor
                 accidentalStyle={accidentalStyle}
+                chordName={currentEvent ? displayChordLabel(currentEvent.chord.label) : undefined}
                 draftFingers={draftFingers}
                 fingerings={{ left: currentLeftFingering, right: currentRightFingering }}
                 onCancel={() => setFingeringEditorOpen(false)}
@@ -2192,14 +2201,15 @@ export function ProgressionVoicingPracticeView({
           <Surface ref={transportBarRef} className="lv-vl-transport lv-vl-transport-frame min-w-0 shrink-0 px-2 py-0.5" data-testid="voicing-loop-transport">
             <div className="lv-vl-transport-primary flex min-w-0 items-center gap-2 whitespace-nowrap" data-testid="voicing-loop-transport-primary">
               {!active && !paused ? (
-                <TransportButton variant="primary" fixedPrimary disabled={!allEventsPlayable} title="開始・一時停止(Space)" onClick={togglePlayback}><Play aria-hidden="true" size={16} />{text.start}</TransportButton>
+                <TransportButton variant="primary" fixedPrimary disabled={!allEventsPlayable} onClick={togglePlayback}><Play aria-hidden="true" size={16} />{text.start}</TransportButton>
               ) : active ? (
-                <TransportButton variant="primary" fixedPrimary title="開始・一時停止(Space)" onClick={togglePlayback}><Pause aria-hidden="true" size={16} />{text.pause}</TransportButton>
+                <TransportButton variant="primary" fixedPrimary onClick={togglePlayback}><Pause aria-hidden="true" size={16} />{text.pause}</TransportButton>
               ) : (
-                <TransportButton variant="primary" fixedPrimary title="開始・一時停止(Space)" onClick={togglePlayback}><Play aria-hidden="true" size={16} />{text.resume}</TransportButton>
+                <TransportButton variant="primary" fixedPrimary onClick={togglePlayback}><Play aria-hidden="true" size={16} />{text.resume}</TransportButton>
               )}
-              <TransportButton variant="neutral" title={text.restart} disabled={!active && !paused} onClick={() => void restart()}><RefreshCw aria-hidden="true" size={16} /><span className="lv-vl-button-text">{text.restart}</span></TransportButton>
-              <TransportButton variant="neutral" title={text.stop} disabled={!active && !paused} onClick={stop}><Square aria-hidden="true" size={16} /><span className="lv-vl-button-text">{text.stop}</span></TransportButton>
+              {/* V411-02 §4-2-1: 開始 / 一時停止 / 再開 / 最初から / 停止 say what they are; no chips repeat them. */}
+              <TransportButton variant="neutral" disabled={!active && !paused} onClick={() => void restart()}><RefreshCw aria-hidden="true" size={16} /><span className="lv-vl-button-text">{text.restart}</span></TransportButton>
+              <TransportButton variant="neutral" disabled={!active && !paused} onClick={stop}><Square aria-hidden="true" size={16} /><span className="lv-vl-button-text">{text.stop}</span></TransportButton>
               <span className="lv-vl-divider" aria-hidden="true" />
               {sourceKey && targetTonicPitchClass !== undefined ? (
                 <label className="inline-flex min-h-8 items-center gap-2 text-[10px] font-bold tracking-[0.08em] text-[var(--lv-text-muted)]" htmlFor="voicing-loop-key">
@@ -2259,15 +2269,18 @@ export function ProgressionVoicingPracticeView({
                   <Plus aria-hidden="true" size={16} />
                 </Button>
               </div>
-              <Button size="sm" variant="secondary" className="lv-choice" title={text.referenceSound}
-                aria-pressed={referenceSoundEnabled} onClick={() => changeReferenceSound(!referenceSoundEnabled)}>
+              <Button size="sm" variant="secondary" className="lv-choice lv-tip-host" aria-pressed={referenceSoundEnabled} onClick={() => changeReferenceSound(!referenceSoundEnabled)}>
                 {text.referenceSound}
+                <HoverTip placement="top" end className="lv-tip-wrap">再生中にガイドの和音を鳴らします</HoverTip>
               </Button>
-              <Button size="sm" variant="secondary" className="lv-choice"
-                title={`MIDI 鍵盤で一緒に弾くと、合っている音・違う音と、カードごとにそろったかを出します${midiConnection.connected ? "" : "(MIDI 未接続)"}`}
+              {/* V411-02 §4-2-2: 弾き合わせ keeps its chip whether or not a keyboard is connected (the words change). */}
+              <Button size="sm" variant="secondary" className="lv-choice lv-tip-host"
                 aria-pressed={playAlongPreference.on} disabled={!midiConnection.connected}
                 onClick={() => changePlayAlong({ on: !playAlongPreference.on })}>
                 弾き合わせ
+                <HoverTip placement="top" end className="lv-tip-wrap">{midiConnection.connected
+                  ? "演奏をリアルタイムで判定します"
+                  : "MIDI 鍵盤をつなぐと、演奏をリアルタイムで判定できます"}</HoverTip>
               </Button>
               <span className="ml-auto text-xs font-medium text-[var(--lv-text-secondary)]">{sessionStatus(clockState?.status)}</span>
             </div>
@@ -2298,7 +2311,7 @@ function DegreeTag({ degree, role, showDegree, size, testId, roleTestId }: {
   return (
     <span className="lv-vl-degree shrink-0" data-fn={role || undefined} data-size={size} data-testid={`${testId}-wrap`}>
       {showDegree && degree ? <span className="lv-vl-degree-text" data-testid={testId}>{displayDegreeLabel(degree)}</span> : null}
-      {role ? <span className="lv-vl-degree-role" data-testid={roleTestId} title={name}>
+      {role ? <span className="lv-vl-degree-role" data-testid={roleTestId}>
         <span aria-hidden="true">{role}</span>
         <span className="sr-only">{name}</span>
       </span> : null}
@@ -2433,8 +2446,7 @@ export const NextMovePreview = memo(function NextMovePreview({ moves, loopWrap, 
                       : strongest === "KEEP" ? "border-current/50 bg-current/[0.04] font-semibold" : "border-dashed border-current/20";
                 return <div key={id} role="listitem" data-testid="voicing-loop-finger-slot" data-finger={id} data-strength={strongest}
                   className={`lv-vl-move-slot flex min-w-0 flex-col items-center justify-center rounded border leading-none ${slot.hand === "left" ? "text-amber-200" : "text-cyan-200"} ${strength}`}
-                  aria-label={`${id}: ${description}${slot.moves.some((move) => move.estimated) ? ` (${"推定"})` : ""}`}
-                  title={`${id}: ${description}`}>
+                  aria-label={`${id}: ${description}${slot.moves.some((move) => move.estimated) ? ` (${"推定"})` : ""}`}>
                   <span className={`text-xs font-bold ${strongest === "EMPTY" ? "text-[var(--lv-text-muted)]" : ""}`}>{id}</span>
                   {strongest === "KEEP" ? (
                     <span aria-hidden="true" className="my-0.5 h-1 w-[70%] rounded-full bg-current/70" data-testid="voicing-loop-keep-band" />
@@ -2451,7 +2463,7 @@ export const NextMovePreview = memo(function NextMovePreview({ moves, loopWrap, 
   );
 });
 
-const MiniKeyboard = memo(function MiniKeyboard({ range, hands, labels, accidentalStyle }: {
+const MiniKeyboard = memo(function MiniKeyboard({ range, hands, labels }: {
   readonly range: MiniKeyboardRange;
   readonly hands: ProgressionFingeringHandTargets;
   readonly labels: ReadonlyMap<number, string>;
@@ -2469,12 +2481,12 @@ const MiniKeyboard = memo(function MiniKeyboard({ range, hands, labels, accident
   return (
     <div className="relative flex h-[42px] min-w-0 flex-1 overflow-hidden rounded border border-[var(--lv-border)] bg-slate-900" data-testid="voicing-loop-next-shape-keyboard">
       {whites.map((note) => <span key={note} className={`relative flex h-full min-w-0 flex-1 items-end justify-center border-r pb-0.5 text-[9px] font-bold ${keyClass(note, false)}`}
-        title={formatMidiNoteForDisplay(note, "fl-studio", accidentalStyle)}>{labels.get(note) ?? ""}</span>)}
+        >{labels.get(note) ?? ""}</span>)}
       {blacks.map((note) => {
         const before = whites.filter((white) => white < note).length;
         return <span key={note} className={`absolute top-0 z-10 flex h-[26px] items-end justify-center rounded-b border pb-0.5 text-[8px] font-bold ${keyClass(note, true)}`}
           style={{ left: `${(before - 0.35) * 100 / whites.length}%`, width: `${70 / whites.length}%` }}
-          title={formatMidiNoteForDisplay(note, "fl-studio", accidentalStyle)}>{labels.get(note) ?? ""}</span>;
+          >{labels.get(note) ?? ""}</span>;
       })}
     </div>
   );
@@ -2573,6 +2585,7 @@ function CompactHandVoicing({ voicing, accidentalStyle, fingering, hand, pitches
 
 function FingeringEditor({
   accidentalStyle,
+  chordName,
   draftFingers,
   fingerings,
   onCancel,
@@ -2582,6 +2595,8 @@ function FingeringEditor({
   text,
 }: {
   readonly accidentalStyle: NoteAccidentalStyle;
+  /** V411-02 §4-3: the chord the open editor belongs to, shown beside the title. */
+  readonly chordName?: string;
   readonly draftFingers: Readonly<Record<FingeringHand, readonly FingerNumber[]>>;
   readonly fingerings: Readonly<Record<FingeringHand, RankedFingering | undefined>>;
   readonly onCancel: () => void;
@@ -2592,16 +2607,18 @@ function FingeringEditor({
 }) {
   const entries = (["left", "right"] as const)
     .flatMap((hand) => fingerings[hand] ? [{ hand, fingering: fingerings[hand] }] : []);
-  const valid = entries.length > 0 && entries.every(({ hand, fingering }) => (
-    Boolean(fingering) && isValidFingering(hand, fingering!.pitches, draftFingers[hand])
+  const invalid = entries.filter(({ hand, fingering }) => (
+    !fingering || !isValidFingering(hand, fingering.pitches, draftFingers[hand])
   ));
+  const valid = entries.length > 0 && invalid.length === 0;
   return (
-    <div className="min-w-0 p-4 sm:p-6" data-testid="voicing-loop-fingering-editor">
-      <h2 className="text-xl font-bold text-[var(--lv-text)]">{text.editFingering}</h2>
-      <p className="mt-2 text-xs leading-5 text-[var(--lv-text-secondary)]">
-        {"音の低い順。Voicingの音程・オクターブは変わりません。"}
-      </p>
-      <div className="mt-5 grid min-w-0 gap-4 sm:grid-cols-2">
+    <div className="lv-vl-fe min-w-0 p-4 sm:p-6" data-testid="voicing-loop-fingering-editor">
+      <div className="lv-vl-fe-head">
+        <h2 className="lv-vl-fe-title">{text.editFingering}</h2>
+        {chordName ? <span className="lv-vl-fe-chord" data-testid="fingering-chord">{chordName}</span> : null}
+      </div>
+      <p className="lv-vl-fe-lead">低い音から順に指を選びます（音の高さは変わりません）</p>
+      <div className="lv-vl-fe-cards">
         {entries.map(({ hand, fingering }) => (
           <FingeringEditorHand
             accidentalStyle={accidentalStyle}
@@ -2614,15 +2631,22 @@ function FingeringEditor({
           />
         ))}
       </div>
-      <div className="mt-6 flex min-w-0 flex-wrap justify-end gap-2 border-t border-[var(--lv-border)] pt-4">
-        <Button size="sm" variant="ghost" onClick={onReset}>{text.resetFingering}</Button>
-        <Button size="sm" variant="secondary" onClick={onCancel}>{text.cancel}</Button>
-        <Button size="sm" variant="primary" disabled={!valid} onClick={onSave}>{text.saveFingering}</Button>
+      {valid ? null : <p className="lv-vl-fe-error" role="alert" data-testid="fingering-error">同じ手の中で指が重なるか、順番が逆になっています</p>}
+      <div className="lv-vl-fe-foot">
+        <button type="button" className="lv-vl-fe-reset" data-testid="fingering-reset" onClick={onReset}>↺ おすすめに戻す</button>
+        <div className="lv-vl-fe-actions">
+          <Button size="sm" variant="secondary" onClick={onCancel}>{text.cancel}</Button>
+          <Button size="sm" variant="primary" disabled={!valid} onClick={onSave} data-testid="fingering-save">{text.saveFingering}</Button>
+        </div>
       </div>
     </div>
   );
 }
 
+/**
+ * V411-02 §4-3 案 1: one card per hand, one row per note, five finger pills on the row's right.
+ * The left hand reads L5 → L1 (pinky to thumb) and the right hand R1 → R5, as the hands lie on the keys.
+ */
 function FingeringEditorHand({
   accidentalStyle,
   draftFingers,
@@ -2640,29 +2664,55 @@ function FingeringEditorHand({
 }) {
   const prefix = hand === "left" ? "L" : "R";
   const handLabel = hand === "left" ? text.leftHand : text.rightHand;
+  const order: readonly FingerNumber[] = hand === "left" ? [5, 4, 3, 2, 1] : [1, 2, 3, 4, 5];
+  const helper = hand === "left" ? "小指 L5 → 親指 L1" : "親指 R1 → 小指 R5";
+  const repeated = new Set<FingerNumber>(draftFingers.filter((finger, index) => draftFingers.indexOf(finger) !== index));
+  const reversed = new Set<number>();
+  for (let index = 1; index < draftFingers.length; index += 1) {
+    const before = draftFingers[index - 1]!;
+    const after = draftFingers[index]!;
+    // Left: the lower note takes the larger number; right: the higher note does.
+    if (hand === "left" ? before <= after : before >= after) {
+      reversed.add(index - 1);
+      reversed.add(index);
+    }
+  }
+  const bad = (index: number) => repeated.has(draftFingers[index]!) || reversed.has(index);
   return (
-    <fieldset className="min-w-0 rounded-[var(--lv-radius-sm)] border border-[var(--lv-border)] p-3">
-      <legend className="px-1 text-xs font-bold tracking-[0.1em] text-[var(--lv-accent)]">{handLabel}</legend>
-      <div className="flex min-w-0 flex-wrap gap-2">
+    <section className="lv-vl-fe-card" data-hand={hand}>
+      <header className="lv-vl-fe-card-head">
+        <span className="lv-vl-fe-hand">{handLabel}</span>
+        <span className="lv-vl-fe-helper">{helper}</span>
+      </header>
+      <div className="lv-vl-fe-rows">
         {fingering.pitches.map((pitch, index) => {
           const note = formatMidiNoteForDisplay(pitch, "fl-studio", accidentalStyle);
           return (
-            <label key={pitch} className="min-w-[4.5rem] flex-1 text-xs text-[var(--lv-text-secondary)]">
-              <span className="block truncate">{note}</span>
-              <Select
-                wrapperClassName="mt-1 w-full"
-                className="w-full"
-                aria-label={`${handLabel}: ${text.fingerForNote(note)}`}
-                value={draftFingers[index] ?? ""}
-                onChange={(event) => onChange(hand, index, Number(event.currentTarget.value))}
-              >
-                {[1, 2, 3, 4, 5].map((finger) => <option key={finger} value={finger}>{prefix}{finger}</option>)}
-              </Select>
-            </label>
+            <div className="lv-vl-fe-row" key={pitch} data-testid={`fingering-row-${hand}-${index}`}>
+              <span className="lv-vl-fe-note">{note}</span>
+              <div className="lv-vl-fe-pills" role="group" aria-label={`${note} の指`}>
+                {order.map((finger) => {
+                  const chosen = draftFingers[index] === finger;
+                  return (
+                    <button
+                      key={finger}
+                      type="button"
+                      className="lv-vl-fe-pill"
+                      aria-pressed={chosen}
+                      data-invalid={chosen && bad(index) ? "true" : undefined}
+                      data-testid={`fingering-pill-${hand}-${index}-${finger}`}
+                      onClick={() => onChange(hand, index, finger)}
+                    >
+                      {prefix}{finger}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           );
         })}
       </div>
-    </fieldset>
+    </section>
   );
 }
 
@@ -2709,7 +2759,7 @@ function CurrentRuleExplanation({
     <div className="lv-vl-explanation flex min-w-0 items-center gap-x-1.5 text-[10px] text-[var(--lv-text-secondary)]" data-testid="voicing-loop-current-explanation">
       {coverage ? <span className="rounded-full border border-[var(--lv-border)] px-2 py-0.5">{coverage}</span> : null}
       {candidate ? (
-        <span className="inline-flex items-center gap-1" title={text.candidateHelp}>
+        <span className="lv-tip-host inline-flex items-center gap-1" >
           <span>{"ほかの押さえ方"}</span>
           <span className="inline-flex items-center gap-0.5" data-testid="voicing-loop-candidate-navigation">
             <button
@@ -2730,15 +2780,17 @@ function CurrentRuleExplanation({
               <ChevronRight aria-hidden="true" size={16} />
             </button>
           </span>
+          <HoverTip placement="top" end className="lv-tip-wrap">{text.candidateHelp}</HoverTip>
         </span>
       ) : null}
       {omitted ? <span data-testid="voicing-loop-omitted"><strong className="mr-1 text-[var(--lv-text-muted)]">{"省いた音"}</strong>{omitted}</span> : null}
       {explanation.identity ? (
         // P23-32 P4: the rule's internal names are read from the i, not shown as words. P25-16 N5: the top note too.
-        <span className="lv-vl-rule-info" role="img" style={{ marginLeft: "auto" }}
-          aria-label={`${topRoleLabel(explanation.topRole)} ${text.rule} ${explanation.identity.ruleId} · ${explanation.identity.variantId}`}
-          title={`${topRoleLabel(explanation.topRole)}
-${text.rule} ${explanation.identity.ruleId} · ${explanation.identity.variantId}`}>i</span>
+        <span className="lv-vl-rule-info lv-tip-host" role="img" style={{ marginLeft: "auto" }}
+          aria-label={`${topRoleLabel(explanation.topRole)} ${text.rule} ${explanation.identity.ruleId} · ${explanation.identity.variantId}`}>i
+          <HoverTip placement="top" end className="lv-tip-wrap">{`${topRoleLabel(explanation.topRole)}
+${text.rule} ${explanation.identity.ruleId} · ${explanation.identity.variantId}`}</HoverTip>
+        </span>
       ) : null}
     </div>
   );
@@ -2783,15 +2835,15 @@ function Metric({
 }) {
   return (
     <div
-      className={compact
+      className={`${compact
         ? "grid min-w-0 grid-cols-[auto_minmax(2rem,1fr)_auto] items-center gap-1 px-1"
-        : "grid min-w-0 grid-cols-[auto_minmax(2rem,1fr)_auto] items-center gap-2 rounded-[var(--lv-radius-sm)] border border-[var(--lv-border)] bg-[var(--lv-bg-subtle)] px-3 py-1.5"}
+        : "grid min-w-0 grid-cols-[auto_minmax(2rem,1fr)_auto] items-center gap-2 rounded-[var(--lv-radius-sm)] border border-[var(--lv-border)] bg-[var(--lv-bg-subtle)] px-3 py-1.5"}${title ? " lv-tip-host" : ""}`}
       data-testid={testId}
-      title={title}
     >
       <p className={hideLabel ? "sr-only" : "text-[10px] font-semibold tracking-[0.08em] text-[var(--lv-text-muted)]"}>{label}</p>
       <div className="min-w-0">{children}</div>
       <p className="whitespace-nowrap text-sm font-semibold text-[var(--lv-text)]">{value}</p>
+      {title ? <HoverTip placement="top">{title}</HoverTip> : null}
     </div>
   );
 }
@@ -2902,7 +2954,7 @@ function PlayAlongCardMark({ result, previous, compact }: { readonly result: "hi
   const size = compact ? 14 : 18;
   const title = `${result === "hit" ? "そろった" : "そろわなかった"}${previous ? "(前の周)" : ""}`;
   return (
-    <span data-testid="voicing-loop-play-along-mark" data-result={result} data-previous={previous || undefined} title={title} aria-label={title}
+    <span data-testid="voicing-loop-play-along-mark" data-result={result} data-previous={previous || undefined} aria-label={title}
       style={{ position: "absolute", top: compact ? 4 : 5, right: compact ? 4 : 6, width: size, height: size, display: "inline-flex",
         alignItems: "center", justifyContent: "center", borderRadius: 4, opacity: previous ? 0.45 : 1, fontWeight: 700, lineHeight: 1,
         ...(result === "hit"

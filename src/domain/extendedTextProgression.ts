@@ -174,10 +174,33 @@ export function parseExtendedTextProgression(
     const barNumber = bars.length + 1;
     const segmented = segmentScoreBar(score, range.start, range.end, parseExtendedChordToken, true, EXTENDED_TEXT_MAX_SLOTS_PER_BAR);
     if (segmented.kind !== "ok") {
-      const code = segmented.kind === "ambiguous" ? "AMBIGUOUS_SEGMENTATION" : classifyInvalid(source.slice(range.start, range.end));
-      diagnostics.push(issue(source, code,
-        englishReasonMessage(reasonForDiagnostic(code, source.slice(range.start, range.end))), range));
-      bars.push([source.slice(range.start, range.end)]);
+      // V420-REL 1-8: name the one unreadable word of the bar, not the whole bar (two `( … )` chords in one bar
+      // used to be reported as SEMANTIC_GAP). The control symbols `%` `_` `=` are the tokenizer's own.
+      const barText = source.slice(range.start, range.end);
+      // The most specific code wins, in the order `classifyInvalid` checks them; the first word wins a tie.
+      const codeOrder = ["UNKNOWN_CHARACTER", "UNRECOGNIZED_PUNCTUATION", "MALFORMED_SLASH", "SEMANTIC_GAP", "INVALID_CHORD"];
+      const rankOf = (code: string) => {
+        const at = codeOrder.indexOf(code);
+        return at < 0 ? codeOrder.length : at;
+      };
+      let named: { span: TextSourceRange; code: string } | undefined;
+      if (segmented.kind !== "ambiguous") {
+        for (const match of barText.matchAll(/\S+/g)) {
+          const token = match[0].replace(/\|/g, "");
+          if (token === "" || token === "%" || token === "_" || token === "=" || /^N\.C\.$/i.test(token)) continue;
+          if (parseExtendedChordToken(normalizeScoreSource(token)) !== undefined) continue;
+          const start = range.start + (match.index ?? 0);
+          const code = classifyInvalid(match[0]);
+          if (named === undefined || rankOf(code) < rankOf(named.code)) {
+            named = { span: { start, end: start + match[0].length }, code };
+          }
+        }
+      }
+      const span = named?.span ?? range;
+      const raw = source.slice(span.start, span.end);
+      const code = segmented.kind === "ambiguous" ? "AMBIGUOUS_SEGMENTATION" : named?.code ?? classifyInvalid(raw);
+      diagnostics.push(issue(source, code, englishReasonMessage(reasonForDiagnostic(code, raw)), span));
+      bars.push([barText]);
       continue;
     }
     const tokens = segmented.tokens.map(token => ({
@@ -200,19 +223,36 @@ export function parseExtendedTextProgression(
       diagnostics.push(issue(source, "INVALID_CONTROL_PREDECESSOR", "Hold needs immediately sounding harmony.", range));
     }
     const barTicks = beatsPerBar * EXTENDED_TEXT_TIMING_PPQ;
-    if (!tokens.length || tokens.length > EXTENDED_TEXT_MAX_SLOTS_PER_BAR
-      || barTicks % tokens.length !== 0) {
+    const tokenCount = tokens.length;
+    if (!tokenCount || tokenCount > EXTENDED_TEXT_MAX_SLOTS_PER_BAR) {
       diagnostics.push(issue(source, "UNSUPPORTED_SUBDIVISION", "This equal subdivision cannot be represented exactly.", range));
       continue;
     }
-    const durationTicks = barTicks / tokens.length;
-    const duration = durationTicks / EXTENDED_TEXT_TIMING_PPQ;
-    for (let index = 0; index < tokens.length; index += 1) {
+    // V420-REL 1-10: fewer slots than beats and no exact division → whole beats from the front (4/4 with three
+    // slots: 2・1・1). Every other bar keeps today's equal division.
+    const frontWeighted = tokenCount < beatsPerBar && beatsPerBar % tokenCount !== 0;
+    let slotTicks: number[];
+    if (frontWeighted) {
+      const base = Math.floor(beatsPerBar / tokenCount);
+      const extra = beatsPerBar % tokenCount;
+      slotTicks = tokens.map((_token, index) => (base + (index < extra ? 1 : 0)) * EXTENDED_TEXT_TIMING_PPQ);
+    } else {
+      if (barTicks % tokenCount !== 0) {
+        diagnostics.push(issue(source, "UNSUPPORTED_SUBDIVISION", "This equal subdivision cannot be represented exactly.", range));
+        continue;
+      }
+      slotTicks = tokens.map(() => barTicks / tokenCount);
+    }
+    let cursorTicks = 0;
+    for (let index = 0; index < tokenCount; index += 1) {
       const token = tokens[index]!;
-      const absoluteTick = (barNumber - 1) * barTicks + index * durationTicks;
+      const durationTicks = slotTicks[index]!;
+      const duration = durationTicks / EXTENDED_TEXT_TIMING_PPQ;
+      const startTick = cursorTicks;
+      const absoluteTick = (barNumber - 1) * barTicks + startTick;
       const absolute = absoluteTick / EXTENDED_TEXT_TIMING_PPQ;
-      const startTick = index * durationTicks;
       const startBeat = startTick / EXTENDED_TEXT_TIMING_PPQ + 1;
+      cursorTicks += durationTicks;
       if (token.raw === "_" || /^N\.C\.$/i.test(token.raw)) {
         slots.push({ ...token, bar: barNumber, slot: index + 1, startBeat, durationBeats: duration, startTick, durationTicks, kind: "rest" });
         active = undefined;

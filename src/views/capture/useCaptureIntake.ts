@@ -6,7 +6,6 @@ import type { PlaybackController } from "../../audio/playbackController";
 import {
   addMidiSources,
   createAnalysisSession,
-  type AnalysisSession,
   type MidiSourceInput,
 } from "../../domain/midi";
 import type { AnalyzeMidiOptions } from "../../domain/midi/types";
@@ -16,7 +15,6 @@ import { assertMidiTotalBytes } from "../../security/intakeBudgets";
 import { readBoundedMidiPaths } from "../../storage/boundedMidiReader";
 import { getAnalysisProfileAnalyzeOptions, getAnalysisProfileSettings } from "../../storage/accuracyFirstSettings";
 import { getPreAnalysisSourceSelectionSettings, shouldOpenPreAnalysis } from "../../storage/preAnalysisSettings";
-import type { CaptureAnalysisRunSummary } from "../CaptureView";
 import {
   fileNameFromPath,
   hasDroppedFiles,
@@ -25,6 +23,7 @@ import {
   waitForNextPaint,
   type CaptureAnalysisProgressStage,
 } from "./captureRuntime";
+import { clearCaptureSession, useCaptureSession } from "./captureSessionStore";
 
 /**
  * Capture intake: choosing, dropping and reading MIDI, the pre-analysis session,
@@ -58,11 +57,14 @@ export function useCaptureIntake({
   const appendDropsRef = useRef(appendDrops);
   appendDropsRef.current = appendDrops;
   const [isDraggingMidi, setIsDraggingMidi] = useState(false);
-  const [sourcePath, setSourcePath] = useState<string>();
-  const [preAnalysisSession, setPreAnalysisSession] = useState<AnalysisSession>();
+  // V420-REL 1-4: the five values of the screen live above it, so leaving the capture screen keeps ②'s parts.
+  const sourcePath = useCaptureSession((state) => state.sourcePath);
+  const setSourcePath = useCaptureSession((state) => state.setSourcePath);
+  const preAnalysisSession = useCaptureSession((state) => state.preAnalysisSession);
+  const setPreAnalysisSession = useCaptureSession((state) => state.setPreAnalysisSession);
   const [preAnalysisDetailsExpanded, setPreAnalysisDetailsExpanded] = useState(false);
-  const [completedAnalysisSummary, setCompletedAnalysisSummary] =
-    useState<CaptureAnalysisRunSummary>();
+  const completedAnalysisSummary = useCaptureSession((state) => state.completedAnalysisSummary);
+  const setCompletedAnalysisSummary = useCaptureSession((state) => state.setCompletedAnalysisSummary);
   const [intakeError, setIntakeError] = useState<string>();
   const [analysisProgress, setAnalysisProgress] = useState<CaptureAnalysisProgressStage>();
   const [analysisRunGeneration, setAnalysisRunGeneration] = useState(0);
@@ -106,7 +108,8 @@ export function useCaptureIntake({
       assertMidiTotalBytes(inputs.map(({ bytes }) => bytes.byteLength));
       stopCapturePlayback(controller);
       if (!options.append) {
-        setCompletedAnalysisSummary(undefined);
+        // V420-REL 1-4: a new song starts the screen over (parts, lines, summary and path); another part keeps them.
+        clearCaptureSession();
       }
       setAnalysisProgress("reading");
       await waitForNextPaint();

@@ -14,9 +14,12 @@ HarmoDeck（旧称 Loop Vault）の画面ごとの機能です。画面の名前
 
 ## 取り込む(MIDI・テキスト・鍵盤で入れる)
 
-- MIDI は最初の画面に落とすか「ファイルを選ぶ」から読み込み、「取り込み前の確認」でパートの表示・消音・ソロ・役割と、「線で分ける」、和音の読み方(分けない/アプリに任せる)を決めて「解析する ▶」を押します(`src/views/CaptureView.tsx`、`src/components/pre-analysis/PreAnalysisWorkspace.tsx`)。
-- 解析後は進行エディタと同じ画面で、コード名・音・カードの区切りを直し、新しい曲として Vault に保存するか、今ある曲に足せます(`src/views/CaptureView.tsx`、`src/components/correction-workspace/CorrectionWorkspace.tsx`)。
+- MIDI は最初の画面に落とすか「ファイルを選ぶ」から読み込み、「取り込み前の確認」でパートの表示・消音・ソロ・役割と、「線で分ける」、和音の読み方(分けない/アプリに任せる)を決めて「解析する ▶」を押します(`src/views/CaptureView.tsx`、`src/components/pre-analysis/PreAnalysisWorkspace.tsx`)。解析の前の画面は「キャンセル」で最初の画面に戻れます。
+- 解析後は進行エディタと同じ画面で、コード名・音・カードの区切りを直し、新しい曲として Vault に保存するか、今ある曲に足せます(`src/views/CaptureView.tsx`、`src/components/correction-workspace/CorrectionWorkspace.tsx`)。パートの表示・線・解析の結果は、ほかの画面へ移って取り込むに戻っても残ります(`src/views/capture/captureSessionStore.ts`)。
+- 解析の後の「曲 / 共通」は、取り込む時は曲の BPM を表示するだけで、変える時は共通の BPM を使います(Vault の進行の画面では曲の BPM も変えられます)。保存の欄の「元のベースラインも保存する」は「詳しい設定」に畳んであり、閉じていても入っている時は「ベースラインも保存」の印が出ます。「おすすめの範囲」も Vault のフォルダと同じように開け閉めできます(`src/components/correction-workspace/WorkspaceSaveForm.tsx`、`src/components/correction-workspace/FoldDrawer.tsx`)。
+- 再生では、コードをカードの終わり(次のコードの頭)まで鳴らします。Vault・ホーム・Voicing Loop の一覧の小さなロールは、次のコードにも残る音をつないで描きます(`src/domain/correction/songPlayback.ts`、`src/audio/chordPreview.ts`、`src/views/home/LoopRoll.tsx`)。画面の説明のチップは、最初の 1 回だけ 0.5 秒待って出て、続けて見る時はすぐ出ます(ボタンを押している間と、MIDI の鍵盤を弾いた直後は出ません)。
 - ヘッダーの「テキスト」に切り替えると、コード譜を書くか貼り付けられます。`|` で小節を分け、カンマやダッシュでも区切れ、`.` は前のコードのくり返し、歌詞の行は読み飛ばします(`src/components/capture/TextUnifiedWorkspace.tsx`、`src/components/capture/TextProgressionCapturePanel.tsx`)。
+- キーは、コードごとの「そのキーへの収まり」を段階で点にし、コードの長さ・始まりと終わり・ドミナントから主音への動き・主音の長さを足して、24 通り(12 キー×長短)から自動で選びます。僅差の時は「自動: 未確定」になり、手で選べます。12 小節ブルースは、ドミナントの並びから主音を読みます(`src/domain/importKeyResolution.ts`)。
 - 「鍵盤で入れる」を ON にすると、Live MIDI の鍵盤で弾いた和音が入力に足されます。長さ(1 小節・2 拍・1 拍)・休符・1 つ戻すから選べます(`src/components/capture/TextUnifiedWorkspace.tsx`、`src/components/capture/KeyboardEntryBand.tsx`)。
 - テキストのカードは、選んだカードの音を基本・シェル・ルートレス A/B・シェル+上の三和音・4 度積みと、テンションを足す・広げる・転回で直せます。直す範囲はこのカード・同じコード・ぜんぶから選べます(`src/components/capture/TextCardDock.tsx`)。
 - 名前・キー・BPM・拍子を決めて「Vaultに保存」を押すと、続けて Voicing Loop で練習するか、進行エディタで開けます(`src/components/capture/TextCaptureFields.tsx`、`src/views/CaptureView.tsx`)。
@@ -57,14 +60,26 @@ HarmoDeck（旧称 Loop Vault）の画面ごとの機能です。画面の名前
 
 - ホームには「続きから」、定番の進行(Jazz Progressions・Original Practice)、2-5-1 Master、耳で弾く、ボイシングドリル、順番に学ぶ（ガイド練習・和声ラボ・5 度圏ウォームアップ）、型の一覧、自分の進行、登録した音が並びます(`src/views/chord-dojo/DojoHome.tsx`)。
 - 2-5-1 Master は「まわす / つかむ / ためす」の 3 タブ構成で、共通トランスポート・大きめ鍵盤・大譜表を見ながら Form A〜D × 12 キーを反復できます(`src/views/chord-dojo/Master251View.tsx`)。
-- 和声ラボは 4 トラック・19 ユニット・64 小課題を聴き比べと 12 キーの弾き直しで学び、5 度圏ウォームアップは共通ステージで日課として回せます(`src/views/chord-dojo/HarmonyLabView.tsx`、`src/views/chord-dojo/CircleWarmupView.tsx`)。
+- 和声ラボは 4 トラック・19 ユニット・64 小課題を、① 見本で弾く → ② 見本なしで弾く → ③ 別のキーで弾く → ④ 翌日のテスト の 4 段階で進めます。合否は声部の動きだけで決まり、外しは 2 回まで。同じ日の ② ③ を終えると翌日のテストと腕試しの待ちに入り、段階の行から ② ③ ④ へ直接移れます。形・小課題のボタンには今日の分を終えた印が付き、ユニットごとの今日の進みが出ます。5 度圏ウォームアップは共通ステージで日課として回せます(`src/views/chord-dojo/harmony-lab/HarmonyLabView.tsx`)。
 - 進行の練習は「① 見て弾く → ② 覚えて弾く → ③ テンポで弾く」の順で、鍵盤の図・運指・コードごとのカードを見ながら弾きます(`src/views/chord-dojo/ChordDojoView.tsx`、`src/components/practice/PracticeKeyboard.tsx`)。
 - MIDI 鍵盤をつなぐと弾いた音で自動判定し、つないでいない時は「答えを見る」から「弾けた/まだ」で自分で判定します(`src/views/chord-dojo/ChordDojoView.tsx`)。
 - ③ はテンポで通し、コードごとの合否と「x/y 合いました」を出します(`src/views/chord-dojo/ChordDojoView.tsx`)。
 - 今日の練習を終えると「今日、自分の語彙に増えたもの」と記録が出ます。ホームの「コードの型」では 12 キーの達成を格子で見られます(`src/views/chord-dojo/ChordDojoView.tsx`、`src/views/chord-dojo/DojoHome.tsx`、`src/views/chord-dojo/DojoKeyGrid.tsx`)。
 - ガイド練習は Lv1〜Lv8 と総合の 9 段で、見本を見て弾きながら順に進みます(`src/views/chord-dojo/GuidedCourseView.tsx`、`src/views/chord-dojo/DojoHome.tsx`)。
 - 「耳で弾く」はレベル 1〜5 の問題を聴いて鍵盤で当て、成績と記録を見られます(`src/views/ear-practice/EarPracticeView.tsx`)。
-- 主なファイル: `src/views/chord-dojo/ChordDojoView.tsx`、`src/views/chord-dojo/DojoHome.tsx`、`src/views/chord-dojo/GuidedCourseView.tsx`、`src/views/ear-practice/EarPracticeView.tsx`
+- 主なファイル: `src/views/chord-dojo/ChordDojoView.tsx`、`src/views/chord-dojo/DojoHome.tsx`、`src/views/chord-dojo/GuidedCourseView.tsx`、`src/views/chord-dojo/harmony-lab/HarmonyLabView.tsx`、`src/views/ear-practice/EarPracticeView.tsx`
+
+## Custom Drill
+
+- 左のメニューの Custom Drill から開きます。AI(ChatGPT・Claude・Gemini)に練習を書かせて取り込みます(`src/views/custom-drill/CustomDrillView.tsx`)。
+- 「＋ 新しく作る」では、種類(バッキング・単音ライン・コード進行)と長さ(ランダム・4・8・12・16 小節)とテーマを決め、「プロンプトをコピー」を押して AI に貼り、返事を 3 に貼ります。書式の誤りは「読み取れない所」として出て、直しの依頼をコピーできます(`src/views/custom-drill/DrillCreateScreen.tsx`、`src/domain/customDrill/prompt.ts`)。
+- コード進行は、AI に書かせた押さえ方(`{ }` でコードごとの音)を「テキスト取り込みで開く」から取り込みの画面に渡し、Vault に保存できます(`src/domain/customDrill/chart.ts`、`src/domain/customDrill/intake.ts`)。
+- お手本を最後まで 1 回聴くと保存でき、5 つの段階で練習します。バッキングは 聴く・型だけ弾く・ゆっくり弾く・目標テンポで弾く・クリックなしで弾く、単音ラインは 聴く・自分のペースで弾く・ゆっくり弾く・目標テンポで弾く・別のキーで弾く の順で、2 周続けて合格すると次へ進みます。見本の練習 3 つが最初から入っています(`src/views/custom-drill/DrillStageScreen.tsx`、`src/views/custom-drill/drillLabels.ts`、`src/domain/customDrill/progress.ts`、`src/domain/customDrill/samples.ts`)。
+- 1 周ごとに、タイミングのずれ・音の合い方・崩れた小節・マスごとの偏りが出ます。不合格の時は、崩れた 1 小節だけを回す弱点ループが使えます。クリアの翌日以降は「翌日に確かめる」が出て、5 段階目をもう 1 周して定着を確かめられます(`src/domain/customDrill/result.ts`、`src/domain/customDrill/weakLoop.ts`、`src/domain/customDrill/progress.ts`)。
+- 練習中の進行は「Vault の進行に差し替える」で入れ替えられます(記録は残りません)。「タイミング合わせ」で、鍵盤の遅れを測って判定をそろえられます(`src/domain/customDrill/vaultChart.ts`、`src/views/custom-drill/DrillCalibrateScreen.tsx`)。
+- 一覧は、状態(すべて・未着手・進行中・クリア)と種類(全部の種類・バッキング・単音ライン)で絞り込み、並び順(最後に弾いた順・作った順・名前順・進み具合順)を選べます。並び順は `loop-vault:custom-drill-sort:v1` に覚えます(`src/views/custom-drill/DrillListScreen.tsx`)。
+- 記録は `custom-drill-v1.json`(Tauri では AppData、ブラウザでは `loop-vault:custom-drill-v1:data`)に、Vault やほかの練習とは別に持ちます(`src/domain/customDrill/records.ts`)。
+- 主なファイル: `src/views/custom-drill/CustomDrillView.tsx`、`src/views/custom-drill/DrillStageScreen.tsx`、`src/views/custom-drill/DrillCreateScreen.tsx`、`src/domain/customDrill/validate.ts`、`src/domain/customDrill/judge.ts`
 
 ## Bass Practice
 

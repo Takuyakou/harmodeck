@@ -41,9 +41,10 @@ import { NoSaveRange, RecommendedRanges, rangeKey, useRecommendedOpen, Workspace
 import { PianoRoll, ROW_PX } from "./PianoRoll";
 import { ChordCard } from "./ChordCard";
 import { cardHarmony } from "./cardHarmony";
-import { HoverTip, Popover } from "../ui";
+import { HoverTip, Popover, SegmentedControl } from "../ui";
 import { PlaybackRow } from "../PlaybackRow";
-import { bestInitialCardZoom, cardSize, followScrollLeft, overlaps, playheadBeatAt, visibleBeatRange } from "./workspaceGeometry";
+import { bestInitialCardZoom, cardSize, overlaps, playheadBeatAt, visibleBeatRange } from "./workspaceGeometry";
+import { easeOutCubic, pageTurnTarget, playheadSafetyTarget } from "../../voicingPractice/timelineFollow";
 import { useCardPreviewSound } from "../useCardPreviewSound";
 import { CardPreviewSoundSwitch } from "../CardPreviewSoundSwitch";
 import { getLegendVisible, setLegendVisible as storeLegendVisible } from "../../storage/workspaceLegendSettings";
@@ -376,7 +377,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     ] : [
       ["cards", <><kbd>←</kbd><kbd>→</kbd> 前後のカード</>, true],
       ...(!progression ? [["review", <><kbd>[</kbd><kbd>]</kbd> 前後の要確認</>, false] as [string, ReactNode, boolean]] : []),
-      ["fix", <><kbd>N</kbd> 音を直す</>, true],
+      ["fix", <><kbd>N</kbd> {progression ? "音を編集" : "音を直す"}</>, true],
       ["join", <><kbd>M</kbd> つなぐ・<kbd>S</kbd> 分ける</>, false],
       ["delete", <><kbd>Delete</kbd> カードを消す</>, true],
       ["names", <><kbd>1</kbd>〜<kbd>4</kbd> {progression ? "コードを替える" : <>名前・<kbd>Y</kbd> このままでよい</>}</>, false],
@@ -399,9 +400,64 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const playheadRef = useRef<HTMLSpanElement>(null);
   const playTagRef = useRef<HTMLSpanElement>(null);
   const overviewPlayheadRef = useRef<HTMLSpanElement>(null);
-  const timeRef = useRef<HTMLSpanElement>(null);
   const followRef = useRef(follow);
   followRef.current = follow;
+
+  // V411-01 §3-4: the timeline follows the way the Voicing Loop does — a 250ms easeOutCubic page turn when the
+  // sounding card changes or the playhead leaves the safe area, never an instant jump (instant under reduced motion).
+  // The frames scroll the pane themselves, so their onScroll must be recognised as ours, not as the user's move.
+  const followFrameRef = useRef<number>();
+  const followAnimatingRef = useRef(false);
+  const followExpectedLeftRef = useRef<number>();
+  const cancelFollowScroll = useCallback(() => {
+    if (followFrameRef.current !== undefined) cancelAnimationFrame(followFrameRef.current);
+    followFrameRef.current = undefined;
+    followAnimatingRef.current = false;
+    followExpectedLeftRef.current = undefined;
+  }, []);
+  const startFollowScroll = useCallback((element: HTMLElement, target: number) => {
+    if (followFrameRef.current !== undefined) cancelAnimationFrame(followFrameRef.current);
+    followFrameRef.current = undefined;
+    const left = Math.max(0, target);
+    const reduced = typeof window === "undefined"
+      || (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false)
+      || typeof requestAnimationFrame !== "function";
+    if (reduced || Math.abs(element.scrollLeft - left) <= 1) {
+      element.scrollLeft = left;
+      setScrollLeft(left);
+      return;
+    }
+    const from = element.scrollLeft;
+    const startedAt = performance.now();
+    followAnimatingRef.current = true;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / 250);
+      const next = from + (left - from) * easeOutCubic(progress);
+      element.scrollLeft = next;
+      followExpectedLeftRef.current = next;
+      if (progress < 1) { followFrameRef.current = requestAnimationFrame(tick); return; }
+      followFrameRef.current = undefined;
+      followAnimatingRef.current = false;
+      followExpectedLeftRef.current = undefined;
+    };
+    followFrameRef.current = requestAnimationFrame(tick);
+  }, []);
+  const smoothScrollToBeat = useCallback((beat: number) => {
+    const element = scrollRef.current;
+    if (!element) return;
+    startFollowScroll(element, beat * pxPerBeat);
+  }, [pxPerBeat, startFollowScroll]);
+  useEffect(() => () => { cancelFollowScroll(); }, [cancelFollowScroll]);
+  /** The pane's scroll: one of our own page-turn frames is not the user taking the pane back. */
+  const onTimelineScroll = (event: { currentTarget: HTMLDivElement }) => {
+    const element = event.currentTarget;
+    const expected = followExpectedLeftRef.current;
+    if (followAnimatingRef.current && expected !== undefined && Math.abs(element.scrollLeft - expected) > 2) {
+      // Something else moved the pane mid-turn (a hand scroll or another scroll request): stop fighting it.
+      cancelFollowScroll();
+    }
+    setScrollLeft(element.scrollLeft);
+  };
 
   const scrollToBeat = useCallback((beat: number, align: "center" | "left" = "center") => {
     const element = scrollRef.current;
@@ -412,8 +468,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   }, [pxPerBeat]);
 
 
+  /** V411-01 §3-3: choosing another card drops the 「next ▶ starts at the range's head」 intent. */
+  const clearRewindRef = useRef<() => void>(() => undefined);
   const selectCard = useCallback((card: CorrectionCard | undefined, reveal = true) => {
     if (!card) return;
+    clearRewindRef.current();
     setSelectedId(card.id);
     const element = scrollRef.current;
     if (!reveal || !element) return;
@@ -492,13 +551,16 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const playbackState = useCorrectionPlayback({
     present, sourceModel: props.model, progression, timeline, controller, fullSource, previewSound,
     onPlaybackError, selected, saveRange, meter, scrollLeft, viewportWidth, tempoMissing: props.tempoMissing,
-    firstBeat, pxPerBeat, scrollRef, setSelectedId, setScrollLeft, setFollow, byCard,
+    firstBeat, pxPerBeat, scrollRef, follow, smoothScrollToBeat, cancelFollowScroll,
+    setSelectedId, setScrollLeft, setFollow, byCard,
   });
   const {
-    playback, songPlaying, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
+    songPlaying, startedAt, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
     loop, setLoop, playFrom, stopPlayback, stopFollow, toggleSong, goToStart, playNotes,
     playCard, auditionCard, cardNotesOf, cardPlaying, globalBpm, playingRef, playBeatRef, cueCard,
+    spanEndBeatRef, clearRewindToStart,
   } = playbackState;
+  clearRewindRef.current = clearRewindToStart;
 
   const enterEdit = useCallback(() => {
     setMode("edit");
@@ -605,8 +667,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const position = positionOf(playFrom);
   // Spec v2.5 §7.3: the playhead moves every frame (transform only; the workspace is not
   // re-rendered), and following scrolls in the same frame. Reduced motion keeps it moving:
-  // it is position information, and following never scrolls smoothly.
-  const startedAt = songPlaying && playback.status === "playing" ? playback.startedAt : undefined;
+  // it is position information, and following animates the pane for 250ms (instant under reduced motion).
+  // V411-01 §3-3: the playhead is clamped to the span's endBeat, so the last card's right edge is never crossed.
   const positionRef = useRef(positionOf);
   positionRef.current = positionOf;
   const cardAtRef = useRef(cardAt);
@@ -616,10 +678,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     let frame = 0;
     let lastLabel = "";
     let lastCard: string | undefined;
+    let followCard: string | undefined;
     const canvas = scrollRef.current;
     const unmark = () => canvas?.querySelectorAll("[data-playing]").forEach((element) => element.removeAttribute("data-playing"));
     const step = () => {
-      const beat = playheadBeatAt(performance.now(), startedAt, playBpm, playStartBeat);
+      const beat = Math.min(spanEndBeatRef.current, playheadBeatAt(performance.now(), startedAt, playBpm, playStartBeat));
       playBeatRef.current = beat;
       // P10.2 §5: the sounding card and its notes are marked only when the card changes
       // (or when its element is drawn again after scrolling), never by re-rendering.
@@ -643,20 +706,34 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       if (overview) overview.style.transform = `translateX(${(Math.min(beat, present.totalBeats) / Math.max(1, present.totalBeats)) * overviewWidth}px)`;
       const label = positionRef.current(beat);
       if (label !== lastLabel) {
-        if (timeRef.current) timeRef.current.textContent = label;
         if (playTagRef.current) playTagRef.current.textContent = label;
         lastLabel = label;
       }
       const element = scrollRef.current;
-      if (followRef.current && element) {
-        const next = followScrollLeft(beat, element.scrollLeft, element.clientWidth, pxPerBeat);
-        if (next !== undefined) element.scrollLeft = next;
+      if (followRef.current && element && followFrameRef.current === undefined) {
+        // V411-01 §3-4: a new sounding card pages the view to it; otherwise the playhead alone may leave the safe
+        // area. Both use the Voicing Loop's 250ms easeOutCubic turn instead of jumping.
+        const contentWidth = Math.max(element.scrollWidth, present.totalBeats * pxPerBeat);
+        let target: number | undefined;
+        if (card && card.id !== followCard) {
+          followCard = card.id;
+          target = pageTurnTarget({
+            chordStartBeat: card.start,
+            chordDurationBeats: card.duration,
+            pixelsPerBeat: pxPerBeat,
+            viewportWidth: element.clientWidth,
+            scrollLeft: element.scrollLeft,
+            contentWidth,
+          });
+        }
+        if (target === undefined) target = playheadSafetyTarget(beat * pxPerBeat, element.clientWidth, element.scrollLeft, contentWidth);
+        if (target !== undefined) startFollowScroll(element, target);
       }
       frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(frame); unmark(); };
-  }, [playStartBeat, pxPerBeat, present.totalBeats, playBpm, startedAt]);
+  }, [playStartBeat, pxPerBeat, present.totalBeats, playBpm, startedAt, spanEndBeatRef, startFollowScroll]);
   // P10.2 §10.2: the bars and the tempo are in the control bar, not repeated here.
   const fileMeta = [present.timeSignature ?? "4/4", props.analysisModeLabel, props.analysisTargetLabel]
     .filter(Boolean).join("・");
@@ -842,12 +919,12 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             // P10.3 §3: the decided range as a chip (like Voicing Loop's 区間 chip); × drops it, the words show its start.
             const chords = cardsInRange(present, saveRange).length;
             return (
-              <span className="lv-cw-range-chip" data-testid="correction-range-chip" title={rangeChipText(saveRange, chords)}>
+              <span className="lv-cw-range-chip" data-testid="correction-range-chip" >
                 <button type="button" className="lv-cw-range-chip-text" onClick={() => { stopFollow(); scrollToBeat((saveRange.startBar - 1) * meter, "left"); }}>
                   <span className="lv-cw-chip-long">{rangeChipText(saveRange, chords)}{loop ? "・くり返し" : ""}</span>
                   <span className="lv-cw-chip-short" aria-hidden="true">{rangeChipText(saveRange, chords, true)}</span>
                 </button>
-                <button type="button" className="lv-cw-range-chip-clear lv-tip-host" aria-label="範囲を外す（Esc）" onClick={() => setSaveRange(undefined)} data-testid="correction-range-chip-clear">×<HoverTip>範囲を外す（Esc）</HoverTip></button>
+                <button type="button" className="lv-cw-range-chip-clear lv-tip-host" aria-label="範囲を外す（Esc）" onClick={() => setSaveRange(undefined)} data-testid="correction-range-chip-clear">×</button>
               </span>
             );
   })() : null;
@@ -875,13 +952,13 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     >
       {progression ? progression.header(present, apply) : <div className="lv-cw-file">
         <span className="lv-cw-file-name">{props.fileName}</span>
-        <span className="lv-cw-file-meta" title={fileMeta} data-testid="capture-analysis-preset-summary">{fileMeta}</span>
+        <span className="lv-cw-file-meta" data-testid="capture-analysis-preset-summary">{fileMeta}</span>
         <span className="lv-cw-spacer" />
         <button type="button" className="lv-cw-stat" data-kind="warn" onClick={() => nextReview(1)} disabled={!reviewCards.length} data-testid="correction-review-count">
           要確認 <b>{reviewCards.length}</b>
         </button>
         <span className="lv-cw-stat" data-testid="correction-edit-count">直した回数 <b>{count}</b></span>
-        {props.onPartSettings ? <button type="button" className="lv-cw-btn" onClick={guarded(props.onPartSettings)} data-testid="capture-change-part-selection">パートの設定</button> : null}
+        {props.onPartSettings ? <button type="button" className="lv-cw-btn" onClick={guarded(props.onPartSettings)} data-testid="correction-part-settings">パートの再設定</button> : null}
         <button type="button" className="lv-cw-btn" onClick={guarded(props.onChooseAnotherMidi)} data-testid="correction-another-midi">別の MIDI</button>
       </div>}
 
@@ -915,52 +992,58 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             onBeginning={goToStart}
             loop={loop}
             onLoop={setLoop}
-            loopDisabled={!saveRange}
+            loopDisabled={!progression && !saveRange}
+            loopTip={saveRange ? "選んだ範囲をくり返します" : progression ? "進行全体をくり返します" : "範囲を選ぶとくり返せます"}
             primaryProps={{
               "aria-pressed": songPlaying,
               "aria-label": songPlaying ? "停止（Space）" : `${position} から再生（Space）`,
-              title: songPlaying ? "停止（Space）" : `${position} から再生（Space）`,
               "data-testid": "correction-play-song",
             }}
-            beginningProps={{ "aria-label": "曲の先頭へ（Home）", title: "曲の先頭へ（Home）", "data-testid": "correction-go-start" }}
-            loopProps={{ title: saveRange ? "保存する範囲をくり返す" : "保存する範囲を選ぶと、くり返せます", "data-testid": "correction-loop" }}
+            beginningProps={{ "aria-label": "曲の先頭へ（Home）", "data-testid": "correction-go-start" }}
+            loopProps={{ "data-testid": "correction-loop" }}
           >
             <button type="button" className="lv-cw-btn" aria-pressed={follow} onClick={() => setFollow((value) => !value)} data-testid="correction-follow">追従</button>
             <CardPreviewSoundSwitch />
             {/* P26 C3 R9-10: 「鳴らす速さ」 is two choices, 曲 (the song's own BPM, the one saved) and 共通
                 (the app-wide BPM); the song's number keeps the editable tempo field. */}
             {hasSongBpm ? (
-              <span className="lv-cw-tempo-choice" role="group" aria-label="鳴らす速さ">
-                <span className="lv-cw-tempo-choice-cell" data-selected={!matchGlobalBpm || undefined}>
-                  <button type="button" className="lv-cw-tempo-choice-label" aria-pressed={!matchGlobalBpm} onClick={() => setMatchGlobalBpm(false)} data-testid="correction-bpm-song">曲</button>
-                  <TempoField bare value={songBpm} title={`テンポ（BPM）。上下にドラッグ・ホイールで変える。ダブルクリックで入力${tempoMissing ? "。MIDI にテンポの情報がありません" : ""}`} onCommit={commitTempo} />
-                </span>
-                <button type="button" className="lv-cw-tempo-choice-cell" data-selected={matchGlobalBpm || undefined} aria-pressed={matchGlobalBpm} onClick={() => setMatchGlobalBpm(true)} title={`上の帯の共通 BPM（${globalBpm}）で鳴らす。保存する BPM は変わりません`} data-testid="correction-bpm-global">共通 <b>{globalBpm}</b></button>
-              </span>
+              <TempoChoice
+                songBpm={songBpm}
+                globalBpm={globalBpm}
+                matchGlobal={matchGlobalBpm}
+                tempoMissing={tempoMissing}
+                fixedSong={!progression}
+                onPickSong={() => setMatchGlobalBpm(false)}
+                onPickGlobal={() => setMatchGlobalBpm(true)}
+                onCommit={commitTempo}
+              />
             ) : (
               <TempoField
                 value={playBpm}
-                title={`テンポ（BPM）。上下にドラッグ・ホイールで変える。ダブルクリックで入力${tempoMissing ? "。MIDI にテンポの情報がありません" : ""}`}
                 onCommit={commitTempo}
               />
             )}
             {present.tempo !== undefined ? (
-              <button type="button" className="lv-cw-btn lv-cw-tempo-midi" onClick={() => commitTempo(midiBpm)} title={`MIDI の値（${midiBpm}${tempoMissing ? "・MIDI にテンポなし" : ""}）に戻す`} data-testid="correction-tempo-midi">↺ MIDI</button>
-            ) : null}
-            {startedAt !== undefined || !progression ? (
-              <span className="lv-cw-time" data-testid="correction-position">
-                {startedAt !== undefined ? <span ref={timeRef} /> : `${position} から`}
-                <span className="lv-cw-time-total"> ／ {durationBars}小節</span>
-              </span>
+              <button type="button" className="lv-cw-btn lv-cw-tempo-midi lv-tip-host" onClick={() => commitTempo(midiBpm)}
+                aria-label={`MIDI の BPM（${midiBpm}）に戻す${tempoMissing ? "。MIDI にテンポの情報がありません" : ""}`} data-testid="correction-tempo-midi">
+                ↺ MIDI<HoverTip placement="bottom">{`MIDI の BPM（${midiBpm}）に戻す${tempoMissing ? "。MIDI にテンポの情報がありません" : ""}`}</HoverTip>
+              </button>
             ) : null}
           </PlaybackRow>
-          <div className="lv-cw-group" role="group" aria-label="表示">
-            <span className="lv-cw-seg">
-              {([["all", "全体", "全体"], ["16", "16", "16小節"], ["8", "8", "8小節"], ["4", "4", "4小節"]] as const).map(([value, text, label]) => (
-                <button key={value} type="button" aria-pressed={zoom === value} aria-label={label} onClick={() => setZoom(value)}>{text}</button>
-              ))}
-              <small aria-hidden="true">小節</small>
-            </span>
+          <div className="lv-cw-group" data-testid="correction-display-group">
+            <SegmentedControl
+              label="表示"
+              className="lv-cw-zoom"
+              value={zoom}
+              onChange={(next) => setZoom(next)}
+              options={[
+                { value: "all", label: "全体", ariaLabel: "全体", testId: "correction-zoom-all" },
+                { value: "16", label: "16", ariaLabel: "16小節", testId: "correction-zoom-16" },
+                { value: "8", label: "8", ariaLabel: "8小節", testId: "correction-zoom-8" },
+                { value: "4", label: "4", ariaLabel: "4小節", testId: "correction-zoom-4" },
+              ]}
+            />
+            <small aria-hidden="true" className="lv-cw-zoom-unit">小節</small>
           </div>
           </div>
           {/* P10.2 §1: no review buttons when there is nothing to review (the file bar still says 0). */}
@@ -971,28 +1054,46 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={() => nextReview(1)} aria-label="次の要確認">▶<HoverTip>次の要確認（]）</HoverTip></button>
             </div>
           ) : null}
-          <div className="lv-cw-group" role="group" aria-label="モード">
-            <span className="lv-cw-seg lv-tip-host" aria-describedby="lv-cw-mode-help">
-              <button type="button" aria-pressed={mode === "check"} onClick={() => setMode("check")} data-testid="correction-mode-check">確かめる</button>
-              <button type="button" aria-pressed={mode === "edit"} onClick={() => { if (mode !== "edit") enterEdit(); }} data-testid="correction-mode-edit">音を直す</button>
-              <HoverTip placement="top">N で音を直す・Enter で確かめるに戻る</HoverTip>
-            </span>
-            <span id="lv-cw-mode-help" className="sr-only">N で音を直す・Enter で確かめるに戻る</span>
+          <div className="lv-cw-group" data-testid="correction-mode-group">
+            <SegmentedControl
+              label="モード"
+              className="lv-cw-mode"
+              value={mode}
+              onChange={(next) => { if (next === "edit") { if (mode !== "edit") enterEdit(); } else setMode("check"); }}
+              tooltip="styled"
+              tipPlacement="bottom"
+              options={[
+                {
+                  value: "check",
+                  label: progression ? "コード" : "確かめる",
+                  title: progression ? "コードの確認やカードの操作をします（Enter）" : "解析結果の確認やカードの操作をします（Enter）",
+                  testId: "correction-mode-check",
+                },
+                {
+                  value: "edit",
+                  label: progression ? "音を編集" : "音を直す",
+                  title: progression ? "ピアノロールの音を直接追加・移動します（N）" : "ピアノロールの音を直接追加・修正します（N）",
+                  testId: "correction-mode-edit",
+                },
+              ]}
+            />
+            <span id="lv-cw-mode-help" className="sr-only">{progression ? "N で音を編集・Enter でコードに戻る" : "N で音を直す・Enter で確かめるに戻る"}</span>
           </div>
           <div className="lv-cw-group" role="group" aria-label="履歴">
             <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={undoOnce} disabled={!history.past.length} aria-label={last ? `元に戻す：${last}（Ctrl+Z）` : "元に戻す（Ctrl+Z）"} data-testid="correction-undo"><UndoIcon size={15} /><HoverTip>元に戻す（Ctrl+Z）</HoverTip></button>
             <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={() => setHistory(redo)} disabled={!history.future.length} aria-label={next ? `やり直す：${next}（Ctrl+Y）` : "やり直す（Ctrl+Y）"} data-testid="correction-redo"><UndoIcon size={15} className="lv-cw-mirror" /><HoverTip>やり直す（Ctrl+Y）</HoverTip></button>
           </div>
           {progression ? rangeChip : null}
-          <span className="lv-cw-notice" role="status" data-testid="correction-notice" title={notice} onMouseEnter={() => holdNotice(true)} onMouseLeave={() => holdNotice(false)}>{notice}</span>
+          <span className="lv-cw-notice" role="status" data-testid="correction-notice"  onMouseEnter={() => holdNotice(true)} onMouseLeave={() => holdNotice(false)}>{notice}</span>
           <span className="sr-only" aria-live="polite" data-testid="correction-announce">{announcement}</span>
           {progression ? null : <div className="lv-cw-group lv-cw-settings" ref={settingsRef}>
-            <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" aria-haspopup="true" aria-expanded={settingsOpen} aria-label="この画面の設定" onClick={() => setSettingsOpen((value) => !value)} data-testid="correction-settings"><GearIcon size={15} /><HoverTip>この画面の設定</HoverTip></button>
+            <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" aria-haspopup="true" aria-expanded={settingsOpen} aria-label="この画面の設定" onClick={() => setSettingsOpen((value) => !value)} data-testid="correction-settings"><GearIcon size={15} /></button>
             {settingsOpen ? (
               <div className="lv-cw-menu" role="group" aria-label="この画面の設定" data-testid="correction-settings-menu">
                 <label className="lv-cw-check">
                   <input
                     type="checkbox"
+                    className="lv-cw-check-input"
                     checked={legendVisible}
                     data-testid="correction-legend-toggle"
                     onChange={(event) => { setLegendVisible(event.target.checked); storeLegendVisible(event.target.checked); }}
@@ -1068,12 +1169,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                 })}
               </div>
             </div>
-            <div ref={scrollRef} className="lv-cw-scroll" data-testid="correction-timeline-scroll" onScroll={(event) => setScrollLeft(event.currentTarget.scrollLeft)}>
+            <div ref={scrollRef} className="lv-cw-scroll" data-testid="correction-timeline-scroll" onScroll={onTimelineScroll}>
               <div className="lv-cw-canvas" style={{ width: canvasWidth, "--lv-cw-beat": `${pxPerBeat}px`, "--lv-cw-bar": `${pxPerBeat * meter}px` } as CSSProperties}>
                 <div
                   className="lv-cw-ruler"
                   data-testid="correction-ruler"
-                  title={hoverBar ? `${hoverBar}小節の頭のカードを選ぶ` : undefined}
                   onPointerMove={(event) => setHoverBar(barAtPointer(event))}
                   onPointerLeave={() => setHoverBar(undefined)}
                   onContextMenu={(event) => {
@@ -1127,9 +1227,12 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                       <button type="button" className="lv-cw-segment" data-testid="correction-segment"
                         aria-pressed={saveRange?.startBar === segment.startBar && saveRange.endBar === segment.endBar}
                         data-saved={savedRanges.has(rangeKey(segment)) || undefined}
-                        title={`${segment.label}を保存する範囲にする（端をドラッグ・Alt＋←→ で範囲を変える）`}
                         style={{ left: segmentLeft, width }}
-                        onClick={() => setSaveRange({ startBar: segment.startBar, endBar: segment.endBar })}
+                        onClick={() => {
+                          // V411-02 §3-4-6: pressing the chosen segment again lets the range go.
+                          const chosen = saveRange?.startBar === segment.startBar && saveRange.endBar === segment.endBar;
+                          setSaveRange(chosen ? undefined : { startBar: segment.startBar, endBar: segment.endBar });
+                        }}
                         onKeyDown={(event) => {
                           // P10.2 §11: Alt+←/→ the right edge, Alt+Shift+←/→ the left edge, a bar at a time.
                           if (!event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
@@ -1297,14 +1400,14 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             {/* P26 C9k: 縦に縮める / 縦に広げる, 12px left of the first legend item. */}
             <span className="lv-cw-legend-lead">
               <span className="lv-cw-roll-zoom" role="group" aria-label="ロールの縦の大きさ">
-                <button type="button" className="lv-tip-host" aria-label="縦に縮める" data-testid="correction-roll-shrink" disabled={rowZoom <= 0} onClick={() => changeRowZoom(-2)}>−<HoverTip>縦に縮める</HoverTip></button>
-                <button type="button" className="lv-tip-host" aria-label="縦に広げる" data-testid="correction-roll-grow" disabled={!canGrowRoll} onClick={() => changeRowZoom(2)}>+<HoverTip>縦に広げる</HoverTip></button>
+                <button type="button" aria-label="縦に縮める" data-testid="correction-roll-shrink" disabled={rowZoom <= 0} onClick={() => changeRowZoom(-2)}>−</button>
+                <button type="button" aria-label="縦に広げる" data-testid="correction-roll-grow" disabled={!canGrowRoll} onClick={() => changeRowZoom(2)}>+</button>
               </span>
               <span><i data-kind="harmony" />使っている和音の音</span>
             </span>
             <span><i data-kind="bass" />使っているベース</span>
             {!progression ? <span><i data-kind="warn" />要確認の原因</span> : null}
-            <span><i data-kind="manual" />{progression ? <><span className="lv-cw-legend-long">変えた・足した音（まだ保存していない）</span><span className="lv-cw-legend-short" title="変えた・足した音（まだ保存していない）">変えた・足した音</span></> : "足した音"}</span>
+            <span><i data-kind="manual" />{progression ? <><span className="lv-cw-legend-long">変えた・足した音（まだ保存していない）</span><span className="lv-cw-legend-short" >変えた・足した音</span></> : "足した音"}</span>
             {!progression ? <span><i data-kind="moved" />高さを直した音</span> : null}
             {!progression ? <span><i data-kind="melody" />メロディとして使っていない音</span> : null}
             <span><i data-kind="off" />{progression ? "外した音（破線）" : "使っていない音（破線）"}</span>
@@ -1335,6 +1438,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                 } : undefined}
                 card={selected}
                 mode={mode}
+                harmony={harmonyByCard.get(selected.id)}
+                showDegree={props.showDegrees ?? true}
                 notes={cardNotesOf(selected)}
                 playing={cardPlaying}
                 onPlaySource={() => playCard("source")}
@@ -1510,6 +1615,62 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
         />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * V411-02 §3-2-2: 「鳴らす速さ」 — 曲 (the song's own BPM, with its editable number) and 共通 (the header's BPM).
+ * The two cells keep their shape; one pill slides under the chosen one. The whole 曲 cell (its number, its gaps)
+ * puts the choice back on 曲, so pressing the number after 共通 returns to the song's tempo.
+ */
+function TempoChoice({ songBpm, globalBpm, matchGlobal, fixedSong, onPickSong, onPickGlobal, onCommit }: {
+  readonly songBpm: number;
+  readonly globalBpm: number;
+  readonly matchGlobal: boolean;
+  readonly tempoMissing: boolean;
+  /** V420-UI-3: the 取り込む screen shows the song's BPM as a fixed number (the Vault's progression keeps the field). */
+  readonly fixedSong: boolean;
+  readonly onPickSong: () => void;
+  readonly onPickGlobal: () => void;
+  readonly onCommit: (bpm: number) => void;
+}) {
+  const groupRef = useRef<HTMLSpanElement>(null);
+  const [pill, setPill] = useState<{ left: number; width: number }>();
+  const measure = useCallback(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    const cell = group.querySelector<HTMLElement>(`[data-cell="${matchGlobal ? "global" : "song"}"]`);
+    if (!cell || cell.offsetWidth === 0) { setPill(undefined); return; }
+    setPill((prev) => (prev && prev.left === cell.offsetLeft && prev.width === cell.offsetWidth ? prev : { left: cell.offsetLeft, width: cell.offsetWidth }));
+  }, [matchGlobal]);
+  useLayoutEffect(() => { measure(); }, [measure, songBpm, globalBpm]);
+  useEffect(() => {
+    const group = groupRef.current;
+    if (!group || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => measure());
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [measure]);
+  return (
+    <span ref={groupRef} className="lv-cw-tempo-choice" role="group" aria-label="鳴らす速さ">
+      {pill ? <span aria-hidden="true" data-testid="correction-bpm-pill" className="lv-cw-tempo-pill" style={{ width: `${pill.width}px`, transform: `translateX(${pill.left}px)` }} /> : null}
+      {fixedSong ? (
+        <button type="button" className="lv-cw-tempo-choice-cell" data-cell="song" data-selected={!matchGlobal || undefined}
+          aria-pressed={!matchGlobal} onClick={onPickSong} data-testid="correction-bpm-song">
+          曲 <b data-testid="correction-bpm-song-value">{songBpm}</b>
+        </button>
+      ) : (
+        <span className="lv-cw-tempo-choice-cell" data-cell="song" data-selected={!matchGlobal || undefined}
+          onPointerDownCapture={onPickSong} onFocusCapture={onPickSong} onWheelCapture={onPickSong}>
+          <button type="button" className="lv-cw-tempo-choice-label" aria-pressed={!matchGlobal} onClick={onPickSong} data-testid="correction-bpm-song">曲</button>
+          <TempoField bare value={songBpm} onCommit={onCommit} />
+        </span>
+      )}
+      <button type="button" className="lv-cw-tempo-choice-cell" data-cell="global" data-selected={matchGlobal || undefined}
+        aria-pressed={matchGlobal} onClick={onPickGlobal} data-testid="correction-bpm-global">
+        共通 <b>{globalBpm}</b>
+      </button>
+    </span>
   );
 }
 

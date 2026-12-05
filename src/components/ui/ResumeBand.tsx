@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TruncText } from "./TruncText";
 import "./resumeBand.css";
 
 /** P24-07 item 7: the one 「続きから」 band of the three homes (the badge, the words and the Enter). */
@@ -40,9 +41,9 @@ export function ResumeBand({ screen, testId, label, title, tags, when, note, ext
     <div className="lv-resume-band-main">
       <span className="lv-resume-band-label">{label}</span>
       {/* V401-01: the 56px band clips a long title; the tooltip still gives the whole text. */}
-      <span className="lv-resume-band-title" title={typeof title === "string" ? title : undefined}>{title}</span>
+      {typeof title === "string" ? <TruncText className="lv-resume-band-title" text={title} /> : <span className="lv-resume-band-title">{title}</span>}
     </div>
-    {tags?.length ? <div className="lv-resume-band-tags">{tags.map((tag) => <span key={tag} className="lv-resume-band-tag" title={tag}>{tag}</span>)}</div> : null}
+    {tags?.length ? <div className="lv-resume-band-tags">{tags.map((tag) => <TruncText key={tag} className="lv-resume-band-tag" text={tag} />)}</div> : null}
     {when === undefined && note === undefined ? null : <>
       <span className="lv-resume-band-rule" aria-hidden="true" />
       <span className="lv-resume-band-when">

@@ -20,6 +20,7 @@ export interface ComparePanelProps {
   readonly onPlayStep: (exampleId: string, index: number, notes: readonly number[]) => void;
   readonly onStop: () => void;
   readonly principle: string;
+  readonly soundLocked?: boolean;
 }
 
 export function ComparePanel(props: ComparePanelProps) {
@@ -28,7 +29,7 @@ export function ComparePanel(props: ComparePanelProps) {
   return <section className="hl-compare" aria-label="A/B 聴き比べ" data-testid="harmony-lab-compare">
     <div className="hl-compare-head">
       <span className="hl-compare-kicker">A/B 聴き比べ</span>
-      {concealed ? <span className="hl-compare-spacer" aria-hidden="true" /> : <p className="hl-compare-principle" data-testid="harmony-lab-principle" title={props.principle}>{props.principle}</p>}
+      {props.soundLocked ? <span className="hl-compare-spacer hl-compare-locked" data-testid="harmony-lab-compare-locked">弾き終わると聴けます</span> : concealed ? <span className="hl-compare-spacer" aria-hidden="true" /> : <p className="hl-compare-principle" data-testid="harmony-lab-principle" >{props.principle}</p>}
       <button
         type="button"
         className="hl-quiet hl-compare-stop"
@@ -49,7 +50,7 @@ export function ComparePanel(props: ComparePanelProps) {
             className="hl-compare-play"
             data-testid={`harmony-lab-example-${example.id}`}
             aria-pressed={playing}
-            title={concealed ? `例 ${example.id} を聴く` : `${example.title}を聴く`}
+            disabled={props.soundLocked}
             onClick={() => (playing ? props.onStop() : props.onPlayExample(example))}
           >
             <span className="hl-compare-mark" aria-hidden="true">▶</span>
@@ -66,6 +67,7 @@ export function ComparePanel(props: ComparePanelProps) {
                   data-testid={`harmony-lab-example-${example.id}-chord-${index}`}
                   data-playing={chordPlaying || undefined}
                   aria-pressed={chordPlaying}
+                  disabled={props.soundLocked}
                   aria-label={concealed ? `例 ${example.id} の ${index + 1} 番目の和音を聴く` : `${step.chordSymbol} を聴く`}
                   onClick={() => props.onPlayStep(`example:${example.id}`, index, [...step.expectedVoicing])}
                 >

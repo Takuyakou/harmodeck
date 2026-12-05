@@ -333,7 +333,7 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
               </label>
               <label className="ear-inline">テンポ
                 <input type="number" min={60} max={140} step={1} value={settings.bpm} data-testid="ear-bpm"
-                  onChange={(event) => { const value = Number(event.target.value); if (value >= 60 && value <= 140) update({ bpm: value }); }} />
+                  onChange={(event) => { const value = Number(event.target.value); if (value >= 60 && value <= 140) update({ bpm: value }); }} autoComplete="off" />
               </label>
               <button type="button" className="ear-advanced-toggle" aria-expanded={advancedOpen} aria-controls="ear-advanced-body"
                 onClick={() => setAdvancedOpen((open) => !open)}>詳しい設定</button>
@@ -346,7 +346,7 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
                 <label><input type="checkbox" checked={settings.includeExtra} data-testid="ear-extra" onChange={(event) => update({ includeExtra: event.target.checked })} /> 追加の進行も出す</label>
                 <label className="ear-inline">答えを確定するまでの時間
                   <input type="number" min={MIN_SETTLE_MS} max={MAX_SETTLE_MS} step={50} value={settings.settleMs} data-testid="ear-settle"
-                    onChange={(event) => { const value = Number(event.target.value); if (value >= MIN_SETTLE_MS && value <= MAX_SETTLE_MS) update({ settleMs: value }); }} /> ms
+                    onChange={(event) => { const value = Number(event.target.value); if (value >= MIN_SETTLE_MS && value <= MAX_SETTLE_MS) update({ settleMs: value }); }} autoComplete="off" /> ms
                 </label>
                 <label><input type="checkbox" checked={settings.showClock} data-testid="ear-show-clock" onChange={(event) => update({ showClock: event.target.checked })} /> 時計のずれを表示する(機器の確認用)</label>
                 <button type="button" onClick={() => setSettings(() => { saveEarSettings(DEFAULT_EAR_SETTINGS); return DEFAULT_EAR_SETTINGS; })}>初期値に戻す</button>

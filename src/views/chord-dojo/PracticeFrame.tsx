@@ -5,7 +5,6 @@ import {Volume2} from 'lucide-react';
 import {openMidiPanel} from '../../liveMidi/midiPanel';
 import {DojoBackButton} from './DojoBackButton';
 import {ChordName} from '../../components/ChordName';
-import {HoverTip} from '../../components/ui';
 
 /**
  * The parts the four practice screens of 定番の進行 share (the standard progressions, their random key, Original Practice, Jazz Progressions):
@@ -18,8 +17,8 @@ export interface StageItem{num:string;name:string;state:StageState;/** What is s
  * A stage with `onSelect` is a button (pressing it moves to the head of that stage); the others are only shown. */
 export function StageIndicator({stages}:{stages:readonly StageItem[]}){
  return <div className="dojo-stage" aria-label="練習の段階">{stages.map((s,i)=>s.onSelect
-  ?<button type="button" key={s.num} data-testid={`dojo-stage-${i+1}`} data-active={s.state==='on'||undefined} data-off={s.state==='off'||undefined} title={s.title??'押すとこの段階の頭へ移ります'} onClick={s.onSelect}>{s.num}<span className="dojo-stage-name"> {s.name}</span></button>
-  :<span key={s.num} data-active={s.state==='on'||undefined} data-off={s.state==='off'||undefined} title={s.title}>{s.num}<span className="dojo-stage-name"> {s.name}</span></span>)}</div>;
+  ?<button type="button" key={s.num} data-testid={`dojo-stage-${i+1}`} data-active={s.state==='on'||undefined} data-off={s.state==='off'||undefined}  onClick={s.onSelect}>{s.num}<span className="dojo-stage-name"> {s.name}</span></button>
+  :<span key={s.num} data-active={s.state==='on'||undefined} data-off={s.state==='off'||undefined} >{s.num}<span className="dojo-stage-name"> {s.name}</span></span>)}</div>;
 }
 
 /** P18-01 Stage 2: the switch of 「この段階をくり返す」. On = lap after lap without stopping; off = the end of a lap asks (もう一度 ① を弾く). */
@@ -36,7 +35,7 @@ export function PracticeHead({backLabel,onBack,kind,title,degrees,degreesTestId,
 }){
  return <div className="dojo-endless-head dojo-practice-head">
   <DojoBackButton label={backLabel} onBack={onBack}/>
-  <div className="dojo-endless-name"><span>{kind}</span><b title={title}>{title}</b>{degrees?<i data-testid={degreesTestId}>{displayDegreeList(degrees)}</i>:null}</div>
+  <div className="dojo-endless-name"><span>{kind}</span><b >{title}</b>{degrees?<i data-testid={degreesTestId}>{displayDegreeList(degrees)}</i>:null}</div>
   <StageIndicator stages={stages}/>
   <div className="dojo-endless-stats" aria-label={progressLabel}>{progress}</div>
   {extra}
@@ -69,14 +68,14 @@ export function PracticeCard({degree,name,notes,state,hint,playing,sound=true,ma
 export function DojoHelp({label,text,testId}:{label:string;text:string;testId?:string}){
  const [open,setOpen]=useState(false),id=useId();
  return <span className="dojo-help">
-  <button type="button" className="dojo-help-button lv-tip-host" aria-label={label} aria-expanded={open} aria-controls={id} data-testid={testId} onClick={()=>setOpen(o=>!o)}>?<HoverTip placement="bottom">{text}</HoverTip></button>
+  <button type="button" className="dojo-help-button lv-tip-host" aria-label={label} aria-expanded={open} aria-controls={id} data-testid={testId} onClick={()=>setOpen(o=>!o)}>?</button>
   <span id={id} className="dojo-help-text" role="note" hidden={!open}>{text}</span>
  </span>;
 }
 
 /** P22-01 §1-4: the legend of the function colours (small, never the only cue: the cards also carry the letters). */
 export function FnLegend({short=false}:{/** The practice screens' conditions row (as the mock): only the letters, the names in the title. */short?:boolean}){
- return <span className="dojo-fn-legend" data-testid="dojo-fn-legend">{([['T','トニック'],['SD','サブドミナント'],['D','ドミナント']] as const).map(([fn,name])=><span key={fn} data-fn={fn} title={`${fn} ${name}`}><i aria-hidden="true"/>{short?<abbr title={name}>{fn}</abbr>:`${fn} ${name}`}</span>)}</span>;
+ return <span className="dojo-fn-legend" data-testid="dojo-fn-legend">{([['T','トニック'],['SD','サブドミナント'],['D','ドミナント']] as const).map(([fn,name])=><span key={fn} data-fn={fn} ><i aria-hidden="true"/>{short?<abbr >{fn}</abbr>:`${fn} ${name}`}</span>)}</span>;
 }
 
 /** P22-01 §1-4: the degrees of a list card, each wrapped in its function (the dashes keep their colour). */
@@ -89,10 +88,10 @@ export function FnDegrees({degrees,mode}:{degrees:readonly string[];mode:'major'
  * P22-01 §3-1: the card's name is its primary: a button whose hit area CSS widens to the whole card (`.dojo-card-whole`).
  * The heading keeps the plain name (aria-labelledby); the button says what it does (「◯◯ を練習する」).
  */
-export function CardHeading({level=2,name,label,onPress,focusKey,testId,className,title}:{level?:2|3;name:string;label?:string;onPress:()=>void;focusKey:string;testId?:string;className?:string;title?:string}){
+export function CardHeading({level=2,name,label,onPress,focusKey,testId,className}:{level?:2|3;name:string;label?:string;onPress:()=>void;focusKey:string;testId?:string;className?:string}){
  const id=useId();
  const button=<button type="button" className="dojo-card-primary" aria-label={label??`${name} を練習する`} data-focus-key={focusKey} data-testid={testId} onClick={onPress}><span id={id}>{name}</span></button>;
- return level===3?<h3 aria-labelledby={id} className={className} title={title}>{button}</h3>:<h2 aria-labelledby={id} className={className} title={title}>{button}</h2>;
+ return level===3?<h3 aria-labelledby={id} className={className} >{button}</h3>:<h2 aria-labelledby={id} className={className} >{button}</h2>;
 }
 
 /** The free strip under the keyboard (see practiceLayout). */

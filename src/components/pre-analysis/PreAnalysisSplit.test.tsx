@@ -69,6 +69,7 @@ async function render(
         onSessionChange={vi.fn()}
         onAddMidi={vi.fn()}
         onRemoveSource={vi.fn()}
+        onCancel={() => undefined}
         onAnalyze={vi.fn()}
       />
     );
@@ -103,7 +104,7 @@ describe("「このパートを線で分ける」", () => {
     // P23-30 A5: the row says how many parts each role has; the names (with the line) are its tooltip.
     expect(summary.textContent).toContain("コード 1");
     expect(summary.textContent).toContain("メロディ 1");
-    const titles = [...summary.querySelectorAll("[data-role]")].map((chip) => chip.getAttribute("title")).join(" ");
+    const titles = [...summary.querySelectorAll("[data-role]")].map((chip) => chip.querySelector(".lv-tip")?.getAttribute("data-tip") ?? chip.getAttribute("title")).join(" ");
     expect(titles).toContain("B5より下");
     expect(titles).toContain("B5以上・解析には使わない");
     expect(container.querySelector("[data-testid='pre-analysis-split-none']")).toBeNull();

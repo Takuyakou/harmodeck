@@ -47,7 +47,7 @@ test("V34 opens the Voicing Loop's key list in the app's look, above the field w
   await expect(menu(page)).toHaveCount(0);
 });
 
-test("V34 the count-in list sets なし and Escape closes only the fingering list", async ({ page }) => {
+test("V34 the count-in list sets なし and Escape closes the fingering dialog", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const workspace = await openLoop(page);
   const countIn = workspace.locator("#voicing-loop-count-in");
@@ -56,16 +56,15 @@ test("V34 the count-in list sets なし and Escape closes only the fingering lis
   await menu(page).locator('[role="option"][data-value="0"]').click();
   await expect(countIn).toHaveValue("0");
 
+  // V411-02 §4-3: 運指を編集 has finger pills, not selects; Escape still closes the dialog.
   await workspace.getByRole("button", { name: "運指を編集", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "運指を編集" });
   await expect(editor).toBeVisible();
-  const finger = editor.getByRole("combobox").first();
-  await finger.click();
-  await expect(menu(page)).toBeVisible();
+  await expect(editor.getByRole("combobox")).toHaveCount(0);
+  const pill = editor.getByRole("group").first().getByRole("button").nth(1);
+  await pill.click();
+  await expect(pill).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
-  await expect(menu(page)).toHaveCount(0);
-  await expect(editor).toBeVisible();
-  await editor.getByRole("button", { name: "キャンセル", exact: true }).click();
   await expect(editor).toHaveCount(0);
 });
 

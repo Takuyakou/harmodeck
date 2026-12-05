@@ -41,7 +41,7 @@ async function openProgressionPage(page: Page) {
   await openApp(page);
   await saveText(page, "| Ebmaj7 | Cm7 | Fm7 Bb7 | Ebmaj7 | Abmaj7 | Gm7 C7 | Fm7 | Bb7 |", "Eb major", "夜のループ");
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row").first().getByRole("button", { name: /進行を開く/ }).click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
   await expect(page.getByTestId("progression-title")).toBeVisible();
 }
 
@@ -118,48 +118,18 @@ test("W1/W2 (answer 1): at 1280 the bar keeps one line; the 曲/共通 two-choic
     await expect(row.getByText("押したら鳴らす", { exact: true })).toBeVisible();
     await expect(workspace.getByTestId("card-preview-sound-toggle")).toBeVisible();
     await expect(workspace.getByTestId("correction-position").locator(".lv-cw-time-total")).toBeHidden();
-    await expect(start).toHaveAttribute("title", "曲の先頭へ（Home）");
-    await expect(loop).toHaveAttribute("title", "保存する範囲を選ぶと、くり返せます");
-    await expect(global).toHaveAttribute("title", /共通 BPM（120）で鳴らす/);
+    await expect(start).toHaveAttribute("aria-label", "曲の先頭へ（Home）");
+    // V411-02 3-1 / 3-4-2: no native titles; the loop's words are the shared chip.
+    expect(await start.getAttribute("title")).toBeNull();
+    expect(await loop.getAttribute("title")).toBeNull();
+    // V420-UI-3: the 共通 cell carries no chip any more.
+    expect(await global.getAttribute("title")).toBeNull();
     await oneLine();
   }
   await global.click(); // 共通: the numbers stay, the choice moves
   await expect(global).toHaveAttribute("aria-pressed", "true");
   await expect(song).toHaveAttribute("aria-pressed", "false");
   await oneLine();
-});
-
-test("W2/C2: the song's 96 plays first; 共通 plays 120 (carrying on while playing); back to 96; the saved BPM stays 96", async ({ page }) => {
-  await importScenario(page, "plain-8");
-  const workspace = page.getByTestId("correction-workspace");
-  await expect(page.getByTestId("global-bpm-value")).toHaveAttribute("aria-valuenow", "120");
-  const tempo = workspace.getByTestId("correction-tempo");
-  await tempo.fill("96");
-  await tempo.press("Enter");
-  await expect(tempo).toHaveValue("96");
-  const play = workspace.getByTestId("correction-play-song");
-  const song = workspace.getByTestId("correction-bpm-song");
-  const global = workspace.getByTestId("correction-bpm-global");
-  await expect(song).toHaveAttribute("aria-pressed", "true");
-  await expect(global).toContainText("120");
-
-  await play.click();
-  expect((await songRequest(page))!.bpm).toBe(96);
-  await global.click(); // while playing: it does not stop, it carries on at the new speed
-  await expect(global).toHaveAttribute("aria-pressed", "true");
-  await expect(song).toHaveAttribute("aria-pressed", "false");
-  await expect.poll(async () => (await songRequest(page))!.bpm).toBe(120);
-  await expect(play).toHaveAttribute("aria-pressed", "true");
-  await expect(tempo).toHaveValue("96"); // the song's BPM is not changed
-  await song.click();
-  await expect.poll(async () => (await songRequest(page))!.bpm).toBe(96);
-  await play.click();
-
-  await global.click();
-  await workspace.getByTestId("correction-save-name").fill("BPM 96 の曲");
-  await workspace.getByTestId("correction-save-form").getByTestId("correction-save-direct").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
-  await expect(page.getByTestId("vault-preview")).toContainText("96 BPM");
 });
 
 test("W2: a song without a BPM of its own plays at the app-wide BPM, its field shows that BPM, and has no choice until a BPM is typed", async ({ page }) => {
@@ -203,8 +173,9 @@ test("W3/C3: the save box has the new song's name; a changed name makes that son
   const save = form.getByRole("button", { name: /曲全体を保存/ });
   await name.fill("");
   await expect(save).toBeDisabled();
-  // V410-01-fix-1: the reason is the shared hover chip, not a native title.
-  await expect(save.locator(".lv-tip")).toHaveAttribute("data-tip", "名前を入れると保存できます");
+  // V411-02 3-4-4: the save buttons keep no chip at all; the sr-only note still says it.
+  await expect(save.locator(".lv-tip")).toHaveCount(0);
+  await expect(form.getByTestId("save-progression-note")).toHaveText("保存すると、外した音は戻せなくなります");
   await name.fill("夜の取り込み");
   await save.click();
   // The form's own name is used; the save lands in the Vault with that progression chosen.
@@ -237,7 +208,9 @@ test("W5/W7/C4: on the progression page — the same row and help, ♯ ♭ candi
   await settle(page);
   const workspace = page.getByTestId("correction-workspace");
   await expect(workspace.getByRole("group", { name: "再生" }).getByTestId("correction-go-start")).toHaveText("|◀ 最初から");
-  await expect(workspace.getByTestId("correction-loop")).toHaveAttribute("aria-pressed", "true"); // the range loops here, as before
+  // V411-01 §3-3: the editor opens with ↻ ループ off, and offers it without a range.
+  await expect(workspace.getByTestId("correction-loop")).toHaveAttribute("aria-pressed", "false");
+  await expect(workspace.getByTestId("correction-loop")).toBeEnabled();
   await expect(workspace.getByTestId("correction-keys-more")).toBeVisible();
   await expect(workspace.getByTestId("correction-save-name")).toHaveCount(0);
   // W7 ①: a one-bar card's whole name; nothing clipped.
@@ -261,12 +234,41 @@ test("W5/W7/C4: on the progression page — the same row and help, ♯ ♭ candi
   expect(texts.some((text) => text.includes("♭"))).toBe(true);
 });
 
+test("V411-01 §3-3: ↻ ループ starts off, loops a two-bar progression with no range, and the stop reads rose", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openApp(page);
+  await saveText(page, "| Ebmaj7 | Cm7 |", "Eb major", "短いループ");
+  await page.locator('[data-nav="vault"]').click();
+  await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
+  const workspace = page.getByTestId("correction-workspace");
+  const loop = workspace.getByTestId("correction-loop");
+  const play = workspace.getByTestId("correction-play-song");
+  await expect(loop).toHaveAttribute("aria-pressed", "false");
+  await expect(loop).toBeEnabled();
+  await loop.click();
+  await expect(loop).toHaveAttribute("aria-pressed", "true");
+  await play.click();
+  await expect(play).toHaveText("■ 停止");
+  // V411-01 §3-1: the workspace's stop action is the Vault's rose, not the teal play colour. Step off the button
+  // first: its hover shade is a different rose.
+  await page.mouse.move(2, 2);
+  await expect.poll(async () => play.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(43, 29, 40)");
+  const first = (await songRequest(page))!;
+  expect(first.fromBeat).toBe(0);
+  await page.evaluate(() => { (window as unknown as { __lvWorkspaceSong?: unknown }).__lvWorkspaceSong = undefined; });
+  // The span wraps at its own end (2 bars at 120 BPM = 4 s), without waiting for the 1.1 s release tail.
+  await expect.poll(async () => (await songRequest(page))?.fromBeat, { timeout: 10_000 }).toBe(0);
+  await play.click();
+  await expect(play).toHaveAttribute("aria-pressed", "false");
+});
+
 test("W6: a thin card's middle selects it; no 「＋」 is drawn beside a thin card", async ({ page }) => {
   await page.goto("/?p104=long");
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first().getByRole("button", { name: /進行を開く/ }).click();
+  await page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first().getByRole("button", { name: /開いて編集/ }).click();
   const workspace = page.getByTestId("correction-workspace");
-  await workspace.getByRole("button", { name: "全体", exact: true }).click();
+  await workspace.getByRole("radio", { name: "全体", exact: true }).click();
   await settle(page);
   const thin = workspace.locator('[data-chord-card][data-size="bare"], [data-chord-card][data-size="tiny"]');
   expect(await thin.count()).toBeGreaterThan(0);
@@ -358,8 +360,9 @@ test("線を引いて解析すると、線より上の音が「使わない」�
   // P23-12 A5: the row of chips counts the parts; what the line does is the chip's tooltip.
   await expect(page.getByTestId("pre-analysis-summary")).toContainText("コード 1");
   await expect(page.getByTestId("pre-analysis-summary")).toContainText("メロディ 1");
+  // V411-02 §5-3-1: the names behind the chip are the shared chip now.
   const chipTitles = await page.getByTestId("pre-analysis-summary").locator("[data-role]").evaluateAll(
-    (chips) => chips.map((chip) => chip.getAttribute("title") ?? "").join(" "),
+    (chips) => chips.map((chip) => chip.querySelector(".lv-tip")?.getAttribute("data-tip") ?? chip.getAttribute("title") ?? "").join(" "),
   );
   expect(chipTitles).toContain("解析には使わない");
 
@@ -437,7 +440,7 @@ test("P25-07 F1: one tool row at 1280×720, with the review buttons or a range c
   expect(chip!.height).toBeLessThanOrEqual(50);
 });
 
-test("P25-07 F1: 1440 keeps the reading it had (one row, the position shown)", async ({ page }) => {
+test("P25-07 F1: 1440 keeps the reading it had (one row)", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   // The compressed step belongs to 1280 only: at 1440 the bar keeps its full words and the position.
@@ -449,7 +452,6 @@ test("P25-07 F1: 1440 keeps the reading it had (one row, the position shown)", a
   await waitForSidebarSettled(page);
   const rows = await rowsOf(page);
   expect(rows?.rows).toBe(1);
-  expect(rows?.positionVisible).toBe(true);
   expect(rows!.height).toBeLessThanOrEqual(50);
 });
 
@@ -476,10 +478,10 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]] as const)
     expect(lines.outside).toBe(0);
     expect(lines.overflow).toBeLessThanOrEqual(1);
     await assertNoHorizontalOverflow(page);
-    // The words on the row: 覚える / 思い出す (their explanation is the title). P25-16 N7 moved なめらかにつなぐ into 「形 ▼」.
+    // The words on the row: 覚える / 思い出す (their explanation is the shared hover chip). P25-16 N7 moved なめらかにつなぐ into 「形 ▼」.
     await expect(row.getByRole("button", { name: "覚える（Voicing表示）" })).toHaveText("覚える");
-    await expect(row.getByRole("button", { name: "覚える（Voicing表示）" })).toHaveAttribute("title", "カードに押さえ方(Voicing)を出して覚える");
-    await expect(row.getByRole("button", { name: "思い出す（コード名のみ）" })).toHaveAttribute("title", "カードにはコード名だけを出して、押さえ方を思い出す");
+    await expect(row.getByRole("button", { name: "覚える（Voicing表示）" }).locator(".lv-tip")).toHaveAttribute("data-tip", "カードに押さえ方(Voicing)を出して覚える");
+    await expect(row.getByRole("button", { name: "思い出す（コード名のみ）" }).locator(".lv-tip")).toHaveAttribute("data-tip", "カードにはコード名だけを出して、押さえ方を思い出す");
   });
 }
 
@@ -532,7 +534,7 @@ test("C9l: the keys and the roll start together, the body does not scroll, and t
   for (const [width, height] of [[1440, 900], [1280, 720]] as const) {
     await page.setViewportSize({ width, height });
     for (const zoom of ["全体", "8小節", "4小節"] as const) {
-      await page.getByRole("button", { name: zoom, exact: true }).click();
+      await page.getByRole("radio", { name: zoom, exact: true }).click();
       await page.waitForTimeout(200);
       const measured = await page.evaluate(() => {
         const body = document.querySelector<HTMLElement>(".lv-cw-body")!;

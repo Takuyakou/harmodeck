@@ -1,17 +1,18 @@
 import {
+  ChevronDown,
+  ChevronUp,
   CircleHelp,
   Eye,
   EyeOff,
-  Play,
+  Minus,
   Plus,
   RotateCcw,
-  Square,
   Trash2,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, MutableRefObject } from "react";
+import type { MutableRefObject } from "react";
 import {
   previewMidiNotes,
   stopPreview,
@@ -42,9 +43,9 @@ import {
 } from "../../domain/preAnalysisParts/suggestLine";
 import { TimelineNavigator } from "../timeline/TimelineNavigator";
 import {
-  BASE_PIXELS_PER_BEAT,
   PIANO_ROLL_GUTTER,
   PreAnalysisPianoRoll,
+  pitchRangeNotes,
   sessionDuration,
   type PianoRollOverlayApi,
   visibleNotes,
@@ -71,7 +72,8 @@ import { findPreAnalysisMemory } from "../../storage/preAnalysisMemory";
 import { needsPreAnalysisReview } from "../../storage/preAnalysisSettings";
 import { applyPreAnalysisMemory } from "../../domain/preAnalysisParts/applyMemory";
 import { isUnusualMeter } from "../../domain/preAnalysisParts/meterReading";
-import { Button, IconButton } from "../ui";
+import { Button, HoverTip, IconButton, SegmentedControl } from "../ui";
+import { PlayFilledIcon, StopFilledIcon } from "../icons";
 
 interface PreAnalysisWorkspaceProps {
   session: AnalysisSession;
@@ -84,12 +86,18 @@ interface PreAnalysisWorkspaceProps {
   onAddMidi: () => void;
   onRemoveSource: (sourceId: string) => void;
   onAnalyze: () => void;
+  /** V420-UI-3: back to ①, dropping the added MIDI and everything the part screen built. */
+  onCancel: () => void;
   onPlay?: () => void;
   onStop?: () => void;
 }
 
 const NO_SPLITS: PartSplits = {};
-const MAX_ZOOM = 8;
+/** V411-02 §5-3-4: the four answers of 表示, in the order Ctrl + ホイール steps through them. */
+type ZoomView = "all" | "16" | "8" | "4";
+const ZOOM_VIEWS: readonly ZoomView[] = ["all", "16", "8", "4"];
+/** V411-02 §5-3-4: the vertical zoom's steps (1 is the fitted height the screen opened with). */
+const ROW_SCALES = [1, 1.5, 2, 3] as const;
 
 /** P23-31 P5: keyboard focus (Tab) — a mouse press focuses too, but not with `:focus-visible`. */
 function isFocusVisible(target: EventTarget | null): boolean {
@@ -116,11 +124,14 @@ export function PreAnalysisWorkspace({
   onAddMidi,
   onRemoveSource,
   onAnalyze,
+  onCancel,
   onPlay,
   onStop,
 }: PreAnalysisWorkspaceProps) {
   const [selectedVoiceId, setSelectedVoiceId] = useState(session.voices[0]?.id);
-  const [zoom, setZoom] = useState(1);
+  // V411-02 §5-3-4: 曲が 16 小節以下なら 全体、それより長ければ 16 (the same start as the Vault's capture).
+  const [zoomView, setZoomView] = useState<ZoomView>(() => (sessionDuration(session) <= 16 * sessionBeatsPerBar(session) ? "all" : "16"));
+  const [rowScale, setRowScale] = useState<number>(1);
   const [viewportStartBeat, setViewportStartBeat] = useState(0);
   const [playheadBeat, setPlayheadBeat] = useState(0);
   const [follow, setFollow] = useState(true);
@@ -130,13 +141,9 @@ export function PreAnalysisWorkspace({
   const [playbackError, setPlaybackError] = useState<string>();
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [mixNoteOpen, setMixNoteOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
   const [partsOpen, setPartsOpen] = useState(false);
   /** What the screen had before 「前回の設定を使う」, so that 「元に戻す」 can put it back. */
   const [memoryUndo, setMemoryUndo] = useState<{ session: AnalysisSession; splits: PartSplits }>();
-  /** A7: 「使わない」 hides the offer for this session; hovering the offer lights the parts that would change. */
-  const [memoryDismissed, setMemoryDismissed] = useState(false);
-  const [memoryHover, setMemoryHover] = useState(false);
   /** A3: the part under the pointer (or the keyboard's part) lights its notes in the roll. */
   const [hoveredVoiceId, setHoveredVoiceId] = useState<string>();
   const [highlightedSourceId, setHighlightedSourceId] = useState(session.latestSourceId);
@@ -181,13 +188,16 @@ export function PreAnalysisWorkspace({
     [session.voices, activeLines],
   );
   const totalBeats = sessionDuration(session);
-  const pixelsPerBeat = BASE_PIXELS_PER_BEAT * zoom;
+  const beatsPerBar = sessionBeatsPerBar(session);
+  // V411-02 §5-3-4: 全体 fits the whole song; 16 / 8 / 4 fit that many bars (a shorter song looks the same).
+  const zoomBars = zoomView === "all" ? undefined : Number(zoomView);
+  const pixelsPerBeat = Math.max(1, rollSize.width - PIANO_ROLL_GUTTER)
+    / (zoomBars === undefined ? totalBeats : Math.min(totalBeats, zoomBars * beatsPerBar));
   const visibleBeats = Math.min(
     totalBeats,
     Math.max(1, (rollSize.width - PIANO_ROLL_GUTTER) / pixelsPerBeat),
   );
   const maxStart = Math.max(0, totalBeats - visibleBeats);
-  const beatsPerBar = sessionBeatsPerBar(session);
   // The notes that sound when the session is played, in the order they start (for the lights).
   const soundingIndex = useMemo(() => buildSoundingIndex(session), [session]);
   // P23-31 P6: the same, for the 「鳴っている音」 line — a part hidden with the eye is not named.
@@ -279,6 +289,29 @@ export function PreAnalysisWorkspace({
     setViewportStartBeat((current) => Math.min(current, maxStart));
   }, [maxStart]);
 
+  // V420-UI-1: 詳しい設定 closes on a press outside it and on Escape; the button takes the focus back.
+  const advTriggerRef = useRef<HTMLButtonElement>(null);
+  const advPanelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!advancedOpen) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (advTriggerRef.current?.contains(target) || advPanelRef.current?.contains(target)) return;
+      setAdvancedOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setAdvancedOpen(false);
+      advTriggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [advancedOpen]);
+
   /** The frame loop ends. The place it stopped at is written to the state once; the lights go out, the line stays. */
   const endFrames = useCallback(() => {
     playTokenRef.current += 1;
@@ -293,12 +326,43 @@ export function PreAnalysisWorkspace({
     writeSoundingLine(playheadRef.current);
   }, [writeSoundingLine]);
 
+  /** V411-02 §5-2-2: the timer that ends the song at its musical length (the sound may end sooner). */
+  const endTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const clearEndTimer = useCallback(() => {
+    if (endTimerRef.current !== undefined) {
+      clearTimeout(endTimerRef.current);
+      endTimerRef.current = undefined;
+    }
+  }, []);
+  useEffect(() => clearEndTimer, [clearEndTimer]);
+
   const stopSessionPlayback = useCallback(() => {
+    clearEndTimer();
     onStop?.();
     stopPreview();
     endFrames();
     setPlaybackActive(false);
+  }, [clearEndTimer, endFrames, onStop]);
+
+  /** V411-02 §5-2-2: the song reached its end — the sound stops, the head goes back to the top. */
+  const finishAtEnd = useCallback(() => {
+    endTimerRef.current = undefined;
+    onStop?.();
+    stopPreview();
+    endFrames();
+    setPlaybackActive(false);
+    playheadRef.current = 0;
+    setPlayheadBeat(0);
+    rollApiRef.current?.rest(0);
+    overviewApiRef.current?.moveHead(0);
+    if (live.current.follow) {
+      live.current.viewportStart = 0;
+      setViewportStartBeat(0);
+    }
   }, [endFrames, onStop]);
+  // The frame loop reads the newest of this.
+  const finishAtEndRef = useRef(finishAtEnd);
+  finishAtEndRef.current = finishAtEnd;
 
   function startFrames(startBeat: number, bpm: number) {
     cancelFrame(frameIdRef.current);
@@ -361,16 +425,23 @@ export function PreAnalysisWorkspace({
     setPlaybackActive(true);
     const token = playTokenRef.current + 1;
     playTokenRef.current = token;
+    // V411-02 §5-2-2: the end is the music's length, not the tail of the rendered sound (+1.1s).
+    const spanMs = Math.max(0, (totalBeats - startBeat) * 60_000 / bpm);
+    const requestedAt = performanceNow();
     try {
       await previewMidiNotes(notes, bpm, previewSound, {
         onStarted() {
           if (playTokenRef.current !== token) return; // stopped before the sound began
           setPlaybackActive(true);
           startFrames(startBeat, bpm);
+          // The preparation already spent part of the song: only the rest is left to play.
+          clearEndTimer();
+          endTimerRef.current = setTimeout(() => {
+            if (playTokenRef.current === token) finishAtEndRef.current();
+          }, Math.max(0, spanMs - (performanceNow() - requestedAt)));
         },
         onEnded() {
-          if (playTokenRef.current === token) endFrames();
-          setPlaybackActive(false);
+          // An early ending (a last note held or a rest) does not stop the song: the timer does.
         },
       });
     } catch {
@@ -391,25 +462,6 @@ export function PreAnalysisWorkspace({
   function setContribution(preset: VoiceContributionPreset) {
     stopSessionPlayback();
     onSessionChange(setAnalysisSessionVoiceContributionPreset(session, preset));
-  }
-
-  function moveContribution(
-    event: ReactKeyboardEvent<HTMLButtonElement>,
-    current: VoiceContributionPreset,
-  ) {
-    const presets: readonly VoiceContributionPreset[] = ["standard", "harmonic-core"];
-    const index = presets.indexOf(current);
-    const next = event.key === "ArrowRight" || event.key === "ArrowDown"
-      ? (index + 1) % presets.length
-      : event.key === "ArrowLeft" || event.key === "ArrowUp"
-        ? (index + presets.length - 1) % presets.length
-        : event.key === "Home" ? 0 : event.key === "End" ? presets.length - 1 : undefined;
-    if (next === undefined) return;
-    event.preventDefault();
-    setContribution(presets[next]!);
-    event.currentTarget.closest<HTMLElement>("[role='radiogroup']")
-      ?.querySelector<HTMLButtonElement>(`[data-analysis-contribution-preset='${presets[next]}']`)
-      ?.focus();
   }
 
   const setRole = useCallback((voiceId: string, role: RoleView) => {
@@ -509,7 +561,11 @@ export function PreAnalysisWorkspace({
   }, [onSplitsChange, session.voices, splits]);
 
   const zoomStep = useCallback((direction: 1 | -1) => {
-    setZoom((current) => clamp(current + direction, 1, MAX_ZOOM));
+    // V411-02 §5-3-4: Ctrl + ホイール moves one answer: 全体 → 16 → 8 → 4, and back, stopping at the ends.
+    setZoomView((current) => {
+      const index = ZOOM_VIEWS.indexOf(current) + direction;
+      return ZOOM_VIEWS[Math.max(0, Math.min(ZOOM_VIEWS.length - 1, index))]!;
+    });
   }, []);
 
   // Keyboard: ↑↓ part, 1 2 3 0 role, S solo, M mute, Space play, Enter analyse.
@@ -557,7 +613,6 @@ export function PreAnalysisWorkspace({
       }
     } else if (key === "Escape") {
       setAdvancedOpen(false);
-      setHelpOpen(false);
     }
   };
   useEffect(() => {
@@ -580,14 +635,6 @@ export function PreAnalysisWorkspace({
     () => (memoryEntry ? applyPreAnalysisMemory(session, splits, memoryEntry) : undefined),
     [session, splits, memoryEntry],
   );
-  // A7: the parts whose role (or whether they are used) the remembered settings would change.
-  const memoryChangedIds = useMemo(() => {
-    if (!memoryApplied?.changed) return [] as string[];
-    const before = new Map(session.voices.map((voice) => [voice.id, `${voice.assignedRole}:${voice.included}`]));
-    return memoryApplied.session.voices
-      .filter((voice) => before.get(voice.id) !== `${voice.assignedRole}:${voice.included}`)
-      .map((voice) => voice.id);
-  }, [memoryApplied, session.voices]);
   const notices = buildNotices({
     session,
     names,
@@ -606,14 +653,6 @@ export function PreAnalysisWorkspace({
   const collapsedText = onlyPart
     ? `${names.get(onlyPart.id) ?? onlyPart.displayName} 1パートをコードとして解析します`
     : "";
-
-  useEffect(() => {
-    setMemoryDismissed(false);
-    setMemoryHover(false);
-  }, [session.latestSourceId]);
-
-  // A7: after applying, the offer gives way to the line that says what happened and 「元に戻す」.
-  const memoryOfferShown = memoryApplied?.changed === true && memoryUndo === undefined && !memoryDismissed;
 
   function applyMemory() {
     if (!memoryApplied?.changed) return;
@@ -667,39 +706,21 @@ export function PreAnalysisWorkspace({
               data-source-id={source.id}
               data-new-source={highlightedSourceId === source.id || undefined}
             >
-              <span className="lv-pa-file-name" title={source.displayName}>{source.displayName}</span>
+              <span className="lv-pa-file-name">{source.displayName}</span>
               <span className="lv-pa-file-meta">{sourceSummary(source)}</span>
             </div>
           ))}
         </div>
         {allClear ? <span className="lv-pa-ok">✓ テンポ・拍子に問題なし</span> : null}
         <span className="lv-pa-spacer" />
-        <div className="lv-pa-help">
-          <IconButton
-            variant="ghost"
-            size="sm"
-            label="この画面について"
-            aria-expanded={helpOpen}
-            onClick={() => setHelpOpen((open) => !open)}
-          >
-            <CircleHelp size={16} aria-hidden="true" />
-          </IconButton>
-          {helpOpen ? (
-            <p className="lv-pa-popover lv-pa-help-text" role="note">
-              解析の前に、使うパートと役割を確かめます。ファイル名とMIDIの内容は、この画面の中だけで使います。
-              <span className="lv-pa-help-keys">
-                ↑↓ パート ・ 1 コード 2 ベース 3 メロディ 0 使わない ・ S ソロ ・ M 消音 ・ Space 再生 ・ Enter 解析
-              </span>
-            </p>
-          ) : null}
-        </div>
+        {/* V411-02 §5-3-2: the ？ that explained the whole screen is gone; the shortcuts live in 「?」. */}
         <Button
           variant="secondary"
           data-testid="pre-analysis-add-midi"
           onClick={onAddMidi}
         >
           <Plus size={16} aria-hidden="true" />
-          MIDIを追加
+          他パートのMIDIを追加
         </Button>
       </header>
 
@@ -707,7 +728,7 @@ export function PreAnalysisWorkspace({
         <div className="lv-pa-notices" data-testid="pre-analysis-notices">
           {requiresReanalysis ? (
             <p className="lv-pa-notice" data-testid="pre-analysis-reanalysis-required" role="status">
-              <span title="再解析が必要です。変更した設定はまだ結果に反映されていません。「解析する」を押してください。">
+              <span>
                 ⚠ 再解析が必要です。変更した設定はまだ結果に反映されていません。「解析する」を押してください。
               </span>
             </p>
@@ -720,7 +741,7 @@ export function PreAnalysisWorkspace({
               data-tone={notice.tone}
               role="status"
             >
-              <span title={notice.text}>{notice.tone === "info" ? "" : "⚠ "}{notice.text}</span>
+              <span>{notice.tone === "info" ? "" : "⚠ "}{notice.text}</span>
               {notice.actions.map((action) => (
                 <button
                   type="button"
@@ -764,69 +785,32 @@ export function PreAnalysisWorkspace({
             </button>
           </div>
 
-          {/* A7: 「前回と同じ並びです」 lives under the part heading, not in the notice band. */}
-          {memoryOfferShown || memoryUndo ? (
-            <div
-              className="lv-pa-memory"
-              data-testid={memoryUndo ? "pre-analysis-memory-applied" : "pre-analysis-memory-offer"}
-              role="status"
-            >
-              {memoryUndo ? (
-                <>
-                  <p className="lv-pa-memory-text">
-                    前回の役割を使いました。今回の曲にも合っているか、色で確かめてください
-                  </p>
-                  <button
-                    type="button"
-                    className="lv-pa-memory-button"
-                    data-testid="pre-analysis-memory-undo"
-                    onClick={() => {
-                      stopSessionPlayback();
-                      onSessionChange(memoryUndo.session);
-                      onSplitsChange?.(memoryUndo.splits);
-                      setMemoryUndo(undefined);
-                    }}
-                  >
-                    元に戻す
-                  </button>
-                </>
-              ) : (
-                <>
-                  <p className="lv-pa-memory-text">
-                    前に取り込んだ MIDI と、パートの並びが同じです
-                    <span>前回の役割を使うと、{memoryChangedIds.length} つのパートが変わります</span>
-                  </p>
-                  <div className="lv-pa-memory-actions">
-                    <button
-                      type="button"
-                      className="lv-pa-memory-button"
-                      data-testid="pre-analysis-offer-memory"
-                      onMouseEnter={() => setMemoryHover(true)}
-                      onMouseLeave={() => setMemoryHover(false)}
-                      onFocus={() => setMemoryHover(true)}
-                      onBlur={() => setMemoryHover(false)}
-                      onClick={applyMemory}
-                    >
-                      前回の役割を使う
-                    </button>
-                    <button
-                      type="button"
-                      className="lv-pa-memory-button"
-                      data-testid="pre-analysis-memory-dismiss"
-                      onClick={() => setMemoryDismissed(true)}
-                    >
-                      使わない
-                    </button>
-                  </div>
-                </>
-              )}
+          {/* V411-02 §5-5: the automatic offer is gone; only the 「元に戻す」 after applying from 詳しい設定 stays. */}
+          {memoryUndo ? (
+            <div className="lv-pa-memory" data-testid="pre-analysis-memory-applied" role="status">
+              <p className="lv-pa-memory-text">
+                前回の役割を使いました。今回の曲にも合っているか、色で確かめてください
+              </p>
+              <button
+                type="button"
+                className="lv-pa-memory-button"
+                data-testid="pre-analysis-memory-undo"
+                onClick={() => {
+                  stopSessionPlayback();
+                  onSessionChange(memoryUndo.session);
+                  onSplitsChange?.(memoryUndo.splits);
+                  setMemoryUndo(undefined);
+                }}
+              >
+                元に戻す
+              </button>
             </div>
           ) : null}
 
-          {/* P23-31 P3: the mock's one-line guide under 「パート n つ」 (the memory offer takes its place). */}
-          {!memoryOfferShown && !memoryUndo ? (
+          {/* P23-31 P3: the mock's one-line guide under 「パート n つ」. */}
+          {memoryUndo ? null : (
             <p className="lv-pa-guide">色を見て、役割が合っているか確かめてください。合っていれば、そのまま「解析する」へ。</p>
-          ) : null}
+          )}
 
           <div className="lv-pa-mix" data-testid="pre-analysis-mix">
             <h4 className="sr-only" id="pre-analysis-voice-contribution">コードとメロディが混ざっていたら（全パート共通）</h4>
@@ -841,7 +825,7 @@ export function PreAnalysisWorkspace({
               onBlur={() => setMixNoteOpen(false)}
               onClick={() => setMixNoteOpen(true)}
             >
-              ?
+              <CircleHelp size={16} aria-hidden="true" />
             </button>
             <p id="pre-analysis-mix-note" className="lv-pa-mix-note" data-open={mixNoteOpen || undefined}>
               {contribution === "harmonic-core"
@@ -849,28 +833,17 @@ export function PreAnalysisWorkspace({
                 : "すべてコードの音として扱います（今までの「標準」）"}
             </p>
             <span className="lv-pa-spacer" />
-            <div
+            {/* V411-02 §5-3-3: the same sliding pills the workspace uses; the two answers keep their words. */}
+            <SegmentedControl
               className="lv-pa-seg"
-              role="radiogroup"
-              aria-labelledby="pre-analysis-voice-contribution"
-              aria-describedby="pre-analysis-mix-note"
-            >
-              {([["standard", "分けない"], ["harmonic-core", "アプリに任せる"]] as const).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  data-analysis-contribution-preset={value}
-                  aria-checked={contribution === value}
-                  tabIndex={contribution === value ? 0 : -1}
-                  data-on={contribution === value || undefined}
-                  onKeyDown={(event) => moveContribution(event, value)}
-                  onClick={() => setContribution(value)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+              label="混ざったパートの扱い"
+              value={contribution}
+              onChange={(next) => setContribution(next)}
+              options={[
+                { value: "standard", label: "分けない", testId: "contribution-standard" },
+                { value: "harmonic-core", label: "アプリに任せる", testId: "contribution-harmonic-core" },
+              ]}
+            />
           </div>
 
           <div className="lv-pa-plist" data-testid="pre-analysis-part-list">
@@ -884,7 +857,7 @@ export function PreAnalysisWorkspace({
                 >
                   {multiSource ? (
                     <div className="lv-pa-source-head">
-                      <span className="lv-pa-source-name" title={source.displayName}>{source.displayName}</span>
+                      <span className="lv-pa-source-name">{source.displayName}</span>
                       <IconButton
                         variant="ghost"
                         size="sm"
@@ -918,7 +891,6 @@ export function PreAnalysisWorkspace({
                         variant="ghost"
                         size="sm"
                         label={`MIDIを削除: ${source.displayName}`}
-                        title="MIDIを削除"
                         disabled={session.sources.length === 1}
                         onClick={() => {
                           stopSessionPlayback();
@@ -946,7 +918,6 @@ export function PreAnalysisWorkspace({
                         data-role={role}
                         data-selected={selected || undefined}
                         data-off={role === "off" || undefined}
-                        data-memory-change={memoryHover && memoryChangedIds.includes(voice.id) || undefined}
                         tabIndex={0}
                         onMouseEnter={() => setHoveredVoiceId(voice.id)}
                         onMouseLeave={() => setHoveredVoiceId(undefined)}
@@ -964,53 +935,53 @@ export function PreAnalysisWorkspace({
                             style={{ backgroundColor: ROLE_COLOR[role] }}
                             aria-hidden="true"
                           />
-                          <span className="lv-pa-pname" title={name}>{name}</span>
+                          <span className="lv-pa-pname">{name}</span>
                           <span
-                            className="lv-pa-badge"
+                            className="lv-pa-badge lv-tip-host"
                             data-changed={!auto || undefined}
-                            title={auto ? autoTooltip(voice) : "手で変えています。「自動の見立てに戻す」で戻せます"}
                           >
                             {auto ? "自動" : "変更"}
+                            <HoverTip placement="bottom">{auto ? autoTooltip(voice) : "手で変えています。「自動の見立てに戻す」で戻せます"}</HoverTip>
                           </span>
                           <span className="lv-pa-pact">
                             <button
                               type="button"
-                              className="lv-pa-mini"
+                              className="lv-pa-mini lv-tip-host"
                               data-on={voice.solo || undefined}
                               aria-pressed={voice.solo}
                               aria-label={`${name}をソロ`}
-                              title="ソロ"
                               onClick={(event) => { event.stopPropagation(); toggleSolo(voice.id); }}
                             >
                               S
+                              <HoverTip placement="bottom" end>ソロ</HoverTip>
                             </button>
                             <button
                               type="button"
-                              className="lv-pa-mini"
+                              className="lv-pa-mini lv-tip-host"
                               data-on={voice.muted || undefined}
                               aria-pressed={voice.muted}
                               aria-label={voice.muted ? `${name}の消音を解除` : `${name}を消音`}
-                              title="消音"
                               onClick={(event) => {
                                 event.stopPropagation();
                                 updateVoice(voice.id, { muted: !voice.muted });
                               }}
                             >
                               M
+                              <HoverTip placement="bottom" end>消音</HoverTip>
                             </button>
                             <button
                               type="button"
-                              className="lv-pa-mini"
+                              className="lv-pa-mini lv-tip-host"
                               data-on={!voice.visible || undefined}
                               aria-pressed={!voice.visible}
                               aria-label={voice.visible ? `${name}を非表示` : `${name}を表示`}
-                              title={voice.visible ? "非表示" : "表示"}
                               onClick={(event) => {
                                 event.stopPropagation();
                                 updateVoice(voice.id, { visible: !voice.visible });
                               }}
                             >
                               {voice.visible ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+                              <HoverTip placement="bottom" end>{voice.visible ? "非表示" : "表示"}</HoverTip>
                             </button>
                           </span>
                         </div>
@@ -1038,7 +1009,7 @@ export function PreAnalysisWorkspace({
                         {selected ? (
                           <div className="lv-pa-pdetail" data-testid="pre-analysis-part-detail">
                             {multiSource ? (
-                              <div className="lv-pa-pmeta lv-pa-pfile" title={source.displayName}>{source.displayName}</div>
+                              <div className="lv-pa-pmeta lv-pa-pfile">{source.displayName}</div>
                             ) : null}
                             <div className="lv-pa-pmeta">{voiceMetadata(voice)}</div>
                             {reason ? <div className="lv-pa-pmeta lv-pa-preason">{reason}</div> : null}
@@ -1069,51 +1040,48 @@ export function PreAnalysisWorkspace({
               variant={playbackActive ? "danger" : "primary"}
               data-testid="pre-analysis-playback-toggle"
               data-active={playbackActive || undefined}
-              title={playbackActive ? "停止（Space）" : "再生（Space）"}
+              data-role={playbackActive ? "stop" : "play"}
               aria-label={playbackActive ? "停止" : "再生"}
               onClick={togglePlayback}
             >
               {playbackActive
-                ? <Square size={16} aria-hidden="true" />
-                : <Play size={16} fill="currentColor" aria-hidden="true" />}
+                ? <StopFilledIcon size={16} aria-hidden="true" />
+                : <PlayFilledIcon size={16} aria-hidden="true" />}
               {playbackActive ? "停止" : "再生"}
             </Button>
             <span className="lv-pa-time" data-testid="pre-analysis-bar-label" aria-live="off">
-              <span ref={barRef}>{Math.floor(playheadBeat / beatsPerBar) + 1}</span>小節目 / {Math.max(1, Math.ceil(totalBeats / beatsPerBar))}
+              <span ref={barRef} style={{ display: "inline-block", minWidth: `${String(Math.max(1, Math.ceil(totalBeats / beatsPerBar))).length}ch`, textAlign: "right" }}>{Math.floor(playheadBeat / beatsPerBar) + 1}</span>小節目 / {Math.max(1, Math.ceil(totalBeats / beatsPerBar))}
             </span>
-            <label className="lv-pa-follow">
-              <input
-                type="checkbox"
-                checked={follow}
-                onChange={(event) => setFollow(event.currentTarget.checked)}
+            {/* V411-02 §5-3-4: the same 追従 button the Vault's editor has, and 表示 as sliding pills. */}
+            <button type="button" className="lv-pa-follow" aria-pressed={follow} onClick={() => setFollow((value) => !value)}>追従</button>
+            <div className="lv-pa-display">
+              <span className="lv-pa-display-label">表示：</span>
+              <SegmentedControl
+                label="表示"
+                className="lv-pa-zoom-pills"
+                value={zoomView}
+                onChange={(next) => setZoomView(next)}
+                options={[
+                  { value: "all", label: "全体", ariaLabel: "全体", testId: "pre-analysis-zoom-all" },
+                  { value: "16", label: "16", ariaLabel: "16小節", testId: "pre-analysis-zoom-16" },
+                  { value: "8", label: "8", ariaLabel: "8小節", testId: "pre-analysis-zoom-8" },
+                  { value: "4", label: "4", ariaLabel: "4小節", testId: "pre-analysis-zoom-4" },
+                ]}
               />
-              再生位置を追う
-            </label>
-            <label className="lv-pa-zoom">
-              ズーム
-              <input
-                id="pre-analysis-zoom"
-                type="range"
-                min="1"
-                max={MAX_ZOOM}
-                step="1"
-                value={zoom}
-                aria-label="ズーム"
-                onChange={(event) => setZoom(Number(event.currentTarget.value))}
-              />
-              <span>{zoom}x</span>
-            </label>
+              <span className="lv-pa-display-unit">小節</span>
+            </div>
             {/* A5: the colour legend and the count per role are one row of chips on the right. */}
             <div className="lv-pa-sum" data-testid="pre-analysis-summary" aria-live="polite">
               {summary.map((group) => (
                 <span
-                  className="lv-pa-chip"
+                  className="lv-pa-chip lv-tip-host"
                   key={group.role}
                   data-role={group.role}
-                  title={`${ROLE_LABEL[group.role]}: ${group.names.length > 0 ? group.names.join("、") : "なし"}`}
                 >
                   <i style={{ background: ROLE_COLOR[group.role] }} />
                   {ROLE_LABEL[group.role]} {group.names.length}
+                  {/* V411-02 §5-3-1: the names behind the count, in the shared chip. */}
+                  <HoverTip placement="bottom" end>{`${ROLE_LABEL[group.role]}: ${group.names.length > 0 ? group.names.join("、") : "なし"}`}</HoverTip>
                 </span>
               ))}
             </div>
@@ -1127,6 +1095,19 @@ export function PreAnalysisWorkspace({
           {/* A4: 「曲全体」 sits above the roll, with the same beat grid as the roll's plot. */}
           <div className="lv-pa-overview-head">
             <h3>曲全体</h3>
+            {/* V420-UI-3: the vertical zoom sits right of 「曲全体」, side by side (− then ＋). */}
+            <div className="lv-pa-vzoom">
+              <button type="button" className="lv-pa-vzoom-btn" data-testid="pre-analysis-vzoom-out"
+                aria-label="縦に縮める" disabled={rowScale <= ROW_SCALES[0]!}
+                onClick={() => setRowScale(nextRowScale(rowScale, -1))}>
+                <Minus size={16} aria-hidden="true" />
+              </button>
+              <button type="button" className="lv-pa-vzoom-btn" data-testid="pre-analysis-vzoom-in"
+                aria-label="縦に広げる" disabled={rowScale >= ROW_SCALES[ROW_SCALES.length - 1]!}
+                onClick={() => setRowScale(nextRowScale(rowScale, 1))}>
+                <Plus size={16} aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <OverviewBand
             session={session}
@@ -1145,6 +1126,7 @@ export function PreAnalysisWorkspace({
               {...(hoveredVoiceId ? { highlightVoiceId: hoveredVoiceId } : {})}
               width={rollSize.width}
               height={rollSize.height}
+              rowScale={rowScale}
               pixelsPerBeat={pixelsPerBeat}
               viewportStartBeat={viewportStartBeat}
               playheadBeat={playheadBeat}
@@ -1180,53 +1162,55 @@ export function PreAnalysisWorkspace({
         <div className="lv-pa-adv-wrap">
           <Button
             variant="secondary"
+            className="lv-pa-adv-trigger"
+            ref={advTriggerRef}
+            data-open={advancedOpen || undefined}
             aria-expanded={advancedOpen}
             aria-controls="pre-analysis-advanced"
             onClick={() => setAdvancedOpen((open) => !open)}
           >
-            詳しい設定 {advancedOpen ? "▴" : "▾"}
+            詳しい設定
+            {advancedOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
           </Button>
           {advancedOpen ? (
-            <div id="pre-analysis-advanced" className="lv-pa-popover lv-pa-adv" data-testid="pre-analysis-advanced">
-              <h4 id="pre-analysis-bulk-title">まとめて役割を決める</h4>
-              <p>パートの役割を、一度に入れ替えます。</p>
-              <div className="lv-pa-seg" role="radiogroup" aria-labelledby="pre-analysis-bulk-title">
-                {([
-                  ["auto", "自動"],
-                  ["harmony-bass", "コード+ベース"],
-                  ["accompaniment-only", "伴奏のみ"],
-                  ["all-pitched", "全部"],
-                ] as const).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    data-analysis-preset={value}
-                    aria-checked={session.preset === value}
-                    data-on={session.preset === value || undefined}
-                    onClick={() => setPreset(value)}
-                  >
-                    {label}
-                  </button>
-                ))}
+            <div id="pre-analysis-advanced" className="lv-pa-popover lv-pa-adv" data-testid="pre-analysis-advanced" ref={advPanelRef}>
+              <div className="lv-pa-adv-head">
+                <h4 id="pre-analysis-bulk-title">まとめて役割を決める</h4>
+                {session.preset === "custom" ? <span className="lv-pa-adv-manual" data-testid="pre-analysis-manual-pill">● 手動設定中</span> : null}
               </div>
+              <p>パートの役割を、一度に入れ替えます。</p>
+              <SegmentedControl
+                className="lv-pa-adv-pills"
+                label="まとめて役割を決める"
+                value={session.preset}
+                onChange={(next) => setPreset(next)}
+                options={[
+                  { value: "auto", label: "自動", testId: "bulk-preset-auto" },
+                  { value: "harmony-bass", label: "コード+ベース", testId: "bulk-preset-harmony-bass" },
+                  { value: "accompaniment-only", label: "伴奏のみ", testId: "bulk-preset-accompaniment-only" },
+                  { value: "all-pitched", label: "全部", testId: "bulk-preset-all-pitched" },
+                ]}
+              />
+              <hr className="lv-pa-adv-divider" />
               <h4>前回と同じ設定</h4>
-              <p>同じ作り方の MIDI なら、役割をそのまま使えます（線の高さは、今回の曲に合わせて提案します）。</p>
+              <p>同じ構成の MIDI なら、前回の役割を引き継げます（線の高さは今回の曲に合わせて提案）。</p>
               <Button
                 variant="secondary"
+                className="lv-pa-adv-wide"
                 data-testid="pre-analysis-use-memory"
                 disabled={!memoryApplied?.changed}
                 onClick={applyMemory}
               >
                 前回の設定を使う
               </Button>
-              <p className="lv-pa-adv-note">
-                {session.preset === "custom" ? "今は、パートごとに手で決めた役割です。" : ""}
+              <p className="lv-pa-adv-note" data-reserve="true">
+                {memoryApplied?.changed ? null : <span data-testid="pre-analysis-memory-empty">適用できる前回の設定がありません。</span>}
               </p>
             </div>
           ) : null}
         </div>
-        {/* P23-31 P7: 「詳しい設定」 sits immediately left of 「解析する」; the warnings stay on the left. */}
+        {/* P23-31 P7 / V420-UI-3: 「詳しい設定」, 「キャンセル」, 「解析する」 in this order at the right; the warnings stay on the left. */}
+        <Button variant="secondary" className="lv-pa-cancel" data-testid="pre-analysis-cancel" disabled={busy} onClick={onCancel}>キャンセル</Button>
         <Button
           variant="primary"
           className="lv-pa-go"
@@ -1235,7 +1219,7 @@ export function PreAnalysisWorkspace({
           onClick={onAnalyze}
           aria-describedby={analyzedCount === 0 ? "pre-analysis-disabled-reason" : undefined}
         >
-          {busy ? "準備中…" : "解析する ▶"}
+          {busy ? "準備中…" : "解析する"}
         </Button>
       </footer>
       <span className="sr-only" data-testid="pre-analysis-part-count">
@@ -1310,7 +1294,8 @@ function OverviewBand({
     context.clearRect(0, 0, width, height);
     const voices = new Map(session.voices.map((voice) => [voice.id, voice]));
     const notes = visibleNotes(session);
-    const pitches = notes.map((note) => note.pitch);
+    // V411-02 §5-1: the mini view keeps the same pitch span however the 👁 leaves the parts.
+    const pitches = pitchRangeNotes(session).map((note) => note.pitch);
     if (!pitches.length) return;
     const low = Math.min(...pitches);
     const high = Math.max(...pitches);
@@ -1430,6 +1415,13 @@ function clamp(value: number, minimum: number, maximum: number): number {
 function formatClock(seconds: number): string {
   const minutes = Math.floor(seconds / 60);
   return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** V411-02 §5-3-4: 1 → 1.5 → 2 → 3, stopping at both ends. */
+function nextRowScale(current: number, direction: 1 | -1): number {
+  const index = ROW_SCALES.indexOf(current as (typeof ROW_SCALES)[number]);
+  const at = index < 0 ? 0 : index;
+  return ROW_SCALES[Math.max(0, Math.min(ROW_SCALES.length - 1, at + direction))]!;
 }
 
 function sourceSummary(source: AnalysisSession["sources"][number]): string {

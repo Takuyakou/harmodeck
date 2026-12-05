@@ -46,7 +46,7 @@ test("N2: the band's reset reads 「最初から」", async ({ page }) => {
   await chooseEm7(capture);
   await capture.getByTestId("text-card-dock").getByRole("button", { name: "転回を上げる" }).click();
   await expect(capture.getByTestId("text-dock-reset")).toContainText("最初から");
-  await expect(capture.getByTestId("text-dock-reset").locator(".lv-tip")).toHaveAttribute("data-tip", "このカードを最初の音(基本のおすすめ)に戻します");
+  await expect(capture.getByTestId("text-dock-reset").locator(".lv-tip")).toHaveAttribute("data-tip", "最初の音に戻す");
 });
 
 test("N3: the band rises in and sinks out; with reduced motion it is there and gone at once", async ({ page }) => {
@@ -252,7 +252,6 @@ test("N9d: a text card's fallback reads 「代わり」, with the band's notice 
   await dock.locator('[data-shape="triad"]').click();
   const cardWidth = (await card.boundingBox())!.width;
   await expect(mark).toHaveText(cardWidth < 132 ? "代" : "代わり");
-  await expect(mark).toHaveAttribute("title", "Cm7♭5 は シェル+三和音 にできないので、ルートレス + 広げる で鳴らしています");
   await expect(mark).toHaveAttribute("aria-label", "Cm7♭5 は シェル+三和音 にできないので、ルートレス + 広げる で鳴らしています");
   await dock.locator('[data-shape="basic"]').click();
   await expect(mark).toHaveCount(0);

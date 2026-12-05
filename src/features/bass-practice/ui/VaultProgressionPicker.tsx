@@ -128,8 +128,7 @@ export function VaultProgressionPicker({
             if (event.key === "ArrowDown") moveSelection(event, 1);
             if (event.key === "ArrowUp") moveSelection(event, -1);
           }}
-          placeholder={"\u30bf\u30a4\u30c8\u30eb\u3001\u30ad\u30fc\u3001\u30b3\u30fc\u30c9\u3001\u30bb\u30af\u30b7\u30e7\u30f3\u3067\u691c\u7d22"}
-        />
+          placeholder={"\u30bf\u30a4\u30c8\u30eb\u3001\u30ad\u30fc\u3001\u30b3\u30fc\u30c9\u3001\u30bb\u30af\u30b7\u30e7\u30f3\u3067\u691c\u7d22"} autoComplete="off" />
 
         {loading ? <p className="mt-4 text-sm text-[var(--lv-text-secondary)]" role="status">{"Vaultの進行を読み込んでいます…"}</p> : null}
         {!loading && error ? <p className="mt-4 text-sm text-[var(--lv-danger)]" role="alert">{error}</p> : null}
@@ -169,7 +168,6 @@ export function VaultProgressionPicker({
                 <span
                   data-testid="vault-progression-picker-candidate-title"
                   className="block min-w-0 truncate font-medium"
-                  title={candidate.displayTitle}
                 >
                   {candidate.displayTitle}
                 </span>

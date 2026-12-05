@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+﻿// @vitest-environment jsdom
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -146,7 +146,7 @@ describe("the small Live MIDI window (P23-18)", () => {
       .toContain("MIDI 機器がつながっていません");
     expect(container.querySelector(".lv-live-mini-piano")).toBeNull();
     expect(label(container)).toBeNull();
-    const retry = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "探し直す");
+    const retry = [...container.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "再検出");
     await act(async () => retry?.click());
     expect(onRefreshDevices).toHaveBeenCalledTimes(1);
   });
@@ -245,7 +245,7 @@ describe("the small Live MIDI window (P23-18)", () => {
     const chips = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-history-chip")];
     const remove = chips[1]!.querySelector<HTMLButtonElement>(".lv-live-mini-history-remove")!;
     expect(remove.getAttribute("aria-label")).toBe("C2 を消す");
-    expect(remove.getAttribute("title")).toBe("C2 を消す");
+    expect(remove.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("C2 を消す");
     // The chip keeps its label beside the ×, so the trail is still readable while the pointer is on it.
     expect(chips[1]!.querySelector(".lv-live-mini-history-label")?.textContent).toBe("C2");
     await act(async () => remove.click());

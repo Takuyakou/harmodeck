@@ -25,6 +25,7 @@ export const KEYBOARD_ENTRY_KEY_ROWS: readonly TextHelpKeyRow[] = [
 export const WRITING_ROWS: readonly { readonly write: readonly string[]; readonly or?: string; readonly meaning: string }[] = [
   { write: ["| C | Am |"], meaning: "小節の区切り" },
   { write: ["C G"], meaning: "1 小節に 2 つ(等分)" },
+  { write: ["C G F"], meaning: "4 拍子に 3 つは 2・1・1 拍" },
   { write: ["%", "."], or: " か ", meaning: "前のコードをもう一度" },
   { write: ["="], meaning: "のばす" },
   { write: ["_"], meaning: "休符" },

@@ -201,7 +201,8 @@ test("P23-32 C5: no rule name is visible; the i carries it", async ({ page }) =>
   await expect(info).toHaveAttribute("role", "img");
   // P25-16 N5: the i now starts with the top note's meaning, then the rule's names.
   await expect(info).toHaveAttribute("aria-label", /いちばん上の音:.*ルール P5\.33-GEN-[A-Z]+-MAJ7 · /);
-  await expect(info).toHaveAttribute("title", /いちばん上の音:[\s\S]*ルール P5\.33-GEN-/);
+  // V411-01 §4-1: the same words are the shared hover chip now, not the Windows title.
+  await expect(info.locator(".lv-tip")).toHaveAttribute("data-tip", /いちばん上の音:[\s\S]*ルール P5\.33-GEN-/);
   expect(await info.innerText()).toBe("i");
 });
 
@@ -260,12 +261,19 @@ test("C12f: the three named buttons keep their words at 1440×900, 1280×720 and
     for (const name of ["運指", "お手本の音", "弾き合わせ"] as const) {
       const button = workspace.getByRole("button", { name, exact: true });
       await expect(button, `${width}: ${name}`).toBeVisible();
-      const letters = await button.evaluate((element) => ({
-        text: element.textContent,
-        width: element.getBoundingClientRect().width,
-        height: element.getBoundingClientRect().height,
-        fits: element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1,
-      }));
+      const letters = await button.evaluate((element) => {
+        // V411-01 §4-1: the hover chip is an overlay, not part of the words; it is kept out of the fit check.
+        const chips = [...element.querySelectorAll<HTMLElement>(".lv-tip")];
+        chips.forEach((chip) => { chip.style.display = "none"; });
+        const fits = element.scrollWidth <= element.clientWidth + 1 && element.scrollHeight <= element.clientHeight + 1;
+        chips.forEach((chip) => { chip.style.display = ""; });
+        return {
+          text: element.textContent,
+          width: element.getBoundingClientRect().width,
+          height: element.getBoundingClientRect().height,
+          fits,
+        };
+      });
       expect(letters.text).toBe(name);
       expect(letters.width).toBeGreaterThan(0);
       expect(letters.fits, `${width}: ${name} letters are not cut`).toBe(true);
@@ -292,7 +300,8 @@ test("C12f: the three named buttons keep their words at 1440×900, 1280×720 and
     const playAlong = workspace.getByRole("button", { name: "弾き合わせ", exact: true });
     await expect(playAlong).toHaveAttribute("aria-pressed", "false");
     await expect(playAlong).toBeDisabled();
-    expect(await playAlong.getAttribute("title")).toContain("MIDI 未接続");
+    // V411-02 §4-2-2: the disabled 弾き合わせ still carries a chip, with its own words.
+    expect(await workspace.locator(".lv-tip-host .lv-tip[data-tip*='MIDI 鍵盤をつなぐと']").count()).toBeGreaterThan(0);
 
     // One line, no sideways overflow, the same frame height as before.
     const transport = workspace.getByTestId("voicing-loop-transport");

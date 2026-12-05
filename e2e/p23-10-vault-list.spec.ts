@@ -36,7 +36,9 @@ async function closeToasts(page: Page) {
 /** Saved newest last: 夜 (F) … 2-5-1 C; one keyless. */
 async function vaultWithFive(page: Page) {
   await openApp(page);
-  await saveText(page, "キーなしの進行", "| C9 | B7 | Em7 | A13 |");
+  // V420-REL 1-6: the graded fit now reads `| C9 | B7 | Em7 | A13 |` as E minor, so the keyless fixture is a
+  // chromatic sequence the fit refuses (not-unique); the band still has to leave it out.
+  await saveText(page, "キーなしの進行", "| C | F# | Bb | E |");
   await saveText(page, "F の 2-5-1", "| Gm7 | C7 | Fmaj7 |", "F major");
   await saveText(page, "C の 2-5-1", "| Dm7 | G7 | Cmaj7 |", "C major");
   await saveText(page, "C の循環", "| Cmaj7 | Am7 | Dm7 | G7 |", "C major");
@@ -75,6 +77,18 @@ test("V1/C3: the key band counts each key, chooses one key at a time, and leaves
   expect(await rowNames(page)).toEqual(["F の 2-5-1"]);
   await band.getByRole("button", { name: "キーを外す" }).click();
   await expect(rows(page)).toHaveCount(5);
+  // V411-01 §2-3: the key name and count come from the shared chip — even on a 0-count (disabled) cell — and the
+  // chip sits above the band without being clipped.
+  const emptyCell = band.locator("[data-key-cell='major:1']");
+  await expect(emptyCell).not.toHaveAttribute("title");
+  await expect(emptyCell).toBeDisabled();
+  // V420-UI-1 item 7: the key band's chip is gone — the button keeps the name and the count in its own name.
+  const emptyHost = emptyCell.locator("..");
+  await expect(emptyHost).not.toHaveClass(/lv-tip-host/);
+  await expect(emptyHost.locator(".lv-tip")).toHaveCount(0);
+  expect(await emptyCell.getAttribute("aria-label")).toMatch(/ 0件$/);
+  // The chord card has no native title any more (its aria-label still names the audition).
+  await expect(rows(page).first().locator(".lv-vault-chip").first()).not.toHaveAttribute("title");
   // The facet chips: 取り込み元 opens its values.
   await page.getByTestId("vault-facets").getByRole("button", { name: /^取り込み元/ }).click();
   const menu = page.getByRole("dialog", { name: "取り込み元" });
@@ -88,8 +102,7 @@ test("V2/V3/C3: 58px rows, one click shows the contents, a second click opens; r
   const heights = await rows(page).evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)));
   expect(new Set(heights)).toEqual(new Set([58]));
   for (const row of await rows(page).all()) {
-    await expect(row.locator(".lv-vault-actions button")).toHaveCount(3);
-    await expect(row.locator(".lv-vault-actions").getByRole("button", { name: "進行を開く" })).toBeVisible();
+    await expect(row.locator(".lv-vault-actions button")).toHaveCount(2);
     await expect(row.locator(".lv-vault-actions").getByRole("button", { name: "開いて編集" })).toBeVisible();
     await expect(row.getByRole("button", { name: /コピー/ })).toHaveCount(0);
   }
@@ -109,19 +122,24 @@ test("V2/V3/C3: 58px rows, one click shows the contents, a second click opens; r
   await expect(page.getByTestId("progression-title")).toBeVisible();
 });
 
-test("C9i: 日付 → 開いて編集 → ♥; the pencil opens the detail and the date is whole at 1280", async ({ page }) => {
+test("V411-02 §2-2: 開いて編集 → ♥ on the row; the date is whole in the preview", async ({ page }) => {
   test.setTimeout(120_000);
   await vaultWithFive(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   const row = rows(page).first();
   const buttons = row.locator(".lv-vault-actions button");
-  await expect(buttons).toHaveCount(3);
+  // The date left the row for the preview, so the row's right edge is the pencil and ♥.
+  await expect(buttons).toHaveCount(2);
   const labels = await buttons.evaluateAll((elements) => elements.map((element) => element.getAttribute("aria-label")));
-  expect(labels[0]).toBe("進行を開く");
-  expect(labels[1]).toBe("開いて編集");
-  expect(await buttons.nth(2).getAttribute("aria-pressed")).not.toBeNull();
-  const date = row.locator(".lv-vault-date");
-  expect(await date.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  expect(labels[0]).toBe("開いて編集");
+  expect(await buttons.nth(1).getAttribute("aria-pressed")).not.toBeNull();
+  await expect(row.locator(".lv-vault-date")).toHaveCount(0);
+  await expect(row.locator(".lv-vault-progression")).not.toHaveAttribute("title");
+  const dates = page.getByTestId("vault-preview-dates");
+  await expect(dates).toContainText("保存 ");
+  expect(await dates.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  // V411-02 §2-2: neither the name nor the row's name carries a native title any more.
+  expect(await preview(page).locator(".lv-vault-preview-title").getAttribute("title")).toBeNull();
   await row.locator(".lv-vault-edit").click();
   await expect(page.getByTestId("progression-title")).toBeVisible();
 });
@@ -667,7 +685,8 @@ test("C12b: a long progression name stays on one line and the right pane keeps i
   await vaultRow(page, longName).locator(".lv-vault-progression").click();
   const longTitle = preview(page).locator(".lv-vault-preview-title");
   await expect(longTitle).toHaveText(longName);
-  await expect(longTitle).toHaveAttribute("title", longName);
+  // V411-02 §2-2: the preview's name has no native title; the same words are the heading itself.
+  expect(await longTitle.getAttribute("title")).toBeNull();
   const long = await longTitle.evaluate((element) => {
     const style = getComputedStyle(element);
     return { whiteSpace: style.whiteSpace, overflow: style.overflow, textOverflow: style.textOverflow, height: element.getBoundingClientRect().height };
@@ -998,6 +1017,8 @@ test("V410-01-fix-2: a row chip at the top or bottom of the scrolled list stays 
     await expect(tip).toHaveCSS("opacity", "1");
     assertInside(await read(), "focus");
   };
-  await checkTip(visible.first, ".lv-vault-play-button", "first visible row play");
-  await checkTip(visible.last, ".lv-vault-edit", "last visible row edit");
+  // V420-UI-1 items 6/8: the play and 開いて編集 chips are gone; the row's ♥ chip still has one, and it is the
+  // one that must stay whole at the top and the bottom of the list.
+  await checkTip(visible.first, ".lv-vault-fav", "first visible row favorite");
+  await checkTip(visible.last, ".lv-vault-fav", "last visible row favorite");
 });
