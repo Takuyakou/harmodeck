@@ -50,17 +50,28 @@ export interface ChartCardsProps {
   readonly disabled?: boolean;
   /** V420-UI-2: the right hand's notes on the card (stages 1–3 and the create screen; not the stages without a model). */
   readonly showNotes?: boolean;
+  /** V430-FIX1b 2-2: cards in one page. The practice screen keeps the page's height to two card rows. */
+  readonly page?: number;
+  /** V430-FIX1d §1: the page's first card. Defaults to the page that holds `current`. */
+  readonly start?: number;
 }
 
 /** The chart as PracticeCards: degree (in the pack's key) and function (T / SD / D), the model voicing on press. */
-export function ChartCards({ pack, chords, voicings, sound, current, done, disabled = false, showNotes = true }: ChartCardsProps) {
+export function ChartCards({ pack, chords, voicings, sound, current, done, disabled = false, showNotes = true, page, start }: ChartCardsProps) {
   const degrees = chords.map((entry) => displayDegreeLabel(degreeOf(entry.chord, pack.key)?.label ?? ""));
   const functions = degreeFunctionKinds(degrees, pack.key.trim().endsWith("m") ? "minor" : "major");
   // V420-UI-2: the same names the 和声ラボ uses — sharps in the sharp keys, flats in C / Am and the flat keys.
   const key = parseDrillKey(pack.key);
   const flats = key ? keyPrefersFlats(key) : false;
+  // V430-FIX1b 2-2: only the page that holds `current` is drawn; `current` / `done` count inside that page.
+  const first = page === undefined ? 0 : start ?? Math.floor((current ?? 0) / page) * page;
+  const last = page === undefined ? chords.length : first + page;
+  const pageCurrent = current === undefined ? undefined : current - first;
+  const pageDone = done === undefined ? undefined : done - first;
   return <div className="cd-chart">
     {chords.map((entry, index) => {
+      if (index < first || index >= last) return null;
+      const local = index - first;
       const voicing = voicings[index];
       return <PracticeCard
         key={`${entry.label}-${index}`}
@@ -75,9 +86,9 @@ export function ChartCards({ pack, chords, voicings, sound, current, done, disab
         notes={showNotes && voicing?.rh.length ? voicing.rh.map((note) => noteName(note, flats)).join(" ") : undefined}
         fn={functions[index]?.kind || undefined}
         fnBorrowed={functions[index]?.borrowedDominant || undefined}
-        state={done !== undefined && index < done ? "done" : index === current ? "current" : "todo"}
+        state={pageDone !== undefined && local < pageDone ? "done" : local === pageCurrent ? "current" : "todo"}
         sound={false}
-        extra={{ "data-current": index === current || undefined }}
+        extra={{ "data-current": local === pageCurrent || undefined }}
       />;
     })}
   </div>;
@@ -123,7 +134,8 @@ export function DrillLane({ pattern, slotsPerBeat, beatsPerBar, currentBar, play
   const slotsPerBar = names.length;
   const bars = pattern.rh.length;
   const columns = { gridTemplateColumns: `repeat(${slotsPerBar}, minmax(0, 1fr))` } as CSSProperties;
-  return <div className="cd-lane" data-big={big || undefined}>
+  // V430-FIX2 §3b: the lane's columns are its bars, so a one-bar pattern fills the width instead of half of it.
+  return <div className="cd-lane" data-big={big || undefined} style={{ "--cd-lane-bars": bars } as CSSProperties}>
     {Array.from({ length: bars }, (_, bar) => <div key={bar} className="cd-lane-bar" data-current={bar === currentBar || undefined}>
       <span className="cd-lane-barname">{barLabel ? barLabel(bar) : `型 ${bar + 1} 小節目`}</span>
       <div className="cd-lane-names" style={columns}>{names.map((name, i) => <span key={i} data-beat={i % slotsPerBeat === 0 || undefined}>{name}</span>)}</div>

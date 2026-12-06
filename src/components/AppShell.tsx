@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type TransitionEvent } fro
 import type { AppCopy } from "../i18n";
 import { playbackController, type PlaybackController } from "../audio/playbackController";
 import { usePlaybackState } from "../hooks/usePlaybackState";
+import { useGlobalMidiMonitor } from "../hooks/useGlobalMidiMonitor";
 import { MidiConnectionButton } from "./MidiConnectionPanel";
 import {
   BassPracticeIcon,
@@ -108,6 +109,8 @@ export function AppShell({
   vaultCount,
 }: AppShellProps) {
   const playback = usePlaybackState(controller);
+  // V430-FIX3 §1: one keyboard sound for the whole window, whichever screen the player is on.
+  useGlobalMidiMonitor();
   const [manualCollapsed, setManualCollapsed] = useState(() => loadSidebarCollapsed());
   const [narrow, setNarrow] = useState(() => narrowMedia()?.matches ?? false);
   const collapsed = manualCollapsed ?? narrow;

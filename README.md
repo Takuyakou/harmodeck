@@ -49,7 +49,7 @@ MIDI ファイルやコード譜テキストから進行を取り込み、音を
 </td>
 <td valign="top">
 
-保存した進行を、現在と次のコード・左右の運指・タイムライン・88 鍵盤を見ながら反復できます。6 種類のボイシング形（基本／シェル／ルートレス A・B／シェル＋上の三和音／4 度積み／トップライン）と、MIDI 鍵盤の弾き合わせ判定を備えます。
+保存した進行を、現在と次のコード・左右の運指・タイムライン・88 鍵盤を見ながら反復できます。6 種類のボイシング形（基本／シェル／ルートレス A・B／シェル＋上の三和音／4 度積み／トップライン）と、MIDI 鍵盤の弾き合わせ判定を備えます。試聴と MIDI 鍵盤の音は、ピアノとエレピから選べます。エレピとベースは、作者が作った物理モデリング音源の音です。
 
 </td>
 <td valign="top">
@@ -132,11 +132,11 @@ MIDI ファイルとコード譜テキストに対応。解析前にパートの
 
 ## ダウンロードとはじめかた
 
-[最新版のリリースページ](https://github.com/Takuyakou/harmodeck/releases/latest)の「Assets」から選んでください。通常はセットアップ版をおすすめします。
+[最新版のリリースページ](https://github.com/Takuyakou/harmodeck/releases/latest)の「Assets」から、使い方に合わせて選んでください。
 
 | ファイル | 使い方 |
 | --- | --- |
-| `HarmoDeck_<version>_x64-setup.exe` | **通常はこちら。** 起動して案内に従ってインストール（日本語インストーラー対応） |
+| `HarmoDeck_<version>_x64-setup.exe` | **インストールして使う。** 起動して案内に従ってインストール（日本語インストーラー対応） |
 | `HarmoDeck_<version>_x64_ja-JP.msi` | Windows Installer 形式を使いたい場合 |
 | `HarmoDeck.exe` | インストールせず単体で起動したい場合 |
 | `SHA256SUMS` | ダウンロードしたファイルの SHA-256 照合用 |
@@ -167,7 +167,7 @@ MIDI ファイルとコード譜テキストに対応。解析前にパートの
 | デスクトップ | Tauri 2 / Rust（ファイルへの保存、DAW への MIDI のドラッグ＆ドロップ、MIDI 鍵盤の入力（midir）） |
 | 画面 | React 18 / TypeScript / Vite 7 / Tailwind CSS |
 | 状態とデータの約束 | Zustand / Zod（保存の境界での検証と、古い版のデータの読み込みテスト） |
-| 音 | Tone.js（ピアノ・ベースのサンプル音源） |
+| 音 | Tone.js（ピアノは Salamander Grand Piano のサンプル。エレピとベースは、作者が作った物理モデリング音源で書き出した音） |
 | テストと CI | Vitest / Playwright / cargo test / GitHub Actions（Windows・Ubuntu） |
 
 - **画面から分けた音楽の中身**：MIDI の解析、コードの理論と移調、テキストの進行の読み取り、ボイシングの形と進行に沿った選び方、練習の判定は、画面・音・ブラウザに頼らない TypeScript の層（`src/domain/`）にまとめています。Vitest 7,500+ 件・Playwright（画面・見た目・アクセシビリティ）1,500+ 件・Rust 54 件のテストで、変更のたびに確かめています。ボイシングの形は、4,320 件の正解の表で固定しています。
@@ -229,6 +229,6 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 
 同梱する音源・書体のライセンスは以下のとおりです。
 
-- **FreePats Bass Guitar YR**（ベース音色）：CC0-1.0（`src/features/bass-practice/assets/freepats-bass-yr/`）
 - **Salamander Grand Piano V3**（ピアノ音色、Alexander Holm）：CC BY 3.0（`src/audio/assets/salamander-piano/`）
+- **エレピ・ベースの音**（作者が作った物理モデリング音源で書き出した音）：本リポジトリの LICENSE のとおり（`src/audio/assets/electric-piano/`・`src/features/bass-practice/assets/electric-bass/`）。音源そのもの（ソース・WASM）は含みません。
 - **同梱書体**（Inter・Noto Sans JP・Noto Sans Symbols 切り出し・IBM Plex Mono）：SIL Open Font License 1.1（`src/assets/fonts/`）

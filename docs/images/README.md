@@ -1,5 +1,13 @@
 # README用スクリーンショット
 
+## v4.3.0 用画像（2026-12-06 撮影）
+
+`README.md` および `README.en.md` のうち、この版で見た目が変わった 2 枚だけを、2026-12-06 に、`release/v4.3.0`（`220a95c9` のツリー）の production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。
+
+- `v3-bass-practice.png`: Bass Practice ホーム。楽器の欄（弦・利き手・フレット）がアプリ共通の切り替えになった所。
+- `v4-custom-drill.png`: Custom Drill の練習画面。段階の行が共通の切り替えになり、済んだ段に ✓ が付く所。見本「4拍目裏の先取り」を ③ ゆっくり弾く から走らせ、合成の MIDI 入力（`VITE_P527_E2E_FIXTURE=1` と `?p12`）で撮っています。ヘッダーには「合成入力」と出ます。
+- どちらも専用の新しいブラウザコンテキスト（`1440×900`・ダークテーマ・`ja-JP`・`Asia/Tokyo`）とメモリ内 Vault を使い、実 Vault・個人 MIDI・録音・機器 ID・個人パスは一切使用していません。知らせ（トースト）は閉じてから撮りました。
+- ほかの画像（ホーム・Voicing Loop・Vault・進行エディタ・Chord Dojo）は、この版で見た目が変わっていないので v4.2.0 のままです。
 ## v4.2.0 用画像（2026-12-05 撮影）
 
 `README.md` および `README.en.md` 用の静止画を、2026-12-05 に、local `release/v4.2.0`（`5a859c96` のツリー。B7 の文書だけを足した状態）の production frontend ビルド（`dist/`）を Playwright で起動して撮り直しました。左のメニューに **Custom Drill（DR）** が加わり、取り込む画面は「キャンセル」・曲/共通の BPM・たたんだ「詳しい設定」・つながったロールのある v4.2.0 の画面です。

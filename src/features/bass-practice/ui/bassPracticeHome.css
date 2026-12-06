@@ -4,6 +4,9 @@
   --bh-accent: var(--bp-accent, #a79cff);
   --bh-accent-soft: var(--bp-accent-soft, #2a2550);
   --bh-on-accent: var(--bp-on-accent, #17123a);
+  /* V430-FIX1c §2: the shared switch keeps its shape; only the chosen colour is the Bass purple. */
+  --lv-segment-on-bg: var(--bp-accent-soft, #2a2550);
+  --lv-segment-on-text: #e8e3ff;
   /* P24-02 I-1: the shared 「続ける Enter」 reads only these two. */
   --lv-resume-accent: var(--bh-accent);
   --lv-resume-on-accent: var(--bh-on-accent);
@@ -82,8 +85,7 @@
   box-shadow: inset 0 0 0 1px var(--bh-accent);
 }
 
-.lv-bh-card:focus-visible,
-.lv-bh-segment > button:focus-visible {
+.lv-bh-card:focus-visible {
   outline: 2px solid var(--lv-focus);
   outline-offset: 2px;
 }
@@ -299,40 +301,29 @@
 .lv-bh-fret-dot { fill: #56687d; }
 .lv-bh-fret-number { fill: var(--bh-accent); font-family: var(--font-mono); font-size: 9px; }
 
+/* V430-FIX1c §2-1: one row per setting — the name on the left (56px), the shared switch on the right.
+   `fill` keeps all three switches the same width, so their left and right edges line up; the box is the
+   header's 30px one and the words are 12.5px. */
 .lv-bh-option {
-  display: flex;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   margin-top: 8px;
   color: var(--lv-text-secondary);
   font-size: 12.5px;
 }
 
-.lv-bh-segment {
-  display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--lv-well);
+.lv-bh-option > .lv-segmented {
+  height: 30px;
+  box-sizing: border-box;
+  align-items: center;
+  border-color: var(--lv-line);
 }
 
-.lv-bh-segment > button {
-  height: 28px;
-  padding: 0 11px;
-  border-radius: 8px;
-  color: var(--lv-text-secondary);
+.lv-bh-option > .lv-segmented .lv-segment {
+  min-height: 22px;
   font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-/* P23-37: the chosen setting is the Bass purple (the app-wide teal accent is not changed). The unselected state
-   keeps its own text colour, and the focus ring below is untouched. */
-.lv-bh-segment > button[aria-pressed="true"] {
-  background: var(--bh-accent);
-  color: var(--bh-on-accent);
 }
 
 .lv-bh-week {
@@ -399,6 +390,13 @@
   }
 }
 
+/* V430-REL2b §3: at one column (the 1024×768 home) the instrument panel's gaps tighten so the home keeps
+   inside the V13 limit (1213px) with room to spare; 1200px and wider keeps the roomy spacing. */
+@media (max-width: 1199px) {
+  .lv-bh-option { margin-top: 4px; }
+  .lv-bh-fretboard-box { margin: 6px 0 2px; padding: 5px 6px; }
+  .lv-bh-side { padding-top: 11px; padding-bottom: 11px; }
+}
 @media (max-width: 899px) {
   .lv-bh-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -410,8 +408,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  /* P23-37: the chosen setting changes at once; the colour itself still moves to the Bass purple. */
-  .lv-bh-segment > button {
+  /* P23-37: the chosen setting changes at once. */
+  .lv-bh-option .lv-segment,
+  .lv-bh-option .lv-segment-pill {
     transition: none;
   }
 }

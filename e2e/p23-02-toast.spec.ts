@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 import { createSavedProgression, openApp } from "./helpers/app";
 
 /** P23-02 §2: the toast has no coloured edge, its time bar grows from the left, and a Home favourite says nothing. */
@@ -65,7 +65,7 @@ test("C12o: every screen's toast sits at the right bottom, and above the save ro
       return { right: viewportWidth - box.right, bottom: innerHeight - box.bottom, top: box.top, left: box.left };
     });
     console.log(`C12O_${label}`, JSON.stringify(info));
-    expect(Math.abs(info.right - 16), `${label}: right edge`).toBeLessThanOrEqual(1);
+    expect(Math.abs(info.right - 24), `${label}: right edge`).toBeLessThanOrEqual(1);
     return info;
   };
   const capture = await measure("capture");

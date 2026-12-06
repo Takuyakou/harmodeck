@@ -33,12 +33,22 @@ let host: HTMLDivElement;
 
 afterEach(() => { host?.remove(); preview.mockClear(); });
 
-function render(overrides: { readonly disabled?: boolean } = {}) {
+interface RenderOverrides {
+  readonly disabled?: boolean;
+  readonly current?: number;
+  readonly done?: number;
+  readonly page?: number;
+  readonly chords?: readonly DrillChartChord[];
+  readonly voicings?: readonly DrillChordVoicing[];
+}
+
+function render(overrides: RenderOverrides = {}) {
   host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
   act(() => root.render(
-    <ChartCards pack={pack} chords={chords} voicings={voicings} sound="electric-piano" {...overrides} />,
+    <ChartCards pack={pack} chords={overrides.chords ?? chords} voicings={overrides.voicings ?? voicings}
+      sound="electric-piano" disabled={overrides.disabled} current={overrides.current} done={overrides.done} page={overrides.page} />,
   ));
   return { root, cards: () => host.querySelectorAll<HTMLButtonElement>(".cd-chart .cd-chart-card") };
 }
@@ -58,5 +68,37 @@ describe("ChartCards (V420-UI-1 item 15)", () => {
     const { cards } = render({ disabled: true });
     act(() => cards()[0]!.click());
     expect(preview).not.toHaveBeenCalled();
+  });
+});
+
+/** V430-FIX1b 2-2: a page of eight — the practice screen only draws the page that holds `current`. */
+const LONG_CHORDS: readonly DrillChartChord[] = Array.from({ length: 10 }, (_, index) => ({
+  chord: { root: (index + 2) % 12, quality: "min7", tensions: [], label: `C${index}m7` },
+  label: `C${index}m7`, startSlot: index * 4, endSlot: index * 4 + 4,
+}));
+const LONG_VOICINGS: readonly DrillChordVoicing[] = LONG_CHORDS.map((_, index) => ({
+  rh: [60 + index, 65, 69], bass: 38, fifth: 45, split: 60, rhSets: sets,
+}));
+
+describe("ChartCards page (V430-FIX1b 2-2)", () => {
+  it("draws the eight cards of the first page, with current and done counted inside it", () => {
+    const { cards } = render({ chords: LONG_CHORDS, voicings: LONG_VOICINGS, current: 4, done: 4, page: 8 });
+    expect(cards()).toHaveLength(8);
+    expect([...cards()].map((card) => card.getAttribute("data-state")))
+      .toEqual(["done", "done", "done", "done", "current", "todo", "todo", "todo"]);
+    expect([...cards()].map((card) => card.getAttribute("data-current"))).toEqual([null, null, null, null, "true", null, null, null]);
+  });
+
+  it("moves to the page that holds current and counts from its head", () => {
+    const { cards } = render({ chords: LONG_CHORDS, voicings: LONG_VOICINGS, current: 9, done: 9, page: 8 });
+    expect(cards()).toHaveLength(2);
+    expect([...cards()].map((card) => card.getAttribute("data-state"))).toEqual(["done", "current"]);
+    expect([...cards()].map((card) => card.getAttribute("data-current"))).toEqual([null, "true"]);
+  });
+
+  it("keeps every card when no page is given", () => {
+    const { cards } = render({ chords: LONG_CHORDS, voicings: LONG_VOICINGS, current: 9 });
+    expect(cards()).toHaveLength(10);
+    expect(cards()[9]!.getAttribute("data-state")).toBe("current");
   });
 });

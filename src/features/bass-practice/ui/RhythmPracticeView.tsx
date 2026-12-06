@@ -28,6 +28,7 @@ import {
   type LaneNote,
   type ResultFact,
   type StageStep,
+  type StageVerdict,
 } from "../stage/Stage";
 import { suggestedRating, takeNotes, useJudgedTake } from "../stage/useJudgedTake";
 
@@ -299,12 +300,14 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
       { text: `平均 ${result.meanOffsetMs >= 0 ? "+" : ""}${Math.round(result.meanOffsetMs)}ms` },
       { text: "音の高さは見ません" },
     ] : [{ text: "録音なし・自分で評価" }, { text: chipsOpen ? `ヒント ${chipsOpen} 段` : "ヒントなし" }];
+    const perfect = Boolean(counts && counts.total > 0 && counts.correct === counts.total && counts.extra === 0);
     const good = Boolean(counts && counts.total && counts.correct / counts.total >= 0.75);
+    const verdict: StageVerdict | undefined = perfect ? "perfect" : good ? "good" : undefined;
     const kept = take.recorderStatus === "saved";
     return (
-      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次のリズム" tone={good ? "good" : undefined} testId="rhythm-echo-view" state="review">
+      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次のリズム" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="rhythm-echo-view" state="review">
         {tools}{take.recorder}
-        {counts ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="タイミングが合いました" facts={facts} /> : <StageResultHead big="答え" label="お手本と比べて、自分で評価してください" facts={facts} />}
+        {counts ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="タイミングが合いました" facts={facts} verdict={verdict} /> : <StageResultHead big="答え" label="お手本と比べて、自分で評価してください" facts={facts} />}
         <StageLane lengthBeats={phraseBeats} beatsPerBar={beatsPerBar} rows={result ? [{ label: "お手本", notes: refNotes }, { label: "自分", notes: takeNotes(result, exercise.tempo, phraseBeats + 1, exercise.targetEvents).map((note) => note.kind === "ok" ? { ...note, sub: undefined } : note.kind === "pitch" ? { ...note, kind: "ok" as const, text: "✓", sub: undefined } : note) }] : [{ label: "お手本", notes: refNotes }]} {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})} />
         <StageRatingChoice value={rating} onChange={setRating} prompt={result ? "評価（判定は目安。変えられます）" : "評価"} />
         <div className="bp-actions">

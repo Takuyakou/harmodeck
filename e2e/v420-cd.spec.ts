@@ -133,7 +133,7 @@ test.describe("Custom Drill", () => {
     await expect(page.getByTestId("cd-save")).toBeEnabled({ timeout: 20_000 });
     await page.getByTestId("cd-save").click();
     await expect(page.getByTestId("cd-stage")).toBeVisible();
-    await expect(page.getByTestId("cd-stage-2")).toHaveAttribute("aria-current", "step");
+    await expect(page.getByTestId("cd-stage-2")).toHaveAttribute("aria-checked", "true");
     // The lane names count the beats (4/4, 8分): 1 & 2 & 3 & 4 &.
     await expect(page.locator(".cd-lane-bar").first().locator(".cd-lane-names span")).toHaveText(["1", "&", "2", "&", "3", "&", "4", "&"]);
     // Stage 2 plays the chart's first chord only: one card, and both "now" and "next" name it.
@@ -169,7 +169,7 @@ test.describe("Custom Drill", () => {
     await createFast(page);
     // V420-FIX1: no calibration needed; the judge uses offset 0 until one is measured.
     for (const stage of [2, 3, 4, 5]) {
-      await expect(page.getByTestId(`cd-stage-${stage}`)).toHaveAttribute("aria-current", "step");
+      await expect(page.getByTestId(`cd-stage-${stage}`)).toHaveAttribute("aria-checked", "true");
       await clearProbe(page);
       await page.getByTestId("cd-start").click();
       const info = await probe(page);

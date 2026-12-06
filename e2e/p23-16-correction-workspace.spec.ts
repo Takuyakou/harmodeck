@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { writeMidi, type MidiEvent } from "midi-file";
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
-import { analyzeCurrentMidi, assertNoHorizontalOverflow, dropMidi, openApp, openCapture, chooseTextSetting, waitForSidebarSettled } from "./helpers/app";
+import { analyzeCurrentMidi, assertNoHorizontalOverflow, dragSaveRange, dropMidi, openApp, openCapture, chooseTextSetting, waitForSidebarSettled } from "./helpers/app";
 
 /** P23-16: the correction workspace's four points (W1–W7, C1–C5). */
 
@@ -66,13 +66,13 @@ test("W1: the playback row is ▶ 再生 · |◀ 最初から · ↻ ループ; 
   await play.click();
   await expect(play).toHaveText("▶ 再生");
 
-  // A one-bar range (bar 2), looped: it plays from the range and starts over at its end.
-  await workspace.getByTestId("correction-card").nth(1).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "この小節を保存する範囲にする" }).click();
+  // A one-bar range (bar 2): V430-FIX1 §2 turns the loop on with the range, and it plays from the range's head
+  // and starts over at its end.
+  await dragSaveRange(page, 2, 2);
+  await expect(workspace.getByTestId("correction-save-range")).toContainText("2小節（1コード）・ループもこの範囲");
   await expect(loop).toBeEnabled();
-  await loop.click();
   await expect(loop).toHaveAttribute("aria-pressed", "true");
-  await expect(workspace.getByTestId("correction-range-chip")).toContainText("くり返し");
+  await expect(workspace.getByTestId("correction-range-band")).toBeVisible();
   await play.click();
   const first = (await songRequest(page))!;
   expect(first.fromBeat).toBe(4);
@@ -427,13 +427,13 @@ test("P25-07 F1: one tool row at 1280×720, with the review buttons or a range c
   const review = await rowsOf(page);
   expect(review?.rows).toBe(1);
 
-  // With the range chip as well.
+  // With a save range as well (V430-W5: the band, not a chip in the bar).
   const panelToggle = page.getByTestId("correction-panel-toggle");
   if (await panelToggle.isVisible()) await panelToggle.click();
   const recoToggle = page.getByTestId("correction-recommended-toggle");
   if (await recoToggle.getAttribute("aria-expanded") !== "true") await recoToggle.click();
   await page.getByTestId("correction-recommended").getByRole("button").first().click();
-  await expect(page.getByTestId("correction-range-chip")).toBeVisible();
+  await expect(page.getByTestId("correction-range-band")).toBeVisible();
   const chip = await rowsOf(page);
   expect(chip?.rows).toBe(1);
   // One row means one control height (30px) plus the bar's own padding.

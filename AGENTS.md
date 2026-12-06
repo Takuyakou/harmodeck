@@ -121,10 +121,12 @@ them mechanically and runs in the full gate.
    the hand-off check folder) and stop. The version bump, the release records,
    the installers, the public commit and the tag are done once, after the
    author has checked everything.
-7. `test:full:all` runs once per round, at the end. If a spec fails, run only
-   that spec twice on the same tree; two passes count as passed. Fix and run
-   FULL again only when the same spec fails again, and stop after the second
-   FULL.
+7. Fix rounds never run `test:full:all`. They run the light checks and the
+   e2e specs the round names, then merge and build the check EXE.
+   `test:full:all` runs once, after the author has said every check is OK,
+   at the start of the release work. If a spec fails, run only that spec
+   twice on the same tree; two passes count as passed. Fix and run FULL again
+   only when the same spec fails again, and stop after the second FULL.
 
 ## Phase workflow (historical)
 
@@ -136,3 +138,7 @@ when a task explicitly concerns a past phase. Current work starts from
 ## Release notes
 
 Release notes list the downloads by what the reader wants to do (install, MSI, no install); they never say "ふつうは" or "おすすめ".
+
+## Switches
+
+A switch that picks one of a few choices (2 to 6) uses `SegmentedControl` from `src/components/ui/controls.tsx`. Never hand-make another one. A section may change only the chosen colour, through `--lv-segment-on-bg` and `--lv-segment-on-text`; the shape, size and motion stay the same everywhere.

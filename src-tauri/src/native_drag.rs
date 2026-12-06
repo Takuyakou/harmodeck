@@ -219,7 +219,7 @@ mod windows_drag {
             let hglobal = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, bytes_len)?;
             let pointer = GlobalLock(hglobal);
             if pointer.is_null() {
-                return Err(Error::from_win32());
+                return Err(Error::from_thread());
             }
             ptr::write(
                 pointer.cast::<DROPFILES>(),

@@ -5,7 +5,7 @@ import { chooseName, cutBars, deleteCard, markReviewed, mergeSameNotes, mergeWit
 import type { CorrectionCard, CorrectionModel, CorrectionSegment, NameSource } from "../../domain/correction/correctionModel";
 import { barRangeLabel, noteLabel, notesByCard, removedBarsOf } from "../../domain/correction/correctionModel";
 import { recommendedOnScreen, shiftRangeKey, shiftSaveRange } from "../../domain/correction/barMap";
-import { cardForBar, cardsBarRange, pickRangeCard, rangeCaption, rangeChipText } from "../../domain/correction/rangePick";
+import { cardForBar } from "../../domain/correction/rangePick";
 import { moveSegmentEdge, type SegmentEdge } from "../../domain/correction/segmentEdits";
 import {
   addNote,
@@ -29,7 +29,6 @@ import { registerCloseBlocker } from "../../store/closeBlocker";
 import { wholeSongRange } from "../../domain/correction/sectionSave";
 import type { SaveKind } from "../../domain/correction/metrics";
 import { GearIcon, UndoIcon } from "../icons";
-import { useFadingNotice } from "./useFadingNotice";
 import { useCorrectionPlayback } from "./useCorrectionPlayback";
 import { useCorrectionShortcuts } from "./useCorrectionShortcuts";
 import { preferredScrollBehavior } from "../../ui/motion";
@@ -54,6 +53,8 @@ import { UNSAVED_TITLE, unsavedMessage } from "./unsavedText";
 import { TempoField } from "./CorrectionTempoField";
 import { ShortcutSheet } from "./CorrectionShortcutSheet";
 import { runsDescription, slotFor, pct } from "./correctionWorkspaceHelpers";
+import { PLAYHEAD_COLOR } from "../pre-analysis/PreAnalysisPianoRoll";
+import type { NotificationTone } from "../notifications/notificationStore";
 
 /**
  * The correction workspace (spec v2.5 with the P10.1 overrides): display, note and card
@@ -105,6 +106,11 @@ export interface CorrectionWorkspaceProps {
   harmonyKey?: string | undefined;
   /** P23-14: false hides the degree text on the cards (the setting 「度数を表示」); the dots stay. Default true. */
   showDegrees?: boolean;
+  /**
+   * V430-W6: this screen's notices (renamed, restarted, the sound's own reading …) go to the app's toast at the
+   * bottom right instead of a line inside the control bar, which used to re-flow the row and push the cards down.
+   */
+  onNotice: (message: string, tone: NotificationTone) => void;
 }
 
 export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
@@ -174,8 +180,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const [selectedNotes, setSelectedNotes] = useState<ReadonlySet<string>>(() => new Set());
   const [mode, setMode] = useState<Mode>("check");
   const [melodyLine, setMelodyLine] = useState<number>();
-  // P10.3 §1: notices go after 5 s (they stay while the pointer is on them).
-  const { notice, say: setNotice, hold: holdNotice } = useFadingNotice();
   // P10.3 §1: deciding and dropping the save range is said to screen readers only.
   const [announcement, setAnnouncement] = useState("");
   const [zoom, setZoom] = useState<Zoom>(() => progression ? (durationBars<=8?"8":"16") : totalBars <= 16 ? "all" : "16");
@@ -193,9 +197,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const [segmentsOpen, setSegmentsOpen] = useState(() => typeof window === "undefined" || !window.matchMedia?.("(max-width: 959px)").matches);
   const [panelOpen, setPanelOpen] = useState(false);
   const [saveRange, setSaveRange] = useState<SaveRange>();
-  // P10.2 §9: 「ここから」 after a first right-click on a card, and the card the pointer is on.
-  const [rangeFrom, setRangeFrom] = useState<string>();
-  const [rangeHover, setRangeHover] = useState<string>();
   const keyboardMenuRef = useRef<{ cardId: string; at: number }>();
   const [hoverBar, setHoverBar] = useState<number>();
   const segmentDrag = useRef<{ segment: CorrectionSegment; edge: SegmentEdge; pointerId: number; x: number; moved: boolean; result?: EditResult }>();
@@ -209,7 +210,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const rootRef = useRef<HTMLElement>(null);
   const pointerUsedRef = useRef(false);
   const [cardPreviewSound] = useCardPreviewSound();
-  // P10.2 §1: the settings menu (押して鳴らす, 凡例を出す, 最初からやり直す…).
+  // P10.2 §1: the settings menu (押して鳴らす, 凡例を出す, 最初からやり直す) — no trailing ellipsis: the wording
+  // names the command, and only a notice in progress wears 「…」 (V430-W7).
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLDivElement>(null);
   const [legendVisible, setLegendVisible] = useState(getLegendVisible);
@@ -336,16 +338,23 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   }, [segmentsOpen]);
 
   // ---- editing ---------------------------------------------------------------------------
+  /** V430-W6: this screen's notices are the app's toast; the control bar no longer grows for them. */
+  const notify = (message: string | undefined, tone: NotificationTone) => {
+    if (message) props.onNotice(message, tone);
+  };
   const apply = useCallback((result: EditResult) => {
     result = guardProgressionNotes(result);
-    if (!result.changed) { setNotice(result.message); return; }
+    if (!result.changed) { notify(result.message, "warning"); return; }
     const before = new Map(historyRef.current.present.cards.map((card) => [card.id, card.name.label]));
     const renamed = result.kind === "name" ? [] : result.model.cards.filter((card) => before.has(card.id) && before.get(card.id) !== card.name.label);
     // P5.26.1: a span edit keeps the names; when the notes now read differently, say where to take it.
     const offered = result.kind === "name" ? [] : result.model.cards.filter((card) => card.suggestedName && card.suggestedName.label !== card.name.label && historyRef.current.present.cards.find((entry) => entry.id === card.id)?.suggestedName?.label !== card.suggestedName.label);
-    setNotice(result.message ?? (renamed.length === 1 ? `名前を ${renamed[0]!.name.label} にしました（音から）` : renamed.length > 1 ? `${renamed.length}枚の名前を音から変えました` : offered.length === 1 ? `音からの判別：${offered[0]!.suggestedName!.label}（名前は変えていません。右の欄で選べます）` : offered.length > 1 ? `${offered.length}枚に音からの判別があります（名前は変えていません）` : undefined));
+    if (result.message) notify(result.message, "warning");
+    else if (renamed.length === 1) notify(`名前を ${renamed[0]!.name.label} にしました（音から）`, "success");    else if (renamed.length > 1) notify(`${renamed.length}枚の名前を音から変えました`, "success");
+    else if (offered.length === 1) notify(`音からの判別：${offered[0]!.suggestedName!.label}（名前は変えていません。右の欄で選べます）`, "info");
+    else if (offered.length > 1) notify(`${offered.length}枚に音からの判別があります（名前は変えていません）`, "info");
     setHistory((current) => commitEdit(current, result));
-  }, []);
+  }, [notify]);
   const edit = useCallback((run: (model: CorrectionModel) => EditResult) => {
     const result = run(history.present);
     apply(result);
@@ -398,7 +407,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   })();
 
   const playheadRef = useRef<HTMLSpanElement>(null);
-  const playTagRef = useRef<HTMLSpanElement>(null);
   const overviewPlayheadRef = useRef<HTMLSpanElement>(null);
   const followRef = useRef(follow);
   followRef.current = follow;
@@ -507,7 +515,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     const before = historyRef.current.present;
     const result = cutBars(before, startBar, endBar);
     if (!result.changed) {
-      setNotice(result.message);
+      notify(result.message, "warning");
       setBarMenu(undefined);
       setCardMenu(undefined);
       return;
@@ -520,8 +528,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       setSelectedId(fallback?.id);
     }
     setSelectedNotes(new Set());
-    setRangeHover(undefined);
-    if (rangeFrom && !next.cards.some((card) => card.id === rangeFrom)) setRangeFrom(undefined);
     if (saveRange) setSaveRange(shiftSaveRange(saveRange, startBar, endBar));
     setSavedRanges((current) => {
       const out = new Set<string>();
@@ -534,7 +540,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     setBarMenu(undefined);
     setCardMenu(undefined);
     apply(result);
-  }, [apply, rangeFrom, saveRange, selectedId]);
+  }, [apply, saveRange, selectedId]);
 
   const selectedIndex = present.cards.findIndex((card) => card.id === selected?.id);
   const reviewIndex = reviewCards.findIndex((card) => card.id === selected?.id);
@@ -558,9 +564,30 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     songPlaying, startedAt, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
     loop, setLoop, playFrom, stopPlayback, stopFollow, toggleSong, goToStart, playNotes,
     playCard, auditionCard, cardNotesOf, cardPlaying, globalBpm, playingRef, playBeatRef, cueCard,
-    spanEndBeatRef, clearRewindToStart,
+    spanEndBeatRef, clearRewindToStart, playRangeStart,
   } = playbackState;
   clearRewindRef.current = clearRewindToStart;
+
+  /** V430-FIX1 §2: the range's first bar sits one bar from the left (the おすすめの範囲's own scroll). */
+  const scrollRangeHead = useCallback((next: SaveRange) => {
+    stopFollow();
+    const element = scrollRef.current;
+    if (!element) return;
+    const left = Math.max(0, (next.startBar - 2) * meter * pxPerBeat);
+    if (element.scrollTo) element.scrollTo({ left, behavior: preferredScrollBehavior() });
+    else element.scrollLeft = left;
+  }, [meter, pxPerBeat, stopFollow]);
+  /**
+   * V430-FIX1 §2: every way a range is decided goes through here — ↻ ループ comes on with the range (the playback
+   * hook does that for any range), the range's head becomes where ▶ starts, and a playing song starts over there.
+   * A continuous drag calls this once, at its commit, never on each pointer move.
+   */
+  const decideRange = useCallback((next: SaveRange, options: { scroll?: boolean } = {}) => {
+    clearRewindToStart();
+    setSaveRange(next);
+    if (options.scroll) scrollRangeHead(next);
+    if (playingRef.current) playRangeStart(next);
+  }, [clearRewindToStart, playRangeStart, playingRef, scrollRangeHead]);
 
   const enterEdit = useCallback(() => {
     setMode("edit");
@@ -587,8 +614,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   }, []);
   const askMergeRuns = useCallback(() => {
     if (sameNotesGroups(present).length) setConfirm("runs");
-    else setNotice("同じ音が続く所はありません");
-  }, [present]);
+    else notify("同じ音が続く所はありません", "warning");
+  }, [present, notify]);
   const sameFix = useMemo(
     () => !progression && rename && selected && rename.cardId === selected.id ? sameFixTargets(present, selected.id, rename.before) : [],
     [present, rename, selected],
@@ -669,14 +696,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   // re-rendered), and following scrolls in the same frame. Reduced motion keeps it moving:
   // it is position information, and following animates the pane for 250ms (instant under reduced motion).
   // V411-01 §3-3: the playhead is clamped to the span's endBeat, so the last card's right edge is never crossed.
-  const positionRef = useRef(positionOf);
-  positionRef.current = positionOf;
   const cardAtRef = useRef(cardAt);
   cardAtRef.current = cardAt;
   useEffect(() => {
     if (startedAt === undefined) return undefined;
     let frame = 0;
-    let lastLabel = "";
     let lastCard: string | undefined;
     let followCard: string | undefined;
     const canvas = scrollRef.current;
@@ -704,16 +728,12 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       const overview = overviewPlayheadRef.current;
       const overviewWidth = overview?.parentElement?.clientWidth ?? 0;
       if (overview) overview.style.transform = `translateX(${(Math.min(beat, present.totalBeats) / Math.max(1, present.totalBeats)) * overviewWidth}px)`;
-      const label = positionRef.current(beat);
-      if (label !== lastLabel) {
-        if (playTagRef.current) playTagRef.current.textContent = label;
-        lastLabel = label;
-      }
       const element = scrollRef.current;
       if (followRef.current && element && followFrameRef.current === undefined) {
         // V411-01 §3-4: a new sounding card pages the view to it; otherwise the playhead alone may leave the safe
         // area. Both use the Voicing Loop's 250ms easeOutCubic turn instead of jumping.
-        const contentWidth = Math.max(element.scrollWidth, present.totalBeats * pxPerBeat);
+        // V430-W2: the content ends with the song, not with the padding the screen's labels leave behind.
+        const contentWidth = present.totalBeats * pxPerBeat;
         let target: number | undefined;
         if (card && card.id !== followCard) {
           followCard = card.id;
@@ -726,7 +746,12 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             contentWidth,
           });
         }
-        if (target === undefined) target = playheadSafetyTarget(beat * pxPerBeat, element.clientWidth, element.scrollLeft, contentWidth);
+        // V430-W2: while the last card is wholly in view the playhead need not be pulled anywhere.
+        const lastCard = present.cards[present.cards.length - 1];
+        const lastInView = lastCard === undefined
+          || (lastCard.start * pxPerBeat >= element.scrollLeft - 1
+            && (lastCard.start + lastCard.duration) * pxPerBeat <= element.scrollLeft + element.clientWidth + 1);
+        if (target === undefined && !lastInView) target = playheadSafetyTarget(beat * pxPerBeat, element.clientWidth, element.scrollLeft, contentWidth);
         if (target !== undefined) startFollowScroll(element, target);
       }
       frame = requestAnimationFrame(step);
@@ -764,24 +789,22 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     setSelectedId(undefined);
     setSelectedNotes(new Set());
     setSaveRange(undefined);
-    setRangeFrom(undefined);
-    setRangeHover(undefined);
     setMode("check");
     setMelodyLine(undefined);
     setRename(undefined);
     if (scrollRef.current) scrollRef.current.scrollLeft = firstBeat*pxPerBeat;
     setScrollLeft(firstBeat*pxPerBeat);
     metricsRef.current.restarts = (metricsRef.current.restarts ?? 0) + 1;
-    setNotice(progression ? "保存した時に戻しました" : "最初からやり直しました");
+    notify(progression ? "保存した時に戻しました" : "最初からやり直しました", "success");
   };
   useCorrectionShortcuts({
     pointerUsedRef, rootRef, confirm, nameEditor, cardMenu, barMenu, selectedNotes, selected, selectedId,
-    selectedIndex, present, progression, mode, helpOpen, settingsOpen, rangeFrom, saveRange,
+    selectedIndex, present, progression, mode, helpOpen, settingsOpen, saveRange, meter, totalBars,
     deleteFromProgression: (model, cardId) => deleteProgressionCard(progression!.base, model, cardId, "extend-previous"),
-    setHelpOpen, setSettingsOpen, setSelectedNotes, setRangeFrom, setRangeHover, setSaveRange, setSelectedId,
+    setHelpOpen, setSettingsOpen, setSelectedNotes, setSaveRange, setSelectedId,
     setHistory, setPreview, setFollow, setMode, runConfirm, closeCardMenu, closeBarMenu, toggleSong, stopFollow,
     undoOnce, redo, selectNotes, edit, selectCard, nextReview, goToStart, enterEdit, askMergeRuns, markAndNext,
-    openNameEditor, pickName, playCard, scrollRef, pxPerBeat, maxPx, minPx, setZoom, setCustomPx,
+    openNameEditor, pickName, playCard, scrollRef, pxPerBeat, maxPx, minPx, setZoom, setCustomPx, decideRange,
   });
   // P10.3 §1: whichever way the range is set or dropped, it is announced (not shown: the frame and the chip show it).
   const announcedRange = useRef<SaveRange>();
@@ -821,6 +844,10 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   }) : undefined, [unsavedCount]);
   const guarded = (action: () => void) => () => { if (dirty) setPendingLeave(() => action); else action(); };
   const inSaveRange = (card: CorrectionCard) => !saveRange || (card.start < saveRange.endBar * meter - 1e-6 && card.start + card.duration > (saveRange.startBar - 1) * meter + 1e-6);
+  // V430-W5: with a range chosen, the cards (and their notes) outside it are dimmed.
+  const outsideRangeCardIds = useMemo(() => saveRange
+    ? new Set(present.cards.filter((card) => !inSaveRange(card)).map((card) => card.id))
+    : undefined, [saveRange, present.cards]);
   const selectedNoteList = present.notes.filter((note) => selectedNotes.has(note.id));
   const selectionBar = selectedNoteList.length ? (
     <>
@@ -842,34 +869,45 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     for (let index = 0; index < ranges.length; index += 1) metricsRef.current.saves.push({ atMs: Date.now(), reviewMarks: reviewCards.length, kind });
   };
   /** P10.2 §9 / P10.3 §1: the range decided by right-clicks (the decided range is announced below). */
-  const chooseRange = (next: SaveRange) => setSaveRange(next);
   /** P26 C9b: a recommended range scrolls its first bar to one bar from the left (zoom kept) and selects its first card without sound; the chosen one again drops it. */
   const pickRecommended = (next: SaveRange) => {
     if (saveRange?.startBar === next.startBar && saveRange.endBar === next.endBar) { setSaveRange(undefined); return; }
-    setSaveRange(next);
     selectCard(cardsInRange(present, next)[0], false);
-    stopFollow();
-    const element = scrollRef.current;
-    if (!element) return;
-    const left = Math.max(0, (next.startBar - 2) * meter * pxPerBeat);
-    if (element.scrollTo) element.scrollTo({ left, behavior: preferredScrollBehavior() });
-    else element.scrollLeft = left;
+    // V430-FIX1 §2: the same scroll as a section press, and the range decides where ▶ starts and loops.
+    decideRange(next, { scroll: true });
   };
-  const markRange = (card: CorrectionCard, immediate: boolean) => {
-    const pending = rangeFrom ? present.cards.find((entry) => entry.id === rangeFrom) : undefined;
-    const next = pickRangeCard(pending, card, meter, immediate);
-    setRangeFrom(next.pending?.id);
-    setRangeHover(undefined);
-    if (next.range) chooseRange(next.range);
-  };
-  const rangeFromCard = rangeFrom ? present.cards.find((card) => card.id === rangeFrom) : undefined;
-  const rangeHoverCard = rangeHover ? present.cards.find((card) => card.id === rangeHover) : undefined;
-  const pendingRange = rangeFromCard ? cardsBarRange(rangeFromCard, rangeHoverCard ?? rangeFromCard, meter) : undefined;
   /** P10.2 §8: the bar under the pointer on the bar row. */
   const barAtPointer = (event: { clientX: number; currentTarget: HTMLElement }) => {
     const box = event.currentTarget.getBoundingClientRect();
     return Math.min(totalBars, Math.max(1, Math.floor((event.clientX - box.left) / pxPerBeat / meter) + 1));
   };
+  // V430-W5: the bar row is where a range is drawn — press a bar, move 4px sideways, and the bars between
+  // the pressed one and the pointer become the range (the band follows the pointer while it moves).
+  // V430-FIX1 §2: the drag only shows the range; the decision (loop, restart) is made once, on pointer up.
+  const rulerDrag = useRef<{ startBar: number; startX: number; moved: boolean; pointerId: number; range?: SaveRange }>();
+  function startRulerRange(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    rulerDrag.current = { startBar: barAtPointer(event), startX: event.clientX, moved: false, pointerId: event.pointerId };
+  }
+  function dragRulerRange(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = rulerDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    if (!drag.moved && Math.abs(event.clientX - drag.startX) < 4) return;
+    if (!drag.moved) { drag.moved = true; stopFollow(); }
+    const bar = barAtPointer(event);
+    drag.range = { startBar: Math.min(drag.startBar, bar), endBar: Math.max(drag.startBar, bar) };
+    setSaveRange(drag.range);
+  }
+  function endRulerRange(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = rulerDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    rulerDrag.current = undefined;
+    if (drag.moved) { if (drag.range) decideRange(drag.range); return; }
+    // Pressed without moving: the card sounding at that bar's first beat, as before.
+    const card = cardForBar(present.cards, drag.startBar, meter);
+    if (card) selectCard(card);
+  }
   /** P10.2 §11: a segment edge moved; a save range that was this segment follows it. */
   const applySegment = (result: EditResult, segment: CorrectionSegment) => {
     if (!result.changed) return;
@@ -903,32 +941,32 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     setPreview(undefined);
     setSegmentTip(undefined);
     // Pressed without moving: the segment becomes the save range, as a click on it does.
-    if (!drag.moved) setSaveRange({ startBar: drag.segment.startBar, endBar: drag.segment.endBar });
+    if (!drag.moved) decideRange({ startBar: drag.segment.startBar, endBar: drag.segment.endBar });
     else if (drag.result) applySegment(drag.result, drag.segment);
   }
-  const rangeDrag=useRef<{end:'a'|'b';pointer:number}>();
+  // V430-W5: the band's two ends are the only handles; dragging one moves that end a bar at a time.
+  // V430-FIX1 §2: as the bar row's drag, the range is decided once, on release.
+  const rangeDrag=useRef<{end:'a'|'b';pointer:number;range?:SaveRange}>();
   const moveRange=(event:ReactPointerEvent<HTMLElement>)=>{
-    if(!rangeDrag.current||!saveRange||rangeDrag.current.pointer!==event.pointerId)return;
+    const drag=rangeDrag.current;
+    if(!drag||!saveRange||drag.pointer!==event.pointerId)return;
     const box=scrollRef.current?.querySelector('.lv-cw-canvas')?.getBoundingClientRect();if(!box)return;
     const bar=Math.max(Math.floor(firstBeat/meter)+1,Math.min(totalBars,Math.floor((event.clientX-box.left)/pxPerBeat/meter)+1));
-    setSaveRange(rangeDrag.current.end==='a'?{...saveRange,startBar:Math.min(bar,saveRange.endBar)}:{...saveRange,endBar:Math.max(bar,saveRange.startBar)});
+    drag.range = drag.end==='a'?{...saveRange,startBar:Math.min(bar,saveRange.endBar)}:{...saveRange,endBar:Math.max(bar,saveRange.startBar)};
+    setSaveRange(drag.range);
   };
-  const rangeHandle=(end:'a'|'b')=>progression?<button type="button" className="lv-cw-range-handle" data-end={end} aria-label={`範囲の${end==='a'?'始まり':'終わり'}`} onPointerDown={event=>{rangeDrag.current={end,pointer:event.pointerId};event.currentTarget.setPointerCapture(event.pointerId);event.preventDefault();}} onPointerMove={moveRange} onPointerUp={()=>{rangeDrag.current=undefined;}} onPointerCancel={()=>{rangeDrag.current=undefined;}} onKeyDown={event=>{if(!saveRange||!['ArrowLeft','ArrowRight'].includes(event.key))return;event.preventDefault();event.stopPropagation();const delta=event.key==='ArrowLeft'?-1:1;if(end==='a')setSaveRange({...saveRange,startBar:Math.max(Math.floor(firstBeat/meter)+1,Math.min(saveRange.endBar,saveRange.startBar+delta))});else setSaveRange({...saveRange,endBar:Math.min(totalBars,Math.max(saveRange.startBar,saveRange.endBar+delta))});}}>{end.toUpperCase()}</button>:<i data-end={end}>{end.toUpperCase()}</i>;
-  // P10.2 addendum 1 §1.2: with a pending range as well, its frame goes under the decided one.
-  const rangeChip = saveRange ? (() => {
-            // P10.3 §3: the decided range as a chip (like Voicing Loop's 区間 chip); × drops it, the words show its start.
-            const chords = cardsInRange(present, saveRange).length;
-            return (
-              <span className="lv-cw-range-chip" data-testid="correction-range-chip" >
-                <button type="button" className="lv-cw-range-chip-text" onClick={() => { stopFollow(); scrollToBeat((saveRange.startBar - 1) * meter, "left"); }}>
-                  <span className="lv-cw-chip-long">{rangeChipText(saveRange, chords)}{loop ? "・くり返し" : ""}</span>
-                  <span className="lv-cw-chip-short" aria-hidden="true">{rangeChipText(saveRange, chords, true)}</span>
-                </button>
-                <button type="button" className="lv-cw-range-chip-clear lv-tip-host" aria-label="範囲を外す（Esc）" onClick={() => setSaveRange(undefined)} data-testid="correction-range-chip-clear">×</button>
-              </span>
-            );
-  })() : null;
-  const cardsRowHeight = saveRange && pendingRange ? 94 : progression ? 76 : 80;
+  const endRangeGrip=()=>{
+    const drag=rangeDrag.current;
+    rangeDrag.current=undefined;
+    if(drag?.range)decideRange(drag.range);
+  };
+  const startRangeGrip=(event:ReactPointerEvent<HTMLButtonElement>,end:'a'|'b')=>{
+    if(!saveRange)return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    rangeDrag.current={end,pointer:event.pointerId};
+  };
+  const cardsRowHeight = progression ? 76 : 80;
   const barNumbers = Array.from({ length: totalBars }, (_, index) => index + 1)
     .filter((bar) => (bar - 1) % barStep === 0 && overlaps((bar - 1) * meter, meter * barStep, range));
   // P17-02: the bars a card covers (the card menu's 「◯小節を消して詰める」).
@@ -1083,8 +1121,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={undoOnce} disabled={!history.past.length} aria-label={last ? `元に戻す：${last}（Ctrl+Z）` : "元に戻す（Ctrl+Z）"} data-testid="correction-undo"><UndoIcon size={15} /><HoverTip>元に戻す（Ctrl+Z）</HoverTip></button>
             <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={() => setHistory(redo)} disabled={!history.future.length} aria-label={next ? `やり直す：${next}（Ctrl+Y）` : "やり直す（Ctrl+Y）"} data-testid="correction-redo"><UndoIcon size={15} className="lv-cw-mirror" /><HoverTip>やり直す（Ctrl+Y）</HoverTip></button>
           </div>
-          {progression ? rangeChip : null}
-          <span className="lv-cw-notice" role="status" data-testid="correction-notice"  onMouseEnter={() => holdNotice(true)} onMouseLeave={() => holdNotice(false)}>{notice}</span>
           <span className="sr-only" aria-live="polite" data-testid="correction-announce">{announcement}</span>
           {progression ? null : <div className="lv-cw-group lv-cw-settings" ref={settingsRef}>
             <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" aria-haspopup="true" aria-expanded={settingsOpen} aria-label="この画面の設定" onClick={() => setSettingsOpen((value) => !value)} data-testid="correction-settings"><GearIcon size={15} /></button>
@@ -1102,7 +1138,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                 </label>
                 <hr />
                 <button type="button" className="lv-cw-menu-danger" disabled={history.present === props.model} onClick={() => { setSettingsOpen(false); setConfirm("restart"); }} data-testid="correction-restart">
-                  最初からやり直す…
+                  最初からやり直す
                 </button>
               </div>
             ) : null}
@@ -1174,7 +1210,10 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                 <div
                   className="lv-cw-ruler"
                   data-testid="correction-ruler"
-                  onPointerMove={(event) => setHoverBar(barAtPointer(event))}
+                  onPointerDown={startRulerRange}
+                  onPointerMove={(event) => { setHoverBar(barAtPointer(event)); dragRulerRange(event); }}
+                  onPointerUp={endRulerRange}
+                  onPointerCancel={endRulerRange}
                   onPointerLeave={() => setHoverBar(undefined)}
                   onContextMenu={(event) => {
                     // P17-02 §10: right-click a bar to remove it and close the gap (capture only).
@@ -1184,18 +1223,29 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                     setHoverBar(bar);
                     setBarMenu({ bar, x: event.clientX, y: event.clientY });
                   }}
-                  onClick={(event) => {
-                    // P10.2 §8: the card sounding on the bar's first beat; Shift = the range from the selected card.
-                    const card = cardForBar(present.cards, barAtPointer(event), meter);
-                    if (!card) return;
-                    if (event.shiftKey && selected) setSaveRange(cardsBarRange(selected, card, meter));
-                    selectCard(card);
-                  }}
                 >
                   {hoverBar ? <span className="lv-cw-bar-hover" style={{ left: (hoverBar - 1) * meter * pxPerBeat, width: meter * pxPerBeat }} /> : null}
                   {barNumbers.map((bar) => (
                     <span key={bar} className="lv-cw-bar-no" style={{ left: (bar - 1) * meter * pxPerBeat }}>{bar}</span>
                   ))}
+                  {/* V430-W5: the one place the save range is drawn — a band on the bar row with two grips. */}
+                  {saveRange ? (() => {
+                    const left = (saveRange.startBar - 1) * meter * pxPerBeat;
+                    const width = (saveRange.endBar - saveRange.startBar + 1) * meter * pxPerBeat;
+                    return (
+                      <span className="lv-cw-range-band" data-testid="correction-range-band" data-narrow={width < 48 || undefined}
+                        style={{ left, width }} onPointerDown={(event) => event.stopPropagation()}>
+                        <button type="button" className="lv-cw-range-grip" data-end="a" aria-label="範囲の始まり" data-testid="correction-range-grip-a"
+                          onPointerDown={(event) => startRangeGrip(event, "a")} onPointerMove={moveRange}
+                          onPointerUp={endRangeGrip} onPointerCancel={endRangeGrip} />
+                        <button type="button" className="lv-cw-range-grip" data-end="b" aria-label="範囲の終わり" data-testid="correction-range-grip-b"
+                          onPointerDown={(event) => startRangeGrip(event, "b")} onPointerMove={moveRange}
+                          onPointerUp={endRangeGrip} onPointerCancel={endRangeGrip} />
+                        <button type="button" className="lv-cw-range-clear" data-testid="correction-range-clear" aria-label="範囲を外す（Esc）"
+                          onClick={() => setSaveRange(undefined)}>{"×"}</button>
+                      </span>
+                    );
+                  })() : null}
                 </div>
                 <div className="lv-cw-segments" hidden={Boolean(progression)} data-open={segmentsOpen || undefined}>
                   {segmentsOpen ? shown.segments.map((segment, index, segments) => {
@@ -1231,7 +1281,10 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                         onClick={() => {
                           // V411-02 §3-4-6: pressing the chosen segment again lets the range go.
                           const chosen = saveRange?.startBar === segment.startBar && saveRange.endBar === segment.endBar;
-                          setSaveRange(chosen ? undefined : { startBar: segment.startBar, endBar: segment.endBar });
+                          if (chosen) { setSaveRange(undefined); return; }
+                          // V430-FIX1 §2: a section press scrolls its head to one bar from the left, turns the
+                          // loop on and starts a playing song there (as a recommended range does).
+                          decideRange({ startBar: segment.startBar, endBar: segment.endBar }, { scroll: true });
                         }}
                         onKeyDown={(event) => {
                           // P10.2 §11: Alt+←/→ the right edge, Alt+Shift+←/→ the left edge, a bar at a time.
@@ -1267,17 +1320,14 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                       change={progression && changedCards.some(c=>c.id===card.id) ? (props.model.cards.some(c=>c.id===card.id)?"変更":"追加") : undefined}
                       outOfRange={!inSaveRange(card)}
                       inRange={Boolean(saveRange && inSaveRange(card))}
-                      startCue={!songPlaying && !rangeFrom && card.id === cueCard?.id}
-                      rangeFrom={card.id === rangeFrom}
-                      onPointerEnter={() => { if (rangeFrom) setRangeHover(card.id); }}
+                      startCue={!songPlaying && card.id === cueCard?.id}
+                      onPointerEnter={() => undefined}
                       onContextMenu={(event) => {
-                        // P17-01 §3.2: the card's menu; while a save range start is pending, another card decides the range.
+                        // P17-01 §3.2: the card's menu.
                         event.preventDefault();
                         const keyboard = keyboardMenuRef.current;
                         keyboardMenuRef.current = undefined;
                         if (event.detail === 0 && keyboard?.cardId === card.id && performance.now() - keyboard.at < 500) return;
-                        if (event.shiftKey) { markRange(card, true); return; }
-                        if (rangeFrom && card.id !== rangeFrom) { markRange(card, false); return; }
                         openCardMenu(card, event.clientX, event.clientY, event.currentTarget);
                       }}
                       onKeyDown={(event) => {
@@ -1290,8 +1340,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                         }
                       }}
                       onClick={(event) => {
-                        // Shift+click: the range from the selected card to this one, in whole bars.
-                        if (event.shiftKey && selected) setSaveRange(cardsBarRange(selected, card, meter));
                         selectCardRow(card, false);
                         // 「押して鳴らす」: only a plain click, never while the song plays; the last audition stops.
                         if (cardPreviewSound && !event.shiftKey && !songPlaying) auditionCard(card);
@@ -1329,23 +1377,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                     );
                   })}
                   {boundaryTip ? <span className="lv-cw-pitch-tip" style={{ left: boundaryTip.x, top: 12 }}>{boundaryTip.text}</span> : null}
-                  {saveRange ? (() => {
-                    // P10.2 addendum 1 §1.2: the decided range stays framed (solid, A and B), its words in view.
-                    const left = (saveRange.startBar - 1) * meter * pxPerBeat + 1;
-                    const width = (saveRange.endBar - saveRange.startBar + 1) * meter * pxPerBeat - 2;
-                    const shift = Math.max(0, Math.min(scrollLeft - left, width - 260));
-                    return (
-                      <span className="lv-cw-range-brace" data-confirmed data-testid="correction-range-confirmed" style={{ left, width }}>
-                        {rangeHandle("a")}{rangeHandle("b")}
-                        <span style={shift > 0 ? { transform: `translateX(${shift}px)` } : undefined}>{rangeCaption(saveRange, cardsInRange(present, saveRange).length)}</span>
-                      </span>
-                    );
-                  })() : null}
-                  {pendingRange ? (
-                    <span className="lv-cw-range-brace" data-second={saveRange ? true : undefined} data-testid="correction-range-pending" style={{ left: (pendingRange.startBar - 1) * meter * pxPerBeat + 1, width: (pendingRange.endBar - pendingRange.startBar + 1) * meter * pxPerBeat - 2 }}>
-                      <span>{rangeCaption(pendingRange, cardsInRange(present, pendingRange).length, true)}</span>
-                    </span>
-                  ) : null}
                 </div>
                 <div className="lv-cw-chips">
                   {present.cards.filter((card) => overlaps(card.start, card.duration, range) && card.reviewReasons.some((reason) => reason.kind === "same-chord-split")).map((card) => (
@@ -1362,9 +1393,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                   ))}
                 </div>
                 {startedAt !== undefined ? (
-                  <span ref={playheadRef} className="lv-cw-playline" data-testid="correction-playhead">
-                    <span ref={playTagRef} className="lv-cw-playline-tag" />
-                  </span>
+                  <span ref={playheadRef} className="lv-cw-playline" data-testid="correction-playhead" style={{ background: PLAYHEAD_COLOR }} />
                 ) : null}
                 <PianoRoll
                   present={present}
@@ -1377,6 +1406,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                   rangeMin={rangeMin}
                   rangeMax={rangeMax}
                   mode={mode}
+                  {...(outsideRangeCardIds ? { outsideRangeCardIds } : {})}
                   {...(selected ? { selectedCard: selected } : {})}
                   selectedNoteIds={selectedNotes}
                   warnNoteIds={warnNoteIds}
@@ -1388,7 +1418,14 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                   onCommit={apply}
                   onSelectNotes={selectNotes}
                   onSelectCard={(cardId) => setSelectedId(cardId)}
-                  onPlayPitch={(pitch) => { if (selected) playNotes("note", selected, [pitch]); }}
+                  onCardClick={(cardId) => {
+                    // V430-W1: the roll's press in the code mode picks the card; 押したら鳴らす adds its chord.
+                    const card = present.cards.find((entry) => entry.id === cardId);
+                    if (!card) return;
+                    setSelectedId(cardId);
+                    if (cardPreviewSound && !songPlaying) auditionCard(card);
+                  }}
+                  onPlayPitch={(pitch) => { if (selected && cardPreviewSound) playNotes("note", selected, [pitch]); }}
                   onAdd={(cardId, pitch) => { setSelectedId(cardId); edit((model) => addNote(model, cardId, pitch)); }}
                   onMelodyLine={setMelodyLine}
                 />
@@ -1479,7 +1516,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               timeline={timeline}
               range={formRange}
               whole={!saveRange}
-              rangeChip={rangeChip}
               saved={savedRanges.has(rangeKey(formRange))}
               actions={props.save}
               onGoToCard={(cardId) => selectCard(present.cards.find((card) => card.id === cardId))}
@@ -1569,25 +1605,19 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           hasPrevious={present.cards.findIndex((card) => card.id === cardMenu.card.id) > 0}
           hasNext={present.cards.findIndex((card) => card.id === cardMenu.card.id) >= 0 && present.cards.findIndex((card) => card.id === cardMenu.card.id) < present.cards.length - 1}
           singleCard={present.cards.length <= 1}
-          rangePending={rangeFrom === cardMenu.card.id}
           onClose={closeCardMenu}
           onMergePrevious={() => {
             const index = present.cards.findIndex((card) => card.id === cardMenu.card.id);
             const previous = present.cards[index - 1];
             if (!previous) return;
             setSelectedId(previous.id);
-            setRangeFrom(undefined);
             edit((model) => mergeWithNext(model, previous.id));
           }}
-          onMergeNext={() => { setRangeFrom(undefined); edit((model) => mergeWithNext(model, cardMenu.card.id)); }}
-          onSplit={() => { setRangeFrom(undefined); edit((model) => splitCard(model, cardMenu.card.id)); }}
-          onTypeName={() => { setRangeFrom(undefined); openNameEditor(cardMenu.card.id); }}
+          onMergeNext={() => edit((model) => mergeWithNext(model, cardMenu.card.id))}
+          onSplit={() => edit((model) => splitCard(model, cardMenu.card.id))}
+          onTypeName={() => openNameEditor(cardMenu.card.id)}
           onReset={progression ? () => edit((model) => resetProgressionCard(progression.base, model, cardMenu.card.id)) : undefined}
-          onStartRange={() => { setRangeFrom(cardMenu.card.id); setRangeHover(undefined); }}
-          onCancelRange={() => { setRangeFrom(undefined); setRangeHover(undefined); }}
-          onThisBar={() => { setSaveRange(cardsBarRange(cardMenu.card, cardMenu.card, meter)); setRangeFrom(undefined); setRangeHover(undefined); }}
           onDelete={(kind) => {
-            setRangeFrom(undefined);
             if (progression) { edit((model) => deleteProgressionCard(progression.base, model, cardMenu.card.id, kind)); return; }
             if (kind === "extend-previous" || kind === "extend-next") {
               const at = present.cards.findIndex((card) => card.id === cardMenu.card.id);

@@ -8,8 +8,22 @@ const tone = vi.hoisted(() => {
     triggerAttack = vi.fn();
     triggerRelease = vi.fn();
     chain() { return this; }
+    toDestination() { return this; }
   }
   const samplers: Array<AudioNode & { options: unknown }> = [];
+  const gains: Array<AudioNode & { gain: Record<string, ReturnType<typeof vi.fn>> }> = [];
+  class Gain extends AudioNode {
+    gain = {
+      getValueAtTime: vi.fn(() => 1),
+      cancelScheduledValues: vi.fn(),
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+    };
+    constructor() {
+      super();
+      gains.push(this as unknown as Gain);
+    }
+  }
   class Sampler extends AudioNode {
     options: unknown;
     constructor(options: unknown) {
@@ -20,6 +34,8 @@ const tone = vi.hoisted(() => {
   }
   return {
     AudioNode,
+    Gain,
+    gains,
     Sampler,
     samplers,
     loaded: vi.fn(async () => undefined),
@@ -28,9 +44,32 @@ const tone = vi.hoisted(() => {
   };
 });
 
+const electricPiano = vi.hoisted(() => {
+  const instruments: Array<{
+    triggerAttack: ReturnType<typeof vi.fn>;
+    triggerRelease: ReturnType<typeof vi.fn>;
+    triggerAttackRelease: ReturnType<typeof vi.fn>;
+    releaseAll: ReturnType<typeof vi.fn>;
+    dispose: ReturnType<typeof vi.fn>;
+  }> = [];
+  const create = vi.fn(async () => {
+    const instrument = {
+      triggerAttack: vi.fn(),
+      triggerRelease: vi.fn(),
+      triggerAttackRelease: vi.fn(),
+      releaseAll: vi.fn(),
+      dispose: vi.fn(),
+    };
+    instruments.push(instrument);
+    return instrument;
+  });
+  return { create, instruments };
+});
+
 vi.mock("tone", () => ({
   Compressor: tone.AudioNode,
   Filter: tone.AudioNode,
+  Gain: tone.Gain,
   Sampler: tone.Sampler,
   getDestination: vi.fn(() => new tone.AudioNode()),
   loaded: tone.loaded,
@@ -38,11 +77,19 @@ vi.mock("tone", () => ({
   immediate: tone.immediate,
 }));
 
-import { createMidiInputPianoMonitor } from "./midiInputPianoMonitor";
+vi.mock("./chordPreview", () => ({
+  createElectricPianoInstrument: electricPiano.create,
+}));
+
+import { createMidiInputPianoMonitor, setMidiMonitorSound } from "./midiInputPianoMonitor";
 import { setMidiMonitorMuted } from "./midiMonitorMutePreference";
 
 beforeEach(() => {
+  setMidiMonitorSound("piano");
   tone.samplers.length = 0;
+  tone.gains.length = 0;
+  electricPiano.instruments.length = 0;
+  electricPiano.create.mockClear();
   tone.loaded.mockClear();
   tone.start.mockClear();
   setMidiMonitorMuted(false);
@@ -118,5 +165,50 @@ describe("MIDI input piano monitor", () => {
     expect(Object.values(urls)).toHaveLength(8);
     expect(Object.values(urls).every((url) => !/^https?:/u.test(url))).toBe(true);
     monitor.dispose();
+  });
+
+  // V430-FIX1 §1: the keyboard's sound is the one the ピアノ｜エレピ switch shows.
+  it("answers with the electric piano when the switch chooses it, and with the piano again when it comes back", async () => {
+    setMidiMonitorSound("electric-piano");
+    const monitor = await createMidiInputPianoMonitor();
+    expect(electricPiano.create).toHaveBeenCalledOnce();
+    expect(tone.samplers).toHaveLength(0);
+    const electric = electricPiano.instruments[0]!;
+
+    monitor.updateNotes([60, 64]);
+    expect(electric.triggerAttack.mock.calls).toEqual([
+      ["C4", 12.5, 0.68],
+      ["E4", 12.5, 0.68],
+    ]);
+
+    // Back to the piano: what was sounding stops before the other instrument is built.
+    setMidiMonitorSound("piano");
+    await vi.waitFor(() => expect(tone.samplers).toHaveLength(1));
+    // The sampler exists before its samples finish loading; one turn of the loop lets the monitor install it.
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+    expect(electric.releaseAll).toHaveBeenCalledWith(12.5);
+
+    monitor.updateNotes([60, 64]);
+    const piano = tone.samplers[0]!;
+    expect(piano.triggerAttack.mock.calls).toEqual([
+      ["C4", 12.5, 0.68],
+      ["E4", 12.5, 0.68],
+    ]);
+    expect(electric.triggerAttack).toHaveBeenCalledTimes(2);
+
+    // And to the electric piano with the monitor alive: the sounding piano notes stop first too.
+    setMidiMonitorSound("electric-piano");
+    await vi.waitFor(() => expect(electricPiano.instruments).toHaveLength(2));
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+    expect(piano.releaseAll).toHaveBeenCalledWith(12.5);
+    const electricAgain = electricPiano.instruments[1]!;
+    monitor.updateNotes([60, 64]);
+    expect(electricAgain.triggerAttack.mock.calls).toEqual([
+      ["C4", 12.5, 0.68],
+      ["E4", 12.5, 0.68],
+    ]);
+
+    monitor.dispose();
+    expect(electric.dispose).toHaveBeenCalled();
   });
 });

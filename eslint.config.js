@@ -7,6 +7,8 @@ export default tseslint.config(
       "dist/**",
       "p12-generated/**",
       "p89-generated/**",
+      // V430-FIX2 §5: the author's untracked notes stay on disk; ESLint does not read them (they are not ours).
+      "Claude outputs/**",
       "src-tauri/**",
       "node_modules/**",
       "coverage/**",

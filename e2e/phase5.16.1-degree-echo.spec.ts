@@ -79,9 +79,11 @@ test("Degree Echo shortcuts ignore form focus and key repeat", async ({ page }) 
   const listensLeft = view.getByTestId("degree-listens-left");
   await expect(listensLeft).toHaveText("あと 2 回聴ける");
 
-  // P23-62: the instrument settings live behind the mode bar's chip now.
+  // P23-62: the instrument settings live behind the mode bar's chip; V430-FIX1c §2 makes them the shared switch
+  // (buttons, not a form field), so the form-focus check uses the 条件 panel's select.
   await page.getByRole("button", { name: /弦・右利き/ }).click();
-  await page.getByLabel("共通の弦数", { exact: true }).focus();
+  await page.getByTestId("degree-conditions").click();
+  await page.getByLabel("歌う参考音の高さ", { exact: true }).focus();
   await page.keyboard.press("Space");
   await expect(listensLeft).toHaveText("あと 2 回聴ける");
   await expect(view).toHaveAttribute("data-practice-state", "ready");
@@ -148,7 +150,7 @@ test("pointer flow completes the stage and plays a real different-key Transfer",
   expect(await answerDegrees(view)).toEqual(sourceDegrees);
   expect(await answerShape(view)).toEqual(sourceShape);
   // A fresh review starts with no rating chosen, and the transfer is offered only once.
-  await expect(view.locator("[data-review-rating][aria-pressed='true']")).toHaveCount(0);
+  await expect(view.locator("[data-review-rating][aria-checked='true']")).toHaveCount(0);
   await expect(view.getByTestId("degree-transfer")).toHaveCount(0);
 });
 

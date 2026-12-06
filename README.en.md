@@ -49,7 +49,7 @@ Import MIDI files or chord-chart text, refine notes, chord names and bar boundar
 </td>
 <td valign="top">
 
-Practise a saved progression with the current and next chord, left/right fingerings, the chord timeline and an 88-key keyboard. Six generated voicing shapes (Basic, Shell, Rootless A/B, Shell + Upper Triad, Quartal, Top-line) and real-time MIDI play-along judging are included.
+Practise a saved progression with the current and next chord, left/right fingerings, the chord timeline and an 88-key keyboard. Six generated voicing shapes (Basic, Shell, Rootless A/B, Shell + Upper Triad, Quartal, Top-line) and real-time MIDI play-along judging are included. Choose the piano or the electric piano for the preview and the MIDI keyboard; the electric piano and the bass use the author's physical-modelling engine sounds.
 
 </td>
 <td valign="top">
@@ -136,7 +136,7 @@ Choose a file from **Assets** on the [latest release page](https://github.com/Ta
 
 | File | Use |
 | --- | --- |
-| `HarmoDeck_<version>_x64-setup.exe` | **Recommended.** Run it and follow the installer (Japanese installer supported) |
+| `HarmoDeck_<version>_x64-setup.exe` | **Install and use.** Run it and follow the installer (Japanese installer supported) |
 | `HarmoDeck_<version>_x64_ja-JP.msi` | If you prefer the Windows Installer format |
 | `HarmoDeck.exe` | Run without installing |
 | `SHA256SUMS` | SHA-256 checksums for verifying downloads |
@@ -167,7 +167,7 @@ Choose a file from **Assets** on the [latest release page](https://github.com/Ta
 | Desktop | Tauri 2 / Rust (file persistence, MIDI drag-and-drop into a DAW, MIDI keyboard input via midir) |
 | Front end | React 18 / TypeScript / Vite 7 / Tailwind CSS |
 | State & data contracts | Zustand / Zod (validation at the storage boundary and tests that load data from earlier versions) |
-| Audio | Tone.js (sampled piano and bass) |
+| Audio | Tone.js (piano: Salamander Grand Piano samples; electric piano and bass: samples rendered from the author's physical-modelling engine) |
 | Testing & CI | Vitest / Playwright / cargo test / GitHub Actions (Windows & Ubuntu) |
 
 - **A music core kept apart from the UI**: MIDI analysis, chord theory and transposition, text progression parsing, voicing shapes and progression-aware voicing choice, and practice judging live in plain TypeScript under `src/domain/`, with no React, DOM or audio runtime. Every change runs through 7,500+ Vitest tests, 1,500+ Playwright checks (screens, visuals, accessibility) and 54 Rust tests. Voicing shapes are pinned by a golden table of 4,320 cases.
@@ -229,6 +229,6 @@ See [LICENSE](LICENSE) for terms covering use, execution, modification and redis
 
 Bundled third-party audio and fonts keep their respective licences:
 
-- **FreePats Bass Guitar YR** (bass samples): CC0-1.0 (`src/features/bass-practice/assets/freepats-bass-yr/`)
 - **Salamander Grand Piano V3** (piano samples, Alexander Holm): CC BY 3.0 (`src/audio/assets/salamander-piano/`)
+- **Electric piano and bass samples** (rendered from the author's physical-modelling engine): under this repository's LICENSE (`src/audio/assets/electric-piano/`, `src/features/bass-practice/assets/electric-bass/`). The engine itself (source, WASM) is not included.
 - **Bundled fonts** (Inter, Noto Sans JP, Noto Sans Symbols subset, IBM Plex Mono): SIL Open Font License 1.1 (`src/assets/fonts/`)

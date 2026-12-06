@@ -65,6 +65,7 @@ import {
   type LaneNote,
   type ResultFact,
   type StageStep,
+  type StageVerdict,
 } from "../stage/Stage";
 import { takeNotes, useJudgedTake } from "../stage/useJudgedTake";
 
@@ -1344,12 +1345,14 @@ export function BasslinePracticeView({
       { text: `タイミング 平均 ${result!.meanOffsetMs >= 0 ? "+" : ""}${Math.round(result!.meanOffsetMs)}ms` },
       { text: `伴奏 ${accompanimentLabel}` },
     ] : [{ text: `伴奏 ${accompanimentLabel}` }];
+    const perfect = Boolean(counts && counts.total > 0 && counts.correct === counts.total && counts.extra === 0);
     const good = Boolean(counts && counts.total && counts.correct / counts.total >= 0.75);
+    const verdict: StageVerdict | undefined = perfect ? "perfect" : good ? "good" : undefined;
     return (
-      <StageFrame step={2} keys="Space お手本 · R 録り直す · N 記録して次へ" tone={good ? "good" : undefined} testId="bassline-echo-view" state={practiceState}>
+      <StageFrame step={2} keys="Space お手本 · R 録り直す · N 記録して次へ" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="bassline-echo-view" state={practiceState}>
         {tools}{take.recorder}
         {counts
-          ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="音が合いました" facts={facts} />
+          ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="音が合いました" facts={facts} verdict={verdict} />
           : <StageResultHead big="答え" label="お手本と比べてください" facts={facts} />}
         <StageLane
           lengthBeats={takeBeats}

@@ -19,6 +19,12 @@ const fileWith = (units: Readonly<Record<string, Readonly<Record<string, Harmony
 const DRILL = allHarmonyDrills()[0]!;
 const KEYS2 = sameDayKeys(DRILL.unitId, DRILL.drillId);
 const pass = (key: HarmonyKey, kind: "same-day" | "delay" | "review" | "check", at: string) => ({ key, kind, at });
+/**
+ * The same wall-clock moment in whatever timezone the tests run in: the app decides "the next day" on the
+ * local calendar, so a fixed +09:00 string would only hold in Japan.
+ */
+const localTime = (month: number, day: number, hour = 0, minute = 0): string =>
+  new Date(2026, month - 1, day, hour, minute).toISOString();
 
 describe("V420 1-3 sameDayKeys", () => {
   it("gives every one of the 64 drills two different keys: its own first key and the rotating second key", () => {
@@ -42,7 +48,7 @@ describe("V420 1-3 sameDayKeys", () => {
 describe("V420 1-3 chooseTestKey", () => {
   it("never picks a key the drill already passed", () => {
     const drill = allHarmonyDrills()[10]!;
-    const file = fileWith({ [drill.unitId]: { [drill.drillId]: record({ passes: [pass(6, "same-day", "2026-12-01T10:00:00+09:00"), pass(1, "delay", "2026-12-02T10:00:00+09:00")] }) } });
+    const file = fileWith({ [drill.unitId]: { [drill.drillId]: record({ passes: [pass(6, "same-day", localTime(12, 1, 10)), pass(1, "delay", localTime(12, 2, 10))] }) } });
     const key = chooseTestKey(file, drill.unitId, drill.drillId);
     expect([6, 1]).not.toContain(key);
     expect(KEYS).toContain(key);
@@ -52,8 +58,8 @@ describe("V420 1-3 chooseTestKey", () => {
     const [first, second] = allHarmonyDrills();
     const file = fileWith({
       [first!.unitId]: {
-        [first!.drillId]: record({ passes: [pass(6, "same-day", "2026-12-01T10:00:00+09:00")] }),
-        [second!.drillId]: record({ passes: [pass(6, "same-day", "2026-12-01T10:00:00+09:00")] }),
+        [first!.drillId]: record({ passes: [pass(6, "same-day", localTime(12, 1, 10))] }),
+        [second!.drillId]: record({ passes: [pass(6, "same-day", localTime(12, 1, 10))] }),
       },
     });
     expect(chooseTestKey(file, first!.unitId, first!.drillId)).toBe(1);
@@ -64,15 +70,15 @@ describe("V420 1-3 chooseTestKey", () => {
     const empty = fileWith({ [drill.unitId]: { [drill.drillId]: record() } });
     expect(chooseTestKey(empty, drill.unitId, drill.drillId)).toBe(TEST_KEY_TIE_ORDER[0]);
     expect(TEST_KEY_TIE_ORDER.slice(0, 3)).toEqual([6, 1, 11]);
-    const one = fileWith({ [drill.unitId]: { [drill.drillId]: record({ passes: [pass(6, "same-day", "2026-12-01T10:00:00+09:00")] }) } });
+    const one = fileWith({ [drill.unitId]: { [drill.drillId]: record({ passes: [pass(6, "same-day", localTime(12, 1, 10))] }) } });
     expect(chooseTestKey(one, drill.unitId, drill.drillId)).toBe(1);
-    const two = fileWith({ [drill.unitId]: { [drill.drillId]: record({ passes: [pass(6, "same-day", "2026-12-01T10:00:00+09:00"), pass(1, "same-day", "2026-12-01T10:00:00+09:00")] }) } });
+    const two = fileWith({ [drill.unitId]: { [drill.drillId]: record({ passes: [pass(6, "same-day", localTime(12, 1, 10)), pass(1, "same-day", localTime(12, 1, 10))] }) } });
     expect(chooseTestKey(two, drill.unitId, drill.drillId)).toBe(11);
   });
 
   it("chooses from all 12 keys when every key was already passed", () => {
     const drill = allHarmonyDrills()[20]!;
-    const file = fileWith({ [drill.unitId]: { [drill.drillId]: record({ passes: KEYS.map((key) => pass(key, "same-day", "2026-12-01T10:00:00+09:00")) }) } });
+    const file = fileWith({ [drill.unitId]: { [drill.drillId]: record({ passes: KEYS.map((key) => pass(key, "same-day", localTime(12, 1, 10))) }) } });
     expect(KEYS).toContain(chooseTestKey(file, drill.unitId, drill.drillId));
     expect(chooseTestKey(file, drill.unitId, drill.drillId)).toBe(6);
   });
@@ -86,29 +92,29 @@ describe("V420 1-3 the delay test's clock", () => {
   const stateAt = (rec: HarmonyLabDrillRecord, iso: string) => drillState(rec, Date.parse(iso), KEYS2);
 
   it("waits until the next local day and 12 hours (20:00 → next day 08:00)", () => {
-    const rec = withDelay("2026-12-03T20:00:00+09:00");
-    expect(stateAt(rec, "2026-12-04T07:59:00+09:00")).toMatchObject({ id: "delay-waiting" });
-    expect(stateAt(rec, "2026-12-04T08:00:00+09:00")).toEqual({ id: "delay-ready", key: 6 });
-    expect(delayTestOpen(rec, Date.parse("2026-12-04T08:00:00+09:00"))).toBe(true);
+    const rec = withDelay(localTime(12, 3, 20));
+    expect(stateAt(rec, localTime(12, 4, 7, 59))).toMatchObject({ id: "delay-waiting" });
+    expect(stateAt(rec, localTime(12, 4, 8))).toEqual({ id: "delay-ready", key: 6 });
+    expect(delayTestOpen(rec, Date.parse(localTime(12, 4, 8)))).toBe(true);
   });
 
   it("waits out the rest of the same day, then opens at the next midnight (01:00 → next day 00:00)", () => {
-    const rec = withDelay("2026-12-03T01:00:00+09:00");
-    expect(stateAt(rec, "2026-12-03T13:00:00+09:00").id).toBe("delay-waiting");
-    expect(stateAt(rec, "2026-12-04T00:00:00+09:00")).toEqual({ id: "delay-ready", key: 6 });
-    expect(delayTestAvailableAt(rec)).toBe(new Date("2026-12-04T00:00:00+09:00").toISOString());
+    const rec = withDelay(localTime(12, 3, 1));
+    expect(stateAt(rec, localTime(12, 3, 13)).id).toBe("delay-waiting");
+    expect(stateAt(rec, localTime(12, 4, 0))).toEqual({ id: "delay-ready", key: 6 });
+    expect(delayTestAvailableAt(rec)).toBe(new Date(localTime(12, 4, 0)).toISOString());
   });
 
   it("stays shut when the clock moved backwards", () => {
-    const rec = withDelay("2026-12-03T20:00:00+09:00");
-    expect(stateAt(rec, "2026-12-03T19:00:00+09:00").id).toBe("delay-waiting");
-    expect(delayTestOpen(rec, Date.parse("2026-12-03T19:00:00+09:00"))).toBe(false);
+    const rec = withDelay(localTime(12, 3, 20));
+    expect(stateAt(rec, localTime(12, 3, 19)).id).toBe("delay-waiting");
+    expect(delayTestOpen(rec, Date.parse(localTime(12, 3, 19)))).toBe(false);
   });
 });
 
 describe("V420 1-3 applyLap: the same-day block", () => {
   it("records one same-day pass per key and completes the block with the second key", () => {
-    const day = "2026-12-03T20:00:00+09:00";
+    const day = localTime(12, 3, 20);
     const first = applyLap(emptyHarmonyLabFile(), { ...DRILL, phase: "same-day-recall", key: KEYS2[0], mode: "recall", passed: true, completedAt: day });
     const firstRecord = first.units[DRILL.unitId]!.drills[DRILL.drillId]!;
     expect(firstRecord.passes).toEqual([pass(KEYS2[0], "same-day", day)]);
@@ -126,23 +132,23 @@ describe("V420 1-3 applyLap: the same-day block", () => {
   });
 
   it("does not record a failed same-day lap and does not open the delay test early", () => {
-    const failed = applyLap(emptyHarmonyLabFile(), { ...DRILL, phase: "same-day-recall", key: KEYS2[0], mode: "recall", passed: false, completedAt: "2026-12-03T20:00:00+09:00" });
+    const failed = applyLap(emptyHarmonyLabFile(), { ...DRILL, phase: "same-day-recall", key: KEYS2[0], mode: "recall", passed: false, completedAt: localTime(12, 3, 20) });
     expect(failed.units[DRILL.unitId]!.drills[DRILL.drillId]!.passes).toEqual([]);
-    const early = applyLap(failed, { ...DRILL, phase: "delay", key: 6, mode: "recall", passed: true, completedAt: "2026-12-04T09:00:00+09:00" });
+    const early = applyLap(failed, { ...DRILL, phase: "delay", key: 6, mode: "recall", passed: true, completedAt: localTime(12, 4, 9) });
     expect(early.units[DRILL.unitId]!.drills[DRILL.drillId]!.passes).toEqual([]);
     expect(early.units[DRILL.unitId]!.drills[DRILL.drillId]!.masteredAt).toBeUndefined();
   });
 
   it("does not change passes for a guide lap", () => {
-    const guided = applyLap(emptyHarmonyLabFile(), { ...DRILL, phase: "same-day-guide", key: KEYS2[0], mode: "guided", passed: true, completedAt: "2026-12-03T20:00:00+09:00" });
+    const guided = applyLap(emptyHarmonyLabFile(), { ...DRILL, phase: "same-day-guide", key: KEYS2[0], mode: "guided", passed: true, completedAt: localTime(12, 3, 20) });
     expect(guided.units[DRILL.unitId]!.drills[DRILL.drillId]!.passes).toEqual([]);
     expect(guided.lastResume).toMatchObject({ unitId: DRILL.unitId, drillId: DRILL.drillId, key: KEYS2[0], mode: "guided" });
   });
 });
 
 describe("V420 1-3 applyLap: delay, review and check", () => {
-  const sameDay = "2026-12-03T20:00:00+09:00";
-  const testAt = "2026-12-04T08:00:00+09:00";
+  const sameDay = localTime(12, 3, 20);
+  const testAt = localTime(12, 4, 8);
   const completed = (): HarmonyLabFile => {
     const first = applyLap(emptyHarmonyLabFile(), { ...DRILL, phase: "same-day-recall", key: KEYS2[0], mode: "recall", passed: true, completedAt: sameDay });
     return applyLap(first, { ...DRILL, phase: "same-day-recall", key: KEYS2[1], mode: "recall", passed: true, completedAt: sameDay });
@@ -170,28 +176,28 @@ describe("V420 1-3 applyLap: delay, review and check", () => {
     expect(drillRecord(failed).masteredAt).toBeUndefined();
     expect(drillState(drillRecord(failed), Date.parse(testAt), KEYS2).id).toBe("review");
 
-    const reviewed = applyLap(failed, { ...DRILL, phase: "review-recall", key: delayKey, mode: "recall", passed: true, completedAt: "2026-12-04T08:20:00+09:00" });
+    const reviewed = applyLap(failed, { ...DRILL, phase: "review-recall", key: delayKey, mode: "recall", passed: true, completedAt: localTime(12, 4, 8, 20) });
     expect(drillRecord(reviewed).review).toBeUndefined();
     expect(drillRecord(reviewed).masteredAt).toBeUndefined();
-    expect(drillRecord(reviewed).delayFrom).toBe("2026-12-04T08:20:00+09:00");
-    expect(drillState(drillRecord(reviewed), Date.parse("2026-12-04T21:00:00+09:00"), KEYS2).id).toBe("delay-waiting");
+    expect(drillRecord(reviewed).delayFrom).toBe(localTime(12, 4, 8, 20));
+    expect(drillState(drillRecord(reviewed), Date.parse(localTime(12, 4, 21)), KEYS2).id).toBe("delay-waiting");
 
-    const nextDay = applyLap(reviewed, { ...DRILL, phase: "delay", key: drillRecord(reviewed).delayKey!, mode: "recall", passed: true, completedAt: "2026-12-05T09:00:00+09:00" });
-    expect(drillState(drillRecord(nextDay), Date.parse("2026-12-05T09:00:00+09:00"), KEYS2).id).toBe("mastered");
+    const nextDay = applyLap(reviewed, { ...DRILL, phase: "delay", key: drillRecord(reviewed).delayKey!, mode: "recall", passed: true, completedAt: localTime(12, 5, 9) });
+    expect(drillState(drillRecord(nextDay), Date.parse(localTime(12, 5, 9)), KEYS2).id).toBe("mastered");
   });
 
   it("a failed check lap drops a mastered drill to review", () => {
     const file = completed();
     const delayKey = drillRecord(file).delayKey!;
     const mastered = applyLap(file, { ...DRILL, phase: "delay", key: delayKey, mode: "recall", passed: true, completedAt: testAt });
-    const checked = applyLap(mastered, { ...DRILL, phase: "check", key: 4, mode: "recall", passed: false, completedAt: "2026-12-10T09:00:00+09:00" });
-    expect(drillRecord(checked).review).toEqual({ key: 4, since: "2026-12-10T09:00:00+09:00" });
-    expect(drillState(drillRecord(checked), Date.parse("2026-12-10T09:00:00+09:00"), KEYS2).id).toBe("review");
+    const checked = applyLap(mastered, { ...DRILL, phase: "check", key: 4, mode: "recall", passed: false, completedAt: localTime(12, 10, 9) });
+    expect(drillRecord(checked).review).toEqual({ key: 4, since: localTime(12, 10, 9) });
+    expect(drillState(drillRecord(checked), Date.parse(localTime(12, 10, 9)), KEYS2).id).toBe("review");
   });
 });
 
 describe("V420 1-3 free practice on the day", () => {
-  const sameDay = "2026-12-03T20:00:00+09:00";
+  const sameDay = localTime(12, 3, 20);
   const completed = (): HarmonyLabFile => {
     const first = applyLap(emptyHarmonyLabFile(), { ...DRILL, phase: "same-day-recall", key: KEYS2[0], mode: "recall", passed: true, completedAt: sameDay });
     return applyLap(first, { ...DRILL, phase: "same-day-recall", key: KEYS2[1], mode: "recall", passed: true, completedAt: sameDay });
@@ -200,49 +206,49 @@ describe("V420 1-3 free practice on the day", () => {
   const stateAt = (file: HarmonyLabFile, iso: string) => drillState(drillRecord(file), Date.parse(iso), KEYS2);
 
   it("keeps the delay test's waiting time: practising on the next morning moves it to the day after", () => {
-    const practised = applyLap(completed(), { ...DRILL, phase: "free", key: KEYS2[0], mode: "guided", passed: true, completedAt: "2026-12-04T07:00:00+09:00" });
-    expect(drillRecord(practised).freePracticedAt).toBe("2026-12-04T07:00:00+09:00");
+    const practised = applyLap(completed(), { ...DRILL, phase: "free", key: KEYS2[0], mode: "guided", passed: true, completedAt: localTime(12, 4, 7) });
+    expect(drillRecord(practised).freePracticedAt).toBe(localTime(12, 4, 7));
     expect(drillRecord(practised).delayFrom).toBe(sameDay);
-    const waiting = stateAt(practised, "2026-12-04T09:00:00+09:00");
+    const waiting = stateAt(practised, localTime(12, 4, 9));
     expect(waiting).toMatchObject({ id: "delay-waiting" });
-    expect(delayTestAvailableAt(drillRecord(practised))).toBe(nextLocalDayStart("2026-12-04T07:00:00+09:00"));
-    expect(stateAt(practised, "2026-12-05T00:00:00+09:00")).toMatchObject({ id: "delay-ready" });
+    expect(delayTestAvailableAt(drillRecord(practised))).toBe(nextLocalDayStart(localTime(12, 4, 7)));
+    expect(stateAt(practised, localTime(12, 5, 0))).toMatchObject({ id: "delay-ready" });
   });
 
   it("does not block the next day when the free practice was on the same evening as the pass", () => {
-    const practised = applyLap(completed(), { ...DRILL, phase: "free", key: KEYS2[0], mode: "guided", passed: true, completedAt: "2026-12-03T23:00:00+09:00" });
-    expect(stateAt(practised, "2026-12-04T08:00:00+09:00")).toMatchObject({ id: "delay-ready" });
+    const practised = applyLap(completed(), { ...DRILL, phase: "free", key: KEYS2[0], mode: "guided", passed: true, completedAt: localTime(12, 3, 23) });
+    expect(stateAt(practised, localTime(12, 4, 8))).toMatchObject({ id: "delay-ready" });
   });
 
   it("does not take a delay or a check lap on a day free-practised, but the next day works", () => {
-    const practised = applyLap(completed(), { ...DRILL, phase: "free", key: KEYS2[0], mode: "guided", passed: true, completedAt: "2026-12-04T07:00:00+09:00" });
+    const practised = applyLap(completed(), { ...DRILL, phase: "free", key: KEYS2[0], mode: "guided", passed: true, completedAt: localTime(12, 4, 7) });
     const delayKey = drillRecord(practised).delayKey!;
-    const blocked = applyLap(practised, { ...DRILL, phase: "delay", key: delayKey, mode: "recall", passed: true, completedAt: "2026-12-04T09:00:00+09:00" });
+    const blocked = applyLap(practised, { ...DRILL, phase: "delay", key: delayKey, mode: "recall", passed: true, completedAt: localTime(12, 4, 9) });
     expect(drillRecord(blocked).passes.filter((entry) => entry.kind === "delay")).toEqual([]);
     expect(drillRecord(blocked).masteredAt).toBeUndefined();
-    expect(freePracticedToday(drillRecord(practised), Date.parse("2026-12-04T09:00:00+09:00"))).toBe(true);
-    expect(freePracticedToday(drillRecord(practised), Date.parse("2026-12-05T09:00:00+09:00"))).toBe(false);
-    const nextDay = applyLap(blocked, { ...DRILL, phase: "delay", key: delayKey, mode: "recall", passed: true, completedAt: "2026-12-05T09:00:00+09:00" });
-    expect(drillRecord(nextDay).masteredAt).toBe("2026-12-05T09:00:00+09:00");
+    expect(freePracticedToday(drillRecord(practised), Date.parse(localTime(12, 4, 9)))).toBe(true);
+    expect(freePracticedToday(drillRecord(practised), Date.parse(localTime(12, 5, 9)))).toBe(false);
+    const nextDay = applyLap(blocked, { ...DRILL, phase: "delay", key: delayKey, mode: "recall", passed: true, completedAt: localTime(12, 5, 9) });
+    expect(drillRecord(nextDay).masteredAt).toBe(localTime(12, 5, 9));
   });
 
   it("keeps a mastered drill out of the check queue on a free-practice day, and takes no check lap", () => {
     const file = completed();
     const delayKey = drillRecord(file).delayKey!;
-    const mastered = applyLap(file, { ...DRILL, phase: "delay", key: delayKey, mode: "recall", passed: true, completedAt: "2026-12-04T08:00:00+09:00" });
-    expect(checkQueue(mastered, Date.parse("2026-12-10T09:00:00+09:00")).map((item) => item.drillId)).toContain(DRILL.drillId);
-    const practised = applyLap(mastered, { ...DRILL, phase: "free", key: KEYS2[0], mode: "guided", passed: true, completedAt: "2026-12-10T07:00:00+09:00" });
-    expect(checkQueue(practised, Date.parse("2026-12-10T09:00:00+09:00"))).toEqual([]);
-    const checked = applyLap(practised, { ...DRILL, phase: "check", key: 4, mode: "recall", passed: true, completedAt: "2026-12-10T09:00:00+09:00" });
+    const mastered = applyLap(file, { ...DRILL, phase: "delay", key: delayKey, mode: "recall", passed: true, completedAt: localTime(12, 4, 8) });
+    expect(checkQueue(mastered, Date.parse(localTime(12, 10, 9))).map((item) => item.drillId)).toContain(DRILL.drillId);
+    const practised = applyLap(mastered, { ...DRILL, phase: "free", key: KEYS2[0], mode: "guided", passed: true, completedAt: localTime(12, 10, 7) });
+    expect(checkQueue(practised, Date.parse(localTime(12, 10, 9)))).toEqual([]);
+    const checked = applyLap(practised, { ...DRILL, phase: "check", key: 4, mode: "recall", passed: true, completedAt: localTime(12, 10, 9) });
     expect(drillRecord(checked).passes.filter((entry) => entry.kind === "check")).toEqual([]);
-    expect(checkQueue(practised, Date.parse("2026-12-11T09:00:00+09:00")).length).toBe(1);
-    expect(checkQueue(practised, Date.parse("2026-12-11T09:00:00+09:00"))[0]!.drillId).toBe(DRILL.drillId);
+    expect(checkQueue(practised, Date.parse(localTime(12, 11, 9))).length).toBe(1);
+    expect(checkQueue(practised, Date.parse(localTime(12, 11, 9)))[0]!.drillId).toBe(DRILL.drillId);
   });
 
   it("lists only a drill that is ready, oldest delay first", () => {
     const created = completed();
-    expect(todayQueue(created, Date.parse("2026-12-04T08:00:00+09:00"))).toEqual([{ unitId: DRILL.unitId, drillId: DRILL.drillId, key: drillRecord(created).delayKey }]);
-    expect(todayQueue(created, Date.parse("2026-12-04T07:00:00+09:00"))).toEqual([]);
+    expect(todayQueue(created, Date.parse(localTime(12, 4, 8)))).toEqual([{ unitId: DRILL.unitId, drillId: DRILL.drillId, key: drillRecord(created).delayKey }]);
+    expect(todayQueue(created, Date.parse(localTime(12, 4, 7)))).toEqual([]);
   });
 
   it("takes the first 5 mastered drills for the check run, oldest check first", () => {
@@ -251,10 +257,10 @@ describe("V420 1-3 free practice on the day", () => {
     drills.forEach((drill, index) => {
       units[drill.unitId] = {
         ...(units[drill.unitId] ?? {}),
-        [drill.drillId]: record({ passes: [pass(0, "delay", `2026-12-0${index + 1}T09:00:00+09:00`)], masteredAt: `2026-12-0${index + 1}T09:00:00+09:00` }),
+        [drill.drillId]: record({ passes: [pass(0, "delay", localTime(12, index + 1, 9))], masteredAt: localTime(12, index + 1, 9) }),
       };
     });
-    const queue = checkQueue(fileWith(units), Date.parse("2026-12-20T09:00:00+09:00"));
+    const queue = checkQueue(fileWith(units), Date.parse(localTime(12, 20, 9)));
     expect(queue).toHaveLength(CHECK_SIZE);
     expect(queue.map((item) => item.drillId)).toEqual(drills.slice(0, CHECK_SIZE).map((drill) => drill.drillId));
   });
@@ -324,60 +330,60 @@ describe("V420 1-3 the miss counter", () => {
 });
 
 describe("V420 1-3 drillStateText", () => {
-  const now = Date.parse("2026-12-03T20:00:00+09:00");
+  const now = Date.parse(localTime(12, 3, 20));
   it("speaks the six states with one word each", () => {
     expect(drillStateText({ id: "open" }, now)).toBe("未着手");
     expect(drillStateText({ id: "active", done: 1, goal: 2 }, now)).toBe("当日 1/2 キー");
-    expect(drillStateText({ id: "delay-waiting", availableAt: "2026-12-04T08:00:00+09:00" }, now)).toBe("後日確認待ち");
+    expect(drillStateText({ id: "delay-waiting", availableAt: localTime(12, 4, 8) }, now)).toBe("後日確認待ち");
     expect(drillStateText({ id: "delay-ready", key: 6 }, now)).toBe("後日確認できます");
     expect(drillStateText({ id: "review", key: 6 }, now)).toBe("復習中");
-    expect(drillStateText({ id: "mastered", checkedAt: "2026-12-03T10:00:00+09:00", stale: false }, now)).toBe("習得済み");
-    expect(drillStateText({ id: "mastered", checkedAt: "2026-11-01T10:00:00+09:00", stale: true }, now)).toBe("習得済み · 復習どき");
+    expect(drillStateText({ id: "mastered", checkedAt: localTime(12, 3, 10), stale: false }, now)).toBe("習得済み");
+    expect(drillStateText({ id: "mastered", checkedAt: localTime(11, 1, 10), stale: true }, now)).toBe("習得済み · 復習どき");
   });
 
   it("marks a mastered drill stale after 8 days", () => {
-    const rec = record({ passes: [pass(0, "delay", "2026-12-01T09:00:00+09:00")], masteredAt: "2026-12-01T09:00:00+09:00", checkedAt: "2026-12-01T09:00:00+09:00" });
+    const rec = record({ passes: [pass(0, "delay", localTime(12, 1, 9))], masteredAt: localTime(12, 1, 9), checkedAt: localTime(12, 1, 9) });
     expect(STALE_DAYS).toBe(8);
-    expect(drillState(rec, Date.parse("2026-12-08T09:00:00+09:00"), KEYS2)).toMatchObject({ id: "mastered", stale: false });
-    expect(drillState(rec, Date.parse("2026-12-09T09:00:00+09:00"), KEYS2)).toMatchObject({ id: "mastered", stale: true });
+    expect(drillState(rec, Date.parse(localTime(12, 8, 9)), KEYS2)).toMatchObject({ id: "mastered", stale: false });
+    expect(drillState(rec, Date.parse(localTime(12, 9, 9)), KEYS2)).toMatchObject({ id: "mastered", stale: true });
   });
 });
 
 describe("V420 1-3 drillPhase", () => {
   it("follows the state: guide, recall, delay, review, free", () => {
     expect(drillPhase({ id: "open" }, KEYS2, undefined)).toEqual({ phase: "same-day-guide", key: KEYS2[0] });
-    expect(drillPhase({ id: "active", done: 1, goal: 2 }, KEYS2, record({ passes: [pass(KEYS2[0], "same-day", "2026-12-03T20:00:00+09:00")] })))
+    expect(drillPhase({ id: "active", done: 1, goal: 2 }, KEYS2, record({ passes: [pass(KEYS2[0], "same-day", localTime(12, 3, 20))] })))
       .toEqual({ phase: "same-day-recall", key: KEYS2[1] });
-    expect(drillPhase({ id: "active", done: 1, goal: 2 }, KEYS2, record({ passes: [pass(KEYS2[1], "same-day", "2026-12-03T20:00:00+09:00")] })))
+    expect(drillPhase({ id: "active", done: 1, goal: 2 }, KEYS2, record({ passes: [pass(KEYS2[1], "same-day", localTime(12, 3, 20))] })))
       .toEqual({ phase: "same-day-guide", key: KEYS2[0] });
     expect(drillPhase({ id: "delay-ready", key: 6 }, KEYS2, undefined)).toEqual({ phase: "delay", key: 6 });
     expect(drillPhase({ id: "review", key: 6 }, KEYS2, undefined)).toEqual({ phase: "review-guide", key: 6 });
-    expect(drillPhase({ id: "delay-waiting", availableAt: "2026-12-04T08:00:00+09:00" }, KEYS2, record({ lastKey: 4 }))).toEqual({ phase: "free", key: 4 });
-    expect(drillPhase({ id: "mastered", checkedAt: "2026-12-01T09:00:00+09:00", stale: false }, KEYS2, undefined)).toEqual({ phase: "free", key: KEYS2[0] });
+    expect(drillPhase({ id: "delay-waiting", availableAt: localTime(12, 4, 8) }, KEYS2, record({ lastKey: 4 }))).toEqual({ phase: "free", key: 4 });
+    expect(drillPhase({ id: "mastered", checkedAt: localTime(12, 1, 9), stale: false }, KEYS2, undefined)).toEqual({ phase: "free", key: KEYS2[0] });
   });
 });
 
 describe("V420 1-3 unitState", () => {
   const unit = getHarmonyUnit("dominant-seventh")!;
-  const now = Date.parse("2026-12-10T09:00:00+09:00");
-  const ready = { delayFrom: "2026-12-01T09:00:00+09:00", delayKey: 6 as HarmonyKey };
+  const now = Date.parse(localTime(12, 10, 9));
+  const ready = { delayFrom: localTime(12, 1, 9), delayKey: 6 as HarmonyKey };
   const fileFor = (records: Readonly<Record<string, HarmonyLabDrillRecord>>) => fileWith({ [unit.unitId]: records });
   const one = (overrides: Partial<HarmonyLabDrillRecord>) => ({ [unit.drills[0]!.drillId]: record(overrides) });
 
   it("puts review first, then a ready delay test, then active work", () => {
-    expect(unitState(fileFor({ ...one({ review: { key: 6, since: "2026-12-09T09:00:00+09:00" } }), [unit.drills[1]!.drillId]: record(ready) }), unit, now)).toBe("review");
-    expect(unitState(fileFor({ ...one({}), [unit.drills[1]!.drillId]: record(ready), [unit.drills[2]!.drillId]: record({ passes: [pass(KEYS2[0], "same-day", "2026-12-09T09:00:00+09:00")] }) }), unit, now)).toBe("delay-ready");
-    expect(unitState(fileFor(one({ passes: [pass(KEYS2[0], "same-day", "2026-12-09T09:00:00+09:00")] })), unit, now)).toBe("active");
+    expect(unitState(fileFor({ ...one({ review: { key: 6, since: localTime(12, 9, 9) } }), [unit.drills[1]!.drillId]: record(ready) }), unit, now)).toBe("review");
+    expect(unitState(fileFor({ ...one({}), [unit.drills[1]!.drillId]: record(ready), [unit.drills[2]!.drillId]: record({ passes: [pass(KEYS2[0], "same-day", localTime(12, 9, 9))] }) }), unit, now)).toBe("delay-ready");
+    expect(unitState(fileFor(one({ passes: [pass(KEYS2[0], "same-day", localTime(12, 9, 9))] })), unit, now)).toBe("active");
   });
 
   it("says delayed-waiting when nobody is ready, mastered only when every drill is, and open when empty", () => {
-    expect(unitState(fileFor({ ...one({}), [unit.drills[1]!.drillId]: record({ delayFrom: "2026-12-10T08:00:00+09:00", delayKey: 6 }) }), unit, now)).toBe("delay-waiting");
+    expect(unitState(fileFor({ ...one({}), [unit.drills[1]!.drillId]: record({ delayFrom: localTime(12, 10, 8), delayKey: 6 }) }), unit, now)).toBe("delay-waiting");
     expect(unitState(fileFor(one({})), unit, now)).toBe("open");
-    const allMastered = Object.fromEntries(unit.drills.map((drill) => [drill.drillId, record({ passes: [pass(0, "delay", "2026-12-01T09:00:00+09:00")], masteredAt: "2026-12-01T09:00:00+09:00" })]));
+    const allMastered = Object.fromEntries(unit.drills.map((drill) => [drill.drillId, record({ passes: [pass(0, "delay", localTime(12, 1, 9))], masteredAt: localTime(12, 1, 9) })]));
     expect(unitState(fileFor(allMastered), unit, now)).toBe("mastered");
     const partly = { ...allMastered, [unit.drills[0]!.drillId]: record({}) };
     expect(unitState(fileFor(partly), unit, now)).toBe("active");
-    const mixed = { ...allMastered, [unit.drills[0]!.drillId]: record({ passes: [pass(KEYS2[0], "same-day", "2026-12-09T09:00:00+09:00")] }) };
+    const mixed = { ...allMastered, [unit.drills[0]!.drillId]: record({ passes: [pass(KEYS2[0], "same-day", localTime(12, 9, 9))] }) };
     expect(unitState(fileFor(mixed), unit, now)).toBe("active");
   });
 });

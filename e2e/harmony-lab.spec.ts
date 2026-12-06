@@ -537,7 +537,7 @@ test("P27-02 §5-2-4b: Unit 2's メジャー/マイナー × 形 1〜3 tabs", as
   await page.getByTestId("harmony-lab-form-2").click();
   await expect(page.locator(".hl-head-main h1")).toContainText("メジャー 形 2");
   await expect(page.getByTestId("harmony-lab-form-2")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByTestId("harmony-lab-tonality-major")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("harmony-lab-tonality-major")).toHaveAttribute("aria-checked", "true");
   await page.screenshot({ path: `${SHOTS_1B}/04-unit2-form2-1280x720.png` });
 
   await playDrill(page, "dominant-seventh", "major-form2", 0);
@@ -553,7 +553,7 @@ test("P27-02 §5-2-4b: Unit 2's メジャー/マイナー × 形 1〜3 tabs", as
   await expect(next, "the form tabs are the way on to the next form").toHaveAttribute("aria-pressed", "false");
   await next.click();
   await expect(page.locator(".hl-head-main h1")).toContainText("マイナー 形 2");
-  await expect(page.getByTestId("harmony-lab-tonality-minor")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("harmony-lab-tonality-minor")).toHaveAttribute("aria-checked", "true");
   record = await recordOf(page);
   expect(record?.lastResume).toMatchObject({ unitId: "dominant-seventh", drillId: "minor-form2", mode: "guided" });
 });
@@ -1372,7 +1372,7 @@ async function forEveryDrill(page: Page, visit: (unitId: string, drillId: string
         await page.getByTestId(`harmony-lab-tonality-${tonality}`).click();
         await page.getByTestId(`harmony-lab-form-${drill.drillId.slice(-1)}`).click();
         await expect(page.getByTestId(`harmony-lab-form-${drill.drillId.slice(-1)}`)).toHaveAttribute("aria-pressed", "true");
-        await expect(page.getByTestId(`harmony-lab-tonality-${tonality}`)).toHaveAttribute("aria-pressed", "true");
+        await expect(page.getByTestId(`harmony-lab-tonality-${tonality}`)).toHaveAttribute("aria-checked", "true");
       } else if (index > 0) {
         await page.getByTestId(`harmony-lab-drill-${drill.drillId}`).click();
         await expect(page.getByTestId(`harmony-lab-drill-${drill.drillId}`)).toHaveAttribute("aria-pressed", "true");

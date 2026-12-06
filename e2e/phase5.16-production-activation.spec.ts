@@ -27,7 +27,7 @@ async function saveOneDegreeReview(page: Page): Promise<void> {
   await view.getByTestId("degree-show-answer").click();
   await expect(view).toHaveAttribute("data-practice-state", "review");
   await expect(view).toHaveAttribute("data-stage-step", "2");
-  await expect(view.locator("[data-review-rating][aria-pressed='true']")).toHaveCount(0);
+  await expect(view.locator("[data-review-rating][aria-checked='true']")).toHaveCount(0);
 
   await view.locator("[data-review-rating='good']").click();
   await expect(view.getByTestId("degree-next")).toBeEnabled();

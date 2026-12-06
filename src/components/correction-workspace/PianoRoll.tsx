@@ -24,6 +24,8 @@ export interface PianoRollProps {
   rangeMin: number;
   rangeMax: number;
   mode: "check" | "edit";
+  /** V430-W5: the cards outside the save range — their notes are dimmed. */
+  outsideRangeCardIds?: ReadonlySet<string>;
   selectedCard?: CorrectionCard;
   selectedNoteIds: ReadonlySet<string>;
   warnNoteIds: ReadonlySet<string>;
@@ -38,6 +40,8 @@ export interface PianoRollProps {
   onCommit: (result: EditResult) => void;
   onSelectNotes: (ids: string[], how: "replace" | "add" | "toggle") => void;
   onSelectCard: (cardId: string) => void;
+  /** V430-W1: a press in the code mode chooses the card at that place; the workspace adds the sound. */
+  onCardClick?: (cardId: string) => void;
   onPlayPitch: (pitch: number) => void;
   onAdd: (cardId: string, pitch: number) => void;
   onMelodyLine: (pitch: number) => void;
@@ -45,7 +49,11 @@ export interface PianoRollProps {
 
 type Gesture =
   | { kind: "paint"; op: "exclude" | "restore"; ids: Set<string>; pointerId: number }
-  | { kind: "move"; ids: string[]; noteId: string; startY: number; semitones: number; pointerId: number }
+  | { kind: "move"; ids: string[]; noteId: string; startY: number; semitones: number; pointerId: number; checkPick?: boolean }
+  /** V430-W3: the code mode's press on empty space — it chooses the card there and draws no box. */
+  | { kind: "card"; beat: number; moved: boolean; pointerId: number }
+  /** V430-FIX1 §4: the Vault's code mode presses a note only to pick its card; no pitch move starts. */
+  | { kind: "pick"; cardId: string; pointerId: number }
   | { kind: "marquee"; from: { beat: number; pitch: number }; to: { beat: number; pitch: number }; add: boolean; moved: boolean; pointerId: number }
   | { kind: "line"; pointerId: number };
 
@@ -86,7 +94,6 @@ export function PianoRoll(props: PianoRollProps) {
     }
     const note = noteAt(event);
     if (note) {
-      if (props.present.context.savedProgression && mode === "check" && !event.ctrlKey && !event.metaKey && !event.shiftKey && event.button===0) { props.onSelectCard(note.cardId); props.onPlayPitch(note.pitch); return; }
       if (event.button === 2) {
         gesture.current = { kind: "paint", op: "exclude", ids: new Set([note.id]), pointerId: event.pointerId };
         props.onPreview(paintResult("exclude", gesture.current.ids).model);
@@ -96,9 +103,14 @@ export function PianoRoll(props: PianoRollProps) {
       } else if (event.shiftKey || event.ctrlKey || event.metaKey) {
         props.onSelectNotes([note.id], event.ctrlKey || event.metaKey ? "toggle" : "add");
         return;
+      } else if (mode === "check" && props.present.context.savedProgression) {
+        // V430-FIX1 §4: the Vault's code mode keeps its old press — releasing picks the note's card and nothing
+        // else. Dragging does not start the pitch move; the capture's 確かめる and 音を編集 still do.
+        gesture.current = { kind: "pick", cardId: note.cardId, pointerId: event.pointerId };
       } else {
         const ids = props.selectedNoteIds.has(note.id) ? [...props.selectedNoteIds] : [note.id];
-        gesture.current = { kind: "move", ids, noteId: note.id, startY: point.y, semitones: 0, pointerId: event.pointerId };
+        // V430-W1: in the code mode a press that does not move chooses the card and sounds no note.
+        gesture.current = { kind: "move", ids, noteId: note.id, startY: point.y, semitones: 0, pointerId: event.pointerId, checkPick: mode === "check" };
       }
       event.currentTarget.setPointerCapture?.(event.pointerId);
       return;
@@ -110,9 +122,14 @@ export function PianoRoll(props: PianoRollProps) {
       if (card) props.onAdd(card.id, point.pitch);
       return;
     }
+    // V430-W3: the code mode drags no box; a press that does not move chooses the card at that beat.
+    if (mode === "check") {
+      gesture.current = { kind: "card", beat: point.beat, moved: false, pointerId: event.pointerId };
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      return;
+    }
     gesture.current = { kind: "marquee", from: point, to: point, add: event.shiftKey, moved: false, pointerId: event.pointerId };
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-  }
+    event.currentTarget.setPointerCapture?.(event.pointerId);  }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
     const current = gesture.current;
@@ -140,6 +157,8 @@ export function PianoRoll(props: PianoRollProps) {
         const top = (high - Math.max(current.from.pitch, point.pitch)) * rowPx;
         setMarquee({ left, top, width: Math.abs(point.beat - current.from.beat) * pxPerBeat, height: (Math.abs(point.pitch - current.from.pitch) + 1) * rowPx });
       }
+    } else if (current.kind === "card") {
+      current.moved = current.moved || Math.abs(point.beat - current.beat) * pxPerBeat >= 4;
     } else if (current.kind === "line") {
       props.onMelodyLine(Math.max(low, Math.min(high, point.pitch)));
     }
@@ -160,13 +179,20 @@ export function PianoRoll(props: PianoRollProps) {
         props.onCommit(movePitch(props.present, current.ids, current.semitones));
       } else {
         const note = props.present.notes.find((entry) => entry.id === current.noteId)!;
+        if (current.checkPick) {
+          // V430-W1: the code mode's click chooses the card there; it sounds no single note and keeps the pen.
+          props.onCardClick?.(note.cardId);
+          return;
+        }
         props.onSelectNotes([note.id], "replace");
         props.onSelectCard(note.cardId);
         if (props.present.context.savedProgression && mode === "edit") props.onCommit(deleteNotes(props.present,[note.id])); else props.onPlayPitch(note.pitch);
       }
+    } else if (current.kind === "pick") {
+      // V430-FIX1 §4: the press only picks the card, however far the pointer moved.
+      props.onCardClick?.(current.cardId);
     } else if (current.kind === "marquee") {
       if (!current.moved) {
-        if(props.present.context.savedProgression&&!current.add){const card=cardAt(current.from.beat);if(card){props.onSelectCard(card.id);props.onPlayPitch(current.from.pitch);}return;}
         if (!current.add) {
           if (props.selectedNoteIds.size === 0) props.onClearCard?.();
           props.onSelectNotes([], "replace");
@@ -181,6 +207,12 @@ export function PianoRoll(props: PianoRollProps) {
         .filter((note) => note.pitch <= top && note.pitch >= bottom && note.start < to && note.start + note.duration > from)
         .map((note) => note.id);
       props.onSelectNotes(ids, current.add ? "add" : "replace");
+    } else if (current.kind === "card") {
+      if (current.moved) return;
+      // V430-W1: the code mode's press chooses the card there and plays no single note.
+      const card = cardAt(current.beat);
+      if (card) props.onCardClick?.(card.id);
+      else if (props.selectedNoteIds.size === 0) props.onClearCard?.();
     }
   }
 
@@ -232,6 +264,7 @@ export function PianoRoll(props: PianoRollProps) {
               data-pitch={note.pitch}
               data-kind={props.present.context.savedProgression&&note.originalPitch!==undefined&&note.used ? "manual" : noteKind(note, props.warnNoteIds)}
               data-moved={note.originalPitch !== undefined || undefined}
+              data-out-of-range={props.outsideRangeCardIds?.has(note.cardId) || undefined}
               data-selected={props.selectedNoteIds.has(note.id) || undefined}
               style={{ left: note.start * pxPerBeat, width: Math.max(4, note.duration * pxPerBeat - 1), top, height: Math.max(1, rowPx - 1) }}
             />

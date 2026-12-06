@@ -547,9 +547,6 @@
 .lv-vl-head-no-midi {flex:none;white-space:nowrap;font-size:12.5px;}
 .lv-vl-controls {height:40px;padding:0 10px;border-radius:12px;}
 .lv-vl-controls-row {flex-wrap:nowrap;height:38px;align-items:center;gap:10px;}
-.lv-vl-seg {display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--lv-bg);}
-.lv-vl-seg .lv-choice {height:28px;min-height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;font-size:12.5px;}
-.lv-vl-seg .lv-choice[aria-pressed="true"] {background:var(--lv-accent-soft);color:var(--lv-accent);font-weight:700;box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--lv-accent) 45%, transparent);}
 .lv-vl-rule-info {display:inline-grid;place-items:center;width:20px;height:20px;border:1px solid var(--lv-border-strong);border-radius:50%;font-size:11px;color:var(--lv-text-muted);cursor:help;}
 .lv-vl-then {margin-top:auto;padding-top:10px;border-top:1px solid var(--lv-border);}
 [data-testid="voicing-loop-detail"] {flex:1 1 auto;min-height:110px;display:flex;flex-direction:column;}
@@ -580,7 +577,6 @@
   .lv-vl-head-inline .lv-vl-head-no-midi {font-size:11px;}
   .lv-vl-controls .lv-section-kicker {position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
   .lv-vl-controls-row {gap:8px;}
-  .lv-vl-seg .lv-choice {padding:0 8px;}
   /* The keyboard keeps its drawn height: the box no longer gives way to the panels above, the workspace
      scrolls instead (1280×720 shows the keys and the transport together at the bottom of that scroll). */
   [data-testid="voicing-loop-detail"] {min-height:72px;flex-shrink:0;}

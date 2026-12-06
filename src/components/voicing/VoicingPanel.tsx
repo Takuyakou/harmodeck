@@ -5,6 +5,7 @@ import {
   createMidiInputPianoMonitor,
   type MidiInputPianoMonitor,
 } from "../../audio/midiInputPianoMonitor";
+import { claimMidiMonitor } from "../../audio/midiMonitorClaims";
 import { heldNotes } from "../../domain/liveMidi";
 import type { ChordSymbol, ChordVoicingMemory, VoicingSnapshot } from "../../domain/types";
 import {
@@ -100,6 +101,9 @@ export function VoicingPanel({
     notes: number[];
   }>();
   const monitorRef = useRef<MidiInputPianoMonitor>();
+  /** V430-FIX3 §2: while this recorder sounds the keys, the app-wide keyboard sound steps aside. */
+  const monitorClaim = useRef<() => void>();
+  const releaseMonitorClaim = () => { monitorClaim.current?.(); monitorClaim.current = undefined; };
   const captureGeneration = useRef(0);
   const releasedSinceCandidate = useRef(false);
   // Text has no source MIDI. Ignore a malformed caller-supplied source snapshot
@@ -156,12 +160,15 @@ export function VoicingPanel({
 
   useEffect(() => () => {
     captureGeneration.current += 1;
+    releaseMonitorClaim();
     monitorRef.current?.dispose();
     monitorRef.current = undefined;
   }, []);
 
   async function startRecording() {
     if (recording || preparing) return;
+    releaseMonitorClaim();
+    monitorClaim.current = claimMidiMonitor();
     const generation = captureGeneration.current + 1;
     captureGeneration.current = generation;
     setPreparing(true);
@@ -186,6 +193,7 @@ export function VoicingPanel({
 
   async function stopRecording() {
     captureGeneration.current += 1;
+    releaseMonitorClaim();
     monitorRef.current?.dispose();
     monitorRef.current = undefined;
     setRecording(false);

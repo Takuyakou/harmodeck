@@ -4,7 +4,7 @@ test("P11 a K shape a chord cannot make plays a nearer shape with today's 「代
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?p527Status=p11-generated-fallback");
   await page.locator('[data-nav="voicing-loop"]').click();
-  await page.getByRole("button", { name: "自動生成", exact: true }).click();
+  await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   // P25-08 K4 / L4: シェル+上の三和音 falls back on some of these cards; each such card shows 「代わり」 with what it plays.
   await page.getByTestId("voicing-loop-shape-button").click();
   await page.getByTestId("voicing-loop-shape-menu").locator('[data-shape="triad"]').click();

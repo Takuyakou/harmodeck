@@ -84,7 +84,7 @@ test("P5.33 exposes independent source/study axes and explains the active rule",
   const controls = workspace.getByTestId("voicing-loop-controls");
 
   await expect(controls.locator("legend")).toHaveText(["音の出どころ", "表示"]);
-  await expect(controls.getByRole("button", { name: "自動生成", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(controls.getByRole("radio", { name: "自動生成", exact: true })).toHaveAttribute("aria-checked", "true");
   // P25-08 L1: the shape (基本 by default) and its two parts live in 「形 ▼」.
   await expect(controls.getByTestId("voicing-loop-shape-label")).toHaveText("基本");
   const menu = await openShapeMenu(workspace);
@@ -112,13 +112,13 @@ test("P5.33 exposes independent source/study axes and explains the active rule",
   await chooseShape(workspace, "basic");
   await expect(explanation).toContainText("ほかの押さえ方");
 
-  await controls.getByRole("button", { name: "元MIDI", exact: true }).click();
+  await controls.getByRole("radio", { name: "元MIDI", exact: true }).click();
   await expect(explanation).toHaveCount(0);
   await expect(controls.getByTestId("voicing-loop-shape-button")).toBeDisabled();
   await expect(workspace.getByTestId("voicing-loop-shape-menu")).toHaveCount(0);
   // P25-16 N7: the switch is inside 「形 ▼」, which cannot open here.
   await expect(controls.getByRole("switch", { name: "進行に合わせてなめらかにつなぐ", exact: true })).toHaveCount(0);
-  await controls.getByRole("button", { name: "カスタム", exact: true }).click();
+  await controls.getByRole("radio", { name: "カスタム", exact: true }).click();
   await expect(explanation).toHaveCount(0);
 });
 
@@ -209,7 +209,7 @@ test("P5.33 keeps one 88-key A0-C8 geometry across source and study changes", as
   const baseline = await keyboardGeometry(workspace);
 
   for (const source of ["元MIDI", "カスタム", "自動生成"]) {
-    await controls.getByRole("button", { name: source, exact: true }).click();
+    await controls.getByRole("radio", { name: source, exact: true }).click();
     expectStableKeyboard(await keyboardGeometry(workspace), baseline);
   }
   for (const shape of ["shell", "basic"]) {

@@ -6,6 +6,7 @@ import { chordSnapshot } from "./earStaff";
 import { ProgressionScore, type ScoreAnnotation } from "./ProgressionScore";
 import type { ScoreChordInput } from "./scoreLayout";
 import { displayChordLabel } from "./label";
+import { SegmentedControl } from "../../components/ui/controls";
 
 /** How long a chord pressed on the score sounds (seconds). */
 const CHORD_SECONDS = 1.6;
@@ -102,12 +103,15 @@ export function ResultScore({ session, play, stop, compactHeader = false, functi
     <div className="dojo-card ear-score-card" data-testid="ear-result-score">
       <div className="ear-score-bar-head">
         <h2>譜面</h2>
-        <div className="ear-seg" role="radiogroup" aria-label="譜面の音">
-          <button type="button" role="radio" aria-checked={which === "sounded"} data-on={which === "sounded" || undefined} data-testid="ear-score-which-sounded"
-            onClick={() => { stopAll(); setWhich("sounded"); }}>鳴った音</button>
-          <button type="button" role="radio" aria-checked={which === "played"} data-on={which === "played" || undefined} data-testid="ear-score-which-played" disabled={!hasPlayed}
-            onClick={() => { stopAll(); setWhich("played"); }}>自分が弾いた音</button>
-        </div>
+        <SegmentedControl<Which>
+          label="譜面の音"
+          value={which}
+          options={[
+            { value: "sounded", label: "鳴った音", testId: "ear-score-which-sounded" },
+            { value: "played", label: "自分が弾いた音", testId: "ear-score-which-played", disabled: !hasPlayed },
+          ]}
+          onChange={(next) => { stopAll(); setWhich(next); }}
+        />
         <button type="button" data-testid="ear-score-listen" onClick={listen}>譜面を見ながら聴く</button>
         {playing !== undefined ? <button type="button" data-testid="ear-score-stop" onClick={stopAll}>止める</button> : null}
         <span className="ear-help">和音を押すと、その和音が鳴ります{which === "played" ? "(自分が弾いた音)" : ""}</span>

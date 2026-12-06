@@ -428,7 +428,7 @@ export function TextUnifiedWorkspace({
                       {chunk(item.group.bars, 4).map((row, rowIndex, rows) => (
                         <div key={rowIndex} className="lv-text-intake-bars" data-testid="text-preview-row">
                           {row.map((bar) => <PreviewBarCard key={bar.number} bar={bar}
-                            selectedCardStart={selectedCardStart} disabled={disabled}
+                            selectedCardStart={selectedCardStart} disabled={disabled} beatsPerBar={unified.beatsPerBar}
                             {...(harmonyFor === undefined ? {} : { harmonyFor })}
                             onSelect={selectCard} onBarSelect={(span) => { selectSource(span, false); onSeekBar(bar.number); }}
                             {...(onCardHover === undefined ? {} : { onHover: onCardHover })}
@@ -579,10 +579,12 @@ function chunk<T>(items: readonly T[], size: number): readonly (readonly T[])[] 
 }
 
 /** One bar's face: the bar number, then a card per chord (a rest card for `_`, a red one for unreadable text). */
-function PreviewBarCard({ bar, selectedCardStart, disabled, harmonyFor, onSelect, onBarSelect, onHover, onMenu }: {
+function PreviewBarCard({ bar, selectedCardStart, disabled, beatsPerBar, harmonyFor, onSelect, onBarSelect, onHover, onMenu }: {
   readonly bar: UnifiedPreviewBar;
   readonly selectedCardStart?: number;
   readonly disabled: boolean;
+  /** V430-C2: the bar's beats, to turn each card's `data-width` into its length in beats. */
+  readonly beatsPerBar: number;
   readonly harmonyFor?: (sourceStart: number, beat?: number) => PreviewHarmony | undefined;
   readonly onSelect: (card: UnifiedPreviewCard) => void;
   readonly onBarSelect: (span: { start: number; end: number }) => void;
@@ -604,7 +606,7 @@ function PreviewBarCard({ bar, selectedCardStart, disabled, harmonyFor, onSelect
     }}>{String(bar.number)}</button>
     {bar.wholeError === undefined ? (
       <div style={{ flex: 1, display: "flex", gap: 4 }}>
-        {bar.cards.map((card, index) => <CardFace key={index} card={card}
+        {bar.cards.map((card, index) => <CardFace key={index} card={card} beatsPerBar={beatsPerBar}
           selected={selectedCardStart !== undefined && card.span.start === selectedCardStart}
           harmony={card.rest || card.error !== undefined ? undefined : harmonyFor?.(card.spanStart, card.beat)}
           disabled={disabled} onSelect={onSelect} {...(onHover === undefined ? {} : { onHover })}
@@ -631,9 +633,11 @@ const CARD_NAME_FIT_TIERS = [
   { root: 13, quality: 9.5 },
 ] as const;
 
-function CardFace({ card, selected, harmony, disabled, onSelect, onHover, onMenu }: {
+function CardFace({ card, selected, beatsPerBar, harmony, disabled, onSelect, onHover, onMenu }: {
   readonly card: UnifiedPreviewCard;
   readonly selected: boolean;
+  /** V430-C2: the bar's beats, so the card's `data-width` becomes its length in beats. */
+  readonly beatsPerBar: number;
   readonly harmony?: PreviewHarmony;
   readonly disabled: boolean;
   readonly onSelect: (card: UnifiedPreviewCard) => void;
@@ -691,9 +695,9 @@ function CardFace({ card, selected, harmony, disabled, onSelect, onHover, onMenu
     return <button type="button" data-testid="text-preview-rest" data-card-start={card.span.start} aria-label={"休符"} disabled={disabled}
       data-left={String(card.left)} data-width={String(card.width)}
       onClick={() => onSelect(card)} onContextMenu={cardMenu} onKeyDown={cardKeys} {...hover} style={{
-        flex: 1, minWidth: 0, border: "1px dashed rgb(150 170 195 / 28%)", borderRadius: 8,
+        position: "relative", flex: 1, minWidth: 0, border: "1px dashed rgb(150 170 195 / 28%)", borderRadius: 8,
         background: "transparent", color: "#7f90aa", fontSize: 12,
-      }}>{"休"}</button>;
+      }}>{"休"}<BeatDots width={card.width} beatsPerBar={beatsPerBar} /></button>;
   }
   if (card.error !== undefined) {
     const split = splitErrorText(card.written);
@@ -754,7 +758,34 @@ function CardFace({ card, selected, harmony, disabled, onSelect, onHover, onMenu
         }} />)}
       </span>
     )}
+    <BeatDots width={card.width} beatsPerBar={beatsPerBar} />
   </button>;
+}
+
+/**
+ * V430-C2: the card's length in beats, as dots at its bottom right (the voicing mark keeps the bottom left).
+ * One 5px dot per beat, one 3px dot for a half beat left over — and for any other remainder the fractional
+ * part still gets one 3px dot (a card shorter than a beat shows that one dot). Longer than 8 beats: 8 dots
+ * and a `+` where the ninth would be.
+ */
+export function beatDots(width: number, beatsPerBar: number): { readonly sizes: readonly (5 | 3)[]; readonly plus: boolean } {
+  const beats = Math.max(0, (width / 100) * beatsPerBar);
+  if (beats > 8) return { sizes: [5, 5, 5, 5, 5, 5, 5, 5] as const, plus: true };
+  const whole = Math.floor(beats + 1e-6);
+  const sizes: (5 | 3)[] = Array.from({ length: whole }, () => 5 as const);
+  if (beats - whole > 1e-6) sizes.push(3);
+  return { sizes, plus: false };
+}
+
+/** The dots of `beatDots`, and the `+` that stands in for the beats past the eighth. */
+function BeatDots({ width, beatsPerBar }: { readonly width: number; readonly beatsPerBar: number }) {
+  const { sizes, plus } = beatDots(width, beatsPerBar);
+  if (sizes.length === 0) return null;
+  return <span aria-hidden="true" data-testid="text-card-beat-dots" className="lv-text-card-beat-dots">
+    {sizes.map((size, index) => <i key={index} data-testid="text-card-beat-dot" data-size={String(size)}
+      className="lv-text-card-beat-dot" style={{ width: size, height: size }} />)}
+    {plus ? <span data-testid="text-card-beat-more" className="lv-text-card-beat-more">{"+"}</span> : null}
+  </span>;
 }
 
 /** C10: (note − 36) ÷ 48, notes outside 36–84 held at the ends. */

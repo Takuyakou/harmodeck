@@ -90,7 +90,12 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   const [loop, setLoop] = useState(false);
   const loopRef = useRef(loop);
   loopRef.current = loop;
-  const playFrom = (progression || loop) && saveRange ? Math.max(songStartBeat, (saveRange.startBar - 1) * meter) : selected?.start ?? (progression ? songStartBeat : cueCard?.start) ?? songStartBeat;
+  // V430-FIX1 §2: deciding a range turns ↻ ループ on (the range's words say 「ループもこの範囲」); dropping the
+  // range leaves the switch as it is. This covers every way the range is decided, drags included.
+  useEffect(() => { if (saveRange) setLoop(true); }, [saveRange]);
+  // V430-FIX1 §2: a range always starts the song at its first bar — in the capture and in the Vault screen.
+  const rangeStartBeat = saveRange ? Math.max(songStartBeat, (saveRange.startBar - 1) * meter) : undefined;
+  const playFrom = rangeStartBeat ?? selected?.start ?? (progression ? songStartBeat : cueCard?.start) ?? songStartBeat;
   const playBeatRef = useRef(songStartBeat);
 
   const clearEndTimer = useCallback(() => {
@@ -110,23 +115,25 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   }, [controller, invalidateSong]);
   useEffect(() => () => { invalidateSong(); }, [invalidateSong]);
 
-  const playSongRef = useRef<(beat: number, bpm?: number, clicks?: boolean, options?: { preserveFollow?: boolean }) => void>();
-  const playSong = useCallback((fromBeat: number, bpm = playBpm, clicks = metronome, requestOptions: { preserveFollow?: boolean } = {}) => {
+  const playSongRef = useRef<(beat: number, bpm?: number, clicks?: boolean, options?: { preserveFollow?: boolean; range?: SaveRange }) => void>();
+  const playSong = useCallback((fromBeat: number, bpm = playBpm, clicks = metronome, requestOptions: { preserveFollow?: boolean; range?: SaveRange } = {}) => {
     invalidateSong();
     const token = playbackTokenRef.current;
-    // V411-01 §3-3: the span ends at the save range's end where a range ends it (progression mode, or a loop), and
-    // at the song's end otherwise. The timer — not the preview's 1.1s release tail — decides that moment.
-    const rangeEndsSpan = Boolean(saveRange) && (loop || Boolean(progression));
-    const endBeat = rangeEndsSpan && saveRange ? Math.min(saveRange.endBar * meter, present.totalBeats) : present.totalBeats;
+    // V411-01 §3-3: the span ends at the save range's end where a range exists, and at the song's end otherwise.
+    // The timer — not the preview's 1.1s release tail — decides that moment.
+    // V430-FIX1 §2: a decided range is always the span (loop is switched on with it); `range` lets a decision
+    // made in this same event restart the song on the new range before React has rendered it.
+    const range = requestOptions.range ?? saveRange;
+    const endBeat = range ? Math.min(range.endBar * meter, present.totalBeats) : present.totalBeats;
     const spanMs = Math.max(0, (endBeat - fromBeat) * 60000 / bpm);
-    const rangeStart = Math.max(songStartBeat, saveRange ? (saveRange.startBar - 1) * meter : songStartBeat);
+    const rangeStart = Math.max(songStartBeat, range ? (range.startBar - 1) * meter : songStartBeat);
     spanEndBeatRef.current = endBeat;
     spanStartBeatRef.current = rangeStart;
     const request: PlaybackRequest = {
       type: "notes",
       notes: progression
-        ? progressionSongNotes(present, fromBeat, bpm, clicks, rangeEndsSpan ? saveRange : undefined)
-        : captureSongNotes(present, timeline, fromBeat, bpm, clicks, rangeEndsSpan ? saveRange : undefined),
+        ? progressionSongNotes(present, fromBeat, bpm, clicks, range)
+        : captureSongNotes(present, timeline, fromBeat, bpm, clicks, range),
       bpm,
       sound: previewSound,
     };
@@ -193,8 +200,12 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
       }
       onPlaybackError(error);
     });
-  }, [clearEndTimer, controller, firstBeat, fullSource, invalidateSong, metronome, onPlaybackError, present, previewSound, playBpm, timeline, progression, saveRange, loop, meter, songStartBeat, setFollow, smoothScrollToBeat]);
+  }, [clearEndTimer, controller, firstBeat, fullSource, invalidateSong, metronome, onPlaybackError, present, previewSound, playBpm, timeline, progression, saveRange, meter, songStartBeat, setFollow, smoothScrollToBeat]);
   playSongRef.current = playSong;
+  // V430-FIX1 §2: a range decided while the song plays starts over at the range's first bar, towards its end.
+  const playRangeStart = useCallback((range: SaveRange) => {
+    playSong(Math.max(songStartBeat, (range.startBar - 1) * meter), undefined, undefined, { preserveFollow: true, range });
+  }, [meter, playSong, songStartBeat]);
   const toggleSong = useCallback(() => {
     if (playingRef.current) { stopPlayback(); return; }
     const rewind = rewindToStartRef.current;
@@ -272,7 +283,7 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
 
   return {
     playback, songPlaying, startedAt, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
-    loop, setLoop, playFrom, stopPlayback, stopFollow, playSong, toggleSong, goToStart, playNotes, playCard,
+    loop, setLoop, playFrom, stopPlayback, stopFollow, playSong, playRangeStart, toggleSong, goToStart, playNotes, playCard,
     auditionCard, cardNotesOf, cardPlaying, metronome, globalBpm, playingRef, playBeatRef, cueCard,
     spanEndBeatRef, clearRewindToStart,
   };

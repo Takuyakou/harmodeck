@@ -88,7 +88,7 @@ test("P5.19 preserves a completed Root Motion session through History persistenc
   await view.getByTestId("root-motion-listen").click();
   // The answer is checked at once, and the first answer stays as evidence.
   await expect(view.getByRole("group", { name: "答え" })).toBeVisible({ timeout: 20_000 });
-  await view.getByRole("group", { name: "答え" }).getByRole("button", { name: "同じ", exact: true }).click();
+  await view.getByRole("group", { name: "答え" }).getByRole("radio", { name: "同じ", exact: true }).click();
   await view.getByTestId("root-motion-submit").click();
   await expect(view.getByTestId("root-motion-first-answer")).toBeVisible();
 

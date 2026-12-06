@@ -10,7 +10,9 @@ import { assertNoHorizontalOverflow, openApp } from "./helpers/app";
  */
 const HOME = "[data-testid='bass-practice-home']";
 const PURPLE = "rgb(167, 156, 255)";
-const ON_PURPLE = "rgb(23, 18, 58)";
+/** V430-FIX1c §2: the chosen ground is the shared pill; only its colour is the Bass purple (--bp-accent-soft). */
+const SEGMENT_BG = "rgb(42, 37, 80)";
+const SEGMENT_TEXT = "rgb(232, 227, 255)";
 const PRACTICE_FILE = "loop-vault:practice-v1:data";
 
 async function openHome(page: Page) {
@@ -27,25 +29,39 @@ test("the instrument settings choose with the Bass purple and stay usable", asyn
   await page.setViewportSize({ width: 1440, height: 900 });
   await openHome(page);
 
-  for (const [label, pressed] of [["弦", "4 弦"], ["利き手", "右利き"], ["フレット", "0〜12"]] as const) {
-    const chosen = segment(page, label).filter({ hasText: pressed });
-    await expect(chosen).toHaveAttribute("aria-pressed", "true");
+  for (const [label, chosenText] of [["弦", "4 弦"], ["利き手", "右利き"], ["フレット", "0〜12"]] as const) {
+    const chosen = segment(page, label).filter({ hasText: chosenText });
+    await expect(chosen).toHaveAttribute("aria-checked", "true");
+    // V430-FIX2: the pill mounts a frame after the switch, so the chosen ground fades from the purple to
+    // transparent; read the settled colour, not a frame of that fade.
+    await chosen.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+    });
     const style = await chosen.evaluate((element) => {
       const computed = getComputedStyle(element);
-      return { background: computed.backgroundColor, color: computed.color, transition: computed.transition };
+      const pill = element.parentElement?.querySelector<HTMLElement>("[data-segment-pill]");
+      return {
+        background: computed.backgroundColor,
+        color: computed.color,
+        transition: computed.transition,
+        pill: pill ? getComputedStyle(pill).backgroundColor : null,
+      };
     });
-    expect(style.background, label).toBe(PURPLE);
-    expect(style.color, label).toBe(ON_PURPLE);
-    expect(style.transition).toContain("background-color 0.16s");
+    // V430-FIX1c §2: the chosen ground is the shared pill (transparent button), and the words take the
+    // Bass text colour; the shared motion is the one every switch uses.
+    expect(style.background, label).toBe("rgba(0, 0, 0, 0)");
+    expect(style.color, label).toBe(SEGMENT_TEXT);
+    expect(style.transition).toContain("background-color 0.18s");
+    expect(style.pill, label).toBe(SEGMENT_BG);
     // The unchosen ones keep the plain ground; nothing but the chosen setting is filled.
-    const other = segment(page, label).filter({ hasNotText: pressed });
+    const other = segment(page, label).filter({ hasNotText: chosenText });
     expect(await other.first().evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
   }
 
   // Keyboard: the focused segment takes Enter itself and the fretboard follows the instrument.
   await segment(page, "弦").filter({ hasText: "5 弦" }).focus();
   await page.keyboard.press("Enter");
-  await expect(segment(page, "弦").filter({ hasText: "5 弦" })).toHaveAttribute("aria-pressed", "true");
+  await expect(segment(page, "弦").filter({ hasText: "5 弦" })).toHaveAttribute("aria-checked", "true");
   expect(await page.locator(".lv-bh-string").count()).toBe(5);
   await segment(page, "利き手").filter({ hasText: "左利き" }).click();
   await expect(page.locator(".lv-bh-fretboard")).toHaveAttribute("data-handedness", "left");
@@ -59,9 +75,9 @@ test("the instrument settings choose with the Bass purple and stay usable", asyn
   await expect(modebar(page)).toBeVisible();
   await modebar(page).getByRole("button", { name: /Bass Practice/ }).click();
   await expect(page.locator(HOME)).toBeVisible();
-  await expect(segment(page, "弦").filter({ hasText: "5 弦" })).toHaveAttribute("aria-pressed", "true");
-  await expect(segment(page, "利き手").filter({ hasText: "左利き" })).toHaveAttribute("aria-pressed", "true");
-  await expect(segment(page, "フレット").filter({ hasText: "5〜17" })).toHaveAttribute("aria-pressed", "true");
+  await expect(segment(page, "弦").filter({ hasText: "5 弦" })).toHaveAttribute("aria-checked", "true");
+  await expect(segment(page, "利き手").filter({ hasText: "左利き" })).toHaveAttribute("aria-checked", "true");
+  await expect(segment(page, "フレット").filter({ hasText: "5〜17" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("the 3-step stage replaces the practice badges across all five practices (P23-62..64)", async ({ page }) => {

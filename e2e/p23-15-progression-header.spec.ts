@@ -1,4 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
+﻿import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
 import { assertNoHorizontalOverflow, dropMidi, openApp, openCapture, openVault, chooseTextSetting } from "./helpers/app";
@@ -190,7 +190,7 @@ test("S1b: with the Vault's preview open the toast sits at the right bottom too"
     });
     console.log(`S1_VAULT_TOAST_${size.width}:`, JSON.stringify(measured));
     // P26 C12o: the same right bottom as the Voicing Loop's toast.
-    expect(Math.abs(measured.right - 16), `${size.width}: right edge`).toBeLessThanOrEqual(1);
+    expect(Math.abs(measured.right - 24), `${size.width}: right edge`).toBeLessThanOrEqual(1);
     await captureReportShot(page, `p23-59-assets/s1-vault-toast-${size.width}.png`);
     await expect(page.locator(".lv-toast")).toHaveCount(0, { timeout: 15_000 });
   }

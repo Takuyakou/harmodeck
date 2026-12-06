@@ -22,4 +22,12 @@ describe("練習の鍵盤の高さ", () => {
     // a keyboard so narrow that the ratio would give less than the old height
     expect(keyboardKeyHeight({ width: 300, whiteKeys: 22, room: 500, narrowWindow: false })).toBe(112);
   });
+
+  it("画面の下限(210)は、部屋が足りなくても勝つ(V430-FIX1 §5)。下限を渡さなければ今までどおり", () => {
+    // 1440×900 の実測: 鍵盤の幅 1140、白鍵 22、部屋 286 → 218
+    expect(keyboardKeyHeight({ width: 1140, whiteKeys: 22, room: 286, narrowWindow: false, least: 210 })).toBe(218);
+    // 楽譜の欄が高くなって部屋が 165 になっても、210 を下回らない
+    expect(keyboardKeyHeight({ width: 1140, whiteKeys: 22, room: 165, narrowWindow: false, least: 210 })).toBe(210);
+    expect(keyboardKeyHeight({ width: 1140, whiteKeys: 22, room: 165, narrowWindow: false })).toBe(165);
+  });
 });

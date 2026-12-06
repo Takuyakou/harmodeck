@@ -300,23 +300,24 @@ describe("CaptureView result (the correction workspace, P10.0-07)", () => {
 
   it("V411-02 §3-4-6: pressing the chosen segment again lets the range go", async () => {
     const view = await renderCapture(workspaceAnalysis());
-    const chip = () => view.container.querySelector('[data-testid="correction-range-chip"]');
+    // V430-W5: the range's only picture is the band on the bar row; the chip is gone.
+    const band = () => view.container.querySelector('[data-testid="correction-range-band"]');
     const segments = () => [...view.container.querySelectorAll<HTMLButtonElement>('[data-testid="correction-segment"]')];
-    expect(chip()).toBeNull();
+    expect(band()).toBeNull();
 
     await act(async () => segments()[0]!.click());
-    expect(chip()).not.toBeNull();
+    expect(band()).not.toBeNull();
 
     // 同じ帯をもう一度: 選択が外れる。
     await act(async () => segments()[0]!.click());
-    expect(chip()).toBeNull();
+    expect(band()).toBeNull();
 
     // A different band still takes the range.
     await act(async () => segments()[0]!.click());
     const labels = segments().map((segment) => segment.textContent);
     if (segments()[1]) {
       await act(async () => segments()[1]!.click());
-      expect(chip()).not.toBeNull();
+      expect(band()).not.toBeNull();
       expect(labels.length).toBeGreaterThan(0);
     }
     await view.dispose();

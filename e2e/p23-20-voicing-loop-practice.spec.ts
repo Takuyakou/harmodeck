@@ -217,7 +217,7 @@ test("C1: the top band is two groups, the degree carries the role colour, and th
   const controls = page.getByTestId("voicing-loop-controls");
   await expect(controls.locator("legend")).toHaveText(["音の出どころ", "表示"]);
   for (const name of ["保存した音", "元MIDI", "カスタム", "自動生成"]) {
-    await expect(controls.getByRole("button", { name, exact: true })).toBeVisible();
+    await expect(controls.getByRole("radio", { name, exact: true })).toBeVisible();
   }
   await expect(controls.getByTestId("voicing-loop-shape-button")).toBeVisible();
   // P25-16 N7: 「なめらかにつなぐ」 is in 「形 ▼」 now. P26 C12f: 運指 is a named button, not a switch.

@@ -1,7 +1,7 @@
 import { displayChordLabel } from "../../ui/chordText";
 import { useRef, useState, type ReactNode } from "react";
 import { FoldDrawer } from "./FoldDrawer";
-import { useReserveBottomSpace } from "../notifications";
+
 import { Check, Save } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { Button, useSaveButtonState } from "../ui";
@@ -47,9 +47,7 @@ export const rangeLabel = (range: SaveRange) => range.startBar === range.endBar 
  * Spec v2.4 §10.1: the save form for the chosen range, pinned to the bottom of the right
  * panel (P10.2 §10.3): the range and 範囲を外す, the names, the new song's name (P23-16 W3), Vault に保存 and 「おすすめの範囲」.
  */
-function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGoToCard, onSaved, whole = false, rangeChip }: {
-  /** C9c: the chosen range's chip (× drops it), right above 名前. */
-  rangeChip?: ReactNode;
+function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGoToCard, onSaved, whole = false }: {
   model: CorrectionModel;
   timeline: readonly ChordTimelineItem[];
   range: SaveRange;
@@ -62,9 +60,9 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
 }) {
   const [problems, setProblems] = useState<SaveProblem[]>();
   const saveBtn = useSaveButtonState();
-  // P26 C12o: the toast sits above the save buttons (not the whole panel).
+  // V430-FIX1 §3: the toast goes to the screen's bottom-right corner. The save buttons no longer reserve that
+  // space (the reservation used to lift the toast into this form, over the save-range sentence).
   const actionsRef = useRef<HTMLDivElement>(null);
-  useReserveBottomSpace(actionsRef, true, true);
   const cards = cardsInRange(model, range);
   // V420-UI-3: 「詳しい設定」 opens by itself on the first visit; the choice stays while the range changes.
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -104,7 +102,7 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
         <h4 className="lv-cw-h4">
           保存する範囲{" "}
           <span className="lv-cw-save-range" data-testid="correction-save-range">
-            {whole ? `曲全体（${rangeLabel(range)}）` : `${rangeLabel(range)}・${cards.length}枚`}{saved ? <span className="lv-cw-saved">保存済み</span> : null}
+            {whole ? `曲全体（${rangeLabel(range)}）` : <>{rangeLabel(range)}（{cards.length}コード）・ループもこの範囲</>}{saved ? <span className="lv-cw-saved">保存済み</span> : null}
           </span>
         </h4>
         {/* P10.3 §3: 範囲を外す is the × on the range chip in the control bar. */}
@@ -138,7 +136,6 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
           <FoldDrawer open={advancedOpen}><div className="lv-cw-adv-body">{bassline}</div></FoldDrawer>
         </div>
       ) : null}
-      {rangeChip}
       <div ref={actionsRef} className="lv-cw-save-actions">
         <span className="sr-only" data-testid="save-progression-note">{SAVE_NOTE}</span>
         <label className="lv-cw-save-name">
@@ -167,7 +164,6 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
 /** P10.1 §8 / P10.2 §10.3: the save panel when there is nothing to save (no cards at all). */
 export function NoSaveRange() {
   const actionsRef = useRef<HTMLDivElement>(null);
-  useReserveBottomSpace(actionsRef, true, true);
   return (
     <section className="lv-cw-save" aria-label="保存" data-testid="correction-save-form" data-empty>
       <div className="lv-cw-row-between">
@@ -261,7 +257,6 @@ export function WorkspaceSaveForm(props:Parameters<typeof CaptureWorkspaceSaveFo
 function ProgressionSaveForm({options:o}:{options:ProgressionSaveOptions}) {
   const [version,setVersion]=useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
-  useReserveBottomSpace(actionsRef, true, true);
   const saveBtn = useSaveButtonState();
   const [scope,setScope]=useState<'whole'|'range'>(o.range?'range':'whole');
   const defaultName=(range:boolean)=>range&&o.range?`${progressionName(o.base).replace(/[（(].*$/,'')}（${rangeLabel(o.range)}・別の版 1）`:`${progressionName(o.base).replace(/[（(].*$/,'')}（別の版 1）`;
@@ -271,6 +266,15 @@ function ProgressionSaveForm({options:o}:{options:ProgressionSaveOptions}) {
   const selectedChanged=Boolean(o.selectedCardId&&o.onResetSelected&&changed.some(c=>c.id===o.selectedCardId));
   const dirty=o.changes>0;
   return <section className="lv-cw-save" data-mode="progression" aria-label="保存" data-testid="correction-save-form">
+    {/* V430-W5: the save range's words live here, the one place that says what a save covers. */}
+    <h4 className="lv-cw-h4">
+      保存する範囲{" "}
+      <span className="lv-cw-save-range" data-testid="correction-save-range">
+        {o.range
+          ? `${rangeLabel(o.range)}（${cardsInRange(o.model, o.range).length}コード）・ループもこの範囲`
+          : `曲全体（${rangeLabel({ startBar: o.base.startBar ?? o.base.chords[0]?.bar ?? 1, endBar: o.base.endBar ?? Math.ceil(o.model.totalBeats / o.model.context.meter) })}）`}
+      </span>
+    </h4>
     <div className="lv-cw-save-state-row">
       <span className="lv-cw-save-state" data-dirty={dirty||undefined}>
         <span className="lv-cw-save-dot" aria-hidden="true" />

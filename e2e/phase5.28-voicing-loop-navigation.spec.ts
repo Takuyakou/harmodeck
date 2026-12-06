@@ -34,7 +34,7 @@ test("P5.28 direct sidebar entry shows the inline Vault selector and Text fallba
   await expect(page.getByRole("heading", { name: "練習する進行" })).toBeVisible();
   await expect(page.getByRole("searchbox", { name: "進行を検索" })).toBeVisible();
   await expect(page.getByText("まだ進行がありません")).toBeVisible();
-  await expect(page.getByRole("button", { name: "元MIDI" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "元MIDI" })).toHaveCount(0);
   await expect(page.locator("#voicing-loop-bpm")).toHaveCount(0);
   await assertNoHorizontalOverflow(page);
 
@@ -71,8 +71,8 @@ test("P5.28 Text handoff becomes a recent one-click Vault source without picker 
   // P26 C12y-fix: a save from Voicing Loop's 「テキストで入力」 goes straight back to Voicing Loop.
   const workspace = page.getByTestId("voicing-loop-workspace");
   await expect(workspace.getByRole("heading", { level: 2, name: "C", exact: true })).toBeVisible();
-  await expect(workspace.getByRole("button", { name: "自動生成", exact: true }))
-    .toHaveAttribute("aria-pressed", "false");
+  await expect(workspace.getByRole("radio", { name: "自動生成", exact: true }))
+    .toHaveAttribute("aria-checked", "false");
   // P23-32 K4: no practice BPM field; the saved 120 goes to the header's 共通 BPM.
   await expect(workspace.locator("#voicing-loop-bpm")).toHaveCount(0);
   await expect(page.getByTestId("global-bpm-value")).toHaveAttribute("aria-valuenow", "120");

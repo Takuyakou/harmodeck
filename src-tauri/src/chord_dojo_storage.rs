@@ -604,7 +604,10 @@ fn read_document(path: &Path) -> Result<ChordDojoStoredDocument, String> {
 }
 
 fn content_token(contents: &str) -> String {
-    format!("sha256-{:x}", Sha256::digest(contents.as_bytes()))
+    // sha2 0.11 no longer prints the digest as hex, so the bytes are put out one by one.
+    let digest = Sha256::digest(contents.as_bytes());
+    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("sha256-{hex}")
 }
 
 fn read_bounded_utf8(path: &Path, maximum: u64) -> Result<String, String> {

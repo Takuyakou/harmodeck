@@ -172,8 +172,10 @@
 .bass-echo-step-no::before {content:attr(data-no);}
 
 /* P23-28 F4/F6/F7: the Bass purple (the same value as the home's --bh-accent), one shape for the boxes,
-   and the practice's own 7 days at the bottom of the right column. */
-.bass-practice-shell { --bp-accent:#a79cff; --bp-accent-soft:#2a2550; --bp-on-accent:#17123a; --bp-accent-deep:#5a4fcf; }
+   and the practice's own 7 days at the bottom of the right column.
+   V430-FIX1c §2: every shared switch in Bass Practice (home and practice screen) takes the Bass purple. */
+.bass-practice-shell { --bp-accent:#a79cff; --bp-accent-soft:#2a2550; --bp-on-accent:#17123a; --bp-accent-deep:#5a4fcf;
+  --lv-segment-on-bg: var(--bp-accent-soft, #2a2550); --lv-segment-on-text: #e8e3ff; }
 
 /* F4: every box in the right column is 14px corners, the surface, 14px inside, with a 14px heading.
    The column itself stops painting a face so the boxes read as boxes on the page. */

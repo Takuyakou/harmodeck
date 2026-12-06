@@ -1,5 +1,7 @@
 import { createContext, Fragment, useContext, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { Check } from "lucide-react";
+import { SegmentedControl } from "../../../components/ui/controls";
 import { useEchoActive } from "../ui/EchoPracticeFrame";
 import { fretboardPositions } from "../domain/mapping";
 import { STANDARD_BASS_TUNINGS } from "../domain/constants";
@@ -17,8 +19,8 @@ export function StageFrame({ step, keys, tone, children, testId, state }: {
   readonly step: StageStep;
   /** The keys line at the very bottom (「Space 聴く · R 録って弾く」). */
   readonly keys?: string;
-  /** "good" lights the stage green behind a good result. */
-  readonly tone?: "good";
+  /** "good" lights the stage green behind a good result; "perfect" lights it brighter. */
+  readonly tone?: "good" | "perfect";
   readonly children: ReactNode;
   readonly testId?: string;
   /** Mirrors the practice's own state for tests (data-practice-state). */
@@ -61,7 +63,7 @@ export function StagePlayButton({ playing, label, ...props }: ButtonHTMLAttribut
   readonly label: string;
 }) {
   return (
-    <button type="button" className="bp-play" aria-label={label} {...props}>
+    <button type="button" className="bp-play" aria-label={label} aria-pressed={playing} {...props}>
       {playing
         ? <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="5" y="5" width="12" height="12" rx="2" fill="currentColor" /></svg>
         : <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M8 5.5v15l12-7.5z" fill="currentColor" /></svg>}
@@ -200,10 +202,24 @@ export function StageCount({ beats, current }: { readonly beats: number; readonl
 
 export interface ResultFact { readonly text: string; readonly tone?: "ok" | "ng" | "warn" | "mute"; }
 
-export function StageResultHead({ big, label, facts }: { readonly big: string; readonly label: string; readonly facts: readonly ResultFact[] }) {
+/** V430-FIX1b §3-3: 「全部合いました」 for a perfect take, 「よく合っています」 for a good one. */
+export type StageVerdict = "perfect" | "good";
+const VERDICT_WORDS: Readonly<Record<StageVerdict, string>> = { perfect: "全部合いました", good: "よく合っています" };
+
+/**
+ * V430-FIX1b §3-3: the numbers and words, with the verdict band above them. The band appears with the result
+ * itself (never added later), so nothing under it moves when it arrives.
+ */
+export function StageResultHead({ big, label, facts, verdict }: { readonly big: string; readonly label: string; readonly facts: readonly ResultFact[]; readonly verdict?: StageVerdict }) {
   return (
     <>
-      <p className="bp-big" data-testid="bp-result-big"><b>{big}</b><span>{label}</span></p>
+      {verdict ? (
+        <p className="bp-verdict" data-testid="bp-verdict" data-verdict={verdict} role="status">
+          <span className="bp-verdict-mark" aria-hidden="true"><Check size={20} /></span>
+          <b>{VERDICT_WORDS[verdict]}</b>
+        </p>
+      ) : null}
+      <p className="bp-big" data-testid="bp-result-big" data-verdict={verdict}><b>{big}</b><span>{label}</span></p>
       <ul className="bp-facts" data-testid="bp-result-facts">
         {facts.map((fact) => <li key={fact.text}>{fact.tone ? <i data-tone={fact.tone} aria-hidden="true" /> : null}{fact.text}</li>)}
       </ul>
@@ -222,15 +238,18 @@ export function StageRatingChoice({ value, onChange, prompt }: {
   readonly prompt: string;
 }) {
   return (
-    <div className="bp-rating" role="group" aria-label="評価">
+    <div className="bp-rating">
       <span>{prompt}</span>
-      <span className="bp-rating-seg">
-        {STAGE_RATINGS.map((rating, index) => (
-          <button key={rating} type="button" data-review-rating={rating} aria-pressed={value === rating} onClick={() => onChange(rating)}>
-            {RATING_LABELS[rating]}<span className="sr-only"> ({index + 1})</span>
-          </button>
-        ))}
-      </span>
+      <SegmentedControl<StageRating>
+        label="評価"
+        value={value}
+        options={STAGE_RATINGS.map((rating, index) => ({
+          value: rating,
+          label: <>{RATING_LABELS[rating]}<span className="sr-only"> ({index + 1})</span></>,
+          data: { "data-review-rating": rating },
+        }))}
+        onChange={onChange}
+      />
     </div>
   );
 }

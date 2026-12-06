@@ -35,7 +35,6 @@ export interface ChordCardProps {
   outOfRange: boolean;
   inRange: boolean;
   startCue: boolean;
-  rangeFrom: boolean;
   onPointerEnter: () => void;
   onContextMenu: (event: MouseEvent<HTMLButtonElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
@@ -44,7 +43,7 @@ export interface ChordCardProps {
 }
 
 export function ChordCard({
-  card, pxPerBeat, meter, selected, progression, change, harmony, showDegree = true, outOfRange, inRange, startCue, rangeFrom,
+  card, pxPerBeat, meter, selected, progression, change, harmony, showDegree = true, outOfRange, inRange, startCue,
   onPointerEnter, onContextMenu, onKeyDown, onClick, onDoubleClick,
 }: ChordCardProps) {
   const width = card.duration * pxPerBeat - 2;
@@ -71,7 +70,6 @@ export function ChordCard({
       data-out-of-range={outOfRange || undefined}
       data-in-range={inRange || undefined}
       data-start-cue={startCue || undefined}
-      data-range-from={rangeFrom || undefined}
       onPointerEnter={onPointerEnter}
       onContextMenu={onContextMenu}
       onKeyDown={onKeyDown}

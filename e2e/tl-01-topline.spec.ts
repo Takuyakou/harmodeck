@@ -7,7 +7,7 @@ test.describe("TL-01 トップライン", () => {
       await page.setViewportSize(size);
       await page.goto("/?p527Status=p533-rules");
       await page.locator('[data-nav="voicing-loop"]').click();
-      await page.getByRole("button", { name: "自動生成", exact: true }).click();
+      await page.getByRole("radio", { name: "自動生成", exact: true }).click();
       const trigger = page.getByTestId("voicing-loop-shape-button");
       const menu = page.getByTestId("voicing-loop-shape-menu");
       const smooth = menu.getByTestId("voicing-loop-shape-smooth").getByRole("switch");
@@ -70,7 +70,7 @@ test.describe("TL-01 トップライン", () => {
     await page.goto("/?p527Status=p533-rules");
     await page.locator('[data-nav="voicing-loop"]').click();
     const workspace = page.getByTestId("voicing-loop-workspace");
-    await page.getByRole("button", { name: "自動生成", exact: true }).click();
+    await page.getByRole("radio", { name: "自動生成", exact: true }).click();
     await expect(workspace.getByTestId("voicing-loop-event")).toHaveCount(8);
     const trigger = page.getByTestId("voicing-loop-shape-button");
     const menu = page.getByTestId("voicing-loop-shape-menu");

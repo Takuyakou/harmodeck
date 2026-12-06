@@ -276,7 +276,10 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
             {askedBars !== undefined && drillRead.chart.bars !== askedBars
               ? <p className="cd-warn" data-testid="cd-bars-warn">頼んだのは {askedBars} 小節ですが、返事は {drillRead.chart.bars} 小節です。このままでも練習できます。</p>
               : null}
-            <ChartCards pack={drillRead.pack} chords={drillRead.chart.chords} voicings={drillVoicingsFor(drillRead.pack, drillRead.chart)} sound={sound} showNotes={drillRead.pack.kind === "comping"} />
+            {/* V430-FIX1d §2: the cards are all here, but the box keeps four rows and scrolls inside it. */}
+            <div className="cd-chart-scroll">
+              <ChartCards pack={drillRead.pack} chords={drillRead.chart.chords} voicings={drillVoicingsFor(drillRead.pack, drillRead.chart)} sound={sound} showNotes={drillRead.pack.kind === "comping"} />
+            </div>
             {drillRead.pack.kind === "comping"
               ? <DrillLane pattern={drillRead.pack.pattern} slotsPerBeat={drillRead.pack.slotsPerBeat} beatsPerBar={beatsPerBarOf(drillRead.pack.timeSignature)} currentBar={-1} />
               : <SequenceLane lines={drillRead.pack.lines} slotsPerBeat={drillRead.pack.slotsPerBeat} beatsPerBar={beatsPerBarOf(drillRead.pack.timeSignature)}

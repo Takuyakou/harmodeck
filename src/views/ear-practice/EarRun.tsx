@@ -32,6 +32,15 @@ const perfNow = () => globalThis.performance.now();
 
 /** The room between the two staves: four lines apart, so the treble clef does not reach into the bass staff. */
 const EAR_STAFF_GAP = 48;
+/**
+ * V430-FIX1 §5: on the wide, tall stage the keys are never drawn under 210 px — the score column gives up the
+ * room (its own CSS height is fixed) instead of squashing the keyboard. A window shorter than this cannot hold
+ * the three rows and such a keyboard, so it keeps the old smallest height.
+ */
+const EAR_KEYBOARD_LEAST_HEIGHT = 210;
+const earKeyboardLeastHeight = () => globalThis.innerWidth >= 1360 && globalThis.innerHeight >= 860
+  ? EAR_KEYBOARD_LEAST_HEIGHT
+  : undefined;
 const MARK_TEXT: Record<EarMark, string> = { ok: "✓", retry: "△", name: "名", key: "鍵" };
 const MARK_LABEL: Record<EarMark, string> = { ok: "一発", retry: "弾き直し", name: "名前を見た", key: "鍵盤を見た" };
 
@@ -114,7 +123,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
       if (svgBox.width <= 0) return;
       // What the wrapper holds besides the keys (its padding, the heading, the frame): it does not depend on the key height.
       const chrome = end.getBoundingClientRect().top - wrapperBox.top + parseFloat(getComputedStyle(wrapper).paddingBottom) - svgBox.height;
-      const next = keyboardKeyHeight({ width: svgBox.width, whiteKeys, room: wrapper.clientHeight - chrome, narrowWindow: globalThis.innerWidth <= 1023 });
+      const next = keyboardKeyHeight({ width: svgBox.width, whiteKeys, room: wrapper.clientHeight - chrome, narrowWindow: globalThis.innerWidth <= 1023, least: earKeyboardLeastHeight() });
       setKeyHeight((current) => (current === next ? current : next));
     };
     measure();

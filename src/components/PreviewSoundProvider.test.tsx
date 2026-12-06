@@ -9,6 +9,13 @@ import {
   usePreviewSound,
 } from "./PreviewSoundProvider";
 
+// V430-FIX1 §1: the provider hands the switch's sound to the MIDI keyboard monitor.
+vi.mock("../audio/midiInputPianoMonitor", () => ({
+  setMidiMonitorSound: vi.fn(),
+}));
+
+import { setMidiMonitorSound } from "../audio/midiInputPianoMonitor";
+
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -29,6 +36,7 @@ function SoundConsumer({ id }: { id: string }) {
 describe("PreviewSoundProvider", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    vi.mocked(setMidiMonitorSound).mockClear();
   });
 
   it("shares, persists, and stops playback when the sound changes", async () => {
@@ -42,6 +50,9 @@ describe("PreviewSoundProvider", () => {
         <SoundConsumer id="view" />
       </PreviewSoundProvider>,
     ));
+
+    // V430-FIX1 §1: the startup value reaches the keyboard monitor.
+    expect(setMidiMonitorSound).toHaveBeenLastCalledWith("piano");
 
     const header = container.querySelector<HTMLButtonElement>(
       '[data-consumer="header"]',
@@ -58,6 +69,7 @@ describe("PreviewSoundProvider", () => {
     expect(view?.textContent).toBe("electric-piano");
     expect(controller.stop).toHaveBeenCalledOnce();
     expect(loadPreviewSound()).toBe("electric-piano");
+    expect(setMidiMonitorSound).toHaveBeenLastCalledWith("electric-piano");
 
     await act(async () => root.unmount());
   });

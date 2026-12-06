@@ -88,9 +88,58 @@ export async function chooseFirstCandidate(page: Page): Promise<void> {
   await expect(workspace.getByTestId("correction-save-form")).toBeVisible();
 }
 
+/**
+ * V430-W5: the save range is drawn on the bar row — press a bar, move 4px sideways, drag to another bar.
+ * The bars are counted from 1 (bar 2 is the second one).
+ */
+export async function dragSaveRange(page: Page, fromBar: number, toBar: number): Promise<void> {
+  const workspace = page.getByTestId("correction-workspace");
+  // The bar row scrolls with the song: bring the first bar into view, then measure where the bars are.
+  await workspace.evaluate(async (root, bar) => {
+    const scroller = root.querySelector<HTMLElement>('[data-testid="correction-timeline-scroll"]')!;
+    const canvas = root.querySelector<HTMLElement>(".lv-cw-canvas")!;
+    const barPx = Number.parseFloat(getComputedStyle(canvas).getPropertyValue("--lv-cw-bar"));
+    scroller.scrollLeft = Math.max(0, (Number(bar) - 1) * barPx - 120);
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+  }, fromBar);
+  const geo = await workspace.evaluate((root) => {
+    const ruler = root.querySelector<HTMLElement>('[data-testid="correction-ruler"]')!;
+    const canvas = root.querySelector<HTMLElement>(".lv-cw-canvas")!;
+    const barPx = Number.parseFloat(getComputedStyle(canvas).getPropertyValue("--lv-cw-bar"));
+    const box = ruler.getBoundingClientRect();
+    const firstNumber = [...ruler.querySelectorAll<HTMLElement>(".lv-cw-bar-no")][0];
+    // The numbers are drawn only around the view, so the first drawn one gives the bar at the row's left edge.
+    const numberBar = Number(firstNumber?.textContent ?? "1");
+    const firstLeft = firstNumber?.getBoundingClientRect().left ?? box.left;
+    const barAtLeft = Number.isFinite(numberBar) && barPx > 0
+      ? numberBar - Math.round((firstLeft - box.left) / barPx)
+      : 1;
+    return {
+      barPx,
+      left: box.left,
+      width: box.width,
+      middle: box.top + box.height / 2,
+      barAtLeft,
+    };
+  });
+  const x = (bar: number) => {
+    const raw = geo.left + (bar - geo.barAtLeft) * geo.barPx + geo.barPx * 0.5;
+    const left = geo.left + 2;
+    const right = geo.left + geo.width - 2;
+    return Math.min(right, Math.max(left, raw));
+  };
+  // One bar: start at a quarter of it and end at three quarters, so the 4px move still happens inside it.
+  const from = fromBar === toBar ? x(fromBar) - geo.barPx * 0.25 : x(fromBar);
+  const to = fromBar === toBar ? x(fromBar) + geo.barPx * 0.25 : x(toBar);
+  await page.mouse.move(from, geo.middle);
+  await page.mouse.down();
+  await page.mouse.move(to, geo.middle, { steps: 6 });
+  await page.mouse.up();
+  await expect(workspace.getByTestId("correction-range-band")).toBeVisible();
+}
+
 /** V410-01-fix-1: fill the form's name once, then the direct save button saves and opens the Vault. */
-export async function saveChosenRange(page: Page, title: string): Promise<void> {
-  const form = page.getByTestId("correction-save-form");
+export async function saveChosenRange(page: Page, title: string): Promise<void> {  const form = page.getByTestId("correction-save-form");
   await form.getByTestId("correction-save-name").fill(title);
   await form.getByTestId("correction-save-direct").click();
   await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");

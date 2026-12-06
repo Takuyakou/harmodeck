@@ -138,9 +138,9 @@ test("P5.30 128-event timeline stays local, resumes follow, reduced-motion, and 
   await expect(workspace.locator("[data-testid='voicing-loop-event'][aria-current='step']")).toHaveCount(1);
   await page.getByRole("button", { name: "停止", exact: true }).click();
 
-  await workspace.getByRole("button", { name: "自動生成", exact: true }).click();
-  await expect(workspace.getByRole("button", { name: "自動生成", exact: true }))
-    .toHaveAttribute("aria-pressed", "true");
+  await workspace.getByRole("radio", { name: "自動生成", exact: true }).click();
+  await expect(workspace.getByRole("radio", { name: "自動生成", exact: true }))
+    .toHaveAttribute("aria-checked", "true");
   // P25-08 K7/L1: 「骨組み」 is read as シェル, chosen in 「形 ▼」.
   await workspace.getByTestId("voicing-loop-shape-button").click();
   await workspace.getByTestId("voicing-loop-shape-menu").locator('[data-shape="shell"]').click();

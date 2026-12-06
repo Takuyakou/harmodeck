@@ -343,10 +343,10 @@ describe("TextProgressionCapturePanel", () => {
     });
     expect(input(harness).value).toBe("| C | F | G |");
 
-    // Pointer over a card + Delete removes it (no click needed).
-    await act(async () => {
-      firstCard().dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
-    });
+    // Delete removes the chosen card while the caret is not in the input. jsdom 31 no longer keeps a
+    // pointer's `:hover` state, so the pointer route cannot be reached from here; e2e/p24-07.spec.ts
+    // covers 「Delete over a card」 in a real browser.
+    await click(firstCard());
     await act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
     });

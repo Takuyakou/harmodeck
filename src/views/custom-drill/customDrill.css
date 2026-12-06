@@ -1,6 +1,10 @@
 /* V420-CD: Custom Drill */
 .dojo.cd { height: auto; min-height: 100%; gap: 10px; --cd-amber: #f2c14e; --cd-rh: #22d3ee; --cd-lh: #f59e0b; }
-.dojo.cd.cd-stage { height: 100%; }
+/* V430-FIX1d §2: the create screen shows every card, but no more than four rows of them at once. */
+.dojo.cd.cd-create-screen { --cd-card-h: 66px; }
+.cd-chart-scroll { max-height: calc(var(--cd-card-h) * 4 + 6px * 3); overflow-y: auto; scrollbar-gutter: stable; }
+/* V430-FIX1b 2-2: one card's height for every stage — the tallest ① / ② card (65.05px with its 1px borders) fits. */
+.dojo.cd.cd-stage { height: 100%; --cd-card-h: 66px; }
 .cd .cd-new { background: var(--dojo-accent); border-color: var(--dojo-accent); color: #06221f; font-weight: 700; padding: 0 18px; min-height: 34px; }
 .cd .cd-new:disabled { opacity: 0.4; cursor: default; }
 .cd .cd-back { min-height: 34px; padding: 0 14px; font-size: 14px; font-weight: 600; color: #f2f6fc; white-space: nowrap; flex: none; }
@@ -48,16 +52,11 @@
 .dojo .cd-step h2, .dojo .cd-result h2 { justify-content: flex-start; gap: 10px; margin: 0; font-size: 14px; font-weight: 700; color: #f2f6fc; }
 .cd-step h2 b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; background: var(--dojo-accent-soft); color: var(--dojo-accent); font-size: 12px; }
 .dojo .cd-step h2 small, .dojo .cd-result h2 small { margin-left: auto; }
-.cd-seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 3px; border: 1px solid var(--dojo-border); border-radius: 10px; background: var(--dojo-bg-2); }
-.dojo .cd-seg button { border: 0; min-height: 30px; padding: 0 16px; font-size: 13px; }
-.dojo .cd-seg button[aria-checked="true"] { background: var(--dojo-accent-soft); color: var(--dojo-accent); font-weight: 700; box-shadow: inset 0 0 0 1px rgb(66 216 198 / 55%); }
 .cd-input { min-height: 38px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--dojo-border-strong); border-radius: 8px; background: var(--dojo-bg-2); font-size: 13.5px; }
 .cd-check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--dojo-secondary); }
 .cd-check i { width: 16px; height: 16px; border: 1px solid var(--dojo-border-strong); border-radius: 4px; }
 .cd-bars { display: flex; align-items: center; gap: 8px; }
 .cd-bars .hl-muted { flex: none; font-size: 12px; }
-.cd-bars .cd-seg { flex: none; }
-.cd-bars .cd-seg button { padding: 0 10px; white-space: nowrap; }
 .cd-warn { margin: 0; font-size: 12px; color: #f2c14e; }
 .cd-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .cd-row-end { justify-content: flex-end; }
@@ -86,7 +85,8 @@
 /* chart + lane */
 .cd-chart { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .dojo .cd-chart-card { min-height: 64px; height: auto; }
-.cd-lane { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+/* V430-FIX2 §3b: the columns are the bars the lane shows (one bar fills the width). */
+.cd-lane { display: grid; grid-template-columns: repeat(var(--cd-lane-bars, 2), minmax(0, 1fr)); gap: 10px; }
 .cd-lane-bar { display: grid; gap: 3px; padding: 8px 10px 10px; border: 1px solid var(--dojo-border); border-radius: 10px; background: var(--dojo-bg-2); opacity: 0.72; }
 .cd-lane[data-big] .cd-lane-bar { padding: 10px 12px 14px; }
 .cd-lane-bar[data-current] { border-color: rgb(66 216 198 / 60%); opacity: 1; }
@@ -115,7 +115,9 @@
 /* stage */
 .cd-focus { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border: 1px solid var(--dojo-border); border-radius: 9px; background: var(--dojo-surface); font-size: 13.5px; color: #e6edf6; }
 .cd-focus span { padding: 1px 8px; border-radius: 5px; background: var(--dojo-raised); color: var(--dojo-secondary); font-size: 11px; white-space: nowrap; }
-.cd-now { display: grid; grid-template-columns: 300px auto 220px auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 6px 4px; }
+/* V430-FIX2 §3a: the 今 heading, the 小節 pill and the first card row start at the same top, so one card of a
+   one-chord stage does not float above the words beside it. The card box keeps its two rows. */
+.cd-now { display: grid; grid-template-columns: 300px auto 220px auto minmax(0, 1fr); align-items: start; gap: 18px; padding: 6px 4px; }
 .cd-now-chord { display: grid; min-width: 0; grid-template-columns: auto auto; column-gap: 10px; align-items: baseline; overflow: hidden; }
 .cd-now-chord small { grid-column: 1 / -1; font-size: 11px; color: var(--dojo-muted); }
 .cd-now-chord b { font-size: 52px; line-height: 1; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
@@ -126,18 +128,35 @@
 .cd-now-chord[data-next] i { font-size: 13px; color: #8fb7ff; }
 .cd-now-arrow { color: var(--dojo-muted); font-size: 20px; }
 .cd-now-bar { padding: 3px 10px; border: 1px solid var(--dojo-border-strong); border-radius: 999px; font-size: 12px; color: var(--dojo-secondary); white-space: nowrap; }
+/* V430-FIX1d §1: 小節 and 何枚目 stack in the row's fourth column; the pager keeps its size even under eight cards. */
+.cd-now-page { display: grid; justify-items: center; gap: 6px; }
+.cd-chart-pager { display: inline-flex; align-items: center; gap: 2px; }
+.cd-chart-pager > span { min-width: 76px; text-align: center; color: var(--dojo-secondary); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.cd-chart-pager button { display: inline-grid; width: 22px; height: 22px; flex: none; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--dojo-secondary); }
+.cd-chart-pager button:hover:not(:disabled) { background: var(--dojo-bg-2); color: var(--dojo-accent); }
+.cd-chart-pager button:disabled { opacity: .35; cursor: default; }
+.cd-chart-pager[data-hidden] { visibility: hidden; }
 .cd-now .cd-chart { justify-self: end; width: min(100%, 470px); }
 .cd-now .cd-chart-card { min-width: 0; }
-.cd-transport { display: flex; align-items: center; gap: 10px; padding-top: 12px; }
+/* V430-FIX1b 2-2: two card rows high on every stage, the cards at the top, so 「今/次」 never moves. */
+.cd-now .cd-chart { grid-auto-rows: var(--cd-card-h); height: calc(var(--cd-card-h) * 2 + 6px); align-content: start; overflow: hidden; }
+.dojo .cd-now .cd-chart-card { height: var(--cd-card-h); min-height: var(--cd-card-h); }
+.cd-transport { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
 /* V420-REL 1-2e: the words that change while a lap runs keep their box, so the legend never moves. */
 .cd-transport-main { display: flex; width: 320px; flex: none; align-items: center; gap: 8px; white-space: nowrap; min-height: 36px; }
-/* V420-REL 1-2e: the lap band's place is always here (46px), even while there is no band. */
-.cd-band-slot { min-height: 46px; display: flex; align-items: center; }
-.cd-band-slot:empty { margin: 0; }
 .dojo .cd-stop { min-height: 36px; padding: 0 18px; border-color: #fb7185; color: #fecdd3; font-weight: 700; }
 /* V420-REL 1-2e: 始める and 止める take one height, so the button's own corner does not move either. */
 .cd-transport-main .cd-new, .cd-transport-main .hl-quiet { min-height: 36px; }
 .cd-transport-space { flex: 1 1 auto; }
+/* V430-FIX1b 2-1: the lap's band takes the transport's free space (the space stays when there is no band), one line. */
+.cd-transport .cd-lap-band { flex: 1 1 auto; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 6px 0 12px; gap: 10px; white-space: nowrap; }
+.cd-transport .cd-lap-band > b { flex: none; }
+.cd-transport .cd-lap-band > span { min-width: 0; color: var(--dojo-secondary); }
+/* V430-REL2b 1: the detail is cut with an ellipsis and its whole words sit in the shared hover chip, above the band. */
+.cd-transport .cd-lap-band > span.cd-lap-detail { display: inline-flex; overflow: visible; }
+.cd-lap-detail-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cd-transport .cd-lap-band .cd-new { flex: none; margin-left: auto; min-height: 28px; }
+@media (max-width: 1279px) { .cd-transport[data-band] .cd-legend { display: none; } }
 .cd-legend { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--dojo-muted); margin-left: 8px; }
 .cd-legend i { width: 9px; height: 9px; border-radius: 50%; margin-left: 8px; }
 .cd-legend i[data-kind="just"] { background: #36c990; }
@@ -239,8 +258,15 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
 .dojo .cd-stages button:disabled { opacity: 0.35; cursor: default; }
 /* calibration */
 .cd-calib { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
-.cd-calib-why { margin: 0 0 10px; font-size: 13px; line-height: 1.65; color: #f2f6fc; }
-.cd-calib-list { margin: 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; line-height: 1.65; color: #dfe7f2; }
+.cd-calib-why { margin: 0 0 2px; font-size: 13px; line-height: 1.65; color: #f2f6fc; }
+.cd-calib-steps { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 10px; margin: 0; align-items: baseline; }
+.cd-calib-steps dt { margin: 0; }
+.cd-calib-steps dd { margin: 0; font-size: 13px; line-height: 1.65; color: #dfe7f2; }
+.cd-calib-steps strong { color: #f2f6fc; font-weight: 700; }
+.cd-calib-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.65; white-space: nowrap; background: rgb(150 170 195 / 12%); color: #dfe7f2; }
+.cd-calib-tag[data-tone="accent"] { background: var(--dojo-accent-soft); color: var(--dojo-accent); }
+.cd-calib-tag[data-tone="warn"] { background: rgb(242 193 78 / 12%); color: var(--dojo-warn); }
+.cd-calib-sub { display: block; margin-top: 2px; font-size: 12px; line-height: 1.6; color: #8b9bb4; }
 .cd-calib-dots { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 6px; padding: 18px 4px; }
 .cd-calib-dots i { height: 34px; border-radius: 8px; background: rgb(150 170 195 / 8%); border: 1px solid var(--dojo-border); }
 .cd-calib-dots i[data-bar] { box-shadow: -4px 0 0 -2px rgb(150 170 195 / 35%); }
@@ -325,3 +351,13 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
 
 /* V420-CD-5: the chord progression's chart on the create screen. */
 .cd-prog-chart { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--dojo-bg-2); font: 13px/1.6 ui-monospace, monospace; white-space: pre-wrap; max-height: 220px; overflow: auto; }
+
+/* V430-FIX1d §1: a short window keeps the keyboard on the screen. The paged cards no longer add rows; the
+   lane, the gaps and the keys give up a little height so that 1280×800 still shows every row at once. */
+@media (max-height: 840px) {
+  .dojo.cd.cd-stage { gap: 6px; --cd-key-height: 112px; }
+  .cd-lane[data-big] .cd-lane-cells { height: 40px; }
+  .cd-lane[data-big] .cd-lane-row + .cd-lane-row { margin-top: 6px; }
+  .cd-lane[data-big] .cd-lane-bar { padding: 6px 10px 8px; }
+  .cd-focus { padding: 4px 10px; }
+}

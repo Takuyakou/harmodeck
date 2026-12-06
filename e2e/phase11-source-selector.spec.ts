@@ -6,18 +6,18 @@ for (const fixture of ["p11-identical", "p11-saved", "p11-one-hand"]) {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto(`/?p527Status=${fixture}`);
     await page.locator('[data-nav="voicing-loop"]').click();
-    const saved = page.getByRole("button", { name: "保存した音", exact: true });
+    const saved = page.getByRole("radio", { name: "保存した音", exact: true });
     if (fixture !== "p11-saved") {
       await expect(saved).toHaveCount(0);
-      await expect(page.getByRole("button", { name: "元MIDI", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("radio", { name: "元MIDI", exact: true })).toHaveAttribute("aria-checked", "true");
     } else {
       await expect(saved).toBeVisible();
-      await expect(saved).toHaveAttribute("aria-pressed", "true");
+      await expect(saved).toHaveAttribute("aria-checked", "true");
     }
     const panel = page.getByTestId("voicing-loop-current-panel");
     const before = await panel.getByTestId("voicing-loop-current-voicing").innerText();
     for (const source of ["元MIDI", "カスタム", ...(fixture === "p11-saved" ? ["保存した音"] : [])]) {
-      await page.getByRole("button", { name: source, exact: true }).click();
+      await page.getByRole("radio", { name: source, exact: true }).click();
       await expect.poll(() => panel.getByTestId("voicing-loop-current-voicing").innerText()).toBe(before);
       const geometry = await panel.evaluate(node => ({ client: node.clientHeight, scroll: node.scrollHeight,
         unused: node.getBoundingClientRect().bottom - node.querySelector('[data-testid="voicing-loop-next-move"]')!.getBoundingClientRect().bottom }));
@@ -65,9 +65,9 @@ test("P11 the shape menu's pointer/keyboard dismissal is independent of Range (P
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(pending).toBeVisible();
   await expect(trigger).toBeFocused();
-  await page.getByRole("button", { name: "元MIDI", exact: true }).click();
+  await page.getByRole("radio", { name: "元MIDI", exact: true }).click();
   await expect(trigger).toBeDisabled();
-  await page.getByRole("button", { name: "自動生成", exact: true }).click();
+  await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   const axe = await new AxeBuilder({ page: page as never }).include('[data-testid="voicing-loop-controls"]').analyze();

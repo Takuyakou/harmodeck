@@ -88,7 +88,7 @@ Vault は `loopvault/txt-jazz-v3/data.json`(Tauri の AppData)に 1 ファイル
 | `loop-vault:master-volume:v1` | 全体の音量 `{version:1,volume}`(0〜100) | `src/audio/masterVolume.ts:3` |
 | `loop-vault:preview-sound:v1` | 試聴の音色 `{version:1,sound}`(`piano`/`electric-piano`) | `src/audio/previewSoundPreference.ts:3` |
 | `loop-vault:progression-midi-export-enabled:v1` | 進行の MIDI 書き出しの可否 `"true"`/`"false"`(読むだけ) | `src/midiExport/featureFlag.ts:1-19` |
-| `loop-vault:bass-practice-timbre:v1` | ベースの音色 `"freepats"`/`"synth"` | `src/features/bass-practice/application/freepatsBassSettings.ts:3` |
+| `loop-vault:bass-practice-timbre:v1` | ベースの音色 `"freepats"`（書き出した音。値の名前は昔のまま）/"synth" | `src/features/bass-practice/application/freepatsBassSettings.ts:3` |
 | `loop-vault:bass-practice-record-channel:v1` | 録音の入力 `"auto"`/`"left"`/`"right"`/`"mono-sum"` | `src/features/bass-practice/recording/application/recordChannelStore.ts:11` |
 | `loop-vault:bass-practice-degree-echo-enabled:v1` | 度数コピーの ON/OFF `"true"`/`"false"`(既定 ON) | `src/features/bass-practice/application/featureFlag.ts:1` |
 | `loop-vault:bass-practice-rhythm-echo-enabled:v1` | リズムコピーの ON/OFF(既定 ON) | 同 `:2` |

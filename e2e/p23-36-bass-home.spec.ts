@@ -117,7 +117,7 @@ test("Enter and 続ける open the same practice once, and Enter is left to the 
   const fiveStrings = page.locator("[aria-label='弦'] button", { hasText: "5 弦" });
   await fiveStrings.focus();
   await page.keyboard.press("Enter");
-  await expect(fiveStrings).toHaveAttribute("aria-pressed", "true");
+  await expect(fiveStrings).toHaveAttribute("aria-checked", "true");
   await expect(modebar(page)).toBeHidden();
 
   // Enter on the home resumes the last practice, through the same start as the button.
@@ -204,7 +204,7 @@ test("the instrument settings and the screen's accessibility still hold", async 
   await page.setViewportSize({ width: 1440, height: 900 });
   await openHome(page);
   await page.locator("[aria-label='弦'] button", { hasText: "5 弦" }).click();
-  await expect(page.locator("[aria-label='弦'] button", { hasText: "5 弦" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[aria-label='弦'] button", { hasText: "5 弦" })).toHaveAttribute("aria-checked", "true");
   expect(await page.locator(".lv-bh-string").count()).toBe(5);
   await page.locator("[aria-label='利き手'] button", { hasText: "左利き" }).click();
   await expect(page.locator(".lv-bh-fretboard")).toHaveAttribute("data-handedness", "left");

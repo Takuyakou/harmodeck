@@ -353,6 +353,30 @@
     background: var(--lv-surface);
   }
 
+  /* V430-FIX1c §1: a switch may fill its box, with every choice the same width. */
+  .lv-segmented[data-fill] { display: flex; width: 100%; }
+  .lv-segmented[data-fill] .lv-segment { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; }
+
+  /* V430-REL2d §1: the same switch, 32px tall, for a narrow row that lines up with 32px neighbours (the
+     Voicing Loop's 判定). Same border, ground and motion; only the box's height, the 2px padding, the 26px
+     buttons and the 12px words differ. */
+  .lv-segmented[data-size="compact"] {
+    height: 32px;
+    box-sizing: border-box;
+    padding: 2px;
+  }
+
+  .lv-segmented[data-size="compact"] .lv-segment-pill {
+    top: 2px;
+    bottom: 2px;
+  }
+
+  .lv-segmented[data-size="compact"] .lv-segment {
+    min-height: 26px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
   .lv-segment-pill {
     position: absolute;
     top: 3px;
@@ -360,7 +384,7 @@
     left: 0;
     z-index: 0;
     border-radius: var(--lv-radius-tag);
-    background: var(--lv-accent-soft);
+    background: var(--lv-segment-on-bg, var(--lv-accent-soft));
     pointer-events: none;
     transition:
       transform var(--lv-motion-normal) var(--lv-ease-standard),
@@ -385,7 +409,12 @@
   }
 
   .lv-segment[aria-checked="true"],
-  .lv-segment[aria-pressed="true"],
+  .lv-segment[aria-pressed="true"] {
+    background: var(--lv-segment-on-bg, var(--lv-accent-soft));
+    color: var(--lv-segment-on-text, #7fe8da);
+    font-weight: 600;
+  }
+
   /* P8.9-09: a chosen option drawn like a segment, not like the one primary action. */
   .lv-choice[aria-pressed="true"],
   .lv-choice[aria-selected="true"] {
@@ -697,10 +726,11 @@
 @layer components {
   .lv-toast-stack {
     position: fixed;
-    right: 16px;
+    /* V430-FIX2 §2: 24 px of air from the right edge (the bottom comes from `--lv-toast-offset-bottom`). */
+    right: 24px;
     z-index: var(--lv-z-toast);
     display: flex;
-    width: min(360px, calc(100vw - 32px));
+    width: min(360px, calc(100vw - 48px));
     flex-direction: column;
     gap: 8px;
     pointer-events: none;
@@ -906,17 +936,8 @@
 .lv-chord-card-review { flex-wrap: wrap; height: 16px; overflow: hidden; }
 .lv-chord-card-review-text { flex: 1 1 4em; min-width: 4em; line-height: 16px; }
 
-/* P23-59 / P23-59-fix-1: on the workspace screens (the save form on the right), the toast stack and the
-   analysis card sit at the bottom centre of the content column, above the shortcut strip, clear of the
-   name field and the save buttons. The column is worked out in CSS (no measuring): the inspector's width
-   is `--lv-cw-insp` (340 px, 300 px under 1440, and the form drops below the editor under 1220). */
-:root:has(.lv-cw-save) { --lv-toast-offset-bottom: 76px; --lv-toast-insp: 340px; }
-@media (max-width: 1439px) { :root:has(.lv-cw-save) { --lv-toast-insp: 300px; } }
-/* P26 C3: the detail page keeps its 340px panel at 1280, so the toast follows that column too. */
-@media (min-width: 1220px) { :root:has([data-progression-detail-view] .lv-cw-save) { --lv-toast-insp: 340px; } }
-@media (max-width: 1219px) { :root:has(.lv-cw-save) { --lv-toast-insp: 0px; } }
-:root:has(.lv-cw-save) { --lv-toast-left: calc(var(--lv-sidebar-wide) + (100vw - var(--lv-sidebar-wide) - var(--lv-toast-insp, 0px)) / 2); }
-:root:has(.lv-cw-save):has(.lv-sidebar[data-sidebar="collapsed"]) { --lv-toast-left: calc(var(--lv-sidebar-narrow) + (100vw - var(--lv-sidebar-narrow) - var(--lv-toast-insp, 0px)) / 2); }
+/* V430-FIX2 §2: the toast keeps the same air from the corner on every screen (24 px right and bottom, the
+   bottom set by `--lv-toast-offset-bottom`); the workspace screens no longer need a rule of their own. */
 
 /* P23-59-fix-1: with the Vault's preview open the toast would sit over the practice entries on the right
    (VL・CD・BP), so it goes to the centre of the list column instead. The preview column is 348px

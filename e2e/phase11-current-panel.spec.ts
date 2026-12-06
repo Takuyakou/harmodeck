@@ -78,13 +78,13 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [960, 1032], [768, 640
     await page.getByTestId("voicing-loop-shape-button").click();
     await expect(details).toBeVisible();
     await page.screenshot({ path: join(output, `${width}-open.png`), fullPage: true });
-    await page.getByRole("button", { name: "元MIDI", exact: true }).click();
+    await page.getByRole("radio", { name: "元MIDI", exact: true }).click();
     await expect(details).toHaveCount(0);
     await expect(movement).toBeVisible();
     await page.screenshot({ path: join(output, `${width}-source-change.png`), fullPage: true });
     const changedGeometry = await panel.evaluate(node => ({client: node.clientHeight, scroll: node.scrollHeight}));
     expect(changedGeometry.scroll).toBeLessThanOrEqual(changedGeometry.client + 1);
-    await page.getByRole("button", { name: "自動生成", exact: true }).click();
+    await page.getByRole("radio", { name: "自動生成", exact: true }).click();
     await expect(panel.getByTestId("voicing-loop-left-hand")).toBeVisible();
     await expect(panel.getByTestId("voicing-loop-right-hand")).toBeVisible();
     await assertNoHorizontalOverflow(page);

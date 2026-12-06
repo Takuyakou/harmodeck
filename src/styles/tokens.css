@@ -93,7 +93,7 @@
   --lv-header-height: 56px;
   --lv-sidebar-wide: 232px;
   --lv-sidebar-narrow: 64px;
-  --lv-toast-offset-bottom: 16px;
+  --lv-toast-offset-bottom: 24px;
   --lv-toast-surface: rgb(22 35 56 / 96%);
   --lv-toast-border: rgb(150 170 195 / 18%);
   --lv-toast-shadow: 0 16px 40px rgb(0 0 0 / 45%);

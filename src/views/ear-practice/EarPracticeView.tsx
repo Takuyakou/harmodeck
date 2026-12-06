@@ -14,6 +14,7 @@ import { rememberRecent } from "../chord-dojo/dojoRecent";
 import { EarRun } from "./EarRun";
 import { dayLabel, pct, secText } from "./earFormat";
 import { displayChordLabel } from "../../ui/chordText";
+import { SegmentedControl } from "../../components/ui/controls";
 import { DEFAULT_EAR_SETTINGS, loadEarSettings, saveEarSettings, type EarSettings, type EarSource } from "./earSettings";
 import "./ear-practice.css";
 
@@ -259,15 +260,12 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
           <section className="ear-face" aria-labelledby="ear-problem-title">
             <h2 id="ear-problem-title" className="ear-face-title">問題</h2>
             <div className="ear-problem-row">
-              <div className="ear-seg" role="radiogroup" aria-label="問題">
-                {SOURCES.map((source) => (
-                  <button key={source.id} type="button" role="radio" aria-checked={settings.source === source.id}
-                    data-on={settings.source === source.id || undefined} data-testid={`ear-source-${source.id}`}
-                    onClick={() => update({ source: source.id, tonic: source.id === "collection" ? "original" : settings.tonic === "original" ? "random" : settings.tonic })}>
-                    {source.text}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl<EarSource>
+                label="問題"
+                value={settings.source}
+                options={SOURCES.map((source) => ({ value: source.id, label: source.text, testId: `ear-source-${source.id}` }))}
+                onChange={(source) => update({ source, tonic: source === "collection" ? "original" : settings.tonic === "original" ? "random" : settings.tonic })}
+              />
               <p className="ear-hint" data-testid="ear-count">
                 {settings.source === "bank"
                   ? `出題用の進行 ${all.total}${all.extra ? `(追加 ${all.extra} を含む)` : ""} ・ このレベル・長さでは ${here} 個`
@@ -316,12 +314,12 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
             <div className="ear-settings-row">
               <fieldset className="ear-field">
                 <legend>長さ</legend>
-                <div className="ear-seg" role="radiogroup" aria-label="長さ">
-                  {([4, 8, 16] as const).map((length) => (
-                    <button key={length} type="button" role="radio" aria-checked={settings.length === length} data-on={settings.length === length || undefined}
-                      data-testid={`ear-length-${length}`} onClick={() => update({ length })}>{length}小節</button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  label="長さ"
+                  value={String(settings.length)}
+                  options={([4, 8, 16] as const).map((length) => ({ value: String(length), label: `${length}小節`, testId: `ear-length-${length}` }))}
+                  onChange={(value) => update({ length: Number(value) as 4 | 8 | 16 })}
+                />
               </fieldset>
               <label className="ear-inline">キー
                 <select value={String(settings.tonic)} data-testid="ear-tonic"

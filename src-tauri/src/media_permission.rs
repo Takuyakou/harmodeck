@@ -27,10 +27,11 @@ pub fn install(webview: tauri::webview::PlatformWebview) {
         Err(_) => return,
     };
 
+    // The handler type comes from webview2-com, which pins its own windows-core; leaving the
+    // closure's result type to that type keeps the two crates' error types apart.
     let handler = PermissionRequestedEventHandler::create(Box::new(
         |_sender: Option<ICoreWebView2>,
-         args: Option<ICoreWebView2PermissionRequestedEventArgs>|
-         -> windows::core::Result<()> {
+         args: Option<ICoreWebView2PermissionRequestedEventArgs>| {
             if let Some(args) = args {
                 let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
                 if unsafe { args.PermissionKind(&mut kind) }.is_ok()

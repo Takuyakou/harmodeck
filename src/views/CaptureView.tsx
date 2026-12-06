@@ -565,6 +565,7 @@ export function CaptureView(props: CaptureViewProps) {
             blockCandidates={result.blockCandidates}
             harmonyKey={result.detectedKey}
             showDegrees={showRomanNumerals}
+            onNotice={setToast}
             tempoMissing={result.tempoDiagnostics?.provenance === "SMF_DEFAULT" || !result.bpm}
             {...(props.onWorkspaceDirtyChange ? { onDirtyChange: props.onWorkspaceDirtyChange } : {})}
             save={{

@@ -29,14 +29,16 @@ export interface CorrectionShortcutsOptions {
   readonly mode: Mode;
   readonly helpOpen: boolean;
   readonly settingsOpen: boolean;
-  readonly rangeFrom: string | undefined;
   readonly saveRange: SaveRange | undefined;
+  /** V430-W5: the bar length and the song's bars, for Shift+←/→ extending the save range. */
+  readonly meter: number;
+  readonly totalBars: number;
   readonly setHelpOpen: Dispatch<SetStateAction<boolean>>;
   readonly setSettingsOpen: Dispatch<SetStateAction<boolean>>;
   readonly setSelectedNotes: Dispatch<SetStateAction<ReadonlySet<string>>>;
-  readonly setRangeFrom: Dispatch<SetStateAction<string | undefined>>;
-  readonly setRangeHover: Dispatch<SetStateAction<string | undefined>>;
   readonly setSaveRange: Dispatch<SetStateAction<SaveRange | undefined>>;
+  /** V430-FIX1 §2: Shift+←/→ decides a range like a press does (loop on, a playing song starting at its head). */
+  readonly decideRange: (range: SaveRange) => void;
   readonly setSelectedId: Dispatch<SetStateAction<string | undefined>>;
   readonly setHistory: Dispatch<SetStateAction<CorrectionHistory>>;
   readonly setPreview: Dispatch<SetStateAction<CorrectionModel | undefined>>;
@@ -72,11 +74,11 @@ export interface CorrectionShortcutsOptions {
 export function useCorrectionShortcuts(options: CorrectionShortcutsOptions) {
   const {
     pointerUsedRef, rootRef, confirm, nameEditor, cardMenu, barMenu, selectedNotes, selected, selectedId,
-    selectedIndex, present, progression, deleteFromProgression, mode, helpOpen, settingsOpen, rangeFrom, saveRange,
-    setHelpOpen, setSettingsOpen, setSelectedNotes, setRangeFrom, setRangeHover, setSaveRange, setSelectedId,
+    selectedIndex, present, progression, deleteFromProgression, mode, helpOpen, settingsOpen, saveRange, meter, totalBars,
+    setHelpOpen, setSettingsOpen, setSelectedNotes, setSaveRange, setSelectedId,
     setHistory, setPreview, setFollow, setMode, runConfirm, closeCardMenu, closeBarMenu, toggleSong, stopFollow,
     undoOnce, redo, selectNotes, edit, selectCard, nextReview, goToStart, enterEdit, askMergeRuns, markAndNext,
-    openNameEditor, pickName, playCard, scrollRef, pxPerBeat, maxPx, minPx, setZoom, setCustomPx,
+    openNameEditor, pickName, playCard, scrollRef, pxPerBeat, maxPx, minPx, setZoom, setCustomPx, decideRange,
   } = options;
 
   useEffect(() => {
@@ -107,6 +109,18 @@ export function useCorrectionShortcuts(options: CorrectionShortcutsOptions) {
         else if ((lower === "z" && event.shiftKey) || lower === "y") { handled(); setHistory(redo); setPreview(undefined); }
         else if (lower === "a" && selected) { handled(); selectNotes(cardNoteIds(present, selected.id), "replace"); }
         else if ((key === "ArrowUp" || key === "ArrowDown") && ids.length) { handled(); edit((model) => movePitch(model, ids, key === "ArrowUp" ? 12 : -12)); }
+        return;
+      }
+      if (event.shiftKey && (key === "ArrowRight" || key === "ArrowLeft") && !event.ctrlKey) {
+        // V430-W5: the chosen card's bar starts the range; each press moves its end a bar (its start when it is
+        // the first press). Escape drops the range, as before.
+        if (!selected) return;
+        handled();
+        const bar = Math.floor(selected.start / meter + 1e-6) + 1;
+        const delta = key === "ArrowRight" ? 1 : -1;
+        const startBar = saveRange?.startBar ?? bar;
+        const endBar = saveRange?.endBar ?? bar;
+        decideRange({ startBar, endBar: Math.min(totalBars, Math.max(startBar, endBar + delta)) });
         return;
       }
       if (key === "ArrowUp" || key === "ArrowDown") {
@@ -150,7 +164,6 @@ export function useCorrectionShortcuts(options: CorrectionShortcutsOptions) {
         if (helpOpen) { handled(); setHelpOpen(false); }
         else if (settingsOpen) { handled(); setSettingsOpen(false); }
         else if (ids.length) { handled(); setSelectedNotes(new Set()); }
-        else if (rangeFrom) { handled(); setRangeFrom(undefined); setRangeHover(undefined); }
         else if (saveRange) { handled(); setSaveRange(undefined); }
         else if (selectedId !== undefined) { handled(); setSelectedId(undefined); }
       }
@@ -164,7 +177,7 @@ export function useCorrectionShortcuts(options: CorrectionShortcutsOptions) {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [askMergeRuns, barMenu, cardMenu, closeBarMenu, closeCardMenu, confirm, edit, enterEdit, goToStart, helpOpen, markAndNext, nameEditor, nextReview, openNameEditor, pickName, playCard, present, progression, deleteFromProgression, rangeFrom, runConfirm, selectCard, saveRange, settingsOpen, selectNotes, selected, selectedId, selectedIndex, selectedNotes, stopFollow, toggleSong, undoOnce, mode, redo, setFollow, setHelpOpen, setHistory, setMode, setPreview, setRangeFrom, setRangeHover, setSaveRange, setSelectedId, setSelectedNotes, setSettingsOpen, pointerUsedRef, rootRef]);
+  }, [askMergeRuns, barMenu, cardMenu, closeBarMenu, closeCardMenu, confirm, decideRange, edit, enterEdit, goToStart, helpOpen, markAndNext, nameEditor, nextReview, openNameEditor, pickName, playCard, present, progression, deleteFromProgression, runConfirm, selectCard, saveRange, settingsOpen, selectNotes, selected, selectedId, selectedIndex, selectedNotes, stopFollow, toggleSong, undoOnce, mode, redo, setFollow, setHelpOpen, setHistory, setMode, setPreview, setSaveRange, setSelectedId, setSelectedNotes, setSettingsOpen, meter, totalBars, pointerUsedRef, rootRef]);
 
   useEffect(() => {
     const element = scrollRef.current;

@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.3.0 - 2026-12-06
+
+- **Audio**: the electric piano and the bass now use samples rendered from the author's physical-modelling engine (four velocity layers on the e-piano; the bass plays in the progression preview and in Bass Practice), and the old FreePats bass set is gone.
+- **MIDI keyboard**: with a keyboard connected, every screen sounds the key once — Home, Vault, the Voicing Loop before a progression is loaded, the capture MIDI tab and Settings — following the header's ピアノ｜エレピ choice (also across a switch while a key is held); the header's 「MIDI 鍵盤の同期音」 silences it app-wide, screens that play their own sound never double it, and Bass Practice stays quiet.
+- **Capture / Vault editor**: the saved range is dragged on the bar row (band with handles and ×, Shift+→/←, Esc), sections and おすすめの範囲 move there, play from the head and loop; the playhead is a 2px teal line with no position text; code mode keeps its pitches while notes are dragged; notices use the app's bottom-right toast; the follow scroll, the marquee and several labels were reworked.
+- **Text import**: `add9`/`add11`/`add13` are read, a bar with three chords splits 2/1/1, and the cards carry beat dots.
+- **Custom Drill**: cards page eight at a time (「1–8 / 16 枚」 with arrows), the stage holds still while playing, the lap band lives in the transport with its whole line on hover, a one-bar pattern fills the lane width, the stage row is the app's shared switch, and the timing screen's やり方 card is split into 準備・計測・注意.
+- **Bass Practice**: the stop button takes Home's shape, 全部合いました / よく合っています are shown, the root-motion answer says 正解 / ちがいます, and the instrument settings keep the screen still.
+- **Switches**: the shared `SegmentedControl` everywhere — Bass Practice's instrument settings (and the practice screens' settings instead of a select), the rating, the ear practice, the Voicing Loop's 判定 (a compact 32px form) and 長調｜短調, and the Harmony Lab/Custom Drill stage rows with their ✓ marks.
+- **Ear practice**: the keyboard keeps its height in short windows.
+- **Dependencies**: sha2 0.11, windows 0.62.2, jsdom 31; cargo-audit runs in CI; Tauri 2.12 and `@tauri-apps/plugin-opener` 2.7 are held for the next release.
+- **Data**: v4.2.0 data opens as-is (`fileVersion` 1, `harmony-lab-v1.json`, all `loop-vault:*` keys unchanged). This version adds `loop-vault:bass-practice-timbre:v1`. See [release notes](docs/release/v4.3.0/release-notes.md).
 ## 4.2.0 - 2026-12-05
 
 - **Harmony Lab**: rebuilt around voice leading — the pass is decided by the movement of the voices alone, misses are counted (two allowed), and the practice runs four named stages: with the model, without it, in another key, then the next-day test. The same-day block ends in a next-day test and a skill-check pool, finished forms and drills carry a ✓, and one band button moves the practice on.

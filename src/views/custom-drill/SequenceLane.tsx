@@ -53,7 +53,8 @@ export function SequenceLane({ lines, slotsPerBeat, beatsPerBar, hand, window, c
   const from = window === "all" ? 0 : Math.max(0, currentBar < 0 ? 0 : currentBar);
   const count = window === "all" ? lines.length : Math.min(2, lines.length - from);
   const bars = Array.from({ length: Math.max(0, count) }, (_, index) => from + index);
-  return <div className="cd-lane" data-big={big || undefined}>
+  // V430-FIX2 §3b: one column per bar shown, so a single bar fills the lane.
+  return <div className="cd-lane" data-big={big || undefined} style={{ "--cd-lane-bars": bars.length } as CSSProperties}>
     {bars.map((bar) => <div key={bar} className="cd-lane-bar" data-current={bar === currentBar || undefined}>
       <span className="cd-lane-barname">{bar + 1} 小節目</span>
       <div className="cd-lane-names" style={columns}>{names.map((name, index) => <span key={index} data-beat={index % slotsPerBeat === 0 || undefined}>{name}</span>)}</div>

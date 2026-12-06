@@ -13,7 +13,7 @@ for (const width of [1920, 1600, 1444, 1366, 1280, 960]) {
     await page.locator('[data-nav="voicing-loop"]').click();
     const controls = page.getByTestId("voicing-loop-controls");
     for (const name of ["保存した音", "元MIDI", "カスタム", "自動生成"]) {
-      await expect(controls.getByRole("button", { name, exact: true })).toBeVisible();
+      await expect(controls.getByRole("radio", { name, exact: true })).toBeVisible();
     }
     const geometry = await controls.evaluate(element => {
       const row = element.querySelector('[data-testid="voicing-loop-controls-row"]')!;
@@ -44,15 +44,15 @@ test("P11 unavailable source stays disabled with on-demand reason and no banner"
   await page.goto("/?p527Status=p533-rules");
   await page.locator('[data-nav="voicing-loop"]').click();
   // The saved fixture has no adopted saved snapshot; source/custom exist independently.
-  const unavailable = page.getByRole("button", { name: "保存した音", exact: true });
-  await expect(unavailable).toHaveAttribute("aria-disabled", "true");
+  const unavailable = page.getByRole("radio", { name: "保存した音", exact: true });
+  await expect(unavailable).toBeDisabled();
   await expect(page.getByTestId("voicing-loop-source-info")).toHaveCount(0);
   await expect(unavailable).toBeDisabled();
   await expect(unavailable.locator(".lv-tip")).toHaveAttribute("data-tip", "この進行には保存した音のVoicingがありません。");
   await expect(page.getByTestId("voicing-loop-saved-availability")).toHaveText("0/8");
   await unavailable.dispatchEvent("click");
   await unavailable.dispatchEvent("keydown", { key: "Enter" });
-  await expect(page.getByRole("button", { name: "自動生成", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radio", { name: "自動生成", exact: true })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("voicing-loop-source-info")).toHaveCount(0);
-  await expect(unavailable).toHaveAttribute("aria-disabled", "true");
+  await expect(unavailable).toBeDisabled();
 });

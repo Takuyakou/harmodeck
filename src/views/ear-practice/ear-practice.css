@@ -28,8 +28,21 @@
 .ear-problem-row .ear-hint { margin-left: auto; }
 .ear-field { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; min-width: 0; }
 .ear-field legend { padding: 0; margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--dojo-secondary); }
-.ear-seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.ear-seg button[data-on], .ear-levels button[data-on] { border-color: var(--lv-accent); background: var(--lv-accent-soft); color: var(--lv-accent); font-weight: 600; }
+/* V430-FIX1c §2: the shared switch (`.lv-segmented`) replaces the old hand-made ear switch. The Chord Dojo's
+   `.dojo button` frame is for the Dojo's own buttons; here the switch keeps the app-wide shape, and only
+   the chosen colour is this screen's. */
+.ear .lv-segmented .lv-segment {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--lv-radius-tag);
+  color: var(--lv-text-muted);
+  font-size: var(--lv-text-12);
+}
+.ear .lv-segmented .lv-segment:hover { background: transparent; color: var(--lv-text); }
+.ear .lv-segmented .lv-segment[aria-checked="true"] { color: var(--lv-segment-on-text, #7fe8da); font-weight: 600; }
+.ear .lv-segmented .lv-segment:focus-visible { outline: 2px solid var(--lv-focus); outline-offset: 2px; }
+.ear-levels button[data-on] { border-color: var(--lv-accent); background: var(--lv-accent-soft); color: var(--lv-accent); font-weight: 600; }
 /* E3: five low rows (46px), a number badge, the text, then the examples and the count on the right. */
 .ear-levels { display: grid; gap: 6px; }
 .dojo .ear-levels button, .ear-levels button {
@@ -70,11 +83,13 @@
 .ear-startband-text > span { color: var(--lv-text-secondary); font-size: 12px; }
 /* E14: on a short window the choosing screen tightens so 「始める」 needs no scroll (the rows keep their 46px). */
 @media (max-height: 780px) {
-  .ear-choose { padding-top: 8px; padding-bottom: 10px; }
+  /* V430-FIX1c §2: the shared switch is 4px taller than the old chips, so the short window gives those 2px rows
+     a little of the bottom padding back: 「始める」 still needs no scroll at 1280×720. */
+  .ear-choose { padding-top: 8px; padding-bottom: 6px; }
   .ear-choose { row-gap: 6px; }
   .ear-choose-main { gap: 6px; }
   .ear-face, .ear-side .dojo-card { padding: 6px 12px; gap: 6px; }
-  .ear-startband { padding: 10px 14px; }
+  .ear-startband { padding: 7px 14px; }
 }
 .dojo .ear-start { flex: none; width: 170px; height: 48px; padding: 0; font-size: 15px; border-radius: var(--lv-radius-sm); }
 /* E11/E12: the recent results card. */
@@ -163,8 +178,10 @@
 .ear-dot[data-state="retry"] { background: #e0883a; }
 .ear-dot[data-current] { box-shadow: 0 0 0 2px var(--dojo-bg), 0 0 0 4px var(--dojo-accent); }
 
-/* P23-23a S1-S4/S8/S20: one face, three columns — 聴く | 答える | 楽譜 — separated by thin lines. */
-.ear-stage { display: grid; grid-template-columns: minmax(0, 296px) minmax(0, 1fr) minmax(0, 280px); flex: none; min-height: var(--ear-staff-h); border: 1px solid var(--dojo-border); border-radius: 14px; background: linear-gradient(180deg, #0f1925, #0d1620); overflow: hidden; }
+/* P23-23a S1-S4/S8/S20: one face, three columns — 聴く | 答える | 楽譜 — separated by thin lines.
+   V430-FIX1 §5: the row's height is fixed, so a tall score column can only shrink/scroll inside its frame;
+   it can never take the room the keyboard needs (the keys stay >= 210 px at 1440×900). */
+.ear-stage { display: grid; grid-template-columns: minmax(0, 296px) minmax(0, 1fr) minmax(0, 280px); flex: none; height: var(--ear-staff-h); border: 1px solid var(--dojo-border); border-radius: 14px; background: linear-gradient(180deg, #0f1925, #0d1620); overflow: hidden; }
 @media (min-width: 1360px) { .ear-stage { grid-template-columns: 336px minmax(0, 1fr) 372px; } }
 .ear-zone { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 10px 14px; gap: 6px; }
 .ear-zone-head { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--dojo-secondary); }
@@ -384,7 +401,7 @@
   .ear-score-head { padding-top: 3px; font-size: 11px; }
   /* S22: a narrow window stacks 答える (then 聴く) beside 楽譜. The three full rows do not fit a 640 px window with the
      score and the keyboard on screen; the report records the measured numbers behind this. */
-  .ear-stage { grid-template-columns: minmax(0, 1fr) minmax(168px, 34%); grid-template-rows: auto auto; grid-template-areas: "answer score" "listen score"; min-height: 0; }
+  .ear-stage { grid-template-columns: minmax(0, 1fr) minmax(168px, 34%); grid-template-rows: auto auto; grid-template-areas: "answer score" "listen score"; height: auto; min-height: 0; }
   .ear-answer { grid-area: answer; border-right: 1px solid #17222f; border-bottom: 1px solid #17222f; }
   .ear-listen { grid-area: listen; flex-direction: row; align-items: center; border-right: 1px solid #17222f; }
   .ear-listen .ear-zone-head { flex: none; white-space: nowrap; }
@@ -455,8 +472,6 @@
 .ear-diff[data-better="true"] { color: #7bd88f; }
 .ear-diff[data-better="false"] { color: #f2b84b; }
 .ear-help { font-size: 11.5px; color: var(--dojo-muted); line-height: 1.6; }
-.ear-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.ear-filter button[data-on] { border-color: var(--dojo-accent); background: var(--dojo-accent-soft); color: var(--dojo-accent); font-weight: 600; }
 .ear-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 1023px) { .ear-charts { grid-template-columns: minmax(0, 1fr); } .ear-records { padding: 14px 14px 24px; } }
 .ear-chart { margin: 0; min-width: 0; }
@@ -520,7 +535,7 @@
 .ear-guide-card[data-state="stable"] .ear-guide-say { color: var(--lv-accent); }
 .ear-weeks-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
 .ear-weeks-head h2 { margin: 0; }
-.ear-weeks-head .ear-filter { margin: 0 0 0 auto; }
+.ear-weeks-head .lv-segmented { margin: 0 0 0 auto; }
 .ear-bench-result { height: auto; padding: 20px 28px; max-width: 760px; margin: 0 auto; }
 .ear-side .dojo-card { justify-items: start; }
 .ear-side .ear-recent-plays { justify-self: stretch; }

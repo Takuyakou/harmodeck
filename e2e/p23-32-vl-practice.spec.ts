@@ -344,7 +344,7 @@ test("C12i: a source switch keeps card 3, with a range and while playing", async
   await expect(page.getByTestId("voicing-loop-left-hand")).toBeVisible();
   const position = page.getByTestId("voicing-loop-position-metric");
   const cards = page.getByTestId("voicing-loop-event");
-  const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("button", { name, exact: true });
+  const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("radio", { name, exact: true });
   await cards.nth(2).click();
   await expect(position).toContainText("3 / 8");
   for (const name of ["自動生成", "元MIDI", "カスタム", "保存した音", "元MIDI"]) {
@@ -536,7 +536,7 @@ for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
   test(`V6: the sources, the shapes and their parts move nothing at ${width}x${height}`, async ({ page }) => {
     test.setTimeout(90_000);
     await steadyOpenLoop(page, width, height);
-    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("button", { name, exact: true });
+    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("radio", { name, exact: true });
     for (const name of ["元MIDI", "カスタム", "自動生成", "元MIDI", "自動生成"]) {
       await steady(page, `V6 出どころ → ${name}`, V6_PARTS, ["top", "height"], () => press(source(name)));
     }
@@ -575,7 +575,7 @@ for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
 
   test(`V6: 保存した音 ⇄ 元MIDI ⇄ 自動生成 move nothing at ${width}x${height}`, async ({ page }) => {
     await steadyOpenLoop(page, width, height, "p527Status=p11-saved");
-    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("button", { name, exact: true });
+    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("radio", { name, exact: true });
     for (const name of ["元MIDI", "保存した音", "自動生成", "保存した音"]) {
       await steady(page, `V6 出どころ → ${name}`, V6_PARTS, ["top", "height"], () => press(source(name)));
     }

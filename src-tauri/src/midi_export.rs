@@ -418,7 +418,11 @@ fn is_windows_reserved_name(value: &str) -> bool {
 }
 
 fn sha256_hex(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    // sha2 0.11 no longer prints the digest as hex, so the bytes are put out one by one.
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 fn safe_io_error(_error: std::io::Error) -> String {
@@ -486,6 +490,14 @@ mod tests {
         assert_eq!(sanitize_midi_file_name(""), "loop-vault-progression.mid");
         assert_eq!(sanitize_midi_file_name("?*"), "loop-vault-progression.mid");
         assert_eq!(sanitize_midi_file_name(&"a".repeat(150)).len(), 100);
+    }
+
+    #[test]
+    fn sha256_hex_matches_the_standard_test_vector() {
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]

@@ -13,9 +13,11 @@ export function whiteKeysIn(low: number, high: number): number {
 /**
  * The height of the keys in pixels: the width of a white key times about 4.2, or the room the window has when that is less,
  * and never under 112 px (92 px in a narrow window), which is what the keyboard was before and always fits.
+ * `least` is the floor a screen needs on top of that (the ear stage asks for 210 px on a wide, tall window); the
+ * keys are then drawn at that height even when the room is less, so the layout must give them the room.
  */
-export function keyboardKeyHeight(input: { width: number; whiteKeys: number; room: number; narrowWindow: boolean }): number {
-  const lowest = input.narrowWindow ? 92 : 112;
+export function keyboardKeyHeight(input: { width: number; whiteKeys: number; room: number; narrowWindow: boolean; least?: number }): number {
+  const lowest = Math.max(input.least ?? 0, input.narrowWindow ? 92 : 112);
   const wanted = (input.width / Math.max(1, input.whiteKeys)) * KEY_HEIGHT_RATIO;
   return Math.round(Math.max(lowest, Math.min(wanted, input.room)));
 }
