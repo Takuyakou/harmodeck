@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
-import { dropMidi, openApp, openCapture, openRecommendedRanges, openVault } from "./helpers/app";
+import { dragSaveRange, dropMidi, openApp, openCapture, openRecommendedRanges, openVault } from "./helpers/app";
 
 /** P17-02: 「小節を消して詰める」 in the MIDI capture. */
 
@@ -86,13 +86,12 @@ test("P17-02 saving: a range that crosses the cut says so; a range after it does
   await expect(saveForm(page).getByTestId("correction-save-source-note")).toContainText("元の MIDI の位置は残りません");
 
   // Bars 3–7 are all after the cut, so the original position is kept.
-  await cards(page).nth(2).click();
-  await cards(page).nth(6).click({ modifiers: ["Shift"] });
+  await dragSaveRange(page, 3, 7);
   await expect(saveForm(page).getByTestId("correction-save-range")).toContainText("3〜7小節");
   await expect(saveForm(page).getByTestId("correction-save-source-note")).toHaveCount(0);
   const names = (await saveForm(page).locator(".lv-cw-save-names").textContent()) ?? "";
 
-  await workspace(page).getByTestId("correction-range-chip-clear").click();
+  await workspace(page).getByTestId("correction-range-clear").click();
   await expect(saveForm(page).getByTestId("correction-save-source-note")).toBeVisible();
   await saveNewIdea(page, "P17-02 詰めた進行");
   await openVault(page);
@@ -126,5 +125,5 @@ test("P17-02 recommended ranges: they move with the cut, and the ones touching i
    // Stopping the song takes a moment with the sound clock; wait until the pressed state is left instead of a
    // one-shot read (under load it read "true" once right after the second click).
    await expect.poll(async () => workspace(page).getByTestId("correction-play-song").getAttribute("aria-pressed"), { timeout: 15_000, message: "the playback leaves the pressed state after the stop click" }).toBe("false");
-   await expect(workspace(page).getByTestId("correction-notice")).not.toContainText("失敗");
+   await expect(page.locator(".lv-toast")).toHaveCount(0);
  });

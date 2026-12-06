@@ -133,7 +133,7 @@ describe("BassPracticeView (P23-62 stage)", () => {
     await byTestId(container, "degree-show-answer")!.click();
     expect(frameOf(container).getAttribute("data-practice-state")).toBe("review");
     // The second review starts empty: no rating is chosen and 次のフレーズ waits for one.
-    expect(container.querySelector("[data-review-rating][aria-pressed='true']")).toBeNull();
+    expect(container.querySelector("[data-review-rating][aria-checked='true']")).toBeNull();
     expect(byTestId(container, "degree-next")?.disabled).toBe(true);
     // Same degrees as the source (1 ♭3 4 5), not the same pitches.
     const transferDegrees = laneLabels(container).map((label) => label.split(" ")[3]);

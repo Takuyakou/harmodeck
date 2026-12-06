@@ -773,13 +773,17 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(["保存した音", "元MIDI", "カスタム", "自動生成"]
       .every((label) => Array.from(toolbar.querySelectorAll("button")).some((entry) => entry.getAttribute("aria-label") === label)))
       .toBe(true);
+    // V430-FIX1c §2: the source group is the shared switch, and exactly one choice is chosen.
+    const sources = container.querySelectorAll("[data-testid='voicing-loop-source-group'] [role='radio']");
+    expect(sources).toHaveLength(4);
+    expect(container.querySelectorAll("[data-testid='voicing-loop-source-group'] [role='radio'][aria-checked='true']")).toHaveLength(1);
     // P25-08 L1: one 「形 ▼」 replaces 「基本 ▼」 and 「詳しい設定」 (Color / Open are its parts now).
     expect(toolbar.textContent).not.toContain("Colorを加える");
     expect(toolbar.textContent).not.toContain("詳しい設定");
     // P25-16 N7: 「なめらかにつなぐ」 is no longer on the row; it lives in 「形 ▼」 (which opens only for 自動生成).
     expect(toolbar.querySelector("button[aria-label='進行に合わせてなめらかにつなぐ']")).toBeNull();
     expect(toolbar.textContent).not.toContain("SHELL TYPE");
-    expect(button(container, "元MIDI").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "元MIDI").getAttribute("aria-checked")).toBe("true");
     const shapeButton = () => container.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-shape-button']")!;
     expect(shapeButton().disabled).toBe(true);
     // V411-01 §4-1: a disabled trigger has no hover, so its wrapper carries the chip.
@@ -1045,7 +1049,7 @@ describe("ProgressionVoicingPracticeView", () => {
 
     expect(container.textContent).not.toContain("Legacy Full-chord Shell");
     expect(container.textContent).not.toContain("Full Shell Voicing");
-    expect(button(container, "自動生成").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "自動生成").getAttribute("aria-checked")).toBe("true");
     await act(async () => button(container, "開始").click());
     expect(runtime.options?.plan.selection).toBe("full-shell");
     expect(runtime.options?.plan.events.every((event) => event.status === "SUPPORTED")).toBe(true);
@@ -1147,7 +1151,7 @@ describe("ProgressionVoicingPracticeView", () => {
       maxLeftHandSpanSemitones: 0,
       maxRightHandSpanSemitones: 0,
     });
-    expect(button(container, "自動生成").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "自動生成").getAttribute("aria-checked")).toBe("true");
     expect(button(container, "元MIDI").disabled).toBe(true);
 
     await act(async () => button(container, "自動生成").click());
@@ -1165,7 +1169,7 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(button(container, "カスタム").disabled).toBe(true);
     expect(button(container, "カスタム").closest(".lv-tip-host")?.querySelector(".lv-tip")?.getAttribute("data-tip")).toContain("カスタムのVoicingがありません");
     expect(container.querySelector("[data-testid='voicing-loop-source-info']")).toBeNull();
-    expect(button(container, "元MIDI").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "元MIDI").getAttribute("aria-checked")).toBe("true");
     expect(container.textContent).not.toContain("練習する進行を選択してください");
   });
 
@@ -1175,23 +1179,23 @@ describe("ProgressionVoicingPracticeView", () => {
     const label = missing === "saved" ? "保存した音" : missing === "source-midi" ? "元MIDI" : "カスタム";
     expect(button(container, label).disabled).toBe(true);
     expect(container.querySelector(`[data-testid='voicing-loop-${missing}-availability']`)?.textContent).toBe("0/2");
-    expect(button(container, "自動生成").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "自動生成").getAttribute("aria-checked")).toBe("true");
     await act(async () => button(container, label).click());
     expect(container.querySelector("[data-testid='voicing-loop-source-info']")).toBeNull();
-    expect(button(container, "自動生成").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "自動生成").getAttribute("aria-checked")).toBe("true");
   });
 
   it("disables absent Source MIDI without affecting a saved Custom progression", async () => {
     const runtime = new FakeTransport();
     const container = await renderView(runtime, { custom: snapshot("custom") }, "custom");
-    expect(button(container, "元MIDI").getAttribute("aria-disabled")).toBe("true");
+    expect(button(container, "元MIDI").disabled).toBe(true);
     expect(container.querySelector("[data-testid='voicing-loop-source-info']")).toBeNull();
     await act(async () => button(container, "元MIDI").click());
     expect(button(container, "元MIDI").disabled).toBe(true);
     expect(button(container, "元MIDI").closest(".lv-tip-host")?.querySelector(".lv-tip")?.getAttribute("data-tip")).toContain("元MIDIのVoicingがありません");
-    expect(button(container, "カスタム").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "カスタム").getAttribute("aria-checked")).toBe("true");
     expect(container.querySelector("[data-testid='voicing-loop-source-info']")).toBeNull();
-    expect(button(container, "カスタム").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "カスタム").getAttribute("aria-checked")).toBe("true");
     expect(button(container, "開始").disabled).toBe(false);
     await act(async () => button(container, "開始").click());
     expect(runtime.start).toHaveBeenCalledOnce();
@@ -1559,7 +1563,7 @@ describe("ProgressionVoicingPracticeView", () => {
     await act(async () => button(container, "カスタム").click());
     await act(async () => root?.unmount()); root = undefined;
     const reopened = await renderView(new FakeTransport(), values, "source-midi");
-    expect(button(reopened, "カスタム").getAttribute("aria-pressed")).toBe("true");
+    expect(button(reopened, "カスタム").getAttribute("aria-checked")).toBe("true");
     expect(JSON.stringify(values)).toBe(before);
   });
 
@@ -1571,7 +1575,7 @@ describe("ProgressionVoicingPracticeView", () => {
     window.localStorage.setItem("loop-vault:voicing-loop-source:v1", JSON.stringify({ version: 1, entries: [[preferenceId(values), old]] }));
     const runtime = new FakeTransport();
     const container = await renderView(runtime, values, "source-midi");
-    expect(button(container, "自動生成").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "自動生成").getAttribute("aria-checked")).toBe("true");
     expect(container.querySelector("[data-testid='voicing-loop-shape-label']")?.textContent).toBe(label);
     if (old === "full-shell") expect(container.querySelector("[data-testid='voicing-loop-shape-button']")?.textContent).toContain("+ テンション");
     const stored = JSON.parse(window.localStorage.getItem("loop-vault:voicing-loop-source:v1")!) as { entries: [string, string][] };
@@ -1976,8 +1980,9 @@ describe("P25-11 I: 弾き合わせ in Voicing Loop", () => {
       await act(async () => toggle.click());
       // P26 C12g: the switch itself is never written back.
       expect(window.localStorage.getItem("lv-voicing-loop-play-along")).toBeNull();
-      const judge = container.querySelector("[role='group'][aria-label='判定']")!;
-      expect(Array.from(judge.querySelectorAll("button"), (entry) => [entry.textContent, entry.getAttribute("aria-pressed")]))
+      // V430-FIX3 §4: the judgement is the app's shared switch (a radiogroup of radios with aria-checked).
+      const judge = container.querySelector("[role='radiogroup'][aria-label='判定']")!;
+      expect(Array.from(judge.querySelectorAll("[role='radio']"), (entry) => [entry.firstChild?.textContent, entry.getAttribute("aria-checked")]))
         .toEqual([["コード一致", "true"], ["押さえ方どおり", "false"]]);
       expect(legend(container)).not.toContain("押鍵中");
       expect(legend(container)).toContain("合っている音");
@@ -1996,14 +2001,14 @@ describe("P25-11 I: 弾き合わせ in Voicing Loop", () => {
       await hold([...first.voicing.midiNotes, 61]);
       expect(container.querySelector("[data-midi-note='61'] [data-play-along='wrong']")).not.toBeNull();
 
-      await act(async () => judge.querySelectorAll("button")[1]!.click());
+      await act(async () => judge.querySelectorAll<HTMLButtonElement>("[role='radio']")[1]!.click());
       expect(window.localStorage.getItem("lv-voicing-loop-play-along-mode")).toBe("exact");
       await act(async () => root?.unmount()); root = undefined;
       const reopened = await renderView(new FakeTransport(), { "basic-full": snapshot("basic-full") }, "basic-full");
       // C12g: a new open starts off; the judgement kind is still 完全一致.
       expect(controlButton(reopened, "弾き合わせ").getAttribute("aria-pressed")).toBe("false");
       await act(async () => controlButton(reopened, "弾き合わせ").click());
-      expect(reopened.querySelector("[role='group'][aria-label='判定'] button[aria-pressed='true']")?.textContent).toBe("押さえ方どおり");
+      expect(reopened.querySelector("[role='radiogroup'][aria-label='判定'] [role='radio'][aria-checked='true']")?.firstChild?.textContent).toBe("押さえ方どおり");
     });
   });
 
@@ -2288,7 +2293,7 @@ describe("P23-06 the app-wide BPM", () => {
     }, "source-midi", false, undefined, [], undefined, { globalBpm: 96 });
     expect(container.querySelector("#voicing-loop-bpm")).toBeNull();
     await act(async () => button(container, "自動生成").click());
-    expect(button(container, "自動生成").getAttribute("aria-pressed")).toBe("true");
+    expect(button(container, "自動生成").getAttribute("aria-checked")).toBe("true");
     await act(async () => button(container, "元MIDI").click());
     await act(async () => button(container, "開始").click());
     expect(runtime.start.mock.calls[0]?.[0].bpm).toBe(96);

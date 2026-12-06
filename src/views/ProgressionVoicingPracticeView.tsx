@@ -29,7 +29,7 @@ import { usePreviewSound } from "../components/PreviewSoundProvider";
 import { useMetronome } from "../components/MetronomeProvider";
 import { useAnnounceSongBpm, useGlobalBpm } from "../components/GlobalBpmProvider";
 import { TransportButton } from "../components/TransportButton";
-import { Button, HoverTip, IconButton, StatusMessage, Surface } from "../components/ui";
+import { Button, HoverTip, IconButton, SegmentedControl, StatusMessage, Surface } from "../components/ui";
 import {
   createProgressionPracticeClockState,
   projectProgressionPracticeClock,
@@ -386,6 +386,18 @@ export function ProgressionVoicingPracticeView({
   const leftHandVariant = resolutionOptions?.leftHandVariant ?? "auto";
   const [progressionOptimizationEnabled, setProgressionOptimizationEnabled] = useState(true);
   const lessonRulesSelected = selection !== "saved" && selection !== "source-midi" && selection !== "custom";
+  /* V430-FIX1c §2: 音の出どころ is the shared switch. The same rule as before decides which option is the one
+     chosen (自動生成 covers every generated choice; a fixed source is chosen only while it is usable). */
+  const sourceItems = sourceSelections
+    .filter((item) => item.id !== "saved" || !duplicateSavedSource)
+    .map((item) => {
+      const generated = item.id === "basic-full";
+      const coverage = generated ? undefined : sourceCoverage(snapshots, item.id);
+      const unavailable = coverage?.available === 0;
+      const pressed = generated ? lessonRulesSelected : selection === item.id && !unavailable;
+      return { item, generated, coverage, unavailable, pressed };
+    });
+  const chosenSource = sourceItems.find((entry) => entry.pressed)?.item.id;
   const sourceSnapshot = snapshots?.[selection];
   const sourceKey = useMemo(
     () => sourceSnapshot?.key ? parseKeySignature(sourceSnapshot.key) : undefined,
@@ -1640,28 +1652,32 @@ export function ProgressionVoicingPracticeView({
           <fieldset className="flex items-center gap-2" aria-describedby="voicing-loop-source-help" data-testid="voicing-loop-source-group">
             <legend className="lv-section-kicker mr-1 float-left">{text.sourceGroup}</legend>
             <p id="voicing-loop-source-help" className="sr-only">{text.sourceHelp}</p>
-            <span className="lv-vl-seg">
-            {sourceSelections.filter(item => item.id !== "saved" || !duplicateSavedSource).map((item) => {
-              const generated = item.id === "basic-full";
-              const coverage = generated ? undefined : sourceCoverage(snapshots, item.id);
-              const unavailable = coverage?.available === 0;
-              const pressed = generated ? lessonRulesSelected : selection === item.id && !unavailable;
-              const sourceTip = unavailable ? `この進行には${item.ja}のVoicingがありません。` : undefined;
-              return (
-                <Button key={item.id} size="sm" variant="secondary" className={`lv-choice ${unavailable ? "opacity-50" : ""}${sourceTip ? " lv-tip-host" : ""}`}
-                  aria-label={item.ja} aria-pressed={pressed} disabled={unavailable} aria-disabled={unavailable || undefined}
-                  aria-description={unavailable ? `この進行には${item.ja}のVoicingがありません。自動生成または利用可能な音を選んでください。` : coverage ? `${coverage.available}/${coverage.total}コードで利用できます` : undefined}
-                  onClick={() => {
-                    const generatedSelection = snapshots?.[lastGeneratedSelection.current] ? lastGeneratedSelection.current : "basic-full";
-                    changeSelection(generated ? generatedSelection : item.id);
-                  }}>
-                  {item.ja}
-                  {coverage && coverage.available < coverage.total ? <span className="text-[10px]" data-testid={`voicing-loop-${item.id}-availability`}>{coverage.available}/{coverage.total}</span> : null}
-                  {sourceTip ? <HoverTip placement="bottom">{sourceTip}</HoverTip> : null}
-                </Button>
-              );
-            })}
-            </span>
+            <SegmentedControl
+              label={text.sourceGroup}
+              value={chosenSource}
+              tooltip="styled"
+              onChange={(next) => {
+                const entry = sourceItems.find((candidate) => candidate.item.id === next);
+                if (!entry) return;
+                const generatedSelection = snapshots?.[lastGeneratedSelection.current] ? lastGeneratedSelection.current : "basic-full";
+                changeSelection(entry.generated ? generatedSelection : entry.item.id);
+              }}
+              options={sourceItems.map(({ item, coverage, unavailable }) => ({
+                value: item.id,
+                label: (
+                  <>
+                    {item.ja}
+                    {coverage && coverage.available < coverage.total ? <span className="text-[10px]" data-testid={`voicing-loop-${item.id}-availability`}>{coverage.available}/{coverage.total}</span> : null}
+                  </>
+                ),
+                ariaLabel: item.ja,
+                disabled: unavailable,
+                ...(unavailable ? { title: `この進行には${item.ja}のVoicingがありません。` } : {}),
+                description: unavailable
+                  ? `この進行には${item.ja}のVoicingがありません。自動生成または利用可能な音を選んでください。`
+                  : coverage ? `${coverage.available}/${coverage.total}コードで利用できます` : undefined,
+              }))}
+            />
           </fieldset>
           {/* P23-32 T3: the study axis sits next to the source group (the same order on one line), outside the
               「音の出どころ」 fieldset so a narrow pane can wrap it onto its own line. */}
@@ -2109,14 +2125,29 @@ export function ProgressionVoicingPracticeView({
                   data-testid="voicing-loop-play-along-legend">
                   <span className="inline-flex items-center gap-1" data-testid="voicing-loop-legend-ok"><span aria-hidden="true" className="lv-vl-play-legend" style={{ background: "#36c990", color: "#05271a", fontSize: 8 }}>{"●"}</span>{"合っている音"}</span>
                   <span className="inline-flex items-center gap-1" data-testid="voicing-loop-legend-wrong"><span aria-hidden="true" className="lv-vl-play-legend" style={{ background: "#ee6b73", color: "#2a0508", fontSize: 10, fontWeight: 700 }}>{"×"}</span>{"違う音"}</span>
-                  {/* P25-11 I1 / I2 (案 D): the judgement sits here, right of the two marks, only while on. */}
-                  <span ref={judgePickRef} className="lv-vl-seg lv-motion-pick" role="group" aria-label={"判定"} data-testid="voicing-loop-play-along-judge">
-                    <Button size="sm" variant="secondary" className="lv-choice lv-tip-host" aria-pressed={playAlongPreference.mode === "chord"}
-                      onClick={() => changePlayAlong({ mode: "chord" })}>{"コード一致"}
-                      <HoverTip placement="top" end className="lv-tip-wrap">コードの音がそろえば押さえ方は自由。3 度・7 度は必須、ルートと 5 度は省いてよい。カードに出ている音そのものを練習するなら『押さえ方どおり』</HoverTip></Button>
-                    <Button size="sm" variant="secondary" className="lv-choice lv-tip-host" aria-pressed={playAlongPreference.mode === "exact"}
-                      onClick={() => changePlayAlong({ mode: "exact" })}>{"押さえ方どおり"}
-                      <HoverTip placement="top" end className="lv-tip-wrap">カードに出ている押さえ方と同じ音で弾けたら正解。全体が 1〜2 オクターブずれていても正解</HoverTip></Button>
+                  {/* P25-11 I1 / I2 (案 D): the judgement sits here, right of the two marks, only while on.
+                      V430-FIX2 §4: it is the app's shared switch; the old hand-made pair is gone. */}
+                  <span ref={judgePickRef} className="lv-motion-pick" data-testid="voicing-loop-play-along-judge">
+                    <SegmentedControl
+                      label="判定"
+                      tooltip="styled"
+                      tipPlacement="top"
+                      size="compact"
+                      value={playAlongPreference.mode}
+                      options={[
+                        {
+                          value: "chord",
+                          label: "コード一致",
+                          title: "コードの音がそろえば押さえ方は自由。3 度・7 度は必須、ルートと 5 度は省いてよい。カードに出ている音そのものを練習するなら『押さえ方どおり』",
+                        },
+                        {
+                          value: "exact",
+                          label: "押さえ方どおり",
+                          title: "カードに出ている押さえ方と同じ音で弾けたら正解。全体が 1〜2 オクターブずれていても正解",
+                        },
+                      ]}
+                      onChange={(mode) => changePlayAlong({ mode })}
+                    />
                   </span>
                 </span>
               </div>

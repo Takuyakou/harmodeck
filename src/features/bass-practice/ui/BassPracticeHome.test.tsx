@@ -44,7 +44,7 @@ async function mount(overrides: Partial<BassPracticeHomeProps> = {}) {
 
 const cards = (container: HTMLElement) => [...container.querySelectorAll<HTMLElement>("[data-testid='bass-home-card']")];
 const card = (container: HTMLElement, mode: BassHomeMode) => container.querySelector<HTMLElement>(`[data-testid='bass-home-card'][data-mode='${mode}']`)!;
-const group = (container: HTMLElement, label: string) => container.querySelector<HTMLElement>(`[role='group'][aria-label='${label}']`)!;
+const group = (container: HTMLElement, label: string) => container.querySelector<HTMLElement>(`[role='radiogroup'][aria-label='${label}']`)!;
 const groupButtons = (container: HTMLElement, label: string) => [...group(container, label).querySelectorAll<HTMLButtonElement>("button")];
 
 describe("the Bass Practice home (P23-25a)", () => {
@@ -135,7 +135,7 @@ describe("the Bass Practice home (P23-25a)", () => {
     const { container } = await mount({ onInstrumentChange });
     const buttons = groupButtons(container, "弦");
     expect(buttons).toHaveLength(2);
-    expect(buttons.map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    expect(buttons.map((button) => button.getAttribute("aria-checked"))).toEqual(["true", "false"]);
     await act(async () => buttons[1]?.click());
     expect(onInstrumentChange).toHaveBeenCalledWith({ stringCount: 5, handedness: "right", fretRange: { min: 0, max: 12 } });
     expect(onInstrumentChange).toHaveBeenCalledTimes(1);
@@ -149,7 +149,7 @@ describe("the Bass Practice home (P23-25a)", () => {
     const frets = groupButtons(container, "フレット");
     expect(frets).toHaveLength(3);
     expect(frets.map((button) => button.textContent)).toEqual(["0〜7", "0〜12", "5〜17"]);
-    expect(frets.map((button) => button.getAttribute("aria-pressed"))).toEqual(["false", "true", "false"]);
+    expect(frets.map((button) => button.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
     await act(async () => frets[2]?.click());
     expect(onInstrumentChange).toHaveBeenLastCalledWith({ stringCount: 4, handedness: "right", fretRange: { min: 5, max: 17 } });
   });

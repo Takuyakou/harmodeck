@@ -258,7 +258,7 @@ test.describe("with a microphone", () => {
     await expect(view.locator("[data-testid='bp-result-big'] b")).toHaveText(/^3 \/ \d+$/);
     await expect(view.locator("[data-testid='bp-result-facts']")).toContainText("音が違う 1");
     // 3 of 4 suggests 良い; the hints are all open, so it is the same 良い.
-    await expect(view.locator("[data-review-rating='good']")).toHaveAttribute("aria-pressed", "true");
+    await expect(view.locator("[data-review-rating='good']")).toHaveAttribute("aria-checked", "true");
     await expect(view.locator("[data-testid='bp-result-facts']")).toContainText("ヒント 3 段");
 
     const before = await attemptsWithRating(page, "good");
@@ -281,7 +281,7 @@ test.describe("with a microphone", () => {
     await view.getByRole("button", { name: /弾けた・答えを見る/ }).click();
     await expect(view).toHaveAttribute("data-stage-step", "2");
     await expect(view.locator("[data-testid='bp-result-big'] b")).toHaveText("答え");
-    await expect(view.locator("[data-review-rating][aria-pressed='true']")).toHaveCount(0);
+    await expect(view.locator("[data-review-rating][aria-checked='true']")).toHaveCount(0);
     await expect(view.locator("[data-testid='degree-next']")).toBeDisabled();
     await view.locator("[data-review-rating='good']").click();
     await expect(view.locator("[data-testid='degree-next']")).toBeEnabled();
@@ -325,7 +325,7 @@ test.describe("with a microphone", () => {
     await expect(view.locator("[data-testid='bp-result-big'] b")).toHaveText(/^\d+ \/ \d+$/);
     await expect(view.locator("[data-testid='bp-result-facts']")).toContainText("音の高さは見ません");
     await expect(view.locator("[data-testid='bp-result-facts']")).toContainText("合った");
-    await expect(view.locator("[data-review-rating='good']")).toHaveAttribute("aria-pressed", "true");
+    await expect(view.locator("[data-review-rating='good']")).toHaveAttribute("aria-checked", "true");
     const before = { beats, count: beats.length };
     await view.locator("[data-testid='rhythm-next']").click();
     await expect(view).toHaveAttribute("data-stage-step", "0", { timeout: 20_000 });

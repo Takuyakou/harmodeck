@@ -54,7 +54,7 @@ test("V420-CD shots", async ({ page, context }) => {
   await expect(page.getByTestId("cd-save")).toBeEnabled({ timeout: 30_000 });
   await page.getByTestId("cd-save").click();
   await expect(page.getByTestId("cd-stage")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId("cd-stage-2")).toHaveAttribute("aria-current", "step");
+  await expect(page.getByTestId("cd-stage-2")).toHaveAttribute("aria-checked", "true");
   await shot(page, "04-stage-idle");
 
   // V420-FIX1: the calibration is opened from the list (no mandatory screen on start); the done button returns

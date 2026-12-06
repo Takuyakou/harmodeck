@@ -819,7 +819,7 @@ test("P25 V14 motion videos", async ({ browser }, testInfo) => {
     const area = union(await box(page, "[data-testid='voicing-loop-controls']"), await box(page, "[data-testid='voicing-loop-current-next']"));
     await page.getByTestId("voicing-loop-shape-button").click(); await page.waitForTimeout(500);
     mark("v14-shape-to-shell", area); await page.getByTestId("voicing-loop-shape-menu").locator('[data-shape="shell"]').click(); await page.waitForTimeout(700);
-    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("button", { name, exact: true });
+    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("radio", { name, exact: true });
     mark("v14-source-to-midi", area); await source("元MIDI").click(); await page.waitForTimeout(700);
     mark("v14-source-to-generated", area); await source("自動生成").click(); await page.waitForTimeout(700);
   });

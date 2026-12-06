@@ -514,6 +514,11 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     if (step === 2 && result) {
       const qualified = MIDI_BASS_FEEDBACK_QUALIFIED;
       const good = qualified && result.counts.total > 0 && result.counts.correct / result.counts.total >= 0.75;
+      // V430-FIX2 §6: the same mark as the four echo practices — perfect when every note matched with nothing
+      // extra; good at three quarters or more but not perfect; nothing when the take was not judged.
+      const perfect = qualified && result.counts.total > 0
+        && result.counts.correct === result.counts.total && result.counts.extra === 0;
+      const verdict = !qualified ? undefined : perfect ? "perfect" : good ? "good" : undefined;
       const drift = Math.abs(result.meanOffsetMs) <= 15 ? "ちょうど" : result.meanOffsetMs > 0 ? "少し遅め" : "少し早め";
       const facts: ResultFact[] = qualified ? [
         { text: `合った ${result.counts.correct}`, tone: "ok" },
@@ -529,11 +534,11 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
         .map((a) => `${new Date(a.completedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} ${a.counts.correct}/${a.counts.total}`)
         .join(" · ");
       return (
-        <StageFrame step={2} keys="Space お手本 · R もう一度 · N 次の区間" tone={good ? "good" : undefined} state={practiceState}>
+        <StageFrame step={2} keys="Space お手本 · R もう一度 · N 次の区間" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} state={practiceState}>
           {tools}{take.recorder}
           <div className="bass-midi-result-head" data-testid="midi-bass-result">
             {qualified ? (
-              <StageResultHead big={`${result.counts.correct} / ${result.counts.total}`} label="音が合いました" facts={facts} />
+              <StageResultHead big={`${result.counts.correct} / ${result.counts.total}`} label="音が合いました" facts={facts} verdict={verdict} />
             ) : (
               <StageResultHead big="完了" label="録音を取りました" facts={facts} />
             )}

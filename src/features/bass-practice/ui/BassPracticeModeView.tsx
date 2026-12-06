@@ -1,5 +1,6 @@
-import { Chip, Popover } from "../../../components/ui/controls";
-import { Select } from "../../../components/ui/controls";
+import { Chip, Popover, Select } from "../../../components/ui/controls";
+import { SegmentedControl } from "../../../components/ui/controls";
+import { useClaimMidiMonitor } from "../../../audio/midiMonitorClaims";
 import { MidiBassLibraryView } from "../midi/LibraryView";
 import "./bassPractice.css";
 import "./bassPracticeHome.css";
@@ -104,6 +105,9 @@ const STAGE_KEYS: Partial<Record<Mode, string>> = {
  * incorrectly mark that session abandoned.
  */
 export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSnapshot, resolveSavedChordNotes, chordContextSnapshots, vaultPickerCandidates, vaultSourceBasslines, onChordContextHistoryRecorded, sourceBasslineHistory, onSourceBasslineHistoryRecorded, onSourceBasslineWindowBarsChange, onRootMotionHistoryRecorded, onRootMotionNoteCountChange, practiceFile, homeRequest, initialMode, ...degreeProps }: BassPracticeModeViewProps) {
+  // V430-FIX3 §2: Bass practice plays its own bass, harmony and click; the app-wide keyboard piano would layer
+  // over that, and this screen never reads the MIDI keyboard, so it holds the keyboard sound for its whole life.
+  useClaimMidiMonitor();
   const [instrument, setInstrument] = useState<DegreeUiSettings>(() => ({ stringCount: degreeProps.initialSettings?.stringCount ?? 4, handedness: degreeProps.initialSettings?.handedness ?? "right", fretRange: degreeProps.initialSettings?.fretRange ?? { min: 0, max: 12 }, singEnabled: degreeProps.initialSettings?.singEnabled ?? true, singingReferenceMode: degreeProps.initialSettings?.singingReferenceMode ?? "auto" }));
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
@@ -186,10 +190,28 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
             </Popover>
           </div>
         </header>
-      {settingsOpen ? <fieldset className="flex flex-wrap gap-3 rounded border p-3"><legend>共通の設定</legend>
-        <label>弦数<Select aria-label="共通の弦数" className="" value={instrument.stringCount} onChange={(e) => void changeSettings({ ...instrument, stringCount: Number(e.target.value) as 4 | 5 })}><option value={4}>4弦</option><option value={5}>5弦</option></Select></label>
-        <label>利き手<Select aria-label="共通の利き手" className="" value={instrument.handedness} onChange={(e) => void changeSettings({ ...instrument, handedness: e.target.value as "left" | "right" })}><option value="right">右利き</option><option value="left">左利き</option></Select></label>
-        <label>フレット<Select aria-label="共通のフレット範囲" className="" value={`${instrument.fretRange.min}-${instrument.fretRange.max}`} onChange={(e) => { const [min, max] = e.target.value.split("-").map(Number); void changeSettings({ ...instrument, fretRange: { min, max } }); }}><option value="0-7">0〜7</option><option value="0-12">0〜12</option><option value="5-17">5〜17</option></Select></label>
+      {settingsOpen ? <fieldset className="flex flex-wrap items-center gap-3 rounded border p-3"><legend>共通の設定</legend>
+        <div className="inline-flex items-center gap-2">弦数<SegmentedControl
+          label="共通の弦数"
+          value={String(instrument.stringCount)}
+          options={[{ value: "4", label: "4 弦" }, { value: "5", label: "5 弦" }]}
+          onChange={(value) => void changeSettings({ ...instrument, stringCount: Number(value) === 5 ? 5 : 4 })}
+        /></div>
+        <div className="inline-flex items-center gap-2">利き手<SegmentedControl<"right" | "left">
+          label="共通の利き手"
+          value={instrument.handedness}
+          options={[{ value: "right", label: "右利き" }, { value: "left", label: "左利き" }]}
+          onChange={(handedness) => void changeSettings({ ...instrument, handedness })}
+        /></div>
+        <div className="inline-flex items-center gap-2">フレット<SegmentedControl
+          label="共通のフレット範囲"
+          value={`${instrument.fretRange.min}-${instrument.fretRange.max}`}
+          options={[{ value: "0-7", label: "0〜7" }, { value: "0-12", label: "0〜12" }, { value: "5-17", label: "5〜17" }]}
+          onChange={(value) => {
+            const [min, max] = value.split("-").map(Number);
+            void changeSettings({ ...instrument, fretRange: { min: min ?? 0, max: max ?? 12 } });
+          }}
+        /></div>
         <button type="button" onClick={() => setSettingsOpen(false)}>閉じる</button>
       </fieldset> : null}
       {settingsError ? <p role="alert">{settingsError}</p> : null}

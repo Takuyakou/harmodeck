@@ -119,10 +119,37 @@ test("P23-61 §5: the keyboard stops growing at a piano's key shape and leaves t
     await captureReportShot(page, `p23-61-assets/vl-${size.width}.png`);
   }
   // 1440×900: 147px after P25-16 N7 moved なめらかにつなぐ out of the row (was 141px); P25 V6 keeps the current panel's
-  // explanation row and 運指を編集 in place even when empty, so 128px now. 1280×720 keeps its drawn 80px box.
+  // explanation row and 運指を編集 in place even when empty, so 128px now. The row, the keyboard and the bottom stay
+  // inside the window with no overflow and no overlap. 1280×720 keeps its drawn 80px box.
   await page.setViewportSize({ width: 1440, height: 900 });
   const keys1440 = (await keyboardMetrics(page)).height;
   console.log(`P23-61 §5 1440x900 keyboard ${keys1440}px`);
+  const layout = await page.evaluate(() => {
+    const row = document.querySelector<HTMLElement>(".lv-vl-controls-row")!;
+    const keys = document.querySelector<HTMLElement>("[data-testid='voicing-loop-detail'] [data-keyboard-event-index]")!;
+    const transport = document.querySelector<HTMLElement>("[data-testid='voicing-loop-transport']")!;
+    const key = keys.getBoundingClientRect(), bottom = transport.getBoundingClientRect(), controls = row.getBoundingClientRect();
+    // The keys themselves (not the keyboard's frame) decide whether anything is covered at the bottom.
+    const keyBottoms = [...keys.querySelectorAll<HTMLElement>("[data-midi-note]")].map((node) => node.getBoundingClientRect().bottom);
+    return {
+      rowOverflow: row.scrollWidth - row.clientWidth,
+      rowRight: controls.right,
+      rowBottom: controls.bottom,
+      keyTop: key.top,
+      keysBottom: Math.max(...keyBottoms),
+      frameBottom: key.bottom,
+      transportTop: bottom.top,
+      transportBottom: bottom.bottom,
+      windowWidth: document.documentElement.clientWidth,
+      windowHeight: innerHeight,
+    };
+  });
+  expect(layout.rowOverflow, "the controls row does not overflow").toBeLessThanOrEqual(1);
+  expect(layout.rowRight, "the controls row ends inside the window").toBeLessThanOrEqual(layout.windowWidth + 0.5);
+  expect(layout.rowBottom, "the controls row stays above the keyboard").toBeLessThanOrEqual(layout.keyTop + 0.5);
+  expect(layout.keysBottom, "the keys stay above the transport").toBeLessThanOrEqual(layout.transportTop + 0.5);
+  expect(layout.frameBottom, "the keyboard ends inside the window").toBeLessThanOrEqual(layout.windowHeight + 0.5);
+  expect(layout.transportBottom, "the transport ends inside the window").toBeLessThanOrEqual(layout.windowHeight + 0.5);
   expect(Math.abs(keys1440 - 128.36)).toBeLessThanOrEqual(1.5);
   await closeToasts(page);
   await captureReportShot(page, "p23-61-assets/vl-1440.png");

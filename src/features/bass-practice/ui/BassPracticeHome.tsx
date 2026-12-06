@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { ResumeBand, ResumeGoButton } from "../../../components/ui";
+import { ResumeBand, ResumeGoButton, SegmentedControl } from "../../../components/ui";
 import "./bassPracticeHome.css";
 
 /** The five practices, with the same names `BassPracticeModeView` uses. */
@@ -223,31 +223,36 @@ function Fretboard({ instrument }: { instrument: BassHomeInstrument }) {
   const top = 12;
   const gap = 12;
   const frets = 17;
-  const bottom = top + gap * (instrument.stringCount - 1);
+  // V430-FIX1c §3: the picture keeps the five-string height whatever the instrument, so switching 4 ⇄ 5 strings
+  // moves neither the picture's box nor the 楽器 rows and この 7 日 under it. Four strings are centred in it.
+  const frameBottom = top + gap * 4;
+  const stringTop = top + (gap * (5 - instrument.stringCount)) / 2;
+  const bottom = stringTop + gap * (instrument.stringCount - 1);
   const fretX = (fret: number) => left + ((right - left) * fret) / frets;
   const from = fretX(instrument.fretRange.min);
   const to = fretX(Math.min(frets, instrument.fretRange.max));
   return (
-    <svg className="lv-bh-fretboard" viewBox={`0 0 ${width} ${bottom + 26}`} aria-hidden="true" focusable="false" data-handedness={instrument.handedness}>
+    <svg className="lv-bh-fretboard" viewBox={`0 0 ${width} ${frameBottom + 26}`} aria-hidden="true" focusable="false" data-handedness={instrument.handedness}>
       <g transform={instrument.handedness === "left" ? `translate(${width} 0) scale(-1 1)` : undefined}>
-        <rect className="lv-bh-fret-range" x={from} y={top - 5} width={Math.max(4, to - from)} height={bottom - top + 10} rx="4" />
+        <rect className="lv-bh-fret-range" x={from} y={stringTop - 5} width={Math.max(4, to - from)} height={bottom - stringTop + 10} rx="4" />
         {Array.from({ length: frets + 1 }, (_, fret) => (
-          <line key={`f${fret}`} className="lv-bh-fret-line" x1={fretX(fret)} x2={fretX(fret)} y1={top} y2={bottom} data-nut={fret === 0 || undefined} />
+          <line key={`f${fret}`} className="lv-bh-fret-line" x1={fretX(fret)} x2={fretX(fret)} y1={stringTop} y2={bottom} data-nut={fret === 0 || undefined} />
         ))}
         {Array.from({ length: instrument.stringCount }, (_, string) => (
-          <line key={`s${string}`} className="lv-bh-string" x1={left} x2={right} y1={top + gap * string} y2={top + gap * string} />
+          <line key={`s${string}`} className="lv-bh-string" x1={left} x2={right} y1={stringTop + gap * string} y2={stringTop + gap * string} />
         ))}
         {[3, 5, 7, 9, 12, 15].map((fret) => (
-          <circle key={`d${fret}`} className="lv-bh-fret-dot" cx={(fretX(fret - 1) + fretX(fret)) / 2} cy={(top + bottom) / 2} r="1.8" />
+          <circle key={`d${fret}`} className="lv-bh-fret-dot" cx={(fretX(fret - 1) + fretX(fret)) / 2} cy={(stringTop + bottom) / 2} r="1.8" />
         ))}
       </g>
-      <text className="lv-bh-fret-number" x={instrument.handedness === "left" ? width - from : from} y={bottom + 20} textAnchor="middle">{instrument.fretRange.min}</text>
-      <text className="lv-bh-fret-number" x={instrument.handedness === "left" ? width - to : to} y={bottom + 20} textAnchor="middle">{instrument.fretRange.max}</text>
+      <text className="lv-bh-fret-number" x={instrument.handedness === "left" ? width - from : from} y={frameBottom + 20} textAnchor="middle">{instrument.fretRange.min}</text>
+      <text className="lv-bh-fret-number" x={instrument.handedness === "left" ? width - to : to} y={frameBottom + 20} textAnchor="middle">{instrument.fretRange.max}</text>
     </svg>
   );
 }
 
-function Segment<T extends string | number>({ label, value, options, onChange }: {
+/** V430-FIX1c §2-1: the app's shared switch, filling its cell so the three 楽器 rows end at the same edges. */
+function Segment<T extends string>({ label, value, options, onChange }: {
   label: string;
   value: T;
   options: readonly { readonly value: T; readonly text: string }[];
@@ -256,13 +261,13 @@ function Segment<T extends string | number>({ label, value, options, onChange }:
   return (
     <div className="lv-bh-option">
       <span>{label}</span>
-      <div className="lv-bh-segment" role="group" aria-label={label}>
-        {options.map((option) => (
-          <button key={String(option.value)} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>
-            {option.text}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl<T>
+        label={label}
+        value={value}
+        fill
+        options={options.map((option) => ({ value: option.value, label: option.text }))}
+        onChange={onChange}
+      />
     </div>
   );
 }
@@ -364,11 +369,11 @@ export function BassPracticeHome({ modes, info = {}, resume, instrument, onInstr
         <section className="lv-bh-side" aria-labelledby="bass-home-instrument-title">
           <h2 id="bass-home-instrument-title">楽器<small>どの練習にも同じ設定を使います</small></h2>
           <div className="lv-bh-fretboard-box"><Fretboard instrument={instrument} /></div>
-          <Segment<4 | 5>
+          <Segment
             label="弦"
-            value={instrument.stringCount}
-            options={[{ value: 4, text: "4 弦" }, { value: 5, text: "5 弦" }]}
-            onChange={(stringCount) => onInstrumentChange({ ...instrument, stringCount })}
+            value={String(instrument.stringCount)}
+            options={[{ value: "4", text: "4 弦" }, { value: "5", text: "5 弦" }]}
+            onChange={(value) => onInstrumentChange({ ...instrument, stringCount: Number(value) === 5 ? 5 : 4 })}
           />
           <Segment<"right" | "left">
             label="利き手"

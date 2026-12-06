@@ -1,0 +1,61 @@
+{
+  "source": "作者が作った物理モデリング音源",
+  "preset": "amber, tremolo_depth 0, variation 0",
+  "sampleRate": 48000,
+  "keys": [
+    28,
+    31,
+    34,
+    37,
+    40,
+    43,
+    46,
+    49,
+    52,
+    55,
+    58,
+    61,
+    64,
+    67,
+    70,
+    73,
+    76,
+    79,
+    82,
+    85,
+    88,
+    91,
+    94,
+    97,
+    100
+  ],
+  "layers": [
+    40,
+    64,
+    92,
+    118
+  ],
+  "gainDb": 16.175761,
+  "velocityTable": [
+    {
+      "level_db": -16.9,
+      "second_harmonic_db": -21.2,
+      "velocity": 32
+    },
+    {
+      "level_db": -8.3,
+      "second_harmonic_db": -11.6,
+      "velocity": 64
+    },
+    {
+      "level_db": -3.6,
+      "second_harmonic_db": -4.6,
+      "velocity": 96
+    },
+    {
+      "level_db": 0,
+      "second_harmonic_db": 1.1,
+      "velocity": 127
+    }
+  ]
+}

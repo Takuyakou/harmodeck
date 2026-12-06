@@ -141,6 +141,18 @@
   background: var(--lv-accent-soft);
   outline: 2px solid var(--lv-accent);
 }
+
+/* V430-C2: a card's length as dots at its bottom right (the voicing mark keeps the bottom left). */
+.lv-text-card-beat-dots {
+  position: absolute; right: 8px; bottom: 4px; display: flex; align-items: center; gap: 3px;
+  line-height: 0; pointer-events: none;
+}
+.lv-text-card-beat-dot { display: block; border-radius: 50%; background: var(--lv-text-muted); }
+.lv-text-card-beat-more { font-size: 9px; line-height: 1; color: var(--lv-text-muted); }
+[data-testid="text-preview-band"][data-playback-active="true"] .lv-text-card-beat-dot,
+[data-testid="text-preview-rest"][data-playback-active="true"] .lv-text-card-beat-dot { background: #42d8c6; }
+[data-testid="text-preview-band"][data-playback-active="true"] .lv-text-card-beat-more,
+[data-testid="text-preview-rest"][data-playback-active="true"] .lv-text-card-beat-more { color: #42d8c6; }
 @media (prefers-reduced-motion: reduce) {
   .lv-text-smooth-playhead { will-change: auto; }
 }

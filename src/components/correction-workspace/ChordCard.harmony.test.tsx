@@ -53,7 +53,6 @@ async function render(props: Partial<ComponentProps<typeof ChordCard>> = {}) {
       outOfRange={false}
       inRange={false}
       startCue={false}
-      rangeFrom={false}
       onPointerEnter={handlers.onPointerEnter}
       onContextMenu={handlers.onContextMenu}
       onKeyDown={handlers.onKeyDown}

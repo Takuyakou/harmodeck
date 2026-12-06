@@ -89,7 +89,7 @@ npm run test:ui -- e2e/voicing-loop-v2.spec.ts
 - `npm run hooks:install` — `core.hooksPath` を `.githooks` に向ける。pre-commit で `check:staged` が走る(`.githooks/pre-commit`)。
 - `cargo test --manifest-path src-tauri/Cargo.toml --locked` — Rust 側のテスト(README の「テストと検査」)。`src-tauri/src/` にテストがある。
 
-ゲートではない道具:`benchmark:*` は測る、`tune:*` は重みを調整する、`diagnose:*` は原因を調べる、`ablate:midi` は条件を抜いて比べる、`generate:p47:corpus` と `seed:demo` はデータを、`p89:screens` は画面の記録を、`audio:ab:freepats` は音の比較を作る(`package.json`)。必要な時だけ使う。
+ゲートではない道具:`benchmark:*` は測る、`tune:*` は重みを調整する、`diagnose:*` は原因を調べる、`ablate:midi` は条件を抜いて比べる、`generate:p47:corpus` と `seed:demo` はデータを、`p89:screens` は画面の記録を作る(`package.json`)。必要な時だけ使う。
 
 README のデモ GIF(`docs/images/v3-demo.gif`)を撮り直す時は、`npm run build` の後に `node scripts/demo/record-demo.mjs` を回す(合成データのみ・960px・15fps・音なし・8MB 以下)。`ffmpeg` は PATH、無ければ `FFMPEG_PATH` から取る。`package.json` の script には足していない。
 

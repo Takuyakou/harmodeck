@@ -427,7 +427,7 @@ test("V25-8 Space starts and pauses wherever the focus is, and presses nothing",
     expect(await card.getAttribute("aria-pressed"), place.name).toBe(pressedBefore);
   }
   // Inside the 「形 ▼」 menu (it needs 自動生成).
-  await page.getByRole("button", { name: "自動生成", exact: true }).click();
+  await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   await page.getByTestId("voicing-loop-shape-button").click();
   const menu = page.getByTestId("voicing-loop-shape-menu");
   await menu.getByRole("switch").first().focus();

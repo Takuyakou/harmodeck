@@ -1,6 +1,7 @@
 import { Select } from "../../../components/ui/controls";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Chip, Popover } from "../../../components/ui";
+import { Check, X } from "lucide-react";
+import { Chip, Popover, SegmentedControl } from "../../../components/ui";
 import { previewMidiNotes, stopPreview, type PreviewEndReason } from "../../../audio/chordPreview";
 import {
   ROOT_MOTION_GENERATOR_VERSION,
@@ -40,6 +41,7 @@ import {
   type ResultFact,
   type StageRating,
   type StageStep,
+  type StageVerdict,
 } from "../stage/Stage";
 import { suggestedRating, takeNotes, useJudgedTake } from "../stage/useJudgedTake";
 
@@ -325,6 +327,10 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   const dots = exercise.targetEvents.map((event, index) => ({ midiNote: event.midiNote, label: names[index]!.replace(/\d+$/, "") }));
   const fretboard = <StageFretboard dots={dots} stringCount={settings.stringCount} fretRange={settings.fretRange} handedness={settings.handedness} />;
   const first = snapshot.firstAnswer;
+  const needsCategory = level >= 2;
+  const needsSemitones = level >= 3;
+  /** V430-FIX1b §3-3: every asked part right (方向, and 種類 / 半音 when the level asks them). */
+  const firstAnswerCorrect = Boolean(first && first.directionCorrect && (!needsCategory || first.categoryCorrect) && (!needsSemitones || first.exactIntervalCorrect));
   const transferBanner = transfer ? <p className="bp-banner">別の音から：同じ動きを {names[0]} から</p> : null;
 
   if (step === 1) {
@@ -363,13 +369,15 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
       ...(first ? [{ text: `最初の答え ${first.directionCorrect && (level < 2 || first.categoryCorrect) && (level < 3 || first.exactIntervalCorrect) ? "◯" : "✕"}` }] : []),
       { text: hint ? `ヒント ${hint} 段` : "ヒントなし" },
     ];
+    const perfect = Boolean(counts && counts.total > 0 && counts.correct === counts.total && counts.extra === 0);
     const good = Boolean(counts && counts.total && counts.correct / counts.total >= 0.75);
+    const verdict: StageVerdict | undefined = perfect ? "perfect" : good ? "good" : undefined;
     const kept = take.recorderStatus === "saved";
     return (
-      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次の動き" tone={good ? "good" : undefined} testId="root-motion-echo-view" state={status}>
+      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次の動き" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="root-motion-echo-view" state={status}>
         {tools}{take.recorder}
         {transferBanner}
-        {counts ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="ルートが合いました" facts={facts} /> : <StageResultHead big="答え" label="お手本と比べて、自分で評価してください" facts={facts} />}
+        {counts ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="ルートが合いました" facts={facts} verdict={verdict} /> : <StageResultHead big="答え" label="お手本と比べて、自分で評価してください" facts={facts} />}
         <StageLane lengthBeats={phraseBeats} beatsPerBar={4} rows={result ? [{ label: "お手本", notes: refNotes }, { label: "自分", notes: takeNotes(result, exercise.tempo, phraseBeats + 1, exercise.targetEvents) }] : [{ label: "お手本", notes: refNotes }]} {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})} />
         {fretboard}
         <StageRatingChoice value={rating} onChange={setRating} prompt={result ? "評価（判定は目安。変えられます）" : "評価"} />
@@ -391,8 +399,6 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   }
 
   // ── 1 聴く: listen, then answer how the first move went ──
-  const needsCategory = level >= 2;
-  const needsSemitones = level >= 3;
   const ready = Boolean(selectedDirection && (!needsCategory || selectedCategory) && (!needsSemitones || selectedSemitones !== undefined));
   return (
     <StageFrame step={0} keys="Space 聴く · H ヒント · R 録って弾く" testId="root-motion-echo-view" state={status}>
@@ -415,8 +421,10 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
         </div>
       ) : null}
       {first ? (
-        <p className="bp-note-line" data-testid="root-motion-first-answer">
-          答え：{DIRECTION_LABELS[first.expected.direction]}・{CATEGORY_LABELS[first.expected.category]}・半音 {first.expected.semitones} ／ あなた：{first.directionCorrect ? "方向 ◯" : "方向 ✕"}{needsCategory ? (first.categoryCorrect ? "・種類 ◯" : "・種類 ✕") : ""}{needsSemitones ? (first.exactIntervalCorrect ? "・半音 ◯" : "・半音 ✕") : ""}
+        <p className="bp-verdict" data-kind="answer" data-tone={firstAnswerCorrect ? "correct" : "wrong"} data-testid="root-motion-first-answer" role="status">
+          <span className="bp-verdict-mark" aria-hidden="true">{firstAnswerCorrect ? <Check size={20} /> : <X size={20} />}</span>
+          <b>{firstAnswerCorrect ? "正解" : "ちがいます"}</b>
+          <small>{`答え：${DIRECTION_LABELS[first.expected.direction]}・${CATEGORY_LABELS[first.expected.category]}・半音 ${first.expected.semitones}${firstAnswerCorrect ? "" : ` ／ あなた：${first.directionCorrect ? "方向 ◯" : "方向 ✕"}${needsCategory ? (first.categoryCorrect ? "・種類 ◯" : "・種類 ✕") : ""}${needsSemitones ? (first.exactIntervalCorrect ? "・半音 ◯" : "・半音 ✕") : ""}`}`}</small>
         </p>
       ) : null}
       {chips.length ? <StageHints chips={chips} open={hint} disabled={!canHint} onOpen={openHint} /> : null}
@@ -433,11 +441,17 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
 
 function AnswerChoice<T extends string | number>({ label, values, selected, onSelect, labelFor }: { readonly label: string; readonly values: readonly T[]; readonly selected?: T; readonly onSelect: (value: T) => void; readonly labelFor: (value: T) => string }) {
   return (
-    <span className="bp-rating" role="group" aria-label={label}>
+    <span className="bp-rating">
       <span>{label}</span>
-      <span className="bp-rating-seg">
-        {values.map((value) => <button key={String(value)} type="button" aria-pressed={selected === value} onClick={() => onSelect(value)}>{labelFor(value)}</button>)}
-      </span>
+      <SegmentedControl
+        label={label}
+        value={selected === undefined ? undefined : String(selected)}
+        options={values.map((value) => ({ value: String(value), label: labelFor(value) }))}
+        onChange={(next) => {
+          const found = values.find((value) => String(value) === next);
+          if (found !== undefined) onSelect(found);
+        }}
+      />
     </span>
   );
 }

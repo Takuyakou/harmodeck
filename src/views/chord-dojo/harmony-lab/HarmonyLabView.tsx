@@ -40,7 +40,7 @@ import type { FingeringChord } from "../fingering";
 import { ComparePanel } from "./ComparePanel";
 import { StageSteps, type StageStep } from "../../../components/practice/StageSteps";
 import { PracticeCard } from "../PracticeFrame";
-import { HoverTip } from "../../../components/ui";
+import { HoverTip, SegmentedControl } from "../../../components/ui";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
 import { useCardStrip } from "./harmonyLabStrip";
 import {
@@ -641,15 +641,16 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       <h1 >{drillTitle}</h1>
     </div>
     <div className="hl-head-right">
-      {isUnit2 && !inQueue ? <div className="hl-tonality" role="group" aria-label="調性">
-        {(["major", "minor"] as const).map((value) => <button
-          key={value}
-          type="button"
-          aria-pressed={tonality === value}
-          data-testid={`harmony-lab-tonality-${value}`}
-          onClick={() => switchTonality(value)}
-        >{TONALITY_LABEL[value]}</button>)}
-      </div> : null}
+      {isUnit2 && !inQueue ? <SegmentedControl
+        className="hl-tonality"
+        label="調性"
+        value={tonality}
+        options={[
+          { value: "major" as const, label: TONALITY_LABEL.major, testId: "harmony-lab-tonality-major" },
+          { value: "minor" as const, label: TONALITY_LABEL.minor, testId: "harmony-lab-tonality-minor" },
+        ]}
+        onChange={(value) => switchTonality(value)}
+      /> : null}
       <button type="button" className="hl-midi" onClick={(event) => openMidiPanel(event.currentTarget)}>MIDI 設定</button>
     </div>
   </header>;

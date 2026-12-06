@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { createMidiInputPianoMonitor, type MidiInputPianoMonitor } from "../../audio/midiInputPianoMonitor";
+import { claimMidiMonitor } from "../../audio/midiMonitorClaims";
 import { detectLiveChord } from "../../domain/liveMidi";
 import { createChordLatch } from "../../domain/liveMidi/chordLatch";
 import { liveNoteStateOf } from "../../domain/textCardRename";
@@ -59,8 +60,17 @@ export function useTextKeyboardEntry(options: TextKeyboardEntryOptions) {
 
   // P24-06: one piano monitor while the keyboard entry is on; turning it off (or leaving) tidies it up.
   const listening = keyboardOn || dockMidiOn;
-  useMonitor(listening, monitorRef, keyboardLatch);
+  // V430-FIX2 §1: the monitor is created asynchronously; this counts its arrivals so the keys below reach it.
+  const [monitorGeneration, setMonitorGeneration] = useState(0);
+  useMonitor(listening, monitorRef, keyboardLatch, setMonitorGeneration);
   useLatch(held, keyboardLatch, setHeldChord, addChordRef);
+  // V430-FIX2 §1: the keys the player holds sound through this monitor (it had been created but never fed).
+  const heldNotes = held.join(",");
+  useEffect(() => {
+    const monitor = monitorRef.current;
+    if (!monitor) return;
+    monitor.updateNotes(heldNotes === "" ? [] : heldNotes.split(",").map(Number));
+  }, [heldNotes, monitorGeneration]);
 
   /** P24-06: a released chord becomes one slot of the open bar (and the bar joins the text when full). */
   function addKeyboardChord(notes: readonly number[]) {
@@ -287,7 +297,7 @@ function useKeyboardShortcut(deps: {
   });
 }
 
-function useMonitor(listening: boolean, monitorRef: MutableRefObject<MidiInputPianoMonitor | undefined>, keyboardLatch: KeyboardLatchRef) {
+function useMonitor(listening: boolean, monitorRef: MutableRefObject<MidiInputPianoMonitor | undefined>, keyboardLatch: KeyboardLatchRef, onCreated: Dispatch<SetStateAction<number>>) {
   useEffect(() => {
     if (!listening) {
       monitorRef.current?.dispose();
@@ -296,17 +306,21 @@ function useMonitor(listening: boolean, monitorRef: MutableRefObject<MidiInputPi
       return undefined;
     }
     let cancelled = false;
+    // V430-FIX3 §2: the text keyboard sounds the keys itself, so the app-wide sound steps aside.
+    const releaseClaim = claimMidiMonitor();
     void createMidiInputPianoMonitor().then((monitor) => {
       if (cancelled) { monitor.dispose(); return; }
       monitorRef.current?.dispose();
       monitorRef.current = monitor;
+      onCreated((value) => value + 1);
     }).catch(() => undefined);
     return () => {
       cancelled = true;
+      releaseClaim();
       monitorRef.current?.dispose();
       monitorRef.current = undefined;
     };
-  }, [listening, keyboardLatch, monitorRef]);
+  }, [listening, keyboardLatch, monitorRef, onCreated]);
 }
 
 function useLatch(

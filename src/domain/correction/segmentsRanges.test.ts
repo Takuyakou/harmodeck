@@ -4,7 +4,7 @@ import { buildCorrectionModel, type CorrectionCard, type CorrectionModel, type C
 import { addNote, setTempo } from "./edits";
 import { buildMetricsRecord } from "./metrics";
 import { commitEdit, editCount, editKindCounts, savedContentDiffers, startHistory, undo } from "./history";
-import { cardForBar, cardsBarRange, pickRangeCard, rangeCaption, rangeChipText } from "./rangePick";
+import { cardForBar, cardsBarRange, rangeCaption } from "./rangePick";
 import { reviewThresholds } from "./reviewThresholds";
 import { moveSegmentEdge } from "./segmentEdits";
 
@@ -59,26 +59,15 @@ describe("segment edges (P10.2 §11)", () => {
   });
 });
 
-describe("right-click save ranges (P10.2 §9)", () => {
+describe("range picks by whole bars (P10.2 §9, V430-W5 keeps the bar maths)", () => {
   const cards = buildCorrectionModel(input, reviewThresholds).cards;
   const at = (index: number) => cards[index]!;
-
-  it("first marks 「ここから」, then decides; either order gives the same bars", () => {
-    const first = pickRangeCard(undefined, at(1), 4);
-    expect(first).toEqual({ pending: at(1) });
-    expect(pickRangeCard(first.pending, at(4), 4)).toEqual({ range: { startBar: 2, endBar: 5 } });
-    expect(pickRangeCard(at(4), at(1), 4)).toEqual({ range: { startBar: 2, endBar: 5 } });
-  });
-
-  it("the same card twice, or Shift, is that card's bars", () => {
-    expect(pickRangeCard(at(3), at(3), 4)).toEqual({ range: { startBar: 4, endBar: 4 } });
-    expect(pickRangeCard(undefined, at(6), 4, true)).toEqual({ range: { startBar: 7, endBar: 7 } });
-    expect(pickRangeCard(at(1), at(6), 4, true)).toEqual({ range: { startBar: 7, endBar: 7 } });
-  });
 
   it("takes whole bars for cards off the bar line", () => {
     const off = (start: number, duration: number) => ({ ...at(0), start, duration }) as CorrectionCard;
     expect(cardsBarRange(off(5, 2), off(13, 6), 4)).toEqual({ startBar: 2, endBar: 5 });
+    expect(cardsBarRange(off(13, 6), off(5, 2), 4)).toEqual({ startBar: 2, endBar: 5 });
+    expect(cardsBarRange(at(3), at(3), 4)).toEqual({ startBar: 4, endBar: 4 });
   });
 });
 
@@ -122,11 +111,10 @@ describe("「最初からやり直す」 (P10.2 §12)", () => {
   });
 });
 
-describe("the words on the range frames (P10.2 addendum 1 §1.2)", () => {
-  it("say the bars and the chords, decided or pending", () => {
-    expect(rangeCaption({ startBar: 25, endBar: 28 }, 4)).toBe("保存する範囲 25〜28小節・4コード");
-    expect(rangeCaption({ startBar: 25, endBar: 25 }, 1)).toBe("保存する範囲 25小節・1コード");
-    expect(rangeCaption({ startBar: 18, endBar: 21 }, 4, true)).toBe("18〜21小節・4コード（右クリックで決める）");
+describe("the words on the save range (V430-W5)", () => {
+  it("say the bars, the chords and that the loop follows the range", () => {
+    expect(rangeCaption({ startBar: 25, endBar: 28 }, 4)).toBe("保存する範囲 25〜28小節（4コード）・ループもこの範囲");
+    expect(rangeCaption({ startBar: 25, endBar: 25 }, 1)).toBe("保存する範囲 25小節（1コード）・ループもこの範囲");
   });
 });
 
@@ -143,10 +131,4 @@ describe("stand-in sections are named again after an edge moves (P10.3 §6)", ()
   });
 });
 
-describe("the range chip in the control bar (P10.3 §3)", () => {
-  it("says the bars and the chords, and only the bars when narrow", () => {
-    expect(rangeChipText({ startBar: 6, endBar: 7 }, 2)).toBe("保存する範囲 6〜7小節・2コード");
-    expect(rangeChipText({ startBar: 9, endBar: 9 }, 1)).toBe("保存する範囲 9小節・1コード");
-    expect(rangeChipText({ startBar: 6, endBar: 7 }, 2, true)).toBe("6〜7小節");
-  });
-});
+// V430-W5 removed the range chip: the save form is the one place the range is said (see rangeCaption above).

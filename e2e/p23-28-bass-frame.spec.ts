@@ -358,7 +358,7 @@ test("C6: axe is clean and the practice's keys still work", async ({ page }) => 
   const review = await degreeToResult(page);
   // P23-62: 「1–4」 now only picks the rating; 「N」 commits it and moves on (the old frame committed on the number).
   await page.keyboard.press("3");
-  await expect(review.locator("[data-review-rating='good']")).toHaveAttribute("aria-pressed", "true");
+  await expect(review.locator("[data-review-rating='good']")).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("n");
   await expect.poll(async () => (await practiceFile(page))?.attempts?.length ?? 0).toBe(1);
   await expect(review).toHaveAttribute("data-stage-step", "0", { timeout: 10_000 });

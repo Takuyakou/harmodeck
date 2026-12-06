@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { readFileSync } from "node:fs";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -158,6 +159,109 @@ describe("P8.9 controls", () => {
   });
 });
 
+describe("V430-FIX1c shared switches", () => {
+  it("no value leaves every option unchecked and no pill, and Tab lands on the first usable option", () => {
+    act(() => root.render(
+      <SegmentedControl
+        label="弦"
+        onChange={() => undefined}
+        options={[{ value: "4", label: "4弦" }, { value: "5", label: "5弦" }, { value: "6", label: "6弦" }]}
+      />,
+    ));
+    let radios = [...container.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "false", "false"]);
+    // jsdom has no sequential focus navigation: the single tab stop is what Tab reaches first.
+    expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1, -1]);
+    expect(container.querySelector("[data-segment-pill]")).toBeNull();
+    expect(container.querySelector('[role="radiogroup"]')?.getAttribute("data-has-pill")).toBeNull();
+
+    // A disabled option before it is skipped: the first usable button carries the tab stop.
+    act(() => root.render(
+      <SegmentedControl
+        label="弦"
+        onChange={() => undefined}
+        options={[{ value: "4", label: "4弦", disabled: true }, { value: "5", label: "5弦" }, { value: "6", label: "6弦" }]}
+      />,
+    ));
+    radios = [...container.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "false", "false"]);
+    expect(radios.map((radio) => radio.tabIndex)).toEqual([-1, 0, -1]);
+    expect(container.querySelector("[data-segment-pill]")).toBeNull();
+  });
+
+  it("puts each option's data-* attributes and its description on the button", () => {
+    act(() => root.render(
+      <SegmentedControl
+        label="評価"
+        value="2"
+        onChange={() => undefined}
+        options={[
+          { value: "1", label: "1", data: { "data-review-rating": "1" } },
+          { value: "2", label: "2", data: { "data-review-rating": "2" }, description: "ふつう" },
+        ]}
+      />,
+    ));
+    const radios = [...container.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
+    expect(radios.map((radio) => radio.getAttribute("data-review-rating"))).toEqual(["1", "2"]);
+    expect(radios.map((radio) => radio.getAttribute("aria-description"))).toEqual([null, "ふつう"]);
+    // The radio contract and the component's own data-* stay as they were.
+    expect(radios.map((radio) => radio.getAttribute("data-value"))).toEqual(["1", "2"]);
+    expect(radios.map((radio) => radio.getAttribute("aria-checked"))).toEqual(["false", "true"]);
+  });
+
+  it("fill marks the group for the equal-width layout and leaves the options alone", () => {
+    const options = [
+      { value: "0-7", label: "0〜7" },
+      { value: "0-12", label: "0〜12" },
+      { value: "5-17", label: "5〜17" },
+    ] as const;
+    act(() => root.render(<SegmentedControl label="フレット" value="0-7" fill onChange={() => undefined} options={options} />));
+    const group = container.querySelector<HTMLElement>('[role="radiogroup"]')!;
+    expect(group.getAttribute("data-fill")).toBe("true");
+    const buttons = [...group.children].filter((child): child is HTMLButtonElement => child.tagName === "BUTTON");
+    expect(buttons).toHaveLength(3);
+    expect(buttons.map((button) => button.className)).toEqual(["lv-segment", "lv-segment", "lv-segment"]);
+    // jsdom lays nothing out, so the equal widths themselves are checked in the browser; here we
+    // pin the hook the shared CSS reads and that the buttons stay one flat row of radios.
+    expect(buttons.map((button) => button.getAttribute("role"))).toEqual(["radio", "radio", "radio"]);
+    expect(buttons.map((button) => button.getAttribute("data-value"))).toEqual(["0-7", "0-12", "5-17"]);
+
+    act(() => root.render(<SegmentedControl label="フレット" value="0-7" onChange={() => undefined} options={options} />));
+    expect(group.getAttribute("data-fill")).toBeNull();
+  });
+});
+
+describe("V430-REL2d compact shared switch", () => {
+  // Vitest runs from the repository root; the shared stylesheet is read as text (jsdom has no layout).
+  const css = readFileSync("src/styles/components.css", "utf8");
+
+  it("marks the box for the 32px layout only when asked", () => {
+    const options = [
+      { value: "chord", label: "コード一致" },
+      { value: "exact", label: "押さえ方どおり" },
+    ] as const;
+    const compact = renderToStaticMarkup(
+      <SegmentedControl label="判定" size="compact" value="chord" onChange={() => undefined} options={options} />,
+    );
+    expect(compact).toContain('data-size="compact"');
+    expect(compact).toContain('role="radiogroup"');
+    const normal = renderToStaticMarkup(
+      <SegmentedControl label="判定" value="chord" onChange={() => undefined} options={options} />,
+    );
+    expect(normal).not.toContain("data-size");
+  });
+
+  it("pins the compact box at 32px and its buttons at 26px, and leaves the default alone", () => {
+    // jsdom lays nothing out, so the sizes are pinned in the shared rule the browser reads: the box is
+    // 32px border-box with 2px of padding, the ground sits 2px in, and the buttons are 26px with 12px words.
+    expect(css).toMatch(/\.lv-segmented\[data-size="compact"\]\s*\{[^}]*height:\s*32px;[^}]*box-sizing:\s*border-box;[^}]*padding:\s*2px;/);
+    expect(css).toMatch(/\.lv-segmented\[data-size="compact"\] \.lv-segment-pill\s*\{[^}]*top:\s*2px;[^}]*bottom:\s*2px;/);
+    expect(css).toMatch(/\.lv-segmented\[data-size="compact"\] \.lv-segment\s*\{[^}]*min-height:\s*26px;[^}]*font-size:\s*12px;/);
+    // The default box keeps its 28px buttons and 3px padding.
+    expect(css).toMatch(/\.lv-segment\s*\{[^}]*min-height:\s*28px;/);
+    expect(css).toMatch(/\.lv-segment-pill\s*\{[^}]*top:\s*3px;[^}]*bottom:\s*3px;/);
+  });
+});
 describe("P26 C7k top-layer popover", () => {
   it("places the panel below the trigger, left-aligned, 6px apart; above it when it does not fit; 8px inside the window", () => {
     const view = { width: 1000, height: 600 };

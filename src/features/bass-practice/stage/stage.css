@@ -55,6 +55,11 @@
 /* The round play button and its neighbours */
 .bp-playrow { display:flex; align-items:center; gap:18px; }
 .bp-play { display:grid; place-items:center; width:68px; height:68px; border:0; border-radius:50%; background:var(--lv-accent); color:#062a27; box-shadow:0 8px 28px rgb(66 216 198 / 22%); cursor:pointer; }
+/* V430-FIX1b §3-1: while it plays, the round button is the rose stop shape the home uses. The border must not
+   change the 68px size (that alone would shake the stage). */
+.bp-play { box-sizing: border-box; transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease; }
+.bp-play[aria-pressed="true"] { border: 1.5px solid rgba(251, 113, 133, 0.68); background: #2b1d28; color: #fecdd3; box-shadow: none; }
+.bp-play[aria-pressed="true"]:hover { background: #382433; }
 .bp-play:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
 .bp-play:focus-visible { outline:2px solid #fff; outline-offset:3px; }
 
@@ -97,10 +102,6 @@
 .bp-facts i { width:8px; height:8px; border-radius:50%; }
 .bp-facts i[data-tone="ok"] { background:#36c990; } .bp-facts i[data-tone="ng"] { background:#ee6b73; } .bp-facts i[data-tone="warn"] { background:#f2c14e; } .bp-facts i[data-tone="mute"] { background:var(--lv-text-muted); }
 .bp-rating { display:flex; align-items:center; gap:8px; color:var(--lv-text-muted); font-size:12px; }
-.bp-rating-seg { display:inline-flex; gap:2px; padding:2px; border:1px solid var(--lv-border); border-radius:10px; background:#0d1522; }
-.bp-rating-seg button { height:26px; padding:0 10px; border:0; border-radius:7px; background:transparent; color:var(--lv-text-secondary); font-size:12px; font-weight:600; cursor:pointer; }
-.bp-rating-seg button[aria-pressed="true"] { background:var(--bp-accent-soft); color:#fff; }
-.bp-rating-seg button:focus-visible { outline:2px solid var(--lv-accent); outline-offset:1px; }
 
 /* A small fretboard: the strings top to bottom from high to low, 0–12 frets. */
 .bp-fret { width:min(820px,100%); box-sizing:border-box; border-radius:12px; border:1px solid rgb(150 170 195 / 10%); padding:8px 12px; }
@@ -127,6 +128,19 @@
 .bp-tools-panel label { display:grid; gap:4px; font-size:12px; color:var(--lv-text-secondary); }
 .bp-tools-panel p { margin:0; font-size:11.5px; color:var(--lv-text-muted); }
 
+/* V430-FIX1b §3-3: the result band, and the root motion answer band (the same shape, its answer line after it). */
+.bp-verdict { display:inline-flex; align-items:center; gap:8px; height:36px; padding:0 14px 0 4px; border-radius:999px; border:1px solid #36c990; background:rgb(54 201 144 / 14%); color:#d9f7ea; font-size:15px; font-weight:700; animation:bp-verdict-in 220ms cubic-bezier(.2,.7,.2,1) both; }
+.bp-verdict[data-verdict="good"] { padding-left:10px; border-color:rgb(54 201 144 / 55%); background:none; font-size:14px; }
+.bp-verdict-mark { display:inline-grid; place-items:center; flex:none; width:28px; height:28px; border-radius:50%; background:#36c990; color:#06281c; }
+.bp-verdict[data-verdict="good"] .bp-verdict-mark { width:auto; height:auto; border-radius:0; background:none; color:#36c990; }
+.bp-big[data-verdict="perfect"] b { color:#36c990; }
+.bp-verdict[data-kind="answer"] { height:auto; min-height:36px; max-width:100%; box-sizing:border-box; flex-wrap:wrap; padding-top:4px; padding-bottom:4px; }
+.bp-verdict[data-kind="answer"] small { font-size:12.5px; font-weight:600; color:rgb(217 247 234 / 80%); }
+.bp-verdict[data-tone="wrong"] { border-color:rgb(238 107 115 / 60%); background:rgb(238 107 115 / 12%); color:#ffd9dc; }
+.bp-verdict[data-tone="wrong"] .bp-verdict-mark { width:auto; height:auto; border-radius:0; background:none; color:#ee6b73; }
+.bp-verdict[data-tone="wrong"] small { color:rgb(255 217 220 / 80%); }
+@keyframes bp-verdict-in { from { opacity:0; transform:scale(.92); } to { opacity:1; transform:scale(1); } }
+
 @media (max-height: 820px) {
   .bp-stage { gap:14px; padding:6px 0 12px; }
   .bp-say { font-size:18px; }
@@ -135,6 +149,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .bp-step { transition:none; }
+  .bp-play { transition:none; }
+  .bp-verdict { animation:none; }
 }
 @media (max-height: 760px) {
   .bp-steps { height:32px; }
@@ -149,3 +165,8 @@
   .bp-fret-dot { top:-1px; }
   .bp-foot { height:28px; }
 }
+
+/* V430-FIX1b §3-2: the stage lays its contents out from the top, so a line that goes at the bottom (「まず ▶ で
+   お手本を聴きます」, the answer choices, …) cannot move the round button and the lane above it. The top padding
+   stays after the short-window rules on purpose: the clamp already shrinks with the window. */
+.bp-stage { justify-content:flex-start; padding-top:clamp(16px, 5vh, 48px); }

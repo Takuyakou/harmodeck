@@ -4,6 +4,7 @@ import {
   type EarChordRecord, type EarFigures, type EarKind, type EarLevel, type EarLevelGuide, type EarWeakSpot,
 } from "../../domain/earPractice";
 import { DojoBackButton } from "../chord-dojo/DojoBackButton";
+import { SegmentedControl } from "../../components/ui/controls";
 import { EarChart } from "./EarChart";
 import { countText, dayLabel, diffCount, diffRate, diffSeconds, pct, secText, type Diff } from "./earFormat";
 
@@ -216,12 +217,16 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
         <div className="dojo-card" data-testid="ear-weeks-card">
           <div className="ear-weeks-head">
             <h2>週ごとの変化 <small>直近12週・白抜きの点は「まだ少ない」(10コード未満)</small></h2>
-            <div className="ear-filter" role="radiogroup" aria-label="レベル">
-              {(["all", ...LEVELS] as const).map((value) => (
-                <button key={value} type="button" role="radio" aria-checked={level === value} data-on={level === value || undefined}
-                  data-testid={`ear-records-level-${value}`} onClick={() => setLevel(value)}>{value === "all" ? "すべて" : `レベル${value}`}</button>
-              ))}
-            </div>
+            <SegmentedControl
+              label="レベル"
+              value={String(level)}
+              options={(["all", ...LEVELS] as const).map((value) => ({
+                value: String(value),
+                label: value === "all" ? "すべて" : `レベル${value}`,
+                testId: `ear-records-level-${value}`,
+              }))}
+              onChange={(value) => setLevel(value === "all" ? "all" : Number(value) as EarLevel)}
+            />
           </div>
           <div className="ear-charts">
             <EarChart testId="ear-chart-rate" title="一発の割合" max={rateMax} format={(value) => pct(value)}

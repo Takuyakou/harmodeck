@@ -3,10 +3,20 @@ import { voiceChordForPreview } from "../domain/chordVoicing";
 import { previewNotesOfTimelineItem } from "../domain/voicing";
 import type { ChordSymbol, ChordTimelineItem } from "../domain/types";
 import { createFreepatsBassInstrument } from "../features/bass-practice/application/freepatsBass";
+import electricPianoMapping from "./assets/electric-piano/mapping.json";
 import { MAX_FADING_INSTRUMENTS, PREVIEW_STOP_FADE_SECONDS, PREVIEW_STOP_RETIRE_MS, rampOutputGain } from "./outputFade";
 
 const bundledPianoSamples = import.meta.glob(
   "./assets/salamander-piano/*.mp3",
+  {
+    eager: true,
+    import: "default",
+    query: "?url",
+  },
+) as Record<string, string>;
+
+const bundledElectricPianoSamples = import.meta.glob(
+  "./assets/electric-piano/*.mp3",
   {
     eager: true,
     import: "default",
@@ -68,6 +78,88 @@ const PIANO_SAMPLE_FILES = {
   C6: "C6.mp3",
   C7: "C7.mp3",
 } as const;
+
+export interface ElectricPianoVelocityPoint {
+  readonly velocity: number;
+  readonly level_db: number;
+}
+
+interface ElectricPianoMapping {
+  readonly keys: readonly number[];
+  readonly layers: readonly number[];
+  readonly velocityTable: readonly ElectricPianoVelocityPoint[];
+}
+
+const ELECTRIC_PIANO_MAPPING = electricPianoMapping as ElectricPianoMapping;
+/** The layer samples written for this velocity (MIDI velocities 40, 64, 92 and 118). */
+export const ELECTRIC_PIANO_LAYERS = ELECTRIC_PIANO_MAPPING.layers;
+/** Measured loudness of the instrument at four velocities; the gaps between them are filled in. */
+export const ELECTRIC_PIANO_VELOCITY_TABLE = ELECTRIC_PIANO_MAPPING.velocityTable;
+
+/**
+ * A MIDI velocity in 1..127. A 0..1 value is what the preview API takes and is scaled; a value
+ * above 1 is already MIDI. Both ends are held instead of being allowed out of range.
+ */
+export function electricPianoVelocity(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  const midi = value <= 1 ? Math.round(value * 127) : Math.round(value);
+  return Math.min(127, Math.max(1, midi));
+}
+
+/** The layer whose samples are played: the smallest layer at or above the velocity, else the highest. */
+export function toneLayerFor(
+  velocity: number,
+  layers: readonly number[] = ELECTRIC_PIANO_LAYERS,
+): number {
+  const midi = electricPianoVelocity(velocity);
+  const ordered = [...layers].sort((left, right) => left - right);
+  for (const layer of ordered) {
+    if (midi <= layer) return layer;
+  }
+  return ordered[ordered.length - 1] ?? midi;
+}
+
+/**
+ * The instrument's level in dB at a velocity. The `velocityTable` points are joined by straight
+ * lines; below the first point the line through the first two points is continued.
+ */
+export function toneLevelDbFor(
+  velocity: number,
+  table: readonly ElectricPianoVelocityPoint[] = ELECTRIC_PIANO_VELOCITY_TABLE,
+): number {
+  const midi = electricPianoVelocity(velocity);
+  const points = [...table].sort((left, right) => left.velocity - right.velocity);
+  const first = points[0];
+  if (!first) return 0;
+  if (midi <= first.velocity) {
+    const second = points[1];
+    if (!second || second.velocity === first.velocity) return first.level_db;
+    const slope = (second.level_db - first.level_db) / (second.velocity - first.velocity);
+    return first.level_db + (midi - first.velocity) * slope;
+  }
+  for (let index = 1; index < points.length; index += 1) {
+    const upper = points[index]!;
+    if (midi <= upper.velocity) {
+      const lower = points[index - 1]!;
+      const ratio = (midi - lower.velocity) / (upper.velocity - lower.velocity);
+      return lower.level_db + ratio * (upper.level_db - lower.level_db);
+    }
+  }
+  return points[points.length - 1]!.level_db;
+}
+
+/**
+ * The velocity to play a layer at so that the note comes out at the played velocity's level:
+ * the difference between the two levels, in dB, turned back into a linear gain. Never above 1.
+ */
+export function toneGainFor(
+  velocity: number,
+  layer: number,
+  table: readonly ElectricPianoVelocityPoint[] = ELECTRIC_PIANO_VELOCITY_TABLE,
+): number {
+  const gain = 10 ** ((toneLevelDbFor(velocity, table) - toneLevelDbFor(layer, table)) / 20);
+  return Number.isFinite(gain) ? Math.min(1, Math.max(0, gain)) : 1;
+}
 
 let instrument: PreviewInstrument | undefined;
 let instrumentSound: MidiPreviewSound | undefined;
@@ -479,7 +571,7 @@ async function preparePreviewAudio(
               ? await createFreepatsBassInstrument("finger", { output })
               : sound === "freepats-picked-bass"
                 ? await createFreepatsBassInstrument("pick", { output })
-                : createElectricPianoInstrument(output);
+                : await createElectricPianoInstrument(output);
     } catch (error) {
       output.dispose();
       throw error;
@@ -605,6 +697,137 @@ async function waitForPianoLoadRetirement(settled: Promise<void>): Promise<void>
   }
 }
 
+// The same shape as the piano's cache: one immutable decoded set for the context it was
+// decoded on. At 48 kHz the 100 samples (25 keys x 4 layers) use 113.2 MiB, so the budget is
+// 128 MiB: an idle set is kept at the normal rate and an oversized one is not retained.
+const ELECTRIC_PIANO_CACHE_MAX_BYTES = 128 * 1024 * 1024;
+const ELECTRIC_PIANO_LOAD_TIMEOUT_MS = 15_000;
+type ElectricPianoBuffers = Record<string, AudioBuffer>;
+type ElectricPianoContext = ReturnType<typeof Tone.getContext>;
+let electricPianoCache: { context: ElectricPianoContext; key: string; buffers: ElectricPianoBuffers } | undefined;
+let electricPianoLoading: {
+  context: ElectricPianoContext;
+  key: string;
+  result: Promise<ElectricPianoBuffers>;
+  settled: Promise<void>;
+} | undefined;
+let electricPianoCacheContext: ElectricPianoContext | undefined;
+
+function clearClosedElectricPianoCache(): void {
+  if (electricPianoCacheContext?.state === "closed") electricPianoCache = undefined;
+}
+
+function electricPianoSampleUrls(): Record<string, string> {
+  const urls: Record<string, string> = {};
+  for (const key of ELECTRIC_PIANO_MAPPING.keys) {
+    for (const layer of ELECTRIC_PIANO_LAYERS) {
+      const fileName = `${key}-${layer}.mp3`;
+      const url = bundledElectricPianoSamples[`./assets/electric-piano/${fileName}`];
+      if (!url) {
+        throw new Error(`Bundled electric piano sample is missing: ${fileName}`);
+      }
+      urls[`${key}-${layer}`] = url;
+    }
+  }
+  return urls;
+}
+
+async function getElectricPianoBuffers(context: ElectricPianoContext): Promise<ElectricPianoBuffers> {
+  const urls = electricPianoSampleUrls();
+  // Vite's asset URLs include the content version in production. Context identity
+  // and rate are explicit: never publish a decode from a replaced context.
+  const key = JSON.stringify([context.sampleRate, urls]);
+  const isCurrent = () => Tone.getContext() === context && context.state !== "closed";
+  if (!isCurrent()) throw new Error("Electric piano audio context changed during loading.");
+  if (electricPianoCacheContext !== context) {
+    electricPianoCacheContext?.off("statechange", clearClosedElectricPianoCache);
+    electricPianoCacheContext = context;
+    context.on("statechange", clearClosedElectricPianoCache);
+    electricPianoCache = undefined;
+  }
+  if (electricPianoCache?.context === context && electricPianoCache.key === key) return electricPianoCache.buffers;
+  if (electricPianoLoading) {
+    if (electricPianoLoading.context === context && electricPianoLoading.key === key) {
+      return electricPianoLoading.result;
+    }
+    // decodeAudioData is not abortable. Serialize replacement/retry against the
+    // actual work, including work remaining after a public timeout.
+    await waitForElectricPianoLoadRetirement(electricPianoLoading.settled);
+    return getElectricPianoBuffers(context);
+  }
+  const controller = new AbortController();
+  let expired = false;
+  let timer: ReturnType<typeof globalThis.setTimeout>;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = globalThis.setTimeout(() => {
+      expired = true;
+      controller.abort();
+      reject(new Error("Electric piano samples did not load before timeout."));
+    }, ELECTRIC_PIANO_LOAD_TIMEOUT_MS);
+  });
+  const work = (async () => {
+    // allSettled prevents a failed sample from releasing the single-flight slot
+    // while other decodes are still in progress.
+    const results = await Promise.allSettled(Object.entries(urls).map(async ([sample, url]) => {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error("Bundled electric piano sample could not be loaded.");
+      const bytes = await response.arrayBuffer();
+      if (controller.signal.aborted) throw new Error("Electric piano sample loading cancelled.");
+      return [sample, await context.decodeAudioData(bytes)] as const;
+    }));
+    const buffers: ElectricPianoBuffers = {};
+    for (const result of results) {
+      if (result.status === "rejected") throw result.reason;
+      buffers[result.value[0]] = result.value[1];
+    }
+    if (expired || !isCurrent()) throw new Error("Electric piano audio context changed during loading.");
+    const bytes = Object.values(buffers).reduce((sum, buffer) =>
+      sum + buffer.length * buffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT, 0);
+    // Higher-rate contexts may exceed the cache budget: playback still works with
+    // the decoded set of this instrument, but an oversized idle set is not retained.
+    if (bytes <= ELECTRIC_PIANO_CACHE_MAX_BYTES) electricPianoCache = { context, key, buffers };
+    return buffers;
+  })();
+  const result = Promise.race([work, timeout]);
+  const loading = { context, key, result, settled: Promise.resolve() };
+  loading.settled = work.then(() => {}, () => {}).finally(() => {
+    globalThis.clearTimeout(timer);
+    if (electricPianoLoading === loading) electricPianoLoading = undefined;
+  });
+  electricPianoLoading = loading;
+  return result;
+}
+
+async function waitForElectricPianoLoadRetirement(settled: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+  try {
+    await Promise.race([settled, new Promise<never>((_, reject) => {
+      timer = globalThis.setTimeout(
+        () => reject(new Error("Previous electric piano decode did not finish before timeout.")),
+        ELECTRIC_PIANO_LOAD_TIMEOUT_MS,
+      );
+    })]);
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}
+
+/** The 25 key samples of one layer, as a Sampler's note-name -> buffer map. */
+function electricPianoLayerBuffers(
+  buffers: ElectricPianoBuffers,
+  layer: number,
+): Record<string, AudioBuffer> {
+  const urls: Record<string, AudioBuffer> = {};
+  for (const key of ELECTRIC_PIANO_MAPPING.keys) {
+    const buffer = buffers[`${key}-${layer}`];
+    if (!buffer) {
+      throw new Error(`Bundled electric piano sample is missing: ${key}-${layer}.mp3`);
+    }
+    urls[midiToNoteName(key)] = buffer;
+  }
+  return urls;
+}
+
 async function createPianoInstrument(output?: Tone.ToneAudioNode): Promise<PreviewInstrument> {
   const context = Tone.getContext();
   const buffers = await getPianoBuffers(context);
@@ -653,62 +876,90 @@ function wrapInstrument(source: {
   };
 }
 
-function createElectricPianoInstrument(output?: Tone.ToneAudioNode): PreviewInstrument {
-  const highpass = new Tone.Filter({ frequency: 75, type: "highpass" });
-  const lowpass = new Tone.Filter({
-    frequency: 3200,
-    type: "lowpass",
-    Q: 0.7,
-    rolloff: -24,
-  });
-  const saturation = new Tone.Chebyshev(2);
-  saturation.wet.value = 0.12;
-  const chorus = new Tone.Chorus(0.7, 3.5, 0.45);
-  chorus.wet.value = 0.2;
-  chorus.start();
-  const reverb = new Tone.Freeverb(0.22, 2800);
-  reverb.wet.value = 0.12;
+/**
+ * V430-FIX1 §1: the electric piano — four velocity layers through one slow auto-pan — made once and
+ * shared with the MIDI keyboard monitor, so the keyboard and the previews sound the same and decode the samples
+ * once (the decoded set is cached above).
+ */
+export async function createElectricPianoInstrument(output?: Tone.ToneAudioNode): Promise<PreviewInstrument> {
+  const context = Tone.getContext();
+  const buffers = await getElectricPianoBuffers(context);
+  if (Tone.getContext() !== context || context.state === "closed") {
+    throw new Error("Electric piano audio context changed during loading.");
+  }
 
-  const synth = new Tone.PolySynth(Tone.FMSynth, {
-    harmonicity: 1,
-    modulationIndex: 1.8,
-    oscillator: { type: "sine" },
-    modulation: { type: "sine" },
-    envelope: {
-      attack: 0.006,
-      decay: 1,
-      sustain: 0.2,
-      release: 1,
-    },
-    modulationEnvelope: {
-      attack: 0.006,
-      decay: 0.15,
-      sustain: 0.04,
-      release: 0.25,
-    },
-  }).chain(highpass, saturation, lowpass, chorus, reverb, output ?? Tone.getDestination());
-  synth.volume.value = -8;
+  // One Sampler per velocity layer, all through the same slow auto-pan, into the caller's output.
+  const panner = new Tone.AutoPanner({ frequency: 3.3, depth: 0.4 }).start();
+  const layers = [...ELECTRIC_PIANO_LAYERS].sort((left, right) => left - right);
+  const samplers = layers.map((layer) => new Tone.Sampler({
+    context,
+    urls: electricPianoLayerBuffers(buffers, layer),
+    release: 0.25,
+  }));
+  try {
+    for (const sampler of samplers) sampler.connect(panner);
+    if (output) panner.connect(output);
+    else panner.toDestination();
+  } catch (error) {
+    for (const sampler of samplers) sampler.dispose();
+    panner.dispose();
+    throw error;
+  }
+
+  /** The layer a note was played on, so the release goes to the same Sampler. */
+  const noteLayers = new Map<string, number>();
+  const noteList = (notes: string | string[]): string[] => (typeof notes === "string" ? [notes] : notes);
+  const layerIndexFor = (velocity: number): number => {
+    const layer = toneLayerFor(velocity, layers);
+    return layers.indexOf(layer);
+  };
+  const gainFor = (velocity: number, layer: number): number =>
+    toneGainFor(velocity, layer, ELECTRIC_PIANO_VELOCITY_TABLE);
 
   return {
     triggerAttack(notes, time, velocity) {
-      synth.triggerAttack(notes, time, velocity);
+      const playedAt = velocity ?? 1;
+      const index = layerIndexFor(playedAt);
+      for (const note of noteList(notes)) noteLayers.set(note, index);
+      samplers[index]!.triggerAttack(notes, time, gainFor(playedAt, layers[index]!));
     },
     triggerRelease(notes, time) {
-      synth.triggerRelease(notes, time);
+      if (typeof notes === "string") {
+        const index = noteLayers.get(notes);
+        if (index === undefined) return;
+        noteLayers.delete(notes);
+        samplers[index]!.triggerRelease(notes, time);
+        return;
+      }
+      const byLayer = new Map<number, string[]>();
+      for (const note of notes) {
+        const index = noteLayers.get(note);
+        if (index === undefined) continue;
+        noteLayers.delete(note);
+        const group = byLayer.get(index);
+        if (group) group.push(note);
+        else byLayer.set(index, [note]);
+      }
+      for (const [index, releasedNotes] of byLayer) samplers[index]!.triggerRelease(releasedNotes, time);
     },
     triggerAttackRelease(notes, duration, time, velocity) {
-      synth.triggerAttackRelease(notes, duration, time, velocity);
+      const playedAt = velocity ?? 1;
+      const index = layerIndexFor(playedAt);
+      samplers[index]!.triggerAttackRelease(
+        notes,
+        duration,
+        time,
+        gainFor(playedAt, layers[index]!),
+      );
     },
     releaseAll(time) {
-      synth.releaseAll(time);
+      noteLayers.clear();
+      for (const sampler of samplers) sampler.releaseAll(time);
     },
     dispose() {
-      synth.dispose();
-      highpass.dispose();
-      lowpass.dispose();
-      saturation.dispose();
-      chorus.dispose();
-      reverb.dispose();
+      noteLayers.clear();
+      for (const sampler of samplers) sampler.dispose();
+      panner.dispose();
     },
   };
 }

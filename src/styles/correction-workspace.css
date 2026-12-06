@@ -1,4 +1,4 @@
-/* P10.0-02 correction workspace (display only). Mock: p10-generated/mocks/correction-workspace.html.
+﻿/* P10.0-02 correction workspace (display only). Mock: p10-generated/mocks/correction-workspace.html.
    Page never scrolls sideways; only .lv-cw-scroll does. Breakpoints follow spec v2.2 §11. */
 @layer components {
   .lv-cw {
@@ -129,9 +129,9 @@
   .lv-cw-ov-mark { position: absolute; top: 15px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--lv-warning); }
   .lv-cw-ov-view { position: absolute; top: 1px; bottom: 1px; border: 2px solid var(--lv-accent); border-radius: 4px; background: rgb(66 216 198 / 8%); pointer-events: none; }
   .lv-cw-ov-ph { position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--lv-text); opacity: 0.6; pointer-events: none; will-change: transform; }
-  /* P10.1 §3.2: one line from the bar row to the bottom of the piano roll, with the position on top. */
-  .lv-cw-playline { position: absolute; top: 0; bottom: 0; left: 0; z-index: 5; width: 1px; background: var(--lv-text); opacity: 0.75; pointer-events: none; will-change: transform; }
-  .lv-cw-playline-tag { position: absolute; top: 3px; left: 3px; padding: 0 4px; border-radius: 3px; background: var(--lv-surface); color: var(--lv-text); font-family: var(--font-mono, ui-monospace, monospace); font-size: 10px; line-height: 16px; white-space: nowrap; }
+  /* P10.1 §3.2: one line from the bar row to the bottom of the piano roll. V430-W4: the same 2px teal line as
+     the capture part's roll (the position words are gone; the sound switch and the playhead say where it is). */
+  .lv-cw-playline { position: absolute; top: 0; bottom: 0; left: 0; z-index: 5; width: 2px; opacity: 1; pointer-events: none; will-change: transform; }
   .lv-cw-check { display: inline-flex; align-items: center; gap: 6px; color: var(--lv-text-secondary); font-size: var(--lv-text-12); white-space: nowrap; }
   /* V410-01-fix-2/V410-02: the OS-blue checkbox is a rounded teal check. The mark is always in the box and only
      fades in, so toggling never changes the inline baseline or the row box. */
@@ -209,29 +209,10 @@
   }
   /* V410-01-fix-2: the card-click switch keeps its words at 1280; they are not the transport's long labels. */
   .lv-cw-bar .lv-card-preview-word { display: inline; white-space: nowrap; }
-  /* P10.3 §3: the range chip (the decided range's teal); narrow bars keep only the bars. */
+  /* P10.3 §3: V430-W5 removed the range chip; the save form is the one place the range is said. */
   .lv-cw-bar { container-type: inline-size; }
-  .lv-cw-range-chip { display: inline-flex; flex: none; align-items: center; gap: 4px; height: 28px; margin-left: 10px; padding: 0 4px 0 10px; border: 1px solid var(--lv-accent); border-radius: 14px; background: var(--lv-accent-soft); color: var(--lv-accent); font-size: var(--lv-text-12); white-space: nowrap; }
-  .lv-cw-range-chip-text:hover { text-decoration: underline; }
-  .lv-cw-range-chip-clear { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 10px; background: rgb(66 216 198 / 20%); color: var(--lv-text); }
-  .lv-cw-range-chip-clear:hover { background: rgb(66 216 198 / 35%); }
-  .lv-cw-chip-short { display: none; }
-  .lv-cw-save .lv-cw-range-chip { justify-self: start; min-width: 0; max-width: 100%; margin-left: 0; overflow: hidden; }
-  .lv-cw-save .lv-cw-range-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .lv-cw-save .lv-cw-range-chip .lv-cw-chip-long { display: inline; }
-  .lv-cw-save .lv-cw-range-chip .lv-cw-chip-short { display: none; }
-  /* The long words need about 1080px inside the bar, or about 1240px with the review buttons. */
-  @container (max-width: 1095px) {
-    .lv-cw-chip-long { display: none; }
-    .lv-cw-chip-short { display: inline; }
-  }
-  @container (max-width: 1255px) {
-    .lv-cw-bar[data-review] .lv-cw-chip-long { display: none; }
-    .lv-cw-bar[data-review] .lv-cw-chip-short { display: inline; }
-  }
-  /* P25-07 F1: at 1280×720 with the sidebar open the bar has 966px inside. With the 要確認 buttons, or with the
-     range chip, the words above still do not fit: the groups give up their padding, the position leaves (the
-     playhead and the notice still say where it is) and the counts shrink. Every button stays. 1440 and 1920 keep
+  /* P25-07 F1: at 1280×720 with the sidebar open the bar has 966px inside. With the 要確認 buttons the words above
+     do not fit: the groups give up their padding, and the counts shrink. Every button stays. 1440 and 1920 keep
      the width they had (1126px and 1606px inside the bar), so nothing changes there. */
   @container (max-width: 1000px) {
     .lv-cw-bar .lv-cw-group { padding: 0 3px; gap: 3px; }
@@ -244,7 +225,6 @@
     .lv-cw-bar .lv-cw-zoom-unit { display: none; }
     .lv-cw-bar .lv-cw-btn { padding-inline: 4px; }
     .lv-cw-bar .lv-cw-nav-count { font-size: 10px; }
-    .lv-cw-bar .lv-cw-range-chip { margin-left: 2px; padding: 0 2px 0 6px; }
     .lv-cw-bar .lv-cw-group[aria-label="要確認"] .lv-cw-icon { min-width: 24px; padding-inline: 2px; }
     .lv-cw-bar .lv-cw-notice { flex: 1 1 0px; }
   }
@@ -300,6 +280,19 @@
   /* P10.2 §8: the bar under the pointer. */
   .lv-cw-bar-hover { position: absolute; top: 0; bottom: 0; background: var(--lv-surface-raised); box-shadow: inset 2px 0 0 var(--lv-accent); pointer-events: none; }
   .lv-cw-bar-no { position: absolute; top: 4px; padding-left: 5px; color: var(--lv-text-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--lv-text-11); white-space: nowrap; }
+  /* V430-W5: the save range on the bar row — one band with a grip at each end and the × at its right end. */
+  .lv-cw-range-band { position: absolute; top: 1px; bottom: 1px; z-index: 4; border: 1px solid var(--lv-accent); border-radius: 4px; background: var(--lv-accent-soft); }
+  .lv-cw-range-grip { position: absolute; top: 0; bottom: 0; width: 6px; padding: 0; border: 0; border-radius: 3px; background: var(--lv-accent); opacity: 0.55; touch-action: none; cursor: ew-resize; }
+  .lv-cw-range-grip:hover, .lv-cw-range-grip:active { opacity: 1; }
+  .lv-cw-range-grip[data-end="a"] { left: -1px; }
+  .lv-cw-range-grip[data-end="b"] { right: -1px; }
+  .lv-cw-range-clear { position: absolute; top: 50%; right: 6px; display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center; transform: translateY(-50%); border: 0; border-radius: 8px; background: rgb(66 216 198 / 24%); color: var(--lv-accent); font-size: 12px; line-height: 1; }
+  .lv-cw-range-clear:hover { background: rgb(66 216 198 / 40%); }
+  /* Narrower than 48px: the × moves to the band's right, outside it. */
+  .lv-cw-range-band[data-narrow] .lv-cw-range-clear { right: auto; left: calc(100% + 4px); }
+  /* V430-W5: outside the chosen range the cards and their notes are dimmed. */
+  .lv-cw-card[data-out-of-range] { opacity: 0.45; }
+  .lv-cw-note[data-out-of-range] { opacity: 0.35; }
   .lv-cw-segments { height: 20px; }
   .lv-cw-segments[data-open] { height: 30px; }
 
@@ -364,19 +357,7 @@
   .lv-cw-card[data-playing] .lv-cw-card-name { color: var(--lv-accent); }
   .lv-cw-card[data-playing]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0 0 6px 6px; background: var(--lv-accent); transform-origin: left; transform: scaleX(0); }
   .lv-cw-note[data-playing] { z-index: 2; filter: brightness(1.35); box-shadow: 0 0 6px rgb(66 216 198 / 55%); }
-  .lv-cw-card[data-start-cue], .lv-cw-card[data-range-from] { overflow: visible; }
-  /* P10.2 §9: 「ここから」 and the pending range under the cards (yellow, dashed). */
-  .lv-cw-card[data-range-from] { border: 2px dashed var(--lv-warning); }
-  .lv-cw-card[data-range-from]::before { content: "ここから"; position: absolute; top: -9px; right: 6px; z-index: 2; padding: 0 5px; border-radius: 3px; background: var(--lv-warning-soft); color: var(--lv-warning); font-size: 10px; line-height: 1.6; white-space: nowrap; pointer-events: none; }
-  .lv-cw-range-brace { position: absolute; top: 64px; height: 9px; border: 1.5px dashed var(--lv-warning); border-top: 0; border-radius: 0 0 6px 6px; pointer-events: none; }
-  .lv-cw-range-brace span { position: absolute; top: 1px; left: 50%; padding: 0 4px; transform: translateX(-50%); background: var(--lv-bg); color: var(--lv-warning); font-size: 10px; white-space: nowrap; }
-  .lv-cw-range-brace[data-second] { top: 78px; }
-  /* The decided range: solid teal, A and B at the ends, the words from the left. */
-  .lv-cw-range-brace[data-confirmed] { border: 1.5px solid var(--lv-accent); border-top: 0; }
-  .lv-cw-range-brace[data-confirmed] > span { left: 14px; color: var(--lv-accent); transform: none; }
-  .lv-cw-range-brace i { position: absolute; top: -3px; padding: 0 3px; border-radius: 3px; background: var(--lv-accent); color: var(--lv-text-on-accent); font-size: 9px; font-style: normal; font-weight: 700; line-height: 12px; }
-  .lv-cw-range-brace i[data-end="a"] { left: -2px; }
-  .lv-cw-range-brace i[data-end="b"] { right: -2px; }
+  .lv-cw-card[data-start-cue] { overflow: visible; }
   .lv-cw-ov-range { position: absolute; top: 0; bottom: 0; background: rgb(66 216 198 / 18%); pointer-events: none; }
   /* P10.2 §11: the segment edges. */
   .lv-cw-seg-edge { position: absolute; top: 3px; bottom: 3px; z-index: 2; width: 6px; border-radius: 2px; cursor: ew-resize; touch-action: none; }
@@ -564,7 +545,6 @@
   button.lv-cw-segment { cursor: pointer; text-align: left; }
   .lv-cw-segment-name { white-space: nowrap; }
   .lv-cw-segment[aria-pressed="true"] { border-color: var(--lv-accent); background: var(--lv-accent-soft); color: var(--lv-text); }
-  .lv-cw-card[data-out-of-range] { opacity: 0.4; }
   .lv-cw-saved { margin-left: 6px; padding: 0 6px; border: 1px solid var(--lv-accent); border-radius: 999px; color: var(--lv-accent); font-size: var(--lv-text-11); }
   .lv-cw-save { display: grid; gap: 8px; }
   /* V410-01-fix-1: the capture save is four rows; 5px keeps the direct button above the 720px fold. */
@@ -838,8 +818,6 @@
 .lv-cw-insert { position:absolute;top:34px;width:18px;height:18px;z-index:9;background:var(--lv-bg);border:1px solid var(--lv-border);border-radius:50%;font-size:12px;opacity:0; }
 .lv-cw-insert:hover,.lv-cw-insert:focus-visible,.lv-cw-cards:hover .lv-cw-insert { opacity:1; }
 .lv-cw-delete-menu { display:flex;flex-direction:column;gap:5px;margin:5px 0; }
-.lv-cw[data-progression] .lv-cw-range-handle { position:absolute;top:0;font-size:10px;color:inherit;pointer-events:auto;touch-action:none;cursor:ew-resize;background:transparent; }
-.lv-cw-range-handle[data-end=a] { left:-5px; }.lv-cw-range-handle[data-end=b] { right:-5px; }
 /* P23-16 W7: the progression page fills the main area (its two-row header included) and never makes the page scroll;
    the piano roll takes what is left and scrolls inside (it was calc(100dvh - 140px), from the breadcrumb days).
    Answer 3: with 「この曲」 or 「MIDIと以前の操作」 open, the workspace keeps the same height (the whole main area)

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
-import { dropMidi, openApp, openCapture } from "./helpers/app";
+import { dragSaveRange, dropMidi, openApp, openCapture } from "./helpers/app";
 
 /** P17-01: deleting a card in the MIDI capture, the card menu and the save range. */
 async function importScenario(page: Page, id: string) {
@@ -67,31 +67,23 @@ test("P17-01 capture: merge and split work from the menu", async ({ page }) => {
   await expect(cards(page)).toHaveCount(9);
 });
 
-test("P17-01 save range: the menu starts it; the start card keeps the mark; Esc only closes the menu", async ({ page }) => {
+test("V430-W5 save range: the card menu has no range items; the bar row draws the range and the save row says it", async ({ page }) => {
   await importScenario(page, "plain-8");
   await cards(page).nth(1).click({ button: "right" });
-  await menu(page).getByRole("menuitem", { name: "ここから保存する範囲を選ぶ" }).click();
-  await expect(cards(page).nth(1)).toHaveAttribute("data-range-from", "true");
-  await cards(page).nth(1).click({ button: "right" });
-  await expect(menu(page).getByRole("menuitem", { name: "範囲の選択をやめる" })).toBeVisible();
+  await expect(menu(page)).toBeVisible();
+  await expect(menu(page).getByRole("menuitem", { name: /保存する範囲/ })).toHaveCount(0);
+  await expect(menu(page).getByRole("menuitem", { name: "範囲の選択をやめる" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(menu(page)).toHaveCount(0);
-  await expect(cards(page).nth(1)).toHaveAttribute("data-range-from", "true");
-  await cards(page).nth(1).focus();
-  await page.keyboard.press("Shift+F10");
-  await expect(menu(page)).toBeVisible();
-  await expect(cards(page).nth(1)).toHaveAttribute("data-range-from", "true");
-  await page.keyboard.press("Escape");
-  await cards(page).nth(3).click({ button: "right" });
+  await expect(cards(page).nth(1)).not.toHaveAttribute("data-range-from", "true");
+
+  await dragSaveRange(page, 2, 4);
   await expect(workspace(page).getByTestId("correction-save-range")).toContainText("2〜4小節");
-  await cards(page).nth(5).click({ button: "right" });
-  await menu(page).getByRole("menuitem", { name: "この小節を保存する範囲にする" }).click();
-  await expect(workspace(page).getByTestId("correction-save-range")).toContainText("6小節");
-  await cards(page).nth(1).click({ button: "right" });
-  await menu(page).getByRole("menuitem", { name: "ここから保存する範囲を選ぶ" }).click();
+  // Deleting a card keeps the range (it is the bar row's, not the card's).
   await cards(page).nth(1).click();
   await page.keyboard.press("Delete");
-  await expect(workspace(page).locator("[data-range-from]")).toHaveCount(0);
+  await expect(cards(page)).toHaveCount(7);
+  await expect(workspace(page).getByTestId("correction-range-band")).toBeVisible();
 });
 
 test("P17-01 notes and cards: clicking another card drops the note selection, then Delete deletes the card", async ({ page }) => {

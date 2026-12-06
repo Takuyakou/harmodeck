@@ -16,16 +16,12 @@ export interface CardContextMenuProps {
   hasPrevious: boolean;
   hasNext: boolean;
   singleCard: boolean;
-  rangePending: boolean;
   onClose: (restoreFocus?: boolean) => void;
   onMergePrevious: () => void;
   onMergeNext: () => void;
   onSplit: () => void;
   onTypeName: () => void;
   onReset?: () => void;
-  onStartRange: () => void;
-  onCancelRange: () => void;
-  onThisBar: () => void;
   onDelete: (kind: CardDeleteKind) => void;
   /** P17-02: remove the bars this card covers and close the gap (MIDI capture only). */
   onCutBars?: () => void;
@@ -123,7 +119,6 @@ export function CardContextMenu(props: CardContextMenuProps) {
         }
       }}
     >
-      {props.rangePending ? item("cancel-range", "範囲の選択をやめる", props.onCancelRange) : null}
       <div className="lv-cw-menu-group" role="group" aria-label="形を変える">
         {item("merge-previous", "前のカードと結合", props.onMergePrevious, { disabled: !props.hasPrevious })}
         {item("merge-next", <>次のカードと結合 <kbd>M</kbd></>, props.onMergeNext, { disabled: !props.hasNext })}
@@ -132,10 +127,6 @@ export function CardContextMenu(props: CardContextMenuProps) {
       <div className="lv-cw-menu-group" role="group" aria-label="名前">
         {item("name", <>名前を入力 <kbd>F2</kbd></>, props.onTypeName)}
         {props.progression && props.onReset ? item("reset", "このカードを元に戻す", props.onReset) : null}
-      </div>
-      <div className="lv-cw-menu-group" role="group" aria-label="保存する範囲">
-        {item("start-range", "ここから保存する範囲を選ぶ", props.onStartRange)}
-        {item("this-bar", "この小節を保存する範囲にする", props.onThisBar)}
       </div>
       <div className="lv-cw-menu-sep" role="separator" />
       <div className="lv-cw-menu-group" role="group" aria-label="消す">

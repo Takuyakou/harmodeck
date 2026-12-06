@@ -123,7 +123,7 @@ test("N4・N7: 「MIDI 未接続」 follows the key and bars; 「なめらかに
   await expect(noMidi).toHaveText("・ MIDI 未接続");
   await expect(page.getByTestId("voicing-loop-transport")).not.toContainText("MIDI 未接続");
   await expect(page.getByTestId("voicing-loop-controls-row").getByText("なめらかにつなぐ", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "自動生成", exact: true }).click();
+  await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   await page.getByTestId("voicing-loop-shape-button").click();
   const menu = page.getByTestId("voicing-loop-shape-menu");
   await expect(menu.getByRole("switch", { name: "進行に合わせてなめらかにつなぐ", exact: true })).toBeVisible();
@@ -135,7 +135,7 @@ test("N4・N7: 「MIDI 未接続」 follows the key and bars; 「なめらかに
 
 test("N6: a card played in a nearer shape reads 「代わり」 (「代」 on a narrow card)", async ({ page }) => {
   await openLoop(page, "p527Status=p11-generated-fallback");
-  await page.getByRole("button", { name: "自動生成", exact: true }).click();
+  await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   await page.getByTestId("voicing-loop-shape-button").click();
   await page.getByTestId("voicing-loop-shape-menu").locator('[data-shape="triad"]').click();
   const marks = page.getByTestId("voicing-loop-auto-fallback");
@@ -208,7 +208,8 @@ for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900], [1920, 108
         dockRight: element.getBoundingClientRect().right, keyboardTop: box("text-dock-keyboard").top, rightTop: box("text-dock-right").top, rowBottom: row.bottom,
       };
     });
-    expect(measured.row).toBe(28);
+    // V430-A1: the row is 28px; the fractional part the browser reports (28.000061) is not a layout change.
+    expect(measured.row).toBeCloseTo(28, 2);
     expect(measured.centreGap).toBeLessThanOrEqual(1);
     expect(measured.itemTops, "the legend items stay on one line").toBe(1);
     expect(measured.legendScroll).toBeLessThanOrEqual(0);

@@ -2,11 +2,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import type { PreviewSound } from "../audio/chordPreview";
+import { setMidiMonitorSound } from "../audio/midiInputPianoMonitor";
 import {
   playbackController,
   type PlaybackController,
@@ -37,6 +39,11 @@ export function PreviewSoundProvider({
     setStoredSound(next);
     savePreviewSound(next);
   }, [controller]);
+  // V430-FIX1 §1: the MIDI keyboard's sound follows this switch. A layout effect runs before the screens'
+  // effects build their monitor, so a saved 「エレピ」 is in place before the first key.
+  useLayoutEffect(() => {
+    setMidiMonitorSound(sound);
+  }, [sound]);
   const value = useMemo(() => ({ sound, setSound }), [setSound, sound]);
 
   return (

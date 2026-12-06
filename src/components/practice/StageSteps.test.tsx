@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { StageSteps, type StageStep } from "./StageSteps";
 
 const step = (over: Partial<StageStep> & Pick<StageStep, "n" | "state">): StageStep => ({
-  label: `段階${over.n}`,
+  label: `段階 ${over.n}`,
   ...over,
 });
 
-describe("StageSteps (V420-REL 1-1)", () => {
-  it("marks a done stage with a check, and the current one with aria-current=step", () => {
+describe("StageSteps (V420-REL 1-1, V430-REL2c §1)", () => {
+  it("draws the shared switch, marks a done stage with a check, and checks the current one", () => {
     const markup = renderToStaticMarkup(
       <StageSteps
         label="練習の段階"
@@ -16,23 +16,26 @@ describe("StageSteps (V420-REL 1-1)", () => {
         steps={[step({ n: 1, state: "done" }), step({ n: 2, state: "current" }), step({ n: 3, state: "todo" })]}
       />,
     );
-    expect(markup).toContain('role="group"');
+    expect(markup).toContain("lv-segmented");
+    expect(markup).toContain('role="radiogroup"');
     expect(markup).toContain('aria-label="練習の段階"');
+    expect(markup).toContain('role="radio"');
     expect(markup).toContain('data-testid="cd-stage-1"');
-    expect(markup).toMatch(/data-state="done"[\s\S]*?>✓</);
-    expect(markup).toContain('aria-current="step"');
+    expect(markup).toMatch(/data-state="done"[\s\S]*?>✓/);
+    expect(markup).toContain('aria-checked="true"');
     expect(markup).not.toContain('data-testid="cd-stage-4"');
   });
 
-  it("draws a stage without onSelect as a span, not a button", () => {
+  it("draws a stage without onSelect as a disabled radio, not a pressable one", () => {
     const markup = renderToStaticMarkup(
       <StageSteps label="練習の段階" steps={[step({ n: 1, state: "locked" }), step({ n: 2, state: "todo", onSelect: () => undefined })]} />,
     );
-    expect(markup).toContain('<span class="lv-stage-step" data-state="locked"');
-    expect(markup.match(/<button/g) ?? []).toHaveLength(1);
+    expect(markup.match(/disabled=""/g) ?? []).toHaveLength(1);
+    expect(markup).toContain('data-state="locked"');
+    expect(markup.match(/role="radio"/g) ?? []).toHaveLength(2);
   });
 
-  it("makes every button unpressable when disabled", () => {
+  it("makes every stage unpressable when disabled", () => {
     const markup = renderToStaticMarkup(
       <StageSteps
         label="練習の段階"

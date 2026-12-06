@@ -17,7 +17,7 @@ test("I7: off by default; on shows the judgement, the legend's two marks and the
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("voicing-loop-keyboard-legend")).toContainText("押鍵中");
   await toggle.click();
-  await expect(page.getByRole("group", { name: "判定", exact: true }).getByRole("button", { name: "コード一致" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radiogroup", { name: "判定", exact: true }).getByRole("radio", { name: "コード一致" })).toHaveAttribute("aria-checked", "true");
   const legend = page.getByTestId("voicing-loop-keyboard-legend");
   // P25 V10: 「押鍵中」 keeps its place (so the legend after it stays) and is hidden while on.
   await expect(legend.getByText("押鍵中", { exact: true })).toBeHidden();
@@ -25,7 +25,7 @@ test("I7: off by default; on shows the judgement, the legend's two marks and the
   await expect(legend).toContainText("違う音");
   await expect(page.getByTestId("voicing-loop-play-along-count")).toContainText("0/");
   // C12g: the judgement kind is remembered, the switch is not.
-  await page.getByRole("group", { name: "判定", exact: true }).getByRole("button", { name: "押さえ方どおり" }).click();
+  await page.getByRole("radiogroup", { name: "判定", exact: true }).getByRole("radio", { name: "押さえ方どおり" }).click();
   expect(await page.evaluate(() => localStorage.getItem("lv-voicing-loop-play-along-mode"))).toBe("exact");
   expect(await page.evaluate(() => localStorage.getItem("lv-voicing-loop-play-along"))).toBeNull();
   await page.reload();
@@ -34,7 +34,7 @@ test("I7: off by default; on shows the judgement, the legend's two marks and the
   const reloaded = page.getByRole("button", { name: "弾き合わせ", exact: true });
   await expect(reloaded).toHaveAttribute("aria-pressed", "false");
   await reloaded.click();
-  await expect(page.getByRole("group", { name: "判定", exact: true }).getByRole("button", { name: "押さえ方どおり" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("radiogroup", { name: "判定", exact: true }).getByRole("radio", { name: "押さえ方どおり" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("I7: a played chord paints its keys and marks the card ✓; a wrong key is red", async ({ page }) => {
@@ -96,10 +96,11 @@ for (const [width, height] of [[768, 640], [1024, 768], [1280, 720], [1440, 900]
     expect(fit.whole).toBe(true);
     expect(fit.words).toEqual(["コード一致", "押さえ方どおり"]);
     expect(await fields()).toEqual(off);
-    // V411-01 §4-1: the group keeps its accessible name only (no Windows title).
-    await expect(page.getByTestId("voicing-loop-play-along-judge")).toHaveAttribute("aria-label", "判定");
+    // V411-01 §4-1: the group keeps its accessible name only (no Windows title). V430-FIX2 §4: the shared
+    // switch carries the name; the wrapper with the test id holds it.
+    await expect(page.getByTestId("voicing-loop-play-along-judge").getByRole("radiogroup", { name: "判定" })).toBeVisible();
     // The judge is no longer in the band (案 D).
-    await expect(page.getByTestId("voicing-loop-transport").getByRole("group", { name: "判定" })).toHaveCount(0);
+    await expect(page.getByTestId("voicing-loop-transport").getByRole("radiogroup", { name: "判定" })).toHaveCount(0);
   });
 }
 

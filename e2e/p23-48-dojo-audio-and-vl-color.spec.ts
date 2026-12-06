@@ -28,7 +28,9 @@ const starts = (page: Page) => page.evaluate(() => (window as typeof window & { 
 const emit = (page: Page, notes: number[], on = true) =>
   page.evaluate(({ notes, on }) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit(notes, on), { notes, on });
 
-test("the guided course sounds a key once, and a list screen does not sound it", async ({ page }) => {
+// V430-FIX3 §1: the app-wide keyboard sound answers on every screen, the dojo's list included; a key still
+// sounds once (the screen's own monitor steps aside), and the guided course keeps its single sound.
+test("the guided course sounds a key once, and a list screen sounds it once too", async ({ page }) => {
   await countPianoStarts(page);
   await openDojo(page);
   await page.locator('[data-focus-key="home:guide:open"]').click();
@@ -56,11 +58,14 @@ test("the guided course sounds a key once, and a list screen does not sound it",
   await page.getByRole("button", { name: "型の一覧", exact: true }).click();
   await expect(page.locator(".dojo")).toHaveAttribute("data-dojo-screen", "choose");
   await expect(page.locator(".dojo")).toHaveAttribute("data-dojo-midi-audio", "off");
-  const silent = await starts(page);
-  await emit(page, [62]);
-  await page.waitForTimeout(300);
-  expect(await starts(page)).toBe(silent);
-  await emit(page, [62], false);
+  await expect.poll(async () => {
+    const before = await starts(page);
+    await emit(page, [62]);
+    await page.waitForTimeout(150);
+    const count = (await starts(page)) - before;
+    await emit(page, [62], false);
+    return count;
+  }, { message: "the app-wide piano answers on the list screen" }).toBe(1);
 });
 
 test("the sidebar: Voicing Loop and Chord Dojo are teal, Bass Practice is purple", async ({ page }) => {

@@ -65,8 +65,9 @@
 }
 /* P27-03-fix-2 F12: the head's buttons keep their width; only the title gives way (with an ellipsis). */
 .hl-head-right { flex: none; }
+/* V430-REL2c §1: 長調｜短調 is the app's shared switch; only its place in the head is set here. */
+.hl-tonality { flex: none; }
 
-.hl-tonality,
 .hl-modes,
 .hl-shapes,
 .hl-hand {
@@ -78,7 +79,6 @@
   border-radius: 8px;
   background: var(--dojo-bg-2);
 }
-.hl-tonality button,
 .hl-modes button,
 .hl-shapes button,
 .hl-hand button {
@@ -91,7 +91,6 @@
   font-size: 11px;
   white-space: nowrap;
 }
-.hl-tonality button[aria-pressed="true"],
 .hl-modes button[aria-pressed="true"],
 .hl-shapes button[aria-pressed="true"],
 .hl-hand button[aria-pressed="true"] {
@@ -1284,7 +1283,6 @@ section.hl .hl-keys button {
   font-size: 10.5px;
   justify-content: center;
 }
-section.hl .hl-tonality button,
 section.hl .hl-modes button,
 section.hl .hl-shapes button,
 section.hl .hl-hand button {
@@ -1519,7 +1517,6 @@ section.hl .hl-staff .dojo-score svg { max-height: 100%; }
   section.dojo.hl[data-roomy] .hl-keys button { min-width: 30px; height: 28px; padding: 0 6px; font-size: 12.5px; border-radius: 7px; }
   section.dojo.hl[data-roomy] .hl-keys button[data-recommended="true"]::after { width: 4px; height: 4px; right: 3px; top: 3px; }
   section.dojo.hl[data-roomy] .hl-controls { gap: 6px 8px; }
-  section.dojo.hl[data-roomy] .hl-tonality button,
   section.dojo.hl[data-roomy] .hl-modes button,
   section.dojo.hl[data-roomy] .hl-shapes button,
   section.dojo.hl[data-roomy] .hl-hand button { min-height: 28px; padding: 0 10px; font-size: 12.5px; }

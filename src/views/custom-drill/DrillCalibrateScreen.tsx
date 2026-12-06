@@ -114,12 +114,18 @@ export function DrillCalibrateScreen({ connected, sound, returnLabel, onBack, on
     <div className="cd-calib">
       <section className="cd-step">
         <h2><b>1</b>やり方</h2>
-        <p className="cd-calib-why">判定が早い・遅いとずれて感じる時に、クリックに合わせて鍵を叩いて、その遅れを測ります。測った後は、この分を差し引いて判定します。測るまでは、遅れを 0 として判定します。</p>
-        <ul className="cd-calib-list">
-          <li>BPM 90 のクリックが 4 回鳴ってから、16 回鳴ります。16 回に合わせて叩いてください。</li>
-          <li>最初の 4 回は数えません（慣れるため）。残り 12 回のずれの真ん中を使います。</li>
-          <li>ふだん練習する時のスピーカーかヘッドホンで。出力を変えたら、やり直してください。Bluetooth は遅れが揺れるので使わないでください。</li>
-        </ul>
+        <p className="cd-calib-why">判定がずれて感じる時に、音の遅れを測って自動で補正します。</p>
+        <dl className="cd-calib-steps">
+          <dt><span className="cd-calib-tag">準備</span></dt>
+          <dd>まず <strong>4 拍のカウントイン</strong> が鳴ります（ここでは叩きません）。</dd>
+          <dt><span className="cd-calib-tag" data-tone="accent">計測</span></dt>
+          <dd>
+            続いて鳴る <strong>16 回</strong> に合わせて、好きな鍵盤を叩きます。
+            <span className="cd-calib-sub">最初の 4 回は慣らし用で、後半 12 回から自動で計算します。</span>
+          </dd>
+          <dt><span className="cd-calib-tag" data-tone="warn">注意</span></dt>
+          <dd>普段のスピーカーかヘッドホンで測ってください。出力を変えたら再計測が必要です（Bluetooth は遅れが揺れるため不可）。</dd>
+        </dl>
       </section>
       <section className="cd-step cd-calib-run">
         <h2><b>2</b>叩く<small>{running ? `${past} / 16` : result ? result.ok ? "16 / 16 ✓" : "16 / 16" : ""}</small></h2>

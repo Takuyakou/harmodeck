@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+﻿import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { writeMidi, type MidiEvent } from "midi-file";
 import { openApp, assertNoHorizontalOverflow, openBassPractice } from "./helpers/app";
@@ -12,7 +12,7 @@ test("MIDI import, independent round trip, favorite/rename/search and confirmed 
  await importBass(page);await expect(page.getByLabel("MIDI練習テンポ").getByRole("radio",{name:"100%",exact:true})).toBeChecked();await page.getByLabel("MIDI練習テンポ").getByRole("radio",{name:"80%",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.settings.defaultTempoPercent).toBe(80);
  await page.getByRole("button",{name:"一覧へ",exact:true}).click();await page.getByRole("button",{name:"公開合成ベース お気に入り",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs[0].favorite).toBe(true);
  await page.getByLabel("公開合成ベース 操作",{exact:true}).click();await page.getByLabel("新しい曲名").fill("名前を変更");await page.getByRole("button",{name:"変更",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs[0].title).toBe("名前を変更");
- await page.reload();await page.locator('[data-nav="bass-practice"]').click();await openBassPractice(page, "MIDI のベースライン");await page.getByLabel("曲名で探す").fill("名前を変更");await expect(page.getByRole("button",{name:"名前を変更",exact:true})).toBeVisible();await page.getByLabel("名前を変更 操作",{exact:true}).click();page.once("dialog",dialog=>dialog.dismiss());await page.getByRole("button",{name:"削除…",exact:true}).click();expect((await readLibrary(page)).songs).toHaveLength(1);page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"削除…",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs.length).toBe(0);
+ await page.reload();await page.locator('[data-nav="bass-practice"]').click();await openBassPractice(page, "MIDI のベースライン");await page.getByLabel("曲名で探す").fill("名前を変更");await expect(page.getByRole("button",{name:"名前を変更",exact:true})).toBeVisible();await page.getByLabel("名前を変更 操作",{exact:true}).click();page.once("dialog",dialog=>dialog.dismiss());await page.getByRole("button",{name:"削除",exact:true}).click();expect((await readLibrary(page)).songs).toHaveLength(1);page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"削除",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs.length).toBe(0);
 });
 test("five practice views share a responsive frame and preserve legacy controls",async({page},info)=>{
  for(const size of [{width:1920,height:1080},{width:1440,height:900},{width:960,height:1032},{width:768,height:640}]){

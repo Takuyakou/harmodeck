@@ -1,5 +1,5 @@
-import {expect,test,type Page} from '@playwright/test';
-import {assertNoHorizontalOverflow} from './helpers/app';
+﻿import {expect,test,type Page} from '@playwright/test';
+import {assertNoHorizontalOverflow, dragSaveRange} from './helpers/app';
 import { stageMicrophone } from './helpers/bass-stage';
 import { backToVault, bassPracticeFromVault, practiceFromVault } from "./helpers/practice";
 async function open(page:Page,long:boolean|'text'=false){await page.goto(`/?p104=${long==='text'?'text':long?'long':'normal'}`);await page.locator('[data-nav="vault"]').click();const row=page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first();await expect(row).toBeVisible();await row.getByRole('button',{name:/開いて編集/}).click();await expect(page.getByTestId('correction-piano-roll')).toBeVisible();}
@@ -10,23 +10,24 @@ test('P10.4 manual notes retain source, minimum two, overwrite reload and shared
  const original=await notes(page).count();expect(original).toBe(4);
  await notes(page).first().click();await expect(page.locator('.lv-cw-note[data-card="p104-0"][data-kind="off"]')).toHaveCount(1);
  await page.getByTestId('correction-undo').click();await expect(page.locator('.lv-cw-note[data-card="p104-0"][data-kind="off"]')).toHaveCount(0);
- await notes(page).first().click();await notes(page).nth(1).click();await notes(page).nth(2).click();await expect(page.getByTestId('correction-notice')).toContainText('最後の2音');
+ await notes(page).first().click();await notes(page).nth(1).click();await notes(page).nth(2).click();await expect(page.locator('.lv-toast').filter({hasText:'最後の2音'})).toBeVisible();
  await expect(page.locator('.lv-cw-note[data-card="p104-0"]:not([data-kind="off"])')).toHaveCount(2);
  await page.getByRole('button',{name:'上書き保存',exact:true}).click();await expect(page.getByRole('button',{name:'上書き保存',exact:true})).toBeDisabled();
  await expect(notes(page)).toHaveCount(2);await page.getByRole('combobox',{name:'この曲の進行',exact:true}).selectOption('10400000-0000-4000-8000-000000000002');await page.getByRole('combobox',{name:'この曲の進行',exact:true}).selectOption('10400000-0000-4000-8000-000000000001');await expect(notes(page)).toHaveCount(2);
  await practiceFromVault(page,'Voicing Loop',{blockId:'10400000-0000-4000-8000-000000000001'});await expect(page.getByTestId('voicing-loop-workspace')).toBeVisible();
 });
 test('P10.4 range loops for its full span, endpoints adjust, version defaults to range and original stays intact',async({page})=>{
- await open(page);await cards(page).first().click({button:'right'});await page.getByRole('menuitem',{name:'ここから保存する範囲を選ぶ'}).click();await cards(page).nth(1).click({button:'right'});
- // V411-01 §3-3: the editor opens with ↻ ループ off; this case is about the range looping, so switch it on.
- await expect(page.getByTestId('correction-loop')).toHaveAttribute('aria-pressed','false');await page.getByTestId('correction-loop').click();
- await expect(page.getByTestId('correction-range-chip')).toContainText('くり返し');
- await page.getByRole('button',{name:'範囲の終わり',exact:true}).focus();await page.keyboard.press('ArrowLeft');await expect(page.getByTestId('correction-range-chip')).toContainText('25小節');
+ await open(page);await dragSaveRange(page,25,26);
+ // V430-FIX1 §2: deciding a range turns ↻ ループ on by itself (the range's words say 「ループもこの範囲」).
+ await expect(page.getByTestId('correction-loop')).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByTestId('correction-save-range')).toContainText('25〜26小節（2コード）');
+ // V430-W5: the end moves a bar at a time with Shift+← on the chosen card.
+ await cards(page).first().click();await page.keyboard.press('Shift+ArrowLeft');await expect(page.getByTestId('correction-save-range')).toContainText('25小節（1コード）');
  await page.getByTestId('correction-play-song').click();await expect.poll(()=>page.evaluate(()=>(window as typeof window&{__lvProgressionPlayback?:{count:number}}).__lvProgressionPlayback?.count??0)).toBeGreaterThanOrEqual(2);
  await page.getByTestId('correction-play-song').click();const count=await page.evaluate(()=>(window as typeof window&{__lvProgressionPlayback?:{count:number}}).__lvProgressionPlayback?.count);await page.waitForTimeout(1100);expect(await page.evaluate(()=>(window as typeof window&{__lvProgressionPlayback?:{count:number}}).__lvProgressionPlayback?.count)).toBe(count);
  await page.getByRole('button',{name:'別の版として保存',exact:true}).click();const dialog=page.getByRole('dialog',{name:'別の版として保存',exact:true});await expect(dialog.getByRole('radio').nth(1)).toBeChecked();await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(page.getByRole('combobox',{name:'この曲の進行',exact:true}).locator('option')).toHaveCount(3);await expect(cards(page)).toHaveCount(1);await expect(cards(page).first()).toHaveAttribute('aria-label',/25小節/);
  await page.getByRole('combobox',{name:'この曲の進行',exact:true}).selectOption('10400000-0000-4000-8000-000000000001');await expect(cards(page)).toHaveCount(8);await expect(notes(page)).toHaveCount(4);
- await cards(page).first().click({button:'right'});await page.getByRole('menuitem',{name:'ここから保存する範囲を選ぶ'}).click();await cards(page).nth(2).click({button:'right'});await page.keyboard.press('Escape');await expect(page.getByTestId('correction-range-chip')).toHaveCount(0);
+ await dragSaveRange(page,25,26);await page.keyboard.press('Escape');await expect(page.getByTestId('correction-range-band')).toHaveCount(0);
 });
 test('P10.4 candidates, note move/add, split/delete/boundary, save-aware navigation and text keyboard',async({page})=>{
  await open(page);await cards(page).first().click();await page.locator('[data-testid=correction-name-candidates] button:not([data-start])').nth(1).click();await expect(cards(page).first()).toContainText('変更');
@@ -70,7 +71,7 @@ test('P10.4 edited text split and range version enter Voicing Loop using saved c
  await open(page,'text');await cards(page).first().click();await page.getByTestId('correction-card-actions').getByRole('button',{name:/2つに分割|分ける/}).click();await expect(cards(page)).toHaveCount(6);
  await backToVault(page);await page.getByRole('dialog',{name:'変更を保存しますか？'}).getByRole('button',{name:'保存して移る',exact:true}).click();await practiceFromVault(page,'Voicing Loop','P10.4 合成曲');await expect(page.getByTestId('voicing-loop-workspace')).toBeVisible();
  await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/開いて編集/}).click();await expect(cards(page)).toHaveCount(6);
- await cards(page).nth(3).click({button:'right'});await page.getByRole('menuitem',{name:'ここから保存する範囲を選ぶ'}).click();await cards(page).nth(4).click({button:'right'});await expect(page.getByTestId('correction-range-chip')).toBeVisible();await page.getByRole('button',{name:'別の版として保存',exact:true}).click();const dialog=page.getByRole('dialog',{name:'別の版として保存',exact:true});await expect(dialog.getByRole('radio').nth(1)).toBeChecked();await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(cards(page)).toHaveCount(2);
+ await cards(page).nth(3).click({button:'right'});await page.keyboard.press('Escape');await dragSaveRange(page,3,4);await expect(page.getByTestId('correction-save-range')).toContainText('3〜4小節');await page.getByRole('button',{name:'別の版として保存',exact:true}).click();const dialog=page.getByRole('dialog',{name:'別の版として保存',exact:true});await expect(dialog.getByRole('radio').nth(1)).toBeChecked();await dialog.getByRole('button',{name:'保存',exact:true}).click();await expect(cards(page)).toHaveCount(2);
  const version=await page.getByRole('combobox',{name:'この曲の進行',exact:true}).inputValue();await practiceFromVault(page,'Voicing Loop',{blockId:version});await expect(page.getByTestId('voicing-loop-workspace')).toBeVisible();
 });
 
@@ -92,4 +93,68 @@ test('P10.4 saved edited MIDI notes reach Bass Listen/Play and discard uses the 
  await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/開いて編集/}).click();await cards(page).first().click();await page.locator('[data-testid=correction-name-candidates] button:not([data-start])').nth(1).click();
  await backToVault(page);await page.getByRole('dialog',{name:'変更を保存しますか？'}).getByRole('button',{name:'保存しない',exact:true}).click();await bassPracticeFromVault(page,'P10.4 合成曲');await closeConditions();await expect(bassline).toBeVisible();
  await bassline.getByTestId('bassline-listen').click();await expect.poll(async()=>(await played())?.mode).toBe('listen');expect((await played())?.notes[0]).toEqual([64,67]);
+});
+
+// ---- V430-FIX1 §2: a decided range is where ▶ starts and loops -----------------------------------------
+
+test('V430-FIX1 §2: deciding a range turns ↻ ループ on, ▶ starts at its first bar, the end wraps to its head, and a new decision restarts there',async({page})=>{
+ test.setTimeout(60_000);
+ await open(page);
+ const workspace=page.getByTestId('correction-workspace');
+ const loop=workspace.getByTestId('correction-loop');
+ const play=workspace.getByTestId('correction-play-song');
+ await expect(loop).toHaveAttribute('aria-pressed','false');
+ await dragSaveRange(page,27,27);
+ await expect(page.getByTestId('correction-save-range')).toContainText('27小節（1コード）');
+ await expect(loop).toHaveAttribute('aria-pressed','true');
+ // Keep every play request so the lap's head can be read (the request keeps `fromBeat`).
+ await page.evaluate(()=>{
+  const target=window as unknown as {__lvWorkspaceSong?:{fromBeat:number};__lvV430Starts?:number[]};
+  const starts:number[]=[];
+  target.__lvV430Starts=starts;
+  let current=target.__lvWorkspaceSong;
+  Object.defineProperty(target,'__lvWorkspaceSong',{configurable:true,get:()=>current,set:(value:{fromBeat:number})=>{starts.push(value.fromBeat);current=value;}});
+ });
+ await play.click();
+ // One bar at 240 BPM: the head is bar 27 (beat 104); the end of the bar brings the song back to it.
+ await expect.poll(async()=>page.evaluate(()=>(window as unknown as {__lvV430Starts?:number[]}).__lvV430Starts?.length??0),{timeout:8000}).toBeGreaterThanOrEqual(2);
+ const starts=await page.evaluate(()=>(window as unknown as {__lvV430Starts?:number[]}).__lvV430Starts);
+ expect(starts!.slice(0,2)).toEqual([104,104]);
+ // Deciding another range while the song plays starts it over at the new head (bar 30 = beat 116).
+ await cards(page).nth(5).click();
+ await page.keyboard.press('Escape');
+ await expect(page.getByTestId('correction-range-band')).toHaveCount(0);
+ await expect(loop).toHaveAttribute('aria-pressed','true'); // dropping the range leaves the loop on
+ await page.keyboard.press('Shift+ArrowRight');
+ await expect(page.getByTestId('correction-save-range')).toContainText('30〜31小節');
+ await expect.poll(async()=>page.evaluate(()=>(window as unknown as {__lvV430Starts?:number[]}).__lvV430Starts?.includes(116)??false),{timeout:8000}).toBe(true);
+ await expect(cards(page).nth(5)).toHaveAttribute('data-playing','');
+ await play.click();
+});
+
+test('V430-FIX1 §4: the Vault code mode picks the card on a note drag without moving the pitch; 音を編集 moves it',async({page})=>{
+ await open(page);
+ const workspace=page.getByTestId('correction-workspace');
+ await cards(page).nth(3).click();
+ await expect(cards(page).nth(3)).toHaveAttribute('aria-pressed','true');
+ const note=page.locator('.lv-cw-note[data-card="p104-0"]').first();
+ await note.scrollIntoViewIfNeeded();
+ const pitch=(await note.getAttribute('data-pitch'))!;
+ const dragUp=async()=>{
+  const box=(await note.boundingBox())!;
+  const x=box.x+box.width/2;
+  const y=box.y+box.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x,y-30,{steps:5});
+  await page.mouse.up();
+ };
+ await dragUp();
+ // §4: no pitch move in the code mode, and the note's card is chosen.
+ await expect(note).toHaveAttribute('data-pitch',pitch);
+ await expect(cards(page).first()).toHaveAttribute('aria-pressed','true');
+ await workspace.getByTestId('correction-mode-edit').click();
+ const before=(await note.getAttribute('data-pitch'))!;
+ await dragUp();
+ await expect(note).not.toHaveAttribute('data-pitch',before);
 });

@@ -37,6 +37,16 @@ afterEach(async () => {
 const QUALITY: Record<string, ChordSymbol["quality"]> = { maj7: "maj7", m7: "min7", "7": "dom7", "": "maj", m: "min", m7b5: "min7b5" };
 const ROOTS: Record<string, number> = { C: 0, "C#": 1, Db: 1, D: 2, Eb: 3, E: 4, F: 5, "F#": 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
 
+/** The browser writes a colour back in its own notation, so compare the colour itself: channels and opacity. */
+function fillColor(style: string | null | undefined): { r: number; g: number; b: number; alpha: number } | null {
+  const match = /fill:\s*rgba?\(([^)]+)\)/.exec(style ?? "");
+  if (!match) return null;
+  const [red, green, blue, alpha = "1"] = match[1]!.split(/[\s,/]+/).filter(Boolean);
+  const channel = (value: string) => (value.endsWith("%") ? Math.round(Number(value.slice(0, -1)) * 2.55) : Number(value));
+  const opacity = (value: string) => (value.endsWith("%") ? Number(value.slice(0, -1)) / 100 : Number(value));
+  return { r: channel(red!), g: channel(green!), b: channel(blue!), alpha: opacity(alpha) };
+}
+
 function chord(label: string, bar: number) {
   const match = /^([A-G][#b]?)(.*)$/.exec(label)!;
   return {
@@ -361,11 +371,11 @@ describe("P23-09 自分の引き出し (D1–D6)", () => {
     const slot = (index: number) => keys.querySelector<SVGGElement>(`[data-key-slot='${index}']`)!;
     expect(slot(0).getAttribute("data-selected")).toBe("true");
     expect(slot(0).querySelector("path")?.getAttribute("style")).toBeNull();
-    expect(slot(1).querySelector("path")?.getAttribute("style")).toContain("rgb(66 216 198 / 51%)");
+    expect(fillColor(slot(1).querySelector("path")?.getAttribute("style"))).toEqual({ r: 66, g: 216, b: 198, alpha: 0.51 });
     expect(slot(2).querySelector("path")?.getAttribute("style")).toBeNull();
     await act(async () => slot(1).dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
     expect(slot(1).getAttribute("aria-pressed")).toBe("true");
-    expect(slot(0).querySelector("path")?.getAttribute("style")).toContain("rgb(66 216 198 / 80%)");
+    expect(fillColor(slot(0).querySelector("path")?.getAttribute("style"))).toEqual({ r: 66, g: 216, b: 198, alpha: 0.8 });
     expect(keys.querySelector("[data-testid='home-key-count']")?.textContent).toBe("G メジャーの進行 ・ 1 件");
     await act(async () => slot(2).dispatchEvent(new MouseEvent("click", { bubbles: true })));
     expect(keys.querySelector("[data-testid='home-key-count']")?.textContent).toBe("D メジャー");

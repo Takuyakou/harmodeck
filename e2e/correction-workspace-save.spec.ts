@@ -40,7 +40,7 @@ test("P10.0-06 one click saves the chosen range with the form's name and opens i
   await workspace(page).getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(1).click();
 
   await workspace(page).getByTestId("correction-segment").first().click();
-  await expect(saveForm(page).getByTestId("correction-save-range")).toContainText("1〜8小節・8枚");
+  await expect(saveForm(page).getByTestId("correction-save-range")).toContainText("1〜8小節（8コード）・ループもこの範囲");
   await expect(saveForm(page).getByTestId("save-progression-note")).toHaveText("保存すると、外した音は戻せなくなります");
   // One button, one name field, no second popover.
   await expect(saveForm(page).getByTestId("correction-save-direct")).toContainText("Vault に保存");
@@ -54,7 +54,7 @@ test("P10.0-06 one click saves the chosen range with the form's name and opens i
   for (const name of (names ?? "").split(/\s+/).filter(Boolean).slice(0, 4)) await expect(page.locator("[data-progression-detail-view]")).toContainText(name);
 });
 
-test("P10.0-06 recommended ranges, Shift+click and the whole song save", async ({ page }) => {
+test("P10.0-06 recommended ranges, Shift+arrows and the whole song save", async ({ page }) => {
   await importScenario(page, "plain-8");
   await openRecommendedRanges(page);
   const recommended = workspace(page).getByTestId("correction-recommended").getByRole("button");
@@ -64,15 +64,16 @@ test("P10.0-06 recommended ranges, Shift+click and the whole song save", async (
   await expect(saveForm(page).getByTestId("correction-save-range")).toContainText(label);
   await saveDirect(page, "おすすめの範囲から");
 
-  // Back in the workspace: Shift+click picks a range from the selected card to the third one.
+  // Back in the workspace: Shift+→ on the chosen card starts a range at that bar and grows it a bar at a time.
   await openCapture(page);
   await dropMidi(page, buildScenarioMidi(p10Scenario("plain-8")), "plain-8.mid");
   await page.getByTestId("pre-analysis-analyze").click();
   await expect(workspace(page)).toBeVisible();
   const cards = workspace(page).getByTestId("correction-card");
   await cards.nth(0).click();
-  await cards.nth(2).click({ modifiers: ["Shift"] });
-  await expect(saveForm(page).getByTestId("correction-save-range")).toContainText("1〜3小節・3枚");
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(saveForm(page).getByTestId("correction-save-range")).toContainText("1〜3小節（3コード）・ループもこの範囲");
   await expect(cards.nth(4)).toHaveAttribute("data-out-of-range", "true");
   await saveDirect(page, "選んだ範囲");
   await expect(page.locator(".lv-vault-row")).toHaveCount(2);
@@ -152,7 +153,7 @@ test("P10.3 §7: in Voicing Loop with 「保存した音」, the one chord witho
   await practiceFromVault(page, "Voicing Loop");
   const loop = page.getByTestId("voicing-loop-workspace");
   await expect(page.getByTestId("voicing-loop-saved-availability")).toHaveText("96/97");
-  await loop.getByRole("button", { name: "保存した音" }).click();
+  await loop.getByRole("radio", { name: "保存した音" }).click();
   const events = loop.getByTestId("voicing-loop-event");
   await expect(events).toHaveCount(97);
   await expect(events.nth(96)).toHaveAttribute("aria-label", /代わりの形で鳴らしています/);

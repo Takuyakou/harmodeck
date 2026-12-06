@@ -42,14 +42,27 @@ export interface SegmentOption<T extends string> {
   testId?: string;
   /** V411-02 §R5: the option's own accessible name, when the words on the button are not enough. */
   ariaLabel?: string;
+  /** V430-FIX1c §1: extra `data-*` attributes for the button (e.g. `data-review-rating`). */
+  data?: Readonly<Record<`data-${string}`, string>>;
+  /** V430-FIX1c §1: named description for the button (`aria-description`). */
+  description?: string;
 }
 
 export interface SegmentedControlProps<T extends string> {
   label: string;
   options: readonly SegmentOption<T>[];
-  value: T;
+  /**
+   * V430-FIX1c §1: the chosen value; leave it out when nothing is chosen yet. Then no option is
+   * checked, the pill is hidden, and the first usable button keeps the group's tab stop.
+   */
+  value?: T;
   onChange: (value: T) => void;
   className?: string;
+  /**
+   * V430-FIX1c §1: mark the group for the full-width layout (`data-fill`; the shared CSS is
+   * `display: flex; width: 100%` and `flex: 1 1 0`, e.g. the Bass practice 楽器 rows).
+   */
+  fill?: boolean;
   /**
    * V411-01 §2-2: `native` keeps each option's browser `title`; `styled` swaps it for the shared hover chip
    * (`HoverTip`), so the header's ピアノ／エレピ read like the rest of the app.
@@ -57,23 +70,34 @@ export interface SegmentedControlProps<T extends string> {
   tooltip?: "native" | "styled";
   /** Where the styled chip sits; defaults to below the option. */
   tipPlacement?: "top" | "bottom";
+  /**
+   * V430-REL2d §1: `compact` is the same switch at the 32px height of a narrow row that has to line up with
+   * something else (the Voicing Loop's 判定 beside its 32px marks). Defaults to `default`; the shape, the
+   * sliding ground and the motion are the same.
+   */
+  size?: "default" | "compact";
 }
 
 /** Single-choice radio group; ←→ (and ↑↓, Home, End) move and select. */
 export function SegmentedControl<T extends string>({
   className = "",
+  fill = false,
   label,
   onChange,
   options,
   value,
   tooltip = "native",
   tipPlacement = "bottom",
+  size = "default",
 }: SegmentedControlProps<T>) {
   const groupRef = useRef<HTMLDivElement>(null);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const [pill, setPill] = useState<{ left: number; width: number } | undefined>();
   const enabled = options.map((option, index) => (option.disabled ? -1 : index)).filter((index) => index >= 0);
   const styled = tooltip === "styled";
+  const checkedIndex = options.findIndex((option) => value !== undefined && option.value === value);
+  // V430-FIX1c §1: with no value, the first usable option keeps the tab stop (so Tab, then ←→, enter the group).
+  const tabStop = checkedIndex >= 0 ? checkedIndex : enabled[0];
 
   const measure = useCallback(() => {
     const idx = options.findIndex((option) => option.value === value);
@@ -114,7 +138,16 @@ export function SegmentedControl<T extends string>({
     : undefined;
 
   return (
-    <div ref={groupRef} role="radiogroup" aria-label={label} className={`lv-segmented ${className}`} data-value={value} data-has-pill={pillStyle ? "true" : undefined}>
+    <div
+      ref={groupRef}
+      role="radiogroup"
+      aria-label={label}
+      className={`lv-segmented ${className}`}
+      data-value={value}
+      data-size={size === "compact" ? "compact" : undefined}
+      data-fill={fill ? "true" : undefined}
+      data-has-pill={pillStyle ? "true" : undefined}
+    >
       {pillStyle ? <span aria-hidden="true" data-segment-pill className="lv-segment-pill" style={pillStyle} /> : null}
       {options.map((option, index) => {
         const checked = option.value === value;
@@ -124,13 +157,15 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             ref={(element) => { refs.current[index] = element; }}
             type="button"
+            {...option.data}
             role="radio"
             aria-checked={checked}
             aria-label={option.ariaLabel}
+            aria-description={option.description}
             data-testid={option.testId}
-            tabIndex={checked ? 0 : -1}
-            disabled={option.disabled}
             data-value={option.value}
+            tabIndex={index === tabStop ? 0 : -1}
+            disabled={option.disabled}
             className={`lv-segment${tip ? " lv-tip-host" : ""}`}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => move(event, index)}

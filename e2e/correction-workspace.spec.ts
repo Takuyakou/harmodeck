@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
-import { dialogButtons, dropMidi, openApp, openCapture, openRecommendedRanges } from "./helpers/app";
+import { dialogButtons, dragSaveRange, dropMidi, openApp, openCapture, openRecommendedRanges } from "./helpers/app";
 
 /** P10.0-02..06: the correction workspace, the default screen after a MIDI analysis since P10.0-06. */
 
@@ -623,8 +623,10 @@ test("P10.1 plays from the selected card or from the start; following turns on w
   await expect(workspace.getByTestId("correction-inspector-empty")).toContainText("カードを押すと、ここに音と名前が出ます。");
   await expect(play).toHaveAttribute("aria-label", "1.1 から再生（Space）"); // P10.2 §3: the first card in view
   await play.click();
-  const tag = workspace.locator(".lv-cw-playline-tag");
-  await expect(tag).toHaveText(/^1\.\d/);
+  // V430-W4: the position words are gone; the teal line is the one playhead (2px, the capture roll's colour).
+  const playhead = workspace.getByTestId("correction-playhead");
+  await expect(playhead).toBeVisible();
+  await expect(playhead).toHaveCSS("width", "2px");
   await play.click();
 
   // A card selected: from that card; following was turned off by hand and comes back on.
@@ -634,10 +636,14 @@ test("P10.1 plays from the selected card or from the start; following turns on w
   await expect(follow).toHaveAttribute("aria-pressed", "false");
   await play.click();
   await expect(follow).toHaveAttribute("aria-pressed", "true");
-  await expect(tag).toHaveText(/^4\.\d/);
+  // V430-W4: the line starts at the chosen card (bar 4), read from its own translateX.
+  const fromBar4 = await workspace.getByTestId("correction-card").nth(3).evaluate((card) => Number.parseFloat((card as HTMLElement).style.left));
+  await expect.poll(async () => Number(/translateX\(([-\d.]+)px\)/.exec((await playhead.getAttribute("style")) ?? "")?.[1] ?? "NaN"))
+    .toBeGreaterThanOrEqual(fromBar4 - 1);
   await play.click();
 
-  // ① an empty click (no notes selected) clears the card: back to the start.
+  // V430-W1: an empty press in the code mode chooses the card at that place (it used to clear the choice),
+  // and no single note sounds.
   const roll = workspace.getByTestId("correction-piano-roll");
   const box = (await roll.boundingBox())!;
   const empty = await page.evaluate(({ x, top, bottom }) => {
@@ -647,7 +653,9 @@ test("P10.1 plays from the selected card or from the start; following turns on w
     return undefined;
   }, { x: box.x + box.width - 8, top: box.y, bottom: Math.min(box.y + box.height, 900) });
   await page.mouse.click(box.x + box.width - 8, empty!);
-  await expect(workspace.locator('[data-testid="correction-card"][aria-pressed="true"]')).toHaveCount(0);
+  await expect(workspace.locator('[data-testid="correction-card"][aria-pressed="true"]')).toHaveCount(1);
+  // The right end of the roll is the last bar, so the last card is the one chosen (and played from).
+  await expect(play).toHaveAttribute("aria-label", "8.1 から再生（Space）");
 });
 
 // ---- P10.1 keys and selection ----------------------------------------------------------
@@ -729,24 +737,24 @@ test("P10.1 selected notes have a bar to act on or stop; the line button turns i
   await expect(bar).toHaveCount(0);
 });
 
-test("P10.1 the save range panel is always there; 範囲を外す is the range chip's × (P10.3); recommended ranges fold and stay folded", async ({ page }) => {
+test("P10.1 the save range panel is always there; 範囲を外す is the band's × (V430-W5); recommended ranges fold and stay folded", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const form = workspace.getByTestId("correction-save-form");
-  const chip = workspace.getByTestId("correction-range-chip");
+  const band = workspace.getByTestId("correction-range-band");
   await expect(form.getByTestId("correction-save-range")).toHaveText("曲全体（1〜8小節）"); // P10.2 addendum 2: no range = the whole song
   await expect(form.getByRole("button", { name: "範囲を外す" })).toHaveCount(0);
-  await expect(chip).toHaveCount(0);
+  await expect(band).toHaveCount(0);
   // P10.2 addendum 1 §2: 「おすすめの範囲」 starts closed; open and closed are remembered.
   const toggle = workspace.getByTestId("correction-recommended-toggle");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(workspace.getByTestId("correction-recommended")).toHaveCount(0);
   await toggle.click();
   await workspace.getByTestId("correction-recommended").getByRole("button").first().click();
-  await expect(chip).toBeVisible();
+  await expect(band).toBeVisible();
   await expect(workspace.getByTestId("correction-recommended")).toBeVisible(); // still offered with a range
-  await chip.getByRole("button", { name: "範囲を外す（Esc）" }).click();
-  await expect(chip).toHaveCount(0);
+  await band.getByRole("button", { name: "範囲を外す（Esc）" }).click();
+  await expect(band).toHaveCount(0);
   await page.reload();
   await importScenario(page, "plain-8");
   await expect(page.getByTestId("correction-recommended-toggle")).toHaveAttribute("aria-expanded", "true");
@@ -768,7 +776,8 @@ test("P10.1 names follow the notes: automatic changes with a notice, a typed nam
   await workspace.getByTestId("correction-add-note").click();
   await workspace.getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(10).click(); // B♭
   await expect(name).toHaveText(/^C7/);
-  await expect(workspace.getByTestId("correction-notice")).toContainText(/名前を C7.* にしました（音から）/);
+  // V430-W6: the notice is the app's toast now, not a line inside the control bar.
+  await expect(page.locator(".lv-toast").filter({ hasText: /名前を C7.* にしました（音から）/ })).toBeVisible();
   await expect(workspace.locator('[data-testid="correction-card"][aria-pressed="true"] .lv-cw-card-name')).toHaveAttribute("data-full-name", /^C7/);
 
   // Typed with F2: stays after a note edit; the notes' reading is offered.
@@ -867,7 +876,10 @@ test("P10.2 with no card selected the song starts at the first card in view, mar
   const [, bar, beat] = /^(\d+)小節(\d+)拍/.exec(label)!;
   await expect(workspace.getByTestId("correction-play-song")).toHaveAttribute("aria-label", `${bar}.${beat} から再生（Space）`);
   await page.locator("body").press("Space");
-  await expect(workspace.locator(".lv-cw-playline-tag")).toHaveText(new RegExp(`^${bar}\\.`));
+  // V430-W4: the position words are gone; the teal line is the one playhead.
+  const playhead = workspace.getByTestId("correction-playhead");
+  await expect(playhead).toBeVisible();
+  await expect(playhead).toHaveCSS("width", "2px");
   await expect(cue).toHaveCount(0);
   await page.locator("body").press("Space");
 });
@@ -893,7 +905,10 @@ test("P10.2 ⏮ and Home go to the start; playing, the song starts over", async 
   await page.locator("body").press("Home");
   await expect.poll(async () => (await songRequest(page)).fromBeat).toBe(0);
   await expect(play).toHaveAttribute("aria-pressed", "true");
-  await expect(workspace.locator(".lv-cw-playline-tag")).toHaveText(/^1\./);
+  // V430-W4: the line goes back to the song's first bar.
+  const firstBarEnd = await workspace.getByTestId("correction-card").nth(1).evaluate((card) => Number.parseFloat((card as HTMLElement).style.left));
+  await expect.poll(async () => Number(/translateX\(([-\d.]+)px\)/.exec((await workspace.getByTestId("correction-playhead").getAttribute("style")) ?? "")?.[1] ?? "NaN"))
+    .toBeLessThan(Math.max(1, firstBarEnd));
   await play.click();
 });
 
@@ -924,7 +939,7 @@ test("P10.2 the sounding card looks like Voicing Loop's current card, apart from
 
 // ---- P10.2 choosing, ranges and segments -------------------------------------------------
 
-test("P10.2 a click anywhere on the bar row selects the card on that bar's first beat; Shift makes a range", async ({ page }) => {
+test("P10.2 a click anywhere on the bar row selects the card on that bar's first beat; dragging it makes a range", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const ruler = workspace.getByTestId("correction-ruler");
@@ -935,39 +950,47 @@ test("P10.2 a click anywhere on the bar row selects the card on that bar's first
   await page.mouse.click(box.x + barWidth * 2.8, box.y + box.height / 2);
   await expect(workspace.locator('[data-testid="correction-card"][aria-pressed="true"]')).toHaveAttribute("aria-label", /^3小節1拍/);
   await expect(workspace.getByTestId("correction-play-song")).toHaveAttribute("aria-pressed", "false"); // 押して鳴らす does not play from the bar row
-  await page.keyboard.down("Shift");
-  await page.mouse.click(box.x + barWidth * 5.5, box.y + box.height / 2);
-  await page.keyboard.up("Shift");
+  // V430-W5: a sideways drag on the bar row draws the range (the Shift+click is gone).
+  await page.mouse.move(box.x + barWidth * 2.5, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + barWidth * 5.5, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(workspace.getByTestId("correction-range-band")).toBeVisible();
   await expect(workspace.getByTestId("correction-save-range")).toContainText("3〜6小節");
 });
 
-test("P10.2 right-click a card, then another: the save range, with a pending frame; Esc drops only 「ここから」", async ({ page }) => {
+test("P10.2 the card menu has no range items; the bar row draws the range and Esc drops it (V430-W5)", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const cards = workspace.getByTestId("correction-card");
+  // V430-W5: 「ここから保存する範囲を選ぶ」「この小節を保存する範囲にする」「範囲の選択をやめる」 are gone.
   await cards.nth(1).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "ここから保存する範囲を選ぶ" }).click();
-  await expect(cards.nth(1)).toHaveAttribute("data-range-from", "true");
-  await cards.nth(4).hover();
-  await expect(workspace.getByTestId("correction-range-pending")).toHaveText("2〜5小節・4コード（右クリックで決める）");
-  await cards.nth(4).click({ button: "right" });
-  await expect(workspace.getByTestId("correction-save-range")).toContainText("2〜5小節・4枚");
-  // P10.3 §1: said to screen readers only; the bar shows the chip, not a sentence.
-  await expect(workspace.getByTestId("correction-announce")).toHaveText("保存する範囲を 2〜5小節（4コード）にしました");
-  await expect(workspace.getByTestId("correction-notice")).toHaveText("");
-  await expect(workspace.getByTestId("correction-range-pending")).toHaveCount(0);
-
-  // Backwards, then Esc: only 「ここから」 goes; the range stays.
-  await cards.nth(6).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "ここから保存する範囲を選ぶ" }).click();
-  await cards.nth(5).hover();
-  await expect(workspace.getByTestId("correction-range-pending")).toHaveText("6〜7小節・2コード（右クリックで決める）");
+  await expect(page.getByRole("menu")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /保存する範囲/ })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "範囲の選択をやめる" })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(workspace.locator("[data-range-from]")).toHaveCount(0);
-  await expect(workspace.getByTestId("correction-save-range")).toContainText("2〜5小節");
-  // Shift+right-click: that card's bars at once; the keyboard's Shift+F10 marks 「ここから」.
-  await cards.nth(7).click({ button: "right", modifiers: ["Shift"] });
-  await expect(workspace.getByTestId("correction-save-range")).toContainText("8小節・1枚");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(cards.nth(1)).not.toHaveAttribute("data-range-from", "true");
+
+  // The drag on the bar row makes it; the words are in the save form.
+  const ruler = workspace.getByTestId("correction-ruler");
+  const box = (await ruler.boundingBox())!;
+  const barWidth = box.width / 8;
+  await page.mouse.move(box.x + barWidth * 1.5, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + barWidth * 4.5, box.y + box.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(workspace.getByTestId("correction-save-range")).toHaveText("2〜5小節（4コード）・ループもこの範囲");
+  // P10.3 §1: said to screen readers only; the band is the picture.
+  await expect(workspace.getByTestId("correction-announce")).toHaveText("保存する範囲を 2〜5小節（4コード）にしました");
+  await expect(page.locator(".lv-toast")).toHaveCount(0);
+
+  // Esc drops the range; the chosen card stays.
+  await page.keyboard.press("Escape");
+  await expect(workspace.getByTestId("correction-range-band")).toHaveCount(0);
+  await expect(workspace.getByTestId("correction-save-range")).toHaveText("曲全体（1〜8小節）");
+
+  // Shift+F10 opens the same menu, which no longer marks 「ここから」.
   await cards.nth(0).focus();
   await page.keyboard.press("Shift+F10");
   await expect(page.getByRole("menu")).toBeVisible();
@@ -1118,42 +1141,34 @@ test("P10.2 at 1440x900 the piano roll reaches the bottom; the panel scrolls ins
 
 // ---- P10.2 addendum 1: the decided range, the panel order, the chord tones -------------------
 
-test("P10.2 addendum 1: the decided save range stays framed (solid, A and B) whichever way it was chosen", async ({ page }) => {
+test("P10.2 addendum 1: the decided save range is drawn on the bar row whichever way it was chosen (V430-W5)", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const cards = workspace.getByTestId("correction-card");
-  const confirmed = workspace.getByTestId("correction-range-confirmed");
-  await expect(confirmed).toHaveCount(0);
-  await cards.nth(1).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "ここから保存する範囲を選ぶ" }).click();
-  await cards.nth(4).click({ button: "right" });
-  await expect(confirmed).toHaveText("AB保存する範囲 2〜5小節・4コード");
-  await expect(workspace.getByTestId("correction-range-pending")).toHaveCount(0);
+  const band = workspace.getByTestId("correction-range-band");
+  await expect(band).toHaveCount(0);
+  await dragSaveRange(page, 2, 5);
+  await expect(band).toBeVisible();
+  await expect(workspace.getByTestId("correction-save-range")).toHaveText("2〜5小節（4コード）・ループもこの範囲");
   await expect(workspace.getByTestId("correction-overview-range")).toBeVisible();
   await expect(cards.nth(2)).toHaveAttribute("data-in-range", "true");
   await expect(cards.nth(6)).toHaveAttribute("data-out-of-range", "true");
+  // Outside the range the cards of the row and the notes of the roll are dimmed.
+  await expect(cards.nth(6)).toHaveCSS("opacity", "0.45");
+  await expect(workspace.locator('.lv-cw-note[data-out-of-range]').first()).toHaveCSS("opacity", "0.35");
 
-  // A new 「ここから」 with a range: both frames, the pending one under the decided one.
-  await cards.nth(6).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "ここから保存する範囲を選ぶ" }).click();
-  await cards.nth(7).hover();
-  const pending = workspace.getByTestId("correction-range-pending");
-  await expect(pending).toBeVisible();
-  await expect(confirmed).toBeVisible();
-  expect((await pending.boundingBox())!.y).toBeGreaterThan((await confirmed.boundingBox())!.y + 4);
-  await page.keyboard.press("Escape");
-
-  // The segment band, a recommended range, Shift+click: the same frame. The chip's × takes it away.
+  // The segment band, a recommended range: the same band. The × takes it away.
   await workspace.getByTestId("correction-segment").first().click();
-  await expect(confirmed).toContainText("保存する範囲 1〜8小節・8コード");
+  await expect(band).toBeVisible();
+  await expect(workspace.getByTestId("correction-save-range")).toContainText("1〜8小節（8コード）");
   await openRecommendedRanges(page);
   const first = workspace.getByTestId("correction-recommended").getByRole("button").first();
   const label = (await first.locator("b").textContent())!;
   await first.click();
-  await expect(confirmed).toContainText(`保存する範囲 ${label}`);
+  await expect(workspace.getByTestId("correction-save-range")).toContainText(label.split("小節")[0]);
   await expect(first).toHaveAttribute("aria-current", "true");
-  await workspace.getByTestId("correction-range-chip-clear").click();
-  await expect(confirmed).toHaveCount(0);
+  await workspace.getByTestId("correction-range-clear").click();
+  await expect(band).toHaveCount(0);
 });
 
 test("P26 C9b: a recommended range scrolls its first bar to one bar from the left without sound; pressing it again drops the range", async ({ page }) => {
@@ -1185,10 +1200,10 @@ test("P26 C9b: a recommended range scrolls its first bar to one bar from the lef
   await expect(workspace.getByTestId("correction-play-card")).toHaveAttribute("aria-pressed", "false");
   await expect(workspace.getByTestId("correction-play-source")).toHaveAttribute("aria-pressed", "false");
   expect(await page.evaluate(() => (window as unknown as { __lvWorkspaceSong?: unknown }).__lvWorkspaceSong)).toBeUndefined();
-  await expect(workspace.getByTestId("correction-range-chip")).toBeVisible();
-  // The chosen one again: no save range (as the chip's ×).
+  await expect(workspace.getByTestId("correction-range-band")).toBeVisible();
+  // The chosen one again: no save range (as the band's ×).
   await second.click();
-  await expect(workspace.getByTestId("correction-range-chip")).toHaveCount(0);
+  await expect(workspace.getByTestId("correction-range-band")).toHaveCount(0);
   await expect(second).not.toHaveAttribute("aria-current", "true");
 });
 
@@ -1228,64 +1243,56 @@ test("P10.2 addendum 1: chord tones only when they differ; the missing ones are 
   await expect(workspace.getByTestId("correction-tones")).toHaveCount(0); // added back: no difference
 });
 
-// ---- P10.3 checkpoint 1: notices, the gear, the range chip --------------------------------------
+// ---- P10.3 checkpoint 1: notices, the gear, the save range's words (V430-W5) --------------------
 
-test("P26 C9c: the range chip sits in the save form right above 名前, not in the bar; × drops it", async ({ page }) => {
+test("V430-W5: the range's words sit in the save form, right above 名前; the band's × drops it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const form = workspace.getByTestId("correction-save-form");
-  await expect(form.getByTestId("correction-range-chip")).toHaveCount(0);
   await expect(form.getByTestId("correction-save-range")).toHaveText("曲全体（1〜8小節）");
   await workspace.getByTestId("correction-segment").first().click();
-  const chip = form.getByTestId("correction-range-chip");
-  await expect(chip).toBeVisible();
-  await expect(workspace.getByTestId("correction-range-chip")).toHaveCount(1);
-  const chipBox = (await chip.boundingBox())!;
+  await expect(workspace.getByTestId("correction-range-band")).toBeVisible();
+  const words = form.getByTestId("correction-save-range");
+  await expect(words).toHaveText("1〜8小節（8コード）・ループもこの範囲");
+  const wordsBox = (await words.boundingBox())!;
   const nameBox = (await form.getByTestId("correction-save-name").boundingBox())!;
-  expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(nameBox.y);
-  expect(nameBox.y - (chipBox.y + chipBox.height)).toBeLessThan(40);
-  await chip.getByTestId("correction-range-chip-clear").click();
-  await expect(workspace.getByTestId("correction-range-chip")).toHaveCount(0);
+  expect(wordsBox.y + wordsBox.height).toBeLessThanOrEqual(nameBox.y);
+  await workspace.getByTestId("correction-range-clear").click();
+  await expect(workspace.getByTestId("correction-range-band")).toHaveCount(0);
+  await expect(form.getByTestId("correction-save-range")).toHaveText("曲全体（1〜8小節）");
 });
 
-test("P10.3 a decided range is a chip in the save form, not a sentence; × or Esc drops it and that is announced", async ({ page }) => {
+test("P10.3 the range's words are one line in the save form; × or Esc drops it and that is announced", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
-  const cards = workspace.getByTestId("correction-card");
-  const chip = workspace.getByTestId("correction-range-chip");
   const announce = workspace.getByTestId("correction-announce");
-  await cards.nth(5).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "ここから保存する範囲を選ぶ" }).click();
-  await cards.nth(6).click({ button: "right" });
-  await expect(chip.locator(".lv-cw-chip-long")).toBeVisible();
-  await expect(chip.locator(".lv-cw-chip-long")).toHaveText("保存する範囲 6〜7小節・2コード");
-  await expect(workspace.getByTestId("correction-notice")).toHaveText(""); // nothing written in the bar
+  await dragSaveRange(page, 6, 7);
+  await expect(workspace.getByTestId("correction-save-range")).toHaveText("6〜7小節（2コード）・ループもこの範囲");
+  await expect(page.locator(".lv-toast")).toHaveCount(0); // nothing written in the bar
   await expect(announce).toHaveText("保存する範囲を 6〜7小節（2コード）にしました");
   await expect(announce).toHaveClass(/sr-only/); // read out, not shown
-  await expect(workspace.getByTestId("correction-save-form").getByRole("button", { name: "範囲を外す" })).toHaveCount(1); // C9c: only the chip's ×
 
-  await chip.getByRole("button", { name: "範囲を外す（Esc）" }).click();
-  await expect(chip).toHaveCount(0);
-  await expect(workspace.getByTestId("correction-range-confirmed")).toHaveCount(0);
+  await workspace.getByTestId("correction-range-clear").click();
+  await expect(workspace.getByTestId("correction-range-band")).toHaveCount(0);
   await expect(announce).toHaveText("保存する範囲を外しました");
-  await expect(workspace.getByTestId("correction-notice")).toHaveText("");
+  await expect(page.locator(".lv-toast")).toHaveCount(0);
 
   // Esc drops it too.
   await workspace.getByTestId("correction-segment").first().click();
-  await expect(chip).toBeVisible();
+  await expect(workspace.getByTestId("correction-range-band")).toBeVisible();
   await page.locator("body").press("Escape");
-  await expect(chip).toHaveCount(0);
+  await expect(workspace.getByTestId("correction-range-band")).toHaveCount(0);
 
-  // C9c: the chip lives in the save form (not the bar), so a narrow window keeps the long words.
+  // C9c: the words live in the save form (not the bar), so a narrow window keeps them whole.
   await page.setViewportSize({ width: 1280, height: 800 });
   await workspace.getByTestId("correction-segment").first().click();
-  await expect(chip.locator(".lv-cw-chip-long")).toBeVisible();
-  await expect(chip.locator(".lv-cw-chip-short")).toBeHidden();
+  await expect(workspace.getByTestId("correction-save-range")).toBeVisible();
+  await expect(workspace.getByTestId("correction-save-range")).toContainText("ループもこの範囲");
 });
 
-test("P10.3 other notices go after 5 seconds", async ({ page }) => {
+test("P10.3 other notices go to the toast and go away by themselves (V430-W6)", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   await selectCard(page, 0);
@@ -1294,9 +1301,9 @@ test("P10.3 other notices go after 5 seconds", async ({ page }) => {
   await openSettings(page);
   await workspace.getByTestId("correction-restart").click();
   await page.getByRole("dialog", { name: "最初からやり直しますか？" }).getByRole("button", { name: "最初からやり直す" }).click();
-  const notice = workspace.getByTestId("correction-notice");
-  await expect(notice).toHaveText("最初からやり直しました");
-  await expect(notice).toHaveText("", { timeout: 7000 });
+  const toast = page.locator(".lv-toast").filter({ hasText: "最初からやり直しました" });
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveCount(0, { timeout: 7000 });
 });
 
 test("P10.3 the workspace menu is a gear named 「この画面の設定」; the sidebar's 設定 keeps its icon", async ({ page }) => {
@@ -1447,4 +1454,89 @@ test("V410-01-fix-2: a later low bass leaves air above the roll's bottom, not a 
   // The lowest bar stays wholly above both the roll's visible bottom and the horizontal scrollbar.
   expect(measured.barBottom).toBeLessThanOrEqual(measured.bodyBottom - 2);
   expect(measured.barBottom).toBeLessThanOrEqual(measured.scrollBottom - 2);
+});
+// ---- V430-FIX1 §2: a section press goes there, plays it and loops it -----------------------------------------
+
+test("V430-FIX1 §2: a section press scrolls its head one bar from the left, turns the loop on, and ▶ starts at its first card", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // Two four-bar sections: the bass enters at bar 5, so the analysis finds 区切り1 = 1〜4 and 区切り2 = 5〜8.
+  const loop = [[60, 64, 67], [57, 60, 64], [53, 57, 60, 65], [55, 59, 62, 65]];
+  const piano = Array.from({ length: 8 }, (_, bar) => loop[bar % 4]!.map((pitch) => ({ pitch, start: bar * 4, dur: 4 }))).flat();
+  const bass = [4, 5, 6, 7].map((bar) => ({ pitch: [36, 33, 41, 43][bar % 4]!, start: bar * 4, dur: 4 }));
+  await openApp(page);
+  await openCapture(page);
+  await dropMidi(page, buildScenarioMidi({ id: "v430-fix1-sections-8", about: "", parts: [
+    { name: "Piano", program: 0, channel: 0, notes: piano },
+    { name: "Bass", program: 33, channel: 1, notes: bass },
+  ] }), "v430-fix1-sections-8.mid");
+  await expect(page.locator('[data-capture-stage="pre-analysis"]')).toBeVisible();
+  await page.getByTestId("pre-analysis-analyze").click();
+  await expect(page.locator('[data-capture-stage="result"]')).toBeVisible();
+  const workspace = page.getByTestId("correction-workspace");
+  const segments = workspace.getByTestId("correction-segment");
+  await expect(segments).toHaveCount(2);
+  await workspace.getByTestId("correction-zoom-4").click();
+
+  const scroll = workspace.getByTestId("correction-timeline-scroll");
+  // The range's first bar sits one bar from the left: bar 5 heads at 4 bars, so scroll to 3 bars (clamped).
+  const expected = await scroll.evaluate((element) => {
+    const barPx = parseFloat(getComputedStyle(element.querySelector<HTMLElement>(".lv-cw-canvas")!).getPropertyValue("--lv-cw-bar"));
+    return Math.min(element.scrollWidth - element.clientWidth, Math.max(0, (5 - 2) * barPx));
+  });
+  expect(expected).toBeGreaterThan(0);
+  await segments.nth(1).click();
+  await expect(workspace.getByTestId("correction-save-range")).toHaveText("5〜8小節（4コード）・ループもこの範囲");
+  await expect(workspace.getByTestId("correction-loop")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => scroll.evaluate((element) => element.scrollLeft)).toBeCloseTo(expected, 0);
+
+  // Keep every song request so the wrap can be read: the first lap, then the same head again.
+  await page.evaluate(() => {
+    const target = window as unknown as { __lvWorkspaceSong?: { fromBeat: number }; __lvV430Starts?: number[] };
+    const starts: number[] = [];
+    target.__lvV430Starts = starts;
+    let current = target.__lvWorkspaceSong;
+    Object.defineProperty(target, "__lvWorkspaceSong", {
+      configurable: true,
+      get: () => current,
+      set: (value: { fromBeat: number }) => { starts.push(value.fromBeat); current = value; },
+    });
+  });
+  const cards = workspace.getByTestId("correction-card");
+  const play = workspace.getByTestId("correction-play-song");
+  await play.click();
+  expect((await songRequest(page)).fromBeat).toBe(16); // bar 5 = beat 16
+  await expect(cards.nth(4)).toHaveAttribute("aria-label", /^5小節1拍/);
+  await expect(cards.nth(4)).toHaveAttribute("data-playing", "");
+  // The section is four bars at 120 BPM (8 s); its end brings the song back to its head.
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __lvV430Starts?: number[] }).__lvV430Starts?.length ?? 0), { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  const starts = await page.evaluate(() => (window as unknown as { __lvV430Starts?: number[] }).__lvV430Starts);
+  expect(starts!.slice(0, 2)).toEqual([16, 16]);
+  // §2-1: the range's head is where ▶ starts even with ↻ ループ switched off; the range needs no loop for that.
+  await play.click();
+  await page.evaluate(() => { (window as unknown as { __lvV430Starts?: number[] }).__lvV430Starts!.length = 0; });
+  await workspace.getByTestId("correction-loop").click();
+  await expect(workspace.getByTestId("correction-loop")).toHaveAttribute("aria-pressed", "false");
+  await play.click();
+  await expect.poll(async () => page.evaluate(() => (window as unknown as { __lvV430Starts?: number[] }).__lvV430Starts?.[0] ?? -1)).toBe(16);
+  await play.click();
+});
+
+test("V430-FIX1 §4: in the capture's 確かめる a note dragged up still changes its pitch", async ({ page }) => {
+  await importScenario(page, "plain-8");
+  const workspace = page.getByTestId("correction-workspace");
+  await expect(workspace).toHaveAttribute("data-mode", "check");
+  const note = workspace.locator(".lv-cw-note").first();
+  await note.scrollIntoViewIfNeeded();
+  const before = (await note.getAttribute("data-pitch"))!;
+  const box = (await note.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y - 30, { steps: 5 });
+  await page.mouse.up();
+  // V430 restored the capture's 確かめる pitch drag; V430-FIX1 §4 keeps it there.
+  await expect(note).not.toHaveAttribute("data-pitch", before);
+  await expect(note).toHaveAttribute("data-moved", "true");
 });

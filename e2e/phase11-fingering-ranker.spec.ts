@@ -17,7 +17,7 @@ async function notesAndHands(page:Page) {
 test.skip("P11-13e defaults to frozen candidate; CURRENT fallback preserves notes, hands and Range",async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await page.goto('/?p527Status=p533-rules');await page.locator('[data-nav="voicing-loop"]').click();
-  await page.getByRole('button',{name:'元MIDI',exact:true}).click();
+  await page.getByRole('radio',{name:'元MIDI',exact:true}).click();
   await page.locator('[data-nav="settings"]').click();
   const initialDeveloper=page.locator('#settings-developer button[aria-expanded]');
   if(await initialDeveloper.getAttribute('aria-expanded')!=="true")await initialDeveloper.click();
@@ -28,7 +28,7 @@ test.skip("P11-13e defaults to frozen candidate; CURRENT fallback preserves note
   await setMode(page,"CURRENT");
   await current.screenshot({path:`${output}/current-1440.png`});
   await setMode(page,"E1-T");
-  await expect(page.getByRole('button',{name:'元MIDI',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('radio',{name:'元MIDI',exact:true})).toHaveAttribute('aria-checked','true');
   expect(await notesAndHands(page)).toEqual(before);
   const labels=await page.getByTestId('voicing-loop-current-voicing').innerText();
   const cards=page.getByTestId('voicing-loop-event');await cards.nth(1).click({button:"right"});await cards.nth(2).click({button:"right"});

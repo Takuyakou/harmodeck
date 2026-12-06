@@ -6,6 +6,7 @@ import { assertNoHorizontalOverflow, openBassPractice } from "./helpers/app";
 const CONDITION_CHIPS: Readonly<Partial<Record<string, string>>> = {
   度数: "degree-conditions",
   リズム: "rhythm-conditions",
+  コード進行のベース: "bassline-conditions",
   ルートの動き: "root-motion-conditions",
   "MIDI のベースライン": "midi-judge-conditions",
 };

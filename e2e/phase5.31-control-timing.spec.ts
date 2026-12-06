@@ -48,9 +48,9 @@ test("P5.31 exact compact and expanded full scores keep timing with generalized 
     // P23-32 K4: no practice BPM field; the saved 120 is announced to the header's 共通 BPM.
     await expect(workspace.locator("#voicing-loop-bpm")).toHaveCount(0);
     await expect(page.getByTestId("global-bpm-value")).toHaveAttribute("aria-valuenow", "120");
-    await workspace.getByRole("button", { name: "自動生成", exact: true }).click();
-    await expect(workspace.getByRole("button", { name: "自動生成", exact: true }))
-      .toHaveAttribute("aria-pressed", "true");
+    await workspace.getByRole("radio", { name: "自動生成", exact: true }).click();
+    await expect(workspace.getByRole("radio", { name: "自動生成", exact: true }))
+      .toHaveAttribute("aria-checked", "true");
     // P25-08 K7/L1: 「骨組み」 is read as シェル, chosen in 「形 ▼」.
     await workspace.getByTestId("voicing-loop-shape-button").click();
     await workspace.getByTestId("voicing-loop-shape-menu").locator('[data-shape="shell"]').click();
@@ -121,9 +121,9 @@ test("P5.31 Text rest/repeat/hold reaches the real single-clock practice transpo
 test("P5.31 slash identity remains playable through promoted Core upper-structure rules", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 812 });
   const workspace = await saveTextToLoop(page, "| Am9/C | Am11/B | Am9/C |");
-  await workspace.getByRole("button", { name: "自動生成", exact: true }).click();
-  await expect(workspace.getByRole("button", { name: "自動生成", exact: true }))
-    .toHaveAttribute("aria-pressed", "true");
+  await workspace.getByRole("radio", { name: "自動生成", exact: true }).click();
+  await expect(workspace.getByRole("radio", { name: "自動生成", exact: true }))
+    .toHaveAttribute("aria-checked", "true");
   // P25-08 K7/L1: 「骨組み」 is read as シェル, chosen in 「形 ▼」.
   await workspace.getByTestId("voicing-loop-shape-button").click();
   await workspace.getByTestId("voicing-loop-shape-menu").locator('[data-shape="shell"]').click();

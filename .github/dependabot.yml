@@ -6,8 +6,6 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      - dependency-name: "jsdom"
-        versions: [">=27"]
       - dependency-name: "@tauri-apps/plugin-opener"
         versions: [">=2.6"]
   - package-ecosystem: cargo
@@ -16,10 +14,10 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      - dependency-name: "sha2"
-        versions: [">=0.11"]
       - dependency-name: "windows-core"
-        versions: [">=0.62"]
+        versions: [">=0.63"]
+      - dependency-name: "windows"
+        versions: [">=0.63"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

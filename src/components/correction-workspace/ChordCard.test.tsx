@@ -53,7 +53,6 @@ async function render(props: Partial<ComponentProps<typeof ChordCard>> = {}) {
       outOfRange={false}
       inRange={false}
       startCue={false}
-      rangeFrom={false}
       {...handlers}
       {...props}
     />,
@@ -127,12 +126,13 @@ describe("ChordCard (P23-13)", () => {
   });
 
   it("on the progression page: data-chord-card, the 変更 / 追加 mark and the save range marks", async () => {
-    const { button } = await render({ progression: true, change: "追加", outOfRange: true, startCue: true, rangeFrom: true });
+    const { button } = await render({ progression: true, change: "追加", outOfRange: true, startCue: true });
     expect(button.getAttribute("data-chord-card")).toBe("true");
     expect(button.querySelector(".lv-cw-change")?.textContent).toBe("追加");
     expect(button.getAttribute("data-out-of-range")).toBe("true");
     expect(button.getAttribute("data-start-cue")).toBe("true");
-    expect(button.getAttribute("data-range-from")).toBe("true");
+    // V430-W5: 「ここから」 is the playback cue only; the range has its own band on the bar row.
+    expect(button.hasAttribute("data-range-from")).toBe(false);
     expect(button.hasAttribute("data-in-range")).toBe(false);
   });
 });

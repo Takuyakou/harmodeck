@@ -143,7 +143,7 @@ test.describe("Custom Drill CD-3", () => {
     test.setTimeout(180_000);
     await openDrill(page);
     await openSample(page);
-    await expect(page.getByTestId("cd-stage-3")).toHaveAttribute("aria-current", "step");
+    await expect(page.getByTestId("cd-stage-3")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("cd-start").click();
     // Every strike on time but the second bar's, all 120ms late: 15 of 20 (75%).
     await page.waitForFunction(() => (window as unknown as { __cdProbe?: unknown }).__cdProbe !== undefined, undefined, { timeout: 20_000 });
@@ -205,7 +205,7 @@ test.describe("Custom Drill CD-3", () => {
     await createSavedProgression(page, "CD-3 の進行");
     await page.locator('[data-nav="custom-drill"]').click();
     await openSample(page);
-    await expect(page.getByTestId("cd-stage-3")).toHaveAttribute("aria-current", "step");
+    await expect(page.getByTestId("cd-stage-3")).toHaveAttribute("aria-checked", "true");
     await page.getByTestId("cd-swap").click();
     await expect(page.getByTestId("cd-vault-menu")).toBeVisible();
     await page.getByTestId("cd-vault-item").first().click();
@@ -324,7 +324,7 @@ test.describe("Custom Drill CD-3", () => {
     test.setTimeout(240_000);
     await openDrill(page, { passedStage: 4, streak: 0 });
     await page.getByTestId("cd-card-sample-thirds").click();
-    await expect(page.getByTestId("cd-stage-5")).toHaveAttribute("aria-current", "step");
+    await expect(page.getByTestId("cd-stage-5")).toHaveAttribute("aria-checked", "true");
     await expect(page.getByTestId("cd-phase")).toContainText("C メジャー → F メジャー");
     await expect(page.locator(".cd-seq-name")).toHaveCount(0);
     await page.getByTestId("cd-start").click();

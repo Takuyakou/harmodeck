@@ -1,7 +1,9 @@
 /** V420-CD: one pack's practice (CD 04): stages 1–5, the lane, the band and the keyboard guides. */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { PreviewSound } from "../../audio/chordPreview";
 import { PracticeKeyboard } from "../../components/practice/PracticeKeyboard";
+import { HoverTip } from "../../components/ui";
 import type { NotificationTone } from "../../components/notifications";
 import { ToneDrillAudio } from "../../features/custom-drill/application/drillAudio";
 import { subscribeDrillNotes } from "../../features/custom-drill/application/drillInput";
@@ -31,7 +33,7 @@ import { ChartCards, DrillLane, type LaneMark } from "./DrillLane";
 import { SequenceLane } from "./SequenceLane";
 import { VaultProgressionMenu } from "./VaultProgressionMenu";
 import { lapTargets, publishDrillProbe } from "./drillProbe";
-import { CIRCLED, STAGE_NAMES, stageHint, stageTitle, stateLabel } from "./drillLabels";
+import { CIRCLED, STAGE_NAMES, stageHint, stageTitle } from "./drillLabels";
 import { StageSteps } from "../../components/practice/StageSteps";
 
 export interface DrillStageScreenProps {
@@ -115,6 +117,8 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
   const selfRef = useRef<SelfPacedState>(SELF_PACED_START);
   const selfTimerRef = useRef<number>();
   const [resultView, setResultView] = useState<LapView>();
+  // V430-FIX1d §1: which 8 cards the practice screen shows while it is not playing.
+  const [cardPage, setCardPage] = useState(0);
   const runnerRef = useRef<DrillRunner>();
   const audioRef = useRef<ToneDrillAudio>();
   const frameRef = useRef<number>();
@@ -243,6 +247,17 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
   const shownVoicings = timeline.voicings.slice(0, shownChords.length);
   const shownIndex = chordIndex % shownChords.length;
   const nextShown = (shownIndex + 1) % shownChords.length;
+  // V430-FIX1d §1: the cards come 8 at a time. While playing, the page follows the current card; before the
+  // start and after a stop the arrows turn the pages. Starting, changing the stage or swapping goes back to the
+  // first page.
+  const playingNow = running || selfRunning;
+  const pagedCards = shownChords.length > 8;
+  const cardPageCount = Math.max(1, Math.ceil(shownChords.length / 8));
+  const stoppedPage = Math.min(cardPage, cardPageCount - 1);
+  const shownPage = playingNow ? Math.min(cardPageCount - 1, Math.floor(shownIndex / 8)) : stoppedPage;
+  const pageStart = pagedCards ? shownPage * 8 : 0;
+  // A stage change or another progression starts again at the first page.
+  useEffect(() => { setCardPage(0); }, [activeStage, swapped]);
   const currentBar = barInLap % activeChart.bars;
   const laneBar = lanePack ? barInLap % lanePack.pattern.rh.length : barInLap;
   const slotInBar = slot % timeline.slotsPerBar;
@@ -476,6 +491,7 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
   }, [selfRunning, timeline, free]);
 
   const startCurrent = () => {
+    setCardPage(0);
     if (stage === 1 && !free) { void startListening(); return; }
     if (!timeline) return;
     if (seqPack && stage === 2 && !free) { startSelfPaced(); return; }
@@ -483,6 +499,7 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
   };
 
   const startWeak = () => {
+    setCardPage(0);
     const bar = resultView?.result.weakestBar;
     if (bar === undefined) return;
     const loop = weakLoopOf(chartPack, activeChart, bar, { singleChord: stage === 2 });
@@ -564,9 +581,6 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
           ? `単音ライン · ${parseDrillKey(seqPack.key)?.label ?? seqPack.key} · ${activeChart.bars} 小節 · ${seqPack.hand === "lh" ? "左手" : "右手"}`
           : `バッキング · ${parseDrillKey(chartPack.key)?.label ?? chartPack.key} · ${activeChart.bars} 小節${swapped ? ` · 進行: ${swapped.title}` : ""}`}</span>
         <h1>{pack.title}</h1>
-        <span className="hl-mastery">{stateLabel(todayState)}
-          <span className="hl-pips" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <i key={index} data-kind="guided" data-on={index < progress.passedStage || undefined} />)}</span>
-        </span>
       </div>
       <div className="hl-head-right">
         <StageSteps
@@ -685,18 +699,26 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
       進行を「{swapped.title}」に差し替え中・記録しません
       <button type="button" className="hl-quiet cd-swap-off" data-testid="cd-swap-off" onClick={clearSwap}>元に戻す</button>
     </div> : null}
-    <div className="cd-band-slot">
-      {band ? <div className="cd-lap-band" data-passed={band.passed} data-testid="cd-lap-band">
-        <b>{band.title}</b>{band.detail ? <span>{band.detail}</span> : null}
-        {band.nextStage ? <button type="button" className="cd-new" onClick={() => chooseStage(band.nextStage!)}>{CIRCLED[band.nextStage - 1]} へ進む</button> : null}
-      </div> : null}
-    </div>
     <div className="cd-now">
       <div className="cd-now-chord" data-long={(shownChords[shownIndex]?.label ?? "").length > 6 || undefined}><small>今</small><b>{shownChords[shownIndex]?.label ?? ""}</b><i>{degreeText(shownIndex)}</i></div>
       <span className="cd-now-arrow" aria-hidden="true">→</span>
       <div className="cd-now-chord" data-next="true" data-long={(shownChords[nextShown]?.label ?? "").length > 6 || undefined}><small>次</small><b>{shownChords[nextShown]?.label ?? ""}</b><i>{degreeText(nextShown)}</i></div>
-      <span className="cd-now-bar">{currentBar + 1} / {activeChart.bars} 小節</span>
-      <ChartCards pack={chartPack} chords={shownChords} voicings={shownVoicings} sound={sound} current={running ? shownIndex : 0} done={running ? shownIndex : undefined} disabled={running} showNotes={!seqPack && activeStage <= 2} />
+      <div className="cd-now-page">
+        <span className="cd-now-bar">{currentBar + 1} / {activeChart.bars} 小節</span>
+        {/* V430-FIX1d §1: 何枚目を見ているか。8 枚以下では同じ大きさの空きだけを残す。 */}
+        <span className="cd-chart-pager" data-testid="cd-chart-pager" data-hidden={pagedCards ? undefined : true}>
+          <button type="button" aria-label="前の 8 枚" data-testid="cd-chart-prev"
+            disabled={playingNow || !pagedCards || shownPage <= 0}
+            onClick={() => setCardPage(Math.max(0, stoppedPage - 1))}><ChevronLeft size={16} /></button>
+          <span className="cd-chart-page-no">{pageStart + 1}–{Math.min(pageStart + 8, shownChords.length)} / {shownChords.length} 枚</span>
+          <button type="button" aria-label="次の 8 枚" data-testid="cd-chart-next"
+            disabled={playingNow || !pagedCards || shownPage >= cardPageCount - 1}
+            onClick={() => setCardPage(Math.min(cardPageCount - 1, stoppedPage + 1))}><ChevronRight size={16} /></button>
+        </span>
+      </div>
+      <ChartCards pack={chartPack} chords={shownChords} voicings={shownVoicings} sound={sound}
+        {...(playingNow ? { current: shownIndex, done: shownIndex } : pagedCards && shownPage > 0 ? {} : { current: 0 })}
+        disabled={running} showNotes={!seqPack && activeStage <= 2} page={8} start={pageStart} />
     </div>
     {seqPack
       ? <SequenceLane lines={seqPack.lines} slotsPerBeat={seqPack.slotsPerBeat} beatsPerBar={timeline.beatsPerBar} hand={seqPack.hand}
@@ -704,7 +726,7 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
         {...(selfRunning && activeSlot ? { activeSlot } : {})} marks={marks} showNames={activeStage <= 4}
         {...(activeStage === 5 && !activeFree ? { transpose: otherKeyShift(seqPack) } : {})} flats={flatsFor(seqPack.key, activeStage === 5 && !activeFree)} big />
       : <DrillLane pattern={lanePack!.pattern} slotsPerBeat={lanePack!.slotsPerBeat} beatsPerBar={timeline.beatsPerBar} currentBar={running ? laneBar : -1} playSlot={running ? slotInBar : undefined} marks={marks} big />}
-    <div className="cd-transport">
+    <div className="cd-transport" data-band={band ? "true" : undefined}>
       <div className="cd-transport-main">
         {running || selfRunning ? <>
           <button type="button" className="cd-stop" data-testid="cd-stop" onClick={() => (weak ? stopWeak() : selfRunning ? stop() : endRun())}><span aria-hidden="true">■</span> 止める</button>
@@ -714,7 +736,12 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
       </div>
       {selfRunning ? <span className="hl-keys-note">次に押す音: 音名を見ながら 1 つずつ ・ 間違い {selfState.wrong} 回</span> : null}
       <span className="cd-legend"><i data-kind="just" />合った<i data-kind="early" />早い<i data-kind="late" />遅い<i data-kind="miss" />外した<i data-kind="extra" />余計</span>
-      <span className="cd-transport-space" />
+      {band
+        ? <div className="cd-lap-band" data-passed={band.passed} data-testid="cd-lap-band">
+          <b>{band.title}</b>{band.detail ? <span className="lv-tip-host cd-lap-detail"><span className="cd-lap-detail-text">{band.detail}</span><HoverTip placement="top">{band.detail}</HoverTip></span> : null}
+          {band.nextStage ? <button type="button" className="cd-new" onClick={() => chooseStage(band.nextStage!)}>{CIRCLED[band.nextStage - 1]} へ進む</button> : null}
+        </div>
+        : <span className="cd-transport-space" />}
       {canSwap ? <span className="cd-swap-wrap">
         <button type="button" className="hl-quiet" data-testid="cd-swap" aria-expanded={swapOpen || undefined} disabled={running}
           onClick={() => setSwapOpen((open) => !open)}>Vault の進行に差し替える</button>
@@ -723,7 +750,7 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
       </span> : null}
       {weak ? null : stage === 1 ? null : <button type="button" className="hl-quiet" data-testid="cd-free" aria-pressed={free} onClick={toggleFree}>自由練習（記録しません）</button>}
     </div>
-    <div className="hl-keyboard cd-keyboard" style={{ "--hl-key-height": "132px" } as CSSProperties}>
+    <div className="hl-keyboard cd-keyboard" style={{ "--hl-key-height": "var(--cd-key-height, 132px)" } as CSSProperties}>
       <div className="hl-keyboard-head"><b>鍵盤</b><span>{guideVisible ? "見本：次に弾く音" : "見本なし：押した鍵だけが光ります"}</span></div>
       <PracticeKeyboard appearance="dojo" hideLegend compactSummary octaveConvention="scientific" range={{ minMidiNote: 36, maxMidiNote: 84 }}
         guideNotes={guideVisible ? [...shownGuide.left, ...shownGuide.right] : []}

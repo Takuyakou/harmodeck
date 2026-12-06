@@ -51,6 +51,7 @@ import {
   type LaneNote,
   type ResultFact,
   type StageStep,
+  type StageVerdict,
 } from "../stage/Stage";
 import { suggestedRating, takeNotes, useJudgedTake } from "../stage/useJudgedTake";
 import { noteName } from "../midi/noteName";
@@ -512,14 +513,16 @@ function DegreeSessionWorkspace({
       { text: "録音なし・自分で評価" },
       { text: chipsOpen ? `ヒント ${chipsOpen} 段` : "ヒントなし" },
     ];
+    const perfect = Boolean(counts && counts.total > 0 && counts.correct === counts.total && counts.extra === 0);
     const good = Boolean(counts && counts.total && counts.correct / counts.total >= 0.75);
+    const verdict: StageVerdict | undefined = perfect ? "perfect" : good ? "good" : undefined;
     const kept = take.recorderStatus === "saved";
     return (
-      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次のフレーズ" tone={good ? "good" : undefined} testId="degree-echo-view" state={state.status}>
+      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次のフレーズ" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="degree-echo-view" state={state.status}>
         {tools}{take.recorder}
         {transferBanner}
         {counts
-          ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="音が合いました" facts={facts} />
+          ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="音が合いました" facts={facts} verdict={verdict} />
           : <StageResultHead big="答え" label="お手本と比べて、自分で評価してください" facts={facts} />}
         <StageLane
           lengthBeats={phraseBeats}
