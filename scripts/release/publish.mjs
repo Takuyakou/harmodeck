@@ -1,11 +1,12 @@
 #!/usr/bin/env node
-/* global existsSync, readFileSync, appendFileSync, console, process */
+/* global console, process */
 /**
  * `node scripts/release/publish.mjs --version 4.3.0`
  *
  * The step that leaves this machine: the audit again, the public branch to `master`, the tag, and the GitHub
  * release with the four files. Every step stops the script; nothing is forced.
  */
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";

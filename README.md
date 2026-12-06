@@ -230,5 +230,5 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 同梱する音源・書体のライセンスは以下のとおりです。
 
 - **Salamander Grand Piano V3**（ピアノ音色、Alexander Holm）：CC BY 3.0（`src/audio/assets/salamander-piano/`）
-- **エレピ・ベースの音**（作者が作った物理モデリング音源で書き出した音）：本リポジトリの LICENSE のとおり（`src/audio/assets/electric-piano/`・`src/features/bass-practice/assets/electric-bass/`）。音源そのもの（ソース・WASM）は含みません。
+- **エレピ・ベースの音**：作者が作った物理モデリング音源で書き出した音
 - **同梱書体**（Inter・Noto Sans JP・Noto Sans Symbols 切り出し・IBM Plex Mono）：SIL Open Font License 1.1（`src/assets/fonts/`）
