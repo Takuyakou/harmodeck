@@ -230,5 +230,5 @@ See [LICENSE](LICENSE) for terms covering use, execution, modification and redis
 Bundled third-party audio and fonts keep their respective licences:
 
 - **Salamander Grand Piano V3** (piano samples, Alexander Holm): CC BY 3.0 (`src/audio/assets/salamander-piano/`)
-- **Electric piano and bass samples** (rendered from the author's physical-modelling engine): under this repository's LICENSE (`src/audio/assets/electric-piano/`, `src/features/bass-practice/assets/electric-bass/`). The engine itself (source, WASM) is not included.
+- **Electric piano and bass sounds**: rendered from the author's own physical-modeling instruments
 - **Bundled fonts** (Inter, Noto Sans JP, Noto Sans Symbols subset, IBM Plex Mono): SIL Open Font License 1.1 (`src/assets/fonts/`)

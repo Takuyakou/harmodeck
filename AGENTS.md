@@ -137,7 +137,7 @@ when a task explicitly concerns a past phase. Current work starts from
 
 ## Release notes
 
-Release notes list the downloads by what the reader wants to do (install, MSI, no install); they never say "ふつうは" or "おすすめ".
+Release notes list the downloads by what the reader wants to do (install, MSI, no install); they never say "ふつうは" or "おすすめ". Bold is kept for the one or two things a reader must not miss (for example, that the old data still opens); it is never sprinkled over every item.
 
 ## Switches
 
