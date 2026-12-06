@@ -41,4 +41,4 @@ windows = { version = "0.62.2", features = [
 windows-core = "0.62.2"
 
 [target.'cfg(windows)'.dependencies]
-webview2-com = "0.38"
+webview2-com = "0.39"
