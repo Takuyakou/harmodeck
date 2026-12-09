@@ -30,6 +30,17 @@ import { clearCaptureSession, useCaptureSession } from "./captureSessionStore";
  * starting the analysis and its progress and errors. Moved out of CaptureView
  * unchanged (P10.0-02); only the draft/candidate reset became a callback.
  */
+/** V431b §1: the drop that waits for add / replace / cancel, and the words the window shows. */
+type PendingDrop =
+  | { readonly kind: "paths"; readonly paths: readonly string[] }
+  | { readonly kind: "files"; readonly files: readonly File[] };
+
+export interface DropAsk {
+  readonly currentLabel: string;
+  readonly incomingLabel: string;
+  readonly hasResult: boolean;
+}
+
 export function useCaptureIntake({
   controller,
   analyzeMidiBytes,
@@ -68,6 +79,9 @@ export function useCaptureIntake({
   const [intakeError, setIntakeError] = useState<string>();
   const [analysisProgress, setAnalysisProgress] = useState<CaptureAnalysisProgressStage>();
   const [analysisRunGeneration, setAnalysisRunGeneration] = useState(0);
+  // V431b §1: a drop onto something already loaded asks add / replace / cancel before it touches the session.
+  const [dropAsk, setDropAsk] = useState<DropAsk>();
+  const pendingDropRef = useRef<PendingDrop>();
 
   const analyzeMidiBytesWithToast = useCallback(
     async (
@@ -231,6 +245,45 @@ export function useCaptureIntake({
     [copy.toast.midiDropInvalid, copy.toast.midiReadFailed, prepareMidiInputs, setToast],
   );
 
+  function dropLabel(names: readonly string[]): string {
+    const shown = names.filter((name) => name.trim().length > 0);
+    if (!shown.length) return "今の進行";
+    return shown.length === 1 ? shown[0] : `${shown[0]} ほか ${shown.length - 1} 個`;
+  }
+
+  const runDrop = useCallback(async (pending: PendingDrop, append: boolean) => {
+    if (pending.kind === "paths") await analyzeMidiPath(pending.paths, append);
+    else await analyzeDroppedFile(pending.files, append);
+  }, [analyzeDroppedFile, analyzeMidiPath]);
+
+  /** V431b §1: both drop inlets come here, so the window and the read path exist once. */
+  const requestDrop = useCallback(async (pending: PendingDrop) => {
+    // The parts screen keeps the session; the result screen may keep only the file it read, so its path counts too.
+    const loaded = Boolean(preAnalysisSession) || completedAnalysisSummary !== undefined || Boolean(sourcePath);
+    if (!loaded) {
+      await runDrop(pending, pending.kind === "paths" ? Boolean(preAnalysisSession) : appendDropsRef.current);
+      return;
+    }
+    const currentNames = preAnalysisSession?.sources.map((source) => source.displayName)
+      ?? (sourcePath ? [fileNameFromPath(sourcePath)] : []);
+    const incomingNames = pending.kind === "paths"
+      ? pending.paths.map((path) => fileNameFromPath(path))
+      : pending.files.map((file) => file.name);
+    pendingDropRef.current = pending;
+    setDropAsk({
+      currentLabel: dropLabel(currentNames),
+      incomingLabel: dropLabel(incomingNames),
+      hasResult: completedAnalysisSummary !== undefined,
+    });
+  }, [completedAnalysisSummary, preAnalysisSession, runDrop, sourcePath]);
+
+  const resolveDropAsk = useCallback(async (action: "append" | "replace" | "cancel") => {
+    const pending = pendingDropRef.current;
+    pendingDropRef.current = undefined;
+    setDropAsk(undefined);
+    if (!pending || action === "cancel") return;
+    await runDrop(pending, action === "append");
+  }, [runDrop]);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) {
       return undefined;
@@ -258,7 +311,7 @@ export function useCaptureIntake({
           return;
         }
 
-        void analyzeMidiPath(paths, Boolean(preAnalysisSession));
+        void requestDrop({ kind: "paths", paths });
       })
       .then((listener) => {
         if (disposed) {
@@ -276,7 +329,7 @@ export function useCaptureIntake({
       disposed = true;
       unlisten?.();
     };
-  }, [analyzeMidiPath, copy.toast.midiDropInvalid, preAnalysisSession, setToast]);
+  }, [copy.toast.midiDropInvalid, requestDrop, setToast]);
 
   async function chooseMidi(append = false) {
     stopCapturePlayback(controller);
@@ -342,7 +395,7 @@ export function useCaptureIntake({
       return;
     }
 
-    void analyzeDroppedFile(files, appendDropsRef.current);
+    void requestDrop({ kind: "files", files });
   }
 
   const dropHandlers = {
@@ -368,5 +421,7 @@ export function useCaptureIntake({
     analyzeMidiBytesWithToast,
     chooseMidi,
     dropHandlers,
+    dropAsk,
+    resolveDropAsk,
   };
 }

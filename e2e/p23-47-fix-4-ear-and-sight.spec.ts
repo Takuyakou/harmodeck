@@ -205,16 +205,14 @@ test("E5: Lv2 ear is saved as a hint-free correct trial", async ({ page }) => {
 
 async function replayOnEar(page: Page, feedback: string): Promise<void> {
   await expect(page.getByTestId(feedback)).not.toContainText("標準の提示");
+  // The presentation itself sounds in real time: this wait stays.
   await page.waitForTimeout(7_800);
   await page.getByTestId("advanced-listen").click();
-  let sawPlaying = false;
-  for (let i = 0; i < 24; i += 1) {
+  // V431s E-5: sample the replay's own state instead of a fixed 24 × 250ms loop.
+  await expect.poll(async () => {
     const text = (await page.getByTestId(feedback).textContent()) ?? "";
-    expect(text).not.toContain("入力がありませんでした");
-    if (text.includes("再生中・終わったら弾いてください")) sawPlaying = true;
-    await page.waitForTimeout(250);
-  }
-  expect(sawPlaying).toBe(true);
+    return { playing: text.includes("再生中・終わったら弾いてください"), missingInput: text.includes("入力がありませんでした") };
+  }, { timeout: 7_000, message: "the replay shows its playing state and never reports a missing input" }).toEqual({ playing: true, missingInput: false });
 }
 
 test("E6: Lv7 replay does not time out and the answer can follow", async ({ page }) => {

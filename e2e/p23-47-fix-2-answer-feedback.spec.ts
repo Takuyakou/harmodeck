@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openApp, assertNoHorizontalOverflow } from "./helpers/app";
 import { openDojo } from "./helpers/p12";
 import { reportShot } from "./helpers/reportShots";
+import { settlePaint } from "./helpers/settle";
 
 /**
  * P23-47-fix-2: Lv1 triads ask for the fifth, the correct answer stays on the keyboard, Enter advances
@@ -122,6 +123,8 @@ test("P23-47-fix-2 Lv1 Am: A-C is not enough, A-C-E is correct, the example stay
   await openGuide(page);
   await expect(page.getByTestId("course-progress")).toHaveText("コード名 5 / 20");
   await expect(page.getByTestId("course-prompt-name")).toHaveText("Am");
+  // Keys dated before the question arms are ignored on purpose; two paints let the arming effect run first.
+  await settlePaint(page);
   await midi(page, [57, 60], true);
   await page.waitForTimeout(300);
   await midi(page, [64], true);
@@ -201,6 +204,10 @@ test("P23-47-fix-2 auto-advance waits 1.2s, keeps the example, can be stopped an
   await expect(page.getByTestId("course-break")).toBeVisible();
   await page.getByTestId("course-break-next").click();
   await expect(page.getByTestId("course-progress")).toHaveText("コード名 6 / 20");
+  // The question arms its capture just after it shows, and a key dated before that is ignored on purpose
+  // (CourseCapture: `event.at < armedAt`). The chord below is rolled over 10 ms, so it waits two paints: the arming
+  // effect has run by then.
+  await settlePaint(page);
 
   // The next correct answer can be stopped with "この答えを見返す".
   await midi(page, item(nameIds[5]!).referenceNotes, true);
@@ -271,6 +278,8 @@ test("P23-47-fix-2 free practice retries the same item without increasing the co
   await page.getByTestId("course-practice-retry").click();
   await expect(page.getByTestId("course-progress")).toHaveText("練習 1 / 20");
   await expect(page.getByTestId("course-feedback-text")).toHaveText("演奏を待っています");
+  // The retry re-arms the capture; the rolled chord waits for it (keys dated before the arming are ignored).
+  await settlePaint(page);
   await midi(page, first.referenceNotes, true);
   await page.waitForTimeout(150);
   await midi(page, first.referenceNotes, false);

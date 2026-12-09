@@ -229,8 +229,8 @@ export function jazzCardSnapshot(progression:Pick<JazzProgression,'id'|'cards'>,
 export interface JazzListenNote{pitch:number;startBeat:number;durationBeats:number;velocity:number}
 /** How hard the notes of the whole-progression listening are struck: the same as one card played alone (`previewChord`). */
 export const JAZZ_LISTEN_VELOCITY=0.72;
-/** How much of the card's length each note is held: the rest is the room before the next card (the release tail sounds into it). */
-export const JAZZ_LISTEN_LENGTH_RATIO=0.9;
+/** How much of the card's length each note is held. V431-C: all of it, up to the next card's head (at 0.9 the chord died away first). */
+export const JAZZ_LISTEN_LENGTH_RATIO=1;
 /**
  * The whole progression for listening (a `{type:'notes'}` playback at the tempo of the progression): every card sounds ALL its
  * notes again, kept ones included, as one card played alone does, so each card is as loud and as full as when it is played on its

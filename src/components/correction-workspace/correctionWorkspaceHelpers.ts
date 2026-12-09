@@ -60,11 +60,12 @@ export function inDialog(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && Boolean(target.closest("[role='dialog'], [aria-modal='true'], [data-quick-chord-editor]"));
 }
 
+// V431-C: each chord sounds up to the next one's head (it was let go at 90%, so the electric piano died away first).
 export function progressionSongNotes(model: CorrectionModel, from: number, bpm: number, clicks: boolean, range?: SaveRange) {
   const end = range ? Math.min(range.endBar * model.context.meter, model.totalBeats) : model.totalBeats;
   return [...model.cards.flatMap(card => {
     const start = Math.max(from,card.start); const stop = Math.min(end,card.start+card.duration);
-    return stop <= start || card.name.label === "N.C." ? [] : usedNotes(model,card.id).map(pitch=>({pitch,startBeat:start-from,durationBeats:Math.min(stop-start,Math.max(0.4*bpm/60,(stop-start)*0.9)),velocity:89}));
+    return stop <= start || card.name.label === "N.C." ? [] : usedNotes(model,card.id).map(pitch=>({pitch,startBeat:start-from,durationBeats:stop-start,velocity:89}));
   }), ...(clicks ? songClicks(from,end,model.context.meter) : [])];
 }
 

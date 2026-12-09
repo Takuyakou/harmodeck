@@ -36,7 +36,13 @@ test.describe("Phase 5.13 visual evidence", () => {
     await evidence(page, testInfo, "capture-source-selection");
     await expect(page).toHaveScreenshot("capture-source-selection.png", { fullPage: true });
 
+    await expect(page.locator("[data-source-id]")).toHaveCount(1);
+    await page.waitForTimeout(250);
     await dropMidi(page, createMidiFixture({ bars: 4 }), "second-part.mid");
+    // V431e: with a parsed source on screen, a drop asks 追加する／入れ替える／やめる.
+    const add = page.getByRole("button", { name: /追加する/ });
+    await expect(add).toBeVisible({ timeout: 5_000 });
+    await add.click();
     await expect(page.locator("[data-source-id]")).toHaveCount(2);
     await evidence(page, testInfo, "capture-multi-midi");
 

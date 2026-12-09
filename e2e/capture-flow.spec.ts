@@ -63,6 +63,8 @@ test("解析前に複数MIDIを追加できる", async ({ page }) => {
   await openApp(page);
   await loadMidiForPreAnalysis(page, createMidiFixture(), "first.mid");
   await dropMidi(page, createMidiFixture({ bars: 4 }), "second.mid");
+  // V431b §1: a drop onto the parts asks; 追加する keeps both.
+  await page.getByRole("button", { name: /追加する/ }).click();
 
   await expect(page.getByText("first.mid", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("second.mid", { exact: true }).first()).toBeVisible();

@@ -27,11 +27,28 @@ const toneMock = vi.hoisted(() => {
   const instruments: PolySynth[] = [];
   const gains: Gain[] = [];
   class Gain {
-    gain = { setValueAtTime: vi.fn(), cancelScheduledValues: vi.fn(), linearRampToValueAtTime: vi.fn(), getValueAtTime: vi.fn(() => 1) };
+    gain = {
+      setValueAtTime: vi.fn(),
+      cancelScheduledValues: vi.fn(),
+      cancelAndHoldAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      getValueAtTime: vi.fn(() => 1),
+    };
     dispose = vi.fn();
     constructor(_value?: number) { gains.push(this); }
+    connect() { return this; }
+    chain() { return this; }
     toDestination() { return this; }
   }
+  class WaveShaper {
+    oversample = "none";
+    dispose = vi.fn();
+    constructor(_curve?: Float32Array) {}
+    connect() { return this; }
+    chain() { return this; }
+    toDestination() { return this; }
+  }
+  const destination = { connect() { return this; }, toDestination() { return this; } };
   const activeScheduleIds = new Set<number>();
   const activeInstruments = new Set<PolySynth>();
   let positionValue: number | string = 0;
@@ -78,6 +95,8 @@ const toneMock = vi.hoisted(() => {
     transport,
     gains,
     Gain,
+    WaveShaper,
+    destination,
     scheduled,
     oneShots,
     instruments,
@@ -97,6 +116,8 @@ vi.mock("tone", () => ({
   PolySynth: toneMock.PolySynth,
   Synth: toneMock.Synth,
   Gain: toneMock.Gain,
+  WaveShaper: toneMock.WaveShaper,
+  getDestination: () => toneMock.destination,
   getTransport: () => toneMock.transport,
   getDraw: () => toneMock.draw,
   start: toneMock.start,
@@ -124,17 +145,22 @@ beforeEach(() => {
 });
 
 describe("ProgressionVoicingTransport", () => {
-  it("keeps paused seek/card retriggers on two reusable audition banks", async () => {
+  // V431u (author's decision): reused banks let the released previous chord come back under the next one; every
+  // audition now uses a fresh bank.
+  it("strikes a never-sounded audition bank on every press of a paused seek", async () => {
     vi.useFakeTimers();
     try {
       const runtime = new ProgressionVoicingTransportV2();
       await runtime.start({ snapshot, plan, bpm: 80, countInBars: 0, metronomeEnabled: false, onTransportBeat: vi.fn() });
       runtime.pause();
       for (let i = 0; i < 10; i++) { runtime.seek(i % snapshot.events.length); await runtime.audition([48, 55, 59]); }
-      expect(toneMock.instruments).toHaveLength(4); // reference, click, two audition banks
-      expect(toneMock.activeInstruments.size).toBe(4);
-      expect(toneMock.instruments.slice(2).every(v => v.dispose.mock.calls.length === 0)).toBe(true);
-      expect(vi.getTimerCount()).toBe(0);
+      // One bank per press, and no bank is struck twice: the chord released before it can never sound again.
+      const struck = toneMock.instruments.filter((bank) => bank.triggerAttackRelease.mock.calls.length > 0);
+      expect(struck).toHaveLength(10);
+      for (const bank of struck) expect(bank.triggerAttackRelease).toHaveBeenCalledOnce();
+      // The outgoing bank is released and faded to zero (12 ms), never struck again.
+      for (const bank of struck.slice(0, -1)) expect(bank.releaseAll).toHaveBeenCalledOnce();
+      expect(struck[struck.length - 1]!.releaseAll).not.toHaveBeenCalled();
       runtime.stop(); await vi.runAllTimersAsync();
       expect(toneMock.activeInstruments.size).toBe(0); expect(toneMock.activeScheduleIds.size).toBe(0);
       expect(toneMock.instruments.every(v => v.dispose.mock.calls.length === 1)).toBe(true);
@@ -507,16 +533,19 @@ describe("ProgressionVoicingTransport", () => {
     await runtime.resume();
     expect(sustained.triggerAttack).toHaveBeenCalledTimes(1);
     await runtime.audition([60, 64, 67], "piano");
-    expect(toneMock.instruments[toneMock.instruments.length - 1]!.triggerAttackRelease).toHaveBeenCalledWith(["C4", "E4", "G4"], 2, 1.005, 0.72);
+    const auditionBank = toneMock.instruments.filter((bank) => bank.triggerAttackRelease.mock.calls.length > 0).slice(-1)[0]!;
+    expect(auditionBank.triggerAttackRelease).toHaveBeenCalledWith(["C4", "E4", "G4"], 2, 1.005, 0.72);
     runtime.setReferenceSoundEnabled(false);
-    expect(toneMock.instruments[toneMock.instruments.length - 1]!.releaseAll).toHaveBeenCalledTimes(1);
+    // V431u (author's decision): the bank was struck once and is not reused, so muting the reference sound leaves
+    // the manual audition alone (the old shape released it here only because the next press would reuse it).
+    expect(auditionBank.releaseAll).not.toHaveBeenCalled();
     runtime.setReferenceSoundEnabled(true);
     toneMock.transport.ticks = 7 * 192;
     toneMock.scheduled[1]!.callback(4);
     expect(sustained.triggerAttack).toHaveBeenCalledTimes(2);
     expect(sustained.triggerAttack.mock.calls.map(([notes]) => notes)).toEqual([["C3", "G3", "B3"], ["C3", "G3", "B3"]]);
     await runtime.restart();
-    expect(toneMock.gains[0]!.gain.cancelScheduledValues).toHaveBeenCalled();
+    expect(toneMock.gains[0]!.gain.cancelAndHoldAtTime).toHaveBeenCalled();
     runtime.stop();
     await settleStopRetirement();
     expect(toneMock.gains[0]!.dispose).toHaveBeenCalledOnce();
@@ -561,7 +590,7 @@ describe("ProgressionVoicingTransport", () => {
     await pending;
     expect(instrument.triggerAttack).not.toHaveBeenCalled();
     expect(instrument.triggerAttackRelease).not.toHaveBeenCalled();
-    expect(toneMock.gains[0]!.gain.setValueAtTime.mock.calls.some(([value]) => value === 1)).toBe(true);
+    expect(toneMock.gains[0]!.gain.cancelAndHoldAtTime).toHaveBeenCalled();
     // P24-01 H-3: the cancel path fades over 30ms instead of 3ms.
     expect(toneMock.gains[0]!.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, 1.08);
   });
@@ -579,12 +608,14 @@ describe("ProgressionVoicingTransport", () => {
     vi.mocked(createPreviewInstrument).mockResolvedValueOnce(sustained);
     toneMock.transport.ticks = 0;
     const offset = toneMock.scheduled.length;
+    const gainCount = toneMock.gains.length;
     await runtime.start({ snapshot, plan: { ...plan, events: [plan.events[0]!, { eventId: "b", status: "UNSUPPORTED_RULE", reason: "no-approved-lesson-rule" }] }, bpm: 80, countInBars: 0, metronomeEnabled: false, onTransportBeat: vi.fn() });
     toneMock.scheduled[offset]!.callback(1);
     toneMock.scheduled[offset + 1]!.callback(2);
     expect(sustained.triggerAttack).toHaveBeenCalledTimes(1);
     expect(sustained.releaseAll).toHaveBeenLastCalledWith(2);
-    expect(toneMock.gains[toneMock.gains.length - 1]!.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, 2);
+    // V431m: the first gain of this start is the reference gate (the body gain comes next).
+    expect(toneMock.gains[gainCount]!.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, 2);
   });
   it("creates the selected Piano or Electric Piano preview instrument", async () => {
     const runtime = new ProgressionVoicingTransport();
@@ -597,7 +628,8 @@ describe("ProgressionVoicingTransport", () => {
       sound: "piano",
       onTransportBeat: vi.fn(),
     });
-    expect(createPreviewInstrument).toHaveBeenLastCalledWith("piano", toneMock.gains[0]);
+    // V431m: the instrument now connects to the body gain, which feeds the reference gate.
+    expect(createPreviewInstrument).toHaveBeenLastCalledWith("piano", expect.anything());
     runtime.stop();
 
     await runtime.start({
@@ -609,7 +641,7 @@ describe("ProgressionVoicingTransport", () => {
       sound: "electric-piano",
       onTransportBeat: vi.fn(),
     });
-    expect(createPreviewInstrument).toHaveBeenLastCalledWith("electric-piano", toneMock.gains[1]);
+    expect(createPreviewInstrument).toHaveBeenLastCalledWith("electric-piano", expect.anything());
   });
 
   it("starts clock, click, and visual projection without waiting for Piano samples", async () => {
@@ -746,7 +778,8 @@ describe("ProgressionVoicingTransport", () => {
     const transportPosition = toneMock.transport.position;
     await runtime.audition([60, 64, 67]);
     expect(toneMock.transport.position).toBe(transportPosition);
-    expect(toneMock.instruments[toneMock.instruments.length - 1]?.triggerAttackRelease).toHaveBeenCalledWith(
+    const auditionBank = toneMock.instruments.filter((bank) => bank.triggerAttackRelease.mock.calls.length > 0).slice(-1)[0]!;
+    expect(auditionBank.triggerAttackRelease).toHaveBeenCalledWith(
       ["C4", "E4", "G4"],
       2,
       1.005,
@@ -807,37 +840,32 @@ describe("ProgressionVoicingTransport", () => {
     expect(toneMock.activeInstruments.size).toBe(0);
   });
 
-  it("auditions one card voice group during playback without invalidating transport callbacks", async () => {
+  // V431u (author's decision): reused banks let the released previous chord come back under the next one; every
+  // audition now uses a fresh bank.
+  it("auditions one card during playback without invalidating transport callbacks", async () => {
     const onTransportBeat = vi.fn();
     const runtime = new ProgressionVoicingTransport();
     await runtime.start({ snapshot, plan, bpm: 80, countInBars: 0, metronomeEnabled: false, onTransportBeat });
 
+    const strike = (notes: readonly string[]) => toneMock.instruments
+      .find((bank) => bank.triggerAttackRelease.mock.calls.some(([played]) => JSON.stringify(played) === JSON.stringify(notes)));
+
     await runtime.audition([60, 64, 67]);
-    const auditionInstrument = toneMock.instruments[2]!;
-    expect(auditionInstrument.triggerAttackRelease).toHaveBeenLastCalledWith(
-      ["C4", "E4", "G4"],
-      2,
-      1.005,
-      0.72,
-    );
+    const firstBank = strike(["C4", "E4", "G4"])!;
+    expect(firstBank.triggerAttackRelease).toHaveBeenLastCalledWith(["C4", "E4", "G4"], 2, 1.005, 0.72);
     await runtime.audition([62, 65, 69]);
-    const secondBank = toneMock.instruments[3]!;
-    expect(auditionInstrument.releaseAll).toHaveBeenCalledTimes(2);
-    expect(secondBank.triggerAttackRelease).toHaveBeenLastCalledWith(
-      ["D4", "F4", "A4"],
-      2,
-      1.005,
-      0.72,
-    );
+    const secondBank = strike(["D4", "F4", "A4"])!;
+    expect(secondBank.triggerAttackRelease).toHaveBeenLastCalledWith(["D4", "F4", "A4"], 2, 1.005, 0.72);
+    // The first bank is let go of when the second is struck, and is never struck again.
+    expect(firstBank.releaseAll).toHaveBeenCalledOnce();
+    expect(firstBank.triggerAttackRelease).toHaveBeenCalledOnce();
+    expect(secondBank).not.toBe(firstBank);
 
     await runtime.audition([45, 54, 59, 62, 66]);
-    expect(toneMock.instruments).toHaveLength(4);
-    expect(auditionInstrument.triggerAttackRelease).toHaveBeenLastCalledWith(
-      ["A2", "F#3", "B3", "D4", "F#4"],
-      2,
-      1.005,
-      0.72,
-    );
+    const thirdBank = strike(["A2", "F#3", "B3", "D4", "F#4"])!;
+    expect(thirdBank).not.toBe(firstBank);
+    expect(thirdBank).not.toBe(secondBank);
+    expect(secondBank.releaseAll).toHaveBeenCalledOnce();
 
     toneMock.transport.getTicksAtTime.mockReturnValueOnce(192);
     toneMock.scheduled[3]?.callback(2);
@@ -846,23 +874,35 @@ describe("ProgressionVoicingTransport", () => {
     expect(toneMock.transport.stop).toHaveBeenCalledTimes(1);
   });
 
-  it("reuses two bounded audition banks through rapid alternating card clicks and fades before cleanup", async () => {
+  // V431u (author's decision): reused banks let the released previous chord come back under the next one; every
+  // audition now uses a fresh bank.
+  it("keeps at most four audition banks alive through rapid alternating card clicks", async () => {
     const runtime = new ProgressionVoicingTransport();
+    let peak = 0;
     for (let index = 0; index < 10; index += 1) {
       await runtime.audition(index % 2 ? [62, 65, 69] : [60, 64, 67], index % 2 ? "piano" : "electric-piano");
+      peak = Math.max(peak, toneMock.activeInstruments.size);
     }
-    expect(toneMock.instruments).toHaveLength(2);
-    expect(toneMock.activeInstruments.size).toBe(2);
-    expect(toneMock.gains).toHaveLength(2);
+    // active + spare + two retiring, at most.
+    expect(peak).toBeLessThanOrEqual(4);
+    // Every bank rises to 1 once: a bank that has sounded is never struck again.
+    const rising = toneMock.gains.filter((gain) => gain.gain.linearRampToValueAtTime.mock.calls
+      .some(([value, time]) => value === 1 && time === 1.017));
+    expect(rising.length).toBeGreaterThanOrEqual(10);
     for (const gain of toneMock.gains) {
-      expect(gain.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 1.012);
-      expect(gain.gain.linearRampToValueAtTime).toHaveBeenCalledWith(1, 1.017);
+      expect(gain.gain.linearRampToValueAtTime.mock.calls.filter(([value]) => value === 1)).toHaveLength(
+        rising.includes(gain) ? 1 : 0,
+      );
     }
+    // The outgoing bank is faded to zero in 12 ms (AUDITION_FADE_SECONDS) before it is thrown away.
+    // V431x (lead's decision): the previous bank fades from the new chord's start time, so nothing goes silent
+    // before the new chord can sound.
+    expect(toneMock.gains.filter((gain) => gain.gain.linearRampToValueAtTime.mock.calls
+      .some(([value, time]) => value === 0 && time === 1.017)).length).toBeGreaterThanOrEqual(9);
     runtime.stop();
-    expect(toneMock.activeInstruments.size).toBe(2);
     await new Promise((resolve) => globalThis.setTimeout(resolve, PREVIEW_STOP_RETIRE_MS + 10));
     expect(toneMock.activeInstruments.size).toBe(0);
-    expect(toneMock.gains.every((gain) => gain.dispose.mock.calls.length === 1)).toBe(true);
+    for (const gain of rising) expect(gain.dispose).toHaveBeenCalledOnce();
   });
 
   it("resumes the audio context before resuming or restarting progression and reference audio", async () => {
@@ -1470,16 +1510,14 @@ describe("P24-01 H-3: a stop fades out instead of cutting the wave", () => {
     }
   });
 
-  it("reads the sounding level before it cancels the schedule on pause", async () => {
+  it("holds the sounding level when it fades on pause (V431z §1)", async () => {
     const runtime = new ProgressionVoicingTransportV2();
     await runtime.start({ snapshot, plan, bpm: 80, countInBars: 0, metronomeEnabled: false, onTransportBeat: vi.fn() });
     const gain = toneMock.gains[0]!.gain;
     runtime.pause();
-    expect(gain.cancelScheduledValues).toHaveBeenCalled();
-    const readOrder = gain.getValueAtTime.mock.invocationCallOrder[gain.getValueAtTime.mock.invocationCallOrder.length - 1]!;
-    const cancelOrder = gain.cancelScheduledValues.mock.invocationCallOrder[
-      gain.cancelScheduledValues.mock.invocationCallOrder.length - 1]!;
-    expect(readOrder).toBeLessThan(cancelOrder);
+    // The value the fade has reached is kept; cancelling a running ramp would put it back to where it started.
+    expect(gain.cancelAndHoldAtTime).toHaveBeenCalled();
+    expect(gain.cancelScheduledValues).not.toHaveBeenCalled();
     runtime.stop();
   });
 

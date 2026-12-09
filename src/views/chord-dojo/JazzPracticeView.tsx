@@ -3,6 +3,7 @@ import * as Tone from 'tone';
 import {useStore} from 'zustand';
 import {ChordCardMark,cardResult} from '../../components/practice/ChordCardResult';
 import {playbackController} from '../../audio/playbackController';
+import {getLastPreviewStartInfo} from '../../audio/chordPreview';
 import {
   JAZZ_PROGRESSIONS_GROUP_NAME,JAZZ_PROGRESSIONS_NOTE,buildJazzProgression,jazzCardSnapshot,jazzItemMainTonic,jazzItemOf,jazzListenPlan,jazzMainOf,raiseJazzProgression,
   jazzRecordTonic,transposeJazzProgression,
@@ -217,7 +218,7 @@ const focusButton=<button type="button" className="dojo-jazz-focus-more" data-te
   run.prepareAudio();
   listenStart.current=undefined;
   if(import.meta.env.VITE_P527_E2E_FIXTURE==='1')(window as typeof window&{__lvJazzListen?:{pitches:number[];bpm:number}}).__lvJazzListen={pitches:[...new Set(plan.notes.map(n=>n.pitch))].sort((a,b)=>a-b),bpm:plan.bpm};
-  try{await playbackController.play({kind:'practice',id:allId},{type:'notes',notes:plan.notes,bpm:plan.bpm,sound:run.sound},{onStarted(){listenStart.current=Tone.now();}});}catch{/* the cards can still be played one by one */}
+  try{await playbackController.play({kind:'practice',id:allId},{type:'notes',notes:plan.notes,bpm:plan.bpm,sound:run.sound},{onStarted(){listenStart.current=getLastPreviewStartInfo()?.audioStartTime??Tone.now();}});}catch{/* the cards can still be played one by one */}
  };
  // Stopping too long on a card (hintSec) shows the answer of that card only: not while the whole progression is sounding.
  useEffect(()=>{

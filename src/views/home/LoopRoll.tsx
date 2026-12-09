@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { samePlaybackSource, type PlayingSource } from "../../audio/playbackController";
+import { useAudibleElapsed } from "../../audio/useAudibleElapsed";
+import { usePlaybackStartInfo } from "../../audio/usePlaybackStartInfo";
 import type { ChordTimelineItem, SavedProgressionBlock } from "../../domain/types";
 import { previewNotesOfTimelineItem, resolveTimelineVoicings } from "../../domain/voicing";
 import { usePlaybackState } from "../../hooks/usePlaybackState";
@@ -50,22 +52,33 @@ export function loopRollNotes(block: SavedProgressionBlock, limit: number, beats
 
 const beatOf = (item: ChordTimelineItem, beatsPerBar: number) => (item.bar - 1) * beatsPerBar + (item.beat - 1);
 
-/** Where the playhead is after `elapsedMs`: the cell (chord index among the first `limit`) and how far through it (0…1); undefined when outside them. */
+/**
+ * Where the playhead is after `elapsedMs`: the cell (chord index among the first `limit`) and how far through it (0…1); undefined when outside them.
+ *
+ * V431l: a MIDI-imported chord often ends before the next one starts. The cell's stretch is its head to the
+ * next cell's head, not its own `durationBeats`, so the line runs through the gap and reaches the next cell's
+ * left edge exactly when that chord starts (the lit card already stays on the previous chord through the gap).
+ */
 export function loopRollPosition(
   elapsedMs: number,
   timeline: readonly ChordTimelineItem[],
   limit: number,
   bpm = 96,
   beatsPerBar = 4,
+  /** V431s D: the chord a restarted playback began at; the line counts from that cell's head. */
+  fromChord = 0,
 ): { readonly chord: number; readonly fraction: number } | undefined {
   if (!timeline.length || elapsedMs < 0) return undefined;
-  const first = Math.min(...timeline.map((item) => beatOf(item, beatsPerBar)));
+  const first = fromChord > 0
+    ? beatOf(timeline[Math.min(fromChord, timeline.length - 1)]!, beatsPerBar)
+    : Math.min(...timeline.map((item) => beatOf(item, beatsPerBar)));
   const beat = first + elapsedMs / (60_000 / bpm);
   const shown = timeline.slice(0, limit);
   for (let chord = 0; chord < shown.length; chord += 1) {
     const start = beatOf(shown[chord], beatsPerBar);
-    const length = Math.max(shown[chord].durationBeats, 0.0001);
-    if (beat >= start && beat < start + length) return { chord, fraction: (beat - start) / length };
+    const next = shown[chord + 1];
+    const end = next ? beatOf(next, beatsPerBar) : start + Math.max(shown[chord].durationBeats, 0.0001);
+    if (beat >= start && beat < end) return { chord, fraction: (beat - start) / Math.max(end - start, 0.0001) };
   }
   return undefined;
 }
@@ -73,7 +86,7 @@ export function loopRollPosition(
 const NOTE_HEIGHT = 4;
 
 /** P23-09b: the small piano roll under the 最近のループ chord boxes. Decorative only. */
-export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar }: {
+export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar, fromChord = 0 }: {
   block: SavedProgressionBlock;
   limit: number;
   source: PlayingSource;
@@ -81,6 +94,8 @@ export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar }: {
   current: number;
   bpm: number | undefined;
   beatsPerBar: number;
+  /** V431s D: the chord a restarted playback began at; the line starts at that cell's head. */
+  fromChord?: number;
 }) {
   const notes = useMemo(() => loopRollNotes(block, limit, beatsPerBar), [beatsPerBar, block, limit]);
   const shown = block.chords.slice(0, limit);
@@ -89,6 +104,9 @@ export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar }: {
   const playback = usePlaybackState();
   const active = playback.status === "playing" && samePlaybackSource(playback.source, source);
   const startedAt = active ? playback.startedAt : undefined;
+  // V431h / V431o: the line follows the sound the ear hears, from this playback's own booking time.
+  const startInfo = usePlaybackStartInfo(source);
+  const elapsed = useAudibleElapsed(startedAt, startInfo === null ? Number.POSITIVE_INFINITY : startInfo?.audioStartTime);
   const reducedMotion = typeof window !== "undefined" && typeof window.matchMedia === "function"
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -98,7 +116,7 @@ export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar }: {
     if (!head || !roll || startedAt === undefined || reducedMotion) return undefined;
     let frame = 0;
     const tick = () => {
-      const at = loopRollPosition((globalThis.performance?.now() ?? Date.now()) - startedAt, block.chords, limit, bpm, beatsPerBar);
+      const at = loopRollPosition(elapsed().ms, block.chords, limit, bpm, beatsPerBar, fromChord);
       const cell = at ? roll.querySelector<HTMLElement>(`[data-roll-chord="${at.chord}"]`) : null;
       if (at && cell && cell.offsetWidth > 0) {
         head.hidden = false;
@@ -110,7 +128,7 @@ export function LoopRoll({ block, limit, source, current, bpm, beatsPerBar }: {
     };
     tick();
     return () => cancelAnimationFrame(frame);
-  }, [beatsPerBar, block.chords, bpm, limit, reducedMotion, startedAt]);
+  }, [beatsPerBar, block.chords, bpm, elapsed, fromChord, limit, reducedMotion, startedAt]);
 
   if (!notes.length) return null;
   return (

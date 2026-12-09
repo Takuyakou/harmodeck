@@ -384,6 +384,11 @@ test("C3: 「度数を表示」 from the settings hides the degree text only", a
 test("C1 + C6: axe has no serious or critical finding, and the keys still work", async ({ page }) => {
   test.setTimeout(300_000);
   await openLoop(page, 1440, 900);
+  // The screen's entry fades run for a moment after it shows; axe reads colours, so it waits for them to finish
+  // (mid-fade, the muted labels are drawn at ~88% and read 4.13:1 instead of their 4.93:1).
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+    .map((animation) => animation.finished.catch(() => undefined))));
   const axe = await new AxeBuilder({ page: page as never })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();

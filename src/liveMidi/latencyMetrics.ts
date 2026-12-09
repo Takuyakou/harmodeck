@@ -3,6 +3,7 @@ export const LIVE_MIDI_LATENCY_STAGES = [
   "rustBatchEmitted",
   "frontendBatchReceived",
   "noteStateUpdated",
+  "audioScheduled",
   "provisionalCandidateGenerated",
   "provisionalChordDisplayed",
   "confirmedChordDisplayed",

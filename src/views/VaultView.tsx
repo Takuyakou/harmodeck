@@ -9,6 +9,7 @@ import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
 import { ProgressionChordCards } from "../components/ProgressionChordCards";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Button, EmptyState, FavoriteDots, HoverTip, Popover, useTransientFlag } from "../components/ui";
+import { useGlobalBpm } from "../components/GlobalBpmProvider";
 import { Presence } from "../components/motion/Presence";
 import { displayKey } from "../domain/displayLabels";
 import { LoopRoll } from "./home/LoopRoll";
@@ -19,7 +20,7 @@ import { ProgressionTagPills } from "../components/ProgressionTags";
 import { buildProgressionIndex, suppressAutoTag } from "../domain/progressionClassification/mod";
 import { formatProgressionText } from "../domain/progressionText";
 import { usePlaybackState } from "../hooks/usePlaybackState";
-import { usePlayingSourceKey, useSourcePlaying } from "../hooks/usePlaybackSource";
+import { usePlayingSourceKey, useSourcePlaying, useSourceStartedAt } from "../hooks/usePlaybackSource";
 import type { AppCopy } from "../i18n";
 import type { SavedProgressionBlock, SongIdea, VaultFolder } from "../domain/types";
 import { isProgressionMidiExportEnabled } from "../midiExport/featureFlag";
@@ -30,6 +31,7 @@ import { useTimelinePlayhead } from "./home/timelinePlayhead";
 import { auditionSavedChord } from "./chordAudition";
 import { groupChords, layoutChordBand, type ChordBandGroup } from "./vault/chordBand";
 import { previewRequestOf } from "./vault/progressionPreviewRequest";
+import { playbackKey, restartedFromChord, restartPlayingTimeline, type CommonBpmRestart } from "./vault/commonBpmRestart";
 import { progressionSourceLabels } from "./vault/progressionFacts";
 import { useVaultKeyboardSelection } from "./vault/useVaultKeyboardSelection";
 import { loadOpenFolders, saveOpenFolders } from "./vault/folderOpenState";
@@ -103,6 +105,9 @@ export function VaultView({
   chosenRowRef?: MutableRefObject<string | undefined>;
 }) {
   const { sound: previewSound } = usePreviewSound();
+  // V431s D: the one BPM this screen's ▶ plays at — the header's common BPM. The row's 「◯ BPM」 stays the
+  // song's own BPM (only the picture and the sound follow this value; see `requestOf` and the rows below).
+  const { bpm: commonBpm } = useGlobalBpm();
   const progressionIndex = useMemo(() => buildProgressionIndex(ideas), [ideas]);
   const library = useVaultLibraryFilters(ideas, progressionIndex);
   const { visible, query, setQuery } = library;
@@ -119,13 +124,41 @@ export function VaultView({
     onKeyRequestDone?.();
   }, [allRows, keyRequest, onKeyRequestDone, setKeys]);
 
+  /**
+   * V431s D: while a Vault progression plays, a common-BPM change restarts it from the chord it is sounding,
+   * at the new BPM, on the same source (the editor does the same). The restart is recorded with its own
+   * `startedAt`, so only that playback's line and roll count from its chord head.
+   *
+   * A layout effect: the new BPM has already rendered the rows, and the restart must begin in this commit so
+   * the line never counts the old playback at the new speed.
+   */
+  const [bpmRestart, setBpmRestart] = useState<CommonBpmRestart>();
+  const previousCommonBpm = useRef(commonBpm);
+  useLayoutEffect(() => {
+    const previous = previousCommonBpm.current;
+    previousCommonBpm.current = commonBpm;
+    if (previous === commonBpm) return;
+    const playing = playbackController.getState();
+    const source = playing.source;
+    if (source === undefined || source.kind !== "vault") return;
+    const key = playbackKey(source);
+    const row = allRows.find((candidate) => playbackKey(sourceOf(candidate)) === key);
+    if (!row) return;
+    const fromChord = bpmRestart !== undefined && bpmRestart.key === key && bpmRestart.startedAt === playing.startedAt
+      ? bpmRestart.fromChord
+      : 0;
+    restartPlayingTimeline(row.block, commonBpm, previewSound, fromChord, setBpmRestart, (error) => {
+      setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed);
+    });
+  }, [allRows, bpmRestart, commonBpm, copy.toast.chordPreviewFailed, previewSound, setToast]);
+
   const togglePlayback = useCallback(async ({ row }: Entry) => {
     try {
-      await playbackController.toggle(sourceOf(row), requestOf(row, previewSound));
+      await playbackController.toggle(sourceOf(row), requestOf(row, previewSound, commonBpm));
     } catch (error) {
       setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed);
     }
-  }, [copy.toast.chordPreviewFailed, previewSound, setToast]);
+  }, [commonBpm, copy.toast.chordPreviewFailed, previewSound, setToast]);
 
   const openEntry = useCallback(({ row }: Entry) => {
     openProgression?.(row.idea.id, row.block.id);
@@ -289,9 +322,9 @@ export function VaultView({
     const { selected: target, previewSound: sound } = autoPlayTarget.current;
     if (!target || lastAutoPlayed.current === selectedId) return;
     lastAutoPlayed.current = selectedId;
-    void playbackController.play(sourceOf(target.row), requestOf(target.row, sound))
+    void playbackController.play(sourceOf(target.row), requestOf(target.row, sound, commonBpm))
       .catch((error: unknown) => setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed));
-  }, [autoPlay, copy.toast.chordPreviewFailed, selectedId, setToast]);
+  }, [autoPlay, commonBpm, copy.toast.chordPreviewFailed, selectedId, setToast]);
 
   const clearAll = () => {
     library.clearFilters();
@@ -588,6 +621,8 @@ export function VaultView({
         entry={item.entry}
         selected={item.index === selectedIndex}
         width={width}
+        bpm={commonBpm}
+        restart={bpmRestart}
         dragging={draggingEntry?.row.id === item.entry.row.id}
         dropEdge={orderDrop?.rowId === item.entry.row.id ? orderDrop.edge : undefined}
         showDegrees={showRomanNumerals}
@@ -759,6 +794,8 @@ export function VaultView({
             key={previewEntry.row.id}
             entry={previewEntry}
             folder={previewFolder}
+            bpm={commonBpm}
+            restart={bpmRestart}
             fading={heldEntry !== undefined}
             showDegrees={showRomanNumerals}
             sound={previewSound}
@@ -1160,10 +1197,14 @@ function VaultContextMenu({ x, y, items, onClose }: { x: number; y: number; item
   );
 }
 
-function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegrees, copy, suppressClick, onSelect, onOpen, onPin, onPreviewError, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, onContextMenu }: {
+function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEdge, showDegrees, copy, suppressClick, onSelect, onOpen, onPin, onPreviewError, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, onContextMenu }: {
   entry: Entry;
   selected: boolean;
   width?: number;
+  /** V431s D: the screen's one BPM — the header's common BPM — for the ▶ and for this row's line. */
+  bpm: number;
+  /** V431s D: the playback a common-BPM change restarted, and the chord head it began at. */
+  restart?: CommonBpmRestart;
   dragging?: boolean;
   /** P26 C8: the 2px line where the dragged row would go. */
   dropEdge?: "before" | "after";
@@ -1187,7 +1228,9 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
   const source = sourceOf(row);
   // P26 C4 R15: subscribe to this source only, never to the whole playback state.
   const playing = useSourcePlaying(source);
-  const current = useTimelinePlayhead(source, row.block.chords, row.bpm, beatsPerBar(row.block.timeSignature));
+  const startedAt = useSourceStartedAt(source);
+  const fromChord = restartedFromChord(restart, source, startedAt);
+  const current = useTimelinePlayhead(source, row.block.chords, bpm, beatsPerBar(row.block.timeSignature), fromChord);
   const chords = row.block.chords;
   const degrees = chords.map((item) => degreeOf(item.chord, row.key)?.label);
   const roles = useMemo(() => chordRoles(row.block, row.key), [row.block, row.key]);
@@ -1243,7 +1286,7 @@ function ProgressionRow({ entry, selected, width, dragging, dropEdge, showDegree
           className="lv-vault-play-button"
           aria-label={playing ? copy.common.stop : copy.common.preview}
           aria-pressed={playing}
-          onClick={() => void playbackController.toggle(source, requestOf(row, previewSound)).catch(onPreviewError)}
+          onClick={() => void playbackController.toggle(source, requestOf(row, previewSound, bpm)).catch(onPreviewError)}
         >
           {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
         </button>
@@ -1375,9 +1418,13 @@ function ChordBand({ row, match, width, current, degrees, roles, label, sound, o
 }
 
 /** V2・V7・V8: the chosen progression's contents on the right. */
-function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen, onCopy, onVoicingLoop, onChordDojo, onBassPractice, onUpdateBlock, setToast, onPreviewError, onDelete, onPin }: {
+function ProgressionPreview({ entry, folder, bpm, restart, fading, showDegrees, sound, onOpen, onCopy, onVoicingLoop, onChordDojo, onBassPractice, onUpdateBlock, setToast, onPreviewError, onDelete, onPin }: {
   entry: Entry;
   folder?: VaultFolder;
+  /** V431s D: the screen's one BPM — the header's common BPM — for the ▶, the line and the roll. */
+  bpm: number;
+  /** V431s D: the playback a common-BPM change restarted, and the chord head it began at. */
+  restart?: CommonBpmRestart;
   fading?: boolean;
   showDegrees: boolean;
   sound: PreviewSound;
@@ -1399,7 +1446,8 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
   const source = sourceOf(row);
   const playback = usePlaybackState();
   const playing = playback.status !== "idle" && samePlaybackSource(playback.source, source);
-  const current = useTimelinePlayhead(source, row.block.chords, row.bpm, beatsPerBar(row.block.timeSignature));
+  const fromChord = restartedFromChord(restart, source, playback.status === "idle" ? undefined : playback.startedAt);
+  const current = useTimelinePlayhead(source, row.block.chords, bpm, beatsPerBar(row.block.timeSignature), fromChord);
   const [copied, triggerCopied, clearCopied] = useTransientFlag(1100);
   useEffect(() => { clearCopied(); }, [row.id, clearCopied]);
   const roles = useMemo(() => chordRoles(row.block, row.key), [row.block, row.key]);
@@ -1501,7 +1549,7 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
           onAudition={(index) => void auditionSavedChord(row.block, index, { kind: "vault", id: `vault-preview:${row.id}:${index}` }, sound).catch(onPreviewError)}
         />
         <div className="lv-vault-preview-roll">
-          <LoopRoll block={row.block} limit={row.block.chords.length} source={source} current={current} bpm={row.bpm} beatsPerBar={beatsPerBar(row.block.timeSignature)} />
+          <LoopRoll block={row.block} limit={row.block.chords.length} source={source} current={current} bpm={bpm} fromChord={fromChord} beatsPerBar={beatsPerBar(row.block.timeSignature)} />
         </div>
         <div className="lv-vault-preview-play">
           <button
@@ -1509,7 +1557,7 @@ function ProgressionPreview({ entry, folder, fading, showDegrees, sound, onOpen,
             className="lv-vault-preview-play-button"
             aria-label={playing ? "この進行を止める" : "この進行を試聴"}
             aria-pressed={playing}
-            onClick={() => void playbackController.toggle(source, requestOf(row, sound)).catch(onPreviewError)}
+            onClick={() => void playbackController.toggle(source, requestOf(row, sound, bpm)).catch(onPreviewError)}
           >
             {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
             <span>{playing ? "停止" : "再生"}</span>
@@ -1597,8 +1645,9 @@ function formatFullDate(value: string): string {
   return Number.isNaN(date.getTime()) ? "" : `${date.getFullYear()}/${date.getMonth() + 1}/${date.getDate()}`;
 }
 function sourceOf(row: VaultRow): PlayingSource { return { kind: "vault", id: `idea:${row.idea.id}:block:${row.block.id}` }; }
-function requestOf(row: VaultRow, sound: PreviewSound) {
-  return previewRequestOf(row.block, row.bpm, sound);
+/** V431s D: the ▶ request at the screen's one BPM (the header's common BPM), not the song's saved BPM. */
+function requestOf(row: VaultRow, sound: PreviewSound, bpm: number) {
+  return previewRequestOf(row.block, bpm, sound);
 }
 
 /** P23-15 Z2: 「E♭メジャー」「F♯マイナー」, as the key band shows the names. */

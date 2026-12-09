@@ -1,10 +1,11 @@
 import {createMidiInputPianoMonitor,type MidiInputPianoMonitor} from '../../audio/midiInputPianoMonitor';
 import {claimMidiMonitor} from '../../audio/midiMonitorClaims';
-import {createMidiMonitorFeed,feedMidiMonitorNotes,resetMidiMonitorFeed} from '../../audio/midiMonitorFeed';
+import {createMidiMonitorFeed,feedMidiMonitorSoundEvents,resetMidiMonitorFeed} from '../../audio/midiMonitorFeed';
 import {defaultLiveMidiStore} from '../../liveMidi/defaultLiveMidiStore';
 import {hasMidiInput} from '../../liveMidi/hasMidiInput';
 import type {LiveMidiStoreState} from '../../liveMidi/liveMidiStore';
 import type {StoreApi} from 'zustand/vanilla';
+import {soundingNotes} from '../../domain/liveMidi';
 
 export {hasMidiInput as hasDojoMidiInput} from '../../liveMidi/hasMidiInput';
 
@@ -17,19 +18,25 @@ function trackNotes(notes:readonly number[]){if(typeof window==='undefined')retu
  * One warm monitor per input session. Muting never forwards preview audio to MIDI.
  * V430-FIX3 §2: while this monitor is alive it claims the keyboard sound, so the app-wide monitor
  * (`globalMidiMonitor`) stays quiet and the same key never sounds twice.
+ * V431j: the monitor is fed the store's batch sound events, so a fast press-and-release still sounds and the
+ * expressed velocity reaches the instrument.
  */
-export function startDojoPianoInput(onState:(state:'ready'|'error')=>void,store:Pick<StoreApi<LiveMidiStoreState>,'getState'|'subscribe'>=defaultLiveMidiStore,createMonitor:()=>Promise<MidiInputPianoMonitor>=createMidiInputPianoMonitor,initialMuted=false){
+export function startDojoPianoInput(onState:(state:'ready'|'error')=>void,store:Pick<StoreApi<LiveMidiStoreState>,'getState'|'subscribe'>=defaultLiveMidiStore,createMonitor:()=>Promise<MidiInputPianoMonitor>=()=>createMidiInputPianoMonitor({onScheduled:(receivedAtMs)=>defaultLiveMidiStore.getState().recordAudioScheduled(receivedAtMs)}),initialMuted=false){
  let closed=false,monitor:MidiInputPianoMonitor|undefined,muted=initialMuted;
  const device=store.getState().selected?.backendId;
  const feed=createMidiMonitorFeed(store.getState().notes);
+ let lastEvents=store.getState().soundEvents;
  const releaseClaim=claimMidiMonitor();
- const reset=()=>{if(closed)return;monitor?.stop();trackNotes([]);resetMidiMonitorFeed(feed,store.getState().notes);};
+ const reset=()=>{if(closed)return;monitor?.stop();trackNotes([]);resetMidiMonitorFeed(feed,store.getState().notes);lastEvents=store.getState().soundEvents;};
  const sync=()=>{
   if(!monitor||closed)return;const s=store.getState();
-  if(!hasMidiInput(s)||s.selected?.backendId!==device){monitor.stop();trackNotes([]);resetMidiMonitorFeed(feed,s.notes);return;}
-  if(muted){trackNotes([]);return;}
-  const notes=feedMidiMonitorNotes(feed,s.notes);
-  if(notes){monitor.updateNotes(notes);trackNotes(notes);}
+  if(!hasMidiInput(s)||s.selected?.backendId!==device){monitor.stop();trackNotes([]);resetMidiMonitorFeed(feed,s.notes);lastEvents=s.soundEvents;return;}
+  if(muted){monitor.stop();trackNotes([]);lastEvents=s.soundEvents;return;}
+  if(s.soundEvents!==lastEvents){
+   lastEvents=s.soundEvents;
+   feedMidiMonitorSoundEvents(feed,s.soundEvents,monitor);
+   trackNotes(soundingNotes(s.notes).filter(note=>!feed.suppressed.has(note)));
+  }
  };
  const unsubscribe=store.subscribe(sync);
  void createMonitor().then(m=>{if(closed){m.dispose();return;}monitor=m;trackMonitor(1);sync();onState('ready');},()=>{if(!closed)onState('error');});

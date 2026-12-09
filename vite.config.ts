@@ -1,14 +1,14 @@
-import react from "@vitejs/plugin-react";
+﻿import react from "@vitejs/plugin-react";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
 
 const packageMetadata = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
 ) as { version: string };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), buildIdentity()],
   clearScreen: false,
   envPrefix: ["VITE_", "TAURI_"],
   define: {
@@ -60,4 +60,27 @@ function buildCommit(): string {
   } catch {
     return "unknown";
   }
+}
+
+/**
+ * V432-R: `dist/build-info.json` says which commit the bundle was built from and whether it is the test fixture.
+ * The runners compare it with HEAD before the first test (scripts/build-identity.mjs), so a `dist/` left over from
+ * an earlier round cannot be tested as if it were this one.
+ */
+function buildIdentity(): Plugin {
+  return {
+    name: "lv-build-identity",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({
+        type: "asset",
+        fileName: "build-info.json",
+        source: JSON.stringify({
+          commit: buildCommit(),
+          builtAt: process.env.VITE_BUILD_DATE ?? new Date().toISOString(),
+          fixture: process.env.VITE_P527_E2E_FIXTURE === "1",
+        }),
+      });
+    },
+  };
 }

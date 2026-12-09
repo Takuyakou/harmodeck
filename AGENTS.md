@@ -127,6 +127,8 @@ them mechanically and runs in the full gate.
    at the start of the release work. If a spec fails, run only that spec
    twice on the same tree; two passes count as passed. Fix and run FULL again
    only when the same spec fails again, and stop after the second FULL.
+   Video and trace are off by default; re-run a failed spec with
+   `LV_PW_DEBUG_ARTIFACTS=1` when its video or trace is needed.
 
 ## Phase workflow (historical)
 
@@ -142,3 +144,7 @@ Release notes list the downloads by what the reader wants to do (install, MSI, n
 ## Switches
 
 A switch that picks one of a few choices (2 to 6) uses `SegmentedControl` from `src/components/ui/controls.tsx`. Never hand-make another one. A section may change only the chosen colour, through `--lv-segment-on-bg` and `--lv-segment-on-text`; the shape, size and motion stay the same everywhere.
+
+## Shared modules
+
+A round that changes a shared module (audio, playback, MIDI input, the shared controls, stores) runs every spec of every screen that imports it, found through the import graph, not a hand-picked list of spec names. The round's report lists the screens and specs it found.

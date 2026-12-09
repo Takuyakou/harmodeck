@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { assertNoHorizontalOverflow, openApp, openVault, chooseTextSetting } from "./helpers/app";
 import { backToVault } from "./helpers/practice";
 
+
 /** P23-10: the Vault list rebuilt (V1–V12, C1–C5). */
 
 async function settle(page: Page) {

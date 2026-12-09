@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openTextCapture, chooseTextSetting, openApp } from "./helpers/app";
 
+
 /**
  * P24-05 05-c: the one text intake, end to end — the design's three screens (empty / pasted / errors),
  * the normalising band, the row faces, the two-way card selection, the error list and the photos.

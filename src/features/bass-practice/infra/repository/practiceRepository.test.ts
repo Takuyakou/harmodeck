@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  BASSLINE_PROGRESSION_PRESETS,
+  buildBasslinePresetSnapshot,
   buildVaultChordContextSnapshot,
   createChordContextHistoryEntry,
   createCompletedAttempt,
@@ -400,6 +402,32 @@ describe("JsonPracticeRepository", () => {
 
     const reloaded = await new JsonPracticeRepository(storage, () => NOW).load();
     expect(reloaded.file.chordContextHistory).toEqual([entry]);
+  });
+
+  it("V431-A §3: persists and reloads the history of every preset in every key, the twelve-bar ones included", async () => {
+    const storage = new MemoryPracticeStorage();
+    const repository = new JsonPracticeRepository(storage, () => NOW);
+    let file = (await repository.load()).file;
+    const entries = BASSLINE_PROGRESSION_PRESETS.flatMap((preset) => ["C", "F#"].map((tonic, index) => {
+      const mode = preset.defaultKey.endsWith(" minor") ? "minor" : "major";
+      const built = buildBasslinePresetSnapshot({ presetId: preset.id, key: `${index === 0 ? tonic : "Gb"} ${mode}` });
+      if (!built.ok) throw new Error(built.error.message);
+      return createChordContextHistoryEntry({
+        id: `chord-context-history:${preset.id}:${index}`,
+        completedAt: "2026-08-02T10:04:00.000Z",
+        snapshot: built.snapshot,
+        effectiveBpm: 96,
+        listenMode: "bass-and-chords",
+        playMode: "chords-only",
+        metronomeUsed: false,
+        recordCompareUsed: false,
+      });
+    }));
+    for (const entry of entries) file = addChordContextHistoryEntry(file, entry);
+    await repository.save(file);
+    const reloaded = await new JsonPracticeRepository(storage, () => NOW).load();
+    expect(reloaded.file.chordContextHistory).toEqual(entries);
+    expect(new Set(entries.map((entry) => entry.section.lengthBeats))).toContain(48);
   });
 
   it("persists and reloads Vault Root Motion history built from createVaultRootMotionExercise", async () => {

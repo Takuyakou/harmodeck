@@ -43,11 +43,11 @@ import { __setGlobalMidiMonitorFactory, isGlobalMidiMonitorRunning, stopGlobalMi
 import { claimMidiMonitor } from "../audio/midiMonitorClaims";
 import { startDojoPianoInput } from "../views/chord-dojo/midiInput";
 
-interface FakeMonitor { disposed: number; stops: number; updateNotes(): void; stop(): void; dispose(): void }
+interface FakeMonitor { disposed: number; stops: number; updateNotes(): void; noteOn(): void; noteOff(): void; stop(): void; dispose(): void }
 
 const built: FakeMonitor[] = [];
 const fakeMonitor = (): FakeMonitor => {
-  const monitor: FakeMonitor = { disposed: 0, stops: 0, updateNotes() {}, stop() { monitor.stops += 1; }, dispose() { monitor.disposed += 1; } };
+  const monitor: FakeMonitor = { disposed: 0, stops: 0, updateNotes() {}, noteOn() {}, noteOff() {}, stop() { monitor.stops += 1; }, dispose() { monitor.disposed += 1; } };
   built.push(monitor);
   return monitor;
 };
@@ -98,7 +98,7 @@ describe("the keyboard sound follows the screen", () => {
     expect(isGlobalMidiMonitorRunning()).toBe(false);
   });
 
-  it("steps aside for a screen that sounds the keyboard itself, and comes back after it", async () => {
+  it("keeps the instrument in Standby for a screen that sounds the keyboard itself, and uses it again after", async () => {
     connect();
     render();
     await flush();
@@ -106,12 +106,14 @@ describe("the keyboard sound follows the screen", () => {
     let release: () => void = () => {};
     act(() => { release = claimMidiMonitor(); });
     await flush();
-    expect(isGlobalMidiMonitorRunning()).toBe(false);
-    expect(built[0]!.disposed).toBe(1);
+    // V431j M3: the instrument stays built (no rebuild, no throw-away), only silent.
+    expect(isGlobalMidiMonitorRunning()).toBe(true);
+    expect(built[0]!.disposed).toBe(0);
+    expect(built[0]!.stops).toBeGreaterThan(0);
     act(() => release());
     await flush();
     expect(isGlobalMidiMonitorRunning()).toBe(true);
-    expect(built).toHaveLength(2);
+    expect(built).toHaveLength(1);
   });
 
   it("never sounds the app-wide monitor and the dojo's monitor at the same time", async () => {
@@ -121,9 +123,11 @@ describe("the keyboard sound follows the screen", () => {
     expect(isGlobalMidiMonitorRunning()).toBe(true);
     const close = startDojoPianoInput(() => undefined, live.store as never, async () => fakeMonitor());
     await flush();
-    expect(isGlobalMidiMonitorRunning()).toBe(false);
+    // The app-wide instrument stands by, the dojo's sounds; the app-wide one is not thrown away.
+    expect(built[0]!.stops).toBeGreaterThan(0);
+    expect(built[0]!.disposed).toBe(0);
     expect((window as typeof window & { __dojoMonitorCount?: number }).__dojoMonitorCount).toBe(1);
-    expect(built.filter((monitor) => monitor.disposed === 0)).toHaveLength(1);
+    expect(built.filter((monitor) => monitor.disposed === 0)).toHaveLength(2);
     close();
     await flush();
     expect((window as typeof window & { __dojoMonitorCount?: number }).__dojoMonitorCount).toBe(0);
@@ -136,7 +140,9 @@ describe("the keyboard sound follows the screen", () => {
     await flush();
     render();
     await flush();
-    expect(isGlobalMidiMonitorRunning()).toBe(false);
+    // built[0] is the dojo's instrument (it claimed before the shell mounted); built[1] is the app-wide one.
+    expect(built[1]!.stops).toBeGreaterThan(0);
+    expect(built[1]!.disposed).toBe(0);
     expect((window as typeof window & { __dojoMonitorCount?: number }).__dojoMonitorCount).toBe(1);
     close();
   });

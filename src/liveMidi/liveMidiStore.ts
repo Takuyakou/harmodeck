@@ -8,6 +8,7 @@ import {
   liveChordHistoryDeadline,
   provisionalChordReadyAt,
   reduceLiveNoteState,
+  sameLiveNoteState,
   soundingNotes,
   stabilizeLiveChord,
   updateLiveChordHistory,
@@ -16,6 +17,7 @@ import {
   type LiveChordHistoryEntry,
   type LiveChordHistoryState,
   type LiveChordStabilizerState,
+  type LiveMidiSoundEvent,
   type LiveNoteState,
 } from "../domain/liveMidi";
 import { preferredInputFromDevice, resolvePreferredInput } from "./deviceSelection";
@@ -49,6 +51,8 @@ export interface LiveMidiStoreState {
   error?: string;
   preferences: LiveMidiPreferences;
   notes: LiveNoteState;
+  /** V431j: the sounding changes of the last batch, in event order (instrument sound, not a note diff). */
+  soundEvents: readonly LiveMidiSoundEvent[];
   stabilizer: LiveChordStabilizerState;
   instant: LiveChordDetection;
   provisionalChord?: LiveChordDetection;
@@ -68,6 +72,8 @@ export interface LiveMidiStoreState {
   /** V401-01: drop one chord of the trail (the × on a chip), keeping the rest. */
   removeHistoryEntry: (id: string) => void;
   resetLatencyMetrics: () => void;
+  /** V431j: a monitor has just booked its triggerAttack: the last stage of the keyboard's latency. */
+  recordAudioScheduled: (receivedAtMs: number) => void;
 }
 
 /** P14: the connection controller picks the device itself, so it can switch the store's own choice off. */
@@ -117,7 +123,17 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
   let historySequence = 0;
   let lastCandidateKey: string | undefined;
   let candidateOriginReceivedAtMs: number | undefined;
+  /** V431j: one pending latency repaint, so a chord's four attacks do not each re-render the store. */
+  let latencyPublishQueued = false;
   const latencyTracker = new LiveMidiLatencyTracker();
+  const publishLatencySoon = (set: StoreApi<LiveMidiStoreState>["setState"], get: StoreApi<LiveMidiStoreState>["getState"]) => {
+    if (latencyPublishQueued) return;
+    latencyPublishQueued = true;
+    queueMicrotask(() => {
+      latencyPublishQueued = false;
+      if (get().active) set({ latency: latencyTracker.report() });
+    });
+  };
 
   const store = createStore<LiveMidiStoreState>((set, get) => ({
     active: false,
@@ -126,6 +142,7 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
     status: "idle",
     preferences: { alwaysOnTop: true, showHistory: true },
     notes: createLiveNoteState(),
+    soundEvents: [],
     stabilizer: createLiveChordStabilizerState(),
     instant: emptyLiveChordDetection(),
     confirmedChord: emptyLiveChordDetection(),
@@ -248,6 +265,12 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
       latencyTracker.reset();
       set({ latency: latencyTracker.report() });
     },
+
+    recordAudioScheduled(receivedAtMs) {
+      if (!Number.isFinite(receivedAtMs)) return;
+      latencyTracker.record("audioScheduled", epochNow() - receivedAtMs);
+      publishLatencySoon(set, get);
+    },
   }));
 
   function processBatch(
@@ -271,30 +294,91 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
         }
       }
     }
+
+    // V431j M1: one fold of the batch for the note state, one `set` for the whole batch, and the sounding
+    // changes kept in event order so a note pressed and released inside one batch still sounds.
+    const firstNotes = get().notes;
+    let notes = firstNotes;
+    const soundEvents: LiveMidiSoundEvent[] = [];
+    let analysis: AnalysisCarry = currentAnalysis(get);
     for (const event of batch.events) {
       lastEventTimestampMs = Math.max(lastEventTimestampMs, event.timestampMs);
-      const notes = reduceLiveNoteState(get().notes, event);
-      set({ notes });
+      const before = new Set(soundingNotes(notes));
+      notes = reduceLiveNoteState(notes, event);
+      const after = new Set(soundingNotes(notes));
+      // Every Note On is handed on, even when its pitch is already sounding: a monitor that entered with that
+      // key held has it suppressed, and a fresh physical attack must replace that suppressed voice.
+      if ((event.status & 0xf0) === 0x90 && event.data2 > 0) {
+        soundEvents.push({
+          kind: "attack",
+          note: event.data1,
+          velocity: event.data2,
+          timestampMs: event.timestampMs,
+          ...(event.receivedAtMs === undefined ? {} : { receivedAtMs: event.receivedAtMs }),
+        });
+      } else {
+        for (const note of before) {
+          if (!after.has(note)) {
+            soundEvents.push({
+              kind: "release",
+              note,
+              velocity: 0,
+              timestampMs: event.timestampMs,
+              ...(event.receivedAtMs === undefined ? {} : { receivedAtMs: event.receivedAtMs }),
+            });
+          }
+        }
+      }
       if (event.receivedAtMs !== undefined) {
         latencyTracker.record("noteStateUpdated", epochNow() - event.receivedAtMs);
       }
-      advance(event.timestampMs, set, get, event.receivedAtMs);
+      analysis = advanceState(notes, event.timestampMs, analysis, event.receivedAtMs);
     }
+    set({
+      notes: sameLiveNoteState(firstNotes, notes) ? firstNotes : notes,
+      ...(soundEvents.length > 0 ? { soundEvents } : {}),
+      ...analysis,
+      latency: latencyTracker.report(),
+    });
     scheduleNextDeadline(set, get);
+  }
+
+  interface AnalysisCarry {
+    readonly stabilizer: LiveChordStabilizerState;
+    readonly instant: LiveChordDetection;
+    readonly provisionalChord?: LiveChordDetection;
+    readonly confirmedChord: LiveChordDetection;
+    readonly historyState: LiveChordHistoryState;
+    readonly history: LiveChordHistoryEntry[];
+  }
+
+  function currentAnalysis(get: StoreApi<LiveMidiStoreState>["getState"]): AnalysisCarry {
+    const state = get();
+    return {
+      stabilizer: state.stabilizer,
+      instant: state.instant,
+      provisionalChord: state.provisionalChord,
+      confirmedChord: state.confirmedChord,
+      historyState: state.historyState,
+      history: state.history,
+    };
   }
 
   function sessionNow(): number {
     return lastEventTimestampMs + Math.max(0, now() - lastBatchReceivedAt);
   }
 
-  function advance(
+  /**
+   * V431j M1: the chord detection, the stabilizer and the history advance per event (their timestamps matter),
+   * but the store is written once at the end of the batch. The pure state is carried, not read back from `get()`.
+   */
+  function advanceState(
+    notes: LiveNoteState,
     timestampMs: number,
-    set: StoreApi<LiveMidiStoreState>["setState"],
-    get: StoreApi<LiveMidiStoreState>["getState"],
+    carry: AnalysisCarry,
     inputReceivedAtMs?: number,
-  ) {
-    if (!get().active) return;
-    const detection = detectLiveChord(get().notes);
+  ): AnalysisCarry {
+    const detection = detectLiveChord(notes);
     const nextCandidateKey = detectionKey(detection);
     if (nextCandidateKey !== lastCandidateKey) {
       lastCandidateKey = nextCandidateKey;
@@ -306,20 +390,20 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
         );
       }
     }
-    const previousProvisional = get().stabilizer.provisional;
+    const previousProvisional = carry.stabilizer.provisional;
     const previousProvisionalKey = previousProvisional
       ? detectionKey(previousProvisional)
       : undefined;
-    const previousConfirmedKey = detectionKey(get().stabilizer.confirmed);
+    const previousConfirmedKey = detectionKey(carry.stabilizer.confirmed);
     const stabilizer = stabilizeLiveChord(
-      get().stabilizer,
+      carry.stabilizer,
       detection,
       timestampMs,
-      provisionalChordReadyAt(get().notes, detection),
+      provisionalChordReadyAt(notes, detection),
     );
-    const beforeCount = get().historyState.entries.length;
+    const beforeCount = carry.historyState.entries.length;
     const historyState = updateLiveChordHistory(
-      get().historyState,
+      carry.historyState,
       stabilizer.confirmed,
       timestampMs,
       `live-${historySequence + 1}`,
@@ -345,13 +429,25 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
         epochNow() - candidateOriginReceivedAtMs,
       );
     }
-    set({
+    return {
       stabilizer,
       instant: detection,
       provisionalChord: stabilizer.provisional,
       confirmedChord: stabilizer.confirmed,
       historyState,
       history: historyState.entries,
+    };
+  }
+
+  function advance(
+    timestampMs: number,
+    set: StoreApi<LiveMidiStoreState>["setState"],
+    get: StoreApi<LiveMidiStoreState>["getState"],
+    inputReceivedAtMs?: number,
+  ) {
+    if (!get().active) return;
+    set({
+      ...advanceState(get().notes, timestampMs, currentAnalysis(get), inputReceivedAtMs),
       latency: latencyTracker.report(),
     });
   }
@@ -396,6 +492,7 @@ function resetNotes(
 ) {
   set({
     notes: createLiveNoteState(),
+    soundEvents: [],
     stabilizer: createLiveChordStabilizerState(),
     instant: emptyLiveChordDetection(),
     provisionalChord: undefined,

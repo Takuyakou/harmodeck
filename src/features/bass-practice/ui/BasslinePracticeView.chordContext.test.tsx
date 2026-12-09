@@ -101,7 +101,7 @@ vi.mock("../application/chordContextToneDriver", () => ({
 import { makeChordSymbol } from "../../../domain/chords";
 import { extractSourceBasslineSnapshot } from "../../../domain/sourceBassline";
 import type { SavedProgressionBlock } from "../../../domain/types";
-import { buildBasslinePresetSnapshot, buildGeneratedChordContextSnapshot, buildVaultChordContextSnapshot, createSourceBasslineHistoryEntry, type ChordContextSnapshot, type SourceBasslineHistoryEntry } from "../domain";
+import { BASSLINE_PROGRESSION_PRESETS, buildBasslinePresetSnapshot, buildGeneratedChordContextSnapshot, createSeededRandom, buildVaultChordContextSnapshot, createSourceBasslineHistoryEntry, type ChordContextSnapshot, type SourceBasslineHistoryEntry } from "../domain";
 import { BasslinePracticeView } from "./BasslinePracticeView";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
@@ -292,7 +292,7 @@ describe("Bassline Echo Chord Context", () => {
     const sourceSelect = container.querySelector<HTMLSelectElement>("[data-testid='bassline-progression-select']")!;
 
     expect(sourceSelect.value).toBe("generated");
-    expect(sourceSelect.options).toHaveLength(10);
+    expect(sourceSelect.options).toHaveLength(11);
     expect(container.querySelector("[data-testid='bassline-conditions']")?.textContent).toContain("Dm7–G7–Cmaj7");
     expect(container.querySelector("[data-testid='bassline-conditions']")?.textContent).not.toContain("既定の生成進行");
 
@@ -338,6 +338,61 @@ describe("Bassline Echo Chord Context", () => {
     expect(laneChords(container)).toBe("Dm7G7Cmaj7");
     expect(container.querySelector<HTMLInputElement>("[data-testid='chord-context-effective-bpm']")?.value).toBe("96");
   });
+  it("V431-A §3: opens on a random preset and key; 「生成（C メジャー）」 is still offered", async () => {
+    const random = createSeededRandom("v431a-view").next;
+    const container = await renderView({ random }, false, true);
+    const sourceSelect = container.querySelector<HTMLSelectElement>("[data-testid='bassline-progression-select']")!;
+    expect(sourceSelect.value).toBe("random");
+    expect(sourceSelect.options[0]?.textContent).toBe("ランダム");
+    expect([...sourceSelect.options].map((option) => option.textContent)).toContain("生成（C メジャー）");
+    const chip = container.querySelector("[data-testid='bassline-conditions']")?.textContent ?? "";
+    expect(BASSLINE_PROGRESSION_PRESETS.some((preset) => chip.startsWith(`${preset.name} · `))).toBe(true);
+    expect(container.querySelector("[data-testid='bassline-preset-key-select']")).not.toBeNull();
+  });
+
+  it("V431-A §3: 記録して次へ draws a new preset and key 20 times, never the pair before, and history follows each", async () => {
+    const onChordContextHistoryRecorded = vi.fn(async (_entry: unknown) => undefined);
+    const container = await renderView({ onChordContextHistoryRecorded, random: createSeededRandom("v431a-next").next }, false, true);
+    const keySelect = () => container.querySelector<HTMLSelectElement>("[data-testid='bassline-preset-key-select']")!;
+    const presetOf = () => {
+      const chip = container.querySelector("[data-testid='bassline-conditions']")?.textContent ?? "";
+      return BASSLINE_PROGRESSION_PRESETS.find((preset) => chip.startsWith(`${preset.name} · `))!.id;
+    };
+    const seen: { presetId: string; key: string }[] = [];
+    for (let round = 0; round <= 20; round += 1) {
+      await openConditions(container);
+      expect(container.querySelector<HTMLSelectElement>("[data-testid='bassline-progression-select']")!.value).toBe("random");
+      const pair = { presetId: presetOf(), key: keySelect().value };
+      const previous = seen[seen.length - 1];
+      if (previous) expect(pair.presetId === previous.presetId && pair.key === previous.key).toBe(false);
+      seen.push(pair);
+      if (round === 20) break;
+      await showAnswer(container);
+      await saveAndNext(container);
+      const entry = onChordContextHistoryRecorded.mock.calls[round]![0] as { source: { presetId: string }; snapshotSignature: string };
+      const built = buildBasslinePresetSnapshot({ presetId: pair.presetId as Parameters<typeof buildBasslinePresetSnapshot>[0]["presetId"], key: pair.key });
+      if (!built.ok) throw new Error(built.error.message);
+      expect(entry.source.presetId).toBe(pair.presetId);
+      expect(entry.snapshotSignature).toBe(built.snapshot.signature);
+    }
+    expect(new Set(seen.map((pair) => pair.presetId)).size).toBeGreaterThanOrEqual(2);
+    expect(new Set(seen.map((pair) => pair.key)).size).toBeGreaterThanOrEqual(2);
+  });
+
+  it("V431-A §3: a chosen preset stays on 記録して次へ", async () => {
+    const onChordContextHistoryRecorded = vi.fn(async (_entry: unknown) => undefined);
+    const container = await renderView({ onChordContextHistoryRecorded, random: createSeededRandom("v431a-fixed").next }, false, true);
+    await chooseSelect(container.querySelector<HTMLSelectElement>("[data-testid='bassline-progression-select']")!, "pop-four-chords");
+    for (let round = 0; round < 3; round += 1) {
+      await showAnswer(container);
+      await saveAndNext(container);
+      await openConditions(container);
+      expect(container.querySelector<HTMLSelectElement>("[data-testid='bassline-progression-select']")!.value).toBe("pop-four-chords");
+      expect(container.querySelector<HTMLSelectElement>("[data-testid='bassline-preset-key-select']")!.value).toBe("C major");
+    }
+    expect(onChordContextHistoryRecorded).toHaveBeenCalledTimes(3);
+  });
+
   it("uses the full twelve-bar preset section without clipping in Chord Context", async () => {
     const container = await renderView();
     const sourceSelect = container.querySelector<HTMLSelectElement>("[data-testid='bassline-progression-select']")!;
@@ -1508,6 +1563,7 @@ async function renderWithGlobalBpm(
     </StageToolsSlot>,
   ));
   await openConditions(container);
+  await startOnGenerated(container);
   return container;
 }
 
@@ -1533,7 +1589,16 @@ async function rerenderView(element: ReactNode) {
   await openConditions(viewContainer ?? document.body);
 }
 
-async function renderView(props: Partial<Parameters<typeof BasslinePracticeView>[0]> = {}, strictMode = false) {
+/**
+ * V431-A §3: a screen opened without a progression now starts on a random question; most tests here are about the
+ * generated progression, so the render helpers choose 「生成（C メジャー）」 first. `keepRandom` leaves the random default.
+ */
+async function startOnGenerated(container: HTMLElement, keepRandom = false) {
+  const select = container.querySelector<HTMLSelectElement>("[data-testid='bassline-progression-select']");
+  if (!keepRandom && select?.value === "random") await chooseSelect(select, "generated");
+}
+
+async function renderView(props: Partial<Parameters<typeof BasslinePracticeView>[0]> = {}, strictMode = false, keepRandom = false) {
   const container = document.createElement("div");
   document.body.append(container);
   toolsHost = document.createElement("div");
@@ -1542,9 +1607,12 @@ async function renderView(props: Partial<Parameters<typeof BasslinePracticeView>
   container.append(app);
   root = createRoot(app);
   viewContainer = container;
-  const view = withGlobalBpm(<BasslinePracticeView initialWindowBars={1} {...props} />);
+  // V431-B: the opening random question is fixed (the first choice: the default preset in its own C major), so a
+  // Math.random draw such as "Pop Four Chords in D" is never remembered as that preset's key by a later test step.
+  const view = withGlobalBpm(<BasslinePracticeView initialWindowBars={1} random={() => 0} {...props} />);
   await act(async () => root?.render(<StageToolsSlot value={toolsHost!}>{strictMode ? <StrictMode>{view}</StrictMode> : view}</StageToolsSlot>));
   await openConditions(container);
+  await startOnGenerated(container, keepRandom);
   return container;
 }
 

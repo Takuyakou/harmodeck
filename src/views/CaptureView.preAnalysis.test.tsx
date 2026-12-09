@@ -362,6 +362,15 @@ describe("Phase 5.12 Capture product path", () => {
     expect(zoomOf()).toBe("true");
 
     await dropMidi(mounted.container, "bass.mid", bassMidi());
+    // V431e: with a result on screen, a drop asks 追加する／入れ替える／やめる. This test adds in place.
+    // The dialog is a portal on document.body, so it is not inside `container`.
+    await waitFor(() => document.body.textContent?.includes("MIDI を読み込みます") ?? false);
+    await act(async () => {
+      const add = [...document.body.querySelectorAll<HTMLButtonElement>("button")]
+        .find((button) => button.textContent?.includes("追加する"));
+      expect(add).toBeDefined();
+      add?.click();
+    });
     await waitFor(() =>
       mounted.container.querySelectorAll("[data-source-id]").length === 2);
 

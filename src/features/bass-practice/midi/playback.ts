@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { audibleOutputLatency } from "../../../audio/audibleClock";
 import { createFreepatsBassInstrument, type BassPreviewInstrument } from "../application/freepatsBass";
 import { createPreviewInstrument, type PreviewInstrument } from "../../../audio/chordPreview";
 import type { MidiBassNote } from "./model";
@@ -9,10 +10,13 @@ export class MidiBassPlayback {
   /** Absolute audio origin; no global Transport ownership or meter mutation. */
   start(notes:readonly MidiBassNote[],accompaniment:readonly MidiBassNote[],bpm:number,lengthBeats:number,click:boolean,onBeat:(beat:number)=>void,onEnded:()=>void, additionalDelayMs=0, beatsPerBar=4) {
     const origin=Tone.now()+additionalDelayMs/1000, delayMs=Math.max(0,(origin-Tone.immediate())*1000),seconds=60/bpm,g=this.generation;const start=performance.now()+delayMs;
+    // V431i: the lane moves when the note reaches the ear, not when it is handed to the graph. The returned
+    // `delayMs` stays the recording offset (judgement must not move).
+    const heardStart=start+audibleOutputLatency()*1000;
     for(const n of notes)this.bass?.triggerAttackRelease(Tone.Frequency(n.pitch,"midi").toNote(),n.durationBeats*seconds,origin+n.startBeat*seconds,n.velocity);
     for(const n of accompaniment)this.harmony?.triggerAttackRelease([Tone.Frequency(n.pitch,"midi").toNote()],n.durationBeats*seconds,origin+n.startBeat*seconds,n.velocity);
     if(click)for(let b=0;b<lengthBeats;b++)this.click?.triggerAttackRelease(b%beatsPerBar===0?"C6":"C5",.04,origin+b*seconds,.6);
-    const tick=()=>{if(g!==this.generation)return;const beat=Math.max(0,(performance.now()-start)/(seconds*1000));onBeat(Math.min(lengthBeats,beat));if(beat<lengthBeats)this.raf=requestAnimationFrame(tick);};this.raf=requestAnimationFrame(tick);
+    const tick=()=>{if(g!==this.generation)return;const beat=Math.max(0,(performance.now()-heardStart)/(seconds*1000));onBeat(Math.min(lengthBeats,beat));if(beat<lengthBeats)this.raf=requestAnimationFrame(tick);};this.raf=requestAnimationFrame(tick);
     this.timer=setTimeout(()=>{if(g!==this.generation)return;onEnded();this.stop();},lengthBeats*seconds*1000+delayMs);
     return delayMs;
   }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLiveNoteState, toNoteKey, type LiveNoteState } from "../domain/liveMidi";
+import { createLiveNoteState, toNoteKey, type LiveMidiSoundEvent, type LiveNoteState } from "../domain/liveMidi";
 
 /** The live MIDI store, as a plain store (the global monitor binds to its interface). */
 const live = vi.hoisted(() => {
@@ -41,6 +41,7 @@ vi.mock("tone", () => ({ getContext: tone.getContext, start: tone.start }));
 
 import {
   __setGlobalMidiMonitorFactory,
+  disposeGlobalMidiMonitor,
   isGlobalMidiMonitorRunning,
   setGlobalMidiNotifier,
   startGlobalMidiMonitor,
@@ -49,10 +50,14 @@ import {
 import { claimMidiMonitor } from "./midiMonitorClaims";
 
 interface FakeMonitor {
-  readonly notes: number[][];
+  readonly attacks: number[][];
+  readonly releases: number[];
+  velocity: number[];
   stops: number;
   disposed: number;
   updateNotes(notes: readonly number[]): void;
+  noteOn(pitch: number, velocity: number): void;
+  noteOff(pitch: number): void;
   stop(): void;
   dispose(): void;
 }
@@ -61,10 +66,14 @@ const built: FakeMonitor[] = [];
 
 function fakeMonitor(): FakeMonitor {
   const monitor: FakeMonitor = {
-    notes: [],
+    attacks: [],
+    releases: [],
+    velocity: [],
     stops: 0,
     disposed: 0,
-    updateNotes(notes) { monitor.notes.push([...notes]); },
+    updateNotes() {},
+    noteOn(pitch, velocity) { monitor.attacks.push([pitch]); monitor.velocity.push(velocity); },
+    noteOff(pitch) { monitor.releases.push(pitch); },
     stop() { monitor.stops += 1; },
     dispose() { monitor.disposed += 1; },
   };
@@ -76,17 +85,25 @@ const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
 
 function notesWith(notes: readonly number[], sustained: readonly number[] = []): LiveNoteState {
   const state = createLiveNoteState();
-  for (const note of notes) state.held.set(toNoteKey(0, note), { count: 1, velocity: 0.8, sinceMs: 0, lastEventMs: 0 });
+  for (const note of notes) state.held.set(toNoteKey(0, note), { count: 1, velocity: 100, sinceMs: 0, lastEventMs: 0 });
   for (const note of sustained) state.sustained.add(toNoteKey(0, note));
   return state;
 }
 
+const attack = (note: number, velocity = 100): LiveMidiSoundEvent => ({ kind: "attack", note, velocity, timestampMs: 0 });
+const release = (note: number): LiveMidiSoundEvent => ({ kind: "release", note, velocity: 0, timestampMs: 0 });
+
 function connect(notes: LiveNoteState = createLiveNoteState()): void {
-  live.store.setState({ active: true, status: "connected", selected: { backendId: "test-input" }, notes });
+  live.store.setState({ active: true, status: "connected", selected: { backendId: "test-input" }, notes, soundEvents: [] });
+}
+
+/** A batch landed: the note state and the batch's sound events change together. */
+function batch(notes: LiveNoteState, events: readonly LiveMidiSoundEvent[]): void {
+  live.store.setState({ notes, soundEvents: events });
 }
 
 function disconnect(): void {
-  live.store.setState({ active: false, status: "disconnected", selected: undefined });
+  live.store.setState({ active: false, status: "disconnected", selected: undefined, notes: createLiveNoteState(), soundEvents: [] });
 }
 
 beforeEach(() => {
@@ -95,7 +112,6 @@ beforeEach(() => {
   tone.state.running = true;
   tone.start.mockClear();
   disconnect();
-  live.store.setState({ notes: createLiveNoteState() });
   __setGlobalMidiMonitorFactory(async () => fakeMonitor());
   setGlobalMidiNotifier(undefined);
   stopGlobalMidiMonitor();
@@ -103,10 +119,11 @@ beforeEach(() => {
 
 afterEach(() => {
   stopGlobalMidiMonitor();
+  disposeGlobalMidiMonitor();
 });
 
 describe("the app-wide keyboard sound", () => {
-  it("stays quiet unless the input is connected and chosen", async () => {
+  it("builds only for a connected, chosen input", async () => {
     startGlobalMidiMonitor();
     await flush();
     expect(built).toHaveLength(0);
@@ -118,52 +135,65 @@ describe("the app-wide keyboard sound", () => {
     expect(isGlobalMidiMonitorRunning()).toBe(true);
   });
 
-  it("stays quiet while the header switch is off", async () => {
+  it("keeps the instrument in Standby while the header switch is off", async () => {
     connect();
     mute.value = true;
     startGlobalMidiMonitor();
     await flush();
-    expect(built).toHaveLength(0);
+    expect(built).toHaveLength(1);
+    const monitor = built[0]!;
+    expect(monitor.stops).toBeGreaterThan(0);
+    expect(monitor.disposed).toBe(0);
+    // A key pressed while muted makes no sound and throws nothing away.
+    batch(notesWith([60]), [attack(60)]);
+    expect(monitor.attacks).toEqual([]);
+    expect(monitor.disposed).toBe(0);
   });
 
-  it("stays quiet while a screen sounds the keyboard itself, and lets go when it is done", async () => {
+  it("keeps the instrument while a screen sounds the keyboard itself, and lets go when it is done", async () => {
     connect();
-    const release = claimMidiMonitor();
-    startGlobalMidiMonitor();
-    await flush();
-    expect(built).toHaveLength(0);
-    release();
+    const releaseClaim = claimMidiMonitor();
     startGlobalMidiMonitor();
     await flush();
     expect(built).toHaveLength(1);
+    const monitor = built[0]!;
+    expect(monitor.stops).toBeGreaterThan(0);
+    expect(monitor.disposed).toBe(0);
+    releaseClaim();
+    batch(notesWith([60]), [attack(60)]);
+    expect(monitor.attacks).toEqual([[60]]);
   });
 
-  it("sounds the held keys (and the pedal's) once each, not the chord that arrived with the screen", async () => {
+  it("sounds the attacked keys with their velocity, not the chord that arrived with the screen", async () => {
     connect(notesWith([48], [52]));
     startGlobalMidiMonitor();
     await flush();
     const monitor = built[0]!;
     // The chord that was already sounding when the monitor started is not played again.
-    expect(monitor.notes).toEqual([]);
-    live.store.setState({ notes: notesWith([60, 64], [52]) });
-    expect(monitor.notes[monitor.notes.length - 1]).toEqual([60, 64]);
-    // The same set twice in a row does not reach the instrument again.
-    const calls = monitor.notes.length;
-    live.store.setState({ notes: notesWith([60, 64], [52]) });
-    expect(monitor.notes.length).toBe(calls);
+    expect(monitor.attacks).toEqual([]);
+    batch(notesWith([60, 64], [52]), [attack(60, 110), attack(64, 70)]);
+    expect(monitor.attacks).toEqual([[60], [64]]);
+    expect(monitor.velocity).toEqual([110, 70]);
+    // The same events handed in again (same reference) do not reach the instrument twice.
+    live.store.setState({});
+    expect(monitor.attacks).toHaveLength(2);
+    // A pedal-held note is released only when the pedal lets it go.
+    batch(notesWith([]), [release(60), release(64)]);
+    expect(monitor.releases).toEqual([60, 64]);
   });
 
-  it("stops at once when a screen takes the sound, and disposes when the app lets go", async () => {
+  it("stands by when a screen takes the sound, and disposes when the app lets go", async () => {
     connect();
     startGlobalMidiMonitor();
     await flush();
     const monitor = built[0]!;
-    live.store.setState({ notes: notesWith([60]) });
-    expect(monitor.notes[monitor.notes.length - 1]).toEqual([60]);
-    const release = claimMidiMonitor();
+    batch(notesWith([60]), [attack(60)]);
+    expect(monitor.attacks).toEqual([[60]]);
+    const releaseClaim = claimMidiMonitor();
     expect(monitor.stops).toBeGreaterThan(0);
-    release();
-    stopGlobalMidiMonitor();
+    expect(monitor.disposed).toBe(0);
+    releaseClaim();
+    disposeGlobalMidiMonitor();
     expect(monitor.disposed).toBe(1);
     expect(isGlobalMidiMonitorRunning()).toBe(false);
   });
@@ -186,14 +216,14 @@ describe("the app-wide keyboard sound", () => {
     startGlobalMidiMonitor();
     await flush();
     // The chord that arrived with the screen is suppressed, so the first key is pressed now.
-    live.store.setState({ notes: notesWith([60, 67]) });
+    batch(notesWith([60, 67]), [attack(67)]);
     await flush();
     await vi.advanceTimersByTimeAsync(700);
     expect(tone.start).toHaveBeenCalled();
     expect(said).toEqual(["音を出すには、画面を一度クリックしてください"]);
     vi.useRealTimers();
     // The next key does not say it again.
-    live.store.setState({ notes: notesWith([72]) });
+    batch(notesWith([72]), [attack(72)]);
     await flush();
     expect(said).toHaveLength(1);
   });
@@ -204,7 +234,7 @@ describe("the app-wide keyboard sound", () => {
     connect(notesWith([60]));
     startGlobalMidiMonitor();
     await flush();
-    live.store.setState({ notes: notesWith([60, 67]) });
+    batch(notesWith([60, 67]), [attack(67)]);
     await flush();
     expect(said).toEqual([]);
   });

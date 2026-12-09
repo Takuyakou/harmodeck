@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
 import { dialogButtons, dragSaveRange, dropMidi, openApp, openCapture, openRecommendedRanges } from "./helpers/app";
+import { settleScroll } from "./helpers/settle";
+
 
 /** P10.0-02..06: the correction workspace, the default screen after a MIDI analysis since P10.0-06. */
 
@@ -432,12 +434,15 @@ test("P10.0-05 Ctrl+wheel keeps the beat under the pointer; the wheel scrolls si
     return (element.scrollLeft + x - element.getBoundingClientRect().left) / px;
   }, pointer.x);
   await scroller.evaluate((element) => { element.scrollLeft = 400; });
+  // The beat under the pointer is read once the scroll (and the zoom's own correction) has stopped moving.
+  await settleScroll(page, scroller);
   const before = await beatAt();
   await page.mouse.move(pointer.x, pointer.y);
   await page.keyboard.down("Control");
   await page.mouse.wheel(0, -100);
   await page.keyboard.up("Control");
   await expect(workspace.getByRole("radio", { name: "16小節", exact: true })).toHaveAttribute("aria-checked", "false");
+  await settleScroll(page, scroller);
   await expect.poll(beatAt).toBeGreaterThan(before - 0.5);
   expect(Math.abs((await beatAt()) - before)).toBeLessThan(0.5);
 
@@ -1419,6 +1424,8 @@ test("V410-01-fix-2: a MIDI that cannot be read keeps the edits and the undo his
   await workspace.getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(1).click();
   await editCount(page, 1);
   await dropMidi(page, new Uint8Array([1, 2, 3, 4, 5]), "broken.mid");
+  // V431b §1: a drop with a result loaded asks; 入れ替える is the old read-it-now path, and it fails.
+  await page.getByRole("button", { name: /入れ替える/ }).click();
   // The failed read closes its cover without unmounting the workspace or its history.
   await expect(page.getByTestId("capture-analysis-progress")).toHaveCount(0);
   await expect(workspace).toBeVisible();

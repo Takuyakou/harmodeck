@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { createMidiInputPianoMonitor, type MidiInputPianoMonitor } from "../../audio/midiInputPianoMonitor";
+import { connectMidiMonitorSoundEvents } from "../../audio/midiMonitorFeed";
+import { defaultLiveMidiStore } from "../../liveMidi/defaultLiveMidiStore";
 import { claimMidiMonitor } from "../../audio/midiMonitorClaims";
 import { detectLiveChord } from "../../domain/liveMidi";
 import { createChordLatch } from "../../domain/liveMidi/chordLatch";
@@ -64,13 +66,12 @@ export function useTextKeyboardEntry(options: TextKeyboardEntryOptions) {
   const [monitorGeneration, setMonitorGeneration] = useState(0);
   useMonitor(listening, monitorRef, keyboardLatch, setMonitorGeneration);
   useLatch(held, keyboardLatch, setHeldChord, addChordRef);
-  // V430-FIX2 §1: the keys the player holds sound through this monitor (it had been created but never fed).
-  const heldNotes = held.join(",");
+  // V431j: the keyboard sounds from the batch's events (velocity and fast presses included), not a note diff.
   useEffect(() => {
     const monitor = monitorRef.current;
-    if (!monitor) return;
-    monitor.updateNotes(heldNotes === "" ? [] : heldNotes.split(",").map(Number));
-  }, [heldNotes, monitorGeneration]);
+    if (!monitor) return undefined;
+    return connectMidiMonitorSoundEvents(monitor, { store: defaultLiveMidiStore });
+  }, [monitorGeneration]);
 
   /** P24-06: a released chord becomes one slot of the open bar (and the bar joins the text when full). */
   function addKeyboardChord(notes: readonly number[]) {
@@ -308,7 +309,9 @@ function useMonitor(listening: boolean, monitorRef: MutableRefObject<MidiInputPi
     let cancelled = false;
     // V430-FIX3 §2: the text keyboard sounds the keys itself, so the app-wide sound steps aside.
     const releaseClaim = claimMidiMonitor();
-    void createMidiInputPianoMonitor().then((monitor) => {
+    void createMidiInputPianoMonitor({
+      onScheduled: (receivedAtMs) => defaultLiveMidiStore.getState().recordAudioScheduled(receivedAtMs),
+    }).then((monitor) => {
       if (cancelled) { monitor.dispose(); return; }
       monitorRef.current?.dispose();
       monitorRef.current = monitor;

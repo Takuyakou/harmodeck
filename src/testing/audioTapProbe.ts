@@ -1,4 +1,5 @@
-﻿import * as Tone from "tone";
+import * as Tone from "tone";
+import { audibleAudioTime } from "../audio/audibleClock";
 
 /**
  * V430-FIX2 §1: an e2e-only tap on the app's own Tone destination. The keyboard monitor is a real instrument, so a
@@ -8,21 +9,39 @@
  * Loaded only when the fixture build asks for it (`VITE_P527_E2E_FIXTURE=1`); never part of a production build.
  */
 export interface AudioTap {
-  /** Connects the analyser now (the first key press also does it). */
-  start(): boolean;
+  /** Connects the analyser now (the first key press also does it). A shorter `fftSize` narrows the RMS window. */
+  start(fftSize?: number): boolean;
   /** The loudest frame's RMS over `ms` milliseconds. */
   rms(ms: number): Promise<number>;
+  /** The analyser's RMS right now, for a frame that must time the picture and the sound together. */
+  sample(): number;
+  /** The device's own clocks, for a measurement that has to say which clock it trusted. */
+  info(): {
+    currentTime: number;
+    baseLatency: number;
+    outputLatency: number;
+    stampContextTime: number;
+    stampPerformanceTime: number;
+    performanceNow: number;
+    audibleTime: number;
+    nativeContext: boolean;
+  };
 }
 
 export function installAudioTapProbe(): void {
   const scope = window as typeof window & { __lvAudioTap?: AudioTap };
   let analyser: AnalyserNode | undefined;
+  let windowSize = 2048;
 
-  const ensure = (): AnalyserNode => {
-    if (analyser && analyser.context.state !== "closed") return analyser;
+  const ensure = (fftSize = windowSize): AnalyserNode => {
+    windowSize = fftSize;
+    if (analyser && analyser.context.state !== "closed") {
+      if (analyser.fftSize !== fftSize) analyser.fftSize = fftSize;
+      return analyser;
+    }
     const context = Tone.getContext();
     analyser = context.rawContext.createAnalyser();
-    analyser.fftSize = 2048;
+    analyser.fftSize = fftSize;
     // The bench listens to the instruments themselves: the app's master volume must not hide them.
     Tone.getDestination().mute = false;
     Tone.connect(Tone.getDestination(), analyser);
@@ -52,8 +71,24 @@ export function installAudioTapProbe(): void {
   };
 
   scope.__lvAudioTap = {
-    start() { ensure(); return true; },
+    start(fftSize) { ensure(fftSize); return true; },
     rms: (ms) => loudest(ms),
+    sample: () => frame(ensure()),
+    info() {
+      const node = ensure();
+      const context = node.context as AudioContext;
+      const stamp = context.getOutputTimestamp?.();
+      return {
+        currentTime: context.currentTime,
+        baseLatency: context.baseLatency ?? 0,
+        outputLatency: context.outputLatency ?? 0,
+        stampContextTime: stamp?.contextTime ?? 0,
+        stampPerformanceTime: stamp?.performanceTime ?? 0,
+        performanceNow: performance.now(),
+        audibleTime: audibleAudioTime(),
+        nativeContext: context instanceof AudioContext,
+      };
+    },
   };
 }
 

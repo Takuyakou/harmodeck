@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.3.1 - 2026-12-09
+
+- **Playback**: playback starts sooner and the playhead and lights follow the sound, including Home's small piano roll; repeated ▶ on the electric piano no longer crackles; the Vault editor and Jazz 「通して聴く」 hold each chord up to the next chord's head; the Vault editor plays from the selected chord and no longer flashes a horizontal scrollbar at the end.
+- **MIDI keyboard**: less latency from key to sound, the key velocity reaches the volume, and the level of your own playing matches the progression playback.
+- **Voicing Loop / Vault**: pressing a card during playback no longer goes silent and rapid presses no longer make noise; the menu screens' ▶ plays at the shared BPM.
+- **Capture / Custom Drill**: dropping a MIDI file while something is loaded asks 追加する / 入れ替える / やめる; the Custom Drill sort uses the app's shared select.
+- **Progression bass**: opens on a random progression and key that changes on 次へ (never the same pair twice in a row); 記録して次へ on a preset progression no longer fails to save.
+- **Dependencies**: Tauri 2.13, tauri-plugin-dialog 2.9, tauri-plugin-fs 2.8, tauri-plugin-opener 2.7, windows 0.101, Playwright 1.65.2, serde_json 1.0.157 (RUSTSEC-2026-0649/0650/0659); TypeScript 7 waits until the TypeScript API the scripts use reaches 7.
+- **Data**: v4.3.0 data opens as-is (`fileVersion` 1, `harmony-lab-v1.json`, all `loop-vault:*` keys unchanged, no new keys). A practice file holding a preset progression-bass record does not open in v4.3.0 or earlier. See [release notes](docs/release/v4.3.1/release-notes.md).
+
 ## 4.3.0 - 2026-12-06
 
 - **Audio**: the electric piano and the bass now use samples rendered from the author's physical-modelling engine (four velocity layers on the e-piano; the bass plays in the progression preview and in Bass Practice), and the old FreePats bass set is gone.

@@ -205,6 +205,8 @@ test("§3-3 度数: 全部合うと perfect、3 / 4 は good、1 / 4 では帯�
   // 3 / 4: good.
   await setTakePlan(page, pitches.map((pitch, beat) => ({ pitch: beat === 2 ? pitch + 2 : pitch, beat })), bpm);
   await view.getByTestId("degree-retake").click();
+  // V431-B: the last result stays on screen until the retake starts; wait for 弾く first, or step 2 is the old take.
+  await expect(view).toHaveAttribute("data-stage-step", "1", { timeout: 10_000 });
   await expect(view).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
   await expect(view.locator("[data-testid='bp-result-big'] b")).toHaveText(`3 / ${pitches.length}`);
   await expectVerdict(page, "good", "よく合っています");
@@ -216,6 +218,8 @@ test("§3-3 度数: 全部合うと perfect、3 / 4 は good、1 / 4 では帯�
   // 1 / 4: no band.
   await setTakePlan(page, [{ pitch: pitches[0]!, beat: 0 }], bpm);
   await view.getByTestId("degree-retake").click();
+  // V431-B: the last result stays on screen until the retake starts; wait for 弾く first, or step 2 is the old take.
+  await expect(view).toHaveAttribute("data-stage-step", "1", { timeout: 10_000 });
   await expect(view).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
   await expect(view.locator("[data-testid='bp-result-big'] b")).toHaveText(`1 / ${pitches.length}`);
   await expect(verdictBand(page)).toHaveCount(0);

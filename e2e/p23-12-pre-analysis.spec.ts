@@ -156,6 +156,7 @@ test("C3: one part, and two files keep their own headings", async ({ page }) => 
   await dropMidi(page, createMidiFixture({ voiceCount: 2, bars: 8 }), "p23-12-first.mid");
   await expect(workspace(page)).toBeVisible();
   await dropMidi(page, createMidiFixture({ voiceCount: 2, bars: 8 }), "p23-12-second.mid");
+  await page.getByRole("button", { name: /追加する/ }).click();
   await expect(workspace(page)).toBeVisible();
   await expect(workspace(page).locator(".lv-pa-source-head")).toHaveCount(2);
   await expect(workspace(page).locator(".lv-pa-source-name").first()).toContainText(".mid");

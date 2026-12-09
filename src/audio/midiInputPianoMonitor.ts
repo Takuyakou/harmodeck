@@ -1,34 +1,21 @@
 import * as Tone from "tone";
 import {
+  createCachedPianoInstrument,
   createElectricPianoInstrument,
   type PreviewInstrument,
   type PreviewSound,
 } from "./chordPreview";
 import { getMidiMonitorMuted, subscribeMidiMonitorMute } from "./midiMonitorMutePreference";
+import { createMonitorSoftClip } from "./monitorSoftClip";
+import { DEFAULT_KEY_VELOCITY_GAIN, midiVelocityGain } from "./midiVelocity";
 import { PREVIEW_STOP_FADE_SECONDS, PREVIEW_STOP_RETIRE_MS, rampOutputGain } from "./outputFade";
 
-const bundledPianoSamples = import.meta.glob(
-  "./assets/salamander-piano/*.mp3",
-  {
-    eager: true,
-    import: "default",
-    query: "?url",
-  },
-) as Record<string, string>;
-
-const PIANO_SAMPLE_FILES = {
-  A0: "A0.mp3",
-  C1: "C1.mp3",
-  C2: "C2.mp3",
-  C3: "C3.mp3",
-  C4: "C4.mp3",
-  C5: "C5.mp3",
-  C6: "C6.mp3",
-  C7: "C7.mp3",
-} as const;
-
 export interface MidiInputPianoMonitor {
+  /** Legacy path: a set of pitches at the old fixed 0.68. Velocity-aware callers use `noteOn`/`noteOff`. */
   updateNotes(notes: readonly number[]): void;
+  /** V431j M4: one key down, with the MIDI velocity it was struck at (1..127). */
+  noteOn(pitch: number, velocity: number, receivedAtMs?: number): void;
+  noteOff(pitch: number): void;
   stop(): void;
   dispose(): void;
 }
@@ -38,6 +25,13 @@ function trackMonitor(delta: number): void {
   if (typeof window === "undefined") return;
   const scope = window as typeof window & { __midiMonitorCount?: number };
   if (typeof scope.__midiMonitorCount === "number") scope.__midiMonitorCount += delta;
+}
+
+/** Fixture builds only: every attack actually booked, so an e2e can see that only one monitor sounds. */
+function trackAttack(): void {
+  if (typeof window === "undefined") return;
+  const scope = window as typeof window & { __midiMonitorAttacks?: number };
+  if (typeof scope.__midiMonitorAttacks === "number") scope.__midiMonitorAttacks += 1;
 }
 
 /** The sound the ピアノ｜エレピ switch shows; the provider pushes it in on startup and on every change. */
@@ -58,6 +52,7 @@ export function setMidiMonitorSound(sound: PreviewSound): void {
 interface MonitorInstrument {
   readonly sound: PreviewSound;
   readonly output: Tone.Gain;
+  readonly softClip: Tone.WaveShaper;
   triggerAttack(note: string, at: number, velocity: number): void;
   triggerRelease(note: string, at: number): void;
   releaseAll(at: number): void;
@@ -76,6 +71,8 @@ export interface MidiInputPianoMonitorOptions {
    * it builds anyway and asks again on the first key, so the keyboard is ready the moment the audio starts.
    */
   readonly awaitAudioStart?: boolean;
+  /** V431j: called with the event's arrival time as the attack is booked (the store's audioScheduled stage). */
+  readonly onScheduled?: (receivedAtMs: number) => void;
 }
 
 export async function createMidiInputPianoMonitor(options: MidiInputPianoMonitorOptions = {}): Promise<MidiInputPianoMonitor> {
@@ -84,9 +81,10 @@ export async function createMidiInputPianoMonitor(options: MidiInputPianoMonitor
   else void startAudio.catch(() => undefined);
 
   let disposed = false;
+  /** The pitches the instrument actually holds down now. */
   let sounding = new Set<number>();
-  /** The keys the input says are held, whatever instrument can play them right now. */
-  let desired = new Set<number>();
+  /** The keys the input says are held and the velocity each was struck at (`undefined` = the old 0.68). */
+  let desired = new Map<number, number | undefined>();
   let current: MonitorInstrument | undefined;
   const retiring = new Set<{
     instrument: MonitorInstrument;
@@ -137,8 +135,8 @@ export async function createMidiInputPianoMonitor(options: MidiInputPianoMonitor
   const attackHeld = (target: MonitorInstrument): void => {
     if (desired.size === 0) return;
     const at = Tone.immediate();
-    for (const note of desired) target.triggerAttack(midiToNoteName(note), at, 0.68);
-    sounding = new Set(desired);
+    for (const [note, velocity] of desired) target.triggerAttack(midiToNoteName(note), at, gainVelocity(velocity));
+    sounding = new Set(desired.keys());
   };
 
   const synchronize = async (): Promise<void> => {
@@ -193,7 +191,24 @@ export async function createMidiInputPianoMonitor(options: MidiInputPianoMonitor
     if (disposed) return;
     current?.releaseAll(Tone.immediate());
     sounding = new Set();
-    desired = new Set();
+    desired = new Map();
+  };
+
+  /** One attack, at the current audio time (no preview look-ahead). */
+  const attack = (pitch: number, velocity: number | undefined, receivedAtMs?: number): void => {
+    const target = current;
+    // The other sound is still loading: the notes pressed meanwhile are let go of instead of being played late.
+    if (!target || sounding.has(pitch) || getMidiMonitorMuted()) return;
+    target.triggerAttack(midiToNoteName(pitch), Tone.immediate(), gainVelocity(velocity));
+    sounding.add(pitch);
+    trackAttack();
+    if (receivedAtMs !== undefined) options.onScheduled?.(receivedAtMs);
+  };
+  const release = (pitch: number): void => {
+    const target = current;
+    if (!target || !sounding.has(pitch)) return;
+    target.triggerRelease(midiToNoteName(pitch), Tone.immediate());
+    sounding.delete(pitch);
   };
 
   // V401-01: 「MIDI 鍵盤の同期音」 off cuts what is sounding at once. Every screen that shows a MIDI keyboard
@@ -212,26 +227,27 @@ export async function createMidiInputPianoMonitor(options: MidiInputPianoMonitor
           .sort((left, right) => left - right),
       );
       // The keys the input holds are remembered even while no instrument can play them yet.
-      desired = next;
+      desired = new Map([...next].map((note) => [note, undefined]));
       if (getMidiMonitorMuted()) {
         if (sounding.size > 0 || desired.size > 0) stop();
         return;
       }
-      const target = current;
-      // The other sound is still loading: the notes pressed meanwhile are let go of instead of being played late.
-      if (!target) {
+      if (!current) {
         sounding = new Set();
         return;
       }
-      // Physical input uses the current audio time, without preview scheduling look-ahead.
-      const at = Tone.immediate();
-      for (const note of sounding) {
-        if (!next.has(note)) target.triggerRelease(midiToNoteName(note), at);
-      }
-      for (const note of next) {
-        if (!sounding.has(note)) target.triggerAttack(midiToNoteName(note), at, 0.68);
-      }
-      sounding = next;
+      for (const note of [...sounding]) if (!next.has(note)) release(note);
+      for (const note of next) attack(note, undefined);
+    },
+    noteOn(pitch, velocity, receivedAtMs) {
+      if (disposed || !Number.isInteger(pitch) || pitch < 0 || pitch > 127) return;
+      desired.set(pitch, velocity);
+      attack(pitch, velocity, receivedAtMs);
+    },
+    noteOff(pitch) {
+      if (disposed) return;
+      desired.delete(pitch);
+      release(pitch);
     },
     stop,
     dispose() {
@@ -252,58 +268,72 @@ export async function createMidiInputPianoMonitor(options: MidiInputPianoMonitor
   };
 }
 
-async function createPianoMonitorInstrument(): Promise<MonitorInstrument> {
-  const urls = Object.fromEntries(
-    Object.entries(PIANO_SAMPLE_FILES).map(([note, fileName]) => {
-      const url = bundledPianoSamples[`./assets/salamander-piano/${fileName}`];
-      if (!url) {
-        throw new Error(`Bundled Salamander piano sample is missing: ${fileName}`);
-      }
-      return [note, url];
-    }),
-  );
-  const output = new Tone.Gain(1);
-  const sampler = new Tone.Sampler({ urls, release: 0.8 });
-  const highpass = new Tone.Filter({ frequency: 35, type: "highpass" });
-  const compressor = new Tone.Compressor({ threshold: -18, ratio: 3 });
-  sampler.chain(highpass, compressor, output);
-  output.toDestination();
-  sampler.volume.value = -8;
+/** V431j M4 / V431k: a MIDI velocity as the 0..1 gain the instruments take; an absent velocity keeps 0.68. */
+function gainVelocity(velocity: number | undefined): number {
+  if (velocity === undefined || !Number.isFinite(velocity)) return DEFAULT_KEY_VELOCITY_GAIN;
+  return midiVelocityGain(velocity);
+}
 
+/**
+ * V431j M2 / V431k / V431n: how loud each monitor instrument's output is. The piano no longer passes a
+ * Compressor (its fixed look-ahead was ~6ms). The electric piano is at 1.0 so its everyday chord is the
+ * old size again; the soft clip above -6 dBFS catches the peaks that used to reach +5.5 dBFS.
+ *
+ * V431n: the piano used to stay at 0.36, which made a velocity-80 four-note chord 9.3 dB quieter than
+ * the progression's own playback (the author's "the piano feels small"). The author asked for those two
+ * to be within ±2 dB, so the gain is 1.05 (0.36 plus the measured 9.3 dB). After the soft clip the
+ * velocity-127 eight-note peak is about -2.3 dBFS, so the stronger gain does not clip.
+ */
+const PIANO_MONITOR_GAIN = 1.05;
+const ELECTRIC_PIANO_MONITOR_GAIN = 1;
+export { ELECTRIC_PIANO_MONITOR_GAIN, PIANO_MONITOR_GAIN };
+
+async function createPianoMonitorInstrument(): Promise<MonitorInstrument> {
+  const output = new Tone.Gain(PIANO_MONITOR_GAIN);
+  const softClip = createMonitorSoftClip();
+  output.connect(softClip);
+  softClip.toDestination();
+  const highpass = new Tone.Filter({ frequency: 35, type: "highpass" });
+  highpass.connect(output);
+  let instrument: PreviewInstrument;
   try {
-    await waitForSamples();
+    // The decoded samples are the preview's cache; the monitor keeps its own release and 35Hz highpass.
+    instrument = await createCachedPianoInstrument(highpass, { release: 0.8 });
   } catch (error) {
-    sampler.dispose();
     highpass.dispose();
-    compressor.dispose();
     output.dispose();
+    softClip.dispose();
     throw error;
   }
 
   return {
     sound: "piano",
     output,
-    triggerAttack: (note, at, velocity) => sampler.triggerAttack(note, at, velocity),
-    triggerRelease: (note, at) => sampler.triggerRelease(note, at),
-    releaseAll: (at) => sampler.releaseAll(at),
+    softClip,
+    triggerAttack: (note, at, velocity) => instrument.triggerAttack?.(note, at, velocity),
+    triggerRelease: (note, at) => instrument.triggerRelease?.(note, at),
+    releaseAll: (at) => instrument.releaseAll(at),
     dispose() {
-      sampler.dispose();
+      instrument.dispose();
       highpass.dispose();
-      compressor.dispose();
       output.dispose();
+      softClip.dispose();
     },
   };
 }
 
 /** The preview's own electric piano instrument (four Samplers and the auto-pan), through a gain this monitor owns. */
 async function createElectricPianoMonitorInstrument(): Promise<MonitorInstrument> {
-  const output = new Tone.Gain(1);
-  output.toDestination();
+  const output = new Tone.Gain(ELECTRIC_PIANO_MONITOR_GAIN);
+  const softClip = createMonitorSoftClip();
+  output.connect(softClip);
+  softClip.toDestination();
   let instrument: PreviewInstrument;
   try {
     instrument = await createElectricPianoInstrument(output);
   } catch (error) {
     output.dispose();
+    softClip.dispose();
     throw error;
   }
   const triggerAttack = instrument.triggerAttack;
@@ -311,38 +341,22 @@ async function createElectricPianoMonitorInstrument(): Promise<MonitorInstrument
   if (!triggerAttack || !triggerRelease) {
     instrument.dispose();
     output.dispose();
+    softClip.dispose();
     throw new Error("Electric piano monitor instrument does not support held notes.");
   }
   return {
     sound: "electric-piano",
     output,
+    softClip,
     triggerAttack: (note, at, velocity) => triggerAttack.call(instrument, note, at, velocity),
     triggerRelease: (note, at) => triggerRelease.call(instrument, note, at),
     releaseAll: (at) => instrument.releaseAll(at),
     dispose() {
       instrument.dispose();
       output.dispose();
+      softClip.dispose();
     },
   };
-}
-
-function waitForSamples(timeoutMs = 10_000): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timeout = globalThis.setTimeout(
-      () => reject(new Error("Bundled piano samples did not preload before timeout.")),
-      timeoutMs,
-    );
-    Tone.loaded().then(
-      () => {
-        globalThis.clearTimeout(timeout);
-        resolve();
-      },
-      (error) => {
-        globalThis.clearTimeout(timeout);
-        reject(error);
-      },
-    );
-  });
 }
 
 function midiToNoteName(midi: number): string {

@@ -190,6 +190,8 @@ test("P5.33 supports all eight acceptance chords in every base/modifier combinat
     if (await tensionBox.isEnabled()) await tensionBox.setChecked(tension);
     await menu.getByTestId("voicing-loop-shape-spread").setChecked(spread);
     await page.keyboard.press("Escape");
+    // The closing menu leaves after its exit fade; the next shape is chosen from a fresh menu, not from that one.
+    await expect(workspace.getByTestId("voicing-loop-shape-menu")).toHaveCount(0);
     await expect(workspace.getByText(/個のコードを再生できません/)).toHaveCount(0);
     await expect(workspace.getByTestId("voicing-loop-transport").getByRole("button", {
       name: "開始",

@@ -30,3 +30,18 @@ export function heldNotes(state: LiveNoteState): number[] {
 export function sustainedNotes(state: LiveNoteState): number[] {
   return [...state.sustained].map((key) => parseNoteKey(key).note).sort((left, right) => left - right);
 }
+
+/** V431j: did a batch leave the note state exactly as it was? (The store then keeps the same object.) */
+export function sameLiveNoteState(left: LiveNoteState, right: LiveNoteState): boolean {
+  if (left === right) return true;
+  if (left.held.size !== right.held.size || left.sustained.size !== right.sustained.size
+    || left.pedalByChannel.size !== right.pedalByChannel.size) return false;
+  for (const [key, note] of left.held) {
+    const other = right.held.get(key);
+    if (!other || other.count !== note.count || other.velocity !== note.velocity
+      || other.sinceMs !== note.sinceMs || other.lastEventMs !== note.lastEventMs) return false;
+  }
+  for (const key of left.sustained) if (!right.sustained.has(key)) return false;
+  for (const [channel, on] of left.pedalByChannel) if (right.pedalByChannel.get(channel) !== on) return false;
+  return true;
+}

@@ -7,9 +7,14 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("LOOP_VAULT_PLAYWRIGHT_PORT must be a valid TCP port");
 }
 const baseURL = `http://127.0.0.1:${port}`;
+// V431s E-1: video and trace are retained only when a failure may need them. A local FULL run otherwise pays for
+// WebM encoding and DOM snapshots on every passing test; re-run a failed spec with LV_PW_DEBUG_ARTIFACTS=1.
+const debugArtifacts = Boolean(process.env.CI || process.env.LV_PW_DEBUG_ARTIFACTS === "1");
 
 export default defineConfig({
   testDir: "./e2e",
+  // V432-R: stops the run when the server is not serving the fixture build of this commit (a reused preview).
+  globalSetup: "./e2e/global-setup.mjs",
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -37,9 +42,9 @@ export default defineConfig({
     colorScheme: "dark",
     locale: "ja-JP",
     timezoneId: "Asia/Tokyo",
-    trace: "retain-on-failure",
+    trace: debugArtifacts ? "retain-on-failure" : "off",
     screenshot: "only-on-failure",
-    video: "retain-on-failure",
+    video: debugArtifacts ? "retain-on-failure" : "off",
   },
   projects: [
     {

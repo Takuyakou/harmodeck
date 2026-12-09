@@ -6,18 +6,13 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     ignore:
-      - dependency-name: "@tauri-apps/plugin-opener"
-        versions: [">=2.6"]
+      - dependency-name: "typescript"
+        versions: [">=7"]
   - package-ecosystem: cargo
     directory: "/src-tauri"
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    ignore:
-      - dependency-name: "windows-core"
-        versions: [">=0.63"]
-      - dependency-name: "windows"
-        versions: [">=0.63"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:

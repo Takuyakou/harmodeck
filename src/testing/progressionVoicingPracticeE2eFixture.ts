@@ -165,6 +165,10 @@ export function progressionVoicingPracticeE2eFixture(search: string): Progressio
       initialSelection: "basic-full",
     };
   }
+  if (status === "v431m-video") {
+    // V431m: the author's video — 12 cards of two beats in D major, so cards 3 and 4 make one bar.
+    return oneSelection("basic-full", v431mVideoSnapshot());
+  }
   if (status === "p533-extended-reductions") {
     return oneSelection("basic-full", p533ExtendedReductionSnapshot());
   }
@@ -230,6 +234,40 @@ function vl09LayoutSnapshot(): ProgressionVoicingPracticeSnapshot {  const label
         chord: Object.freeze(chord), playbackChoice: "SOURCE" as const,
         ...(index % 4 === 0 ? { sourceNeedsReview: true } : {}),
         voicing: Object.freeze({ kind: "source-midi" as const, midiNotes: Object.freeze([...midiNotes]) }),
+      });
+    })),
+  });
+}
+
+/** V431m: the author's video, 12 two-beat cards in D major; cards 3 and 4 (Em9, Em11) are one bar. */
+function v431mVideoSnapshot(): ProgressionVoicingPracticeSnapshot {
+  const labels = [
+    "Cmaj9", "Bm9", "Em9", "Em11", "Gmaj9", "F#m7",
+    "Bm11", "Em9", "A13", "Dmaj9", "Gadd9", "Dmaj7",
+  ] as const;
+  return Object.freeze({
+    version: 1,
+    fingerprint: "v431m-video-e2e",
+    source: { kind: "vault" as const, reference: { ideaId: "v431m-e2e", blockId: "video" } },
+    selection: "basic-full" as const,
+    key: "D major",
+    bpm: 100,
+    meter: { numerator: 4 as const, denominator: 4 as const },
+    lengthBeats: labels.length * 2,
+    spans: Object.freeze(labels.map((_, eventIndex) => Object.freeze({
+      kind: "chord" as const,
+      eventIndex,
+      startBeat: eventIndex * 2,
+      durationBeats: 2,
+    }))),
+    events: Object.freeze(labels.map((label, index) => {
+      const chord = parseChordLabel(label);
+      if (!chord) throw new Error(`V431m fixture did not parse: ${label}`);
+      return Object.freeze({
+        id: `v431m-event-${index + 1}`,
+        startBeat: index * 2,
+        durationBeats: 2,
+        chord: Object.freeze(chord),
       });
     })),
   });

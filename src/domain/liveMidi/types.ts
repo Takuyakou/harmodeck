@@ -21,6 +21,21 @@ export interface LiveMidiDomainEvent {
   data2: number;
 }
 
+/**
+ * V431j: one sounding change inside a batch, in event order. The store folds a batch into the note state once
+ * for the UI, and hands these to the keyboard instruments so a note pressed and released inside one batch still
+ * sounds (a plain note-state difference would miss it).
+ */
+export interface LiveMidiSoundEvent {
+  readonly kind: "attack" | "release";
+  /** The MIDI pitch. */
+  readonly note: number;
+  /** MIDI velocity 1..127 for an attack; 0 for a release. */
+  readonly velocity: number;
+  readonly timestampMs: number;
+  readonly receivedAtMs?: number;
+}
+
 export interface LiveChordAlternative {
   chord: ChordSymbol;
   score: number;

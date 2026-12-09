@@ -67,9 +67,11 @@ const chordContextHistoryEntrySchema: z.ZodType<ChordContextHistoryEntry> = z.ob
   source: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("generated"), safeLabel: z.literal("Generated progression") }).strict(),
     z.object({ kind: z.literal("vault"), safeLabel: z.string().min(1).max(160), reference: z.object({ ideaId: z.string().min(1).max(200), blockId: z.string().min(1).max(200) }).strict() }).strict(),
+    // V431-A §3: a preset question's history (the domain has always made these; the file now accepts them).
+    z.object({ kind: z.literal("preset"), safeLabel: z.string().min(1).max(160), presetId: z.string().min(1).max(200), catalogVersion: z.string().min(1).max(200) }).strict(),
   ]),
   snapshotSignature: z.string().regex(/^(?:chord-context-snapshot-v1:)?[a-f0-9]{8,128}$/),
-  section: z.object({ id: z.string().min(1).max(200), startBar: z.number().int().positive(), endBar: z.number().int().positive(), lengthBeats: z.union([z.literal(4), z.literal(8)]) }).strict(),
+  section: z.object({ id: z.string().min(1).max(200), startBar: z.number().int().positive(), endBar: z.number().int().positive(), lengthBeats: z.union([z.literal(4), z.literal(8), z.literal(16), z.literal(32), z.literal(48)]) }).strict(),
   originalBpm: z.number().finite().min(30).max(240),
   effectiveBpm: z.number().finite().min(30).max(240),
   listenMode: z.enum(["bass-only", "chords-only", "bass-and-chords", "bass-chords-and-metronome"]),

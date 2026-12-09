@@ -754,6 +754,12 @@ export function ProgressionVoicingPracticeView({
     };
   }, [countInBars, previewSound, sourceSnapshot]);
 
+  // V431u: the bank the next audition will strike is made before it is needed — when the screen opens and when
+  // the sound changes — so a card press never waits for an instrument.
+  useEffect(() => {
+    void transportRef.current?.prepareAudition?.(previewSound);
+  }, [previewSound]);
+
   // P23-06: the practice plays at the app-wide BPM. When it changes (here or in the header), the clock and the transport follow.
   useEffect(() => {
     if (!snapshot || !clockState || clockState.bpm === globalBpm) return;

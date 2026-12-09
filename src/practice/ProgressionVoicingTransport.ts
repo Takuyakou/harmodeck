@@ -1,4 +1,6 @@
 import * as Tone from "tone";
+import { immediateAudioTime } from "../audio/audibleClock";
+import { createVoicingSoftClip } from "../audio/monitorSoftClip";
 import {
   createPreviewInstrument,
   type PreviewInstrument,
@@ -11,7 +13,9 @@ import {
   MAX_FADING_INSTRUMENTS,
   PREVIEW_STOP_FADE_SECONDS,
   PREVIEW_STOP_RETIRE_MS,
+  holdGainAt,
   rampOutputGain,
+  traceGainRamp,
 } from "../audio/outputFade";
 import type {
   ProgressionPracticeVoicingPlan,
@@ -41,6 +45,14 @@ export interface ProgressionVoicingTransportStartOptions {
   readonly onTransportBeat: (absoluteBeat: number, audioTime: number) => void;
 }
 
+/** V431m: the gains the e2e reads 遯ｶ繝ｻthe reference gate, the audition voices and the body after the instrument. */
+export interface ProgressionVoicingOutputGains {
+  readonly reference: number;
+  readonly auditions: readonly number[];
+  readonly body: number;
+  readonly activeNotes: number;
+}
+
 export interface ProgressionVoicingTransportPort {
   start(options: ProgressionVoicingTransportStartOptions): Promise<void>;
   updatePlan(
@@ -60,11 +72,15 @@ export interface ProgressionVoicingTransportPort {
   /** P29-01: the next attack plays only this part of the reference voicing. */
   setReferencePart?(part: "all" | "bass" | "upper"): void;
   audition(midiNotes: readonly number[], sound?: PreviewSound): Promise<void>;
+  /** V431u: makes the bank the next audition will strike, so the press itself never waits for an instrument. */
+  prepareAudition?(sound?: PreviewSound): Promise<void>;
   readonly supportsSeek?: boolean;
   setLoopBounds?(bounds: { readonly startBeat: number; readonly endBeat: number } | undefined): boolean;
   seek?(eventIndex: number): { readonly status: "running" | "paused" | "count-in"; readonly absoluteBeat: number } | undefined;
   /** P24-01 H-3: a rest card has no chord event, so the pause needs the card's head as a beat. */
   seekBeat?(beat: number): { readonly status: "running" | "paused" | "count-in"; readonly absoluteBeat: number } | undefined;
+  /** V431m (fixture builds only): what the three outputs hold now, for the burst measurement. */
+  readOutputGains?(): ProgressionVoicingOutputGains;
 }
 
 
@@ -94,18 +110,33 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   private loopBounds?: { readonly startBeat: number; readonly endBeat: number };
   private pendingLoopChange?: { readonly id: number; readonly toneBeat: number };
   private voicingInstrument?: PreviewInstrument;
+  // V431m: the body after the instrument, before the reference gate. Always 1; the e2e reads it so a
+  // silent picture can say whether the instrument or the gate is the one at zero.
+  private voicingOutput?: Tone.Gain;
   // After all instrument effects: release envelopes/reverb must not fill rests.
   private referenceOutput?: Tone.Gain;
+  /** V431m: when the last scheduled fade of the reference gate ends (audio time), so the next gate can cut it. */
+  private referenceFadeEnd?: number;
   private latestScheduledAudioTime = 0;
   private voicingSound?: PreviewSound;
-  private readonly auditionVoices: Array<AuditionVoice | undefined> = [undefined, undefined];
-  private auditionVoiceIndex = -1;
+  /** V431u: the screen's one output (a 0.9 soft shoulder) that the accompaniment and every audition join. */
+  private voicingMaster?: Tone.Gain;
+  /**
+   * V431u (author's decision): a bank is never struck twice. `activeAudition` is the one sounding and
+   * `spareAudition` is made but never struck, so the next press has an instrument ready. A bank that has sounded
+   * is faded out and thrown away; it is never used for another chord.
+   */
+  private activeAudition?: AuditionVoice;
+  private spareAudition?: AuditionVoice;
+  private auditionSpareBuilding?: PreviewSound;
+  private auditionSpareGeneration = 0;
   private auditionGeneration = 0;
   private readonly retiringAuditions: Array<{ voice: AuditionVoice; timer: ReturnType<typeof globalThis.setTimeout> }> = [];
   private clickSynth?: Tone.Synth;
   /** P24-01 H-3: outputs that are fading out before they are thrown away (at most MAX_FADING_INSTRUMENTS). */
   private readonly retiringOutputs: Array<{
     readonly instrument?: PreviewInstrument;
+    readonly body?: Tone.Gain;
     readonly output?: Tone.Gain;
     readonly timer: ReturnType<typeof globalThis.setTimeout>;
   }> = [];
@@ -131,6 +162,21 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
 
   constructor(v2 = false) {
     this.v2 = v2;
+    if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
+      (window as typeof window & { __lvVoicingOutputGains?: () => ProgressionVoicingOutputGains })
+        .__lvVoicingOutputGains = () => this.readOutputGains();
+    }
+  }
+
+  /** V431m: the three gains and the notes actually held, read at Tone's now (the scheduler's clock). */
+  readOutputGains(): ProgressionVoicingOutputGains {
+    const value = (gain: Tone.Gain | undefined) => (gain ? gain.gain.value : 0);
+    return {
+      reference: value(this.referenceOutput),
+      auditions: [value(this.activeAudition?.output), value(this.spareAudition?.output)],
+      body: value(this.voicingOutput),
+      activeNotes: this.activeNotes.size,
+    };
   }
 
   get supportsSeek(): boolean { return this.v2; }
@@ -161,8 +207,10 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     }
 
     const sound = options.sound ?? "electric-piano";
-    this.referenceOutput = new Tone.Gain(0).toDestination();
-    const voicingInstrumentPromise = createPreviewInstrument(sound, this.referenceOutput);
+    this.referenceOutput = new Tone.Gain(0);
+    this.referenceOutput.connect(this.ensureVoicingMaster());
+    this.voicingOutput = new Tone.Gain(1).connect(this.referenceOutput);
+    const voicingInstrumentPromise = createPreviewInstrument(sound, this.voicingOutput);
     this.startingGeneration = undefined;
 
     const countInBeats = options.countInBars * (this.v2
@@ -461,46 +509,135 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     await Tone.start();
     if (generation !== this.auditionGeneration || this.startingGeneration !== undefined) return;
 
-    // Two reusable voice groups isolate the outgoing chord from the next
-    // attack. Each group has its own gain envelope; rapid clicks cannot pile
-    // up an unbounded number of instrument graphs.
-    const nextIndex = (this.auditionVoiceIndex + 1) % this.auditionVoices.length;
-    let voice = this.auditionVoices[nextIndex];
-    if (!voice || voice.sound !== sound) {
-      if (voice) this.retireAuditionVoice(voice);
-      this.auditionVoices[nextIndex] = undefined;
-      const output = new Tone.Gain(0).toDestination();
-      try {
-        const instrument = await createPreviewInstrument(sound, output);
-        if (generation !== this.auditionGeneration || this.startingGeneration !== undefined) {
-          instrument.dispose();
-          output.dispose();
-          return;
-        }
-        voice = { instrument, output, sound };
-        this.auditionVoices[nextIndex] = voice;
-      } catch (error) {
-        output.dispose();
-        throw error;
+    // V431u (author's decision): a bank is never struck twice. Reusing one brought the released previous chord
+    // back up under the new one (the electric piano releases over 0.25 s, the piano over 1 s), which summed two or
+    // three chords and was wrong as an audition, not only as a level. The press takes the spare 遯ｶ繝ｻa bank made but
+    // never sounded; if it is not ready yet (a very fast burst) one is made here, in place, never reused.
+    let voice = this.spareAudition?.sound === sound ? this.spareAudition : undefined;
+    this.trace({ at: "pressed", generation, sound, spare: Boolean(voice), notes: [...midiNotes], clock: this.clockNow() });
+    const stale = voice ? undefined : this.spareAudition;
+    this.spareAudition = undefined;
+    // A spare made for the other sound never sounds: throw it away rather than leave it in the graph.
+    if (stale) { this.trace({ at: "dispose-stale-spare", clock: this.clockNow() }); this.disposeAuditionVoiceNow(stale); }
+    if (!voice) {
+      this.trace({ at: "build-start", clock: this.clockNow() });
+      const built = await this.createAuditionVoice(sound);
+      this.trace({ at: "build-end", clock: this.clockNow() });
+      if (generation !== this.auditionGeneration || this.startingGeneration !== undefined) {
+        // V431x 1-3: a turn of an old generation removes nothing and throws nothing away; its instrument waits
+        // as the spare for the next press.
+        this.trace({ at: "early-return", keepAsSpare: true, clock: this.clockNow() });
+        this.spareAudition = this.spareAudition ?? built;
+        return;
       }
+      voice = built;
     }
-    if (generation !== this.auditionGeneration) return;
+    if (generation !== this.auditionGeneration) {
+      this.trace({ at: "early-return", keepAsSpare: false, clock: this.clockNow() });
+      this.spareAudition = this.spareAudition ?? voice;
+      return;
+    }
     const now = Tone.now();
-    const previous = this.auditionVoices[this.auditionVoiceIndex];
-    if (previous && previous !== voice) this.fadeAuditionVoice(previous, now);
-    // The selected bank may still be finishing its fade from two clicks ago.
-    // Bring it down smoothly before its new attack instead of snapping gain.
+    const previous = this.activeAudition;
+    this.activeAudition = voice;
+    // V431x 1-3: the outgoing chord goes at the same time the new chord is placed, on the same clock 窶・never
+    // before it. Until the new one can sound, the old one keeps sounding.
+    const chordAt = now + AUDITION_ATTACK_SECONDS;
+    if (previous) {
+      this.trace({ at: "fade-previous", atTime: chordAt, clock: this.clockNow() });
+      this.retireAuditionVoice(previous, chordAt);
+    }
+    this.trace({ at: "place-chord", sound, generation, atTime: chordAt, clock: this.clockNow() });
+    // The bank has never sounded, so its output is still 0: the new chord keeps the same 5 ms attack and 12 ms
+    // fade-in as before, and nothing of an earlier chord can come up under it.
     const gain = voice.output.gain;
-    rampOutputGain(voice.output, 0, now, now + AUDITION_ATTACK_SECONDS, true);
-    voice.instrument.releaseAll(now);
+    // V431z §1: a spare bank has never sounded, but hold its gain where it is all the same — a plain
+    // `cancelScheduledValues` on a running ramp puts the value back to where the ramp started (a click).
+    holdGainAt(gain, now);
+    gain.setValueAtTime(0, now);
     voice.instrument.triggerAttackRelease(
       midiNotes.map(midiToNoteName),
       2,
-      now + AUDITION_ATTACK_SECONDS,
+      chordAt,
       0.72,
     );
-    gain.linearRampToValueAtTime(1, now + AUDITION_ATTACK_SECONDS + AUDITION_FADE_SECONDS);
-    this.auditionVoiceIndex = nextIndex;
+    gain.linearRampToValueAtTime(1, chordAt + AUDITION_FADE_SECONDS);
+    // The next press must not wait for an instrument.
+    void this.prepareAudition(sound);
+  }
+
+  /** V431u: makes the bank the next audition will strike (a press, a sound change, or the screen opening). */
+  async prepareAudition(sound: PreviewSound = "electric-piano"): Promise<void> {
+    if (this.spareAudition?.sound === sound || this.auditionSpareBuilding === sound) return;
+    const generation = ++this.auditionSpareGeneration;
+    this.auditionSpareBuilding = sound;
+    try {
+      const voice = await this.createAuditionVoice(sound);
+      if (generation !== this.auditionSpareGeneration) {
+        this.disposeAuditionVoiceNow(voice);
+        return;
+      }
+      const old = this.spareAudition;
+      this.spareAudition = voice;
+      if (old) this.disposeAuditionVoiceNow(old);
+    } catch {
+      // The press builds one in place; nothing to keep here.
+    } finally {
+      if (this.auditionSpareBuilding === sound) this.auditionSpareBuilding = undefined;
+    }
+  }
+
+  /** V431x 1-1 (fixture builds only): every turn's times, to line them up with the recording's runs of zeros. */
+  private readonly auditionTrace: Record<string, unknown>[] = [];
+
+  private trace(entry: Record<string, unknown>): void {
+    if (import.meta.env.VITE_P527_E2E_FIXTURE !== "1" || typeof window === "undefined") return;
+    this.auditionTrace.push(entry);
+    (window as typeof window & { __lvAuditionTrace?: unknown }).__lvAuditionTrace = this.auditionTrace;
+  }
+
+  private clockNow(): number {
+    try {
+      return Tone.getContext().rawContext.currentTime;
+    } catch {
+      return 0;
+    }
+  }
+
+  private async createAuditionVoice(sound: PreviewSound): Promise<AuditionVoice> {
+    const output = new Tone.Gain(0);
+    output.connect(this.ensureVoicingMaster());
+    try {
+      const instrument = await createPreviewInstrument(sound, output);
+      return { instrument, output, sound };
+    } catch (error) {
+      output.dispose();
+      throw error;
+    }
+  }
+
+  /** A bank that has never sounded has no wave to cut: it can be thrown away at once. */
+  private disposeAuditionVoiceNow(voice: AuditionVoice): void {
+    voice.instrument.dispose();
+    voice.output.dispose();
+  }
+
+  /**
+   * V431u ・ゑｽｧ4: one output for the whole screen, after both the accompaniment and the auditions. With the previous
+   * chord gone, what is left above 1.0 is the accompaniment and the audition overlapping; a shoulder above 0.9
+   * rounds that instead of letting it clip, and leaves everything below 0.9 exactly as it is.
+   */
+  private ensureVoicingMaster(): Tone.Gain {
+    if (!this.voicingMaster) {
+      const master = new Tone.Gain(1);
+      master.chain(createVoicingSoftClip(), Tone.getDestination());
+      this.voicingMaster = master;
+      // V431v: the fixture build also taps this node, so clicks and dropouts can be read before the shoulder.
+      if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
+        (window as typeof window & { __lvVoicingPreClip?: Tone.Gain }).__lvVoicingPreClip = master;
+      }
+    }
+    return this.voicingMaster;
   }
 
   private loopStart(): number { return this.loopBounds?.startBeat ?? 0; }
@@ -597,12 +734,17 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     const toneBeat = this.transport.ticks / this.transport.PPQ;
     const logical = this.logicalBeat(toneBeat);
     const previousLoop = Math.floor(Math.max(0, logical - this.countInBeats) / this.loopLength());
+    // V431m: one press fades the old chord and opens the gate at the new chord's head. The fade has to be
+    // over before that head: the old code left a "gain 0 at +30ms" event behind, so the new chord and every
+    // chord after it played into a zero output.
+    const now = Tone.now();
+    const head = now + 0.01;
     this.projectionEpoch += 1;
     this.clearPending();
-    this.closeReferenceOutput(Tone.now(), true);
+    this.fadeReferenceOutputBefore(head);
     this.releaseVoices();
     this.auditionGeneration += 1;
-    this.fadeAuditions(Tone.now());
+    this.fadeAuditions(now);
     if (wasCountIn) {
       const remainPaused = this.paused;
       this.transport.pause();
@@ -613,7 +755,7 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
       this.resetRollingCursor(target);
       this.paused = remainPaused;
       if (!remainPaused) this.transport.start("+0.05");
-      options.onTransportBeat(0, remainPaused ? Tone.now() : Tone.now() + 0.05);
+      options.onTransportBeat(0, remainPaused ? now : now + 0.05);
       return { status: remainPaused ? "paused" : "count-in", absoluteBeat: 0 };
     }
     this.originToneBeat = toneBeat;
@@ -622,8 +764,8 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     this.resetRollingCursor(target);
     this.skipCurrentRollingAttack(eventIndex);
     const absoluteBeat = this.countInBeats + previousLoop * this.loopLength() + target - this.loopStart();
-    options.onTransportBeat(absoluteBeat, Tone.now());
-    if (!this.paused) this.attackCurrentVoicing(absoluteBeat, Tone.now() + 0.01);
+    options.onTransportBeat(absoluteBeat, head);
+    if (!this.paused) this.attackCurrentVoicing(absoluteBeat, head);
     return { status: this.paused ? "paused" : "running", absoluteBeat };
   }
 
@@ -729,6 +871,7 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     this.scheduleIds = [];
     this.clearPending();
     this.disposeInstruments();
+    this.referenceFadeEnd = undefined;
     this.ownsTransport = false;
     this.running = false;
     this.paused = false;
@@ -762,18 +905,30 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
 
   private retireVoicingOutput(): void {
     const instrument = this.voicingInstrument;
+    const body = this.voicingOutput;
     const output = this.referenceOutput;
     this.voicingInstrument = undefined;
+    this.voicingOutput = undefined;
     this.referenceOutput = undefined;
     this.voicingSound = undefined;
-    if (!instrument && !output) return;
+    this.referenceFadeEnd = undefined;
+    if (!instrument && !output) {
+      body?.dispose();
+      return;
+    }
     const now = Tone.now();
     if (output) rampOutputGain(output, 0, now, now + PREVIEW_STOP_FADE_SECONDS, true);
     instrument?.releaseAll(now);
     const retirement = {
       ...(instrument === undefined ? {} : { instrument }),
+      ...(body === undefined ? {} : { body }),
       ...(output === undefined ? {} : { output }),
-      timer: globalThis.setTimeout(() => this.disposeRetiredOutput(retirement), PREVIEW_STOP_RETIRE_MS),
+      // V431v: the fade is on the audio clock (Tone.now() is a lookahead ahead of the wall clock), so the retire
+      // window starts after the fade has actually run — the same drift V431u fixed for the audition banks.
+      timer: globalThis.setTimeout(
+        () => this.disposeRetiredOutput(retirement),
+        Math.ceil(Math.max(0, (now - immediateAudioTime()) * 1000) + PREVIEW_STOP_RETIRE_MS),
+      ),
     };
     this.retiringOutputs.push(retirement);
     // A burst of stops: only so many may be fading at once.
@@ -787,6 +942,7 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     const index = this.retiringOutputs.indexOf(retirement);
     if (index >= 0) this.retiringOutputs.splice(index, 1);
     retirement.instrument?.dispose();
+    retirement.body?.dispose();
     retirement.output?.dispose();
   }
 
@@ -796,16 +952,23 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   }
 
   private fadeAuditions(time: number): void {
-    for (const voice of this.auditionVoices) if (voice) this.fadeAuditionVoice(voice, time);
+    const active = this.activeAudition;
+    if (!active) return;
+    this.activeAudition = undefined;
+    this.retireAuditionVoice(active, time);
   }
 
-  private retireAuditionVoice(voice: AuditionVoice): void {
-    this.fadeAuditionVoice(voice, Tone.now());
+  private retireAuditionVoice(voice: AuditionVoice, time = Tone.now()): void {
+    this.fadeAuditionVoice(voice, time);
+    // The fade is scheduled on the audio clock, which runs `Tone.now()`'s lookahead ahead of the wall clock: a plain
+    // 24 ms timer would throw the bank away before the fade had even begun (it cut the wave — clicks and dropouts).
+    // Wait for the fade in audio time, then the retire window.
+    const lookaheadMs = Math.max(0, (time - immediateAudioTime()) * 1000);
     const retirement = {
       voice,
       timer: globalThis.setTimeout(() => {
         this.disposeRetiredAudition(retirement);
-      }, AUDITION_RETIRE_MS),
+      }, Math.ceil(lookaheadMs + AUDITION_RETIRE_MS)),
     };
     this.retiringAuditions.push(retirement);
     // At most two fading banks can survive a burst of stop/seek operations.
@@ -816,17 +979,27 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     globalThis.clearTimeout(retirement.timer);
     const index = this.retiringAuditions.indexOf(retirement);
     if (index >= 0) this.retiringAuditions.splice(index, 1);
-    retirement.voice.instrument.dispose();
-    retirement.voice.output.dispose();
+    // V431y: which bank goes when. A bank thrown away before its fade has run cuts the wave.
+    this.trace({ at: "dispose-retired", clock: this.clockNow() });
+    this.disposeAuditionVoiceNow(retirement.voice);
   }
 
   private disposeAuditionInstrument(): void {
-    for (let index = 0; index < this.auditionVoices.length; index += 1) {
-      const voice = this.auditionVoices[index];
-      if (voice) this.retireAuditionVoice(voice);
-      this.auditionVoices[index] = undefined;
+    const active = this.activeAudition;
+    this.activeAudition = undefined;
+    if (active) {
+      // V431y §2: stopping the screen (a sound switch, a re-seek) is read as "how the previous sound stops", so
+      // the time its fade starts is on the same trace as the chord times.
+      const at = Tone.now();
+      this.trace({ at: "stop-audition", atTime: at, clock: this.clockNow() });
+      this.retireAuditionVoice(active, at);
     }
-    this.auditionVoiceIndex = -1;
+    const spare = this.spareAudition;
+    this.spareAudition = undefined;
+    // The spare never sounded, so it can go at once.
+    if (spare) this.disposeAuditionVoiceNow(spare);
+    this.auditionSpareGeneration += 1;
+    this.auditionSpareBuilding = undefined;
   }
 
   private attackCurrentVoicing(absoluteBeat: number, time: number): void {
@@ -889,25 +1062,55 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
       // P24-01 H-3: read the sounding level before cancelling the schedule, then fade out
       // over the stop window instead of cutting the wave (which is heard as a click).
       rampOutputGain(output, 0, time, time + PREVIEW_STOP_FADE_SECONDS, true);
+      this.referenceFadeEnd = time + PREVIEW_STOP_FADE_SECONDS;
       return;
     }
     // A rest or a chord boundary inside the music keeps the short 3ms gate.
     const now = Tone.now();
     const rampStart = Math.max(now, time - 0.003);
     rampOutputGain(output, 0, rampStart, Math.max(time, rampStart + 0.003));
+    this.referenceFadeEnd = Math.max(time, rampStart + 0.003);
+  }
+
+  /**
+   * V431m: fades the old chord to zero *before* `deadline`, so the gate can be 1 at the new chord's head.
+   * V431t: the fade now ends *at* the head, not 1 ms before it. The gap that was left there was a run of exact
+   * zeros in the output (a dropout) and the step back up at the head was a click on every card press.
+   */
+  private fadeReferenceOutputBefore(deadline: number): void {
+    const output = this.referenceOutput;
+    if (!output) return;
+    const now = Tone.now();
+    const end = Math.max(now + 0.001, deadline);
+    this.latestScheduledAudioTime = Math.max(this.latestScheduledAudioTime, end);
+    this.referenceFadeEnd = end;
+    rampOutputGain(output, 0, now, end, true);
   }
 
   private scheduleReferenceGate(value: 0 | 1, time: number): void {
     const gain = this.referenceOutput?.gain;
-    if (!gain) return;
+    if (!gain || !this.referenceOutput) return;
     const now = Tone.now();
     this.latestScheduledAudioTime = Math.max(this.latestScheduledAudioTime, time);
     if (value === 0) {
       const rampStart = Math.max(now, time - 0.003);
-      rampOutputGain(this.referenceOutput!, 0, rampStart, Math.max(time, rampStart + 0.003));
-    } else {
-      rampOutputGain(this.referenceOutput!, 1, time, time + AUDITION_ATTACK_SECONDS);
+      rampOutputGain(this.referenceOutput, 0, rampStart, Math.max(time, rampStart + 0.003));
+      this.referenceFadeEnd = Math.max(time, rampStart + 0.003);
+      return;
     }
+    // V431z2 §1: one gain never gets two ramps that meet at the same instant. A fade that ends at the head is
+    // already booked down to 0 there; this holds that value (no reading and putting it back) and the gate comes up
+    // from it — the fade down and the gate up are one flow. When the fade would still be running at the head, the
+    // hold stops it there all the same (a pause then a resume at once).
+    const fadeEndsAtHead = this.referenceFadeEnd !== undefined && this.referenceFadeEnd >= time;
+    const held = fadeEndsAtHead && holdGainAt(gain, time);
+    this.referenceFadeEnd = undefined;
+    // V431t: the gate comes up over a few milliseconds, never as a jump. Releasing the old chord leaves a tail
+    // that is still sounding: a gain that stepped 0 -> 1 there jumped that tail (a click) on every card press.
+    if (held) {
+      traceGainRamp(gain, time, time + AUDITION_ATTACK_SECONDS, 1, "ramp");
+      gain.linearRampToValueAtTime(1, time + AUDITION_ATTACK_SECONDS);
+    } else rampOutputGain(this.referenceOutput, 1, time, time + AUDITION_ATTACK_SECONDS);
   }
 
   private attackVoicing(eventIndex: number, elapsedBeats: number, time: number): void {

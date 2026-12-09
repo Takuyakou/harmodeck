@@ -5,6 +5,7 @@ import {
   createMidiInputPianoMonitor,
   type MidiInputPianoMonitor,
 } from "../../audio/midiInputPianoMonitor";
+import { connectMidiMonitorSoundEvents } from "../../audio/midiMonitorFeed";
 import { claimMidiMonitor } from "../../audio/midiMonitorClaims";
 import { heldNotes } from "../../domain/liveMidi";
 import type { ChordSymbol, ChordVoicingMemory, VoicingSnapshot } from "../../domain/types";
@@ -101,6 +102,7 @@ export function VoicingPanel({
     notes: number[];
   }>();
   const monitorRef = useRef<MidiInputPianoMonitor>();
+  const monitorLink = useRef<() => void>();
   /** V430-FIX3 §2: while this recorder sounds the keys, the app-wide keyboard sound steps aside. */
   const monitorClaim = useRef<() => void>();
   const releaseMonitorClaim = () => { monitorClaim.current?.(); monitorClaim.current = undefined; };
@@ -154,12 +156,10 @@ export function VoicingPanel({
     return () => globalThis.clearTimeout(timer);
   }, [currentHeld, recording, stableNotes]);
 
-  useEffect(() => {
-    if (recording) monitorRef.current?.updateNotes(currentHeld);
-  }, [currentHeld, recording]);
-
   useEffect(() => () => {
     captureGeneration.current += 1;
+    monitorLink.current?.();
+    monitorLink.current = undefined;
     releaseMonitorClaim();
     monitorRef.current?.dispose();
     monitorRef.current = undefined;
@@ -175,13 +175,19 @@ export function VoicingPanel({
     setCaptureConfirmation(undefined);
     try {
       // The panel never opens the input itself (P14 §5): it listens to the shared connection.
-      const monitor = await createMidiInputPianoMonitor().catch(() => undefined);
+      const monitor = await createMidiInputPianoMonitor({
+        onScheduled: (receivedAtMs) => defaultLiveMidiStore.getState().recordAudioScheduled(receivedAtMs),
+      }).catch(() => undefined);
       if (captureGeneration.current !== generation) {
         monitor?.dispose();
         return;
       }
       monitorRef.current?.dispose();
       monitorRef.current = monitor;
+      monitorLink.current?.();
+      monitorLink.current = monitor
+        ? connectMidiMonitorSoundEvents(monitor, { store: defaultLiveMidiStore })
+        : undefined;
       setMonitorAvailable(Boolean(monitor));
       releasedSinceCandidate.current = false;
       setStableNotes([]);
@@ -194,6 +200,8 @@ export function VoicingPanel({
   async function stopRecording() {
     captureGeneration.current += 1;
     releaseMonitorClaim();
+    monitorLink.current?.();
+    monitorLink.current = undefined;
     monitorRef.current?.dispose();
     monitorRef.current = undefined;
     setRecording(false);

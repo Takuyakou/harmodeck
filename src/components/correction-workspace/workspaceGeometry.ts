@@ -128,6 +128,15 @@ export function playheadBeatAt(nowMs: number, startedAtMs: number, bpm: number, 
 }
 
 /**
+ * V431o: the same line from an elapsed time in **milliseconds** (the audible clock's unit), held inside
+ * the span. V431h passed milliseconds into the seconds formula by hand, so the line jumped a whole span
+ * on the first frame; the two callers now share this one conversion.
+ */
+export function playheadBeatFromElapsed(elapsedMs: number, bpm: number, firstBeat: number, endBeat: number): number {
+  return Math.min(endBeat, firstBeat + Math.max(0, elapsedMs) / 1000 * bpm / 60);
+}
+
+/**
  * P10.2 §3: where the song plays from when no card is selected — the first card whose
  * head is in view (`from`–`to` in beats; a card starting left of the view does not count),
  * else the card sounding at the left edge, else the next card after it.

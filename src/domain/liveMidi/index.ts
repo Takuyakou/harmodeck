@@ -4,7 +4,7 @@ export {
   LIVE_CHORD_HISTORY_LIMIT,
   LIVE_CHORD_TIMING,
 } from "./constants";
-export { createLiveNoteState, heldNotes, soundingNotes, soundingPitchClasses, sustainedNotes, toNoteKey } from "./noteState";
+export { createLiveNoteState, heldNotes, parseNoteKey, sameLiveNoteState, soundingNotes, soundingPitchClasses, sustainedNotes, toNoteKey } from "./noteState";
 export { clearLiveNoteState, reduceLiveNoteState } from "./noteStateReducer";
 export { detectLiveBass } from "./liveBass";
 export { detectLiveChord, emptyLiveChordDetection } from "./liveChordDetector";
@@ -25,5 +25,6 @@ export type {
   LiveChordHistoryState,
   LiveChordStabilizerState,
   LiveMidiDomainEvent,
+  LiveMidiSoundEvent,
   LiveNoteState,
 } from "./types";
