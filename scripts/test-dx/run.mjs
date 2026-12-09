@@ -1,4 +1,4 @@
-/* global process, console */
+/* global process, console, fetch, AbortSignal, setTimeout */
 import { Buffer } from "node:buffer";
 import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
@@ -6,9 +6,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { performance } from "node:perf_hooks";
 import { selectForFiles } from "./selection.mjs";
+import { buildMismatch, headCommit } from "../build-identity.mjs";
 import { cacheEnabled, cacheKey, fingerprint, readPass, writePass, sha256 } from "./cache.mjs";
 import { diagnostics, summaryCounts } from "./reporting.mjs";
 import { partitionE2eSpecs } from "./tiers.mjs";
+import { visualTestEnvironment } from "../run-playwright-visual-tests.mjs";
+import { sharedPreviewEnvironmentKey } from "../playwright-web-server.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 process.chdir(root);
@@ -144,6 +147,18 @@ function nodeStep(label, script, args = [], kind = "static", extraEnv = {}) {
   return runStep(label, [script, ...args], kind, extraEnv);
 }
 
+function browserStep(label, script, args, kind, extraEnv) {
+  // V432-R: a browser pass is only meaningful against the fixture build of this commit. `scripts/build-identity.mjs`
+  // writes `dist/build-info.json` at build time; when the step does not build (LV_DX_PREBUILT_FIXTURE=1) the bundle
+  // has to be this commit's already, and when it does build the check runs inside the visual runner right before
+  // Playwright. Either way a `dist/` left over from an earlier round stops the run instead of naming the wrong commit.
+  const head = headCommit(root);
+  const mismatch = buildMismatch(join(root, "dist"), head);
+  if (mismatch && extraEnv?.LV_DX_PREBUILT_FIXTURE === "1") throw new Error(`build identity: ${mismatch}`);
+  console.log(`build identity: ${mismatch ? `to be built by this step — ${mismatch}` : `PASS — dist is the fixture build of ${head}`}`);
+  return nodeStep(label, script, args, kind, extraEnv);
+}
+
 function runSelected(selection, mode) {
   const reason = selection.reasons.length
     ? selection.reasons.slice(0, 3).join("; ") + (selection.reasons.length > 3 ? `; +${selection.reasons.length - 3} more` : "")
@@ -178,9 +193,56 @@ function runSelected(selection, mode) {
   }
   if (selection.browser.length || (selection.broad && mode !== "fast") || mode === "ui") {
     const browserFiles = selection.broad ? [] : selection.browser;
-    nodeStep("Playwright selected", "scripts/run-playwright-visual-tests.mjs", [
+    browserStep("Playwright selected", "scripts/run-playwright-visual-tests.mjs", [
       ...browserFiles, "--reporter=dot,./scripts/test-dx/performance-reporter.mjs",
     ], "browser", mode === "ui" ? {} : { LV_DX_PRECHECKED_TSC: "1" });
+  }
+}
+
+/**
+ * V431s E-4: `test:full:all` runs the light, heavy and real-time passes over one fixture build (the first pass built
+ * it and the following passes set LV_DX_PREBUILT_FIXTURE=1). They can share one `vite preview` as well: the server is
+ * started here, every pass reuses it through LOOP_VAULT_SHARED_PREVIEW=1, and it is stopped when the last pass ends.
+ * Before this, each pass started and stopped its own server on the same port.
+ */
+async function withSharedPreview(runPasses) {
+  const port = Number(process.env.LOOP_VAULT_PLAYWRIGHT_PORT ?? 4174);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("LOOP_VAULT_PLAYWRIGHT_PORT must be a valid TCP port");
+  const baseURL = `http://127.0.0.1:${port}`;
+  const log = join(logRoot, `${session}-playwright-preview.log`);
+  let output = "";
+  const server = spawn(process.execPath, [
+    "node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", String(port), "--strictPort",
+  ], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  for (const stream of [server.stdout, server.stderr]) {
+    stream.setEncoding("utf8");
+    stream.on("data", (chunk) => { output += chunk; });
+  }
+  const exited = new Promise((done) => server.once("exit", (code) => done(code)));
+  const deadline = performance.now() + 30_000;
+  let ready = false;
+  while (!ready && server.exitCode === null && performance.now() < deadline) {
+    try {
+      ready = (await fetch(baseURL, { signal: AbortSignal.timeout(2_000) })).ok;
+    } catch {
+      ready = false;
+    }
+    if (!ready) await new Promise((done) => setTimeout(done, 200));
+  }
+  writeFileSync(log, output, "utf8");
+  if (!ready) {
+    server.kill();
+    await Promise.race([exited, new Promise((done) => setTimeout(done, 10_000))]);
+    writeFileSync(log, output, "utf8");
+    throw new Error(`The shared fixture preview did not answer ${baseURL}; see ${log.replace(root + "\\", "").replaceAll("\\", "/")}`);
+  }
+  console.log(`Fixture preview: PASS — ${baseURL} shared by the light, heavy and real-time passes`);
+  try {
+    return await runPasses();
+  } finally {
+    if (server.exitCode === null) server.kill();
+    await Promise.race([exited, new Promise((done) => setTimeout(done, 10_000))]);
+    writeFileSync(log, output, "utf8");
   }
 }
 
@@ -228,15 +290,21 @@ async function runFull({ includeExtended = false } = {}) {
   const visualEnv = { LV_DX_PRECHECKED_TSC: "1" };
   const passes = [];
   if (includeExtended) {
-    passes.push(
-      nodeStep("Playwright full (all light)", visualRunner, [...visualReporter, ...core, ...extendedLight], "browser", visualEnv),
-      nodeStep("Playwright heavy pass", visualRunner, [...visualReporter, ...extendedHeavy, "--workers=2"], "browser", { ...visualEnv, LV_DX_PREBUILT_FIXTURE: "1" }),
-      nodeStep("Playwright real-time audio (one at a time)", visualRunner, [...visualReporter, ...extendedRealtimeAudio, "--workers=1"], "browser", { ...visualEnv, LV_DX_PREBUILT_FIXTURE: "1" }),
-    );
+    // V431s E-4: one fixture build and one preview server for the three passes. "E2E TypeScript" above already
+    // typechecked, and every pass skips its own build, so this changes neither the checks nor the worker counts.
+    nodeStep("Fixture build for the shared preview", "node_modules/vite/bin/vite.js", ["build"], "static", visualTestEnvironment(env));
+    const sharedPassEnv = { ...visualEnv, LV_DX_PREBUILT_FIXTURE: "1", [sharedPreviewEnvironmentKey]: "1" };
+    await withSharedPreview(async () => {
+      passes.push(
+        browserStep("Playwright full (all light)", visualRunner, [...visualReporter, ...core, ...extendedLight], "browser", sharedPassEnv),
+        browserStep("Playwright heavy pass", visualRunner, [...visualReporter, ...extendedHeavy, "--workers=2"], "browser", sharedPassEnv),
+        browserStep("Playwright real-time audio (one at a time)", visualRunner, [...visualReporter, ...extendedRealtimeAudio, "--workers=1"], "browser", sharedPassEnv),
+      );
+    });
   } else {
     console.log(`E2E tier: core (${core.length} specs); extended (${extendedLight.length + extendedHeavy.length + extendedRealtimeAudio.length} specs) via npm run test:e2e:extended or npm run test:full:all`);
     passes.push(
-      nodeStep("Playwright full (core)", visualRunner, [...visualReporter, ...core], "browser", visualEnv),
+      browserStep("Playwright full (core)", visualRunner, [...visualReporter, ...core], "browser", visualEnv),
     );
   }
   // R-01 §3: navigation retries around a transiently unreachable preview server (state-based, URL-load driven) are

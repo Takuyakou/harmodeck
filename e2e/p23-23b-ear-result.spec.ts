@@ -233,7 +233,11 @@ test("C6/C7: the twelve-question bars, and the bottom row inside the window (X10
   await playThrough(page);
   for (const size of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
     await footInside(size);
-    await page.waitForTimeout(100);
+    // V431s E-5: wait for the 8-bar result body to take its new height instead of a fixed 100ms.
+    await expect.poll(() => page.evaluate(() => {
+      const body = document.querySelector(".ear-result-body")!;
+      return body.scrollHeight - body.clientHeight;
+    }), { message: `${size.width}×${size.height}: the 8-bar body settles` }).toBeLessThanOrEqual(1);
     const bodyScroll = await page.evaluate(() => {
       const body = document.querySelector(".ear-result-body")!;
       return { overflow: body.scrollHeight - body.clientHeight, scrollH: body.scrollHeight, clientH: body.clientHeight };

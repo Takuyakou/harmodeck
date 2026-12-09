@@ -117,15 +117,21 @@ function build(version) {
     "-Clink-arg=/PDBALTPATH:%_PDB%",
   ].filter(Boolean);
   console.log(`\n## npx tauri build (CARGO_ENCODED_RUSTFLAGS: ${flags.length} flags)`);
+  const startedAt = Date.now();
   npx(["tauri", "build"], null, { CARGO_ENCODED_RUSTFLAGS: flags.join("\u001f") });
-  const bundle = join(root, "src-tauri", "target", "release", "bundle");
+  // A worktree inside the repository shares the target folder named by `.cargo/config.toml`; cargo says where it is.
+  const metadata = JSON.parse(must("cargo", ["metadata", "--format-version", "1", "--no-deps", "--manifest-path", join(root, "src-tauri", "Cargo.toml")]));
+  const release = join(metadata.target_directory, "release");
+  const bundle = join(release, "bundle");
   const found = [
     join(bundle, "msi", msiName(version)),
     join(bundle, "nsis", `HarmoDeck_${version}_x64-setup.exe`),
-    join(root, "src-tauri", "target", "release", "HarmoDeck.exe"),
+    join(release, "HarmoDeck.exe"),
   ];
   for (const path of found) {
     if (!existsSync(path)) fail(`ビルドの出力がありません: ${path}`);
+    // A shared target folder can hold an older build under the same name: only this build's files are taken.
+    if (statSync(path).mtimeMs < startedAt) fail(`このビルドで書かれていません: ${path}`);
   }
   return found;
 }

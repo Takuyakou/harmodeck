@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { audibleDelaySecondsFor, immediateAudioTime } from "./audibleClock";
 import { voiceChordForPreview } from "../domain/chordVoicing";
 import { previewNotesOfTimelineItem } from "../domain/voicing";
 import type { ChordSymbol, ChordTimelineItem } from "../domain/types";
@@ -50,8 +51,14 @@ export type MidiPreviewSound = PreviewSound | "clean-bass" | "singing-reference"
 
 export type PreviewEndReason = "completed" | "stopped";
 
+/** V431f Track A: when the first note is due, and how long until the ear hears it. */
+export interface PreviewStartInfo {
+  readonly audioStartTime?: number;
+  readonly audibleDelaySeconds?: number;
+}
+
 export interface PreviewLifecycleCallbacks {
-  onStarted?(): void;
+  onStarted?(info?: PreviewStartInfo): void;
   onEnded?(reason: PreviewEndReason): void;
 }
 
@@ -64,9 +71,95 @@ export interface MidiPreviewNote {
 
 export interface PreviewAudioClock {
   now(): number;
+  /** The context's own time, without Tone's scheduling lookahead: the first note can start at once. */
+  immediate(): number;
 }
 
 const PREVIEW_RELEASE_TAIL_MS = 1_100;
+/** V431f B-3: above this rate the samples are decoded at 48 kHz, so a 96 kHz device shares one cache. */
+const DECODE_SAMPLE_RATE = 48_000;
+
+interface DecodeContext { readonly sampleRate: number; decodeAudioData(bytes: ArrayBuffer): Promise<AudioBuffer> }
+
+function decodeRateFor(context: DecodeContext): number {
+  return context.sampleRate > DECODE_SAMPLE_RATE && typeof OfflineAudioContext !== "undefined"
+    ? DECODE_SAMPLE_RATE
+    : context.sampleRate;
+}
+
+async function decodeSample(context: DecodeContext, bytes: ArrayBuffer): Promise<AudioBuffer> {
+  const rate = decodeRateFor(context);
+  if (rate !== context.sampleRate) {
+    const offline = new OfflineAudioContext(2, 1, rate);
+    return offline.decodeAudioData(bytes.slice(0));
+  }
+  return context.decodeAudioData(bytes);
+}
+
+let lastPreviewStartInfo: PreviewStartInfo | undefined;
+
+/** V431o: a screen's own playback start, delivered when that playback announces itself. */
+type PreviewStartListener = (info: PreviewStartInfo | undefined) => void;
+const previewStartListeners = new Set<PreviewStartListener>();
+
+/**
+ * V431o: listen for the booking time of each playback as it starts. A screen keeps the info only when its
+ * own source is the one starting, so another screen's older start can never be read later.
+ */
+export function subscribePreviewStart(listener: PreviewStartListener): () => void {
+  previewStartListeners.add(listener);
+  return () => { previewStartListeners.delete(listener); };
+}
+
+/** V431f A-2: the info of the last start, for callers the controller cannot carry it through. */
+export function getLastPreviewStartInfo(): PreviewStartInfo | undefined {
+  return lastPreviewStartInfo;
+}
+
+/**
+ * V431g: is a sound still on its way out? A retiring or fading instrument, or the current one inside its last
+ * note plus the release tail, means the next first note must keep the scheduler lookahead so the two do not cut.
+ */
+export function previewIsSounding(): boolean {
+  if (retiringInstruments.size > 0 || fadingInstruments.length > 0) return true;
+  if (instrument === undefined || instrumentLastNoteEndSeconds === undefined) return false;
+  return immediateAudioTime() < instrumentLastNoteEndSeconds + PREVIEW_RELEASE_TAIL_MS / 1000;
+}
+
+/** The booking time of the first note of a playback that starts now. */
+function firstNoteStartTime(audioClock: PreviewAudioClock): number {
+  if (audioClock !== toneAudioClock || previewIsSounding()) return audioClock.now();
+  return immediateAudioTime() + FIRST_NOTE_LEAD_SECONDS;
+}
+
+function announceStart(callbacks: PreviewLifecycleCallbacks, audioStartTime?: number): void {
+  const info: PreviewStartInfo | undefined = audioStartTime === undefined
+    ? undefined
+    : { audioStartTime, audibleDelaySeconds: audibleDelaySecondsFor(audioStartTime) };
+  lastPreviewStartInfo = info;
+  for (const listener of [...previewStartListeners]) listener(info);
+  // Fixture builds: a measurement needs to see the booking time the screen follows.
+  if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
+    const scope = window as typeof window & { __lvPreviewStartInfo?: PreviewStartInfo; __lvStartCount?: number; __lvStartAt?: number[] };
+    scope.__lvPreviewStartInfo = info;
+    // V431z2 §2-1: how many times one ▶ press announces a start (a second play would announce twice).
+    scope.__lvStartCount = (scope.__lvStartCount ?? 0) + 1;
+    scope.__lvStartAt = [...(scope.__lvStartAt ?? []), audioStartTime ?? -1];
+  }
+  callbacks.onStarted?.(info);
+}
+
+/** V431f B-1: decode the chosen sound while the player is idle (the play path retries on failure). */
+export function warmPreviewSound(sound: PreviewSound): void {
+  try {
+    const context = Tone.getContext();
+    const work = sound === "piano" ? getPianoBuffers(context) : getElectricPianoBuffers(context);
+    void work.catch(() => undefined);
+    if (sound === "electric-piano") ensureElectricLfo(context);
+  } catch {
+    // The play path reports as before.
+  }
+}
 
 const PIANO_SAMPLE_FILES = {
   A0: "A0.mp3",
@@ -106,17 +199,21 @@ export function electricPianoVelocity(value: number): number {
   return Math.min(127, Math.max(1, midi));
 }
 
-/** The layer whose samples are played: the smallest layer at or above the velocity, else the highest. */
+/**
+ * The layer whose samples are played: the nearest layer to the velocity (V431j: so 30 -> 40, 64 -> 64,
+ * 100 -> 92 and 127 -> 118). A tie stays with the softer layer.
+ */
 export function toneLayerFor(
   velocity: number,
   layers: readonly number[] = ELECTRIC_PIANO_LAYERS,
 ): number {
   const midi = electricPianoVelocity(velocity);
   const ordered = [...layers].sort((left, right) => left - right);
+  let best = ordered[0] ?? midi;
   for (const layer of ordered) {
-    if (midi <= layer) return layer;
+    if (Math.abs(layer - midi) < Math.abs(best - midi)) best = layer;
   }
-  return ordered[ordered.length - 1] ?? midi;
+  return best;
 }
 
 /**
@@ -163,7 +260,21 @@ export function toneGainFor(
 
 let instrument: PreviewInstrument | undefined;
 let instrumentSound: MidiPreviewSound | undefined;
+// V431r A: one slow LFO, running for the app's lifetime; each instrument has its own Panner and eases the
+// modulation in, so the note's attack starts centred and never lands on a hard-panned gain.
+let electricLfo: Tone.LFO | undefined;
+let electricLfoContext: ReturnType<typeof Tone.getContext> | undefined;
 let instrumentHasScheduledAudioEvents = false;
+/** V431g: the audio time the last booked note ends, and the instrument it was booked on. */
+let instrumentLastNoteEndSeconds: number | undefined;
+/** V431g: the first note starts as soon as it can when nothing overlaps it, and keeps the lookahead when something does. */
+const FIRST_NOTE_LEAD_SECONDS = 0.015;
+/**
+ * V431-C: a timeline chord after the first is handed to the instrument this long before its booked time. A timer
+ * that woke at the booked time itself reached the audio thread late now and then, and Web Audio then starts the
+ * sample part-way in at full gain (a step at the chord change). The booked time does not move.
+ */
+const TIMELINE_HANDOFF_LEAD_MS = 150;
 const retiringInstruments = new Map<
   PreviewInstrument,
   ReturnType<typeof globalThis.setTimeout>
@@ -196,8 +307,10 @@ export async function previewChord(
   }
 
   const notes = (explicitMidiNotes ?? voiceChordForPreview(symbol).notes).map(midiToNoteName);
-  callbacks.onStarted?.();
-  target.triggerAttackRelease(notes, 1.35, undefined, 0.72);
+  // V431h: the same booking rule as V431g's note playback, so the screens can follow the sound.
+  const startedAt = firstNoteStartTime(toneAudioClock);
+  announceStart(callbacks, startedAt);
+  target.triggerAttackRelease(notes, 1.35, startedAt, 0.72);
   // P26 R8: the note is scheduled, so a stop must fade the output instead of releasing the shared synth.
   instrumentHasScheduledAudioEvents = true;
   scheduledTimers.push(
@@ -229,7 +342,9 @@ export async function previewChordTimeline(
   }
 
   const beatSeconds = 60 / bpm;
-  callbacks.onStarted?.();
+  // V431h: one booking time for the whole timeline; every later chord is placed from it (not `Tone.now()`,
+  // which would add the scheduler's lookahead again at each timer).
+  const startedAt = firstNoteStartTime(toneAudioClock);
   instrumentHasScheduledAudioEvents = true;
 
   const firstBeat = absoluteBeat(ordered[0].bar, ordered[0].beat, beatsPerBar);
@@ -243,14 +358,22 @@ export async function previewChordTimeline(
     const durationSeconds = Math.max(0.4, item.durationBeats * beatSeconds);
     completionDelayMs = Math.max(completionDelayMs, delayMs + durationSeconds * 1000);
     const notes = previewNotesOfTimelineItem(item, explicitMidiNotesByEventId).map(midiToNoteName);
+    // V431-B: the first chord is booked at once. Through a timer it reached the audio thread up to 15 ms late, after
+    // its booking time, and Web Audio then starts the sample part-way in at full gain: a step.
+    if (delayMs === 0) {
+      target.triggerAttackRelease(notes, durationSeconds, startedAt, 0.7);
+      continue;
+    }
     scheduledTimers.push(
       globalThis.setTimeout(() => {
         if (isActive(session)) {
-          target.triggerAttackRelease(notes, durationSeconds, undefined, 0.7);
+          target.triggerAttackRelease(notes, durationSeconds, startedAt + delayMs / 1000, 0.7);
         }
-      }, delayMs),
+      }, Math.max(0, delayMs - TIMELINE_HANDOFF_LEAD_MS)),
     );
   }
+  // V431-B: the screens are told after the first chord is booked, so their work never delays it.
+  announceStart(callbacks, startedAt);
   scheduledTimers.push(
     globalThis.setTimeout(
       () => finishPreview(session, "completed"),
@@ -289,11 +412,14 @@ export async function previewMidiNotes(
   }
 
   const beatSeconds = 60 / Math.max(1, bpm);
-  const startedAt = audioClock.now();
+  // V431g: nothing sounding -> soon; a sound being replaced -> the scheduler's lookahead, as before.
+  const startedAt = firstNoteStartTime(audioClock);
+  instrumentLastNoteEndSeconds = startedAt
+    + Math.max(...ordered.map((note) => note.startBeat * beatSeconds + Math.max(0.05, note.durationBeats * beatSeconds)));
   const lookAheadSeconds = 1.5;
   const schedulerIntervalMs = 200;
   let nextIndex = 0;
-  callbacks.onStarted?.();
+  announceStart(callbacks, startedAt);
 
   const scheduleWindow = () => {
     if (!isActive(session)) return;
@@ -348,7 +474,10 @@ function scheduleDynamicMidiNotes(
   session: PreviewSession, callbacks: PreviewLifecycleCallbacks, audioClock: PreviewAudioClock,
 ): void {
   let bpm = Math.max(1, initialBpm);
+  // The dynamic tempo re-anchors on every change; its tests keep the scheduler clock.
   let anchorSeconds = audioClock.now();
+  instrumentLastNoteEndSeconds = anchorSeconds + Math.max(0, ordered.reduce(
+    (latest, note) => Math.max(latest, note.startBeat + note.durationBeats), 0)) * 60 / Math.max(1, initialBpm);
   let anchorBeat = 0;
   let nextIndex = 0;
   const canReleaseByNote = Boolean(target.triggerAttack && target.triggerRelease);
@@ -372,7 +501,7 @@ function scheduleDynamicMidiNotes(
       bpm = Math.max(1, next);
     },
   };
-  callbacks.onStarted?.();
+  announceStart(callbacks, anchorSeconds);
   const scheduleWindow = () => {
     if (!isActive(session)) return;
     const seconds = audioClock.now();
@@ -480,6 +609,14 @@ function disposeWithOutput(target: PreviewInstrument): void {
   instrumentOutputs.delete(target);
 }
 
+function ensureElectricLfo(context: ReturnType<typeof Tone.getContext>): Tone.LFO {
+  if (electricLfo && electricLfoContext === context) return electricLfo;
+  electricLfo?.dispose();
+  electricLfo = new Tone.LFO({ frequency: 3.3, min: -0.4, max: 0.4 }).start(Tone.immediate());
+  electricLfoContext = context;
+  return electricLfo;
+}
+
 /**
  * A stop that has to throw the instrument away (notes are scheduled for later, and nothing but disposing cancels them) must not
  * cut a sounding note in the middle of its wave: that is heard as a click. The output gain is brought to zero over
@@ -558,6 +695,7 @@ async function preparePreviewAudio(
       return instrument;
     }
 
+
     const output = new Tone.Gain(1).toDestination();
     let nextInstrument: PreviewInstrument;
     try {
@@ -584,6 +722,7 @@ async function preparePreviewAudio(
 
     instrumentOutputs.set(nextInstrument, output);
     instrument = nextInstrument;
+    instrumentLastNoteEndSeconds = undefined;
     instrumentSound = sound;
     instrumentHasScheduledAudioEvents = false;
     return instrument;
@@ -625,7 +764,7 @@ async function getPianoBuffers(context: PianoContext): Promise<PianoBuffers> {
   );
   // Vite's asset URLs include the content version in production. Context identity
   // and rate are explicit: never publish a decode from a replaced context.
-  const key = JSON.stringify([context.sampleRate, urls]);
+  const key = JSON.stringify([decodeRateFor(context), urls]);
   const isCurrent = () => Tone.getContext() === context && context.state !== "closed";
   if (!isCurrent()) throw new Error("Piano audio context changed during loading.");
   if (pianoCacheContext !== context) {
@@ -660,7 +799,7 @@ async function getPianoBuffers(context: PianoContext): Promise<PianoBuffers> {
       if (!response.ok) throw new Error("Bundled piano sample could not be loaded.");
       const bytes = await response.arrayBuffer();
       if (controller.signal.aborted) throw new Error("Piano sample loading cancelled.");
-      return [note, await context.decodeAudioData(bytes)] as const;
+      return [note, await decodeSample(context, bytes)] as const;
     }));
     const buffers: PianoBuffers = {};
     for (const result of results) {
@@ -736,7 +875,7 @@ async function getElectricPianoBuffers(context: ElectricPianoContext): Promise<E
   const urls = electricPianoSampleUrls();
   // Vite's asset URLs include the content version in production. Context identity
   // and rate are explicit: never publish a decode from a replaced context.
-  const key = JSON.stringify([context.sampleRate, urls]);
+  const key = JSON.stringify([decodeRateFor(context), urls]);
   const isCurrent = () => Tone.getContext() === context && context.state !== "closed";
   if (!isCurrent()) throw new Error("Electric piano audio context changed during loading.");
   if (electricPianoCacheContext !== context) {
@@ -773,7 +912,7 @@ async function getElectricPianoBuffers(context: ElectricPianoContext): Promise<E
       if (!response.ok) throw new Error("Bundled electric piano sample could not be loaded.");
       const bytes = await response.arrayBuffer();
       if (controller.signal.aborted) throw new Error("Electric piano sample loading cancelled.");
-      return [sample, await context.decodeAudioData(bytes)] as const;
+      return [sample, await decodeSample(context, bytes)] as const;
     }));
     const buffers: ElectricPianoBuffers = {};
     for (const result of results) {
@@ -829,24 +968,140 @@ function electricPianoLayerBuffers(
 }
 
 async function createPianoInstrument(output?: Tone.ToneAudioNode): Promise<PreviewInstrument> {
+  return createCachedPianoInstrument(output, { release: 1 });
+}
+
+/**
+ * V431j M2: a Sampler built from the already decoded piano (the same cache the previews use), for the MIDI
+ * keyboard monitor as well. The monitor keeps its own release and filters; the decoded samples are shared.
+ */
+export async function createCachedPianoInstrument(
+  output?: Tone.ToneAudioNode,
+  options: { readonly release?: number } = {},
+): Promise<PreviewInstrument> {
   const context = Tone.getContext();
   const buffers = await getPianoBuffers(context);
   if (Tone.getContext() !== context || context.state === "closed") {
     throw new Error("Piano audio context changed during loading.");
   }
-  const sampler = new Tone.Sampler({
-    context,
-    urls: buffers,
-    release: 1,
+  return wrapInstrument(createSamplerSet(() => {
+    const sampler = new Tone.Sampler({
+      context,
+      urls: buffers,
+      release: options.release ?? 1,
+    });
+    try {
+      if (output) sampler.connect(output);
+      else sampler.toDestination();
+      return sampler;
+    } catch (error) {
+      sampler.dispose();
+      throw error;
+    }
+  }));
+}
+
+/** The calls the instruments make on one Sampler. */
+interface SamplerVoice {
+  triggerAttack(notes: string | string[], time?: number, velocity?: number): unknown;
+  triggerRelease(notes: string | string[], time?: number): unknown;
+  triggerAttackRelease(notes: string | string[], duration: number, time?: number, velocity?: number): unknown;
+  releaseAll(time?: number): unknown;
+  dispose(): unknown;
+}
+
+/** One sound's Samplers, played as one: a release lets go of the oldest strike of that pitch only. */
+interface SamplerSet {
+  triggerAttack(notes: string | string[], time?: number, velocity?: number): void;
+  triggerRelease(notes: string | string[], time?: number): void;
+  triggerAttackRelease(notes: string | string[], duration: number, time?: number, velocity?: number): void;
+  releaseAll(time?: number): void;
+  dispose(): void;
+}
+
+/**
+ * V431-C: a Tone Sampler's release lets go of every sounding copy of a pitch. A common tone struck again before the
+ * old chord's release (a legato change, a re-struck key, a held note in Text playback) was cut with the old one.
+ * Here each held strike of a pitch is on a Sampler that holds no other strike of it, and a release lets go of the
+ * oldest strike only. A second Sampler is made only when one pitch is held twice; the decoded samples are shared.
+ */
+export function createSamplerSet(make: () => SamplerVoice): SamplerSet {
+  const voices: SamplerVoice[] = [make()];
+  /** Per Sampler, the pitches it holds (struck and not yet released). */
+  const holding = new Map<SamplerVoice, Set<string>>([[voices[0]!, new Set()]]);
+  /** Per pitch, the Samplers of its held strikes, oldest first. */
+  const held = new Map<string, SamplerVoice[]>();
+  const list = (notes: string | string[]): string[] => (typeof notes === "string" ? [notes] : notes);
+  /** The same shape the caller gave: one note stays a string. */
+  const shaped = (notes: string | string[], group: string[]): string | string[] => (typeof notes === "string" ? group[0]! : group);
+  const free = (note: string): SamplerVoice => {
+    const found = voices.find((voice) => !holding.get(voice)!.has(note));
+    if (found) return found;
+    const voice = make();
+    voices.push(voice);
+    holding.set(voice, new Set());
+    return voice;
+  };
+  const grouped = (notes: string[], pick: (note: string) => SamplerVoice | undefined): Map<SamplerVoice, string[]> => {
+    const groups = new Map<SamplerVoice, string[]>();
+    for (const note of notes) {
+      const voice = pick(note);
+      if (!voice) continue;
+      const group = groups.get(voice);
+      if (group) group.push(note);
+      else groups.set(voice, [note]);
+    }
+    return groups;
+  };
+  return {
+    triggerAttack(notes, time, velocity) {
+      for (const [voice, group] of grouped(list(notes), (note) => {
+        const voice = free(note);
+        holding.get(voice)!.add(note);
+        const queue = held.get(note);
+        if (queue) queue.push(voice);
+        else held.set(note, [voice]);
+        return voice;
+      })) voice.triggerAttack(shaped(notes, group), time, velocity);
+    },
+    triggerRelease(notes, time) {
+      for (const [voice, group] of grouped(list(notes), (note) => {
+        const voice = held.get(note)?.shift();
+        if (voice) holding.get(voice)!.delete(note);
+        return voice;
+      })) voice.triggerRelease(shaped(notes, group), time);
+    },
+    triggerAttackRelease(notes, duration, time, velocity) {
+      // Never on a Sampler that holds the pitch: its own release would let go of that held strike too.
+      for (const [voice, group] of grouped(list(notes), free)) voice.triggerAttackRelease(shaped(notes, group), duration, time, velocity);
+    },
+    releaseAll(time) {
+      for (const voice of voices) voice.releaseAll(time);
+      held.clear();
+      for (const notes of holding.values()) notes.clear();
+    },
+    dispose() {
+      for (const voice of voices) voice.dispose();
+      held.clear();
+      holding.clear();
+    },
+  };
+}
+
+/**
+ * V431z6 §1 (fixture builds only): every note the preview instrument is asked to play, with the audio time it was
+ * asked for. A measurement lines these up with the raw PCM's onsets, so "the app asked for five chords but the
+ * recording has four heads" can be told apart from "the app asked for four and the recording has five".
+ */
+function traceAttack(kind: "attack" | "attackRelease", notes: string | string[], time?: number): void {
+  if (import.meta.env.VITE_P527_E2E_FIXTURE !== "1" || typeof window === "undefined") return;
+  const scope = window as typeof window & { __lvAttackTrace?: Array<{ kind: string; at: number; notes: string[] }> };
+  if (scope.__lvAttackTrace === undefined) scope.__lvAttackTrace = [];
+  scope.__lvAttackTrace.push({
+    kind,
+    at: typeof time === "number" ? time : -1,
+    notes: (Array.isArray(notes) ? notes : [notes]).slice(0, 8),
   });
-  try {
-    if (output) sampler.connect(output);
-    else sampler.toDestination();
-    return wrapInstrument(sampler);
-  } catch (error) {
-    sampler.dispose();
-    throw error;
-  }
 }
 
 function wrapInstrument(source: {
@@ -862,9 +1117,12 @@ function wrapInstrument(source: {
   dispose(): unknown;
 }): PreviewInstrument {
   return {
-    triggerAttack: source.triggerAttack ? (notes, time, velocity) => { source.triggerAttack!(notes, time, velocity); } : undefined,
+    triggerAttack: source.triggerAttack
+      ? (notes, time, velocity) => { traceAttack("attack", notes, time); source.triggerAttack!(notes, time, velocity); }
+      : undefined,
     triggerRelease: source.triggerRelease ? (notes, time) => { source.triggerRelease!(notes, time); } : undefined,
     triggerAttackRelease(notes, duration, time, velocity) {
+      traceAttack("attackRelease", notes, time);
       source.triggerAttackRelease(notes, duration, time, velocity);
     },
     releaseAll(time) {
@@ -888,26 +1146,49 @@ export async function createElectricPianoInstrument(output?: Tone.ToneAudioNode)
     throw new Error("Electric piano audio context changed during loading.");
   }
 
-  // One Sampler per velocity layer, all through the same slow auto-pan, into the caller's output.
-  const panner = new Tone.AutoPanner({ frequency: 3.3, depth: 0.4 }).start();
+  // V431r A: one shared LFO, one Panner per instrument; the modulation eases in while the first note attacks.
+  // V431t §4: no fade on the first attack. A 60 ms ramp on the instrument's first note made the electric piano's
+  // attack round (the first chord of a play and the first key of the keyboard), which is a different sound; the
+  // sample's own head is kept as it is, and every note goes through the same chain.
+  const lfo = ensureElectricLfo(context);
+  const panner = new Tone.Panner({ channelCount: 1 });
+  const panDepth = new Tone.Gain(0);
+  lfo.connect(panDepth);
+  panDepth.connect(panner.pan);
+  panDepth.gain.linearRampToValueAtTime(1, Tone.immediate() + 0.1);
   const layers = [...ELECTRIC_PIANO_LAYERS].sort((left, right) => left - right);
-  const samplers = layers.map((layer) => new Tone.Sampler({
-    context,
-    urls: electricPianoLayerBuffers(buffers, layer),
-    release: 0.25,
-  }));
+  const samplers: SamplerSet[] = [];
   try {
-    for (const sampler of samplers) sampler.connect(panner);
+    for (const layer of layers) {
+      samplers.push(createSamplerSet(() => {
+        const sampler = new Tone.Sampler({
+          context,
+          urls: electricPianoLayerBuffers(buffers, layer),
+          // V431-B: the samples begin part-way up their wave (up to 0.2 in the first 32 samples); 2 ms brings every note in from 0.
+          attack: 0.002,
+          release: 0.25,
+        });
+        try {
+          sampler.connect(panner);
+        } catch (error) {
+          sampler.dispose();
+          throw error;
+        }
+        return sampler;
+      }));
+    }
     if (output) panner.connect(output);
     else panner.toDestination();
   } catch (error) {
     for (const sampler of samplers) sampler.dispose();
+    lfo.disconnect(panDepth);
+    panDepth.dispose();
     panner.dispose();
     throw error;
   }
 
-  /** The layer a note was played on, so the release goes to the same Sampler. */
-  const noteLayers = new Map<string, number>();
+  /** V431-C: the layers a note's held strikes were played on, oldest first, so each release goes to its own. */
+  const noteLayers = new Map<string, number[]>();
   const noteList = (notes: string | string[]): string[] => (typeof notes === "string" ? [notes] : notes);
   const layerIndexFor = (velocity: number): number => {
     const layer = toneLayerFor(velocity, layers);
@@ -920,27 +1201,25 @@ export async function createElectricPianoInstrument(output?: Tone.ToneAudioNode)
     triggerAttack(notes, time, velocity) {
       const playedAt = velocity ?? 1;
       const index = layerIndexFor(playedAt);
-      for (const note of noteList(notes)) noteLayers.set(note, index);
+      for (const note of noteList(notes)) {
+        const queue = noteLayers.get(note);
+        if (queue) queue.push(index);
+        else noteLayers.set(note, [index]);
+      }
       samplers[index]!.triggerAttack(notes, time, gainFor(playedAt, layers[index]!));
     },
     triggerRelease(notes, time) {
-      if (typeof notes === "string") {
-        const index = noteLayers.get(notes);
-        if (index === undefined) return;
-        noteLayers.delete(notes);
-        samplers[index]!.triggerRelease(notes, time);
-        return;
-      }
       const byLayer = new Map<number, string[]>();
-      for (const note of notes) {
-        const index = noteLayers.get(note);
+      for (const note of noteList(notes)) {
+        const index = noteLayers.get(note)?.shift();
         if (index === undefined) continue;
-        noteLayers.delete(note);
         const group = byLayer.get(index);
         if (group) group.push(note);
         else byLayer.set(index, [note]);
       }
-      for (const [index, releasedNotes] of byLayer) samplers[index]!.triggerRelease(releasedNotes, time);
+      for (const [index, releasedNotes] of byLayer) {
+        samplers[index]!.triggerRelease(typeof notes === "string" ? releasedNotes[0]! : releasedNotes, time);
+      }
     },
     triggerAttackRelease(notes, duration, time, velocity) {
       const playedAt = velocity ?? 1;
@@ -959,6 +1238,8 @@ export async function createElectricPianoInstrument(output?: Tone.ToneAudioNode)
     dispose() {
       noteLayers.clear();
       for (const sampler of samplers) sampler.dispose();
+      lfo.disconnect(panDepth);
+      panDepth.dispose();
       panner.dispose();
     },
   };
@@ -1056,6 +1337,7 @@ function normalizeMidiVelocity(value: number): number {
 
 const toneAudioClock: PreviewAudioClock = {
   now: () => Tone.now(),
+  immediate: () => Tone.immediate(),
 };
 
 function absoluteBeat(bar: number, beat: number, beatsPerBar: number): number {

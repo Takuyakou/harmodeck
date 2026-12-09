@@ -16,6 +16,7 @@ import { bassPracticeFromVault } from "./helpers/practice";
 import type { BassAnalysis } from "../src/features/bass-practice/midi/analysis";
 import { syntheticMicrophone, openSyntheticBass, recordSyntheticBass } from "./helpers/bass-ui";
 import { openFold } from "./helpers/fold";
+import { BASSLINE_PROGRESSION_PRESETS } from "../src/features/bass-practice/domain/progressionPresets";
 
 /**
  * P23-62: the Bass Practice stage (1 聴く → 2 弾く → 3 結果) for 度数・リズム・ルートの動き. P23-63 puts
@@ -26,6 +27,16 @@ import { openFold } from "./helpers/fold";
 test.use({ launchOptions: { args: ["--disable-audio-output", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] } });
 
 const PRACTICE_FILE = "loop-vault:practice-v1:data";
+
+/**
+ * V431s E-3: the P23-63/P23-64 report photos are opt-in. With LV_CAPTURE_REPORT_SHOTS=1 each photo test walks both
+ * report sizes and calls captureReportShot; without it the same checks run once at 1440×900 (one recording round), so
+ * the normal run keeps every assertion and only the photos (and their second viewport) wait for the switch.
+ */
+const captureReportShots = process.env.LV_CAPTURE_REPORT_SHOTS === "1";
+const REPORT_SHOT_SIZES = [{ width: 1440, height: 900 }, { width: 1280, height: 720 }] as const;
+const reportShotSizes = (): { width: number; height: number }[] =>
+  captureReportShots ? REPORT_SHOT_SIZES.map((size) => ({ ...size })) : [{ width: 1440, height: 900 }];
 
 type StageMode = "degree" | "rhythm" | "root-motion" | "bassline" | "midi";
 
@@ -492,11 +503,11 @@ test.describe("with a microphone", () => {
   });
 
 
-  /** P23-63: コード進行のベース — 段 1, 段 2 (recording), 段 3 and 条件を開いた所, at both sizes. */
+  /** P23-63: コード進行のベース — 段 1, 段 2 (recording), 段 3 and 条件を開いた所, at both sizes with LV_CAPTURE_REPORT_SHOTS=1. */
   test("the コード進行のベース report screenshots (P23-63)", async ({ page }) => {
     test.setTimeout(240_000);
     await stageMicrophone(page);
-    for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    for (const size of reportShotSizes()) {
       await page.setViewportSize(size);
       const suffix = String(size.width);
 
@@ -504,14 +515,16 @@ test.describe("with a microphone", () => {
       await openMode(page, "bassline");
       await expect(bassline(page)).toHaveAttribute("data-stage-step", "0");
       await openConditions(page);
+      // V431-A: the screen opens on a random preset; the mock's photo (and the 20 s listen) is the generated progression.
+      await page.getByTestId("bassline-progression-select").selectOption("generated");
       await page.locator("#bassline-level").selectOption("2");
       await expect(page.getByTestId("bassline-conditions")).toContainText("レベル 2");
-      await captureReportShot(page, `p23-63-assets/bassline-conditions-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-63-assets/bassline-conditions-${suffix}.png`);
       await page.getByTestId("bassline-conditions").click();
       await expect(conditionsPanel(page)).toBeHidden();
 
       // 段 1 as the mock draws it: nothing heard yet, the notes still 「?」.
-      await captureReportShot(page, `p23-63-assets/bassline-1-listen-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-63-assets/bassline-1-listen-${suffix}.png`);
 
       // 段 2 (recording) and 段 3 with the mock's shape: three right, one wrong pitch, one late.
       await listenToTheEnd(page);
@@ -527,13 +540,13 @@ test.describe("with a microphone", () => {
       await expect(bassline(page)).toHaveAttribute("data-practice-state", "recording", { timeout: 20_000 });
       // Let the first note reach the meter so the photo shows the recording line in its sounding state.
       await expect(bassline(page).getByTestId("bassline-input-line")).toContainText("入力に音が届いています", { timeout: 10_000 });
-      await captureReportShot(page, `p23-63-assets/bassline-2-record-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-63-assets/bassline-2-record-${suffix}.png`);
       await expect(bassline(page)).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
-      await captureReportShot(page, `p23-63-assets/bassline-3-result-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-63-assets/bassline-3-result-${suffix}.png`);
     }
   });
 
-  /** P23-63: 元ベースラインの段 1 — the saved source on the first window, at both sizes. */
+  /** P23-63: 元ベースラインの段 1 — the saved source on the first window, at both sizes with LV_CAPTURE_REPORT_SHOTS=1. */
   test("the 元ベースライン report screenshots (P23-63)", async ({ page }) => {
     test.setTimeout(240_000);
     await stageMicrophone(page);
@@ -541,7 +554,7 @@ test.describe("with a microphone", () => {
     await saveSyntheticSourceBassline(page);
     // The save's own notices would sit over the photo.
     await expect(page.locator(".lv-toast")).toHaveCount(0, { timeout: 20_000 });
-    for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    for (const size of reportShotSizes()) {
       await page.setViewportSize(size);
       const suffix = String(size.width);
       await page.locator('[data-nav="vault"]').click();
@@ -558,15 +571,15 @@ test.describe("with a microphone", () => {
       await page.getByTestId("bassline-conditions").click();
       await expect(conditionsPanel(page)).toBeHidden();
       await expect(bassline(page)).toHaveAttribute("data-stage-step", "0");
-      await captureReportShot(page, `p23-63-assets/bassline-source-1-listen-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-63-assets/bassline-source-1-listen-${suffix}.png`);
     }
   });
 
-  /** P23-64: MIDI のベースライン — 段 1, 段 2 (recording), 段 3, 弦とフレット入 and 判定の決まり, at both sizes. */
+  /** P23-64: MIDI のベースライン — 段 1, 段 2 (recording), 段 3, 弦とフレット入 and 判定の決まり, at both sizes with LV_CAPTURE_REPORT_SHOTS=1. */
   test("the MIDI のベースライン report screenshots (P23-64)", async ({ page }) => {
     test.setTimeout(240_000);
     await stageMicrophone(page);
-    for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    for (const size of reportShotSizes()) {
       await page.setViewportSize(size);
       const suffix = String(size.width);
       await openMidiPractice(page);
@@ -574,12 +587,12 @@ test.describe("with a microphone", () => {
       await expect(page.locator(".lv-toast")).toHaveCount(0, { timeout: 20_000 });
 
       // 段 1 (聴く).
-      await captureReportShot(page, `p23-64-assets/midi-1-listen-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-64-assets/midi-1-listen-${suffix}.png`);
 
       // 弦とフレット入.
       await midi(page).getByRole("button", { name: "弦とフレットを出す", exact: true }).click();
       await expect(midi(page).getByTestId("bp-fretboard")).toBeVisible();
-      await captureReportShot(page, `p23-64-assets/midi-fret-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-64-assets/midi-fret-${suffix}.png`);
       await midi(page).getByRole("button", { name: "弦とフレットを出す", exact: true }).click();
       await expect(midi(page).getByTestId("bp-fretboard")).toHaveCount(0);
 
@@ -592,26 +605,26 @@ test.describe("with a microphone", () => {
       await midi(page).getByTestId("midi-record").click();
       await expect(midi(page)).toHaveAttribute("data-practice-state", "recording", { timeout: 20_000 });
       await expect(midi(page).getByTestId("midi-input-line")).toContainText("入力に音が届いています", { timeout: 10_000 });
-      await captureReportShot(page, `p23-64-assets/midi-2-record-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-64-assets/midi-2-record-${suffix}.png`);
       await expect(midi(page)).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
       await expect(midi(page).getByTestId("midi-bass-result")).toContainText("6 / 8");
-      await captureReportShot(page, `p23-64-assets/midi-3-result-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-64-assets/midi-3-result-${suffix}.png`);
 
       // 判定の決まり popover open on top of the result stage.
       await page.getByTestId("midi-judge-conditions").click();
       await expect(page.getByRole("dialog", { name: "判定の決まり" })).toBeVisible();
-      await captureReportShot(page, `p23-64-assets/midi-judge-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-64-assets/midi-judge-${suffix}.png`);
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog", { name: "判定の決まり" })).toHaveCount(0);
     }
   });
 
-  /** P23-64-fix-1: centered result head + merged miss/extra box + chord sequence 条件 chip. */
+  /** P23-64-fix-1: centered result head + merged miss/extra box + chord sequence 条件 chip (photos with LV_CAPTURE_REPORT_SHOTS=1). */
   test("P23-64-fix-1 report screenshots", async ({ page }) => {
     test.setTimeout(240_000);
     await stageMicrophone(page);
 
-    for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    for (const size of reportShotSizes()) {
       await page.setViewportSize(size);
       const suffix = String(size.width);
       await openMidiPractice(page);
@@ -624,15 +637,23 @@ test.describe("with a microphone", () => {
       await midi(page).getByTestId("midi-record").click();
       await expect(midi(page)).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
       await expect(midi(page).getByTestId("midi-bass-result")).toContainText("6 / 8");
-      await captureReportShot(page, `p23-64-fix-1-assets/midi-3-result-${suffix}.png`);
+      if (captureReportShots) await captureReportShot(page, `p23-64-fix-1-assets/midi-3-result-${suffix}.png`);
     }
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await openMode(page, "bassline");
     await expect(bassline(page)).toHaveAttribute("data-stage-step", "0");
-    await expect(page.getByTestId("bassline-conditions")).toContainText("Dm7–G7–Cmaj7");
+    // V431-A §3: opened without a progression, the screen starts on a random preset question.
+    const chip = await page.getByTestId("bassline-conditions").textContent() ?? "";
+    expect(BASSLINE_PROGRESSION_PRESETS.some((preset) => chip.startsWith(`${preset.name} · `)), chip).toBe(true);
     await expect(page.getByTestId("bassline-conditions")).not.toContainText("既定の生成進行");
-    await captureReportShot(page, "p23-64-fix-1-assets/bassline-1-listen-1440.png");
+    if (captureReportShots) await captureReportShot(page, "p23-64-fix-1-assets/bassline-1-listen-1440.png");
+    // The late-take check below is built on the generated progression; the random question changes every run.
+    await openConditions(page);
+    await page.getByTestId("bassline-progression-select").selectOption("generated");
+    await page.getByTestId("bassline-conditions").click();
+    await expect(conditionsPanel(page)).toBeHidden();
+    await expect(page.getByTestId("bassline-conditions")).toContainText("Dm7–G7–Cmaj7");
 
     await listenToTheEnd(page);
     await openAllHints(page, "bassline");
@@ -655,9 +676,9 @@ test.describe("with a microphone", () => {
     await expect(lateBox).toHaveAttribute("aria-label", /大きく遅い .+\(判定の幅の外\)/);
     await expect(ownRow).not.toContainText("抜け");
     await expect(ownRow).not.toContainText("＋");
-    await captureReportShot(page, "p23-64-fix-1-assets/bassline-3-result-late-1440.png");
+    if (captureReportShots) await captureReportShot(page, "p23-64-fix-1-assets/bassline-3-result-late-1440.png");
     // P23-64-fix-2 (merged here in P25 T3): the same late take is that step's photo.
-    await captureReportShot(page, "p23-64-fix-2-assets/bassline-3-result-late-1440.png");
+    if (captureReportShots) await captureReportShot(page, "p23-64-fix-2-assets/bassline-3-result-late-1440.png");
   });
 });
 

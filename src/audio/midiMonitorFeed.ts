@@ -1,52 +1,92 @@
-import { soundingNotes, type LiveNoteState } from "../domain/liveMidi";
+import type { LiveMidiSoundEvent, LiveNoteState } from "../domain/liveMidi";
+import { soundingNotes } from "../domain/liveMidi";
+import type { MidiInputPianoMonitor } from "./midiInputPianoMonitor";
 
 /**
- * V430-FIX3 §1: the one way the app turns the live MIDI note state into the notes its own piano should sound.
+ * V430-FIX3 §1: the one way the live MIDI note state turns into the notes the app's own piano sounds.
  *
- * It keeps three things across calls, exactly like the dojo's monitor has since P12:
+ * V431j: the instrument is fed the batch's events (attack / release), not a difference of the note state, so a
+ * note pressed and released inside one batch still sounds. The feed keeps:
  * - the keys held before the monitor started are "suppressed": entering a screen while a pedal voice or a held
  *   chord rings must not make that chord sound again;
- * - a fresh physical attack replaces a suppressed voice at the same pitch;
- * - the same chord handed in twice in a row is not handed to the instrument again.
+ * - a fresh physical attack replaces a suppressed voice at the same pitch.
  */
 export interface MidiMonitorFeed {
-  priorHeld: Map<string, number>;
   suppressed: Set<number>;
-  signature: string;
 }
 
 export function createMidiMonitorFeed(notes: LiveNoteState): MidiMonitorFeed {
-  return {
-    priorHeld: new Map([...notes.held].map(([key, note]) => [key, note.count])),
-    suppressed: new Set(soundingNotes(notes)),
-    signature: "",
-  };
+  return { suppressed: new Set(soundingNotes(notes)) };
 }
 
 /** Starts the tracking over (muting, an input change, a reset): the notes sounding now become the suppressed ones. */
 export function resetMidiMonitorFeed(feed: MidiMonitorFeed, notes: LiveNoteState): void {
-  feed.priorHeld = new Map([...notes.held].map(([key, note]) => [key, note.count]));
   feed.suppressed = new Set(soundingNotes(notes));
-  feed.signature = "";
 }
 
 /**
- * The notes the instrument should sound now (held plus pedal, without the suppressed ones), or `undefined` when the
- * previous call already handed the same set (so a repeated store update does not re-attack anything).
+ * Hands the batch's sounding changes to the instrument, in event order. The monitor itself ignores an attack on
+ * a pitch it already holds and a release it never attacked, so a pedal-held voice is not cut by a note-off.
  */
-export function feedMidiMonitorNotes(
+export function feedMidiMonitorSoundEvents(
   feed: MidiMonitorFeed,
-  notes: LiveNoteState,
-): readonly number[] | undefined {
-  for (const [key, note] of notes.held) {
-    if (note.count > (feed.priorHeld.get(key) ?? 0)) feed.suppressed.delete(Number(key.split(":")[1]));
+  events: readonly LiveMidiSoundEvent[],
+  sink: Pick<MidiInputPianoMonitor, "noteOn" | "noteOff">,
+): void {
+  for (const event of events) {
+    if (event.kind === "attack") {
+      // A fresh physical attack replaces a suppressed voice at the same pitch.
+      feed.suppressed.delete(event.note);
+      sink.noteOn(event.note, event.velocity, event.receivedAtMs);
+    } else {
+      feed.suppressed.delete(event.note);
+      sink.noteOff(event.note);
+    }
   }
-  feed.priorHeld = new Map([...notes.held].map(([key, note]) => [key, note.count]));
-  const current = soundingNotes(notes);
-  for (const note of feed.suppressed) if (!current.includes(note)) feed.suppressed.delete(note);
-  const sounded = [...new Set(current)].filter((note) => !feed.suppressed.has(note)).sort((a, b) => a - b);
-  const next = sounded.join(",");
-  if (next === feed.signature) return undefined;
-  feed.signature = next;
-  return sounded;
+}
+
+/**
+ * A live store that carries the note state and the last batch's sound events (the app's store, or a test's).
+ * The listener receives the store's `(state, previous)` pair, so a state that did not touch the sound costs nothing.
+ */
+export interface LiveMidiSoundStore {
+  getState(): { readonly notes: LiveNoteState; readonly soundEvents: readonly LiveMidiSoundEvent[] };
+  subscribe(listener: (state: { readonly notes: LiveNoteState; readonly soundEvents: readonly LiveMidiSoundEvent[] }, previous: { readonly notes: LiveNoteState; readonly soundEvents: readonly LiveMidiSoundEvent[] }) => void): () => void;
+}
+
+/**
+ * V431j: keeps one monitor on the store's sound events for its lifetime. Returns the disconnect.
+ * `shouldSound` is asked on every batch (mute and another screen's claim keep the instrument, they silence it).
+ */
+export function connectMidiMonitorSoundEvents(
+  monitor: Pick<MidiInputPianoMonitor, "noteOn" | "noteOff" | "stop">,
+  options: {
+    readonly store: LiveMidiSoundStore;
+    readonly shouldSound?: () => boolean;
+  },
+): () => void {
+  const store = options.store;
+  const shouldSound = options.shouldSound ?? (() => true);
+  let feed = createMidiMonitorFeed(store.getState().notes);
+  let lastEvents = store.getState().soundEvents;
+  const sync = (state: { readonly notes: LiveNoteState; readonly soundEvents: readonly LiveMidiSoundEvent[] }, previous: { readonly notes: LiveNoteState; readonly soundEvents: readonly LiveMidiSoundEvent[] }) => {
+    if (!shouldSound()) {
+      monitor.stop();
+      feed = createMidiMonitorFeed(state.notes);
+      lastEvents = state.soundEvents;
+      return;
+    }
+    if (state.soundEvents !== lastEvents) {
+      lastEvents = state.soundEvents;
+      feedMidiMonitorSoundEvents(feed, state.soundEvents, monitor);
+      return;
+    }
+    // A reset with no events (a disconnect, an input change): forget what the old input held.
+    if (state.notes !== previous.notes && state.notes.held.size === 0 && state.notes.sustained.size === 0) {
+      monitor.stop();
+      feed = createMidiMonitorFeed(state.notes);
+    }
+  };
+  const disconnect = store.subscribe(sync);
+  return disconnect;
 }

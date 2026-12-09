@@ -42,7 +42,8 @@ import { ChordCard } from "./ChordCard";
 import { cardHarmony } from "./cardHarmony";
 import { HoverTip, Popover, SegmentedControl } from "../ui";
 import { PlaybackRow } from "../PlaybackRow";
-import { bestInitialCardZoom, cardSize, overlaps, playheadBeatAt, visibleBeatRange } from "./workspaceGeometry";
+import { bestInitialCardZoom, cardSize, overlaps, playheadBeatFromElapsed, visibleBeatRange } from "./workspaceGeometry";
+import { useAudibleElapsed } from "../../audio/useAudibleElapsed";
 import { easeOutCubic, pageTurnTarget, playheadSafetyTarget } from "../../voicingPractice/timelineFollow";
 import { useCardPreviewSound } from "../useCardPreviewSound";
 import { CardPreviewSoundSwitch } from "../CardPreviewSoundSwitch";
@@ -561,12 +562,14 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     setSelectedId, setScrollLeft, setFollow, byCard,
   });
   const {
-    songPlaying, startedAt, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
+    songPlaying, startedAt, spanAudioStartTime, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
     loop, setLoop, playFrom, stopPlayback, stopFollow, toggleSong, goToStart, playNotes,
     playCard, auditionCard, cardNotesOf, cardPlaying, globalBpm, playingRef, playBeatRef, cueCard,
     spanEndBeatRef, clearRewindToStart, playRangeStart,
   } = playbackState;
   clearRewindRef.current = clearRewindToStart;
+  // V431h: the one shared clock — ms since the first note reached the ear, 0 until then.
+  const audibleElapsed = useAudibleElapsed(startedAt, spanAudioStartTime);
 
   /** V430-FIX1 §2: the range's first bar sits one bar from the left (the おすすめの範囲's own scroll). */
   const scrollRangeHead = useCallback((next: SaveRange) => {
@@ -700,17 +703,52 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   cardAtRef.current = cardAt;
   useEffect(() => {
     if (startedAt === undefined) return undefined;
+    // V431r B: the fixture build records every frame of this playback, not just the last one.
+    if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
+      (window as typeof window & { __lvPlayheadFrames?: unknown[] }).__lvPlayheadFrames = [];
+    }
     let frame = 0;
     let lastCard: string | undefined;
     let followCard: string | undefined;
     const canvas = scrollRef.current;
     const unmark = () => canvas?.querySelectorAll("[data-playing]").forEach((element) => element.removeAttribute("data-playing"));
     const step = () => {
-      const beat = Math.min(spanEndBeatRef.current, playheadBeatAt(performance.now(), startedAt, playBpm, playStartBeat));
+      // V431f A-3: the cards and the line follow the clock the ear hears. Until the first note leaves the
+      // speakers (15 ms of lead plus the device's delay) they hold at the start, then move with the sound.
+      const at = audibleElapsed();
+      const sounding = at.sounding;
+      // V431o: `at.ms` is milliseconds; the old line counted it as seconds, so 8ms at 240 BPM became 32
+      // beats and the line jumped to the span's end on the first frame. An impossible value (a start time
+      // from another playback) falls back to the press clock, which is what the editor used before V431h.
+      const spanMs = Math.max(0, (spanEndBeatRef.current - playStartBeat) * 60_000 / Math.max(1, playBpm));
+      const elapsedMs = at.ms >= 0 && at.ms <= spanMs + 1_000
+        ? at.ms
+        : Math.max(0, performance.now() - startedAt);
+      const beat = !sounding
+        ? playStartBeat
+        : playheadBeatFromElapsed(elapsedMs, playBpm, playStartBeat, spanEndBeatRef.current);
       playBeatRef.current = beat;
+      const card = sounding ? cardAtRef.current(beat) : undefined;
+      // V431q B / V431r B: the fixture build records every frame of the line, for the flicker measurement.
+      if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
+        const scope = window as typeof window & { __lvPlayheadFrame?: unknown; __lvPlayheadFrames?: unknown[] };
+        const record = {
+          wall: performance.now(),
+          at,
+          beat,
+          playStartBeat,
+          end: spanEndBeatRef.current,
+          bpm: playBpm,
+          pxPerBeat,
+          sounding,
+          card: card?.id ?? null,
+          scrollLeft: scrollRef.current?.scrollLeft ?? 0,
+        };
+        scope.__lvPlayheadFrame = record;
+        (scope.__lvPlayheadFrames ??= []).push(record);
+      }
       // P10.2 §5: the sounding card and its notes are marked only when the card changes
       // (or when its element is drawn again after scrolling), never by re-rendering.
-      const card = cardAtRef.current(beat);
       const cardElement = card ? canvas?.querySelector<HTMLElement>(`.lv-cw-card[data-card-id="${card.id}"]`) : null;
       if (card?.id !== lastCard || (cardElement && !cardElement.hasAttribute("data-playing"))) {
         unmark();
@@ -724,7 +762,9 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           }
         }
       }
-      if (playheadRef.current) playheadRef.current.style.transform = `translateX(${beat * pxPerBeat}px)`;
+      // V431-A §1: the 2px line stays inside the song's right edge, so the last frames never widen the scroll box.
+      const lineWidth = playheadRef.current?.offsetWidth ?? 0;
+      if (playheadRef.current) playheadRef.current.style.transform = `translateX(${Math.max(0, Math.min(beat * pxPerBeat, present.totalBeats * pxPerBeat - lineWidth))}px)`;
       const overview = overviewPlayheadRef.current;
       const overviewWidth = overview?.parentElement?.clientWidth ?? 0;
       if (overview) overview.style.transform = `translateX(${(Math.min(beat, present.totalBeats) / Math.max(1, present.totalBeats)) * overviewWidth}px)`;
@@ -758,7 +798,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     };
     frame = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(frame); unmark(); };
-  }, [playStartBeat, pxPerBeat, present.totalBeats, playBpm, startedAt, spanEndBeatRef, startFollowScroll]);
+  }, [audibleElapsed, playStartBeat, pxPerBeat, present.totalBeats, playBpm, startedAt, spanAudioStartTime, spanEndBeatRef, startFollowScroll]);
   // P10.2 §10.2: the bars and the tempo are in the control bar, not repeated here.
   const fileMeta = [present.timeSignature ?? "4/4", props.analysisModeLabel, props.analysisTargetLabel]
     .filter(Boolean).join("・");

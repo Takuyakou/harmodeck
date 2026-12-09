@@ -17,6 +17,7 @@ import {
   previewMidiNotes,
   stopPreview,
 } from "../../audio/chordPreview";
+import { audibleElapsedAt } from "../../audio/useAudibleElapsed";
 import { usePreviewSound } from "../PreviewSoundProvider";
 import { hasRobustTempoVariation } from "../../domain/midi/tempoAnalysis";
 import {
@@ -364,7 +365,7 @@ export function PreAnalysisWorkspace({
   const finishAtEndRef = useRef(finishAtEnd);
   finishAtEndRef.current = finishAtEnd;
 
-  function startFrames(startBeat: number, bpm: number) {
+  function startFrames(startBeat: number, bpm: number, audioStartTime?: number) {
     cancelFrame(frameIdRef.current);
     const startedAt = performanceNow();
     playingRef.current = true;
@@ -375,7 +376,9 @@ export function PreAnalysisWorkspace({
     let sounding: readonly PreAnalysisNote[] | undefined;
     const step = () => {
       const now = live.current;
-      const beat = Math.min(now.totalBeats, startBeat + (performanceNow() - startedAt) / 1000 * bpm / 60);
+      // V431i: the line counts from the first note reaching the ear (the press clock is the fallback).
+      const elapsedMs = audibleElapsedAt(startedAt, audioStartTime).ms;
+      const beat = Math.min(now.totalBeats, startBeat + elapsedMs / 1000 * bpm / 60);
       playheadRef.current = beat;
       const next = soundingAt(now.index, beat, sounding);
       if (next !== sounding) {
@@ -430,10 +433,10 @@ export function PreAnalysisWorkspace({
     const requestedAt = performanceNow();
     try {
       await previewMidiNotes(notes, bpm, previewSound, {
-        onStarted() {
+        onStarted(info) {
           if (playTokenRef.current !== token) return; // stopped before the sound began
           setPlaybackActive(true);
-          startFrames(startBeat, bpm);
+          startFrames(startBeat, bpm, info?.audioStartTime);
           // The preparation already spent part of the song: only the rest is left to play.
           clearEndTimer();
           endTimerRef.current = setTimeout(() => {

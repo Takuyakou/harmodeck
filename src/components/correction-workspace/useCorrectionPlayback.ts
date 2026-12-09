@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import {
   samePlaybackSource, type PlaybackController, type PlaybackRequest, type PlayingSource,
 } from "../../audio/playbackController";
-import type { PreviewSound } from "../../audio/chordPreview";
+import { getLastPreviewStartInfo, type PreviewSound } from "../../audio/chordPreview";
 import { usePlaybackState } from "../../hooks/usePlaybackState";
 import { useMetronome } from "../MetronomeProvider";
 import { useGlobalBpm } from "../GlobalBpmProvider";
@@ -66,6 +66,8 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   const [spanActive, setSpanActive] = useState(false);
   /** The audio clock's start of the span; kept through a completed tail so the playhead still reaches `endBeat`. */
   const [spanStartedAt, setSpanStartedAt] = useState<number>();
+  // V431f A-3: the AudioContext time of the first note, for the playhead and the cards.
+  const [spanAudioStartTime, setSpanAudioStartTime] = useState<number>();
   const playback = usePlaybackState(controller);
   const { bpm: globalBpm } = useGlobalBpm();
   const { enabled: metronome } = useMetronome();
@@ -148,7 +150,6 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
     setSpanActive(true);
     // The loop's wrap keeps the 追従 state the user chose; a fresh play turns following back on.
     if (!requestOptions.preserveFollow) setFollow(true);
-    const requestedAt = performance.now();
     /** Exactly one stop or wrap per span: only the request that still owns the source may act. */
     const finishSpan = () => {
       if (token !== playbackTokenRef.current) return;
@@ -171,17 +172,20 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
       if (followRef.current) smoothScrollToBeat(firstBeat);
     };
     endTimer.current = setTimeout(finishSpan, spanMs);
-    const scheduleFromStart = () => {
+    const scheduleFromStart = (info?: { readonly audibleDelaySeconds?: number }) => {
       if (token !== playbackTokenRef.current) return;
       clearEndTimer();
-      const elapsed = Math.max(0, performance.now() - requestedAt);
-      endTimer.current = setTimeout(finishSpan, Math.max(0, spanMs - elapsed));
+      // V431f A-4: the span ends one full span after the sound starts, not one span after the press.
+      const audibleDelayMs = Math.max(0, (info?.audibleDelaySeconds ?? 0) * 1000);
+      endTimer.current = setTimeout(finishSpan, audibleDelayMs + spanMs);
     };
     void controller.play(fullSource, request, {
       onStarted: () => {
         if (token !== playbackTokenRef.current) return;
         setSpanStartedAt(controller.getState().startedAt ?? performance.now());
-        scheduleFromStart();
+        const info = getLastPreviewStartInfo();
+        setSpanAudioStartTime(info?.audioStartTime);
+        scheduleFromStart(info);
       },
       onEnded: (reason) => {
         if (token !== playbackTokenRef.current) return;
@@ -210,9 +214,12 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
     if (playingRef.current) { stopPlayback(); return; }
     const rewind = rewindToStartRef.current;
     rewindToStartRef.current = false;
-    playSong(rewind ? spanStartBeatRef.current : playFrom);
-  }, [playFrom, playSong, stopPlayback]);
+    // V431-A §2: a range's head, then the chosen card, then the rewind after a finished span, then the default.
+    playSong(rewind && rangeStartBeat === undefined && !selected ? spanStartBeatRef.current : playFrom);
+  }, [playFrom, playSong, rangeStartBeat, selected, stopPlayback]);
   const clearRewindToStart = useCallback(() => { rewindToStartRef.current = false; }, []);
+  // V431-A §2: choosing another card drops the rewind mark.
+  useEffect(() => { rewindToStartRef.current = false; }, [selected?.id]);
   const soundingCardStart = () => playingRef.current ? (present.cards.find((card) => playBeatRef.current >= card.start && playBeatRef.current < card.start + card.duration)?.start ?? playBeatRef.current) : undefined;
   const metronomeRef = useRef(metronome);
   const resumeRef = useRef<(clicks: boolean) => void>(() => undefined);
@@ -282,7 +289,7 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
     : null;
 
   return {
-    playback, songPlaying, startedAt, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
+    playback, songPlaying, startedAt, spanAudioStartTime, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
     loop, setLoop, playFrom, stopPlayback, stopFollow, playSong, playRangeStart, toggleSong, goToStart, playNotes, playCard,
     auditionCard, cardNotesOf, cardPlaying, metronome, globalBpm, playingRef, playBeatRef, cueCard,
     spanEndBeatRef, clearRewindToStart,

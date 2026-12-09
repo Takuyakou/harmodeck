@@ -73,6 +73,38 @@ function vaultIdeas():SongIdea[]{
  });
 }
 
+/** V431l: a MIDI-like progression whose chords stop before the next one (BPM not saved on the block). */
+function gapIdea():SongIdea{
+ const rows:[string,number,number,number][]=[
+  ['Cmaj7',1,1,2],
+  ['Fmaj7',2,1,4],
+  ['G7',3,1,1],
+  ['Am7',4,1,4],
+ ];
+ const block:SavedProgressionBlock={
+  id:'10400000-0000-4000-8000-0000000000f1',
+  summaryText:'Cmaj7 ・ Fmaj7 ・ G7 ・ Am7',
+  startBar:1,endBar:4,lengthBars:4,timeSignature:'4/4',
+  detectedKey:'C major',tags:[],capturedAt:'2026-11-05T00:00:00.000Z',
+  analyzerVersion:'synthetic',sourceFingerprint:'p104-gaps',userVerified:true,
+  chords:rows.map(([label,bar,beat,durationBeats],index)=>({
+   eventId:`p104-gap-${index}`,bar,beat,durationBeats,chord:parseChordLabel(label)!,
+   confidence:1,alternatives:[],warnings:[],
+  })),
+ };
+ return makeIdea({id:'10400000-0000-4000-8000-0000000000f2',title:'すき間のある進行',bpm:96,key:'C major',progressionBlocks:[block]});
+}
+
+/** V431-A §1: 4, 8 and 16 bar rows at 240 BPM, for the end-of-playback scrollbar check. */
+function lengthIdeas():SongIdea[]{
+ const labels=['C','Am7','Fmaj7','G7'];
+ return [4,8,16].map((bars,index)=>{
+  const chords=Array.from({length:bars},(_,i)=>({eventId:`len-${bars}-${i}`,bar:i+1,beat:1,durationBeats:4,chord:parseChordLabel(labels[i%4]!)!,confidence:1,alternatives:[],warnings:[]}));
+  const block:SavedProgressionBlock={id:`10400000-0000-4000-8000-0000000007${String(index).padStart(2,'0')}`,summaryText:`長さ ${bars} 小節`,startBar:1,endBar:bars,lengthBars:bars,timeSignature:'4/4',bpm:240,detectedKey:'C major',tags:[],capturedAt:`2026-10-0${index+1}T00:00:00.000Z`,analyzerVersion:'synthetic',sourceFingerprint:`len-${bars}`,userVerified:true,chords};
+  return makeIdea({id:`10400000-0000-4000-8000-0000000006${String(index).padStart(2,'0')}`,title:`長さ ${bars} 小節`,key:'C major',bpm:240,progressionBlocks:[block]});
+ });
+}
+
 /** P26 C12m: plain four-chord rows for the one-screen Vault measurements. */
 function measuredIdeas(count:number,folderId:string|undefined,prefix:string):SongIdea[]{
  const labels=['C','Am7','Fmaj7','G7'];
@@ -93,6 +125,8 @@ export function p104Ideas(long=false,text=false):SongIdea[]{
   const blocks=idea.progressionBlocks!.map(block=>{const copy={...block};delete copy.folderId;return copy;});
   return {...idea,progressionBlocks:blocks};
  });
+ if(variant==='lengths')return lengthIdeas();
+ if(new URLSearchParams(globalThis.location?.search??'').get('p104')==='gaps')return [gapIdea()];
  if(new URLSearchParams(globalThis.location?.search??'').get('p104')==='judge')return dojoJudgeIdeas();
  if(new URLSearchParams(globalThis.location?.search??'').get('p104')==='judge-mixed')return dojoJudgeIdeas(14,'mixed');
  if(new URLSearchParams(globalThis.location?.search??'').get('p104')==='judge-generated')return dojoJudgeIdeas(14,false);

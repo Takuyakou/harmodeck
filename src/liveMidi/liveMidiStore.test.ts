@@ -132,6 +132,86 @@ describe("Live MIDI store", () => {
     expect(store.getState().history.map((entry) => entry.label)).toEqual(["C"]);
   });
 
+  it("folds a chord batch into one notes write and hands the sounds in event order", async () => {
+    const mock = service();
+    const store = createLiveMidiStore({
+      service: mock.value, loadPreferences: () => ({}), savePreferences: vi.fn(),
+      setInterval: (() => 1) as never, clearInterval: vi.fn(),
+    });
+    await store.getState().activate();
+    await store.getState().selectDevice("one");
+    let notesWrites = 0;
+    const unsubscribe = store.subscribe((state, previous) => {
+      if (state.notes !== previous.notes) notesWrites += 1;
+    });
+    mock.batch([
+      { timestampMs: 0, status: 0x90, channel: 0, data1: 60, data2: 100 },
+      { timestampMs: 0, status: 0x90, channel: 0, data1: 64, data2: 90 },
+      { timestampMs: 0, status: 0x90, channel: 0, data1: 67, data2: 80 },
+    ]);
+    unsubscribe();
+    expect(notesWrites, "one notes write for the whole batch").toBe(1);
+    expect(store.getState().notes.held.size).toBe(3);
+    expect(store.getState().soundEvents).toEqual([
+      expect.objectContaining({ kind: "attack", note: 60, velocity: 100 }),
+      expect.objectContaining({ kind: "attack", note: 64, velocity: 90 }),
+      expect.objectContaining({ kind: "attack", note: 67, velocity: 80 }),
+    ]);
+    expect(store.getState().instant.label).toBe("C");
+  });
+
+  it("sounds a note pressed and released inside one batch, and leaves no key held", async () => {
+    const mock = service();
+    const store = createLiveMidiStore({
+      service: mock.value, loadPreferences: () => ({}), savePreferences: vi.fn(),
+      setInterval: (() => 1) as never, clearInterval: vi.fn(),
+    });
+    await store.getState().activate();
+    await store.getState().selectDevice("one");
+    mock.batch([
+      { timestampMs: 0, status: 0x90, channel: 0, data1: 60, data2: 110 },
+      { timestampMs: 3, status: 0x80, channel: 0, data1: 60, data2: 0 },
+    ]);
+    expect(store.getState().notes.held.size).toBe(0);
+    expect(store.getState().soundEvents.map((event) => [event.kind, event.note])).toEqual([
+      ["attack", 60],
+      ["release", 60],
+    ]);
+  });
+
+  it("keeps the same notes object when a batch changes nothing it owns", async () => {
+    const mock = service();
+    const store = createLiveMidiStore({
+      service: mock.value, loadPreferences: () => ({}), savePreferences: vi.fn(),
+      setInterval: (() => 1) as never, clearInterval: vi.fn(),
+    });
+    await store.getState().activate();
+    await store.getState().selectDevice("one");
+    mock.batch([{ timestampMs: 0, status: 0x90, channel: 0, data1: 60, data2: 100 }]);
+    const before = store.getState().notes;
+    const events = store.getState().soundEvents;
+    mock.batch([{ timestampMs: 20, status: 0xb0, channel: 0, data1: 1, data2: 0 }]);
+    expect(store.getState().notes).toBe(before);
+    expect(store.getState().soundEvents).toBe(events);
+  });
+
+  it("hands every Note On to the monitors, even when the pitch is already sounding", async () => {
+    const mock = service();
+    const store = createLiveMidiStore({
+      service: mock.value, loadPreferences: () => ({}), savePreferences: vi.fn(),
+      setInterval: (() => 1) as never, clearInterval: vi.fn(),
+    });
+    await store.getState().activate();
+    await store.getState().selectDevice("one");
+    mock.batch([{ timestampMs: 0, status: 0x90, channel: 0, data1: 60, data2: 100 }]);
+    // The same pitch, still held: the note state does not change, but a monitor that entered with it suppressed
+    // must see a fresh attack (the old note-diff path lost it).
+    mock.batch([{ timestampMs: 20, status: 0x90, channel: 1, data1: 60, data2: 70 }]);
+    expect(store.getState().soundEvents).toEqual([
+      expect.objectContaining({ kind: "attack", note: 60, velocity: 70 }),
+    ]);
+  });
+
   it("drops one chord of the trail and empties the big chord only while no key is down", async () => {
     const mock = service();
     const store = createLiveMidiStore({

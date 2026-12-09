@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { settleBox } from "./helpers/settle";
 
 for (const fixture of ["p11-identical", "p11-saved", "p11-one-hand"]) {
   test(`P11 fixed sources ${fixture} keep exact notes and compact geometry`, async ({ page }) => {
@@ -19,6 +20,8 @@ for (const fixture of ["p11-identical", "p11-saved", "p11-one-hand"]) {
     for (const source of ["元MIDI", "カスタム", ...(fixture === "p11-saved" ? ["保存した音"] : [])]) {
       await page.getByRole("radio", { name: source, exact: true }).click();
       await expect.poll(() => panel.getByTestId("voicing-loop-current-voicing").innerText()).toBe(before);
+      // The panel is measured once its layout has stopped moving after the source change.
+      await settleBox(page, panel.getByTestId("voicing-loop-next-move"));
       const geometry = await panel.evaluate(node => ({ client: node.clientHeight, scroll: node.scrollHeight,
         unused: node.getBoundingClientRect().bottom - node.querySelector('[data-testid="voicing-loop-next-move"]')!.getBoundingClientRect().bottom }));
       expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);

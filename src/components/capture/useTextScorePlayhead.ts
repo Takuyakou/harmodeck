@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from "react";
+import { getLastPreviewStartInfo } from "../../audio/chordPreview";
 import type { TextTransport, TextTransportState } from "../../audio/textTransport";
 
 /** P24-05: the card's place in the bar; the new preview writes it as data, the old one as inline style. */
@@ -28,8 +29,21 @@ export function useTextScorePlayhead(
     const cardsIn = (bar: HTMLElement) => [...bar.querySelectorAll<HTMLElement>("[data-testid='text-preview-band'],[data-testid='text-preview-rest']")]
       .filter(card => card.hasAttribute("data-left") && card.closest("[data-testid='extended-text-bar']") === bar)
       .sort((left, right) => numeric(left, "left") - numeric(right, "left"));
+    // V431i: `textTransport` counts from the press; the first note is booked one booking time later. The
+    // transport is not changed: the screen holds the line back by the delay the preview announced.
+    let seenStart = getLastPreviewStartInfo();
+    let leadBeats = Math.max(0, seenStart?.audibleDelaySeconds ?? 0) * state.bpm / 60;
     const paint = () => {
-      const position = transport.position();
+      const startInfo = getLastPreviewStartInfo();
+      if (startInfo !== seenStart) {
+        seenStart = startInfo;
+        leadBeats = Math.max(0, startInfo?.audibleDelaySeconds ?? 0) * state.bpm / 60;
+      }
+      // V431i: only a running transport is held back by the preview's booking delay. A stopped or paused score
+      // shows the seek position as it is (clicking bar 2 must light bar 2, not the bar a lead-time earlier).
+      const position = state.status === "playing"
+        ? Math.max(0, transport.position() - leadBeats)
+        : transport.position();
       const barNumber = Math.min(bars, Math.max(1, Math.floor(position / beatsPerBar) + 1));
       const progress = Math.max(0, Math.min(1, (position - (barNumber - 1) * beatsPerBar) / beatsPerBar));
       if (!sourceMatches) { clear(); return; }

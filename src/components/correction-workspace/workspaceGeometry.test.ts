@@ -3,7 +3,7 @@ import { buildScenarioMidi, p10Scenario } from "../../testing/p10SyntheticSongs"
 import { analyzeScenario } from "../../testing/p10SyntheticCapture";
 import { buildCorrectionModel } from "../../domain/correction/correctionModel";
 import { reviewThresholds } from "../../domain/correction/reviewThresholds";
-import { bestInitialCardZoom, cardLabel, cardSize, followScrollLeft, leftCardInView, overlaps, playheadBeatAt, visibleBeatRange, zoomScrollLeft } from "./workspaceGeometry";
+import { bestInitialCardZoom, cardLabel, cardSize, followScrollLeft, leftCardInView, overlaps, playheadBeatAt, playheadBeatFromElapsed, visibleBeatRange, zoomScrollLeft } from "./workspaceGeometry";
 
 describe("workspace geometry (P10.0-05)", () => {  it("draws the visible beats plus one view each side, clamped at both ends", () => {
     // 16 bars of 4/4 in 640px → 10px a beat; the view shows 64 beats.
@@ -33,6 +33,14 @@ describe("workspace geometry (P10.0-05)", () => {  it("draws the visible beats p
     // Every frame is a new position: 60 frames in a second give 60 different values.
     const positions = new Set(Array.from({ length: 60 }, (_, frame) => playheadBeatAt(1000 + frame * 16.7, 1000, 96, 0)));
     expect(positions.size).toBe(60);
+  });
+
+  it("counts the audible clock in milliseconds, not seconds (V431o)", () => {
+    // 8.2ms at 240 BPM is 0.03 beats; the old seconds formula made it 32 and jumped to the end.
+    expect(playheadBeatFromElapsed(8.2, 240, 96, 128)).toBeCloseTo(96.033, 3);
+    expect(playheadBeatFromElapsed(4_000, 120, 0, 32)).toBe(8);
+    expect(playheadBeatFromElapsed(60_000, 120, 0, 32)).toBe(32); // held at the span's end
+    expect(playheadBeatFromElapsed(-5, 120, 4, 32)).toBe(4); // never before the start
   });
 
   it("keeps the beat under the pointer when zooming", () => {

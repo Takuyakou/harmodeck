@@ -215,6 +215,7 @@ describe('Jazz Progressions: how a card is written',()=>{
   expect(p.cards[1]!.carried.length).toBe(3);
   // the strength is the one a card has when it is played alone (previewChord: 0.72)
   expect(JAZZ_LISTEN_VELOCITY).toBe(0.72);
+  expect(JAZZ_LISTEN_LENGTH_RATIO).toBe(1);
  });
 });
 

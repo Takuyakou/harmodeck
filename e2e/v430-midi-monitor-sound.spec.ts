@@ -202,6 +202,10 @@ async function openPlain(page: Page, screen: PlainScreen): Promise<void> {
 /** Fixture builds only: every piano monitor alive (the app-wide one and the screens' own). */
 const monitors = (page: Page) => page.evaluate(() => (window as unknown as { __midiMonitorCount?: number }).__midiMonitorCount ?? -1);
 
+/** Fixture builds only: every attack actually booked (V431j M3 keeps the app-wide instrument alive in Standby). */
+const attacks = (page: Page) => page.evaluate(() => (window as unknown as { __midiMonitorAttacks?: number }).__midiMonitorAttacks ?? -1);
+const resetAttacks = (page: Page) => page.evaluate(() => { (window as unknown as { __midiMonitorAttacks?: number }).__midiMonitorAttacks = 0; });
+
 /** Presses a key and expects no sound at all (the room's floor, well under the piano's 0.027). */
 async function expectSilent(page: Page, label: string): Promise<void> {
   await tap.start(page);
@@ -225,8 +229,9 @@ for (const { label } of PLAIN) {
     await expectSounding(page, `${label} / ピアノ`);
     await switchSound(page, "electric-piano");
     await expectSounding(page, `${label} / エレピ`);
-    // Exactly one instrument: the app-wide one (the screen keeps none).
-    await expect.poll(() => monitors(page), { timeout: 15_000 }).toBe(1);
+    // V431j M3: the app-wide instrument is kept in Standby on the screens that keep one of their own
+    // (the Voicing Loop), so the count is at least one; the attacks are what must stay single.
+    await expect.poll(() => monitors(page), { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
   });
 }
 
@@ -251,7 +256,9 @@ test("Bass practice keeps the keyboard piano quiet (its own bass, harmony and cl
   await page.locator('[data-nav="bass-practice"]').click();
   await expect(page.getByTestId("bass-practice-home")).toBeVisible({ timeout: 15_000 });
   await expectSilent(page, "Bass practice のホーム");
-  await expect.poll(() => monitors(page), { timeout: 10_000 }).toBe(0);
+  // V431j M3: the app-wide instrument is kept warm in Standby, but it never attacks here.
+  await expect.poll(() => monitors(page), { timeout: 10_000 }).toBe(1);
+  expect(await attacks(page), "Bass practice: no attack on the kept instrument").toBe(0);
 });
 
 for (const screen of SCREENS) {
@@ -259,10 +266,13 @@ for (const screen of SCREENS) {
     test.setTimeout(120_000);
     await boot(page, "piano");
     await openScreen(page, screen);
+    // The screen's own monitor and the app-wide one kept in Standby (V431j M3): two alive, one attacking.
+    await expect.poll(() => monitors(page), { timeout: 15_000 }).toBe(2);
+    await resetAttacks(page);
     await emit(page, true);
-    await expect.poll(() => monitors(page), { timeout: 15_000 }).toBe(1);
+    await expect.poll(() => attacks(page), { timeout: 5_000 }).toBe(1);
     await page.waitForTimeout(400);
-    expect(await monitors(page), `${screen}: still one after the sound settles`).toBe(1);
+    expect(await attacks(page), `${screen}: still one attack after the sound settles`).toBe(1);
     await emit(page, false);
   });
 }
@@ -281,4 +291,143 @@ test("a key held while moving to 和声ラボ stops there, and the home sounds a
   await page.locator('[data-nav="home"]').click();
   await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "ホーム");
   await expectSounding(page, "ホーム / 戻った後");
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// V431j: the real latency of the keyboard sound — emit a note and time the tap's rise, then the fast run and
+// the first note after a screen switch (Standby). The numbers go to the report.
+
+/** One key press, timed with the same frame that reads the sound; releases the keys on the first sound. */
+async function onsetMs(page: Page, notes: readonly number[], velocity = 90): Promise<number | null> {
+  return page.evaluate(({ notes, velocity }) => {
+    const tap = window.__lvAudioTap;
+    if (!tap) throw new Error("no audio tap");
+    tap.start(128);
+    const midi = (window as unknown as {
+      __p12Midi: { emit(notes: number[], on: boolean, spread?: number, velocity?: number): void };
+    }).__p12Midi;
+    const startedAt = performance.now();
+    midi.emit([...notes], true, 0, velocity);
+    return new Promise<number | null>((resolve) => {
+      const tick = () => {
+        const at = performance.now() - startedAt;
+        if (tap.sample() > 0.0005) {
+          midi.emit([...notes], false, 0, velocity);
+          resolve(at);
+          return;
+        }
+        if (at > 2_000) { resolve(null); return; }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }, { notes: [...notes], velocity });
+}
+
+async function onsetSamples(page: Page, notes: readonly number[], rounds = 5): Promise<number[]> {
+  const values: number[] = [];
+  for (let round = 0; round < rounds; round += 1) {
+    await settleQuiet(page);
+    const value = await onsetMs(page, notes);
+    if (value !== null) values.push(value);
+    await page.waitForTimeout(120);
+  }
+  return values;
+}
+
+const percentile = (values: readonly number[], quantile: number): number | null => {
+  if (!values.length) return null;
+  const sorted = [...values].sort((left, right) => left - right);
+  return sorted[Math.max(0, Math.ceil(sorted.length * quantile) - 1)]!;
+};
+
+async function sixteenths(page: Page): Promise<{ onsets: number[]; first: number | null; covered: number }> {
+  return page.evaluate(async () => {
+    const tap = window.__lvAudioTap;
+    if (!tap) throw new Error("no audio tap");
+    tap.start(128);
+    const midi = (window as unknown as {
+      __p12Midi: { emit(notes: number[], on: boolean, spread?: number, velocity?: number): void };
+    }).__p12Midi;
+    const interval = 60_000 / 160 / 4;
+    const onsets: number[] = [];
+    const startedAt = performance.now();
+    let last = -1_000;
+    let sent = 0;
+    const timer = { id: undefined as ReturnType<typeof globalThis.setInterval> | undefined };
+    const sendOne = () => {
+      midi.emit([60], true);
+      globalThis.setTimeout(() => midi.emit([60], false), 40);
+      sent += 1;
+      if (sent >= 16 && timer.id !== undefined) globalThis.clearInterval(timer.id);
+    };
+    sendOne();
+    timer.id = globalThis.setInterval(sendOne, interval);
+    await new Promise<void>((resolve) => {
+      const tick = () => {
+        const at = performance.now() - startedAt;
+        const level = tap.sample();
+        if (level > 0.004 && at - last > 50) { onsets.push(at); last = at; }
+        if (at < 16 * interval + 900) { requestAnimationFrame(tick); return; }
+        resolve();
+      };
+      requestAnimationFrame(tick);
+    });
+    // One rise per written sixteenth: a rise inside that note's slot (the release tail can add a second one).
+    let covered = 0;
+    for (let index = 0; index < 16; index += 1) {
+      const expected = index * interval;
+      if (onsets.some((at) => at >= expected - 20 && at <= expected + 70)) covered += 1;
+    }
+    return { onsets, first: onsets[0] ?? null, covered };
+  });
+}
+
+/** Moves to a screen and presses a key at once: the first note after the switch (V431j Standby). */
+async function openScreenAndTime(page: Page, screen: "ホーム" | "和声ラボ", notes: readonly number[]): Promise<number | null> {
+  if (screen === "ホーム") {
+    await page.locator('[data-nav="home"]').click();
+    await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "ホーム");
+  } else {
+    await openScreen(page, screen);
+  }
+  return onsetMs(page, notes);
+}
+
+test("V431j: the keyboard sound's latency, single / four-note / sixteen 16ths, and after a screen switch", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boot(page, "piano");
+  await openPlain(page, "ホーム");
+  await expectSounding(page, "ウォームアップ");
+
+  const single = await onsetSamples(page, [60]);
+  const chord = await onsetSamples(page, [60, 64, 67, 72]);
+  await settleQuiet(page);
+  const fast = await sixteenths(page);
+  const afterSwitchAway = await openScreenAndTime(page, "和声ラボ", [60]);
+  const afterSwitchBack = await openScreenAndTime(page, "ホーム", [62]);
+
+  // The electric piano, the other sound the switch offers.
+  await page.getByRole("radio", { name: "エレピ", exact: true }).click();
+  await expectSounding(page, "エレピ / ウォームアップ");
+  const electricSingle = await onsetSamples(page, [60]);
+  const electricChord = await onsetSamples(page, [60, 64, 67, 72]);
+
+  console.log("V431J LATENCY " + JSON.stringify({
+    single, chord, fast, afterSwitchAway, afterSwitchBack, electricSingle, electricChord,
+    singleP50: percentile(single, 0.5), singleP95: percentile(single, 0.95),
+    chordP50: percentile(chord, 0.5), chordP95: percentile(chord, 0.95),
+    electricSingleP50: percentile(electricSingle, 0.5), electricSingleP95: percentile(electricSingle, 0.95),
+    electricChordP50: percentile(electricChord, 0.5), electricChordP95: percentile(electricChord, 0.95),
+  }));
+
+  expect(single.length, "single-note presses measured").toBe(5);
+  expect(chord.length, "four-note presses measured").toBe(5);
+  expect(electricSingle.length, "e-piano single-note presses measured").toBe(5);
+  expect(fast.first, "the fast run's first note").not.toBeNull();
+  expect(afterSwitchAway, "the first note in 和声ラボ").not.toBeNull();
+  expect(afterSwitchBack, "the first note back on ホーム").not.toBeNull();
+  expect(single.every((value) => value < 250), "each single-note onset under 250ms").toBe(true);
+  expect(fast.covered, "all sixteen sixteenths sound").toBe(16);
 });

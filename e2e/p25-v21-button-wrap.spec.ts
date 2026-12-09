@@ -6,6 +6,7 @@ import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs
 import { emptyStore } from "../src/domain/chordDojo/store";
 import { emptyMaster } from "../src/domain/master251/model";
 
+
 /**
  * P25 V21: no button's words fold onto a second line. Every screen is opened at the app's smallest window
  * (tauri.conf.json minWidth × minHeight) and at 1024 / 1280 / 1440, and each rendered `button`'s text is measured with

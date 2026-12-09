@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import type { ToastFn } from "../components/notifications";
 import { textPreviewNotes } from "../domain/textVoicingAvailability";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -252,6 +253,8 @@ export function CaptureView(props: CaptureViewProps) {
     analyzeMidiBytesWithToast,
     chooseMidi,
     dropHandlers,
+    dropAsk,
+    resolveDropAsk,
   } = useCaptureIntake({
     controller,
     analyzeMidiBytes,
@@ -263,7 +266,24 @@ export function CaptureView(props: CaptureViewProps) {
     onAnalysisReset: () => undefined,
     // A drop on the result is a new song, not another part added to the pre-analysis session behind it.
     appendDrops: analysis.result === undefined,
-  });
+  });  // V431b §1: one window for every branch that takes a drop (the parts, the result, the empty screen).
+  const dropDialog = (
+    <ConfirmDialog
+      open={dropAsk !== undefined}
+      title="MIDI を読み込みます"
+      description={dropAsk === undefined
+        ? ""
+        : `今読み込んでいる ${dropAsk.currentLabel} に、ドロップした ${dropAsk.incomingLabel} をどうしますか。`}
+      confirmLabel="追加する"
+      secondaryLabel="入れ替える"
+      secondaryHint={dropAsk?.hasResult ? "入れ替えると、解析の結果と直した所は消えます（保存した進行は消えません）。" : undefined}
+      cancelLabel="やめる"
+      confirmKey="enter"
+      onConfirm={() => void resolveDropAsk("append")}
+      onSecondary={() => void resolveDropAsk("replace")}
+      onCancel={() => void resolveDropAsk("cancel")}
+    />
+  );
   const { persistenceError, saveNew, appendExisting } = useCaptureSave({
     analysis,
     createIdeaFromDraft,
@@ -453,7 +473,7 @@ export function CaptureView(props: CaptureViewProps) {
       return (
         <CaptureModeFrame stage="pre-analysis" value={captureInputMode}
           disabled={false} onChange={changeCaptureInputMode}>
-          <div data-capture-midi-drop-zone {...dropHandlers} className={analysisProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={analysisProgress ? true : undefined}>
+          {dropDialog}<div data-capture-midi-drop-zone {...dropHandlers} className={analysisProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={analysisProgress ? true : undefined}>
           {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
           <PreAnalysisWorkspace
             session={preAnalysisSession}
@@ -509,6 +529,7 @@ export function CaptureView(props: CaptureViewProps) {
             }}
           />
           </div>
+
           {analysisProgress ? <CaptureAnalysisProgress stage={analysisProgress} copy={copy} /> : null}
         </CaptureModeFrame>
       );
@@ -516,7 +537,7 @@ export function CaptureView(props: CaptureViewProps) {
     return (
       <CaptureModeFrame stage="empty" value={captureInputMode}
         disabled={false} onChange={changeCaptureInputMode}>
-        <div data-capture-midi-drop-zone {...dropHandlers} className={analysisProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={analysisProgress ? true : undefined}>
+        {dropDialog}<div data-capture-midi-drop-zone {...dropHandlers} className={analysisProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={analysisProgress ? true : undefined}>
         <CaptureEntry
           state={isDraggingMidi
             ? "over"
@@ -548,6 +569,7 @@ export function CaptureView(props: CaptureViewProps) {
         {analysisProgress ? (
           <CaptureAnalysisProgress stage={analysisProgress} copy={copy} />
         ) : null}
+        {dropDialog}
         <div className={`lv-capture-content grid gap-5${analysisProgress ? " lv-cw-analysis-blocked" : ""}`} data-capture-midi-drop-zone {...dropHandlers} aria-hidden={analysisProgress ? true : undefined}>
           {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
           <CorrectionWorkspace
@@ -605,7 +627,7 @@ export function CaptureView(props: CaptureViewProps) {
   return (
     <CaptureModeFrame stage="result" value={captureInputMode}
       disabled={false} onChange={changeCaptureInputMode}>
-      <div className="lv-capture-content grid gap-5" data-capture-midi-drop-zone {...dropHandlers}>
+      <div className="lv-capture-content grid gap-5" data-capture-midi-drop-zone {...dropHandlers}>{dropDialog}
         {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
         <StatusMessage
           title="この解析結果は進行エディタで開けません"

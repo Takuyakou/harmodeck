@@ -5,7 +5,7 @@ import { Presence } from "../../components/motion/Presence";
 import type { NotificationTone } from "../../components/notifications";
 import type { DrillEntry, DrillListFilter, DrillSort } from "../../domain/customDrill/progress";
 import { drillListCounts, drillListState, matchesFilter, nextStage, sortDrillEntriesBy } from "../../domain/customDrill/progress";
-import { SegmentedControl } from "../../components/ui/controls";
+import { SegmentedControl, Select } from "../../components/ui/controls";
 import { deletedSampleIds, type CustomDrillFile } from "../../domain/customDrill/records";
 import { DRILL_RULES } from "../../domain/customDrill/rules";
 import { MiniLine, MiniPattern } from "./DrillLane";
@@ -171,9 +171,9 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
           { value: "sequence", label: <>単音ライン<small>{kindCounts.sequence}</small></>, testId: "cd-kind-sequence" },
         ]}
       />
-      <select className="lv-input cd-sort" aria-label="並び順" data-testid="cd-sort" value={sort} onChange={(event) => chooseSort(event.target.value as DrillSort)}>
+      <Select className="lv-input" wrapperClassName="cd-sort" aria-label="並び順" data-testid="cd-sort" value={sort} onChange={(event) => chooseSort(event.target.value as DrillSort)}>
         {SORT_ORDER.map((value) => <option key={value} value={value}>{SORT_LABELS[value]}</option>)}
-      </select>
+      </Select>
     </div>
     {shown.length === 0 ? <p className="hl-muted">この絞り込みに入るドリルはありません</p> : (
       <ul className="cd-grid">

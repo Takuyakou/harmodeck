@@ -287,3 +287,23 @@ function modeForKey(key: string): "major" | "minor" | undefined {
 function unsupported(message: string): PresetChordContextSnapshotResult {
   return { ok: false, error: { code: "unsupported-source", message } };
 }
+
+/** The twelve tonics a preset may move to (each keeps its own major/minor mode). */
+export const BASSLINE_PRESET_TONICS = Object.freeze(["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"] as const);
+
+export interface BasslineRandomQuestion {
+  readonly presetId: BasslineProgressionPresetId;
+  readonly key: string;
+}
+
+/**
+ * V431-A §3: one random question — a preset and one of the twelve tonics in the preset's own mode — never the
+ * same preset and key as `previous`. `random` returns [0, 1) (Math.random, or a seeded one in tests).
+ */
+export function pickRandomBasslineQuestion(random: () => number, previous?: BasslineRandomQuestion): BasslineRandomQuestion {
+  const choices = BASSLINE_PROGRESSION_PRESETS.flatMap((preset) => {
+    const mode = preset.defaultKey.endsWith(" minor") ? "minor" : "major";
+    return BASSLINE_PRESET_TONICS.map((tonic) => ({ presetId: preset.id as BasslineProgressionPresetId, key: `${tonic} ${mode}` }));
+  }).filter((choice) => !previous || choice.presetId !== previous.presetId || choice.key !== previous.key);
+  return choices[Math.min(choices.length - 1, Math.floor(random() * choices.length))]!;
+}

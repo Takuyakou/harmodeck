@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Pencil } from "lucide-react";
 import { FavoriteIcon, PlayIcon, SearchIcon, StopIcon } from "../../components/icons";
 import { Button, EmptyState, FavoriteDots, HoverTip, ResumeBand, ResumeGoButton, Surface, useTransientFlag } from "../../components/ui";
+import { useGlobalBpm } from "../../components/GlobalBpmProvider";
 import { ProgressionChordCards } from "../../components/ProgressionChordCards";
 import { ProgressionMidiControl } from "../../components/ProgressionMidiControl";
 import type { ToastFn } from "../../components/notifications/notificationStore";
@@ -20,6 +21,7 @@ import type { LastVoicingPractice } from "../../voicingPractice/lastPractice";
 import type { VoicingLoopText } from "../ProgressionVoicingPracticeView";
 import { LoopRoll } from "../home/LoopRoll";
 import { previewRequestOf } from "../vault/progressionPreviewRequest";
+import { playbackKey, restartedFromChord, restartPlayingTimeline, type CommonBpmRestart } from "../vault/commonBpmRestart";
 
 /** P23-29: how many chord chips a row shows before 「…」. */
 const ROW_CHORDS = 5;
@@ -63,6 +65,9 @@ export function VoicingLoopPicker({
   const [filter, setFilter] = useState<"all" | "favorites" | "recent">("all");
   const [selectedId, setSelectedId] = useState<string>();
   const rowRefs = useRef(new Map<string, HTMLElement>());
+  // V431s D: the one BPM this picker's ▶ plays at — the header's common BPM. The rows' 「◯ BPM」 stay the
+  // songs' own BPM.
+  const { bpm: commonBpm } = useGlobalBpm();
 
   const playable = (candidate: VoicingLoopVaultCandidate) => !candidate.unavailableReason;
   const visibleSections = useMemo<readonly VoicingLoopSection[]>(() => {
@@ -105,6 +110,29 @@ export function VoicingLoopPicker({
     if (playing?.startsWith(PREVIEW_SOURCE_PREFIX) && playing !== `${PREVIEW_SOURCE_PREFIX}${selectedId ?? ""}`) playbackController.stop();
   }, [selectedId]);
 
+  /**
+   * V431s D: while this picker's 試聴 plays, a common-BPM change restarts it from the chord it is sounding, at
+   * the new BPM, on the same source (the editor does the same). A layout effect, so the restart begins before
+   * the new BPM is painted with the old playback's time origin.
+   */
+  const [bpmRestart, setBpmRestart] = useState<CommonBpmRestart>();
+  const previousCommonBpm = useRef(commonBpm);
+  useLayoutEffect(() => {
+    const previous = previousCommonBpm.current;
+    previousCommonBpm.current = commonBpm;
+    if (previous === commonBpm) return;
+    const playing = playbackController.getState();
+    const source = playing.source;
+    if (source === undefined || source.kind !== "vault" || !source.id.startsWith(PREVIEW_SOURCE_PREFIX)) return;
+    const key = playbackKey(source);
+    const candidate = candidates.find((entry) => playbackKey(previewSourceOf(entry)) === key);
+    if (!candidate?.block) return;
+    const fromChord = bpmRestart !== undefined && bpmRestart.key === key && bpmRestart.startedAt === playing.startedAt
+      ? bpmRestart.fromChord
+      : 0;
+    restartPlayingTimeline(candidate.block, commonBpm, sound, fromChord, setBpmRestart, onPreviewError);
+  }, [bpmRestart, candidates, commonBpm, onPreviewError, sound]);
+
   // Keep the keyboard's place on screen (jsdom has no scrollIntoView).
   useEffect(() => {
     if (selectedId) rowRefs.current.get(selectedId)?.scrollIntoView?.({ block: "nearest" });
@@ -140,7 +168,7 @@ export function VoicingLoopPicker({
       }
       if (event.key === " " && selectedPlayable?.block) {
         event.preventDefault();
-        void playbackController.toggle(previewSourceOf(selectedPlayable), previewRequestOf(selectedPlayable.block, selectedPlayable.bpm, sound)).catch(onPreviewError);
+        void playbackController.toggle(previewSourceOf(selectedPlayable), previewRequestOf(selectedPlayable.block, commonBpm, sound)).catch(onPreviewError);
         return;
       }
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -258,6 +286,7 @@ export function VoicingLoopPicker({
           <Surface className="lv-vl-picker-preview flex min-h-0 min-w-0 flex-col self-start max-h-full overflow-y-auto p-0" data-testid="voicing-loop-preview" aria-label={text.pickHint}>
             {selectedPlayable ? (
               <PickerPreview candidate={selectedPlayable} text={text} showDegrees={showDegrees}
+                bpm={commonBpm} restart={bpmRestart}
                 favorite={favoriteOf(selectedPlayable)} day={dayOf(selectedPlayable, lastPractice, text)}
                 played={lastPractice && lastPractice.reference.ideaId === selectedPlayable.sourceReference.ideaId
                   && lastPractice.reference.blockId === selectedPlayable.sourceReference.blockId ? lastPractice.at : undefined}
@@ -356,11 +385,15 @@ function PickerRow({
 
 /** L7: the chosen progression's contents on the right (Vault's right column, for this screen). */
 function PickerPreview({
-  candidate, text, showDegrees, favorite, day, played, sound, onPreviewError, onPractice, onOpenInVault, onToggleFavorite, setToast,
+  candidate, text, showDegrees, bpm, restart, favorite, day, played, sound, onPreviewError, onPractice, onOpenInVault, onToggleFavorite, setToast,
 }: {
   readonly candidate: VoicingLoopVaultCandidate;
   readonly text: VoicingLoopText;
   readonly showDegrees: boolean;
+  /** V431s D: the screen's one BPM — the header's common BPM — for the ▶ and for the roll's line. */
+  readonly bpm: number;
+  /** V431s D: the playback a common-BPM change restarted, and the chord head it began at. */
+  readonly restart?: CommonBpmRestart;
   readonly favorite: boolean;
   readonly day: string;
   readonly played?: string;
@@ -374,12 +407,14 @@ function PickerPreview({
   const source = previewSourceOf(candidate);
   const playback = usePlaybackState();
   const playing = playback.status !== "idle" && samePlaybackSource(playback.source, source);
+  const fromChord = restartedFromChord(restart, source, playback.status === "idle" ? undefined : playback.startedAt);
   const [favPop, triggerFavPop, clearFavPop] = useTransientFlag(300);
   useEffect(() => { clearFavPop(); }, [candidate.id, clearFavPop]);
   const block = candidate.block;
   const chords = candidate.chordLabels;
   const chips = [
     candidate.key ? displayChordLabel(displayKey(candidate.key) || "") : undefined,
+    // The song's own BPM stays the row's fact; the sound and the picture follow the common BPM (`bpm`).
     candidate.bpm === undefined ? text.noBpmLabel : `${candidate.bpm} BPM`,
     candidate.lengthBars === undefined ? undefined : text.barsCount(candidate.lengthBars),
     text.codeCount(chords.length),
@@ -394,7 +429,7 @@ function PickerPreview({
   const savedOn = candidate.capturedAt ? formatMonthDay(candidate.capturedAt) : undefined;
   const toggle = () => {
     if (!block) return;
-    void playbackController.toggle(source, previewRequestOf(block, candidate.bpm, sound)).catch(onPreviewError);
+    void playbackController.toggle(source, previewRequestOf(block, bpm, sound)).catch(onPreviewError);
   };
   // P26 C9n: the Vault's right column's DAW drag and copy, on this pane too.
   const toast = setToast ?? (() => {});
@@ -462,7 +497,7 @@ function PickerPreview({
       <div className="min-w-0 px-3 pt-2" data-testid="voicing-loop-preview-roll">
         {block
           ? <LoopRoll block={block} limit={Math.min(8, block.chords.length)} source={source} current={-1}
-            bpm={candidate.bpm} beatsPerBar={beatsPerBar(block.timeSignature)} />
+            bpm={bpm} fromChord={fromChord} beatsPerBar={beatsPerBar(block.timeSignature)} />
           : null}
       </div>
       {/* P26 C12k: the same 再生 button as the Vault's right column, under the roll. */}

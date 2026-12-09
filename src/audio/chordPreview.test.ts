@@ -14,12 +14,11 @@ const tone = vi.hoisted(() => {
     triggerAttack = vi.fn();
     triggerRelease = vi.fn();
     connect = vi.fn(() => this);
+    disconnect = vi.fn();
 
     chain = vi.fn((..._nodes: AudioNode[]) => this);
 
-    start() {
-      return this;
-    }
+    start = vi.fn(() => this);
 
     toDestination() {
       return this;
@@ -31,21 +30,27 @@ const tone = vi.hoisted(() => {
   const samplers: AudioNode[] = [];
   const samplerOptions: unknown[] = [];
   const polySynths: AudioNode[] = [];
-  const autoPanners: AudioNode[] = [];
-  const autoPannerOptions: unknown[] = [];
+  const panners: Panner[] = [];
+  const pannerOptions: unknown[] = [];
+  const lfos: LFO[] = [];
+  const lfoOptions: unknown[] = [];
   let audioNow = 0;
 
   /** The gain at the end of an instrument's chain: what is brought down when a preview is stopped. */
   class Gain extends AudioNode {
+    /** The level the gain was made at; the pan depth starts at 0 and the attack fade at 1. */
+    initialValue: number | undefined;
     gain = {
       getValueAtTime: vi.fn(() => 1),
       cancelScheduledValues: vi.fn(),
+      cancelAndHoldAtTime: vi.fn(),
       setValueAtTime: vi.fn(),
       linearRampToValueAtTime: vi.fn(),
     };
 
-    constructor() {
+    constructor(initialValue?: number) {
       super();
+      this.initialValue = initialValue;
       gains.push(this);
     }
   }
@@ -66,11 +71,22 @@ const tone = vi.hoisted(() => {
     }
   }
 
-  class AutoPanner extends AudioNode {
+  class Panner extends AudioNode {
+    pan = { value: 0 };
+
     constructor(options?: unknown) {
       super();
-      autoPannerOptions.push(options);
-      autoPanners.push(this);
+      pannerOptions.push(options);
+      panners.push(this);
+    }
+  }
+
+  /** One slow modulation source per audio context, feeding every electric piano instrument's pan depth. */
+  class LFO extends AudioNode {
+    constructor(options?: unknown) {
+      super();
+      lfoOptions.push(options);
+      lfos.push(this);
     }
   }
 
@@ -85,18 +101,21 @@ const tone = vi.hoisted(() => {
 
   return {
     AudioNode,
-    AutoPanner,
     FMSynth,
     Gain,
-    gains,
-    autoPannerOptions,
-    autoPanners,
+    LFO,
+    Panner,
     PolySynth,
     Sampler,
     Synth,
+    gains,
+    lfoOptions,
+    lfos,
     immediate: vi.fn(() => audioNow),
     loaded: vi.fn().mockResolvedValue(undefined),
     now: vi.fn(() => audioNow),
+    pannerOptions,
+    panners,
     polySynths,
     samplers,
     samplerOptions,
@@ -112,7 +131,6 @@ const tone = vi.hoisted(() => {
 });
 
 vi.mock("tone", () => ({
-  AutoPanner: tone.AutoPanner,
   Chebyshev: tone.AudioNode,
   Chorus: tone.AudioNode,
   Compressor: tone.AudioNode,
@@ -120,6 +138,8 @@ vi.mock("tone", () => ({
   Filter: tone.AudioNode,
   Freeverb: tone.AudioNode,
   Gain: tone.Gain,
+  LFO: tone.LFO,
+  Panner: tone.Panner,
   PolySynth: tone.PolySynth,
   Sampler: tone.Sampler,
   Synth: tone.Synth,
@@ -134,8 +154,10 @@ vi.mock("tone", () => ({
 import {
   ELECTRIC_PIANO_LAYERS,
   createPreviewInstrument,
+  createSamplerSet,
   previewChord,
   previewChordTimeline,
+  previewIsSounding,
   previewMidiNotes,
   setPreviewMidiNotesBpm,
   stopPreview,
@@ -155,9 +177,10 @@ describe("electric piano velocity mapping", () => {
   it.each([
     [127, 118, 1],
     [118, 118, 1],
-    [100, 118, undefined],
+    [100, 92, 1],
     [64, 64, 1],
-    [50, 64, undefined],
+    [50, 40, 1],
+    [30, 40, undefined],
     [10, 40, undefined],
   ] as const)("velocity %i uses layer %i", (velocity, layer, fullGain) => {
     expect(toneLayerFor(velocity)).toBe(layer);
@@ -177,7 +200,8 @@ describe("electric piano velocity mapping", () => {
 });
 
 describe("chord preview instruments", () => {
-  it("routes sampled Piano and the four sampled Electric Piano layers through one auto-panner into the caller-owned output", async () => {
+  it("routes sampled Piano and the four sampled Electric Piano layers through one Panner into the caller-owned output", async () => {
+    tone.setAudioNow(0);
     const output = new tone.AudioNode();
     const piano = await createPreviewInstrument("piano", output as never);
     const sampler = tone.samplers[tone.samplers.length - 1]!;
@@ -186,23 +210,49 @@ describe("chord preview instruments", () => {
     expect(sampler.triggerAttack).toHaveBeenCalledWith(["C4"], 1, 0.72);
 
     const samplerCount = tone.samplers.length;
-    const pannerCount = tone.autoPanners.length;
+    const pannerCount = tone.panners.length;
+    const gainCount = tone.gains.length;
+    const lfoCount = tone.lfos.length;
     const ep = await createPreviewInstrument("electric-piano", output as never);
     const epSamplers = tone.samplers.slice(samplerCount);
     expect(epSamplers).toHaveLength(4);
-    expect(tone.autoPanners).toHaveLength(pannerCount + 1);
-    const panner = tone.autoPanners[pannerCount]!;
-    expect(tone.autoPannerOptions[pannerCount]).toEqual({ frequency: 3.3, depth: 0.4 });
+    // one Panner per instrument, with the mono channel count the mono samples need
+    expect(tone.panners).toHaveLength(pannerCount + 1);
+    const panner = tone.panners[pannerCount]!;
+    expect(tone.pannerOptions[pannerCount]).toEqual({ channelCount: 1 });
     for (const layerSampler of epSamplers) {
       expect(layerSampler.connect).toHaveBeenCalledWith(panner);
     }
+    // the chain is one path: every layer Sampler -> the instrument's Panner -> the caller's output
+    const panDepth = tone.gains[gainCount]!;
+    expect(panner.connect).toHaveBeenCalledOnce();
     expect(panner.connect).toHaveBeenCalledWith(output);
+    expect(panner.connect).not.toHaveBeenCalledWith(panDepth);
+    expect(panDepth.connect).not.toHaveBeenCalledWith(output);
+    // one slow LFO for the whole context: 3.3 Hz, 0.4 either side, started once and eased into this instrument's depth
+    expect(tone.lfos).toHaveLength(lfoCount + 1);
+    const lfo = tone.lfos[lfoCount]!;
+    expect(tone.lfoOptions[lfoCount]).toEqual({ frequency: 3.3, min: -0.4, max: 0.4 });
+    expect(lfo.start).toHaveBeenCalledOnce();
+    expect(lfo.start).toHaveBeenCalledWith(0);
+    expect(lfo.connect).toHaveBeenCalledOnce();
+    expect(lfo.connect).toHaveBeenCalledWith(panDepth);
+    expect(panDepth.connect).toHaveBeenCalledWith(panner.pan);
+    // the depth starts at zero and ramps towards full, so the first note starts centred and never lands on a step
+    expect(panDepth.initialValue).toBe(0);
+    expect(panDepth.gain.linearRampToValueAtTime).toHaveBeenCalledOnce();
+    const depthRamp = panDepth.gain.linearRampToValueAtTime.mock.calls[0] as unknown as [number, number];
+    expect(depthRamp[0]).toBe(1);
+    expect(depthRamp[1]).toBeGreaterThan(tone.immediate());
     // Every layer Sampler holds its own 25 key samples and releases in 0.25 s.
     const layerOptions = tone.samplerOptions.slice(-4) as {
       urls: Record<string, AudioBuffer>;
       release: number;
+      attack: number;
     }[];
     expect(layerOptions.map((options) => options.release)).toEqual([0.25, 0.25, 0.25, 0.25]);
+    // V431-B: every note comes in over 2 ms, not only the first one.
+    expect(layerOptions.map((options) => options.attack)).toEqual([0.002, 0.002, 0.002, 0.002]);
     expect(layerOptions.map((options) => Object.keys(options.urls).length)).toEqual([25, 25, 25, 25]);
     expect(layerOptions.every((options) =>
       Object.values(options.urls).every((url) => !/^https?:/u.test(String(url))))).toBe(true);
@@ -214,15 +264,39 @@ describe("chord preview instruments", () => {
       2,
       toneGainFor(0.72, playedLayer),
     );
+    // V431t §4: the first attack is left exactly as the sample has it — no ramp on the instrument's first note.
+    expect(epSamplers[layerIndexFor(0.72)]!.triggerAttack).toHaveBeenCalledOnce();
+    // a second instrument in the same context gets its own Panner and its own depth, but not another LFO
+    const secondEp = await createPreviewInstrument("electric-piano", output as never);
+    expect(tone.panners).toHaveLength(pannerCount + 2);
+    const secondPanner = tone.panners[pannerCount + 1]!;
+    const secondPanDepth = tone.gains[gainCount + 1]!;
+    expect(secondPanner).not.toBe(panner);
+    expect(secondPanner.connect).toHaveBeenCalledWith(output);
+    expect(secondPanDepth.connect).toHaveBeenCalledWith(secondPanner.pan);
+    expect(tone.lfos).toHaveLength(lfoCount + 1);
+    expect(tone.lfos[lfoCount]).toBe(lfo);
+    expect(lfo.connect).toHaveBeenCalledTimes(2);
+    expect(lfo.connect).toHaveBeenCalledWith(secondPanDepth);
+
+    secondEp.dispose();
     ep.dispose();
     piano.dispose();
     expect(output.dispose).not.toHaveBeenCalled();
+    // the shared LFO outlives the instruments; each dispose only detaches that instrument's depth
+    expect(lfo.disconnect).toHaveBeenCalledTimes(2);
+    expect(lfo.disconnect).toHaveBeenCalledWith(panDepth);
+    expect(lfo.dispose).not.toHaveBeenCalled();
+    expect(panner.dispose).toHaveBeenCalledOnce();
+    expect(panDepth.dispose).toHaveBeenCalledOnce();
     tone.samplers.length = 0;
     tone.polySynths.length = 0;
     tone.voices.length = 0;
     tone.samplerOptions.length = 0;
-    tone.autoPanners.length = 0;
-    tone.autoPannerOptions.length = 0;
+    tone.panners.length = 0;
+    tone.pannerOptions.length = 0;
+    tone.lfos.length = 0;
+    tone.lfoOptions.length = 0;
   });
   beforeEach(() => {
     vi.useFakeTimers();
@@ -261,6 +335,14 @@ describe("chord preview instruments", () => {
     expect(nextTriggerCount).toBe(triggerCount);
   });
 
+  it("knows when a sound is still going out", async () => {
+    expect(previewIsSounding()).toBe(false);
+    await previewMidiNotes([{ pitch: 60, startBeat: 0, durationBeats: 4, velocity: 100 }], 60, "electric-piano");
+    expect(previewIsSounding()).toBe(true);
+    stopPreview();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(previewIsSounding()).toBe(false);
+  });
   it("decodes once across concurrent factories and gives each caller an independent disposable Sampler", async () => {
     const before = tone.samplers.length;
     const instruments = await Promise.all(Array.from({ length: 12 }, () => createPreviewInstrument("piano")));
@@ -410,10 +492,10 @@ describe("chord preview instruments", () => {
   it("notifies natural completion exactly once", async () => {
     const ended = vi.fn();
     const samplerCount = tone.samplers.length;
-    const pannerCount = tone.autoPanners.length;
+    const pannerCount = tone.panners.length;
     await previewChord(chord, "electric-piano", { onEnded: ended });
     const samplers = tone.samplers.slice(samplerCount);
-    const panner = tone.autoPanners[pannerCount]!;
+    const panner = tone.panners[pannerCount]!;
     expect(samplers).toHaveLength(4);
     await vi.advanceTimersByTimeAsync(1_350);
     expect(ended).not.toHaveBeenCalled();
@@ -434,19 +516,61 @@ describe("chord preview instruments", () => {
     expect(ended).toHaveBeenCalledTimes(1);
   });
 
+  it("announces the booked first note of a single chord", async () => {
+    tone.setAudioNow(0);
+    const started = vi.fn();
+    await previewChord(chord, "piano", { onStarted: started });
+    await vi.advanceTimersByTimeAsync(0);
+    const info = started.mock.calls[0]![0] as { audioStartTime?: number; audibleDelaySeconds?: number };
+    expect(info.audioStartTime).toBe(0.015);
+    expect(info.audibleDelaySeconds).toBeGreaterThanOrEqual(0);
+    const sampler = tone.samplers[tone.samplers.length - 1]!;
+    expect(sampler.triggerAttackRelease).toHaveBeenCalledWith(
+      voiceChordForPreview(chord).notes.map(midiNoteName),
+      1.35,
+      info.audioStartTime,
+      0.72,
+    );
+  });
+
+  it("announces the booked first note of a timeline and counts the later chords from it", async () => {
+    tone.setAudioNow(0);
+    const started = vi.fn();
+    await previewChordTimeline([
+      { eventId: "a", bar: 1, beat: 1, durationBeats: 2, chord, confidence: 1, alternatives: [], warnings: [] },
+      { eventId: "b", bar: 1, beat: 3, durationBeats: 2, chord: { ...chord, root: 2, label: "Dm7" }, confidence: 1, alternatives: [], warnings: [] },
+    ], 120, "piano", { onStarted: started });
+    // V431-B: no timer runs here — the first chord is booked at once, and before the screens are told.
+    const info = started.mock.calls[0]![0] as { audioStartTime?: number };
+    const sampler = tone.samplers[tone.samplers.length - 1]!;
+    expect(info.audioStartTime).toBe(0.015);
+    expect(sampler.triggerAttackRelease).toHaveBeenNthCalledWith(
+      1, voiceChordForPreview(chord).notes.map(midiNoteName), 1, info.audioStartTime, 0.7,
+    );
+    expect(sampler.triggerAttackRelease.mock.invocationCallOrder[0]).toBeLessThan(started.mock.invocationCallOrder[0]!);
+    // V431-C: the second chord (1 s in) is handed over 150 ms before its booked time, at its own booked time.
+    await vi.advanceTimersByTimeAsync(849);
+    expect(sampler.triggerAttackRelease).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sampler.triggerAttackRelease).toHaveBeenNthCalledWith(
+      2, voiceChordForPreview({ ...chord, root: 2, label: "Dm7" }).notes.map(midiNoteName), 1,
+      info.audioStartTime! + 1, 0.7,
+    );
+  });
+
   it.each(["piano", "electric-piano"] as const)(
     "preserves retirement and %s playback when chord cards are clicked rapidly",
     async (sound) => {
       const ended = vi.fn();
       const samplerCount = tone.samplers.length;
-      const pannerCount = tone.autoPanners.length;
+      const pannerCount = tone.panners.length;
       const isPiano = sound === "piano";
 
       await previewChord(chord, sound, { onEnded: ended });
       const activeSamplers = isPiano
         ? [tone.samplers[samplerCount]!]
         : tone.samplers.slice(samplerCount);
-      const activePanner = isPiano ? undefined : tone.autoPanners[pannerCount]!;
+      const activePanner = isPiano ? undefined : tone.panners[pannerCount]!;
       await previewChord(
         { ...chord, root: 2, label: "Dm7" },
         sound,
@@ -518,7 +642,7 @@ describe("chord preview instruments", () => {
       1,
       sourceNotes.map(midiNoteName),
       1,
-      undefined,
+      0.015,
       playedGain,
     );
     await vi.advanceTimersByTimeAsync(1_000);
@@ -526,7 +650,7 @@ describe("chord preview instruments", () => {
       2,
       voiceChordForPreview(fallbackChord).notes.map(midiNoteName),
       1,
-      undefined,
+      1.015,
       playedGain,
     );
     // one velocity means one layer: the other three layers stay silent
@@ -540,6 +664,7 @@ describe("chord preview instruments", () => {
     const started = vi.fn();
     const ended = vi.fn();
     const samplerCount = tone.samplers.length;
+    const gainsBefore = tone.gains.length;
     await previewMidiNotes([
       { pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 },
       { pitch: 64, startBeat: 8, durationBeats: 1, velocity: 100 },
@@ -552,17 +677,19 @@ describe("chord preview instruments", () => {
     expect(electric.triggerAttackRelease).toHaveBeenCalledWith(
       "C4",
       0.5,
-      0,
+      0.015,
       toneGainFor(100, toneLayerFor(100)),
     );
     expect(ended).not.toHaveBeenCalled();
-    const output = tone.gains[tone.gains.length - 1]!;
+    // the caller-owned gain is the first one made for this preview; the pan depth and attack fade follow it
+    const output = tone.gains[gainsBefore]!;
     stopPreview();
     expect(ended).toHaveBeenCalledWith("stopped");
     for (const sampler of active) expect(sampler.releaseAll).toHaveBeenCalled();
     // not thrown away on the spot: the gain at the end of the chain is brought to zero over 30 ms, and a timer throws it away 80 ms later
     expect(output.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 0.03);
-    expect(output.gain.cancelScheduledValues).toHaveBeenCalled();
+    // V431z §1: the value is held (not cancelled back to where a running ramp started).
+    expect(output.gain.cancelAndHoldAtTime).toHaveBeenCalled();
     for (const sampler of active) expect(sampler.dispose).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(79);
     for (const sampler of active) expect(sampler.dispose).not.toHaveBeenCalled();
@@ -610,7 +737,7 @@ describe("chord preview instruments", () => {
       1,
       "C4",
       0.5,
-      10,
+      10.015,
       100 / 127,
     );
     tone.setAudioNow(11.2);
@@ -619,7 +746,7 @@ describe("chord preview instruments", () => {
       2,
       "E4",
       0.5,
-      12,
+      12.015,
       100 / 127,
     );
     stopPreview();
@@ -632,22 +759,36 @@ describe("chord preview instruments", () => {
     tone.setAudioNow(0);
     const gainsBefore = tone.gains.length;
     const samplerCount = tone.samplers.length;
-    const pannerCount = tone.autoPanners.length;
+    const pannerCount = tone.panners.length;
     await previewMidiNotes([{ pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }], 120, "electric-piano");
-    expect(tone.gains).toHaveLength(gainsBefore + 1);
+    // the caller-owned output, then the instrument's pan depth
+    expect(tone.gains).toHaveLength(gainsBefore + 2);
     const output = tone.gains[gainsBefore]!;
+    const panDepth = tone.gains[gainsBefore + 1]!;
     const active = tone.samplers.slice(samplerCount);
-    const panner = tone.autoPanners[pannerCount]!;
-    // the last node of the chain is that gain: every layer Sampler joins the auto-panner, the auto-panner the gain
+    const panner = tone.panners[pannerCount]!;
+    // the last node of the chain is that gain: every layer Sampler joins the Panner, the Panner the caller's
+    // output, and the depth only modulates the Panner's pan.
     for (const sampler of active) expect(sampler.connect).toHaveBeenCalledWith(panner);
     expect(panner.connect).toHaveBeenCalledWith(output);
+    expect(panner.connect).toHaveBeenCalledOnce();
+    expect(panDepth.connect).toHaveBeenCalledWith(panner.pan);
+    expect(panDepth.connect).not.toHaveBeenCalledWith(output);
+    // the depth starts at zero and ramps towards full; the exact easing time is the product's to tune
+    expect(panDepth.initialValue).toBe(0);
+    expect(panDepth.gain.linearRampToValueAtTime).toHaveBeenCalledOnce();
+    const depthRamp = panDepth.gain.linearRampToValueAtTime.mock.calls[0] as unknown as [number, number];
+    expect(depthRamp[0]).toBe(1);
+    expect(depthRamp[1]).toBeGreaterThan(tone.immediate());
     // a natural end is unchanged: after the tail it is released and thrown away on the spot, with its gain
-    await vi.advanceTimersByTimeAsync(500 + 1_100);
+    // the first note is booked 15ms later than the press, so its end is 15ms later too
+    await vi.advanceTimersByTimeAsync(500 + 1_100 + 15);
     for (const sampler of active) {
       expect(sampler.releaseAll).toHaveBeenCalledOnce();
       expect(sampler.dispose).toHaveBeenCalledOnce();
     }
     expect(panner.dispose).toHaveBeenCalledOnce();
+    expect(panDepth.dispose).toHaveBeenCalledOnce();
     expect(output.dispose).toHaveBeenCalledOnce();
     expect(output.gain.linearRampToValueAtTime).not.toHaveBeenCalled();
   });
@@ -671,12 +812,15 @@ describe("chord preview instruments", () => {
 
   it("a burst of stops keeps at most four instruments fading: the oldest is thrown away at once, the others by the timer", async () => {
     const note = [{ pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }];
-    const made: Array<InstanceType<typeof tone.AutoPanner>> = [];
+    const made: Array<InstanceType<typeof tone.Panner>> = [];
+    const lfoCount = tone.lfos.length;
     for (let index = 0; index < 6; index += 1) {
       await previewMidiNotes(note, 120, "electric-piano");
-      made.push(tone.autoPanners[tone.autoPanners.length - 1]!);
+      made.push(tone.panners[tone.panners.length - 1]!);
       stopPreview();
     }
+    // six instruments, still one LFO for the context
+    expect(tone.lfos).toHaveLength(lfoCount + 1);
     expect(made[0]!.dispose).toHaveBeenCalledOnce();
     expect(made[1]!.dispose).toHaveBeenCalledOnce();
     expect(made[2]!.dispose).not.toHaveBeenCalled();
@@ -687,13 +831,18 @@ describe("chord preview instruments", () => {
 
   it("the next preview starts at once with a new instrument while the old one fades (the audio clock does not have to run)", async () => {
     const note = [{ pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }];
-    const pannerCount = tone.autoPanners.length;
+    const pannerCount = tone.panners.length;
     const samplerCount = tone.samplers.length;
+    const lfoCount = tone.lfos.length;
     await previewMidiNotes(note, 120, "electric-piano");
-    const first = tone.autoPanners[pannerCount]!;
+    const first = tone.panners[pannerCount]!;
     await previewMidiNotes(note, 120, "electric-piano");
-    const second = tone.autoPanners[pannerCount + 1]!;
+    const second = tone.panners[pannerCount + 1]!;
     expect(second).not.toBe(first);
+    // two instruments in the same context share one modulation source, each through its own depth
+    expect(tone.lfos).toHaveLength(lfoCount + 1);
+    const lfo = tone.lfos[lfoCount]!;
+    expect(lfo.connect).toHaveBeenCalledTimes(2);
     const secondSamplers = tone.samplers.slice(samplerCount + 4);
     expect(secondSamplers).toHaveLength(4);
     expect(secondSamplers.some((sampler) => sampler.triggerAttackRelease.mock.calls.length > 0)).toBe(true);
@@ -702,6 +851,7 @@ describe("chord preview instruments", () => {
     await vi.advanceTimersByTimeAsync(80);
     expect(first.dispose).toHaveBeenCalledOnce();
     expect(second.dispose).not.toHaveBeenCalled();
+    expect(lfo.dispose).not.toHaveBeenCalled();
   });
 
   it("releases a key on the layer it was played on, and releaseAll reaches all four layers", async () => {
@@ -729,6 +879,55 @@ describe("chord preview instruments", () => {
     for (const sampler of samplers) expect(sampler.releaseAll).toHaveBeenCalledWith(3);
     instrument.dispose();
     for (const sampler of samplers) expect(sampler.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("V431-C: a common tone struck again before the old chord's release keeps sounding (the release lets go of the old strike only)", async () => {
+    const samplerCount = tone.samplers.length;
+    const instrument = await createPreviewInstrument("electric-piano");
+    const layer = layerIndexFor(0.72);
+    // The old chord's C4 and the next chord's C4, both held; then the old chord's release.
+    instrument.triggerAttack?.(["C4", "E4"], 1, 0.72);
+    instrument.triggerAttack?.(["C4", "F4"], 2, 0.72);
+    // A second Sampler is made for the layer only because C4 is held twice.
+    const added = tone.samplers.slice(samplerCount + 4);
+    expect(added).toHaveLength(1);
+    const first = tone.samplers[samplerCount + layer]!;
+    const second = added[0]!;
+    expect(first.triggerAttack).toHaveBeenCalledWith(["C4", "E4"], 1, expect.any(Number));
+    expect(first.triggerAttack).toHaveBeenCalledWith(["F4"], 2, expect.any(Number));
+    expect(second.triggerAttack).toHaveBeenCalledWith(["C4"], 2, expect.any(Number));
+    instrument.triggerRelease?.(["C4", "E4"], 2);
+    expect(first.triggerRelease).toHaveBeenCalledWith(["C4", "E4"], 2);
+    expect(second.triggerRelease).not.toHaveBeenCalled();
+    // The next chord's own release reaches its C4 on the second Sampler.
+    instrument.triggerRelease?.(["C4", "F4"], 3);
+    expect(second.triggerRelease).toHaveBeenCalledWith(["C4"], 3);
+    expect(first.triggerRelease).toHaveBeenCalledWith(["F4"], 3);
+    instrument.releaseAll(4);
+    for (const sampler of [...tone.samplers.slice(samplerCount)]) expect(sampler.releaseAll).toHaveBeenCalledWith(4);
+    instrument.dispose();
+    for (const sampler of [...tone.samplers.slice(samplerCount)]) expect(sampler.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("V431-C: a scheduled note never goes to the Sampler that holds the same pitch (its own release would cut the held one)", () => {
+    const made: Array<Record<string, ReturnType<typeof vi.fn>>> = [];
+    const set = createSamplerSet(() => {
+      const voice = { triggerAttack: vi.fn(), triggerRelease: vi.fn(), triggerAttackRelease: vi.fn(), releaseAll: vi.fn(), dispose: vi.fn() };
+      made.push(voice);
+      return voice;
+    });
+    set.triggerAttack("G3", 0, 1);
+    set.triggerAttackRelease("G3", 0.5, 1, 1);
+    set.triggerAttackRelease("A3", 0.5, 1, 1);
+    expect(made).toHaveLength(2);
+    expect(made[0]!.triggerAttackRelease).toHaveBeenCalledWith("A3", 0.5, 1, 1);
+    expect(made[1]!.triggerAttackRelease).toHaveBeenCalledWith("G3", 0.5, 1, 1);
+    set.triggerRelease("G3", 2);
+    expect(made[0]!.triggerRelease).toHaveBeenCalledWith("G3", 2);
+    // A release of a pitch that is not held does nothing.
+    set.triggerRelease("G3", 3);
+    expect(made[0]!.triggerRelease).toHaveBeenCalledTimes(1);
+    expect(made[1]!.triggerRelease).not.toHaveBeenCalled();
   });
 
   it("replaces the active practice timbre without leaving a second graph sounding", async () => {

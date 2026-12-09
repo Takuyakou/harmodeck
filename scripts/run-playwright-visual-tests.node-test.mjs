@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import test from "node:test";
 import {
+  sharedPreviewEnvironmentKey,
   shouldReusePlaywrightWebServer,
   visualPlaywrightTestEnvironmentKey,
 } from "./playwright-web-server.js";
@@ -18,14 +20,17 @@ test("visual Playwright builds replace only dynamic build metadata", () => {
     VITE_BUILD_COMMIT: "developer-commit",
     VITE_BUILD_DATE: "2099-01-01T00:00:00.000Z",
   });
+  const head = execFileSync("git", ["rev-parse", "--short=8", "HEAD"], { encoding: "utf8" }).trim();
 
-  assert.deepEqual(visualTestBuildMetadata, {
-    VITE_BUILD_COMMIT: "visual-test",
+  // V432-R: the bundle is stamped with the commit checked out now, not with a fixed word, so a run can prove which
+  // screen it drove.
+  assert.deepEqual(visualTestBuildMetadata(), {
+    VITE_BUILD_COMMIT: head,
     VITE_BUILD_DATE: "2026-01-01T00:00:00.000Z",
   });
   assert.equal(environment.KEEP_ME, "yes");
   assert.equal(environment.LOOP_VAULT_PLAYWRIGHT_PORT, "4183");
-  assert.equal(environment.VITE_BUILD_COMMIT, "visual-test");
+  assert.equal(environment.VITE_BUILD_COMMIT, head);
   assert.equal(environment.VITE_BUILD_DATE, "2026-01-01T00:00:00.000Z");
   assert.equal(environment[visualPlaywrightTestEnvironmentKey], "1");
   assert.equal(shouldReusePlaywrightWebServer(environment), false);
@@ -37,6 +42,17 @@ test("web server reuse follows the visual runner flag without changing normal be
   assert.equal(shouldReusePlaywrightWebServer({
     [visualPlaywrightTestEnvironmentKey]: "1",
   }), false);
+});
+
+test("a preview server started once by the DX runner is reused by every pass", () => {
+  assert.equal(shouldReusePlaywrightWebServer({
+    [visualPlaywrightTestEnvironmentKey]: "1",
+    [sharedPreviewEnvironmentKey]: "1",
+  }), true);
+  assert.equal(shouldReusePlaywrightWebServer({
+    CI: "1",
+    [sharedPreviewEnvironmentKey]: "1",
+  }), true);
 });
 
 test("Settings runner plans only the focused Playwright selection", () => {

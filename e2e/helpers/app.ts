@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { openFold } from "./fold";
 
-export async function openApp(page: Page): Promise<void> {
-  await page.goto("/");
+export async function openApp(page: Page, query = ""): Promise<void> {
+  await page.goto(`/${query}`);
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator("#main-content")).toBeVisible();
 }
@@ -12,8 +12,8 @@ export async function openCapture(page: Page): Promise<void> {
   await expect(page.locator("[data-capture-midi-drop-zone]")).toBeVisible();
 }
 
-export async function openTextCapture(page: Page) {
-  await openApp(page);
+export async function openTextCapture(page: Page, query = "") {
+  await openApp(page, query);
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   const capture = page.getByTestId("text-progression-capture");

@@ -246,8 +246,18 @@ mod windows_drag {
         index: Mutex<usize>,
     }
 
+    // windows 0.101's FORMATETC keeps a raw DVTARGETDEVICE pointer, so the struct is not Send/Sync on its
+    // own. The enumerator only travels between COM calls on the thread that starts the drag.
+    unsafe impl Send for FormatEtcEnumerator {}
+    unsafe impl Sync for FormatEtcEnumerator {}
+
     impl FormatEtcEnumerator {
         fn new(formats: Vec<FORMATETC>) -> Self {
+            // ptd は常に null（hdrop_format_etc が null で作る）ので、スレッドをまたいでも指す先が無い。
+            debug_assert!(
+                formats.iter().all(|format| format.ptd.is_null()),
+                "FORMATETC.ptd must stay null: the enumerator crosses threads with it",
+            );
             Self {
                 formats,
                 index: Mutex::new(0),

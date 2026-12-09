@@ -8,8 +8,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { stopPreview, previewMidiNotes } from "../../../audio/chordPreview";
 import {
   BASSLINE_GENERATOR_VERSION,
+  BASSLINE_PRESET_TONICS,
   BASSLINE_PROGRESSION_PRESETS,
   buildBasslinePresetSnapshot,
+  createSeededRandom,
+  pickRandomBasslineQuestion,
+  type BasslineRandomQuestion,
   buildGeneratedChordContextSnapshot,
   createChordContextBasslineExercise,
   createChordContextHistoryEntry,
@@ -75,7 +79,7 @@ const GENERATED_CONTEXT_CHORDS = [
   { id: "generated:2", root: 0, quality: "maj7" as const, tensions: [] as const, label: "Cmaj7", startBeat: 4, durationBeats: 4 },
 ] as const;
 
-const PRESET_TONICS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"] as const;
+const PRESET_TONICS = BASSLINE_PRESET_TONICS;
 const SOURCE_SESSION_DEFAULT_BPM = 96;
 
 type PracticeMode = "listen" | "play";
@@ -113,6 +117,17 @@ export interface BasslinePracticeViewProps {
   readonly onSourceBasslineHistoryRecorded?: (entry: SourceBasslineHistoryEntry) => Promise<void>;
   readonly initialWindowBars?: SourceBasslineWindowBars;
   readonly onSourceBasslineWindowBarsChange?: (bars: SourceBasslineWindowBars) => Promise<void>;
+  /** V431-A §3: the random questions' source, [0, 1). Math.random unless a test passes a seeded one. */
+  readonly random?: () => number;
+}
+
+/** V431-A §3: fixture builds may seed the random questions with `?bassSeed=`, so e2e runs see one fixed order. */
+function defaultRandom(): () => number {
+  if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
+    const seed = new URLSearchParams(window.location.search).get("bassSeed");
+    if (seed) return createSeededRandom(seed).next;
+  }
+  return Math.random;
 }
 
 /**
@@ -134,6 +149,7 @@ export function BasslinePracticeView({
   onSourceBasslineHistoryRecorded,
   initialWindowBars = DEFAULT_SOURCE_BASSLINE_WINDOW_BARS,
   onSourceBasslineWindowBarsChange,
+  random,
 }: BasslinePracticeViewProps) {
   const [level, setLevel] = useState<SourceBasslinePracticeLevel>(1);
   const [basslineSource, setBasslineSource] = useState<"generated" | "source-bassline">("generated");
@@ -195,7 +211,24 @@ export function BasslinePracticeView({
     () => buildGeneratedChordContextSnapshot({ key: "C major", bpm: 96, chords: GENERATED_CONTEXT_CHORDS }),
     [],
   );
-  const [presetKeys, setPresetKeys] = useState<Readonly<Partial<Record<BasslineProgressionPresetId, string>>>>({});
+  // V431-A §3: opened without a progression, the screen asks random questions (a preset in a random key).
+  const randomRef = useRef<() => number>();
+  randomRef.current ??= random ?? defaultRandom();
+  const [randomMode, setRandomMode] = useState(() => chordContextEnabled && !chordContextSnapshot);
+  const randomModeRef = useRef(randomMode);
+  randomModeRef.current = randomMode;
+  const lastRandomQuestionRef = useRef<BasslineRandomQuestion>();
+  const [initialRandomSnapshot] = useState(() => {
+    if (!randomMode) return undefined;
+    const question = pickRandomBasslineQuestion(randomRef.current!);
+    const built = buildBasslinePresetSnapshot(question);
+    if (!built.ok) return undefined;
+    lastRandomQuestionRef.current = question;
+    return { question, snapshot: built.snapshot };
+  });
+  const [presetKeys, setPresetKeys] = useState<Readonly<Partial<Record<BasslineProgressionPresetId, string>>>>(
+    () => initialRandomSnapshot ? { [initialRandomSnapshot.question.presetId]: initialRandomSnapshot.question.key } : {},
+  );
   const presetSnapshots = useMemo(() => Object.freeze(BASSLINE_PROGRESSION_PRESETS.flatMap((preset) => {
     const snapshot = buildBasslinePresetSnapshot({ presetId: preset.id, key: presetKeys[preset.id] });
     return snapshot.ok ? [snapshot.snapshot] : [];
@@ -215,10 +248,13 @@ export function BasslinePracticeView({
     return Object.freeze(candidates);
   }, [chordContextSnapshot, chordContextSnapshots, generatedSnapshot, presetSnapshots]);
   const [selectedSnapshotSignature, setSelectedSnapshotSignature] = useState(
-    () => chordContextSnapshot?.signature ?? (generatedSnapshot.ok ? generatedSnapshot.snapshot.signature : undefined),
+    () => chordContextSnapshot?.signature ?? initialRandomSnapshot?.snapshot.signature
+      ?? (generatedSnapshot.ok ? generatedSnapshot.snapshot.signature : undefined),
   );
   useEffect(() => {
-    if (chordContextSnapshot) setSelectedSnapshotSignature(chordContextSnapshot.signature);
+    if (!chordContextSnapshot) return;
+    setRandomMode(false);
+    setSelectedSnapshotSignature(chordContextSnapshot.signature);
   }, [chordContextSnapshot?.signature]);
   const activeSnapshot = availableSnapshots.find((snapshot) => snapshot.signature === selectedSnapshotSignature)
     ?? availableSnapshots[0];
@@ -619,11 +655,30 @@ export function BasslinePracticeView({
     setPlaybackError(undefined);
     invalidateRecordedFacts();
   };
+  /** V431-A §3: the next random question, never the same preset and key as the one before. */
+  const drawRandomQuestion = (): void => {
+    const question = pickRandomBasslineQuestion(randomRef.current!, lastRandomQuestionRef.current);
+    const built = buildBasslinePresetSnapshot(question);
+    if (!built.ok) return;
+    lastRandomQuestionRef.current = question;
+    setPresetKeys((current) => ({ ...current, [question.presetId]: question.key }));
+    activateSnapshot(built.snapshot);
+  };
+  const drawRandomQuestionRef = useRef(drawRandomQuestion);
+  drawRandomQuestionRef.current = drawRandomQuestion;
   const chooseProgression = (signature: string): void => {
     const next = availableSnapshots.find((snapshot) => snapshot.signature === signature);
-    if (next) activateSnapshot(next);
+    if (!next) return;
+    setRandomMode(false);
+    activateSnapshot(next);
   };
-  const choosePreset = (presetId: BasslineProgressionPresetId | "generated"): void => {
+  const choosePreset = (presetId: BasslineProgressionPresetId | "generated" | "random"): void => {
+    if (presetId === "random") {
+      setRandomMode(true);
+      drawRandomQuestion();
+      return;
+    }
+    setRandomMode(false);
     if (presetId === "generated") {
       if (generatedSnapshot.ok) activateSnapshot(generatedSnapshot.snapshot);
       return;
@@ -645,6 +700,7 @@ export function BasslinePracticeView({
       return;
     }
     setPresetKeys((current) => ({ ...current, [presetId]: key }));
+    setRandomMode(false);
     activateSnapshot(next.snapshot);
   };
   const chooseChordTimbre = (next: ChordContextChordTimbre): void => {
@@ -818,6 +874,8 @@ export function BasslinePracticeView({
         sourceWindowVisibleIntentRef.current += 1;
       } else {
         resetSourcePractice();
+        // V431-A §3: in random mode the next question is a new preset and key.
+        if (randomModeRef.current) drawRandomQuestionRef.current();
       }
     } finally {
       advancingRef.current = false;
@@ -973,7 +1031,7 @@ export function BasslinePracticeView({
   const activePreset = activePresetId === undefined
     ? undefined
     : BASSLINE_PROGRESSION_PRESETS.find((preset) => preset.id === activePresetId);
-  const selectedProgressionSource = activePresetId ?? (activeSnapshot?.source.kind === "vault" ? "vault" : "generated");
+  const selectedProgressionSource = randomMode ? "random" : activePresetId ?? (activeSnapshot?.source.kind === "vault" ? "vault" : "generated");
 
   // ── what the stage shows ──
   const bars = Math.max(1, Math.ceil(windowLengthBeats / 4));
@@ -1084,10 +1142,11 @@ export function BasslinePracticeView({
                 value={selectedProgressionSource}
                 onChange={(event) => {
                   const value = event.currentTarget.value;
-                  if (value !== "vault") choosePreset(value as BasslineProgressionPresetId | "generated");
+                  if (value !== "vault") choosePreset(value as BasslineProgressionPresetId | "generated" | "random");
                 }}
               >
-                <option value="generated">{"現在のデフォルト（生成）"}</option>
+                <option value="random">{"ランダム"}</option>
+                <option value="generated">{"生成（C メジャー）"}</option>
                 {activeSnapshot?.source.kind === "vault" ? <option value="vault">{`Vault: ${activeSnapshot.source.safeLabel}`}</option> : null}
                 {BASSLINE_PROGRESSION_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
               </Select>
@@ -1103,9 +1162,9 @@ export function BasslinePracticeView({
               variant="ghost"
               size="sm"
               disabled={takeRunning || preparing}
-              onClick={() => activateSnapshot(generatedSnapshot.snapshot)}
+              onClick={() => { setRandomMode(false); activateSnapshot(generatedSnapshot.snapshot); }}
             >
-              {"現在のデフォルトに戻す"}
+              {"生成（C メジャー）に戻す"}
             </Button> : null}
             {!hasVaultProgressions ? <p>{"Vaultの進行は、保存するとここに並びます。"}</p> : null}
           </div>

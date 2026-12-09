@@ -9,6 +9,7 @@ import {
   cofStep1Guide, cofStep2Chords, cofStep3Cadence, startCofSession,
 } from "../src/domain/harmonyLab/circleOfFifths";
 
+
 /**
  * P27-01 Phase 1a: the Harmony Lab. The practice stage fits 960×720/1024×720/1280×720 with and without a MIDI keyboard,
  * the 5度圏 warm-up fits 1280×720 with only its running step open, Recall hides every answer, and the Chord Dojo home
@@ -386,7 +387,11 @@ test("P27-01 §5-5: the home at 1440×900 keeps ガイド練習 and 和声ラボ
   await expect(page.getByTestId("dojo-home")).toBeVisible();
   await page.getByTestId("home-harmony-lab").scrollIntoViewIfNeeded();
   await page.evaluate(() => document.getElementById("main-content")!.scrollTo({ top: document.getElementById("main-content")!.scrollHeight }));
-  await page.waitForTimeout(120);
+  // V431s E-5: wait for the page to reach the bottom instead of a fixed 120ms before the shot.
+  await expect.poll(() => page.evaluate(() => {
+    const main = document.getElementById("main-content")!;
+    return main.scrollTop + main.clientHeight >= main.scrollHeight - 1;
+  })).toBe(true);
   await page.screenshot({ path: `${SHOTS}/01-home-card-1280.png` });
 });
 
@@ -699,7 +704,8 @@ test("P27-03 §5-2: the map draws all 19 units in track grids", async ({ page })
 
   // The lower tracks (scroll to them; the map itself is taller than one screen).
   await page.getByTestId("harmony-lab-unit-chromatic-tension-scales").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(150);
+  // V431s E-5: wait for the scrolled-to unit to reach the viewport instead of a fixed 150ms.
+  await expect(page.getByTestId("harmony-lab-unit-chromatic-tension-scales")).toBeInViewport();
   await expect(page.getByTestId("harmony-lab-unit-modal-triads-and-blending")).toBeVisible();
   await expect(page.getByTestId("harmony-lab-unit-tritone-substitution")).toBeVisible();
   await expect(page.getByTestId("harmony-lab-unit-chromatic-tension-scales")).toBeVisible();
@@ -768,7 +774,8 @@ test("P27-03-fix-2 F15: the 340px rail from 1680px, the band above the tracks be
   expect(wide.horizontal).toBe(0);
 
   await page.setViewportSize({ width: 1679, height: 1050 });
-  await page.waitForTimeout(150);
+  // V431s E-5: wait for the breakpoint's own layout instead of a fixed 150ms after the resize.
+  await expect.poll(async () => (await read()).progress, { message: "1679px puts 進み具合 in the band" }).toBe("none");
   const band = await read();
   expect(band.progress, "進み具合 is not in the band").toBe("none");
   expect(band.rail.y, "the band is above the tracks").toBeLessThan(band.tracks.y);
@@ -777,13 +784,16 @@ test("P27-03-fix-2 F15: the 340px rail from 1680px, the band above the tracks be
   expect(band.horizontal).toBe(0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.waitForTimeout(150);
+  await expect.poll(async () => {
+    const value = await read();
+    return value.rail.y < value.tracks.y;
+  }, { message: "1440px keeps the band above the tracks" }).toBe(true);
   const band1440 = await read();
   expect(band1440.rail.y).toBeLessThan(band1440.tracks.y);
   expect(band1440.horizontal).toBe(0);
 
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.waitForTimeout(150);
+  await expect.poll(async () => (await read()).stripColumns, { message: "1280px gives the band six columns of two" }).toBe(6);
   const narrow = await read();
   expect(narrow.rail.y).toBeLessThan(narrow.tracks.y);
   expect(narrow.stripColumns, "the narrow band's warm-up keys are six columns of two").toBe(6);
@@ -1025,7 +1035,11 @@ test("P27-03-fix-3 G1〜G5: the map's heading is 20px bold with two pills, and t
     }
     if (size.width === 1920) {
       await page.evaluate(() => { document.getElementById("main-content")!.scrollTop = 900; });
-      await page.waitForTimeout(150);
+      // V431s E-5: wait for the scroll offset to apply instead of a fixed 150ms before the shot.
+      await expect.poll(() => page.evaluate(() => {
+        const main = document.getElementById("main-content")!;
+        return main.scrollTop === Math.min(900, main.scrollHeight - main.clientHeight);
+      })).toBe(true);
       await page.screenshot({ path: `${SHOTS_FIX3}/F3-map-1920-scrolled.png` });
       await page.evaluate(() => { document.getElementById("main-content")!.scrollTop = 0; });
     }

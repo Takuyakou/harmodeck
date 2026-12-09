@@ -111,3 +111,42 @@ describe("loopRollPosition (P23-09b Q5)", () => {
     expect(loopRollPosition(2_500, timeline, 1, 120)).toBeUndefined();
   });
 });
+
+describe("loopRollPosition through a gap (V431l)", () => {
+  // C sounds bar 1 beats 1-2 (0..2), F starts bar 1 beat 4 (3): one beat of silence in between.
+  // At 120 BPM one beat is 500 ms.
+  const gapped = [item("Cmaj7", 1, 1, 2), item("Fmaj7", 1, 4, 2)];
+  const at = (ms: number) => loopRollPosition(ms, gapped, 8, 120);
+
+  it("keeps the line on the cell through the gap instead of hiding it", () => {
+    expect(at(0)).toEqual({ chord: 0, fraction: 0 });
+    // 500 ms = beat 1, halfway to the next head.
+    expect(at(500)).toEqual({ chord: 0, fraction: 1 / 3 });
+    // 1000 ms = beat 2, the chord's own end; the line is still on cell 0.
+    expect(at(1_000)).toEqual({ chord: 0, fraction: 2 / 3 });
+    // 1100 ms = beat 2.2, inside the gap.
+    expect(at(1_100)).toEqual({ chord: 0, fraction: 0.7333333333333334 });
+  });
+
+  it("turns at the next head with fraction 0 and stops at the last chord's own end", () => {
+    expect(at(1_500)).toEqual({ chord: 1, fraction: 0 });
+    expect(at(2_000)).toEqual({ chord: 1, fraction: 0.5 });
+    expect(at(2_500)).toBeUndefined();
+  });
+});
+
+describe("loopRollPosition from a restarted chord (V431s D)", () => {
+  // Four bars of 4/4; one chord per bar, each sounding one beat and then resting. At 60 BPM one beat is 1000 ms.
+  const timeline = [item("Cmaj7", 1, 1, 1), item("Am7", 2, 1, 1), item("Fmaj7", 3, 1, 1), item("G7", 4, 1, 1)];
+
+  it("counts the elapsed time from the chord the restart began at", () => {
+    // The common BPM changed while chord 3 (index 2) sounded: the playback restarts at that chord's head.
+    expect(loopRollPosition(0, timeline, 8, 60, 4, 2)).toEqual({ chord: 2, fraction: 0 });
+    // 4000 ms = four beats = up to the next chord's head.
+    expect(loopRollPosition(4_000, timeline, 8, 60, 4, 2)).toEqual({ chord: 3, fraction: 0 });
+  });
+
+  it("still starts at the first chord without a restart", () => {
+    expect(loopRollPosition(0, timeline, 8, 60)).toEqual({ chord: 0, fraction: 0 });
+  });
+});

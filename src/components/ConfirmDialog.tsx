@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { Modal } from "./Modal";
 import { Presence } from "./motion/Presence";
 import { TriangleAlert } from "lucide-react";
@@ -15,6 +15,8 @@ export interface ConfirmDialogProps {
   onCancel: () => void;
   secondaryLabel?: string;
   onSecondary?: () => void;
+  /** V431b §1: a small line under the actions, for what the second choice costs. */
+  secondaryHint?: string;
   /** Colour of the second choice. "danger" for "leave / close without saving". */
   secondaryTone?: "default" | "danger";
   onClose?: () => void;
@@ -40,6 +42,7 @@ export function ConfirmDialog({
   onCancel,
   secondaryLabel,
   onSecondary,
+  secondaryHint,
   secondaryTone = "default",
   onClose = onCancel,
   tone = "default",
@@ -52,12 +55,25 @@ export function ConfirmDialog({
 
   // V411-02 §1-4: the callers clear their own state (the name of what goes, for one) as they set `open` false, so
   // the 120ms leaving window used to draw the emptied words. Keep the last open face and draw that while leaving.
-  const openFace = useRef({ title, description, confirmLabel, cancelLabel, secondaryLabel, secondaryTone, tone, changeCount, confirmKey });
+  const openFace = useRef({ title, description, confirmLabel, cancelLabel, secondaryLabel, secondaryHint, secondaryTone, tone, changeCount, confirmKey });
   if (open) {
-    openFace.current = { title, description, confirmLabel, cancelLabel, secondaryLabel, secondaryTone, tone, changeCount, confirmKey };
+    openFace.current = { title, description, confirmLabel, cancelLabel, secondaryLabel, secondaryHint, secondaryTone, tone, changeCount, confirmKey };
   }
   const face = openFace.current;
   const leaving = !open;
+
+  // V431b §1: Esc must work even when the focus is not inside the panel yet (a drop opens the window from the
+  // drop zone); Modal's own Esc handler only sees keys that bubble through the panel.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || busy) return;
+      event.preventDefault();
+      onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onCancel, open]);
 
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
@@ -115,6 +131,7 @@ export function ConfirmDialog({
           {face.confirmKey === "enter" ? <kbd>Enter</kbd> : null}
         </Button>
       </div>
+      {face.secondaryHint ? <p className="lv-confirm-hint">{face.secondaryHint}</p> : null}
     </Modal>
     )}</Presence>
   );

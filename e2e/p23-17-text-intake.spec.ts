@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoHorizontalOverflow, openApp, openTextCapture, chooseTextSetting } from "./helpers/app";
 
+
 /**
  * P23-17: テキスト取り込み — the one-line band, the big preview cards, the chosen card's row and the save line.
  * P24-05: one grammar and one screen; the 「通常 / 拡張」 checks of C1-C12 stay, the switch between them does not.

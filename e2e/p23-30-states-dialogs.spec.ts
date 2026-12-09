@@ -23,10 +23,16 @@ const shape = (page: Page) => leaveDialog(page).evaluate((element) => {
   };
 });
 
-/** P26 C12n: the window now rises in over 150ms; measure it once that has finished. */
+/**
+ * P26 C12n: the window now rises in over 150ms; measure it once that has finished.
+ * V431-B: the rise starts two frames after the window appears (data-presence "enter" → "shown"); waiting only for the
+ * animations running at the call could measure the window still at its 0.96 start (480 → 461). Wait for "shown"
+ * on the window itself first, then for its own transitions.
+ */
 async function settleDialog(page: Page) {
-  await page.evaluate(() => Promise.all(
-    (document.querySelector("[role='dialog']")?.getAnimations() ?? []).map((animation) => animation.finished.catch(() => undefined)),
+  await expect(leaveDialog(page)).toHaveAttribute("data-presence", "shown");
+  await leaveDialog(page).evaluate((element) => Promise.all(
+    element.getAnimations().map((animation) => animation.finished.catch(() => undefined)),
   ));
 }
 
