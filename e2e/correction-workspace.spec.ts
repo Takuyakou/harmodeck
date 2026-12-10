@@ -3,6 +3,9 @@ import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs
 import { dialogButtons, dragSaveRange, dropMidi, openApp, openCapture, openRecommendedRanges } from "./helpers/app";
 import { settleScroll } from "./helpers/settle";
 
+// V432-R H (V431s E-2): the tests of this file run side by side; alone with --workers=6, three runs in a row were green.
+test.describe.configure({ mode: "parallel" });
+
 
 /** P10.0-02..06: the correction workspace, the default screen after a MIDI analysis since P10.0-06. */
 
@@ -302,6 +305,8 @@ test("P10.0-04 names: 1–4 picks a candidate, F2 types one", async ({ page }) =
   await page.getByRole("dialog", { name: "同じ直しを他にも反映" }).getByRole("button", { name: /反映する/ }).click();
   await expect(cards(page).nth(4).locator(".lv-cw-card-name")).toHaveAttribute("data-full-name", second);
   await editCount(page, 2);
+  // review #29: the workspace's keys wait until the closing dialog has left the page.
+  await expect(page.getByRole("dialog", { name: "同じ直しを他にも反映" })).toHaveCount(0);
 
   await page.keyboard.press("F2");
   const editor = page.locator("[data-quick-chord-editor]");
@@ -1107,7 +1112,7 @@ test("P10.2 「最初からやり直す」 asks first; 戻る keeps everything, 
   await openSettings(page);
   await workspace.getByTestId("correction-restart").click();
   const dialog = page.getByRole("dialog", { name: "最初からやり直しますか？" });
-  await expect(dialog).toContainText("Vault に保存した進行は消えません。");
+  await expect(dialog).toContainText("Deck に保存した進行は消えません。"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(dialog.getByRole("button", { name: "戻る" })).toBeFocused();
   await dialog.getByRole("button", { name: "戻る" }).click();
   await editCount(page, 2);

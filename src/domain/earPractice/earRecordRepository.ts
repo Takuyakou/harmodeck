@@ -53,7 +53,8 @@ export class EarRecordRepository {
         return await this.write([...this.records, ...checked]);
       } catch {
         // Something else wrote in between (or the write failed once): read again and try once more.
-        await this.read();
+        // review #26: a newer version may have written in between; it is never written over.
+        if ((await this.read()).readOnly) throw new Error("新しい版の耳の記録です。この版では書き換えません。");
         return this.write([...this.records, ...checked]);
       }
     });

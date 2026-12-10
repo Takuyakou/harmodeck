@@ -93,10 +93,7 @@ import {
 import {
   appCopy,
 } from "./i18n";
-import {
-  registerBrowserCloseGuard,
-  registerTauriCloseGuard,
-} from "./store/closeGuard";
+import { registerCloseGuards } from "./store/closeGuard";
 import { defaultVaultStore } from "./store/defaultVaultStore";
 import { CaptureView, type SavedTextProgressionTarget } from "./views/CaptureView";
 import { clearCaptureSession } from "./views/capture/captureSessionStore";
@@ -504,17 +501,7 @@ function App() {
 
   useEffect(() => {
     void initialize();
-    const unlistenBrowser = registerBrowserCloseGuard(defaultVaultStore);
-    let unlistenTauri: (() => void) | undefined;
-
-    void registerTauriCloseGuard(defaultVaultStore).then((unlisten) => {
-      unlistenTauri = unlisten;
-    });
-
-    return () => {
-      unlistenBrowser();
-      unlistenTauri?.();
-    };
+    return registerCloseGuards(defaultVaultStore);
   }, [initialize]);
 
   useEffect(() => {
@@ -736,25 +723,30 @@ function App() {
     });
   }
 
+  // review #28: both go through the unsaved-progression guard (the left nav, the palette and the Home).
   function openBassPractice(mode?: BassPracticeMode) {
     if (!bassPracticeEnabled) return;
-    if (!mode) setBassHomeRequest((count) => count + 1);
-    setBassPracticeInitialMode(mode);
-    setDojoRecentResume(undefined);
-    setPracticeTarget(undefined);
-    setChordContextSnapshot(undefined);
-    setPracticeMode("bass-practice");
-    setView("practice");
+    requestProgressionLeave(() => {
+      if (!mode) setBassHomeRequest((count) => count + 1);
+      setBassPracticeInitialMode(mode);
+      setDojoRecentResume(undefined);
+      setPracticeTarget(undefined);
+      setChordContextSnapshot(undefined);
+      setPracticeMode("bass-practice");
+      setView("practice");
+    });
   }
 
   function openCustomDrill() {
-    setDojoRecentResume(undefined);
-    setPracticeTarget(undefined);
-    setChordContextSnapshot(undefined);
-    setBassPracticeInitialMode(undefined);
-    setCustomDrillHomeRequest((count) => count + 1);
-    setPracticeMode("custom-drill");
-    setView("practice");
+    requestProgressionLeave(() => {
+      setDojoRecentResume(undefined);
+      setPracticeTarget(undefined);
+      setChordContextSnapshot(undefined);
+      setBassPracticeInitialMode(undefined);
+      setCustomDrillHomeRequest((count) => count + 1);
+      setPracticeMode("custom-drill");
+      setView("practice");
+    });
   }
 
   // P23-10 V12: the Home's key drawer opens the Vault on one key; the Vault clears the request once it has used it.
@@ -957,19 +949,19 @@ function App() {
   };
   const paletteCommands: PaletteCommand[] = [
     { id: "home", group: "screen", title: "ホーム", keywords: "home", run: () => navigateTo("home") },
-    { id: "vault", group: "screen", title: "Vault", keywords: "ボルト 一覧 進行", run: () => navigateTo("library") },
+    { id: "vault", group: "screen", title: "Deck", keywords: "deck デッキ vault ボルト 一覧 進行", run: () => navigateTo("library") },
     { id: "capture", group: "screen", title: "取り込む", keywords: "capture import", run: () => navigateTo("capture") },
     { id: "voicing-loop", group: "screen", title: "Voicing Loop", keywords: "ボイシング ループ 練習 vl", frequent: true, run: () => openDirectVoicingLoop() },
     { id: "chord-dojo", group: "screen", title: "Chord Dojo", keywords: "コード 道場 練習 cd", frequent: true, run: () => openChordDojo() },
     ...(bassPracticeEnabled
-      ? [{ id: "bass-practice", group: "screen" as const, title: "Bass Practice", keywords: "ベース 練習 bp", run: () => { navigateTo("practice"); openBassPractice(); } }]
+      ? [{ id: "bass-practice", group: "screen" as const, title: "Bass Practice", keywords: "ベース 練習 bp", run: () => openBassPractice() }]
       : []),
-    { id: "custom-drill", group: "screen", title: "Custom Drill", keywords: "カスタム ドリル 練習 llm ai dr", run: () => { navigateTo("practice"); openCustomDrill(); } },
+    { id: "custom-drill", group: "screen", title: "Custom Drill", keywords: "カスタム ドリル 練習 llm ai dr", run: () => openCustomDrill() },
     { id: "settings", group: "screen", title: "設定", keywords: "settings せってい", run: () => openSettings() },
     { id: "import-midi", group: "action", title: "MIDI を取り込む", keywords: "midi import 取り込み ファイル", frequent: true, run: () => navigateTo("capture") },
     { id: "import-text", group: "action", title: "コード譜のテキストを貼り付け", keywords: "text テキスト 取り込み 貼る", frequent: true, run: () => openTextProgressionInput() },
     { id: "live-midi", group: "action", title: "Live MIDI を開く", keywords: "live midi ライブ 鍵盤 弾いて拾う", run: () => requestProgressionLeave(() => { void enterLiveMidiMode(); }) },
-    { id: "vault-search", group: "action", title: "Vault で探す", keywords: "検索 search 絞り込み", frequent: true, run: focusVaultSearch },
+    { id: "vault-search", group: "action", title: "Deck で探す", keywords: "検索 search 絞り込み vault", frequent: true, run: focusVaultSearch },
   ];
 
   return (
@@ -994,8 +986,8 @@ function App() {
         openMidiSettings={() => setLiveMidiSettingsOpen(true)}
         openVoicingLoop={openDirectVoicingLoop}
         openChordDojo={() => openChordDojo()}
-        openBassPractice={() => { navigateTo("practice"); openBassPractice(); }}
-        openCustomDrill={() => { navigateTo("practice"); openCustomDrill(); }}
+        openBassPractice={() => openBassPractice()}
+        openCustomDrill={openCustomDrill}
         bassPracticeAvailable={bassPracticeEnabled}
         bassPracticeActive={view === "practice" && practiceMode === "bass-practice"}
         customDrillActive={view === "practice" && practiceMode === "custom-drill"}
@@ -1018,6 +1010,8 @@ function App() {
         onMasterVolumeChange={changeMasterVolume}
         pageTitle={shellTitle(view, practiceMode)}
         pageSubtitle={view === "home" ? formatHomeDate(new Date()) : undefined}
+        pageKicker={shellKicker(view, practiceMode)}
+        contentRef={mainContentRef}
         pageNavigation={view === "practice" ? (
           <PracticeModeTabs
             bassPracticeAvailable={bassPracticeEnabled}
@@ -1367,8 +1361,9 @@ function App() {
           copy={copy.liveMidi}
           onCancel={discardLiveMidiHistory}
           onContinue={continueLiveMidi}
-          // V410-01-fix-1: × / Esc only closes the dialog; the played chords stay and Live MIDI is not reopened.
-          onClose={() => setPendingLiveMidiHistory(undefined)}
+          // V432-1 U8 (author's decision, replaces V410-01-fix-1): the save dialog was already offered, so × / Esc
+          // throw the played chords away as 履歴を破棄して終了 does.
+          onClose={discardLiveMidiHistory}
           onSave={importLiveMidiHistory}
         />
       ) : null}
@@ -1378,8 +1373,8 @@ function App() {
         onClose={() => setPaletteOpen(false)}
         rows={paletteRows}
         commands={paletteCommands}
-        onOpenProgression={(ideaId, blockId) => openProgression(ideaId, blockId)}
-        onPracticeProgression={(ideaId, blockId) => { openProgressionVoicingPractice({ ideaId, blockId }); }}
+        onOpenProgression={(ideaId, blockId) => requestProgressionLeave(() => openProgression(ideaId, blockId))}
+        onPracticeProgression={(ideaId, blockId) => requestProgressionLeave(() => { openProgressionVoicingPractice({ ideaId, blockId }); })}
       />
       <ConfirmDialog
         open={Boolean(pendingProgressionLeave)}
@@ -1499,11 +1494,22 @@ export function deleteIdeaForUndo({
 function shellTitle(view: View, practiceMode: PracticeWorkspaceMode): string {
   if (view === "capture") return "取り込む";
   if (view === "settings") return "設定";
-  if (view === "library" || view === "detail" || view === "progression-detail") return "Vault";
+  if (view === "library" || view === "detail" || view === "progression-detail") return "Deck";
   if (view === "practice") {
     return practiceMode === "voicing-loop" ? "Voicing Loop" : practiceMode === "bass-practice" ? "Bass Practice" : practiceMode === "custom-drill" ? "Custom Drill" : "Chord Dojo";
   }
   return "ホーム";
+}
+
+// V432-1 U5 (author's decision): each screen names what it is for, in a small line above its title. Home keeps its date beside the title.
+function shellKicker(view: View, practiceMode: PracticeWorkspaceMode): string | undefined {
+  if (view === "capture") return "コード進行を取り出す";
+  if (view === "settings") return "アプリを自分に合わせる";
+  if (view === "library" || view === "detail" || view === "progression-detail") return "コード進行をためる";
+  if (view === "practice") {
+    return practiceMode === "voicing-loop" ? "コード進行を繰り返す" : practiceMode === "bass-practice" ? "低音を弾く" : practiceMode === "custom-drill" ? "アプリに無い練習を、その場で作って弾く" : "コード進行を弾く";
+  }
+  return undefined;
 }
 
 export default App;

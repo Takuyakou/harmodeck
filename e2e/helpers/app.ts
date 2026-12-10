@@ -142,7 +142,7 @@ export async function dragSaveRange(page: Page, fromBar: number, toBar: number):
 export async function saveChosenRange(page: Page, title: string): Promise<void> {  const form = page.getByTestId("correction-save-form");
   await form.getByTestId("correction-save-name").fill(title);
   await form.getByTestId("correction-save-direct").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
@@ -170,7 +170,7 @@ export async function createSavedProgression(
 
 export async function openVault(page: Page): Promise<void> {
   await page.locator('[data-nav="vault"]').click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
 }
 
 export async function assertNoHorizontalOverflow(page: Page): Promise<void> {

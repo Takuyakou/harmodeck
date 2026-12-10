@@ -47,7 +47,7 @@ test("P8.8.4 Standard primary Vault save (P25-03 C12: no Draft path)", async ({ 
   await expect(capture.getByTestId("text-progression-convert")).toHaveCount(0);
   await capture.getByTestId("text-progression-name").fill("Public text chart");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   await expect(page.getByTestId("manual-candidate-editor")).toHaveCount(0);
@@ -64,6 +64,10 @@ test("P8.8.4 the one screen exposes the repeat card and bar targets without an a
     element.value.slice(element.selectionStart, element.selectionEnd))).toBe("%");
   await intake.getByTestId("text-preview-bar-select").nth(1).click();
   await expect(intake.locator("[data-testid='extended-text-bar'][data-bar='2']")).toHaveAttribute("data-playhead-visible", "true");
+  // V432-RUN answer 7: the card dock rises in (opacity over 240 ms) after the card click; axe read its text mid-fade
+  // (#a5b2c6 as #5b6678, the C2 label as 3.77), while at rest every flagged text is 4.95:1 or more.
+  await intake.evaluate((node) => Promise.all(node.getAnimations({ subtree: true })
+    .map((animation) => animation.finished.catch(() => undefined))));
   // P25-03 C4: a shape the chord falls back from is faded to 0.55 by the design (the mock's value), so only
   // those buttons are left out of the contrast check.
   const audit = await new AxeBuilder({ page: page as never }).include("[data-testid='text-progression-capture']")

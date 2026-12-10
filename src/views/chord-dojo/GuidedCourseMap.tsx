@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { playbackController } from "../../audio/playbackController";
@@ -546,9 +547,8 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
   useEffect(() => {
     if (primaryAction === undefined || restartOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
+      if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-      if (document.querySelector("[role=dialog]")) return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input,select,textarea,button,a,summary,[contenteditable='true']")) return;
       event.preventDefault();

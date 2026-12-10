@@ -179,7 +179,9 @@ export function updateNotes(
   state: PlayAlongState,
   cards: readonly PlayAlongCard[],
   input: { readonly mode: PlayAlongMode; readonly held: readonly number[]; readonly sustained: readonly number[];
-    readonly nowMs: number; readonly msPerBeat: number; readonly counting: boolean },
+    readonly nowMs: number; readonly msPerBeat: number; readonly counting: boolean;
+    /** V432-R G-3: the looped cards (span indices); the last one's next card is the first. Absent: no wrap. */
+    readonly loop?: { readonly first: number; readonly last: number } },
 ): NotesUpdate {
   const card = cards[state.current];
   const empty: NoteJudgement = { keys: new Map(), complete: false };
@@ -191,16 +193,26 @@ export function updateNotes(
   const cardMs = card.durationBeats * input.msPerBeat;
   const inEarly = sinceEntry >= cardMs - grace;
   const previousCard = state.current > 0 ? cards[state.current - 1] : undefined;
-  const nextCard = cards[state.current + 1];
+  const nextCard = cards[input.loop && state.current === input.loop.last ? input.loop.first : state.current + 1];
   const forgiven = [
     ...(sinceEntry < grace ? previousCard?.target ?? [] : []),
     ...(inEarly ? nextCard?.target ?? [] : []),
   ];
   const judgement = judgeNotes({ mode: input.mode, card, held: input.held, sustained: input.sustained, forgiven });
   let next: PlayAlongState = { ...state, lastHeld: input.held };
-  // I3-2: a press in the last grace window is the next card's 「press after entry」.
-  if (pressed && inEarly && nextCard && judgedCard(nextCard)) next = { ...next, earlyForNext: true };
-  else if (pressed) next = { ...next, pressedSinceEntry: true };
+  // I3-2: a press in the last grace window is the next card's 「press after entry」 — V432-R G-2: unless the keys
+  // make this card's chord and not the next one's (a late press of this card); keys that make both count for both.
+  if (pressed && inEarly && nextCard && judgedCard(nextCard)) {
+    const notes = { mode: input.mode, held: input.held, sustained: input.sustained };
+    const nextMade = judgeNotes({ ...notes, card: nextCard, forgiven: card.target ?? [] }).complete;
+    if (!nextMade && judgement.complete) next = { ...next, pressedSinceEntry: true };
+    else {
+      next = { ...next, earlyForNext: true };
+      if (nextMade && judgeNotes({ ...notes, card }).complete && judgeNotes({ ...notes, card: nextCard }).complete) {
+        next = { ...next, pressedSinceEntry: true };
+      }
+    }
+  } else if (pressed) next = { ...next, pressedSinceEntry: true };
   if (input.counting && judgement.complete && next.pressedSinceEntry && !next.results.has(state.current)) {
     // I3-1 rule 1: a hit latches for the loop.
     next = { ...next, results: new Map(next.results).set(state.current, "hit") };

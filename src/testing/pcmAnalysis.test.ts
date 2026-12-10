@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyzeSamples, DROPOUT_MIN_SAMPLES } from "./pcmAnalysis";
+import { analyzeSamples, DROPOUT_MIN_SAMPLES, quantumBreak, type NumberedQuantum } from "./pcmAnalysis";
 
 /**
  * V431w §1: the dropout rule counts a run of zeros only when the music is sounding on both sides of it. These check
@@ -82,20 +82,72 @@ describe("the recording's own seam", () => {
     expect(numbers.clicks.t002).toBe(0);
   });
 
-  it("does not count the seam when a few frames of silence come before it", () => {
-    const samples = new Float32Array(RATE);
-    const seam = 10;
-    for (let index = seam; index < samples.length; index += 1) {
-      samples[index] = 0.4 * Math.sin(((index - seam + 50) / RATE) * 2 * Math.PI * 440);
-    }
-    const numbers = analyzeSamples(samples, RATE, "L");
-    expect(numbers.clicks.t002).toBe(0);
-  });
-
   it("counts a step in the music after the seam", () => {
     const samples = noteAfterSilence(20, 0.0);
     const at = Math.round((RATE * 120) / 1000);
     for (let index = at; index < samples.length; index += 1) samples[index] += 0.1;
     expect(analyzeSamples(samples, RATE, "L").clicks.t002).toBe(1);
+  });
+});
+
+/**
+ * V432-R H (V431z3 §1): quanta numbered with the worklet's render count and `currentFrame`. A recording with a
+ * missing quantum is not measured; inside a recording whose quanta follow each other, a step is counted and the
+ * recording's own first sample is not.
+ */
+describe("the numbered quanta", () => {
+  /** A continuous 440 Hz wave cut into 128-frame quanta, each with its render count and first frame. */
+  function quantized(count: number, startFrame = 4_096): { quanta: Array<Required<NumberedQuantum>>; samples: Float32Array } {
+    const samples = new Float32Array(count * 128);
+    for (let index = 0; index < samples.length; index += 1) {
+      samples[index] = 0.4 * Math.sin(((startFrame + index) / RATE) * 2 * Math.PI * 440);
+    }
+    const quanta = Array.from({ length: count }, (_, index) => ({ call: 900 + index, frame: startFrame + index * 128 }));
+    return { quanta, samples };
+  }
+
+  it("calls a recording with one quantum left out invalid", () => {
+    const { quanta } = quantized(100);
+    expect(quantumBreak(quanta)).toBe("");
+    expect(quantumBreak([...quanta.slice(0, 40), ...quanta.slice(41)])).toContain("quantum 40");
+  });
+
+  it("calls an overlap, a swap or a quantum without numbers invalid", () => {
+    const { quanta } = quantized(100);
+    expect(quantumBreak([...quanta.slice(0, 10), quanta[9]!, ...quanta.slice(10)])).not.toBe("");
+    expect(quantumBreak([quanta[0]!, quanta[2]!, quanta[1]!, ...quanta.slice(3)])).not.toBe("");
+    expect(quantumBreak([quanta[0]!, { call: quanta[1]!.call }, ...quanta.slice(2)])).not.toBe("");
+    expect(quantumBreak([quanta[0]!, { frame: quanta[1]!.frame }, ...quanta.slice(2)])).not.toBe("");
+  });
+
+  it("calls a lost message invalid even when the frames look whole", () => {
+    const { quanta } = quantized(100);
+    const renumbered = quanta.map((quantum, index) => (index >= 50 ? { ...quantum, call: quantum.call + 1 } : quantum));
+    expect(quantumBreak(renumbered)).toContain("quantum 50");
+  });
+
+  it("accepts a frame label one quantum late that catches up on the next quantum (renders follow on)", () => {
+    const { quanta } = quantized(100);
+    const late = quanta.map((quantum, index) => (index === 48 ? { ...quantum, frame: quanta[47]!.frame } : quantum));
+    expect(quantumBreak(late)).toBe("");
+    // The same late label with no catch-up, or at the very end, is not accepted.
+    const stuck = quanta.map((quantum, index) => (index >= 48 ? { ...quantum, frame: quantum.frame - 128 } : quantum));
+    expect(quantumBreak(stuck)).not.toBe("");
+    const last = quanta.map((quantum, index) => (index === 99 ? { ...quantum, frame: quanta[98]!.frame } : quantum));
+    expect(quantumBreak(last)).not.toBe("");
+  });
+
+  it("counts one 0.1 step in the middle of a continuous recording", () => {
+    const { quanta, samples } = quantized(300);
+    expect(quantumBreak(quanta)).toBe("");
+    for (let index = 150 * 128 + 37; index < samples.length; index += 1) samples[index] += 0.1;
+    expect(analyzeSamples(samples, RATE, "L").clicks.t002).toBe(1);
+  });
+
+  it("counts nothing in a continuous recording that starts part-way through a wave", () => {
+    const { quanta, samples } = quantized(300, 4_096 + 37);
+    expect(quantumBreak(quanta)).toBe("");
+    expect(Math.abs(samples[0]!)).toBeGreaterThan(0.1);
+    expect(analyzeSamples(samples, RATE, "L").clicks.t002).toBe(0);
   });
 });

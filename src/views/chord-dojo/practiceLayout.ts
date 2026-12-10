@@ -46,22 +46,55 @@ export const practiceKeyboardChrome=KEYBOARD_CHROME;
 /** The row of the settings grows with the screen only up to this (the cards and the text go on to 1.4): it has to stay on one line. */
 export const PRACTICE_BAR_SCALE_MAX=1.15;
 
+type Room={width:number;height:number};
+/** A flip back within this time of the last flip, to the same room as before it, is a loop, not the window being resized. */
+const FLIP_BACK_MS=500;
+export interface RoomHold{room?:Room;flip?:{from:Room;kind:PracticeLayoutKind;at:number;back:number;held?:boolean}}
+const same=(a:Room,b:Room)=>a.width===b.width&&a.height===b.height;
+/**
+ * V432-U1 U2: the room the layout is taken from, steadied. A layout that changes and then keeps changing back (each time within
+ * FLIP_BACK_MS, between the same two rooms) changes back once; from the second time on it keeps the layout it has, as long as the
+ * room stays one of those two sizes. A section that opens can no longer make the layout go back and forth; the window being
+ * resized still changes it (there and back once, even quickly; any other size at any time).
+ */
+export function steadyRoom(hold:RoomHold,next:Room,whiteKeys:number,now:number):RoomHold{
+  const {room,flip}=hold;
+  if(room&&same(room,next))return hold;
+  if(!room)return {room:next};
+  if(flip?.held&&same(flip.from,next))return hold;
+  const kind=practiceLayout(room.width,room.height,whiteKeys).kind,nextKind=practiceLayout(next.width,next.height,whiteKeys).kind;
+  if(nextKind===kind)return {room:next};
+  const back=flip&&flip.kind===nextKind&&now-flip.at<FLIP_BACK_MS&&same(flip.from,next)?flip.back+1:0;
+  if(flip&&back>=2)return {room,flip:{...flip,held:true}};
+  return {room:next,flip:{from:room,kind,at:now,back}};
+}
+
 /**
  * Measures the practice area (the element `ref` is given to) and says how it is laid out; `style` carries the numbers to the CSS
  * (`--pf-*`). Before the first measure the compact layout is used.
+ * V432-U1 U2: the room does not follow what is in the screen. The width counts #main-content's scrollbar as room (a section that
+ * opens makes the page scroll, and the scrollbar's 10px used to turn the layout compact, which made the page fit again, and back),
+ * and the height is the area's own, which the frame's CSS fixes to the screen (`height:100%`); only the narrow frame (900px or
+ * less) lets it grow with its content, and that is always compact.
  */
 export function usePracticeLayout(whiteKeys:number,cards:number):{ref:(element:HTMLDivElement|null)=>void;layout:PracticeLayout;style:CSSProperties}{
   // A callback ref: the screen may put the area on the page later than its first render (A shows it only for a practice begun from the list).
   const [element,setElement]=useState<HTMLDivElement|null>(null);
-  const [room,setRoom]=useState<{width:number;height:number}>();
+  const [hold,setHold]=useState<RoomHold>({});
   useEffect(()=>{
     if(!element)return undefined;
-    const measure=()=>setRoom({width:element.clientWidth,height:element.clientHeight});
+    const main=element.closest<HTMLElement>('#main-content');
+    const measure=()=>{
+      const scrollbar=main?main.offsetWidth-main.clientWidth:0;
+      const next={width:element.clientWidth+scrollbar,height:element.clientHeight};
+      setHold(current=>steadyRoom(current,next,whiteKeys,performance.now()));
+    };
     measure();
     if(typeof ResizeObserver==='undefined')return undefined;
-    const observer=new ResizeObserver(measure);observer.observe(element);
+    const observer=new ResizeObserver(measure);observer.observe(element);if(main)observer.observe(main);
     return()=>observer.disconnect();
-  },[element]);
+  },[element,whiteKeys]);
+  const {room}=hold;
   const layout=room?practiceLayout(room.width,room.height,whiteKeys):PRACTICE_COMPACT;
   const style={'--pf-staff':`${layout.staff}px`,'--pf-kb':`${layout.keyHeight+KEYBOARD_CHROME}px`,'--pf-safe':`${layout.safe}px`,'--pf-scale':layout.scale,'--pf-bar':Math.min(layout.scale,PRACTICE_BAR_SCALE_MAX),'--pf-cards':cards} as CSSProperties;
   return {ref:setElement,layout,style};

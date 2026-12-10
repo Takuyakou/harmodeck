@@ -229,7 +229,7 @@ test("the right column: one stacked bar for today's four flows, the 12 keys coun
     const whatBox = (await page.getByTestId(id).locator(".dojo-home-link-what").boundingBox())!;
     expect(whatBox.y, `${id}: the description is under the name`).toBeGreaterThanOrEqual(nameBox.y + nameBox.height - 1);
   }
-  await expect(page.getByTestId("home-saved")).toContainText("Vault の進行で練習");
+  await expect(page.getByTestId("home-saved")).toContainText("Deck の進行で練習"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("home-wanted")).toContainText("使いたい音を覚える");
 });
 

@@ -247,6 +247,14 @@ export function createVaultStore(
   let vaultGeneration = 0;
   let activeFlush: { generation: number; promise: Promise<void> } | undefined;
   let activeRecoveryCommit: Promise<void> | undefined;
+  // review #34: initialize / import / restore run one after another, so two of them never
+  // share the temp file or let the screen show one result while the disk holds the other.
+  let vaultOperation: Promise<unknown> = Promise.resolve();
+  function serialVaultOperation<T>(run: () => Promise<T>): Promise<T> {
+    const next = vaultOperation.then(run, run);
+    vaultOperation = next.catch(() => undefined);
+    return next;
+  }
 
   const store = createStore<VaultStoreState>((set, get) => {
     function clearSaveTimer() {
@@ -404,7 +412,7 @@ export function createVaultStore(
     return {
       ...initialState(),
 
-      async initialize() {
+      initialize() { return serialVaultOperation(async () => {
         clearSaveTimer();
         if (activeRecoveryCommit) await activeRecoveryCommit;
         if (activeFlush) await activeFlush.promise;
@@ -459,10 +467,10 @@ export function createVaultStore(
 
           set({
             loadStatus: "error",
-            error: errorText(error, "Vaultを読み込めませんでした。"),
+            error: errorText(error, "Deckを読み込めませんでした。"),
           });
         }
-      },
+      }); },
 
       createIdeaFromDraft(draft) {
         const trimmedTitle = draft.title.trim();
@@ -947,6 +955,11 @@ export function createVaultStore(
           return false;
         }
         await get().flush();
+        // review #15: the file would miss the edits the flush could not save.
+        if (get().unsaved) {
+          set({ error: unsavedBeforeTransferMessage("export", get().error) });
+          return false;
+        }
         set({ error: undefined });
         try {
           await options.repository.exportTo(path);
@@ -956,13 +969,13 @@ export function createVaultStore(
             error:
               error instanceof Error
                 ? error.message
-                : "Vaultを書き出せませんでした。",
+                : "Deckを書き出せませんでした。",
           });
           return false;
         }
       },
 
-      async importVault(path, mode) {
+      importVault(path, mode) { return serialVaultOperation(async () => {
         if (get().quarantine.length > 0 && mode === "merge") {
           set({ error: quarantineReadonlyMessage("merge") });
           return false;
@@ -971,6 +984,13 @@ export function createVaultStore(
           return false;
         }
         await get().flush();
+        // review #15: an import would drop the edits the flush could not save.
+        if (get().unsaved) {
+          set({ error: unsavedBeforeTransferMessage("import", get().error) });
+          return false;
+        }
+        // A failed import must not lift the recovery / readonly guard it started from.
+        const loadStatusBefore = get().loadStatus;
         set({ loadStatus: "loading", error: undefined });
         try {
           const result = await options.repository.importFrom(path, { mode });
@@ -979,14 +999,14 @@ export function createVaultStore(
           return true;
         } catch (error) {
           set({
-            loadStatus: "ready",
-            error: errorText(error, "Vaultを読み込めませんでした（バックアップファイル）。"),
+            loadStatus: loadStatusBefore,
+            error: errorText(error, "Deckを読み込めませんでした（バックアップファイル）。"),
           });
           return false;
         }
-      },
+      }); },
 
-      async restoreBackup(backupName) {
+      restoreBackup(backupName) { return serialVaultOperation(async () => {
         await get().flush();
         set({ loadStatus: "loading", error: undefined });
         try {
@@ -1002,7 +1022,7 @@ export function createVaultStore(
                 : "バックアップを復元できませんでした。",
           });
         }
-      },
+      }); },
 
       async flush() {
         if (get().quarantine.length > 0) {
@@ -1041,7 +1061,7 @@ export function createVaultStore(
               saving: false,
               unsaved: true,
               error:
-                error instanceof Error ? error.message : "Vaultを保存できませんでした。",
+                error instanceof Error ? error.message : "Deckを保存できませんでした。",
             });
           }
         })();
@@ -1116,23 +1136,29 @@ export function errorText(error: unknown, fallback: string): string {
 }
 
 function vaultBudgetMessage(): string {
-  return "Vault全体が16 MiB上限を超えるため保存できません。既存内容を減らすか、元ベースラインを付けずにもう一度保存してください。";
+  return "Deck全体が16 MiB上限を超えるため保存できません。既存内容を減らすか、元ベースラインを付けずにもう一度保存してください。";
 }
 function quarantineReadonlyMessage(
   kind: "mutation" | "flush" | "merge" | "export",
 ): string {
-  if (kind === "merge") return "無効レコードを隔離中のVaultへは結合できません。置換読み込みまたは正常なbackup復元を使用してください。";
-  if (kind === "export") return "無効レコードを隔離中のVaultは、不完全な書き出しを防ぐためexportできません。";
-  return "無効レコードを隔離中のため、このVaultは非書込みです。置換読み込みまたは正常なbackup復元で回復してください。";
+  if (kind === "merge") return "無効レコードを隔離中のDeckへは結合できません。置換読み込みまたは正常なbackup復元を使用してください。";
+  if (kind === "export") return "無効レコードを隔離中のDeckは、不完全な書き出しを防ぐためexportできません。";
+  return "無効レコードを隔離中のため、このDeckは非書込みです。置換読み込みまたは正常なbackup復元で回復してください。";
 }
+function unsavedBeforeTransferMessage(kind: "export" | "import", cause: string | undefined): string {
+  const action = kind === "export" ? "書き出し" : "読み込み";
+  const head = `保存できていない変更があるため、Deckの${action}を中止しました。`;
+  return cause ? `${head}（${cause}）` : head;
+}
+
 function sizeRecoveryMessage(
   kind: "readonly" | "saving" | "save-failed" | "export" | "import",
 ): string {
-  if (kind === "saving") return "Vaultの縮小保存中です。完了後にもう一度お試しください。";
-  if (kind === "save-failed") return "Vaultを縮小保存できませんでした。元の読み取り専用データは変更されていません。";
-  if (kind === "export") return "16 MiB未満へ縮小するまでVaultを書き出せません。";
-  if (kind === "import") return "16 MiB未満へ縮小するまでVaultを読み込めません。";
-  return "このVaultは上限超過のため読み取り専用です。削除または内容の縮小で16 MiB未満にしてください。";
+  if (kind === "saving") return "Deckの縮小保存中です。完了後にもう一度お試しください。";
+  if (kind === "save-failed") return "Deckを縮小保存できませんでした。元の読み取り専用データは変更されていません。";
+  if (kind === "export") return "16 MiB未満へ縮小するまでDeckを書き出せません。";
+  if (kind === "import") return "16 MiB未満へ縮小するまでDeckを読み込めません。";
+  return "このDeckは上限超過のため読み取り専用です。削除または内容の縮小で16 MiB未満にしてください。";
 }
 
 function corruptPathFromDetails(details: unknown): string | undefined {

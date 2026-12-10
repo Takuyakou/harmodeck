@@ -185,7 +185,7 @@ export function TextSaveControls({ nameTestId, saveTestId, reasonId, name, block
       <button type="button" className="lv-button-primary min-h-9 whitespace-nowrap px-2 text-xs" data-testid={saveTestId}
         disabled={disabled || blockedReason !== undefined}
         aria-describedby={blockedReason !== undefined ? reasonId : undefined} onClick={onSave}>
-        {"Vaultに保存"}
+        {"Deckに保存"}
       </button>
       {blockedReason !== undefined ? <span tabIndex={0} role="note" aria-describedby={reasonId}
         className="cursor-help text-xs text-[var(--lv-text-secondary)]" data-testid="text-save-blocked-hint">ⓘ</span> : null}

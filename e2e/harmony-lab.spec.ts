@@ -9,6 +9,9 @@ import {
   cofStep1Guide, cofStep2Chords, cofStep3Cadence, startCofSession,
 } from "../src/domain/harmonyLab/circleOfFifths";
 
+// V432-R H (V431s E-2): the tests of this file run side by side; alone with --workers=6, three runs in a row were green.
+test.describe.configure({ mode: "parallel" });
+
 
 /**
  * P27-01 Phase 1a: the Harmony Lab. The practice stage fits 960×720/1024×720/1280×720 with and without a MIDI keyboard,
@@ -842,6 +845,9 @@ test("P27-03-fix-2 F16: the home at 1440×900 with the MIDI notice — one scree
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "no-midi");
   await expect(page.getByTestId("home-midi-banner")).toBeVisible();
+  // V432-1 U11 (author's decision): the badge said nothing a player could use.
+  await expect(page.locator('[data-testid="home-harmony-lab"] .dojo-home-harmony-badge')).toHaveCount(0);
+  await expect(page.locator('[data-testid="home-harmony-lab"] .dojo-home-harmony-desc')).toHaveText("和声を、聴き比べて弾いて確かめる");
   const measured = await page.evaluate(() => {
     const main = document.getElementById("main-content")!;
     const learn = document.querySelector(".dojo-home-learn")!.getBoundingClientRect();

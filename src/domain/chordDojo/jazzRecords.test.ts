@@ -98,4 +98,12 @@ describe('Jazz Progressions records',()=>{
   void tauri.readCommitted();
   expect(JSON.stringify(calls)).toContain('jazz-progressions');
  });
+ it('review #26: a load that runs together with others waits its turn (the second restore of a broken file failed, and the lap with it)',async()=>{
+  const kv=new KV(),r=jazz(kv);
+  await r.record(JAZZ_ID,3,'a',AT);await r.record(JAZZ_ID,3,'b',AT);
+  kv.setItem(JAZZ_PREFIX+'data','{broken');
+  const again=jazz(kv);
+  await Promise.all([again.load(),again.load(),again.record(JAZZ_ID,3,'c',AT)]);
+  expect((await jazz(kv).load()).laps[JAZZ_ID]![3]!.count).toBe(2);
+ });
 });

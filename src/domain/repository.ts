@@ -281,7 +281,7 @@ export class JsonVaultRepository implements VaultRepository {
     if (oversized && !isLegacyVaultV1(raw)) {
       throw new VaultRepositoryError(
         "vault-too-large",
-        "Vault exceeds Loop Vault's 16 MiB storage limit.",
+        "Deck exceeds HarmoDeck's 16 MiB storage limit.",
       );
     }
     return {
@@ -299,7 +299,7 @@ function assertNoQuarantinedRecords(
   if (result.quarantine.length === 0) return;
   throw new VaultRepositoryError(
     "invalid-vault",
-    `Vault with invalid records cannot be ${action}; destination bytes were not changed.`,
+    `Deck with invalid records cannot be ${action}; destination bytes were not changed.`,
     { quarantinedRecordCount: result.quarantine.length },
   );
 }
@@ -362,7 +362,7 @@ export function assertVaultSerializedByteLength(length: number): void {
   if (!Number.isSafeInteger(length) || length < 1 || length > MAX_EXTERNAL_VAULT_BYTES) {
     throw new VaultRepositoryError(
       "vault-too-large",
-      "Vault exceeds Loop Vault's 16 MiB storage limit.",
+      "Deck exceeds HarmoDeck's 16 MiB storage limit.",
     );
   }
 }
@@ -463,10 +463,10 @@ function repositoryErrorMessage(
   }
 
   if (error.kind === "future-version") {
-    return `Vault fileVersion ${error.fileVersion} is newer than this app supports.`;
+    return `Deck fileVersion ${error.fileVersion} is newer than this app supports.`;
   }
 
-  return "Vault file failed schema validation";
+  return "Deck file failed schema validation";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

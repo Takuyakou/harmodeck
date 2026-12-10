@@ -296,8 +296,8 @@ export function reasonFor(category: SuggestionCategory, detail?: { readonly gram
   if (category === "展開") return "転調感や彩りを足す展開の候補";
   if (category === "なめらか") return "ベースや内声の動きがなめらかな候補";
   return detail?.tasteCount !== undefined
-    ? `あなたの Vault でよく続く流れ（${detail.tasteCount} 件）`
-    : "今の流れに合い、あなたの Vault の響き・度数の傾向に近い候補";
+    ? `あなたの Deck でよく続く流れ（${detail.tasteCount} 件）`
+    : "今の流れに合い、あなたの Deck の響き・度数の傾向に近い候補";
 }
 
 /** The chart's texture (v3 §3.4): any rich chord makes it rich, 60% triads make it triad, else seventh. */

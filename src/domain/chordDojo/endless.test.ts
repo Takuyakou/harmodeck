@@ -71,6 +71,13 @@ describe('pause, resume, switch, finish',()=>{
  });
  it('switchToSelf makes the session self-judged from the first card',()=>{const s=switchToSelf(pause(matchChord(active(ouudou(),0),10)));expect(s).toMatchObject({manual:true,chordIndex:0,phase:'active'});});
  it('finish moves to the summary',()=>{expect(finish(ouudou()).phase).toBe('summary');});
+ it('review #27: a cleared key is recorded once: switching to self-judge or skipping after the clear moves on to the next key',()=>{
+  const cleared=pause(playAll(ouudou(),0));expect(cleared.results).toHaveLength(1);
+  const self=switchToSelf(cleared);
+  expect(self.results).toHaveLength(1);expect(self).toMatchObject({key:cleared.bag[1],manual:true,phase:'ready',chordIndex:0});
+  const skipped=skipKey(playAll(ouudou(),0));
+  expect(skipped.results).toEqual([expect.objectContaining({skipped:false})]);expect(skipped.key).toBe(skipped.bag[1]);
+ });
  it('a clear that was interrupted keeps its clearedAt, so the screen knows to move on',()=>{const s=pause(playAll(ouudou(),0));expect(s.phase).toBe('paused');expect(s.clearedAt).toBeDefined();});
 });
 

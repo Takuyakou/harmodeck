@@ -35,6 +35,22 @@ export function checkSumsText(text, names = []) {
 }
 
 /**
+ * review #40: every complaint about the files about to be uploaded against SHA256SUMS. `files` are the hashes
+ * computed again just before the upload; each must have its line, with the same hash, and no other line may be there.
+ */
+export function checkSumsAgainst(text, files) {
+  const problems = checkSumsText(text, files.map((file) => file.name));
+  const listed = new Map(text.split("\n").map((line) => /^([0-9a-f]{64}) {2}(.+)$/.exec(line)).filter(Boolean)
+    .map((match) => [match[2], match[1]]));
+  for (const file of files) {
+    const hash = String(file.hash).toLowerCase();
+    if (listed.has(file.name) && listed.get(file.name) !== hash) problems.push(`${file.name} の SHA256 が SHA256SUMS と違います`);
+  }
+  for (const name of listed.keys()) if (!files.some((file) => file.name === name)) problems.push(`${name} は上げるファイルにありません`);
+  return problems;
+}
+
+/**
  * The words a public file must not carry (a release's own names, the drive's absolute path, and every line of
  * `.local/publish-words.txt`). `identity` is the one line of `.local/publish-identity.txt`.
  */

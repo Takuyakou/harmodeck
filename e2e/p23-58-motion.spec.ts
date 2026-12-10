@@ -12,7 +12,7 @@ async function saveTextProgression(page: Page, text: string, key: string, name: 
   await chooseTextSetting(capture, "text-progression-key", key);
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 }
@@ -40,7 +40,7 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     const saveBtn = capture.getByTestId("text-progression-save");
     await expect(saveBtn).toHaveAttribute("data-save-state", "idle");
     await saveBtn.click();
-    await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+    await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
     await expect(page.getByTestId("vault-preview")).toBeVisible();
 
     // Open Vault for A1, A2, B3

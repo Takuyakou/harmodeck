@@ -203,7 +203,9 @@ describe("the small Live MIDI window (P23-18)", () => {
 
   it("N10 has no history toggle and one status line", async () => {
     const container = await mount({ copy: appCopy.ja.liveMidi, snapshot: snapshotOf({ history: [historyEntry(1)] }) });
-    expect(container.querySelectorAll("[aria-pressed]")).toHaveLength(0);
+    // V432-1 U9 (author's decision): the one pressed-state button is the play toggle beside 保存, not a history toggle.
+    const pressable = [...container.querySelectorAll("[aria-pressed]")];
+    expect(pressable.map((node) => node.getAttribute("aria-label"))).toEqual(["弾いたコードを聴く"]);
     const statuses = container.querySelectorAll("[role='status']");
     expect(statuses).toHaveLength(1);
     expect(statuses[0]?.textContent).toBe("Test Piano に接続しました");

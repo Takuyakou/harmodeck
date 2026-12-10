@@ -334,7 +334,7 @@ export function SettingsView({
 
         <section id="settings-data" aria-labelledby="settings-data-title" className="lv-settings-card">
           <h2 id="settings-data-title" className="lv-settings-card-title">{ui.data}</h2>
-          <p className="lv-settings-lead">Vault は、この PC の中の 1 つのファイルに保存しています。</p>
+          <p className="lv-settings-lead">Deck は、この PC の中の 1 つのファイルに保存しています。</p>
           <div className="lv-settings-path">
             <div className="lv-settings-path-text">
               <b>
@@ -389,7 +389,7 @@ export function SettingsView({
           <div className="lv-settings-backups">
             <div className="lv-settings-backup-head">
               <b>{ui.backups}</b>
-              <span>アプリが自動で残した控えです。戻すと、今の Vault と入れ替わります。</span>
+              <span>アプリが自動で残した控えです。戻すと、今の Deck と入れ替わります。</span>
               <Button variant="neutral" size="sm" onClick={() => void refreshBackups()}>{ui.refresh}</Button>
             </div>
             <div>

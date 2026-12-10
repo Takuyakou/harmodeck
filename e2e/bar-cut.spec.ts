@@ -28,7 +28,7 @@ async function cutBarFromRuler(page: Page, bar: number) {
 async function saveNewIdea(page: Page, title: string) {
   await saveForm(page).getByTestId("correction-save-name").fill(title);
   await saveForm(page).getByTestId("correction-save-direct").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
 }
 
 test("P17-02 bar row: right-click removes the bar, closes the gap, and Ctrl+Z restores", async ({ page }) => {

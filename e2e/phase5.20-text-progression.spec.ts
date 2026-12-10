@@ -103,7 +103,7 @@ test("P5.20 production Text Progression Entry saves and reaches its supported do
   await capture.getByTestId("text-progression-name").fill(textTitle);
   await capture.getByTestId("text-progression-save").click();
   // V410: a successful save lands in the Vault with the new progression chosen.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await openSavedProgressionInVoicingLoop(page, textTitle);
   const voicingLoop = page.getByTestId("voicing-loop-workspace");
   await expect(voicingLoop).toBeVisible();
@@ -137,7 +137,7 @@ test("P5.20 production Text Progression Entry saves and reaches its supported do
   const bassline = page.getByTestId("bassline-echo-view");
   await expect(bassline).toBeVisible();
   // P23-63: source/key/tempo sit in the stage's 条件 chip and meta line; progression selector is in 条件.
-  await expect(page.getByTestId("bassline-conditions")).toContainText(/Vault source|Vault進行/);
+  await expect(page.getByTestId("bassline-conditions")).toContainText(/Deck source|Deck進行/); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("bassline-conditions")).toContainText("120 BPM");
   await expect(page.getByTestId("bassline-progression-select")).toHaveValue("vault");
   await page.getByTestId("bassline-conditions").click();
@@ -165,7 +165,7 @@ test("P5.20 production Text Progression Entry saves and reaches its supported do
   await rootMotionSource.selectOption("vault-root-path");
   await expect(rootMotionSource).toHaveValue("vault-root-path");
   await expect(rootMotionConditions).toContainText("元のベースラインではありません。");
-  await expect(page.getByTestId("root-motion-conditions")).toContainText("Vault の進行");
+  await expect(page.getByTestId("root-motion-conditions")).toContainText("Deck の進行"); // V432-2 U16: the screen word is Deck now (was Vault)
 
   // The Web runtime intentionally uses BrowserMemoryVaultStorage.  A browser
   // reload is therefore not presented as a durable Vault guarantee; the Tauri

@@ -47,7 +47,7 @@ describe("SizeRecoveryNotice", () => {
     const notice = host.querySelector<HTMLElement>("[data-testid=vault-size-recovery-notice]")!;
     const button = host.querySelector<HTMLButtonElement>("button")!;
     expect(notice.className).toContain("min-w-0");
-    expect(host.textContent).toContain("縮小したVaultを保存しています");
+    expect(host.textContent).toContain("縮小したDeckを保存しています"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(button.disabled).toBe(true);
     await act(async () => root.unmount());
   });

@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.3.2 - 2026-12-10
+
+- **Deck**: the screen once called Vault is now Deck in the sidebar, header, search palette (found by deck and vault), buttons, dialogs and toasts; saved progressions stay as they are. ↑↓ walk the rows in screen order with folders open.
+- **Screens**: a short line above each screen's name says what it is for; switching from the sidebar slides a marker (off with reduced motion); filled buttons share one hover look; a right-click on a Custom Drill card offers JSON をコピー and 消す.
+- **Practice**: the circle of fifths' Step 3 moves on with a common tone held; Voicing Loop's play-along counts a late press at a card's end and an early press of the loop's head correctly; the voicing drill no longer shakes when a section opens; Custom Drill's example holds the lower chords up to the next chord.
+- **Live MIDI**: the small window gets a play/stop toggle; closing the save dialog with × or Esc throws the played chords away (続けて弾く keeps them).
+- **Audio**: strong electric piano chords clip less; the text intake and the progression editor line up the playhead with the sound from the second chord on.
+- **Safety**: closing waits for a save in progress, asks about every screen with unsaved edits, keys no longer reach the screen behind a dialog or an IME composition, a failed Deck load never becomes editable, and a practice file from a newer version opens read-only without a write.
+- **Security**: the production CSP no longer lists the dev server; the microphone is allowed only for the app's own pages; publishing checks the three files against SHA256SUMS before the push and the upload.
+- **Dependencies**: typescript-eslint 8.74, autoprefixer 10.7.1, ffmpeg-static 5.3.0.
+- **Data**: v4.3.1 data opens as-is (`fileVersion` 1, `harmony-lab-v1.json`, all `loop-vault:*` keys unchanged, no new keys). See [release notes](docs/release/v4.3.2/release-notes.md).
+
 ## 4.3.1 - 2026-12-09
 
 - **Playback**: playback starts sooner and the playhead and lights follow the sound, including Home's small piano roll; repeated ▶ on the electric piano no longer crackles; the Vault editor and Jazz 「通して聴く」 hold each chord up to the next chord's head; the Vault editor plays from the selected chord and no longer flashes a horizontal scrollbar at the end.

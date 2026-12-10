@@ -147,6 +147,8 @@ interface Measured extends PcmMetrics {
   /** The loudest value after the Voicing Loop's soft shoulder (the destination tap), for the burst. */
   readonly postPeak: number;
   readonly burstStartMs: number;
+  /** V432-R H: a break in either tap's numbered quanta ("" when both follow on); such a recording is taken again. */
+  readonly gap: string;
 }
 
 async function measure(page: Page, interval: number, playing: boolean, sound: "electric-piano" | "piano"): Promise<Measured> {
@@ -175,7 +177,7 @@ async function measure(page: Page, interval: number, playing: boolean, sound: "e
     await expect(primary).toContainText("開始");
     await page.waitForTimeout(200);
     // Nothing auditions while the transport runs, so the whole recording is the burst.
-    return { ...metrics, burst: metrics, postPeak: destination.peak, burstStartMs: 0 };
+    return { ...metrics, burst: metrics, postPeak: destination.peak, burstStartMs: 0, gap: metrics.quanta.gap || destination.quanta.gap };
   }
   const chords = (await readTrace(page)).slice(traceBefore)
     .filter((entry) => entry.at === "place-chord" && entry.sound === sound && typeof entry.atTime === "number");
@@ -184,7 +186,7 @@ async function measure(page: Page, interval: number, playing: boolean, sound: "e
   const destinationStartMs = (chordAt - originOf(destination)) * 1000;
   const burst = await page.evaluate(({ from }) => window.__lvPcmTap!.readWindowPre(from), { from: burstStartMs });
   const burstOut = await page.evaluate(({ from }) => window.__lvPcmTap!.readWindow(from), { from: destinationStartMs });
-  return { ...metrics, burst, postPeak: burstOut.peak, burstStartMs };
+  return { ...metrics, burst, postPeak: burstOut.peak, burstStartMs, gap: metrics.quanta.gap || destination.quanta.gap };
 }
 
 for (const playing of [false, true] as const) {
@@ -195,10 +197,19 @@ for (const playing of [false, true] as const) {
     // Every scene is measured and printed before any of them is judged (V431t): a failing run still carries the
     // whole table it was asked for.
     const rows: Array<{ sound: string; interval: number; metrics: Measured }> = [];
+    let invalid = 0;
     for (const sound of ["electric-piano", "piano"] as const) {
       await chooseSound(page, sound);
       for (const interval of INTERVALS) {
-        const metrics = await measure(page, interval, playing, sound);
+        // V432-R H (V431z3 §1): a recording with a break in its numbered quanta is not measured; it is taken again,
+        // and three in a row mean the tap itself needs fixing.
+        let metrics = await measure(page, interval, playing, sound);
+        for (let attempt = 1; metrics.gap !== "" && attempt < 3; attempt += 1) {
+          invalid += 1;
+          console.log(`V432H INVALID ${sound} ${playing ? "playing" : "stopped"} ${interval}: ${metrics.gap}`);
+          metrics = await measure(page, interval, playing, sound);
+        }
+        expect(metrics.gap, `${sound} ${interval}ms: three recordings in a row had a break in their quanta`).toBe("");
         rows.push({ sound, interval, metrics });
         console.log(`V431S C ${sound} ${playing ? "playing" : "stopped"} ${interval} ${JSON.stringify({
           burstStartMs: Number(metrics.burstStartMs.toFixed(1)),
@@ -220,6 +231,7 @@ for (const playing of [false, true] as const) {
         })}`);
       }
     }
+    console.log(`V432H C ${playing ? "playing" : "stopped"} invalid recordings taken again: ${invalid}`);
     for (const { sound, interval, metrics } of rows) {
       expect(metrics.error, `${sound} ${interval}ms the recording`).toBeUndefined();
       expect(Math.abs(metrics.quanta.received - metrics.quanta.rendered), `${sound} ${interval}ms quanta`).toBeLessThanOrEqual(1);

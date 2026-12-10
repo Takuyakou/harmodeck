@@ -6,6 +6,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -49,7 +50,18 @@ pub fn load_practice_file(
     let paths = namespaced_paths(&app, namespace.as_deref())?;
     fs::create_dir_all(&paths.root).map_err(|_| storage_error("create directory"))?;
     let _process_lock = acquire_cross_process_lock(&paths.lock)?;
-    recover_interrupted_replace(&paths)?;
+    load_document(&paths)
+}
+
+fn load_document(paths: &PracticePaths) -> Result<Option<PracticeStoredDocument>, String> {
+    if let Err(error) = recover_interrupted_replace(paths) {
+        // review #13: a newer app's practice file is returned as it is (no recovery, nothing written), so the web
+        // side can open it read-only as before; the other names keep the error.
+        let file_name = paths.data.file_name().and_then(|name| name.to_str());
+        if error != storage_error("preserve future version") || file_name != Some(PRACTICE_FILE) {
+            return Err(error);
+        }
+    }
     read_raw_document_if_present(&paths.data)
 }
 
@@ -196,26 +208,43 @@ pub fn restore_practice_backup(
 ) -> Result<PracticeStoredDocument, String> {
     let _guard = state.0.lock().map_err(|_| storage_error("lock"))?;
     let paths = namespaced_paths(&app, namespace.as_deref())?;
+    restore_backup(
+        &paths,
+        &name,
+        &backup_token,
+        expected_revision,
+        expected_token.as_deref(),
+    )
+}
+
+fn restore_backup(
+    paths: &PracticePaths,
+    name: &str,
+    backup_token: &str,
+    expected_revision: Option<u64>,
+    expected_token: Option<&str>,
+) -> Result<PracticeStoredDocument, String> {
     fs::create_dir_all(&paths.root).map_err(|_| storage_error("create directory"))?;
     let _process_lock = acquire_cross_process_lock(&paths.lock)?;
-    recover_interrupted_replace(&paths)?;
-    if !is_backup_name(&name) {
+    recover_interrupted_replace(paths)?;
+    if !is_backup_name(name) {
         return Err(storage_error("validate backup name"));
     }
-    let backup_path = paths.backups.join(&name);
+    let backup_path = paths.backups.join(name);
     let backup = read_document(&backup_path).map_err(|_| storage_error("validate backup"))?;
     if backup.token != backup_token {
         return Err(storage_error("restore changed backup token"));
     }
     let next_revision = expected_revision.map_or(1, |revision| revision.saturating_add(1));
     let restored_contents = with_current_version_and_revision(&backup.contents, next_revision)?;
-    let timestamp_token = backup_timestamp_token(&name)?;
+    // review #13: the backup of the data being replaced is named with the time of this restore.
+    let timestamp_token = utc_timestamp_token(SystemTime::now());
     let revision = save_document_unlocked(
-        &paths,
+        paths,
         &restored_contents,
-        timestamp_token,
+        &timestamp_token,
         expected_revision,
-        expected_token.as_deref(),
+        expected_token,
     )?;
     let token = content_token(&restored_contents);
     Ok(PracticeStoredDocument {
@@ -522,14 +551,15 @@ fn save_document_with_fault(
 }
 
 fn recover_interrupted_replace(paths: &PracticePaths) -> Result<(), String> {
-    // Check raw future lap-record data before any recovery cleanup or replacement.
-    if is_lap_record_file(paths) && paths.data.exists() {
+    // Check raw future data (every file, review #13) before any recovery cleanup or replacement.
+    if paths.data.exists() {
         let contents = read_bounded_utf8(&paths.data, MAX_PRACTICE_BYTES)?;
         if let Ok(value) = serde_json::from_str::<Value>(&contents) {
-            // V420: the Harmony Lab's envelope may be version 2; the other three stay at 1.
-            let file_version_limit = if paths.data.file_name().and_then(|name| name.to_str())
-                == Some("harmony-lab-v1.json")
-            {
+            // V420: the Harmony Lab's envelope may be version 2, the practice file is up to 2; the others stay at 1.
+            let file_version_limit = if matches!(
+                paths.data.file_name().and_then(|name| name.to_str()),
+                Some("harmony-lab-v1.json" | PRACTICE_FILE)
+            ) {
                 2.0
             } else {
                 1.0
@@ -541,7 +571,7 @@ fn recover_interrupted_replace(paths: &PracticePaths) -> Result<(), String> {
                     .as_f64()
                     .is_some_and(|version| version > 1.0)
             {
-                return Err(storage_error("preserve future lap-record version"));
+                return Err(storage_error("preserve future version"));
             }
         }
     }
@@ -866,11 +896,26 @@ fn validate_timestamp_token(value: &str) -> Result<(), String> {
     }
 }
 
-fn backup_timestamp_token(name: &str) -> Result<&str, String> {
-    if !is_backup_name(name) {
-        return Err(storage_error("validate backup name"));
-    }
-    Ok(&name["practice-".len().."practice-".len() + 15])
+/// The current time as the web side's `YYYYMMDD-HHMMSS` token (UTC, like `toISOString`).
+fn utc_timestamp_token(now: SystemTime) -> String {
+    let seconds = now.duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs());
+    let (days, rest) = ((seconds / 86_400) as i64, seconds % 86_400);
+    // Days to a civil date (H. Hinnant's days_from_civil, inverted).
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}{month:02}{day:02}-{:02}{:02}{:02}",
+        rest / 3_600,
+        rest % 3_600 / 60,
+        rest % 60
+    )
 }
 
 fn relative_practice_name(path: &Path) -> Result<String, String> {
@@ -1616,7 +1661,7 @@ mod tests {
             save_document(
                 &paths,
                 &restored,
-                backup_timestamp_token(&backup.name).unwrap(),
+                "20260802-123458",
                 Some(2)
             )
             .unwrap(),
@@ -1662,4 +1707,103 @@ mod tests {
         fs::remove_dir_all(legacy.root).unwrap();
     }
 
+    /// review #13: the future-version guard covers every file name, not only the lap records, so an interrupted
+    /// replace never rolls a newer app's data back over with an old backup, and a save never replaces it.
+    #[test]
+    fn every_file_preserves_future_version_through_recovery_and_save() {
+        let base = test_paths("every-future");
+        let bass = |file_version: u64, version: u64, revision: u64| {
+            format!(r#"{{"app":"loopvault-bass-midi-library","fileVersion":{file_version},"version":{version},"revision":{revision},"songs":[],"settings":{{}}}}"#)
+        };
+        let ear = |file_version: u64, version: u64, revision: u64| {
+            format!(r#"{{"app":"loopvault-ear-practice","fileVersion":{file_version},"version":{version},"revision":{revision},"records":[]}}"#)
+        };
+        let practice = |file_version: u64, _version: u64, revision: u64| {
+            format!(r#"{{"app":"loopvault-practice","fileVersion":{file_version},"revision":{revision}}}"#)
+        };
+        let cases: [(Option<&str>, &dyn Fn(u64, u64, u64) -> String, &[(u64, u64)]); 3] = [
+            (None, &practice, &[(3, 1)]),
+            (Some("bass-midi-library"), &bass, &[(2, 1), (1, 2)]),
+            (Some("ear-practice"), &ear, &[(2, 1), (1, 2)]),
+        ];
+        for (namespace, make, futures) in cases {
+            let paths = namespaced_paths_from_root(base.root.clone(), namespace).unwrap();
+            fs::create_dir_all(&paths.root).unwrap();
+            fs::create_dir_all(&paths.backups).unwrap();
+            let old = make(1, 1, 1);
+            let name = create_backup(&paths, "20261012-000000", old.as_bytes()).unwrap();
+            for &(file_version, version) in futures {
+                let bytes = make(file_version, version, 9).into_bytes();
+                fs::write(&paths.data, &bytes).unwrap();
+                write_marker(&paths, &name).unwrap();
+                assert!(recover_interrupted_replace(&paths).is_err(), "{namespace:?} {file_version}/{version}");
+                assert_eq!(fs::read(&paths.data).unwrap(), bytes);
+                fs::remove_file(&paths.marker).unwrap();
+                assert!(save_document(&paths, &make(1, 1, 1), "20261012-000001", Some(0)).is_err());
+                assert_eq!(fs::read(&paths.data).unwrap(), bytes);
+            }
+        }
+        cleanup(&base);
+    }
+
+    /// review #13: a newer app's practice file loads as it is (the web side opens it read-only) without any
+    /// recovery or write; another name with future data still refuses to load.
+    #[test]
+    fn load_returns_a_future_practice_file_without_recovery() {
+        let base = test_paths("load-future");
+        let practice = namespaced_paths_from_root(base.root.clone(), None).unwrap();
+        let ear = namespaced_paths_from_root(base.root.clone(), Some("ear-practice")).unwrap();
+        let documents = [
+            (&practice, r#"{"app":"loopvault-practice","fileVersion":3,"revision":9}"#.to_owned()),
+            (&ear, r#"{"app":"loopvault-ear-practice","fileVersion":2,"version":1,"revision":9,"records":[]}"#.to_owned()),
+        ];
+        for (paths, future) in &documents {
+            fs::create_dir_all(&paths.backups).unwrap();
+            let name = create_backup(paths, "20261012-000000", br#"{"fileVersion":1,"revision":1}"#).unwrap();
+            fs::write(&paths.data, future).unwrap();
+            write_marker(paths, &name).unwrap();
+        }
+        let loaded = load_document(&practice).unwrap().unwrap();
+        assert_eq!(loaded.contents, documents[0].1);
+        assert!(load_document(&ear).is_err());
+        for (paths, future) in &documents {
+            assert_eq!(fs::read_to_string(&paths.data).unwrap(), *future);
+            assert!(paths.marker.exists());
+            assert_eq!(fs::read_dir(&paths.backups).unwrap().count(), 1);
+        }
+        cleanup(&base);
+    }
+
+    /// review #13: the backup taken of the current data before a restore is named with the time of the restore,
+    /// not with the old time of the backup being restored.
+    #[test]
+    fn restore_names_the_pre_restore_backup_with_the_current_time() {
+        let paths = test_paths("restore-time");
+        save_document(&paths, &document(1, "one"), "20200101-000000", None).unwrap();
+        save_document(&paths, &document(2, "two"), "20200101-000001", Some(1)).unwrap();
+        let backup = list_valid_backups(&paths).unwrap().remove(0);
+        let current = read_document(&paths.data).unwrap();
+        let before = utc_timestamp_token(SystemTime::now());
+        restore_backup(&paths, &backup.name, &backup.token, Some(2), Some(&current.token)).unwrap();
+        let after = utc_timestamp_token(SystemTime::now());
+        let newest = list_valid_backups(&paths).unwrap().remove(0);
+        assert_eq!(newest.revision, 2);
+        let token = &newest.name["practice-".len().."practice-".len() + 15];
+        assert!(before.as_str() <= token && token <= after.as_str(), "{token} not in {before}..{after}");
+        cleanup(&paths);
+    }
+
+    #[test]
+    fn utc_timestamp_token_matches_the_web_format() {
+        for (seconds, expected) in [
+            (0, "19700101-000000"),
+            (951_782_400, "20000229-000000"),
+            (1_796_947_199, "20261210-235959"),
+            (4_102_444_799, "20991231-235959"),
+        ] {
+            let token = utc_timestamp_token(UNIX_EPOCH + std::time::Duration::from_secs(seconds));
+            assert_eq!(token, expected);
+            assert!(validate_timestamp_token(&token).is_ok());
+        }
+    }
 }

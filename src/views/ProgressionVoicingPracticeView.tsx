@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../components/ui/backgroundKeys";
 import { displayChordLabel, displayDegreeLabel } from "../ui/chordText";
 import { Select } from "../components/ui";
 import { displayKey } from "../domain/displayLabels";
@@ -167,7 +168,7 @@ const copy = {
     pickHint: "進行を選んでください",
     pickHintBody: "左の一覧で行を押すと、ここに中身が出ます。",
     practiceThis: "この進行で練習する",
-    openInVault: "Vault で開く",
+    openInVault: "Deck で開く",
     lastPracticed: "最後に練習",
     never: "まだ",
     usableVoices: "使える音",
@@ -1528,7 +1529,7 @@ export function ProgressionVoicingPracticeView({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing || !progressionLoaded || !snapshot || bulkSourceOpen || fingeringEditorOpen) return;      const target = event.target;
+      if (event.defaultPrevented || isBackgroundKeyBlocked(event) || !progressionLoaded || !snapshot || bulkSourceOpen || fingeringEditorOpen) return;      const target = event.target;
       if (target === timelineViewportRef.current && ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"].includes(event.key)) return;
       if (target instanceof Element && target.closest("input, select, textarea, [contenteditable], [role='textbox'], [role='dialog'], [role='combobox'], [role='listbox']")) return;
       const key = event.key.toLowerCase();
@@ -1565,7 +1566,7 @@ export function ProgressionVoicingPracticeView({
       && node.closest("input, textarea, select, [contenteditable], [role='textbox'], [role='combobox']") !== null;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== " " || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (!spaceLatest.current.active || event.isComposing || inText(event.target) || inText(document.activeElement)) return;
+      if (!spaceLatest.current.active || isBackgroundKeyBlocked(event) || inText(event.target) || inText(document.activeElement)) return;
       event.preventDefault();
       event.stopPropagation();
       swallowed = true;

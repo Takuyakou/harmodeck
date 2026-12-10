@@ -16,7 +16,10 @@ import { fileURLToPath } from "node:url";
 import { checkSumsText, forbiddenWords, msiName, quoteCmdArg, scanArtifact, sha256SumsText } from "./lib.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const handoff = resolve(root, "..", "lv-handoff");
+// The hand-off folder sits beside the main checkout, also when this is a worktree inside the repository (.worktrees/<name>).
+const commonDir = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8", windowsHide: true }).stdout?.trim();
+if (!commonDir) fail("git の共通フォルダが分かりません（lv-handoff の場所を決められません）");
+const handoff = resolve(commonDir, "..", "..", "lv-handoff");
 const identityPath = join(root, ".local", "publish-identity.txt");
 const binaryWordsPath = join(root, ".local", "binary-words.txt");
 const ARTIFACTS = (version) => [

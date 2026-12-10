@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { displayChordLabel } from "../../ui/chordText";
 import { ResumeBand, ResumeGoButton } from "../../components/ui";
 import { useEffect, useRef, useState } from "react";
@@ -147,7 +148,6 @@ function HarmonyLabCard(props: {
       </div>
     </div>
     <p className="dojo-home-harmony-line">
-      <span className="dojo-home-harmony-badge">A/B 聴き比べ × 実技</span>
       <span className="dojo-home-harmony-desc">和声を、聴き比べて弾いて確かめる</span>
       <b className="dojo-home-harmony-now">{resumeUnit ? harmonyTrackLabel(resumeUnit.trackId) : "Track 1"}</b>
       <span className="dojo-home-harmony-resume-text" data-testid="home-harmony-lab-resume-text">{resumeText}</span>
@@ -236,7 +236,7 @@ function GuideCard(props: DojoHomeProps & { readonly rolled?: RolledHomeStats })
     </div>
     {/* F16: what the practice is, then where it stands, on the one line under the title. */}
     <p className="dojo-home-guide-line">
-      コードを、名前・耳・進行の中で弾けるようにします · <b data-testid="home-guide-material">{levelText}</b>{" "}
+      コードを名前・耳・進行の中で弾けるようにします · <b data-testid="home-guide-material">{levelText}</b>{" "}
       {resume
         ? <span data-testid="home-guide-status" data-rolled={props.rolled?.guideRemaining ? "true" : undefined}>{status}</span>
         : <span data-testid="home-guide-hint">{course?.hint ?? "最初の響き C を見本で聴けます"}</span>}
@@ -307,15 +307,13 @@ export function DojoHome(props: DojoHomeProps) {
 
   const views = recent.map(describe).filter((view) => view.status !== "missing");
   const main = views[0];
-  const others = views.slice(1, 3);
   const mainDisabled = !main || main.status !== "ok";
   const mainRef = useRef<RecentView | undefined>(main);
   mainRef.current = main;
   // Enter resumes only when nothing is focused (a button/link keeps its own Enter; an input/IME or a panel is left alone).
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
-      if (document.querySelector("[role=dialog]")) return;
+      if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
       const target = event.target instanceof HTMLElement ? event.target : undefined;
       if (target?.closest("input,select,textarea,button,a,summary,[contenteditable=true]")) return;
       const active = document.activeElement;
@@ -385,8 +383,7 @@ export function DojoHome(props: DojoHomeProps) {
       title={main ? titleOf(main) : "まずは「ガイド練習」か「定番の進行」から"}
       tags={main?.item ? [main.item] : undefined}
       when={main ? relativeDayLabel(main.entry.at) : "練習を始めると、ここから続けられます"}
-      note={main !== undefined && main.status !== "ok" ? statusText(main.status) : undefined}
-      extra={others.length ? <><span className="lv-resume-band-extra-label">ほかの最近</span>{others.map((view, index) => <button type="button" className="lv-resume-band-chip" key={`${view.entry.kind}:${view.entry.id}`} data-testid={`home-recent-${index}`} data-focus-key={`home:recent:${index}`} data-focus-fallback="home:resume:go" disabled={view.status !== "ok"}  onClick={() => props.onResume(view.entry)}><span className="lv-resume-band-chip-text">{view.practice}{view.item ? ` · ${view.item}` : ""}</span></button>)}</> : undefined}>
+      note={main !== undefined && main.status !== "ok" ? statusText(main.status) : undefined}>
       {main ? <ResumeGoButton label="続ける" data-testid="home-resume-go" data-primary="true" data-focus-key="home:resume:go" data-focus-fallback="home:standard:open" disabled={mainDisabled} onClick={() => props.onResume(main.entry)} />
         : <button type="button" className="dojo-home-p20-primary" data-primary="true" data-focus-key="home:resume:start" onClick={props.onGuide}>ガイド練習を始める</button>}
     </ResumeBand>
@@ -460,7 +457,7 @@ export function DojoHome(props: DojoHomeProps) {
             <span className="dojo-home-art-box"><DrillArt /></span>
             <div className="dojo-home-card-body">
               <h2><button type="button" className="dojo-card-primary" aria-label="ボイシングドリル" data-focus-key="home:drill:open" onClick={() => props.onDrill()}>ボイシングドリル</button><ChevronRight /></h2>
-              <p className="dojo-home-p20-desc">決まった押さえ方を、考えずに素早く押さえる。打ち込み・リアルタイム入力の練習</p>
+              <p className="dojo-home-p20-desc">決まった押さえ方を考えずに素早く押さえる。リアルタイム入力の練習</p>
               <div className="dojo-home-p20-stat" data-none={drillError || drill?.bestMs === undefined ? "true" : undefined}>
                 {drillError || drill?.bestMs === undefined
                   ? <b data-testid="home-drill-best">{drillError ? "—" : "まだ"}</b>
@@ -530,7 +527,7 @@ export function DojoHome(props: DojoHomeProps) {
               <span className="dojo-home-link-count"><b data-testid="home-saved-count" data-zero={progressions.length === 0 || undefined}>{progressions.length}</b> 件</span>
               <ChevronRight />
             </div>
-            <small className="dojo-home-link-what">Vault の進行で練習</small>
+            <small className="dojo-home-link-what">Deck の進行で練習</small>
           </section>
 
           <section className="dojo-home-p20-mini" data-testid="home-wanted">

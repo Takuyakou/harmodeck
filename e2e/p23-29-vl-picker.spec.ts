@@ -175,7 +175,7 @@ test("P23-31 C9: a saved progression's degrees and role colours agree with the V
   await chooseTextSetting(capture, "text-progression-key", "C major");
   await capture.getByTestId("text-progression-name").fill("P23-31 Vault Parity");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 

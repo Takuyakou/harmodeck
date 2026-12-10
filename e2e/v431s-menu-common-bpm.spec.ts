@@ -94,6 +94,8 @@ interface Recording {
   readonly pcm: RawRecording;
   /** V431z9 1: when the recorder counted the last chord's head + 1 bar (booking clock), and the last frame's x. */
   readonly end: { readonly songEndAt: number | null; readonly lastX: number | null };
+  /** V432-R I: a break in the raw PCM tap's numbered quanta ("" when they follow on); such a recording is taken again. */
+  readonly gap: string;
 }
 
 /** The raw PCM tap's own coordinates: audio clock at its first sample, its rate, and a clock pair read at the end. */
@@ -132,7 +134,7 @@ async function seedProgression(page: Page, query = ""): Promise<void> {
   await bpm.press("Enter");
   await expect(bpm).toHaveValue(String(SONG_BPM));
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
@@ -265,6 +267,7 @@ async function record(page: Page, options: {
               starts,
               lights: lights.map((light) => ({ chord: light.chord, t: light.at })),
               end: { songEndAt: songEndAt ?? null, lastX: frames.at(-1)?.x ?? null },
+              gap: recorded.quanta.gap,
               pcm: {
                 startedAt: recorded.quanta.startedAt,
                 firstFrame: recorded.quanta.firstFrame,
@@ -439,7 +442,8 @@ function readSteady(recording: Recording, onsets: readonly number[], screen: str
 
   for (const head of heads) {
     expect(head.sound, `${screen} ${bpm}: chord ${head.chord + 1} is heard at its head`).not.toBeNull();
-    expect(Math.abs(head.diff!), `${screen} ${bpm}: chord ${head.chord + 1} line vs sound (±20ms)`).toBeLessThanOrEqual(20);
+    // V432-R I: every head and light is measured and printed before a run is judged (soft), the limit is the same.
+    expect.soft(Math.abs(head.diff!), `${screen} ${bpm}: chord ${head.chord + 1} line vs sound (±20ms)`).toBeLessThanOrEqual(20);
     // The bar length is a fact about the sound: the drawn frames jitter by one 16.7 ms frame either way.
     if (head.chord > 0) {
       const previous = heads[head.chord - 1]!;
@@ -466,7 +470,7 @@ function readSteady(recording: Recording, onsets: readonly number[], screen: str
       // V431z7 1: the first card is marked current as the playback starts (before its note is due, which the line
       // itself waits for), so only the cards that change with the music are compared with the sound's head.
       if (change.chord === 0) continue;
-      expect(Math.abs(change.t - head.sound!), `${screen} ${bpm}: card ${change.chord + 1} lights with its chord (±20ms)`)
+      expect.soft(Math.abs(change.t - head.sound!), `${screen} ${bpm}: card ${change.chord + 1} lights with its chord (±20ms)`)
         .toBeLessThanOrEqual(20);
     }
   }
@@ -530,24 +534,28 @@ function readChanges(recording: Recording, onsets: readonly number[], screen: st
     const heads: HeadReading[] = [];
     const firstSound = nearestOnset(onsets, booking!.bookingAt, 150);
     expect(firstSound, `${screen} ${bpm}: the restarted head is heard`).not.toBeUndefined();
-    expect(Math.abs(lineStart! - firstSound!), `${screen} ${bpm}: the line counts from the new playback's sound (±20ms)`)
+    expect.soft(Math.abs(lineStart! - firstSound!), `${screen} ${bpm}: the line counts from the new playback's sound (±20ms)`)
       .toBeLessThanOrEqual(20);
     heads.push({ chord: current, line: lineStart!, sound: firstSound!, diff: lineStart! - firstSound! });
     let chord = current + 1;
     while (chord < cells.length) {
       const expected = booking!.bookingAt + (chord - current) * barMs(bpm);
       // Stop before the next change: only the heads this segment really contains.
-      const crossing = crossingAt(restart, cells[chord]!);
-      if (crossing === undefined) break;
+      if (crossingAt(restart, cells[chord]!) === undefined) break;
+      // V432-R I: the arrival is the fit through the chord's moving frames, as in the steady reading. The frame
+      // crossing read late here: the roll's cells have a gap, so the line jumps over it at the head and the
+      // interpolation across that jump lands near the later frame (10 runs: +4 to +11 ms against the fit).
+      const line = arrivalAt(movingPoints(restart, cells[chord]!, cells[chord + 1] ?? cells[chord]! + (cells[1]! - cells[0]!)), cells[chord]!);
+      if (line === undefined) break;
       const sound = nearestOnset(onsets, expected, 150);
-      heads.push({ chord, line: crossing, sound: sound ?? null, diff: sound === undefined ? null : crossing - sound });
+      heads.push({ chord, line, sound: sound ?? null, diff: sound === undefined ? null : line - sound });
       chord += 1;
     }
 
     for (let position = 0; position < heads.length; position += 1) {
       const head = heads[position]!;
       expect(head.sound, `${screen} ${bpm}: chord ${head.chord + 1} is heard at its head`).not.toBeNull();
-      expect(Math.abs(head.diff!), `${screen} ${bpm}: chord ${head.chord + 1} line vs sound (±20ms)`).toBeLessThanOrEqual(20);
+      expect.soft(Math.abs(head.diff!), `${screen} ${bpm}: chord ${head.chord + 1} line vs sound (±20ms)`).toBeLessThanOrEqual(20);
       if (position > 0) {
         // V431z6 ①: the bar is a fact about the sound; the drawn line jitters by a frame either way.
         const previous = heads[position - 1]!;
@@ -588,6 +596,33 @@ async function stopPlayback(page: Page, button: string): Promise<void> {
   await page.waitForTimeout(300);
 }
 
+/**
+ * V432-R I (H's numbered quanta): records and stops; a recording whose quanta break is not measured but taken
+ * again, and three in a row mean the tap itself needs fixing.
+ */
+async function takeValid(page: Page, button: string, label: string, take: () => Promise<Recording>): Promise<Recording> {
+  for (let attempt = 1; ; attempt += 1) {
+    const recording = await take();
+    await stopPlayback(page, button);
+    if (recording.gap === "" || attempt === 3) {
+      expect(recording.gap, `${label}: three recordings in a row had a break in their quanta`).toBe("");
+      return recording;
+    }
+    console.log(`V432I INVALID ${label}: ${recording.gap}`);
+  }
+}
+
+/** The common BPM changes 120 → 90 → 180 while one recording runs; it starts ▶ itself. */
+async function recordChanges(page: Page, roll: string, button: string): Promise<Recording> {
+  await setCommonBpm(page, 120);
+  const changed = record(page, { roll, button, durationMs: 9_000 });
+  await page.waitForTimeout(2_600);
+  await setCommonBpm(page, 90);
+  await page.waitForTimeout(3_200);
+  await setCommonBpm(page, 180);
+  return changed;
+}
+
 /** The Vault: ▶ in the chosen progression's right column; its row must show the song's own BPM throughout. */
 async function measureVault(page: Page): Promise<void> {
   const button = '[data-testid="vault-preview"] .lv-vault-preview-play-button';
@@ -599,8 +634,7 @@ async function measureVault(page: Page): Promise<void> {
   for (const bpm of [60, 180]) {
     await setCommonBpm(page, bpm);
     await expect(page.getByTestId("vault-preview")).toContainText(`${SONG_BPM} BPM`);
-    const recording = await record(page, { roll, button, durationMs: 3 * barMs(bpm) + 1_400 });
-    await stopPlayback(page, button);
+    const recording = await takeValid(page, button, `vault ${bpm}`, () => record(page, { roll, button, durationMs: 3 * barMs(bpm) + 1_400 }));
     const reading = readSteady(recording, await pcmOnsets(page, recording), "vault", bpm, true);
     expect(reading.heads).toHaveLength(4);
     // The playing row stays the same one for the whole playback (a restart is not a different source).
@@ -608,15 +642,7 @@ async function measureVault(page: Page): Promise<void> {
     expect(new Set(playing).size, "vault: one row plays throughout").toBe(1);
   }
 
-  await setCommonBpm(page, 120);
-  // The recording starts ▶ itself; the changes below happen while it runs.
-  const changed = record(page, { roll, button, durationMs: 9_000 });
-  await page.waitForTimeout(2_600);
-  await setCommonBpm(page, 90);
-  await page.waitForTimeout(3_200);
-  await setCommonBpm(page, 180);
-  const recording = await changed;
-  await stopPlayback(page, button);
+  const recording = await takeValid(page, button, "vault changes", () => recordChanges(page, roll, button));
   const readings = readChanges(recording, await pcmOnsets(page, recording), "vault", [120, 90, 180]);
   expect(readings.map((reading) => reading.bpm)).toEqual([90, 180]);
 }
@@ -649,8 +675,7 @@ async function measureVoicingLoop(page: Page): Promise<void> {
   for (const bpm of [60, 180]) {
     await setCommonBpm(page, bpm);
     await expect(preview).toContainText(`${VOICING_ROW_BPM} BPM`);
-    const recording = await record(page, { roll, button, durationMs: 3 * barMs(bpm) + 1_400 });
-    await stopPlayback(page, button);
+    const recording = await takeValid(page, button, `voicing-loop ${bpm}`, () => record(page, { roll, button, durationMs: 3 * barMs(bpm) + 1_400 }));
     const reading = readSteady(recording, await pcmOnsets(page, recording), "voicing-loop", bpm, false);
     expect(reading.heads).toHaveLength(4);
     expect(reading.lit, "voicing-loop: the picker's cards carry no light").toHaveLength(0);
@@ -658,15 +683,7 @@ async function measureVoicingLoop(page: Page): Promise<void> {
     expect(pressed.length, "voicing-loop: the ▶ stays pressed through the playback").toBeGreaterThan(recording.frames.length / 2);
   }
 
-  await setCommonBpm(page, 120);
-  // The recording starts ▶ itself; the changes below happen while it runs.
-  const changed = record(page, { roll, button, durationMs: 9_000 });
-  await page.waitForTimeout(2_600);
-  await setCommonBpm(page, 90);
-  await page.waitForTimeout(3_200);
-  await setCommonBpm(page, 180);
-  const recording = await changed;
-  await stopPlayback(page, button);
+  const recording = await takeValid(page, button, "voicing-loop changes", () => recordChanges(page, roll, button));
   const readings = readChanges(recording, await pcmOnsets(page, recording), "voicing-loop", [120, 90, 180]);
   expect(readings.map((reading) => reading.bpm)).toEqual([90, 180]);
 }

@@ -1,7 +1,10 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface VaultKeyboardActions<T> {
   visible: readonly T[];
+  /** V432-2 U17: the `visible` indices of the progression rows on screen, top to bottom (↑↓ walk these). */
+  screenOrder: readonly number[];
   enabled: boolean;
   onPlay: (entry: T) => void;
   onOpen: (entry: T) => void;
@@ -14,7 +17,7 @@ export interface VaultKeyboardActions<T> {
 }
 
 /** Row selection and window-level shortcuts: / search, ↑↓ select, Alt+↑↓ move, Space play, Enter open, C copy, S favorite. */
-export function useVaultKeyboardSelection<T>({ visible, enabled, onPlay, onOpen, onCopy, onPin, onMove, initialIndex }: VaultKeyboardActions<T>) {
+export function useVaultKeyboardSelection<T>({ visible, screenOrder, enabled, onPlay, onOpen, onCopy, onPin, onMove, initialIndex }: VaultKeyboardActions<T>) {
   const [selectedIndex, setSelectedIndex] = useState(initialIndex ?? 0);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -23,6 +26,7 @@ export function useVaultKeyboardSelection<T>({ visible, enabled, onPlay, onOpen,
   }, [visible.length]);
 
   const handleKey = useCallback((event: KeyboardEvent) => {
+    if (isBackgroundKeyBlocked(event)) return;
     const target = event.target as HTMLElement | null;
     if (target?.closest("input, textarea, select, button, a, [role='button']") || target?.isContentEditable) return;
     if (event.key === "/") {
@@ -31,25 +35,33 @@ export function useVaultKeyboardSelection<T>({ visible, enabled, onPlay, onOpen,
       return;
     }
     const active = visible[selectedIndex];
-    if (!active || !enabled) return;
+    if (!enabled || (!active && screenOrder.length === 0)) return;
+    const shownAt = screenOrder.indexOf(selectedIndex);
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && event.altKey && onMove) {
+      if (!active) return;
       event.preventDefault();
       onMove(active, event.key === "ArrowDown" ? 1 : -1);
     } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setSelectedIndex((value) => Math.max(0, Math.min(visible.length - 1,
-        value + (event.key === "ArrowDown" ? 1 : -1))));
+      // V432-2 U17: one row up or down on screen, stopping at the ends; a choice not on screen starts at the top row.
+      const next = shownAt < 0 ? screenOrder[0]
+        : screenOrder[Math.max(0, Math.min(screenOrder.length - 1, shownAt + (event.key === "ArrowDown" ? 1 : -1)))];
+      if (next !== undefined) setSelectedIndex(next);
+    } else if (!active || shownAt < 0) {
+      // V432-2 U17: a progression not on screen (inside a closed folder) takes no Space, Enter, C or S.
     } else if (event.key === " ") {
       event.preventDefault();
       onPlay(active);
     } else if (event.key === "Enter") {
       onOpen(active);
+    } else if (event.ctrlKey || event.metaKey || event.altKey) {
+      // review #39: Ctrl+C, Ctrl+S and the like are not the Vault's C (copy) and S (favorite).
     } else if (event.key.toLowerCase() === "c") {
       onCopy(active);
     } else if (event.key.toLowerCase() === "s") {
       onPin(active);
     }
-  }, [enabled, onCopy, onMove, onOpen, onPin, onPlay, selectedIndex, visible]);
+  }, [enabled, onCopy, onMove, onOpen, onPin, onPlay, screenOrder, selectedIndex, visible]);
 
   useEffect(() => {
     window.addEventListener("keydown", handleKey);

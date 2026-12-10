@@ -54,5 +54,5 @@ test("the direct save form stays visible with the sidebar expanded at the report
   expect(bounds.formBottom).toBeLessThanOrEqual(bounds.viewportHeight);
   await assertNoHorizontalOverflow(page);
   await form.getByTestId("correction-save-direct").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
 });

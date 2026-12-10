@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 import { useEffect } from "react";
 import { PlaybackRow } from "../PlaybackRow";
 import type { TextPlaybackSnapshot, TextTransport, TextTransportState } from "../../audio/textTransport";
@@ -37,7 +38,7 @@ export function TextTransportBar({ transport, state, snapshot, disabled, sourceM
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey
-        || isEditing(event.target) || disabled) return;
+        || isEditing(event.target) || disabled || isBackgroundKeyBlocked(event)) return;
       event.preventDefault();
       primary();
     };

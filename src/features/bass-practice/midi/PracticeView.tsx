@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Tone from "tone";
 import { Button, Chip, IconButton, Popover, SegmentedControl, Select } from "../../../components/ui";
@@ -237,7 +238,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
   const active = useEchoActive();
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (!active || event.repeat || event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (!active || event.repeat || isBackgroundKeyBlocked(event) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (event.target instanceof HTMLElement && (event.target.closest("input, select, textarea, [contenteditable='true']") || event.key !== "Escape" && event.target.closest("button, a, [role='dialog']"))) return;
       const key = event.key.toLowerCase();
       let handled = true;

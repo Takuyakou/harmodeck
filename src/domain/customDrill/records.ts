@@ -108,7 +108,14 @@ export class CustomDrillRepository {
   ) {}
 
   /** The file with the samples seeded (in memory; written with the next change). */
-  async load(): Promise<CustomDrillFile> {
+  load(): Promise<CustomDrillFile> {
+    // review #26: a load waits for the reads and writes before it (two at once restored a broken file twice).
+    const result = this.queue.then(() => this.read());
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  private async read(): Promise<CustomDrillFile> {
     const raw = await this.storage.readCommitted();
     this.current = raw;
     this.blocked = true;
@@ -145,7 +152,7 @@ export class CustomDrillRepository {
 
   private mutate(update: (file: CustomDrillFile) => CustomDrillFile): Promise<CustomDrillFile> {
     const result = this.queue.then(async () => {
-      const file = await this.load();
+      const file = await this.read();
       if (this.blocked) throw new Error("Custom Drill の記録の復旧が必要です。");
       const next = update(file);
       if (JSON.stringify(file) === JSON.stringify(next)) return file;

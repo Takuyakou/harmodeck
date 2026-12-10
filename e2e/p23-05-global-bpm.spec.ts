@@ -36,7 +36,7 @@ async function saveProgression(page: Page, bpm?: string) {
   await capture.getByTestId("text-progression-name").fill("P23-05 の進行");
   if (bpm) await capture.getByTestId("text-progression-bpm").fill(bpm);
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 }

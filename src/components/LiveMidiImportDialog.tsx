@@ -42,7 +42,7 @@ export function LiveMidiImportDialog({ history, copy: _copy, onCancel, onContinu
   onCancel: () => void;
   /** 続けて弾く: back to the small Live MIDI window with the played chords kept. */
   onContinue: () => void;
-  /** × / Esc: close only this dialog and stay on the main screen; keep the played chords in the store. */
+  /** × / Esc: close this dialog and stay on the main screen; the app throws the played chords away (V432-1 U8). */
   onClose: () => void;
   onSave: (request: LiveMidiImportRequest) => void;
   /** Test seam; the app's one playback controller by default. */
@@ -112,7 +112,7 @@ export function LiveMidiImportDialog({ history, copy: _copy, onCancel, onContinu
         }}
       >
         <div className="lv-live-import-head">
-          <h2 id="live-midi-import-title" className="lv-live-import-title">弾いたコードを Vault へ保存</h2>
+          <h2 id="live-midi-import-title" className="lv-live-import-title">弾いたコードを Deck へ保存</h2>
           <button type="button" className="lv-live-import-close lv-tip-host" aria-label="閉じる" onClick={onClose}>
             <X aria-hidden="true" size={16} />
 
@@ -180,7 +180,7 @@ export function LiveMidiImportDialog({ history, copy: _copy, onCancel, onContinu
           <Button type="submit" variant="primary" data-testid="live-midi-import-save" data-save-state={saveBtn.state} disabled={!valid}>
             {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
               : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
-              : `${count} 小節を Vault へ保存`}
+              : `${count} 小節を Deck へ保存`}
           </Button>
           <Button type="button" variant="secondary" data-testid="live-midi-import-continue" onClick={onContinue}>続けて弾く</Button>
           <span className="lv-live-import-actions-sep" aria-hidden="true" />

@@ -18,7 +18,7 @@ test.skip("Progression Detail keeps cards first and exposes accessible click, ke
   await openFirstProgression(page);
   await expect(page.locator("[data-midi-export-control]")).toHaveCount(0);
 
-  await page.getByRole("button", { name: /Vault/ }).first().click();
+  await page.getByRole("button", { name: /Deck/ }).first().click(); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.evaluate(
     ({ key }) => localStorage.setItem(key, "true"),
     { key: featureKey },

@@ -6,6 +6,9 @@ import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs
 import { emptyStore } from "../src/domain/chordDojo/store";
 import { emptyMaster } from "../src/domain/master251/model";
 
+// V432-R H (V431s E-2): the tests of this file run side by side; alone with --workers=6, three runs in a row were green.
+test.describe.configure({ mode: "parallel" });
+
 
 /**
  * P25 V21: no button's words fold onto a second line. Every screen is opened at the app's smallest window

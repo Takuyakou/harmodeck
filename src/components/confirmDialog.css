@@ -147,10 +147,6 @@
   color: #0b121d;
 }
 
-.lv-dlg-primary.lv-dlg-primary:hover:not(:disabled) {
-  border-color: #27c6b4;
-  background: #27c6b4;
-}
 /* V431b §1: the small line under the actions that says what the second choice costs. */
 .lv-confirm-hint {
   margin: 8px 0 0;

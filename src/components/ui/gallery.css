@@ -1,6 +1,6 @@
 /* P8.9 component gallery only (loaded with the gallery chunk). Forces the
    hover / focus / open states so every state can be seen side by side. */
-.lv-gallery [data-force="hover"].lv-button-primary { background: var(--lv-accent-strong); }
+.lv-gallery [data-force="hover"].lv-button-primary { background: var(--lv-primary-hover-bg); box-shadow: inset 0 0 0 1px var(--lv-accent); color: var(--lv-primary-hover-text); }
 .lv-gallery [data-force="hover"]:is(.lv-button-secondary, .lv-button-neutral) {
   border-color: color-mix(in srgb, var(--lv-accent) 58%, var(--lv-border-strong));
   color: var(--lv-text);

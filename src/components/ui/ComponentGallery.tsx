@@ -67,7 +67,7 @@ function Demos() {
   useEffect(() => {
     if (seeded.current) return;
     seeded.current = true;
-    notify({ tone: "success", message: "Vaultに保存しました", action: { label: "開く", onClick: () => undefined }, durationMs: 600_000 });
+    notify({ tone: "success", message: "Deckに保存しました", action: { label: "開く", onClick: () => undefined }, durationMs: 600_000 });
     notify({ tone: "warning", message: "キーが未確定です。度数表示は使えません", durationMs: 600_000 });
     notify({ tone: "error", message: "保存できませんでした。もう一度お試しください" });
   }, [notify]);

@@ -46,7 +46,7 @@ describe("Bass Practice Vault Chord Context handoff", () => {
     expect(container.querySelector("[data-testid='bassline-echo-view']")).not.toBeNull();
     // P23-63: the progression/key/level/BPM moved into the stage's 条件 chip in the top band.
     expect(container.querySelector("[data-testid='bassline-conditions']")?.textContent)
-      .toContain("Vault進行 · C major · bars 1-1");
+      .toContain("Deck進行 · C major · bars 1-1"); // V432-2 U16: the screen word is Deck now (was Vault)
     // P23-62: the screen name is Japanese now.
     expect(container.querySelector(".bass-mode-name")?.textContent)
       .toBe("コード進行のベース");

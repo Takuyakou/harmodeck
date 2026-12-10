@@ -12,6 +12,7 @@ import {
   progressionReferenceKey,
   reduceMixSession,
   retryDirtyMixSession,
+  retrySameMixSession,
   sameProgressionReference,
   type MixProgressionCandidate,
   type MixProgressionReference,
@@ -722,6 +723,8 @@ describe("Mix session reducer", () => {
     const retry = retryDirtyMixSession(state, 99);
     expect(retry?.snapshots).toHaveLength(1);
     expect(retry?.config.references).toEqual([summary.dirty[0].reference]);
+    // review #27: 「同じ選択でもう一度」 on that one-progression retry starts it again (it threw a RangeError).
+    expect(retrySameMixSession(retry!, 100).snapshots).toHaveLength(1);
   });
 
   it("never mutates source candidates or a Vault-shaped object", () => {

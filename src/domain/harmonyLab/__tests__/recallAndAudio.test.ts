@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HarmonyLabRepository } from "../records";
 import { sameDayKeys } from "../progress";
 import type { PracticeStorage, PracticeStoredDocument } from "../../../features/bass-practice/infra/repository/practiceRepository";
+import { MemoryPracticeStorage } from "../../../features/bass-practice/infra/repository/practiceStorage";
 import type { HarmonyKey, HarmonyLabFile } from "../types";
 
 class MemoryStorage implements PracticeStorage {
@@ -85,4 +86,17 @@ describe("P27-01 Recall state and recording (V420: a lap is recorded by recordLa
   });
 
   // The playback ownership/playRunId test lives with the Stage 4 module (harmonyLabAudio.test.ts).
+});
+
+describe("review #26: loads of the Harmony Lab record", () => {
+  it("a load that runs together with others waits its turn (the second restore of a broken file failed)", async () => {
+    const storage = new MemoryPracticeStorage();
+    const lap = { ...DRILL, phase: "same-day-recall" as const, key: KEYS[0], mode: "recall" as const, passed: true };
+    await new HarmonyLabRepository(storage).recordLap(lap);
+    await new HarmonyLabRepository(storage).recordLap({ ...lap, key: KEYS[1] });
+    storage.committed = "{not json";
+    const again = new HarmonyLabRepository(storage);
+    await Promise.all([again.load(), again.load(), again.recordLap(lap)]);
+    expect(drillRecord(await new HarmonyLabRepository(storage).load())).toBeDefined();
+  });
 });

@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { createMidiInputPianoMonitor, type MidiInputPianoMonitor } from "../../audio/midiInputPianoMonitor";
 import { connectMidiMonitorSoundEvents } from "../../audio/midiMonitorFeed";
@@ -258,7 +259,7 @@ function useKeyboardShortcut(deps: {
       && node.closest("textarea, input, select, [contenteditable='true']") !== null;
     const onKey = (event: KeyboardEvent) => {
       // P25-05 D: the keys work only while the caret is not in a field the person is typing in.
-      if (inTypingField(event.target) || inTypingField(document.activeElement)) return;
+      if (inTypingField(event.target) || inTypingField(document.activeElement) || isBackgroundKeyBlocked(event)) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "z") {
         event.preventDefault();
         undoKeyboard();

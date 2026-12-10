@@ -296,7 +296,7 @@ export function HomeView({
               <span className="lv-home-title">最近入れた進行</span>
               <span className="flex-1" />
               <button type="button" className="lv-home-link" onClick={() => openVault()}>
-                Vault ですべて見る<Glyph d={CHEVRON} />
+                Deck ですべて見る<Glyph d={CHEVRON} />
               </button>
             </div>
             <div className="lv-home-recent-list">
@@ -825,7 +825,7 @@ function KeyDrawer({ progressions, sound, openVault, onPlaybackError }: {
         )) : <p className="lv-home-empty">このキーの進行はまだありません。</p>}
         {entries.length > 3 ? (
           <button type="button" className="lv-home-link self-end" onClick={() => openVault(keyCellOf(progressionKey(entries[0]!.idea, entries[0]!.block)))}>
-            ほか {entries.length - 3} 件を Vault で見る<Glyph d={CHEVRON} />
+            ほか {entries.length - 3} 件を Deck で見る<Glyph d={CHEVRON} />
           </button>
         ) : null}
       </div>

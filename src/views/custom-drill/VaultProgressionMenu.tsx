@@ -31,7 +31,7 @@ export function VaultProgressionMenu({ open, items, emptyText, onPick, onClose }
   }, [open, onClose]);
 
   return <Presence show={open} exitMs={120}>{(presence) => (
-    <div className="cd-vault-menu lv-motion-pop" role="menu" aria-label="Vault の進行" data-testid="cd-vault-menu"
+    <div className="cd-vault-menu lv-motion-pop" role="menu" aria-label="Deck の進行" data-testid="cd-vault-menu"
       data-presence={presence.state} onTransitionEnd={presence.onTransitionEnd}>
       {items.length === 0
         ? <p className="hl-muted cd-vault-empty">{emptyText}</p>

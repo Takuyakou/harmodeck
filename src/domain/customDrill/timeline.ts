@@ -130,6 +130,8 @@ export function buildDrillTimeline(pack: DrillPackV1, chart: ReadChart, options:
     return length;
   };
   const duration = (slot: number, length: number) => Math.max(60, (at(slot + length) - at(slot)) * 0.92);
+  /** V432-R J: a chord held for its chord's length sounds up to the next chord's head, as every run-through does. */
+  const chordSpan = (slot: number, length: number) => Math.max(60, at(slot + length) - at(slot));
 
   if (pack.kind === "comping") {
     const rhRows = Array.from({ length: bars }, (_, bar) => patternCells(pack.pattern.rh[bar % pack.pattern.rh.length]!));
@@ -157,7 +159,7 @@ export function buildDrillTimeline(pack: DrillPackV1, chart: ReadChart, options:
     if (!lhRows) {
       // No left hand written: the model plays the bass where a chord starts (not judged).
       for (const [index, entry] of chords.entries()) {
-        sounds.push({ atMs: at(entry.startSlot), durationMs: duration(entry.startSlot, entry.endSlot - entry.startSlot), notes: [voicings[index]!.bass], velocity: 0.55, part: "lh" });
+        sounds.push({ atMs: at(entry.startSlot), durationMs: chordSpan(entry.startSlot, entry.endSlot - entry.startSlot), notes: [voicings[index]!.bass], velocity: 0.55, part: "lh" });
       }
     }
   } else {
@@ -175,7 +177,7 @@ export function buildDrillTimeline(pack: DrillPackV1, chart: ReadChart, options:
       let pad = [...voicings[index]!.rh];
       while (pad.length && pad[pad.length - 1]! > 62 && pad[0]! - 12 >= 40) pad = pad.map((note) => note - 12);
       const notes = pack.hand === "rh" ? [voicings[index]!.bass, ...pad] : pad;
-      sounds.push({ atMs: at(entry.startSlot), durationMs: duration(entry.startSlot, entry.endSlot - entry.startSlot), notes, velocity: 0.32, part: "pad" });
+      sounds.push({ atMs: at(entry.startSlot), durationMs: chordSpan(entry.startSlot, entry.endSlot - entry.startSlot), notes, velocity: 0.32, part: "pad" });
     }
   }
   targets.sort((a, b) => a.atMs - b.atMs || (a.hand === b.hand ? 0 : a.hand === "rh" ? -1 : 1));

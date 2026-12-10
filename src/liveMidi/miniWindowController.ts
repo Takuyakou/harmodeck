@@ -128,10 +128,16 @@ export function createTauriMiniWindowAdapter(): LiveMidiWindowAdapter | undefine
         alwaysOnTop,
         focus: true,
       });
-      await new Promise<void>((resolve, reject) => {
-        void window.once("tauri://created", () => resolve());
-        void window.once<string>("tauri://error", (event) => reject(new Error(event.payload)));
-      });
+      // review #35: both listeners go once the window answers (with `once`, the one that never came stayed for good).
+      const stops: Promise<() => void>[] = [];
+      try {
+        await new Promise<void>((resolve, reject) => {
+          stops.push(window.listen("tauri://created", () => resolve()));
+          stops.push(window.listen<string>("tauri://error", (event) => reject(new Error(event.payload))));
+        });
+      } finally {
+        for (const stop of stops) void stop.then((unlisten) => unlisten()).catch(() => undefined);
+      }
       return tauriHandle(window);
     },
     async monitors() {

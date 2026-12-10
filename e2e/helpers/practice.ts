@@ -8,7 +8,7 @@ import { expect, type Page } from "@playwright/test";
 
 /** The progression page's 「‹ Vault」. With unsaved changes it asks 「変更を保存しますか？」 as the old buttons did. */
 export async function backToVault(page: Page): Promise<void> {
-  await page.locator("[data-progression-detail-view]").getByRole("button", { name: "Vault", exact: true }).click();
+  await page.locator("[data-progression-detail-view]").getByRole("button", { name: "Deck", exact: true }).click(); // V432-2 U16: the screen word is Deck now (was Vault)
 }
 
 /** Vault → choose the row (`row`: its text, or `{ blockId }`; default: the one already chosen) → the preview's button. */

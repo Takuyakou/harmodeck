@@ -277,13 +277,7 @@ pub(crate) fn validated_drag_path(
     let cache_dir = midi_export_cache_dir(app)?;
     let hash_dir = cache_dir.join(&artifact.content_hash);
     if artifact.temp_path.parent() != Some(hash_dir.as_path())
-        || !matches!(
-            artifact
-                .temp_path
-                .extension()
-                .and_then(|value| value.to_str()),
-            Some("mid" | "midi")
-        )
+        || !has_midi_extension(&artifact.temp_path)
     {
         return Err("The prepared MIDI drag is invalid. Try dragging again.".to_string());
     }
@@ -302,6 +296,16 @@ pub(crate) fn validated_drag_path(
         return Err("The prepared MIDI drag is invalid. Try dragging again.".to_string());
     }
     Ok(artifact.temp_path)
+}
+
+fn lowercase_extension(path: &Path) -> Option<String> {
+    path.extension()
+        .and_then(|value| value.to_str())
+        .map(str::to_ascii_lowercase)
+}
+
+fn has_midi_extension(path: &Path) -> bool {
+    matches!(lowercase_extension(path).as_deref(), Some("mid" | "midi"))
 }
 
 fn cleanup_stale_files(cache_dir: &Path, now: SystemTime) -> CleanupMidiExportsDto {
@@ -345,8 +349,10 @@ fn cleanup_stale_entries(
             result.skipped += 1;
             continue;
         }
-        let extension = path.extension().and_then(|value| value.to_str());
-        if !matches!(extension, Some("mid" | "tmp")) {
+        if !matches!(
+            lowercase_extension(&path).as_deref(),
+            Some("mid" | "midi" | "tmp")
+        ) {
             result.skipped += 1;
             continue;
         }
@@ -545,6 +551,38 @@ mod tests {
         assert!(!stale_mid.exists());
         assert!(keep_json.exists());
         let _ = fs::remove_dir_all(directory);
+    }
+
+    // review #11: the extension was compared case-sensitively, and a stale `.midi` was never cleaned up.
+    #[test]
+    fn cleanup_removes_stale_midi_files_whatever_the_case_of_the_extension() {
+        let directory = test_directory("cleanup-case");
+        fs::create_dir_all(&directory).unwrap();
+        let names = ["upper.MID", "long.midi", "mixed.Midi", "temp.TMP"];
+        for name in names {
+            fs::write(directory.join(name), MIDI_BYTES).unwrap();
+        }
+        let keep_json = directory.join("keep.JSON");
+        fs::write(&keep_json, b"keep").unwrap();
+
+        let result = cleanup_stale_files(
+            &directory,
+            SystemTime::now() + MIDI_EXPORT_TTL + Duration::from_secs(1),
+        );
+
+        assert_eq!(result.removed, names.len());
+        assert!(names.iter().all(|name| !directory.join(name).exists()));
+        assert!(keep_json.exists());
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn a_prepared_drag_file_named_with_an_upper_case_extension_is_a_midi_file() {
+        let name = sanitize_midi_file_name("Song.MID");
+        assert_eq!(name, "Song.MID");
+        assert!(has_midi_extension(&PathBuf::from(name)));
+        assert!(has_midi_extension(&PathBuf::from("Song.Midi")));
+        assert!(!has_midi_extension(&PathBuf::from("Song.tmp")));
     }
 
     #[test]

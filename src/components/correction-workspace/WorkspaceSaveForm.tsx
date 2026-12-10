@@ -154,7 +154,7 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
         >
           {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
             : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
-            : <><Save aria-hidden="true" size={16} />{whole ? "曲全体を保存" : "Vault に保存"}</>}
+            : <><Save aria-hidden="true" size={16} />{whole ? "曲全体を保存" : "Deck に保存"}</>}
        </Button>
       </div>
     </section>
@@ -171,7 +171,7 @@ export function NoSaveRange() {
       </div>
       <p className="lv-cw-muted" data-testid="correction-save-range">保存できるカードがありません。</p>
       <div ref={actionsRef} className="lv-cw-save-actions">
-        <button type="button" className="lv-cw-btn" data-kind="primary" disabled>Vault に保存</button>
+        <button type="button" className="lv-cw-btn" data-kind="primary" disabled>Deck に保存</button>
       </div>
     </section>
   );

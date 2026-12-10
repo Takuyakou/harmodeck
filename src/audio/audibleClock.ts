@@ -25,12 +25,19 @@ let lastReturned = -Infinity;
 
 /** The AudioContext time of the sound leaving the speakers now (falls back to `currentTime`). */
 export function audibleAudioTime(): number {
+  return readAudibleTime().value;
+}
+
+/** `fromStamp`: the value is the output timestamp, which already carries the device's output delay. */
+function readAudibleTime(): { value: number; fromStamp: boolean } {
   try {
     const raw = rawContext();
-    if (!raw) return Tone.now();
+    if (!raw) return { value: Tone.now(), fromStamp: false };
     const stamp = raw.getOutputTimestamp?.();
     let value: number;
+    let fromStamp = false;
     if (stamp && stamp.contextTime !== undefined && stamp.contextTime > 0) {
+      fromStamp = true;
       // V431q B: `contextTime` moves once per render quantum (~10ms). Fill the gap between frames with the
       // performance clock so the line moves every frame instead of stepping.
       value = stamp.performanceTime !== undefined && stamp.performanceTime > 0
@@ -49,9 +56,9 @@ export function audibleAudioTime(): number {
     // The device's latency estimate can step the timestamp backwards; a clock the eye follows must not.
     if (value < lastReturned) value = lastReturned;
     lastReturned = value;
-    return value;
+    return { value, fromStamp };
   } catch {
-    return 0;
+    return { value: 0, fromStamp: false };
   }
 }
 
@@ -73,7 +80,9 @@ export function audibleOutputLatency(): number {
 export function audibleDelaySecondsFor(audioStartTime: number | undefined): number {
   if (audioStartTime === undefined) return 0;
   try {
-    return Math.max(0, (audioStartTime - audibleAudioTime()) + audibleOutputLatency());
+    // review #20: the output timestamp already stands one output delay behind `currentTime`; add it only to `currentTime`.
+    const now = readAudibleTime();
+    return Math.max(0, (audioStartTime - now.value) + (now.fromStamp ? 0 : audibleOutputLatency()));
   } catch {
     return 0;
   }

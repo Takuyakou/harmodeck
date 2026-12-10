@@ -134,7 +134,14 @@ export class HarmonyLabRepository {
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly storage: PracticeStorage) {}
 
-  async load(): Promise<HarmonyLabFile> {
+  /** review #26: a load waits for the reads and writes before it (two at once restored a broken file twice). */
+  load(): Promise<HarmonyLabFile> {
+    const result = this.queue.then(() => this.read());
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  private async read(): Promise<HarmonyLabFile> {
     const raw = await this.storage.readCommitted();
     this.current = raw;
     this.blocked = true;
@@ -173,7 +180,7 @@ export class HarmonyLabRepository {
 
   private mutate(update: (file: HarmonyLabFile) => HarmonyLabFile): Promise<HarmonyLabFile> {
     const result = this.queue.then(async () => {
-      const file = await this.load();
+      const file = await this.read();
       if (this.blocked) throw new Error("和声ラボの記録の復旧が必要です。");
       const next = update(file);
       if (JSON.stringify(file) === JSON.stringify(next)) return file;

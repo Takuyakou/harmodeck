@@ -111,6 +111,31 @@ describe("TXT-JAZZ Vault compatibility boundary",()=>{
     const storage=new MemoryStorage(),repo=repository(storage);await repo.load();const before=storage.files.get(JAZZ_VAULT_DATA_PATH);const vault=altered();vault.ideas[0].progressionBlocks![0].chords[0].chord.tensions=["b9"];
     await expect(repo.save(vault)).rejects.toBeDefined();expect(storage.files.get(JAZZ_VAULT_DATA_PATH)).toBe(before);
   });
+  it.each(["repository","store"] as const)("review #16 listing backups while the first load runs does not skip moving the old Vault across (%s)",async via=>{
+    const storage=new MemoryStorage();storage.dirs.add("loopvault");const raw=JSON.stringify({...legacy(),fileVersion:2});storage.files.set(DATA_PATH,raw);
+    const repo=repository(storage);
+    if(via==="repository"){
+      const [,loaded]=await Promise.all([repo.listBackups(),repo.load()]);
+      expect(loaded.vault.ideas.map(idea=>idea.title)).toEqual(["Synthetic legacy"]);
+    }else{
+      const store=createVaultStore({repository:repo,debounceMs:100000});
+      await Promise.all([store.getState().refreshBackups(),store.getState().initialize()]);
+      expect(store.getState().ideas.map(idea=>idea.title)).toEqual(["Synthetic legacy"]);
+    }
+    expect(storage.files.get(JAZZ_VAULT_MIGRATION_COPY)).toBe(raw);expect(storage.files.get(JAZZ_VAULT_DATA_PATH)).toBe(raw);expect(storage.files.get(DATA_PATH)).toBe(raw);
+  });
+  it.each([["imp","res"],["res","imp"],["init","imp"],["imp","init"],["init","res"],["res","init"],["merge","res"],["init","merge"]] as const)("review #34 Vault operations started together (%s then %s) run one after another and leave the screen showing what is on disk",async(first,second)=>{
+    const storage=new MemoryStorage();storage.dirs.add(JAZZ_VAULT_DIR);storage.files.set(JAZZ_VAULT_DATA_PATH,serializeVault(createEmptyVault()));
+    const imported={...createEmptyVault(),ideas:[makeIdea({title:"Synthetic imported",progressionBlocks:[]})]};
+    const restored={...createEmptyVault(),ideas:[makeIdea({title:"Synthetic restored",progressionBlocks:[]})]};
+    storage.files.set("synthetic-import.json",serializeVault(imported));storage.files.set(`${JAZZ_VAULT_DIR}/backups/data-20261010-1200.json`,serializeVault(restored));
+    const store=createVaultStore({repository:repository(storage),debounceMs:100000});await store.getState().initialize();
+    const ops={imp:()=>store.getState().importVault("synthetic-import.json","replace"),merge:()=>store.getState().importVault("synthetic-import.json","merge"),res:()=>store.getState().restoreBackup("data-20261010-1200.json"),init:()=>store.getState().initialize()};
+    await Promise.all([ops[first](),ops[second]()]);
+    const onDisk=parseVaultFileJson(storage.files.get(JAZZ_VAULT_DATA_PATH)!);if(!onDisk.ok)throw Error("synthetic disk vault did not parse");
+    expect(store.getState().ideas.map(idea=>idea.title)).toEqual(onDisk.vault.ideas.map(idea=>idea.title));
+    expect(store.getState().loadStatus).toBe("ready");expect(store.getState().error).toBeUndefined();
+  });
   it("blocks empty reinitialization on the same repository and store after corrupt quarantine",async()=>{
     const storage=new MemoryStorage();storage.dirs.add(JAZZ_VAULT_DIR);storage.files.set(JAZZ_VAULT_DATA_PATH,"{damaged");
     const repo=repository(storage),store=createVaultStore({repository:repo,debounceMs:100000});

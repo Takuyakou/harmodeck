@@ -119,7 +119,14 @@ export class VoicingDrillRepository {
   private queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly storage: PracticeStorage) {}
 
-  async load(): Promise<{ file: VoicingDrillRecords; rejected: string[] }> {
+  /** review #26: a load waits for the reads and writes before it (two at once restored a damaged file twice). */
+  load(): Promise<{ file: VoicingDrillRecords; rejected: string[] }> {
+    const result = this.queue.then(() => this.read());
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  private async read(): Promise<{ file: VoicingDrillRecords; rejected: string[] }> {
     const raw = await this.storage.readCommitted();
     this.current = raw;
     this.blocked = true;
@@ -196,7 +203,7 @@ export class VoicingDrillRepository {
 
   private mutate(update: (file: VoicingDrillRecords) => VoicingDrillRecords): Promise<VoicingDrillRecords> {
     const result = this.queue.then(async () => {
-      const { file } = await this.load();
+      const { file } = await this.read();
       if (this.blocked) throw new Error('ボイシングドリルの記録の復旧が必要です。');
       const next = update(file);
       if (JSON.stringify(file) === JSON.stringify(next)) return file;

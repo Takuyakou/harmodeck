@@ -74,7 +74,7 @@ const copy = {
     detail: "保存するのは音高とオクターブ配置です。音色、ベロシティ、発音順序は保存しません。",
     savedNotes: "このコードの保存予定音",
     midiNotes: "MIDIノート",
-    captured: "鍵盤入力を記録しました。Vault保存時にこのコードへ適用されます。",
+    captured: "鍵盤入力を記録しました。Deck保存時にこのコードへ適用されます。",
   },
 } as const;
 

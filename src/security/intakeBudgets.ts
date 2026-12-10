@@ -14,7 +14,7 @@ export const MAX_EXTERNAL_VAULT_BYTES = 16 * 1024 * 1024;
 
 export class IntakeBudgetError extends Error {
   constructor(readonly code: string) {
-    super("The selected file exceeds Loop Vault's safe import limits.");
+    super("The selected file exceeds HarmoDeck's safe import limits.");
     this.name = "IntakeBudgetError";
   }
 }

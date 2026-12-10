@@ -14,7 +14,7 @@ async function saveProgression(page: Page, name: string, chords: string) {
   await capture.getByTestId("text-progression-input").fill(`| ${chords} |`);
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   await page.locator('[data-nav="home"]').click();
@@ -114,7 +114,7 @@ test("E7 nothing typed: ↑ lands on Vault で探す and Enter moves to the Vaul
   await page.keyboard.press("Control+k");
   await expect(chosen(page)).toHaveText("Voicing Loop");
   await page.keyboard.press("ArrowUp");
-  await expect(chosen(page)).toHaveText("Vault で探す");
+  await expect(chosen(page)).toHaveText("Deck で探す"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.keyboard.press("Enter");
   await expect(palette(page)).toHaveCount(0);
   await expect(page.locator("#vault-search")).toBeFocused();

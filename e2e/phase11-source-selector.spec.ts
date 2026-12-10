@@ -1,6 +1,9 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { settleBox } from "./helpers/settle";
+
+const finishAnimations = (locator: Locator) => locator.evaluate((node) =>
+  Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
 
 for (const fixture of ["p11-identical", "p11-saved", "p11-one-hand"]) {
   test(`P11 fixed sources ${fixture} keep exact notes and compact geometry`, async ({ page }) => {
@@ -22,6 +25,9 @@ for (const fixture of ["p11-identical", "p11-saved", "p11-one-hand"]) {
       await expect.poll(() => panel.getByTestId("voicing-loop-current-voicing").innerText()).toBe(before);
       // The panel is measured once its layout has stopped moving after the source change.
       await settleBox(page, panel.getByTestId("voicing-loop-next-move"));
+      // V432-R K: the voicing swaps in with a 180 ms translate (lv-motion-swap) on an ancestor of the next-move box;
+      // its tail moves under 0.5 px a frame, so settleBox read it as still while unused was 13.1-15.1 (13 at rest).
+      await finishAnimations(panel);
       const geometry = await panel.evaluate(node => ({ client: node.clientHeight, scroll: node.scrollHeight,
         unused: node.getBoundingClientRect().bottom - node.querySelector('[data-testid="voicing-loop-next-move"]')!.getBoundingClientRect().bottom }));
       expect(geometry.scroll).toBeLessThanOrEqual(geometry.client + 1);
@@ -73,6 +79,9 @@ test("P11 the shape menu's pointer/keyboard dismissal is independent of Range (P
   await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   await trigger.click();
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  // V432-R K: axe read the menu's text mid fade-in (#707b8b on #0f2c2f, 3.44); at rest it is #a5b2c6 on #123b3a.
+  await expect(menu).toHaveAttribute("data-presence", "shown");
+  await finishAnimations(menu);
   const axe = await new AxeBuilder({ page: page as never }).include('[data-testid="voicing-loop-controls"]').analyze();
   expect(axe.violations.filter(issue => issue.impact === "serious" || issue.impact === "critical")).toEqual([]);
   await page.getByTestId("voicing-loop-current-panel").locator("h2").click();

@@ -224,10 +224,6 @@
       color var(--lv-motion-fast) var(--lv-ease-standard);
   }
 
-  .lv-home-loop-play:hover {
-    box-shadow: var(--lv-primary-glow-hover);
-  }
-
   /* V411-01 §1-2: a sounding 今日のループ shows the stop action, so it takes the Vault's rose, not the teal play colour. */
   .lv-home-loop-play[aria-pressed="true"] {
     border: 2px solid rgba(251, 113, 133, 0.68);

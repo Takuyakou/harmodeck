@@ -92,7 +92,8 @@ describe("the first screen of 取り込む (P23-11)", () => {
     expect(captureEntryErrorText(undefined)).toBe("MIDI ファイルを読み込めませんでした。");
     expect(captureEntryErrorText("   ")).toBe("MIDI ファイルを読み込めませんでした。");
     expect(captureEntryErrorText("MIDI contains no note events.")).toBe("この MIDI には音が入っていません。");
-    expect(captureEntryErrorText("The selected file exceeds Loop Vault's safe import limits.")).toBe("ファイルが大きすぎるため、読み込めません。");
+    // V432-RUN answer 18 (author's decision): the user-visible error text says Deck / HarmoDeck.
+    expect(captureEntryErrorText("The selected file exceeds HarmoDeck's safe import limits.")).toBe("ファイルが大きすぎるため、読み込めません。");
     expect(captureEntryErrorText("MIDI could not be read.")).toBe("MIDI を読み込めませんでした。");
     expect(captureEntryErrorText("MIDIファイルを読み込めませんでした。")).toBe("MIDIファイルを読み込めませんでした。");
     expect(captureEntryErrorText("Unexpected end of file"))

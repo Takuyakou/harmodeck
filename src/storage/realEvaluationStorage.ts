@@ -1,9 +1,10 @@
-import { appDataDir } from "@tauri-apps/api/path";
+import { appDataDir, join } from "@tauri-apps/api/path";
 import { BaseDirectory, exists, mkdir, readFile, remove, stat, writeTextFile } from "@tauri-apps/plugin-fs";
 import { openPath } from "@tauri-apps/plugin-opener";
 import type { SongIdea } from "../domain/types";
 import { fingerprintMidiBytes, legacyFingerprintMidiBytes } from "../domain/midi/fingerprint";
 import type { LocalMidiSourceIndexEntry } from "../domain/midi/realEvaluation/types";
+import { assertMidiByteLength } from "../security/intakeBudgets";
 
 export const evaluationDirectoryRelativePath = "loopvault/evaluation";
 const sourceIndexPath = `${evaluationDirectoryRelativePath}/source-index.json`;
@@ -15,7 +16,7 @@ const appData = { baseDir: BaseDirectory.AppData };
 export async function openRealEvaluationFolder(): Promise<void> {
   if (!("__TAURI_INTERNALS__" in window)) return;
   await mkdir(evaluationDirectoryRelativePath, { ...appData, recursive: true });
-  await openPath(`${await appDataDir()}${evaluationDirectoryRelativePath}`);
+  await openPath(await join(await appDataDir(), evaluationDirectoryRelativePath));
 }
 
 export async function deleteDifferenceReviews(): Promise<void> {
@@ -40,8 +41,10 @@ export async function rebuildLocalMidiSourceIndex(ideas: readonly SongIdea[]): P
   for (const idea of ideas) {
     for (const asset of idea.assets.filter((item) => item.type === "midi" && item.path)) {
       try {
-        const bytes = await readFile(asset.path!);
         const details = await stat(asset.path!);
+        if (!details.isFile) continue;
+        assertMidiByteLength(details.size);
+        const bytes = await readFile(asset.path!);
         const shared = {
           assetId: asset.id,
           lastKnownPath: asset.path,

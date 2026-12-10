@@ -3,7 +3,7 @@ import { appCopy } from "./i18n";
 
 describe("Phase 3.6.4 terminology", () => {
   it("uses the approved Japanese product terms", () => {
-    expect(appCopy.ja.nav.library).toBe("Vault");
+    expect(appCopy.ja.nav.library).toBe("Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(appCopy.ja.library.idea).toBe("曲");
     expect(appCopy.ja.library.progression).toBe("進行");
     expect(appCopy.ja.home.nextAction).toBe("次の一手");

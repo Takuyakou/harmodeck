@@ -38,31 +38,31 @@ export interface VaultRootMotionInput {
  */
 export function createVaultRootMotionExercise(input: VaultRootMotionInput): VaultRootMotionResult {
   const validation = validateChordContextSnapshot(input.snapshot);
-  if (!validation.ok) return unavailable("unsupported-source", "Vault-derived Root Motion needs a valid saved Chord Context snapshot.");
+  if (!validation.ok) return unavailable("unsupported-source", "Deck-derived Root Motion needs a valid saved Chord Context snapshot.");
   const snapshot = validation.snapshot;
-  if (snapshot.source.kind !== "vault") return unavailable("unsupported-source", "Vault-derived Root Motion needs a saved Vault Chord Context snapshot.");
+  if (snapshot.source.kind !== "vault") return unavailable("unsupported-source", "Deck-derived Root Motion needs a saved Deck Chord Context snapshot.");
   const noteCount = input.noteCount;
   if (snapshot.section.chords.length < noteCount) {
-    return unavailable("source-unavailable", "This Vault-derived root path does not have enough chord roots for the selected note count.");
+    return unavailable("source-unavailable", "This Deck-derived root path does not have enough chord roots for the selected note count.");
   }
   if (input.tuning.length !== input.stringCount || !isValidConfig(input)) {
-    return unavailable("unsupported-source", "Root Motion configuration is not playable for this Vault-derived path.");
+    return unavailable("unsupported-source", "Root Motion configuration is not playable for this Deck-derived path.");
   }
   const roots = snapshot.section.chords.slice(0, noteCount).map((chord) => chord.root);
   if (roots.some((root) => !Number.isInteger(root) || root < 0 || root > 11)) {
-    return unavailable("unsupported-source", "Vault-derived root pitch classes are invalid.");
+    return unavailable("unsupported-source", "Deck-derived root pitch classes are invalid.");
   }
   const motions = Object.freeze(roots.slice(1).map((root, index) => rootMotionFromSignedSemitones(rootPathSignedDelta(roots[index], root))));
   const candidates = [...buildCandidatePaths(roots[0], motions, input)];
   if (!candidates.length) {
-    return unavailable("unplayable-root-path", "No legal bass fingering can realize this Vault-derived root path in the selected range.");
+    return unavailable("unplayable-root-path", "No legal bass fingering can realize this Deck-derived root path in the selected range.");
   }
   candidates.sort(compareCandidate);
   const selected = candidates[0];
   const phraseLengthBeats = rootMotionPhraseLengthBeats(noteCount);
   const durationBeats = phraseLengthBeats / noteCount;
   const source = snapshot.source;
-  if (source.kind !== "vault") return unavailable("unsupported-source", "Vault-derived Root Motion needs a saved Vault Chord Context snapshot.");
+  if (source.kind !== "vault") return unavailable("unsupported-source", "Deck-derived Root Motion needs a saved Deck Chord Context snapshot.");
   const referenceId = `${source.reference.ideaId}:${source.reference.blockId}:${snapshot.section.id}`;
   const generatorSnapshot = deepFreeze({
     generatorVersion: ROOT_MOTION_VAULT_ROOT_PATH_VERSION,

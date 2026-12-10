@@ -29,9 +29,14 @@ async function release(page: Page, notes: readonly number[]): Promise<void> {
   await page.evaluate((values) => (window as typeof window & { __p12Midi: { emit: (notes: number[], on?: boolean) => void } }).__p12Midi.emit([...values], false), notes);
 }
 
+// V432-RUN answer 7: the latch reads the held keys from the rendered state, so a release that lands before the
+// screen has drawn the press loses the chord (both in one task: the text stays ""); a hand holds the keys longer.
 async function play(page: Page, notes: readonly number[]): Promise<void> {
+  const held = captureOf(page).getByTestId("keyboard-held-name");
   await press(page, notes);
+  await expect(held).not.toHaveText("—");
   await release(page, notes);
+  await expect(held).toHaveText("—");
 }
 
 const Cmaj7 = [48, 52, 55, 59];

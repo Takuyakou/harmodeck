@@ -1,17 +1,24 @@
 import { ArrowLeft, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
+import { useEffect, useMemo } from "react";
 import { useStore } from "zustand";
+import { playbackController, type PlayingSource } from "../audio/playbackController";
 import { noteNameFromPitchClass } from "../domain/chords";
+import { historyToSavedProgressionBlock } from "../domain/liveMidi/historyImport";
 import type { AppCopy } from "../i18n";
 import { connectionController } from "../liveMidi/connectionController";
 import { defaultLiveMidiStore } from "../liveMidi/defaultLiveMidiStore";
 import { useMidiConnection } from "../liveMidi/useMidiConnection";
 import type { LiveMidiWindowSnapshot } from "../liveMidi/windowProtocol";
+import { useGlobalBpm } from "./GlobalBpmProvider";
+import { PlayToggle } from "./PlayToggle";
+import { usePreviewSound } from "./PreviewSoundProvider";
 import { Button, HoverTip, IconButton, Select, StatusMessage } from "./ui";
 import { LiveMidiKeyStrip } from "./LiveMidiKeyStrip";
 import { TruncText } from "./ui/TruncText";
 
 /** How many chords of the trail the bottom row shows (the newest is on the right). */
 const TRAIL_LENGTH = 9;
+const HISTORY_SOURCE: PlayingSource = { kind: "capture", id: "live-midi-mini:history" };
 
 /** P23-18: the small Live MIDI window. One row of controls, the chord, an 88-key strip, the trail. */
 export function LiveMidiMiniMode({
@@ -84,6 +91,18 @@ export function LiveMidiMiniMode({
   // Nothing is connected and nothing is sounding: say so instead of an empty chord.
   const noDevice = !error && devices.length === 0 && instant.notes.length === 0 && waiting;
   const trail = history.slice(-TRAIL_LENGTH);
+  // V432-1 U9: the played chords, one bar each in the order played (as the save dialog's 選んだ範囲を聴く).
+  const { sound } = usePreviewSound();
+  const { bpm } = useGlobalBpm();
+  const historyTimeline = useMemo(
+    () => historyToSavedProgressionBlock(history, 0, history.length, { id: "live-midi-mini-preview", capturedAt: "" })?.chords ?? [],
+    [history],
+  );
+  // A snapshot brings a new array each time; only a real change of the chords (added, removed, reset) stops the play.
+  const historyKey = history.map((entry) => entry.id).join(" ");
+  useEffect(() => {
+    if (playbackController.isPlaying(HISTORY_SOURCE)) playbackController.stop();
+  }, [historyKey]);
 
   return (
     <main className="lv-live-mini">
@@ -206,6 +225,15 @@ export function LiveMidiMiniMode({
             </IconButton>
           </>
         ) : null}
+        {/* An empty timeline sounds nothing, so the toggle stays pressable with no chords (V432-1 U9). */}
+        <PlayToggle
+          source={HISTORY_SOURCE}
+          request={{ type: "timeline", timeline: historyTimeline, bpm, sound, beatsPerBar: 4 }}
+          playLabel="弾いたコードを聴く"
+          stopLabel="止める"
+          className="lv-button-ghost inline-flex h-10 min-h-10 w-10 shrink-0 items-center justify-center"
+          showLabel={false}
+        />
         <Button variant="primary" size="sm" data-testid="live-midi-mini-save" className="lv-tip-host" disabled={history.length === 0} onClick={save}>
           保存
           <HoverTip placement="top">窓を閉じて、保存の窓を開きます</HoverTip>

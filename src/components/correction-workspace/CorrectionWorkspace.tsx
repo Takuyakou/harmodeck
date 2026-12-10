@@ -1595,7 +1595,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       <ConfirmDialog
         open={confirm === "restart"}
         title={progression ? "保存した時に戻しますか？" : "最初からやり直しますか？"}
-        description={progression ? "変更を捨てて保存した状態に戻します。元に戻すでは戻せません。" : "この曲で直した内容をすべて消して、MIDI を取り込んだ直後の状態に戻します。Vault に保存した進行は消えません。"}
+        description={progression ? "変更を捨てて保存した状態に戻します。元に戻すでは戻せません。" : "この曲で直した内容をすべて消して、MIDI を取り込んだ直後の状態に戻します。Deck に保存した進行は消えません。"}
         confirmLabel={progression ? "変更を捨てる" : "最初からやり直す"}
         cancelLabel="戻る"
         tone="danger"

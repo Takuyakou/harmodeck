@@ -131,4 +131,13 @@ describe("P19 voicing drill records", () => {
     expect(loaded.file.sets["cycle-a"]?.["rev-1"]?.keys["0"]?.recall?.laps).toBe(1);
     void lap;
   });
+  it("review #26: a load that runs together with others waits its turn (the second restore of a damaged file failed)", async () => {
+    const keys = new MemoryKeys();
+    await repo(keys).record(input(1200));
+    await repo(keys).record(input(1300));
+    keys.files.set("loop-vault:voicing-drill-v1:data", "{damaged");
+    const again = repo(keys);
+    await Promise.all([again.load(), again.load(), again.record(input(1500))]);
+    expect(drillEntryFor((await repo(keys).load()).file, "cycle-a", "rev-1", 0, "see")?.laps).toBe(2);
+  });
 });

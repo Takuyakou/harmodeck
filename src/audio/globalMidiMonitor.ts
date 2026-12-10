@@ -105,13 +105,15 @@ export function syncGlobalMidiMonitor(): void {
 }
 
 // A screen that sounds the keyboard itself takes the sound away at once, even before React re-renders the shell.
+// V432 review #19: these only wake an instrument that is alive; building one is the shell's (a thrown-away one
+// came back when a screen let go of its claim after the shell had gone).
 subscribeMidiMonitorClaims(() => {
   if (hasMidiMonitorClaim()) pauseGlobalMidiMonitor();
-  else resumeGlobalMidiMonitor();
+  else if (monitor) resumeGlobalMidiMonitor();
 });
 subscribeMidiMonitorMute((muted) => {
   if (muted) pauseGlobalMidiMonitor();
-  else resumeGlobalMidiMonitor();
+  else if (monitor) resumeGlobalMidiMonitor();
 });
 
 /** Builds the instrument for the screens that do not sound the keyboard themselves. */

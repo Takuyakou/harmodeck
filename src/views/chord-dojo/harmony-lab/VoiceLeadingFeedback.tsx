@@ -7,8 +7,8 @@ import type { VoiceLeadingStatus } from "../../../domain/harmonyLab/voiceLeading
 export type HarmonyFeedbackStatus = "idle" | VoiceLeadingStatus | "complete";
 
 const BADGE: Readonly<Record<HarmonyFeedbackStatus, string>> = {
-  idle: "MIDI 待機",
-  waiting: "MIDI 待機",
+  idle: "待機",
+  waiting: "待機",
   settling: "確認中",
   incomplete: "あと少し",
   wrong: "もう一度",

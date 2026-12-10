@@ -307,12 +307,10 @@ test("C4: the repeated stretch uses amber markers, clears on right-click inside 
 
   const bandColor = await band.evaluate((element) => getComputedStyle(element).backgroundColor);
   expect(bandColor).toBe("rgb(242, 193, 78)");
-  const insideStyles = await cards.nth(1).evaluate((element) => ({
-    boxShadow: getComputedStyle(element).boxShadow,
-    className: element.className,
-  }));
-  expect(insideStyles.boxShadow).toContain("rgb(242, 193, 78)");
-  expect(insideStyles.className).not.toContain("ring-");
+  // V432-RUN final: the card's box-shadow eases over 120 ms (P25-16 N3b), so a read at once could see it mid-way
+  // ("rgba(242, 193, 78, 0.118) ..."); v4.3.1 was red the same way (5 of 12). Read it once it has settled.
+  await expect.poll(() => cards.nth(1).evaluate((element) => getComputedStyle(element).boxShadow)).toContain("rgb(242, 193, 78)");
+  expect(await cards.nth(1).evaluate((element) => element.className)).not.toContain("ring-");
   await captureReportShot(page, "p23-66-assets/range-stopped-1440.png");
   await shoot(page, "range-1440x900");
 

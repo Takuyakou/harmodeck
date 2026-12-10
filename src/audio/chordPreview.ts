@@ -390,7 +390,9 @@ export async function previewMidiNotes(
   audioClock: PreviewAudioClock = toneAudioClock,
   options: { readonly dynamicTempo?: boolean } = {},
 ): Promise<void> {
-  const ordered = [...notes]
+  // V432 review #19: a BPM that is not a finite number cannot be made playable; nothing is played (its window
+  // timer never reached the notes and ran for ever).
+  const ordered = (Number.isFinite(bpm) ? [...notes] : [])
     .filter((note) =>
       Number.isFinite(note.startBeat)
       && Number.isFinite(note.durationBeats)

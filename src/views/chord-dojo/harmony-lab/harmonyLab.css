@@ -310,7 +310,6 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.hl-primary:hover { background: color-mix(in srgb, var(--dojo-accent) 88%, #fff); }
 
 /* ---- A/B listening band ---- */
 .hl-compare {
@@ -981,9 +980,10 @@ section.hl .hl-card[data-hidden] .dojo-endless-chord { color: var(--dojo-muted);
   color: #f2f6fc;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s, box-shadow 0.15s, border-color 0.15s;
 }
 .hl-unit-card:hover,
-.hl-unit-card:focus-visible { border-color: var(--dojo-border-strong); }
+.hl-unit-card:focus-visible { border-color: transparent; box-shadow: inset 0 0 0 1px var(--dojo-accent); }
 .hl-unit-card[data-status="mastered"] {
   border-color: color-mix(in srgb, var(--dojo-accent) 60%, var(--dojo-border-strong));
   background: #11302f;
@@ -1369,11 +1369,14 @@ section.hl .hl-unit-card {
   text-align: left;
 }
 section.hl .hl-unit-card:hover,
-section.hl .hl-unit-card:focus-visible { border-color: var(--dojo-border-strong); background: var(--dojo-raised); }
+section.hl .hl-unit-card:focus-visible { border-color: transparent; background: var(--lv-well-hover); box-shadow: inset 0 0 0 1px var(--dojo-accent); }
 section.hl .hl-unit-card[data-status="mastered"] {
   border-color: color-mix(in srgb, var(--dojo-accent) 60%, var(--dojo-border-strong));
   background: #11302f;
 }
+/* V432-1 U7: a mastered card keeps its own face on hover; only the inner ring is added. */
+section.hl .hl-unit-card[data-status="mastered"]:hover,
+section.hl .hl-unit-card[data-status="mastered"]:focus-visible { border-color: transparent; }
 /* F15: the rail's two filled buttons are the mock's 38px, full-width primary. */
 section.hl .hl-map-resume .hl-primary,
 section.hl .hl-map-cof-today .hl-primary {
@@ -1716,7 +1719,6 @@ section.hl .hl-continue {
   font-weight: 700;
   white-space: nowrap;
 }
-section.hl .hl-continue:hover { background: color-mix(in srgb, var(--dojo-accent) 88%, #fff); }
 section.hl .hl-continue > * { position: relative; }
 section.hl .hl-continue kbd {
   padding: 0 5px;

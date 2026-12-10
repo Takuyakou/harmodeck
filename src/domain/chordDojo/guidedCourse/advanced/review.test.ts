@@ -172,6 +172,18 @@ describe("P23-45 advanced evaluation", () => {
     expect(covered.passed).toBe(true);
   });
 
+  it("review #27: a self-confirmed recheck answer does not fill a missing Lv6 key (it passed the level)", () => {
+    let store = createAdvancedStore();
+    store = block(store, 6, "sameDay", OLD, { correct: (index) => index < 11 });
+    store = block(store, 6, "delay", AT, { correct: (index) => index < 5 });
+    const recheckBase = startAdvancedAttempt(store, { level: 6, block: "sameDay", setId: "recheck", itemIds: recheckIdsFor([11]), mode: "self" }, new Date(AT), { attemptId: "lv6-self-recheck" });
+    const recheckAttempt = recheckBase.attempts.find((attempt) => attempt.attemptId === "lv6-self-recheck")!;
+    const selfAnswered = appendAdvancedTrial(recheckBase, createAdvancedTrial({ attempt: recheckAttempt, itemId: recheckAttempt.itemIds[0]!, result: "correct", hintUsed: false, selfConfirmed: true, startedAt: AT, sealedAt: AT }));
+    const evaluation = evaluateAdvancedLevel(clearAdvancedActive(selfAnswered), 6);
+    expect(evaluation.missingKeys).toEqual([11]);
+    expect(evaluation.passed).toBe(false);
+  });
+
   it("passes Lv7 with 8/10 and 4/5 ear progressions", () => {
     let store = createAdvancedStore();
     store = block(store, 7, "sameDay", OLD, { correct: (index) => index < 8 });

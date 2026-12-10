@@ -30,7 +30,7 @@ test("the one text screen saves a public synthetic score and opens Voicing Loop"
   await intake.getByTestId("text-progression-name").fill("P8.8 extended text");
   await intake.getByTestId("text-progression-save").click();
   // V410: a successful save lands in the Vault with the new progression chosen.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await openSavedProgressionInVoicingLoop(page, "P8.8 extended text");
   await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
   expect(errors).toEqual([]);

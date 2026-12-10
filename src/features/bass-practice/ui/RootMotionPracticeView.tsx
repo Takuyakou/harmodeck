@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { Select } from "../../../components/ui/controls";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
@@ -246,7 +247,7 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   const active = useEchoActive();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!active || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!active || event.repeat || isBackgroundKeyBlocked(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable='true']")) return;
       const key = event.key.toLowerCase();
       let handled = true;
@@ -267,16 +268,16 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   const selectedVaultRootCount = selectedVaultSnapshot?.section.chords.length ?? 0;
   const tools = (
     <StageTools>
-      <Popover label="ルートの動きの条件" trigger={(props) => <Chip {...props} data-testid="root-motion-conditions">{sourceKind === "vault-root-path" ? "Vault の進行" : "おまかせ"} · {LEVEL_LABELS[level]} · {noteCount} 音</Chip>}>
+      <Popover label="ルートの動きの条件" trigger={(props) => <Chip {...props} data-testid="root-motion-conditions">{sourceKind === "vault-root-path" ? "Deck の進行" : "おまかせ"} · {LEVEL_LABELS[level]} · {noteCount} 音</Chip>}>
         <div className="bp-tools-panel">
           <label>ルートの出どころ
             <Select id="root-motion-source" data-testid="root-motion-source" aria-label="ルートの出どころ" value={sourceKind} disabled={takeRunning} onChange={(event) => { setSourceKind(event.target.value as "generated" | "vault-root-path"); beginNewExercise(); }}>
               <option value="generated">おまかせ（作る）</option>
-              <option value="vault-root-path" disabled={!selectedVaultSnapshot}>Vault の進行のルート</option>
+              <option value="vault-root-path" disabled={!selectedVaultSnapshot}>Deck の進行のルート</option>
             </Select>
           </label>
           {sourceKind === "vault-root-path" && vaultSnapshots.length > 1 ? <label>進行
-            <Select id="root-motion-vault-section" aria-label="Vault の進行" value={selectedVaultSnapshot?.signature ?? ""} disabled={takeRunning} onChange={(event) => { setSelectedVaultSignature(event.target.value); beginNewExercise(); }}>
+            <Select id="root-motion-vault-section" aria-label="Deck の進行" value={selectedVaultSnapshot?.signature ?? ""} disabled={takeRunning} onChange={(event) => { setSelectedVaultSignature(event.target.value); beginNewExercise(); }}>
               {vaultSnapshots.map((candidate) => <option key={candidate.signature} value={candidate.signature}>{candidate.source.safeLabel}</option>)}
             </Select>
           </label> : null}
@@ -290,7 +291,7 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
               {NOTE_COUNTS.map((candidate) => <option key={candidate} value={candidate} disabled={sourceKind === "vault-root-path" && candidate > selectedVaultRootCount}>{`${candidate} 音・${rootMotionPhraseLengthBeats(candidate)} 拍`}</option>)}
             </Select>
           </label>
-          {sourceKind === "vault-root-path" ? <p>Vault の進行のルートを使います。元のベースラインではありません。</p> : null}
+          {sourceKind === "vault-root-path" ? <p>Deck の進行のルートを使います。元のベースラインではありません。</p> : null}
         </div>
       </Popover>
     </StageTools>
@@ -301,7 +302,7 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
       <StageFrame step={0} testId="root-motion-echo-view">
         {tools}
         <p className="bp-say">この条件では問題を作れませんでした</p>
-        <p className="bp-sub" role="alert">{sourceKind === "vault-root-path" ? (vaultGenerated?.ok === false ? vaultGenerated.error.message : "Vault から作れるルートの流れを選んでください。") : (generated.ok ? "練習を始められません。" : generated.error.message)}</p>
+        <p className="bp-sub" role="alert">{sourceKind === "vault-root-path" ? (vaultGenerated?.ok === false ? vaultGenerated.error.message : "Deck から作れるルートの流れを選んでください。") : (generated.ok ? "練習を始められません。" : generated.error.message)}</p>
       </StageFrame>
     );
   }

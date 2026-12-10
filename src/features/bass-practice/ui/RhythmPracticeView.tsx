@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { Select } from "../../../components/ui/controls";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chip, Popover } from "../../../components/ui";
@@ -210,7 +211,7 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
   const active = useEchoActive();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!active || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (!active || event.repeat || isBackgroundKeyBlocked(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.target instanceof HTMLElement && event.target.closest("input, select, textarea, [contenteditable='true']")) return;
       const key = event.key.toLowerCase();
       let handled = true;

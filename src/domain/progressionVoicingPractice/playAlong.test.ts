@@ -203,3 +203,67 @@ describe("P25-09 I3-1..4 and the original rules: latch, grace, early chord, peda
     expect(achievement(createPlayAlongState(), [card("C", [48, 52, 55], 0), { startBeat: 4, durationBeats: 4 }])).toEqual({ hit: 0, total: 1 });
   });
 });
+
+describe("V432-R G-2 (review #38 の 1): a late press of the current chord in its end grace counts for the current card", () => {
+  const cards = [card("Cmaj7", CMAJ7, 0), card("Dm7", DM7, 4), card("Dm7", DM7, 8)];
+
+  it("the current chord first pressed in the end grace is a hit of the current card", () => {
+    let state = enterCard(createPlayAlongState(), cards, 0, 0, 0);
+    state = play(state, cards, CMAJ7, 1900).state;
+    expect(state.results.get(0)).toBe("hit");
+    expect(state.earlyForNext).toBe(false);
+  });
+
+  it("the next chord pressed in the end grace is still the next card's, and the current card is untouched", () => {
+    let state = enterCard(createPlayAlongState(), cards, 0, 0, 0);
+    state = play(state, cards, DM7, 1900).state;
+    expect(state.results.get(0)).toBeUndefined();
+    expect(state.earlyForNext).toBe(true);
+    state = enterCard(state, cards, 1, 0, 2000);
+    expect(state.results.get(0)).toBe("miss");
+    state = play(state, cards, DM7, 2000).state;
+    expect(state.results.get(1)).toBe("hit");
+  });
+
+  it("the same chord on both cards counts for both", () => {
+    let state = enterCard(createPlayAlongState(), cards, 1, 0, 2000);
+    state = play(state, cards, DM7, 3900).state;
+    expect(state.results.get(1)).toBe("hit");
+    state = enterCard(state, cards, 2, 0, 4000);
+    state = play(state, cards, DM7, 4000).state;
+    expect(state.results.get(2)).toBe("hit");
+  });
+});
+
+describe("V432-R G-3 (review #38 の 2): at the loop's turn the head card can be played early", () => {
+  const EM7 = [52, 55, 59, 62];
+  const cards = [card("Cmaj7", CMAJ7, 0), card("Dm7", DM7, 4), card("Em7", EM7, 8)];
+  const loopPlay = (state: PlayAlongState, held: number[], nowMs: number, loop?: { first: number; last: number }) =>
+    updateNotes(state, cards, { mode: "exact", held, sustained: [], nowMs, msPerBeat: MS, counting: true, ...(loop ? { loop } : {}) });
+
+  it("the head card's chord in the last card's end grace is a hit of the next loop's head card", () => {
+    let state = enterCard(createPlayAlongState(), cards, 2, 0, 4000);
+    const early = loopPlay(state, CMAJ7, 5900, { first: 0, last: 2 });
+    expect([...early.judgement.keys.values()].includes("wrong")).toBe(false);
+    state = enterCard(early.state, cards, 0, 1, 6000);
+    state = loopPlay(state, CMAJ7, 6000, { first: 0, last: 2 }).state;
+    expect(state.results.get(0)).toBe("hit");
+  });
+
+  it("a chosen range wraps from its last card to its first", () => {
+    let state = enterCard(createPlayAlongState(), cards, 2, 0, 4000);
+    state = loopPlay(state, DM7, 5900, { first: 1, last: 2 }).state;
+    state = enterCard(state, cards, 1, 1, 6000);
+    state = loopPlay(state, DM7, 6000, { first: 1, last: 2 }).state;
+    expect(state.results.get(1)).toBe("hit");
+  });
+
+  it("without a loop the last card has no next card (no early press)", () => {
+    let state = enterCard(createPlayAlongState(), cards, 2, 0, 4000);
+    state = loopPlay(state, CMAJ7, 5900).state;
+    expect(state.earlyForNext).toBe(false);
+    state = enterCard(state, cards, 0, 1, 6000);
+    state = loopPlay(state, CMAJ7, 6000).state;
+    expect(state.results.get(0)).toBeUndefined();
+  });
+});

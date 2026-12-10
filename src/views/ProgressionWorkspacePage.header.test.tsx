@@ -95,7 +95,7 @@ describe("P23-15 progression page header", () => {
     const m = await mount({ midiExportEnabled: true });
     const row = m.head().querySelector(".lv-progression-row")!;
     const labels = [...row.children].map((element) => element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "");
-    expect(labels[0]).toBe("Vault");
+    expect(labels[0]).toBe("Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(labels[1]).toBe("題名「夜のループ（1〜4小節）」を変える");
     expect(labels[2]).toBe("お気に入りに入れる");
     expect(labels[3]).toBe("コードをコピー");
@@ -103,7 +103,7 @@ describe("P23-15 progression page header", () => {
     expect(labels[labels.length - 1]).toBe("このコード進行を削除する");
     expect(m.container.querySelector("nav[aria-label='現在の場所']")).toBeNull();
 
-    await m.click("Vault");
+    await m.click("Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(m.props.openVault).toHaveBeenCalledOnce();
     await m.click("お気に入りに入れる");
     expect(m.props.updateProgressionBlock).toHaveBeenCalledWith("idea", "block", { pinned: true });

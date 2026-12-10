@@ -5,6 +5,7 @@
  * メジャー/マイナー × 形 1〜3 tabs, the other units their small-task tabs, and every unit a 「次へ」 that opens the next
  * drill as a fresh attempt (crossing the unit and track boundary at the end).
  */
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { MidiRequiredNotice } from "../../../components/MidiRequiredNotice";
 import { PracticeKeyboard } from "../../../components/practice/PracticeKeyboard";
@@ -432,7 +433,8 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
           : phase === "check" ? `腕試し：${keyName} で、見本なしで 1 回だけ弾きます`
             : `${keyName} の「${drillTitle}」を、見本なしで頭から弾いてください`
         : "答えを見ながら弾けます。この試行は記録対象外です"
-      : "表示された鍵盤を順番に弾くと、次の和音へ進みます";
+      // V432-1 U4 (author's decision): simpler waiting words.
+      : "演奏を待っています";
 
   // where the drill tabs / 次の形へ go
   const formOf = (drillId: string): number => Number(/form([1-3])$/.exec(drillId)?.[1] ?? 0);
@@ -564,7 +566,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   useEffect(() => {
     if (!canGoNext) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key !== "Enter" || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isBackgroundKeyBlocked(event)) return;
       if (event.target instanceof Element && event.target.closest("button, a, input, select, textarea, [role='dialog'], [role='menu']")) return;
       event.preventDefault();
       goNextRef.current();

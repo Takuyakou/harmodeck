@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BUILTINS, builtinDisplayName } from "../../domain/chordDojo/builtins";
 import {
@@ -155,6 +156,7 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
   useEffect(() => {
     if (run) return undefined;
     const handler = (event: KeyboardEvent) => {
+      if (isBackgroundKeyBlocked(event)) return;
       const target = event.target instanceof HTMLElement ? event.target : undefined;
       if (target?.closest("input,select,textarea,button,summary")) return;
       if (overlay) {

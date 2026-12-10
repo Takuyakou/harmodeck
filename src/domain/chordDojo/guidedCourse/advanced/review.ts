@@ -286,7 +286,8 @@ function earliestIso(values: readonly (string | undefined)[]): string | undefine
     .filter((attempt) => attempt.level === 6 && !attempt.practice && inCurrentRound(store, 6, attempt))
     .map((attempt) => attempt.attemptId));
   for (const trial of store.trials) {
-    if (!official.has(trial.attemptId) || trial.result !== "correct" || trial.hintUsed) continue;
+    // review #27: only independent evidence (MIDI-confirmed, no hint) fills a key; a self-confirmed recheck passed the level.
+    if (!official.has(trial.attemptId) || !isIndependent(trial)) continue;
     const item = advancedItemById(trial.itemId);
     if (item?.keyRoot !== undefined) keys.add(item.keyRoot);
   }

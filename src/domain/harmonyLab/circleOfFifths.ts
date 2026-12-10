@@ -258,6 +258,8 @@ export function judgeCofStep3(session: CofSession, heldMidis: readonly number[],
       session.subIndex = 4;
       return { status: "complete", advance: true, ...(result.hint === undefined ? {} : { hint: result.hint }) };
     }
+    // V432-R G-1: the keys still held belong to the chord just passed (forgiven for SETTLE_MS in the next one).
+    startCard(session.voice, heldMidis);
   }
   return {
     status: result.status === "pass" || result.status === "pass-with-hint" ? "pass" : result.status === "wrong" ? "wrong" : result.status === "waiting" ? "waiting" : "waiting",

@@ -21,7 +21,7 @@ export interface CaptureEntryProps {
 const KNOWN_ERRORS: Readonly<Record<string, string>> = {
   // P23-17 V15: the messages the MIDI import shows, in Japanese.
   "MIDI contains no note events.": "この MIDI には音が入っていません。",
-  "The selected file exceeds Loop Vault's safe import limits.": "ファイルが大きすぎるため、読み込めません。",
+  "The selected file exceeds HarmoDeck's safe import limits.": "ファイルが大きすぎるため、読み込めません。",
   "MIDI could not be read.": "MIDI を読み込めませんでした。",
 };
 
@@ -106,7 +106,7 @@ export function CaptureEntry({
           <p className="lv-section-kicker">集める</p>
           <h2 id="capture-empty-title" className="lv-capture-title">MIDI から<br />コード進行を拾う</h2>
           <p className="lv-capture-lead">曲の MIDI をドロップすると鳴っている音からコードを読み取ります。</p>
-          <p className="lv-capture-lead">気に入った所をVaultに保存できます。</p>
+          <p className="lv-capture-lead">気に入った所をDeckに保存できます。</p>
           <p className="lv-capture-flow-caption" id="capture-flow-caption">取り込みの流れ</p>
           <ol className="lv-capture-flow" aria-labelledby="capture-flow-caption">
             <li className="lv-capture-step" data-step="1">
@@ -129,7 +129,7 @@ export function CaptureEntry({
             </li>
             <li className="lv-capture-step" data-step="3">
               <span className="lv-capture-step-head"><span className="lv-capture-step-n" aria-hidden="true">3</span><span className="lv-capture-step-name">選んで保存</span></span>
-              <span className="lv-capture-step-text">気に入った所を、直して Vault へ</span>
+              <span className="lv-capture-step-text">気に入った所を、直して Deck へ</span>
               <span className="lv-capture-step-chips" aria-hidden="true">
                 {CHIPS.map((chip) => <span key={chip.name} data-fn={chip.fn}>{chip.name}</span>)}
               </span>

@@ -145,6 +145,15 @@ Release notes list the downloads by what the reader wants to do (install, MSI, n
 
 A switch that picks one of a few choices (2 to 6) uses `SegmentedControl` from `src/components/ui/controls.tsx`. Never hand-make another one. A section may change only the chosen colour, through `--lv-segment-on-bg` and `--lv-segment-on-text`; the shape, size and motion stay the same everywhere.
 
+## Audio changes
+
+A round that changes how a sound is played (instruments, fades, gates, scheduling, clocks) also
+plays the plain run-throughs and compares them with v4.3.0: the editor, the Voicing Loop, the
+home loop, the menu screens' play button and the MIDI keyboard, in both the piano and the electric
+piano. Chord changes must be at least as smooth as v4.3.0 (no deeper dip, no click, common tones
+held), and the loudness stays within 0.1 dB. A fix that is measured only on the reported case is
+not done.
+
 ## Shared modules
 
 A round that changes a shared module (audio, playback, MIDI input, the shared controls, stores) runs every spec of every screen that imports it, found through the import graph, not a hand-picked list of spec names. The round's report lists the screens and specs it found.

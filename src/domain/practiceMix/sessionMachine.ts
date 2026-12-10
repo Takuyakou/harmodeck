@@ -258,10 +258,12 @@ export function retrySameMixSession(
   state: MixSessionState,
   sessionSeed: number,
 ): MixSessionState {
+  // review #27: a one-progression retry (from retryDirtyMixSession) can be started again as it is.
   return createMixSessionState(
     state.config,
     state.snapshots,
     sessionSeed,
+    { allowSingle: state.snapshots.length === 1 },
   );
 }
 

@@ -61,4 +61,14 @@ describe("CustomDrillRepository", () => {
     await expect(repo(storage).load()).rejects.toThrow("Custom Drill の記録を読めません。この記録を保持しています。");
     expect(storage.committed).toBe("{not json");
   });
+
+  it("review #26: a load that runs together with others waits its turn (the second restore of a broken file failed)", async () => {
+    const storage = new MemoryPracticeStorage();
+    await repo(storage).addPack(PACK);
+    await repo(storage).addPack(PACK);
+    storage.committed = "{not json";
+    const again = repo(storage);
+    await Promise.all([again.load(), again.load(), again.recordListened(SAMPLE_PACKS[0]!.id)]);
+    expect(parseCustomDrill(storage.committed!).ok).toBe(true);
+  });
 });

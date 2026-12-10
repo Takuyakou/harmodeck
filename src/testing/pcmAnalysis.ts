@@ -42,18 +42,16 @@ const WINDOW_MS = 100;
  */
 export function analyzeSamples(samples: Float32Array, sampleRate: number, _channel: "L" | "R" | "L-R"): AnalysisNumbers {
   let mono = samples;
-  // V431z2 §0: leave out the *seam* and only the seam. A tap that joins the graph part-way through a wave begins
-  // with a few frames of silence and then the wave at whatever phase it had: a step at the join, which the app did
-  // not make. That seam is inside the first render quantum (128 frames) of the recording.
+  // The first note's own attack is always inside the window: the analysis starts 2 ms before the first sound (never
+  // cutting into the wave, which would itself look like a click). With no sound at all, skip the usual 12 ms of
+  // silence. Nothing before the recording's first sample is compared (it is not taken as 0).
   //
-  // The first note's own attack is always inside the window: outside the seam, the analysis starts 2 ms before the
-  // first sound (never cutting into the wave, which would itself look like a click). With no sound at all, skip the
-  // usual 12 ms of silence.
-  const SEAM_FRAMES = 128;
+  // V432-R H (V431z3 §1): the V431z2 "seam in the first 128 frames" exemption is gone. A recording whose quanta do
+  // not follow each other (`quantumBreak`) is not measured at all, so a join can no longer pass as music.
   let firstSound = 0;
   while (firstSound < mono.length && Math.abs(mono[firstSound]!) <= 0.001) firstSound += 1;
   const lead = firstSound < mono.length
-    ? (firstSound <= SEAM_FRAMES ? firstSound : Math.max(0, firstSound - Math.round(sampleRate * 0.002)))
+    ? Math.max(0, firstSound - Math.round(sampleRate * 0.002))
     : Math.round(sampleRate * 0.012);
   if (mono.length > lead) mono = mono.subarray(lead);
   let peak = 0;
@@ -142,4 +140,48 @@ export function analyzeSamples(samples: Float32Array, sampleRate: number, _chann
     firstClicks,
     dropoutRuns: dropoutRuns.slice(0, 12),
   };
+}
+
+/** One recorded quantum as the worklet numbered it. */
+export interface NumberedQuantum {
+  /** The worklet's own render count (`process()` calls); one more for every quantum it renders. */
+  readonly call?: number;
+  /** The worklet's `currentFrame` when it copied this quantum. */
+  readonly frame?: number;
+}
+
+/**
+ * V432-R H (V431z3 §1): the tap numbers every render quantum twice, with the worklet's render count and with its
+ * `currentFrame`. A recording is valid only when
+ *  - the render counts follow each other by exactly 1: a quantum whose message never arrived (a 128-sample phase
+ *    jump in the joined recording), an overlap or a swap breaks this; and
+ *  - the frames span exactly `quantumFrames` per quantum, every quantum starting `quantumFrames` after the one
+ *    before it.
+ * One pattern of the frames is not a break: Chromium now and then hands a quantum the frame of the one before it and
+ * the next quantum the right frame again (steps 0 then 2 x 128) while the render counts follow on and the wave runs
+ * smoothly across both joins (measured, V432-RUN report "H の測り直し"). That label is late, not the audio.
+ * Returns "" for a valid recording, otherwise what broke. An invalid recording is neither "no clicks" nor a failure:
+ * it is taken again.
+ */
+export function quantumBreak(quanta: readonly NumberedQuantum[], quantumFrames = 128): string {
+  for (let index = 0; index < quanta.length; index += 1) {
+    const { call, frame } = quanta[index]!;
+    if (typeof call !== "number" || !Number.isFinite(call)) return `quantum ${index} has no render count`;
+    if (typeof frame !== "number" || !Number.isFinite(frame)) return `quantum ${index} has no frame number`;
+    if (index === 0) continue;
+    const previous = quanta[index - 1]!;
+    if (call - previous.call! !== 1) return `quantum ${index} is render ${call}, ${call - previous.call!} after the one before (not 1)`;
+    const step = frame - previous.frame!;
+    if (step === quantumFrames) continue;
+    const nextFrame = quanta[index + 1]?.frame;
+    const lateLabel = step === 0 && typeof nextFrame === "number" && nextFrame - frame === 2 * quantumFrames;
+    const caughtUp = step === 2 * quantumFrames && index >= 2 && previous.frame! - quanta[index - 2]!.frame! === 0;
+    if (lateLabel || caughtUp) continue;
+    return `quantum ${index} starts at frame ${frame}, ${step} after the one before (not ${quantumFrames})`;
+  }
+  if (quanta.length > 1) {
+    const span = quanta[quanta.length - 1]!.frame! - quanta[0]!.frame!;
+    if (span !== (quanta.length - 1) * quantumFrames) return `the frames span ${span}, not ${(quanta.length - 1) * quantumFrames}`;
+  }
+  return "";
 }

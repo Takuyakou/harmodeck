@@ -22,6 +22,11 @@ export function firstCloseBlocker(): CloseBlocker | undefined {
   return blockers.values().next().value;
 }
 
+/** review #34: every screen with unsaved edits, in the order they registered. */
+export function closeBlockers(): CloseBlocker[] {
+  return [...blockers.values()];
+}
+
 export function hasCloseBlockers(): boolean {
   return blockers.size > 0;
 }

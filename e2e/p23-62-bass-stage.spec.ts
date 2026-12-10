@@ -127,7 +127,10 @@ async function openMidiPractice(page: Page, title = "サンプルのベース") 
 
 async function openMode(page: Page, mode: StageMode) {
   if (mode === "midi") { await openMidiPractice(page); return; }
-  await openApp(page);
+  // V432-RUN final: コード進行のベース opens on a random question (V431-A); a long draw (Descending Bass 32 beats at 80, the
+  // Twelve-bar blues 48 at 96) outlasts listenToTheEnd's 20 s or the take's plan ("16 / 32"), red on v4.3.1 too (1 of 3).
+  // The seed fixes the draw to Fourth–Fifth Foundation in A♭ major (16 beats at 88).
+  await openApp(page, mode === "bassline" ? "?bassSeed=p23-62" : "");
   await page.locator('[data-nav="bass-practice"]').click();
   await expect(page.getByTestId("bass-practice-home")).toBeVisible();
   await openBassPractice(page, MODE_NAMES[mode]);

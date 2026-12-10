@@ -61,7 +61,7 @@ export function useCaptureSave({
   const [persistenceError, setPersistenceError] = useState<string>();
 
   function confirmAggregateSourceBasslineOmission(): boolean {
-    return globalThis.confirm("元ベースラインを含めるとVault全体が16 MiBを超えます。コード進行だけを保存しますか？");
+    return globalThis.confirm("元ベースラインを含めるとDeck全体が16 MiBを超えます。コード進行だけを保存しますか？");
   }
   function announcePersistenceError(message: string): void {
     queueMicrotask(() => {

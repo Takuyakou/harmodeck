@@ -388,6 +388,21 @@ describe("記録の読み書き", () => {
     expect(future.committed).toBe(before);
   });
 
+  it("review #26: 書く間に新しい版が書いた時、やり直しでも書き換えない", async () => {
+    const storage = new MemoryPracticeStorage();
+    const repository = new EarRecordRepository(storage);
+    await repository.append([rec({ play: "a" })]);
+    const future = stored([rec({ play: "a" }), rec({ play: "new" })], { version: 2, revision: 2 });
+    const commit = storage.commit.bind(storage);
+    let raced = false;
+    storage.commit = async (...args: Parameters<typeof commit>) => {
+      if (!raced) { raced = true; storage.committed = future; }
+      return commit(...args);
+    };
+    await expect(repository.append([rec({ play: "b" })])).rejects.toThrow();
+    expect(storage.committed).toBe(future);
+  });
+
   it("Dojo の記録・Bass の記録は変わらない(ブラウザの保存先が別)", async () => {
     const map = new Map<string, string>([["loop-vault:practice-v1:data", "bass"], ["loop-vault:chord-dojo-v1:data", "dojo"], ["vault", "vault"]]);
     const kv = {

@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
 import { useStore } from "zustand";
 import { usePreviewSound } from "../../components/PreviewSoundProvider";
@@ -362,7 +363,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || isBackgroundKeyBlocked(event)) return;
       const target = event.target instanceof HTMLElement ? event.target : undefined;
       if (target?.closest("input,select,textarea")) return;
       const onButton = Boolean(target?.closest("button,summary,[role=region][tabindex]"));

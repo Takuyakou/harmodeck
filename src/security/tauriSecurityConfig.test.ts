@@ -21,6 +21,24 @@ describe("Tauri security configuration", () => {
     expect(csp).not.toContain("*;");
   });
 
+  it("review #7: keeps the dev server (localhost:1420) out of the production CSP and only in devCsp", () => {
+    const config = readJson("src-tauri/tauri.conf.json") as {
+      app: { security: { csp: string; devCsp?: string } };
+    };
+    const { csp, devCsp } = config.app.security;
+    expect(csp).not.toMatch(/localhost:1420/);
+    expect(devCsp).toContain("http://localhost:1420");
+    expect(devCsp).toContain("ws://localhost:1420");
+    // The dev policy differs only by the dev server, so `tauri dev` stays as strict as the build.
+    expect(devCsp?.replace(/ (?:http|ws):\/\/localhost:1420/g, "")).toBe(csp);
+  });
+
+  it("review #30: hands the web side only VITE_ and TAURI_ENV_ variables, never other TAURI_ ones", () => {
+    // Read as text: vite.config.ts belongs to tsconfig.node.json, so the app's tsc cannot import it.
+    const viteConfig = readFileSync(resolve(process.cwd(), "vite.config.ts"), "utf8");
+    expect(viteConfig.match(/envPrefix: .+,/g)).toEqual(['envPrefix: ["VITE_", "TAURI_ENV_"],']);
+  });
+
   it("removes default plugin grants and broad personal-folder scopes", () => {
     const capability = readJson("src-tauri/capabilities/default.json") as {
       permissions: Array<string | { identifier: string; allow: Array<{ path: string }> }>;

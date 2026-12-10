@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useStore,type StoreApi} from 'zustand';
 import {usePreviewSound} from '../../components/PreviewSoundProvider';
@@ -135,7 +136,7 @@ export function useHeldCardRun({kind,target,lapStore,onBack,onLap,stopAtLap,lap,
  useEffect(()=>{
   const handler=(e:KeyboardEvent)=>{
    if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,button,summary,[role=region][tabindex]'))return;
-   if(document.querySelector('[role=dialog]'))return;
+   if(isBackgroundKeyBlocked(e))return;
    const k=e.key.toLowerCase();
    if(k==='escape'){e.preventDefault();playbackController.stop();onBack();}
    else if(k==='l'){e.preventDefault();void playCard(indexRef.current);}

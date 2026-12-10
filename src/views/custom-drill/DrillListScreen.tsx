@@ -1,6 +1,7 @@
 /** V420-CD: the list of packs (CD 01 · CD 07 · CD 08), driven by custom-drill-v1.json. */
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ContextMenu } from "../../components/ContextMenu";
 import { Presence } from "../../components/motion/Presence";
 import type { NotificationTone } from "../../components/notifications";
 import type { DrillEntry, DrillListFilter, DrillSort } from "../../domain/customDrill/progress";
@@ -9,7 +10,7 @@ import { SegmentedControl, Select } from "../../components/ui/controls";
 import { deletedSampleIds, type CustomDrillFile } from "../../domain/customDrill/records";
 import { DRILL_RULES } from "../../domain/customDrill/rules";
 import { MiniLine, MiniPattern } from "./DrillLane";
-import { calibrationText, cardMeta, kindLabel, lastPlayedText, STAGE_NAMES, stageTitle, stateLabel } from "./drillLabels";
+import { calibrationText, cardMeta, kindLabel, STAGE_NAMES, stageTitle, stateLabel } from "./drillLabels";
 
 export interface DrillListScreenProps {
   readonly file: CustomDrillFile;
@@ -54,6 +55,38 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
     try { localStorage.setItem(SORT_KEY, next); } catch { /* the choice still holds for this visit */ }
   };
   const [confirmId, setConfirmId] = useState<string>();
+  // V432-1 U14: a right-click (or Shift+F10 / the menu key) on a card opens the Vault's right-click window.
+  const [cardMenu, setCardMenu] = useState<{ id: string; x: number; y: number; keyboard: boolean }>();
+  const openCardMenu = (id: string, x: number, y: number, keyboard: boolean) => {
+    setMenuId(undefined);
+    setCardMenu({ id, x, y, keyboard });
+  };
+  const onCardContextMenu = (id: string) => (event: ReactMouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    const box = event.currentTarget.getBoundingClientRect();
+    // A menu-key press reaches here with no pointer position: open at the card's corner instead.
+    const fromKey = event.clientX === 0 && event.clientY === 0;
+    openCardMenu(id, fromKey ? box.left + 16 : event.clientX, fromKey ? box.top + 16 : event.clientY, fromKey);
+  };
+  const onCardKeyDown = (id: string) => (event: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+    event.preventDefault();
+    const box = event.currentTarget.getBoundingClientRect();
+    openCardMenu(id, box.left + 16, box.top + 16, true);
+  };
+  const closeCardMenu = () => {
+    const back = cardMenu && document.activeElement?.closest('[data-testid="cd-context-menu"]') ? cardMenu.id : undefined;
+    setCardMenu(undefined);
+    if (back) document.querySelector<HTMLElement>(`[data-testid="cd-card-${back}"]`)?.focus();
+  };
+  // Opened from the keyboard, the first item takes the focus (as in the 「…」 menu).
+  useEffect(() => {
+    if (!cardMenu?.keyboard) return undefined;
+    const frame = requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-testid="cd-context-menu"] [role="menuitem"]')?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cardMenu]);
 
   // V420-UI-1: the card's menu closes like the app's other menus — a press outside it, Escape, a scroll or a resize.
   const focusMore = (id: string) => document.querySelector<HTMLElement>(`[data-testid="cd-more-${id}"]`)?.focus();
@@ -124,6 +157,7 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
   const deleted = deletedSampleIds(file).length;
   const countText = counts.all >= DRILL_RULES.showCapFrom ? `${counts.all} / ${DRILL_RULES.maxPacks}` : String(counts.all);
   const confirming = confirmId ? file.entries[confirmId] : undefined;
+  const cardMenuEntry = cardMenu ? file.entries[cardMenu.id] : undefined;
 
   const copyJson = async (entry: DrillEntry) => {
     setMenuId(undefined);
@@ -135,10 +169,9 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
     }
   };
 
-  return <section className="dojo hl cd" data-testid="cd-list">
+  return <><section className="dojo hl cd" data-testid="cd-list">
     <header className="hl-map-head">
       <div className="hl-map-title">
-        <span className="hl-kicker">アプリに無い練習を、その場で作って弾く</span>
         <h1>ドリルの一覧<small className="cd-count" data-testid="cd-count">{countText}</small></h1>
       </div>
       <div className="hl-map-pills">
@@ -183,7 +216,8 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
             ? [entry.pack.pattern.rh[0]!, ...(entry.pack.pattern.lh?.[0] === undefined ? [] : [entry.pack.pattern.lh[0]!])]
             : [];
           return <li key={entry.id} className="cd-cell">
-            <button type="button" className="cd-card" data-state={state} data-testid={`cd-card-${entry.id}`} onClick={() => onOpen(entry.id)}>
+            <button type="button" className="cd-card" data-state={state} data-testid={`cd-card-${entry.id}`} onClick={() => onOpen(entry.id)}
+              onContextMenu={onCardContextMenu(entry.id)} onKeyDown={onCardKeyDown(entry.id)}>
               <span className="cd-card-head">
                 <span className="cd-kind" data-kind={entry.pack.kind}>{kindLabel(entry.pack.kind)}</span>
                 <span className={`cd-state cd-state-${state}`}>{stateLabel(state)}</span>
@@ -199,7 +233,6 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
                   : state === "tomorrow"
                     ? `次は ⑤ ${STAGE_NAMES[entry.pack.kind][4]}（確かめ）`
                     : `次は ${stageTitle(entry.pack.kind, nextStage(entry.progress))}`}</span>
-                <span className="cd-card-last">{lastPlayedText(entry.progress.lastPlayedAt, now)}</span>
               </span>
             </button>
             <button type="button" className="cd-more" aria-label={`${entry.pack.title} の操作`} data-testid={`cd-more-${entry.id}`} aria-expanded={menuId === entry.id || undefined} onClick={() => setMenuId((current) => current === entry.id ? undefined : entry.id)}>
@@ -230,5 +263,13 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
       onConfirm={() => { if (confirmId) onDelete(confirmId); setConfirmId(undefined); }}
       onCancel={() => setConfirmId(undefined)}
     />
-  </section>;
+  </section>
+  {/* Outside the .dojo section, so the Chord Dojo button rule does not restyle the Vault's menu items. */}
+  {cardMenu && cardMenuEntry ? <ContextMenu x={cardMenu.x} y={cardMenu.y} testId="cd-context-menu" closeOnScroll onClose={closeCardMenu}
+    items={[
+      { label: "JSON をコピー", hint: "AI に直させる時に", onSelect: () => void copyJson(cardMenuEntry) },
+      { separator: true },
+      { label: "消す", danger: true, onSelect: () => setConfirmId(cardMenuEntry.id) },
+    ]} /> : null}
+  </>;
 }

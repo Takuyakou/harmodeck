@@ -145,7 +145,9 @@ test("P5.18 remains operable with reduced motion and an effective 200% scale", a
 
 test("P5.18.1 selects a preset and key before confirming a Vault source from Bassline Echo", async ({ page }) => {
   test.setTimeout(45_000);
-  await openApp(page);
+  // V432-RUN answer 7: Bassline Echo opens on a random question (V431-A) and keeps that preset's key; when the draw
+  // was Pop Four Chords in another key (E major: "E B C#m A"), the C major checks below failed. The seed fixes the draw.
+  await openApp(page, "?bassSeed=p5-18-1");
   await createSavedProgression(page, "P5.18.1 Bassline source picker");
   await openVault(page);
   await page.locator(".lv-vault-row").first().getByRole("button", { name: /開いて編集/ }).click();
@@ -155,7 +157,7 @@ test("P5.18.1 selects a preset and key before confirming a Vault source from Bas
   const selector = page.getByTestId("bassline-progression-select");
   await expect(bassline).toBeVisible();
   await expect(selector).toHaveValue("vault");
-  await expect(page.getByTestId("bassline-conditions")).toContainText("Vault進行");
+  await expect(page.getByTestId("bassline-conditions")).toContainText("Deck進行"); // V432-2 U16: the screen word is Deck now (was Vault)
 
   await selector.selectOption("generated");
   await expect(selector).toHaveValue("generated");
@@ -180,7 +182,7 @@ test("P5.18.1 selects a preset and key before confirming a Vault source from Bas
   await page.getByTestId("vault-progression-picker-candidate").first().click();
   await page.getByTestId("vault-progression-picker-confirm").click();
   await expect(selector).toHaveValue("vault");
-  await expect(page.getByTestId("bassline-conditions")).toContainText("Vault進行");
+  await expect(page.getByTestId("bassline-conditions")).toContainText("Deck進行"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(bassline).toBeVisible();
   await assertNoHorizontalOverflow(page);
 });

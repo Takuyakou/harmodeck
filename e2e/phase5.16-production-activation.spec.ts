@@ -87,6 +87,6 @@ test("Vault Detail opens Bass Practice in the production default", async ({ page
   await bassPracticeFromVault(page, "P5.16 production activation");
   const bassline = page.getByTestId("bassline-echo-view");
   await expect(bassline).toBeVisible();
-  await expect(page.getByTestId("bassline-conditions")).toContainText(/Vault進行/);
+  await expect(page.getByTestId("bassline-conditions")).toContainText(/Deck進行/); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("bassline-progression-select")).toHaveValue("vault");
 });

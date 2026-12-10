@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import {ChordCardMark,cardResult} from '../../components/practice/ChordCardResult';
 import {DojoBackButton} from './DojoBackButton';
 import {whiteKeysIn} from '../ear-practice/earKeyboardHeight';
@@ -153,7 +154,7 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
  useEffect(()=>{
   const handler=(e:KeyboardEvent)=>{
    if(e.target instanceof HTMLElement&&e.target.closest('input,select,textarea,button,summary,[role=region][tabindex]'))return;
-   if(document.querySelector('[role=dialog]'))return;
+   if(isBackgroundKeyBlocked(e))return;
    const k=e.key.toLowerCase(),s=stateRef.current;
    if(s.phase==='summary'){if(k==='enter'){e.preventDefault();again();}else if(k==='escape'){e.preventDefault();onBack();}return;}
    if(k==='escape'){e.preventDefault();quit();}
