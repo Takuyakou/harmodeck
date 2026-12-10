@@ -13,7 +13,7 @@
 
 **A Windows app that turns chord progressions you love into your own vocabulary.**
 
-HarmoDeck is a Windows desktop songwriting and practice companion built around three pillars: **Store (Vault)**, **Loop (Voicing Loop)**, and **Train (Chord Dojo, Harmony Lab, Ear & Bass)**. All data stays on your PC and is never sent outside.
+HarmoDeck is a Windows desktop songwriting and practice companion built around three pillars: **Store (Deck)**, **Loop (Voicing Loop)**, and **Train (Chord Dojo, Harmony Lab, Ear & Bass)**. All data stays on your PC and is never sent outside.
 
 *Formerly Loop Vault (existing data through v3.3.0 opens as-is).*
 
@@ -25,7 +25,7 @@ HarmoDeck is a Windows desktop songwriting and practice companion built around t
 
 ![Voicing Loop: current and next chord, hand fingerings, progression timeline, 88-key keyboard](docs/images/v3-voicing-loop.png)
 
-*Screenshots were captured with synthetic data created for this README. No personal Vault, MIDI or recordings are included.*
+*Screenshots were captured with synthetic data created for this README. No personal Deck contents, MIDI or recordings are included.*
 
 ![Demo: text to chord cards and a shape change → looping in Voicing Loop → one Chord Dojo question](docs/images/v3-demo.gif)
 
@@ -37,14 +37,14 @@ HarmoDeck is a Windows desktop songwriting and practice companion built around t
 
 <table>
 <tr>
-<th width="33%">1. Store<br><small>Capture &amp; Vault</small></th>
+<th width="33%">1. Store<br><small>Capture &amp; Deck</small></th>
 <th width="33%">2. Loop<br><small>Voicing Loop</small></th>
 <th width="33%">3. Train<br><small>Chord Dojo &amp; Custom Drill</small></th>
 </tr>
 <tr>
 <td valign="top">
 
-Import MIDI files or chord-chart text, refine notes, chord names and bar boundaries while listening, and keep the result in your Vault. Folders, custom ordering, key/degree/tag search and drag-and-drop MIDI export into a DAW are built in.
+Import MIDI files or chord-chart text, refine notes, chord names and bar boundaries while listening, and keep the result in the Deck. Folders, custom ordering, key/degree/tag search and drag-and-drop MIDI export into a DAW are built in.
 
 </td>
 <td valign="top">
@@ -61,7 +61,7 @@ Build chord and harmony vocabulary with the Guided Course, Standard Progressions
 </table>
 
 > [!TIP]
-> A MIDI keyboard is optional: capture, editing and every practice screen work with on-screen controls. Even with an empty Vault you can start right away from Chord Dojo, Harmony Lab or the three built-in sample progressions.
+> A MIDI keyboard is optional: capture, editing and every practice screen work with on-screen controls. Even with an empty Deck you can start right away from Chord Dojo, Harmony Lab or the three built-in sample progressions.
 
 ## Screens
 
@@ -89,11 +89,11 @@ Supports MIDI files and chord-chart text. Check part roles before analysis, then
 <tr>
 <td width="50%" valign="top">
 
-### Vault
+### Deck
 
 Filter by key, chord/degree search, favourites, source, length and tags. Preview the voicing on the right, then send the progression to your DAW, Voicing Loop, Chord Dojo or Bass Practice.
 
-<img src="docs/images/v3-vault.png" width="100%" alt="Vault">
+<img src="docs/images/v3-vault.png" width="100%" alt="Deck">
 
 </td>
 <td width="50%" valign="top">
@@ -143,12 +143,12 @@ Choose a file from **Assets** on the [latest release page](https://github.com/Ta
 
 1. Download and install the setup executable above
 2. On first launch, start from whichever fits you best:
-   - **Start with your own MIDI or chords**: Open **取り込む** (Capture), drop a MIDI file or type chord names, review the notes, save to **Vault**, and practise in **Voicing Loop**
-   - **Start playing right away without MIDI**: Even with an empty Vault, open **Chord Dojo** and jump straight into the Guided Course, Harmony Lab, Standard Progressions or 2-5-1 Master. The empty Vault also offers three sample progressions
+   - **Start with your own MIDI or chords**: Open **取り込む** (Capture), drop a MIDI file or type chord names, review the notes, save to the **Deck**, and practise in **Voicing Loop**
+   - **Start playing right away without MIDI**: Even with an empty Deck, open **Chord Dojo** and jump straight into the Guided Course, Harmony Lab, Standard Progressions or 2-5-1 Master. The empty Deck also offers three sample progressions
 3. Connect a MIDI keyboard from the **MIDI** button in the header (it reconnects automatically next time)
 
 > [!NOTE]
-> Your Vault, settings, practice history and recordings stay entirely on your PC. HarmoDeck does not send MIDI files or recordings to external servers or external AI services. Under **設定** (Settings) → **データ** (Data), you can inspect the storage folder, export/import your Vault and restore from automatic backups. All screenshots in this README were captured with synthetic data; no personal Vault, MIDI or recordings are used.
+> The Deck, settings, practice history and recordings stay entirely on your PC. HarmoDeck does not send MIDI files or recordings to external servers or external AI services. Under **設定** (Settings) → **データ** (Data), you can inspect the storage folder, export/import the Deck and restore from automatic backups. All screenshots in this README were captured with synthetic data; no personal Deck contents, MIDI or recordings are used.
 
 ---
 
@@ -192,7 +192,7 @@ See [docs/README.md](docs/README.md) for the design documents and records.
 
 ```bash
 npm ci
-npm run dev          # browser development (http://localhost:1420 / in-memory Vault)
+npm run dev          # browser development (http://localhost:1420 / in-memory Deck)
 npm run tauri -- dev # run as the Windows desktop app
 ```
 

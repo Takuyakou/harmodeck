@@ -347,7 +347,7 @@ function regenerateQueueExercise(item: ReviewQueueItem, source: PracticeAttempt)
 }
 
 function recoveryMessage(result: PracticeLoadResult): string | undefined {
-  if (result.recovery) return "練習データを検証できなかったため、別に分けて保管しました。Vault のデータは変わっていません。";
+  if (result.recovery) return "練習データを検証できなかったため、別に分けて保管しました。Deck のデータは変わっていません。";
   if (result.quarantine.length) return `無効な練習記録 ${result.quarantine.length} 件を別に分け、集計から外しました。`;
   return undefined;
 }

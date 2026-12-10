@@ -71,7 +71,6 @@
 .bp-btn[aria-pressed="true"] { border-color:rgb(167 156 255 / 55%); background:var(--bp-accent-soft); color:#fff; }
 .bp-btn:disabled { opacity:.45; cursor:not-allowed; }
 .bp-btn[data-tone="primary"] { height:44px; padding:0 22px; border:0; border-radius:12px; background:var(--lv-accent); color:#062a27; font-size:15px; font-weight:700; }
-.bp-btn[data-tone="primary"]:hover:not(:disabled) { background:var(--lv-accent); filter:brightness(1.06); }
 .bp-btn[data-tone="record"] { height:44px; padding:0 22px; border:0; border-radius:12px; background:#ee6b73; color:#fff; font-size:15px; font-weight:700; }
 .bp-btn[data-tone="record"]:hover:not(:disabled) { background:#ee6b73; filter:brightness(1.06); }
 .bp-btn kbd { font-family:var(--font-mono, ui-monospace, monospace); font-size:11px; opacity:.7; }

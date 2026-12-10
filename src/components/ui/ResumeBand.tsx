@@ -15,7 +15,7 @@ const SCREEN: Record<ResumeBandScreen, { mark: string; accent: string; onAccent:
  * P25 V13 (Resume.dc.html 「案」): one 56px row — the mark, 「続きから」 and the title on one line, the facts
  * as small tags, a rule, when it was played, the screen's own part and 「続ける」.
  */
-export function ResumeBand({ screen, testId, label, title, tags, when, note, extra, children }: {
+export function ResumeBand({ screen, testId, label, title, tags, when, note, children }: {
   readonly screen: ResumeBandScreen;
   readonly testId: string;
   readonly label: string;
@@ -26,8 +26,6 @@ export function ResumeBand({ screen, testId, label, title, tags, when, note, ext
   readonly when?: ReactNode;
   /** A status word (読み込み中 / 今は開けません), before `when`. */
   readonly note?: ReactNode;
-  /** The screen's own right-hand part (Chord Dojo's 「ほかの最近」). */
-  readonly extra?: ReactNode;
   /** The 「続ける Enter」. */
   readonly children: ReactNode;
 }) {
@@ -51,7 +49,6 @@ export function ResumeBand({ screen, testId, label, title, tags, when, note, ext
         {when}
       </span>
     </>}
-    {extra === undefined ? null : <div className="lv-resume-band-extra">{extra}</div>}
     <div className="lv-resume-band-action">{children}</div>
   </section>;
 }

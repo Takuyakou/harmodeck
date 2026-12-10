@@ -37,7 +37,11 @@ const tone = vi.hoisted(() => {
     getContext: () => ({ state: state.running ? "running" : "suspended" }),
   };
 });
-vi.mock("tone", () => ({ getContext: tone.getContext, start: tone.start }));
+vi.mock("tone", () => ({
+  getContext: tone.getContext,
+  start: tone.start,
+  ToneAudioNode: class {}, // V432-VL3: monitorSoftClip.ts extends it at import; nothing here builds one
+}));
 
 import {
   __setGlobalMidiMonitorFactory,
@@ -195,6 +199,19 @@ describe("the app-wide keyboard sound", () => {
     releaseClaim();
     disposeGlobalMidiMonitor();
     expect(monitor.disposed).toBe(1);
+    expect(isGlobalMidiMonitorRunning()).toBe(false);
+  });
+
+  it("review #19: an instrument thrown away is not built again when a screen lets go of the sound later", async () => {
+    connect();
+    startGlobalMidiMonitor();
+    await flush();
+    const releaseClaim = claimMidiMonitor();
+    // The app lets go first (the shell unmounts before the screen inside it gives its claim back).
+    disposeGlobalMidiMonitor();
+    releaseClaim();
+    await flush();
+    expect(built).toHaveLength(1);
     expect(isGlobalMidiMonitorRunning()).toBe(false);
   });
 

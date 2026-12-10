@@ -7,6 +7,7 @@ import type { VaultStoreState } from "./vaultStore";
 import {
   isTauriRuntime,
   registerBrowserCloseGuard,
+  registerCloseGuards,
   registerTauriCloseGuard,
   shouldBlockClose,
 } from "./closeGuard";
@@ -135,6 +136,18 @@ describe("close guards", () => {
 
     expect(stop).toHaveBeenCalledOnce();
     cleanup();
+  });
+
+  it("review #28: a Tauri close listener that arrives after the cleanup is removed at once", async () => {
+    tauriMocks.isTauri.mockReturnValue(true);
+    const unlisten = vi.fn();
+    let resolve: ((value: () => void) => void) | undefined;
+    tauriMocks.onCloseRequested.mockImplementation(() => new Promise<() => void>((done) => { resolve = done; }));
+    const cleanup = registerCloseGuards(storeFrom(() => state({})));
+    cleanup();
+    await vi.waitFor(() => expect(resolve).toBeDefined());
+    resolve?.(unlisten);
+    await vi.waitFor(() => expect(unlisten).toHaveBeenCalledOnce());
   });
 
   it("keeps playback running when a Tauri close is aborted after flush failure", async () => {
@@ -339,6 +352,93 @@ describe("close guards", () => {
     expect(tauriMocks.message).not.toHaveBeenCalled();
     expect(tauriMocks.invoke).toHaveBeenCalledWith("exit_app");
   });
+  it.each([
+    [[true, true], true],
+    [[true, false], false],
+  ])("review #34 asks every screen with unsaved edits in turn before closing (answers %j, exits %s)", async (answers, exits) => {
+    tauriMocks.isTauri.mockReturnValue(true);
+    for (const answer of answers) tauriMocks.ask.mockResolvedValueOnce(answer);
+    let closeHandler: CloseRequestHandler | undefined;
+    tauriMocks.onCloseRequested.mockImplementation(async (handler: CloseRequestHandler) => {
+      closeHandler = handler;
+      return () => undefined;
+    });
+    vi.spyOn(playbackController, "stop").mockImplementation(() => undefined);
+    const cleanups = ["First screen", "Second screen"].map((title) => registerCloseBlocker({
+      title,
+      message: `${title}: discard?`,
+      confirmLabel: "Discard",
+      cancelLabel: "Cancel",
+    }));
+    await registerTauriCloseGuard(storeFrom(() => state({ unsaved: false })));
+
+    await closeHandler?.({ preventDefault: vi.fn() });
+
+    expect(tauriMocks.ask.mock.calls.map(([message]) => message)).toEqual(["First screen: discard?", "Second screen: discard?"]);
+    if (exits) expect(tauriMocks.invoke).toHaveBeenCalledWith("exit_app");
+    else expect(tauriMocks.invoke).not.toHaveBeenCalled();
+    for (const cleanup of cleanups) cleanup();
+  });
+
+  it("review #15 a close confirm that fails does not leave the window unable to close", async () => {
+    tauriMocks.isTauri.mockReturnValue(true);
+    tauriMocks.ask.mockRejectedValueOnce(new Error("synthetic dialog failure")).mockResolvedValue(false);
+    let closeHandler: CloseRequestHandler | undefined;
+    tauriMocks.onCloseRequested.mockImplementation(async (handler: CloseRequestHandler) => {
+      closeHandler = handler;
+      return () => undefined;
+    });
+    const cleanupBlocker = registerCloseBlocker({
+      title: "Unsaved",
+      message: "Discard changes?",
+      confirmLabel: "Discard",
+      cancelLabel: "Cancel",
+    });
+    await registerTauriCloseGuard(storeFrom(() => state({ unsaved: false })));
+
+    await expect(closeHandler?.({ preventDefault: vi.fn() })).rejects.toThrow("synthetic dialog failure");
+    await closeHandler?.({ preventDefault: vi.fn() });
+
+    expect(tauriMocks.ask).toHaveBeenCalledTimes(2);
+    expect(tauriMocks.invoke).not.toHaveBeenCalled();
+    cleanupBlocker();
+  });
+
+  it("review #3 waits for a save still being written before it exits the desktop app", async () => {
+    tauriMocks.isTauri.mockReturnValue(true);
+    let closeHandler: CloseRequestHandler | undefined;
+    tauriMocks.onCloseRequested.mockImplementation(async (handler: CloseRequestHandler) => {
+      closeHandler = handler;
+      return () => undefined;
+    });
+    vi.spyOn(playbackController, "stop").mockImplementation(() => undefined);
+    const order: string[] = [];
+    tauriMocks.invoke.mockImplementation(async (command: string) => {
+      if (command === "exit_app") order.push("exit");
+    });
+    let releaseWrite!: () => void;
+    const write = new Promise<void>((resolve) => { releaseWrite = resolve; });
+    // The size-recovery commit writes with `saving` on and `unsaved` off.
+    let currentState = state({ saving: true, unsaved: false });
+    const flush = vi.fn(async () => {
+      await write;
+      order.push("written");
+      currentState = state({ saving: false, unsaved: false, flush });
+    });
+    currentState = state({ saving: true, unsaved: false, flush });
+    await registerTauriCloseGuard(storeFrom(() => currentState));
+
+    const closing = closeHandler?.({ preventDefault: vi.fn() });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    releaseWrite();
+    await closing;
+
+    expect(order).toEqual(["written", "exit"]);
+    expect(tauriMocks.message).not.toHaveBeenCalled();
+  });
+
   it.each([false,true])('flushes edits saved by the close dialog and keeps the window open on failure: %s',async(fail)=>{
     tauriMocks.isTauri.mockReturnValue(true);
     let closeHandler:CloseRequestHandler|undefined;
@@ -365,8 +465,9 @@ describe("shouldBlockClose", () => {
     expect(shouldBlockClose(state({ unsaved: true }))).toBe(true);
   });
 
-  it("does not block close for saving status alone", () => {
-    expect(shouldBlockClose(state({ saving: true, unsaved: false }))).toBe(false);
+  // review #3 (V432-R): a write still in flight blocks the close too (it used to be `unsaved` alone).
+  it("blocks close while a save is still being written", () => {
+    expect(shouldBlockClose(state({ saving: true, unsaved: false }))).toBe(true);
   });
 });
 

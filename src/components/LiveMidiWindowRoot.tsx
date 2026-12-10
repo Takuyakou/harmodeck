@@ -7,7 +7,9 @@ import {
   sendLiveMidiCommand,
   type LiveMidiWindowSnapshot,
 } from "../liveMidi/windowProtocol";
+import { GlobalBpmProvider } from "./GlobalBpmProvider";
 import { LiveMidiMiniMode } from "./LiveMidiMiniMode";
+import { PreviewSoundProvider } from "./PreviewSoundProvider";
 import { SelectMenuHost } from "./ui/SelectMenuHost";
 
 export function LiveMidiWindowRoot() {
@@ -74,8 +76,10 @@ export function LiveMidiWindowRoot() {
     );
   }
 
+  // V432-1 U9: the ▶ of the played chords uses the saved common BPM and the app's sound in this window too.
   return (
-    <>
+    <GlobalBpmProvider>
+    <PreviewSoundProvider>
       <LiveMidiMiniMode
         copy={appCopy.ja.liveMidi}
         snapshot={snapshot}
@@ -87,6 +91,7 @@ export function LiveMidiWindowRoot() {
         onRemoveHistoryEntry={(id) => { void sendLiveMidiCommand({ type: "remove-history-entry", id }); }}
       />
       {selectMenuHost}
-    </>
+    </PreviewSoundProvider>
+    </GlobalBpmProvider>
   );
 }

@@ -39,7 +39,7 @@ test("V420-REL 1-8: add11 reads, and the 9th never sounds", async ({ page }) => 
   // Saved and opened again: the name and the sound are the same.
   await capture.getByTestId("text-progression-name").fill("add11 の確認");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault", { timeout: 30_000 });
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck", { timeout: 30_000 }); // V432-2 U16: the screen word is Deck now (was Vault)
   const preview = page.getByTestId("vault-preview");
   await expect(preview).toContainText("Gm7(add11)");
   await preview.getByRole("button", { name: /開いて編集/ }).click();

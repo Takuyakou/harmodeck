@@ -50,8 +50,9 @@ test("the home shows the record counts, the drill best and the ear score, and wr
   await expect(page.getByTestId("home-ear-last")).toHaveText("100");
   await expect(page.getByTestId("home-resume")).toContainText("定番の進行");
   await expect(page.getByTestId("home-resume")).toContainText("C");
-  await expect(page.getByTestId("home-recent-0")).toBeVisible();
-  await expect(page.getByTestId("home-recent-1")).toBeVisible();
+  // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
+  await expect(page.getByTestId("home-recent-0")).toHaveCount(0);
+  await expect(page.getByTestId("home-resume")).not.toContainText("ほかの最近");
   const after = await page.evaluate((keys) => Object.fromEntries(Object.values(keys).map((key) => [key, localStorage.getItem(key)])), KEYS);
   expect(after).toEqual(before); // the home reads the records; only its own recent setting may change, and it does not here
   // The resume opens the saved condition at its start (nothing is timed yet).

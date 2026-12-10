@@ -53,7 +53,8 @@ describe("whole-Vault 16 MiB aggregate budget", () => {
   it("accepts the exact byte ceiling and rejects one byte over with a path-free error", () => {
     expect(() => assertVaultSerializedByteLength(MAX_EXTERNAL_VAULT_BYTES)).not.toThrow();
     expect(() => assertVaultSerializedByteLength(MAX_EXTERNAL_VAULT_BYTES + 1)).toThrowError(
-      "Vault exceeds Loop Vault's 16 MiB storage limit.",
+      // V432-RUN answer 18 (author's decision): the user-visible error text says Deck / HarmoDeck.
+      "Deck exceeds HarmoDeck's 16 MiB storage limit.",
     );
   });
 

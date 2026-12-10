@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { playbackController } from "../../audio/playbackController";
 import { defaultLiveMidiStore } from "../../liveMidi/defaultLiveMidiStore";
@@ -533,7 +534,7 @@ export function GuidedPracticeView({ material, progressions, onExit, onChangeMat
     const handler = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.repeat) return;
       if (event.target instanceof HTMLElement && event.target.closest("input,select,textarea")) return;
-      if (document.querySelector("[role=dialog]")) return;
+      if (isBackgroundKeyBlocked(event)) return;
       if (previewing || tempoRunning) {
         event.preventDefault();
         playbackController.stop();

@@ -8,7 +8,8 @@ import {installPreviewFadeLab} from "./testing/previewFadeLab";
 import {installAudioTapProbe} from "./testing/audioTapProbe";
 import {installPcmTapProbe} from "./testing/pcmTapProbe";
 import {installMidiMonitorLevelProbe} from "./testing/midiMonitorLevelProbe";
-if(import.meta.env.VITE_P527_E2E_FIXTURE === "1"){installP12Fixture();installPreviewFadeLab();installAudioTapProbe();installPcmTapProbe();installMidiMonitorLevelProbe();}
+import {installElectricPianoNoteProbe} from "./testing/electricPianoNoteProbe";
+if(import.meta.env.VITE_P527_E2E_FIXTURE === "1"){installP12Fixture();installPreviewFadeLab();installAudioTapProbe();installPcmTapProbe();installMidiMonitorLevelProbe();installElectricPianoNoteProbe();}
 
 const isLiveMidiWindow = new URLSearchParams(window.location.search).get("window") === "live-midi";
 // P8.9 component gallery: `?gallery` in development builds and the p89:screens build

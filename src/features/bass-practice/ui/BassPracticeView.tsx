@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { Select } from "../../../components/ui/controls";
 import { useEchoActive } from "./EchoPracticeFrame";
 import {
@@ -389,7 +390,7 @@ function DegreeSessionWorkspace({
   const active = useEchoActive();
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!active || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditableTarget(event.target)) return;
+      if (!active || event.repeat || isBackgroundKeyBlocked(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditableTarget(event.target)) return;
       const key = event.key.toLowerCase();
       let handled = true;
       if (key === "escape") { if (takeRunning) take.stop(); else { take.stopPlayback(); session.stopPlayback(); } }

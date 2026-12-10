@@ -725,6 +725,29 @@ describe("chord preview instruments", () => {
     expect(setPreviewMidiNotesBpm(90)).toBe(false);
   });
 
+  it("V432 review #19: a BPM that is not a finite number plays nothing and ends (its window timer never stopped)", async () => {
+    for (const bpm of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      for (const dynamicTempo of [false, true]) {
+        tone.setAudioNow(0);
+        const started = vi.fn();
+        const ended = vi.fn();
+        const polySynthCount = tone.polySynths.length;
+        await previewMidiNotes(
+          [{ pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }],
+          bpm, "clean-bass", { onStarted: started, onEnded: ended }, undefined, { dynamicTempo },
+        );
+        tone.setAudioNow(60);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(ended).toHaveBeenCalledWith("completed");
+        expect(started).not.toHaveBeenCalled();
+        for (const synth of tone.polySynths.slice(polySynthCount)) {
+          expect(synth.triggerAttackRelease).not.toHaveBeenCalled();
+          expect(synth.triggerAttack).not.toHaveBeenCalled();
+        }
+      }
+    }
+  });
+
   it("keeps note offsets on the audio clock when the rolling timer stalls", async () => {
     tone.setAudioNow(10);
     await previewMidiNotes([
@@ -907,6 +930,53 @@ describe("chord preview instruments", () => {
     for (const sampler of [...tone.samplers.slice(samplerCount)]) expect(sampler.releaseAll).toHaveBeenCalledWith(4);
     instrument.dispose();
     for (const sampler of [...tone.samplers.slice(samplerCount)]) expect(sampler.dispose).toHaveBeenCalledOnce();
+  });
+
+  it("review #19: a pitch struck again at another velocity layer leaves no layer held once every strike is released", async () => {
+    const samplerCount = tone.samplers.length;
+    const instrument = await createPreviewInstrument("electric-piano");
+    const samplers = tone.samplers.slice(samplerCount);
+    const soft = samplers[layerIndexFor(0.3)]!;
+    const loud = samplers[layerIndexFor(1)]!;
+    expect(soft).not.toBe(loud);
+    // soft strike, loud strike of the same key, then a release for each strike
+    instrument.triggerAttack?.("C4", 1, 0.3);
+    instrument.triggerAttack?.("C4", 2, 1);
+    instrument.triggerRelease?.("C4", 3);
+    instrument.triggerRelease?.("C4", 4);
+    expect(soft.triggerAttack).toHaveBeenCalledWith("C4", 1, expect.any(Number));
+    expect(loud.triggerAttack).toHaveBeenCalledWith("C4", 2, expect.any(Number));
+    expect(soft.triggerRelease).toHaveBeenCalledWith("C4", 3);
+    expect(loud.triggerRelease).toHaveBeenCalledWith("C4", 4);
+    // loud first, then soft, released in the same two steps
+    instrument.triggerAttack?.("D4", 5, 1);
+    instrument.triggerAttack?.("D4", 6, 0.3);
+    instrument.triggerRelease?.("D4", 7);
+    instrument.triggerRelease?.("D4", 8);
+    expect(loud.triggerRelease).toHaveBeenCalledWith("D4", 7);
+    expect(soft.triggerRelease).toHaveBeenCalledWith("D4", 8);
+    instrument.dispose();
+  });
+
+  it("review #19: a Text preview striking one key again at another velocity releases the strikes on both layers", async () => {
+    tone.setAudioNow(0);
+    const samplerCount = tone.samplers.length;
+    await previewMidiNotes([
+      { pitch: 60, startBeat: 0, durationBeats: 2, velocity: 30 },
+      { pitch: 60, startBeat: 1, durationBeats: 2, velocity: 120 },
+    ], 120, "electric-piano", {}, undefined, { dynamicTempo: true });
+    const soft = tone.samplers[samplerCount + layerIndexFor(30)]!;
+    const loud = tone.samplers[samplerCount + layerIndexFor(120)]!;
+    expect(soft).not.toBe(loud);
+    for (const at of [0.5, 1, 1.5, 2]) {
+      tone.setAudioNow(at);
+      await vi.advanceTimersByTimeAsync(30);
+    }
+    expect(soft.triggerAttack).toHaveBeenCalledWith("C4", 0, expect.any(Number));
+    expect(loud.triggerAttack).toHaveBeenCalledWith("C4", 0.5, expect.any(Number));
+    expect(soft.triggerRelease).toHaveBeenCalledWith("C4", 1);
+    expect(loud.triggerRelease).toHaveBeenCalledWith("C4", 1.5);
+    stopPreview();
   });
 
   it("V431-C: a scheduled note never goes to the Sampler that holds the same pitch (its own release would cut the held one)", () => {

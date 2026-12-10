@@ -96,6 +96,8 @@ test("Degree Echo shortcuts ignore form focus and key repeat", async ({ page }) 
   await expect(listensLeft).toHaveText("あと 2 回聴ける");
   await expect(view).toHaveAttribute("data-practice-state", "ready");
 
+  // review #29: the 条件 panel stays open (a small panel, not a dialog over the screen) and Space still works.
+  await expect(page.getByRole("dialog", { name: "度数の条件" })).toBeVisible();
   // Outside a form, Space plays the sample — the stage's version of the old 「フレーズを再生」 shortcut.
   await page.locator("#main-content").focus();
   await page.keyboard.press("Space");

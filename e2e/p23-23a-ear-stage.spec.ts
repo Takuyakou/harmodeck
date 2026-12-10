@@ -53,6 +53,10 @@ async function playWrong(page: Page, notes: readonly number[], words: RegExp) {
   await midi(page, [...notes], true, 10);
   await page.waitForTimeout(60);
   await midi(page, [...notes], false, 0);
+  // V432-RUN answer 7: the release is judged on the screen's next 10 ms tick. The same words may already be on show
+  // (the same shape twice), so wait past that tick too: keys of the next shape pressed before it are already down
+  // when the judgement makes a new taker, which ignores them until all keys are up, so that shape was never judged.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
   await expect(page.getByTestId("ear-feedback")).toContainText(words, { timeout: 5000 });
 }
 

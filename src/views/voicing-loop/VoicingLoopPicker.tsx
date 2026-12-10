@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, Pencil } from "lucide-react";
 import { FavoriteIcon, PlayIcon, SearchIcon, StopIcon } from "../../components/icons";
@@ -157,7 +158,7 @@ export function VoicingLoopPicker({
   // L9: Space and Enter belong to the search box while it has the keyboard.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing) return;
+      if (event.defaultPrevented || isBackgroundKeyBlocked(event)) return;
       const target = event.target;
       // L9: the search box keeps Space and Enter; a focused control keeps its own Enter/Space.
       if (target instanceof Element && target.closest("input, textarea, select, [contenteditable], [role='dialog'], button, a[href], summary, [role='button'], [role='radio']")) return;
@@ -590,14 +591,14 @@ function unavailableLine(reason: NonNullable<VoicingLoopVaultCandidate["unavaila
 /** The full reason (the row's tooltip keeps the whole sentence, e.g. the 256-chord limit). */
 function unavailableTitle(reason: NonNullable<VoicingLoopVaultCandidate["unavailableReason"]>): string {
   const ja: Partial<Record<NonNullable<VoicingLoopVaultCandidate["unavailableReason"]>, string>> = {
-    "practice-capacity": "練習グループ数が256を超えています。Vaultの保存データは保持されます。",
-    "resource-budget": "再生時間・拍数・イベント数の安全上限を超えています。Vaultの保存データは保持されます。",
+    "practice-capacity": "練習グループ数が256を超えています。Deckの保存データは保持されます。",
+    "resource-budget": "再生時間・拍数・イベント数の安全上限を超えています。Deckの保存データは保持されます。",
     "unsupported-meter": "この拍子はVoicing Loopで練習できません。",
     "invalid-bpm": "BPMが対応範囲外です。",
     "invalid-key": "キー情報を練習用に解釈できません。",
     "empty-progression": "練習できるコードがありません。",
     "invalid-selection": "この練習の形では開けません。",
-    "invalid-reference": "Vaultの進行が見つかりません。",
+    "invalid-reference": "Deckの進行が見つかりません。",
     "source-unavailable": "元の MIDI がありません。",
   };
   return ja[reason] ?? "この進行は練習できません。";

@@ -19,7 +19,9 @@ export class LapRecordsRepository{
  private blocked=true;
  private queue:Promise<unknown>=Promise.resolve();
  constructor(private readonly storage:PracticeStorage,private readonly schema:LapRecordsSchema,private readonly app:string){}
- async load():Promise<LapRecords>{
+ /** review #26: a load waits for the reads and writes before it (two at once restored a broken file twice). */
+ load():Promise<LapRecords>{const result=this.queue.then(()=>this.read());this.queue=result.catch(()=>undefined);return result;}
+ private async read():Promise<LapRecords>{
   const raw=await this.storage.readCommitted();this.current=raw;this.blocked=true;
   if(raw){
    let version:unknown,schemaVersion:unknown;try{const envelope=JSON.parse(raw.contents);version=envelope.fileVersion;schemaVersion=envelope.version;}catch{/* retain and inspect validated backups */}
@@ -55,7 +57,7 @@ export class LapRecordsRepository{
   return this.mutate(file=>{const merged=structuredClone(file);for(const [id,byKey] of Object.entries(laps))for(const [key,value] of Object.entries(byKey??{})){const prior=merged.laps[id]?.[key];if(!prior||prior.count<value.count){merged.laps[id]??={};merged.laps[id]![key]=value;}}return merged;});
  }
  private mutate(update:(file:LapRecords)=>LapRecords){
-  const result=this.queue.then(async()=>{const file=await this.load();if(this.blocked)throw new Error('完奏記録の復旧が必要です。');const next=update(file);if(JSON.stringify(file)===JSON.stringify(next))return file;return this.persist(next);});
+  const result=this.queue.then(async()=>{const file=await this.read();if(this.blocked)throw new Error('完奏記録の復旧が必要です。');const next=update(file);if(JSON.stringify(file)===JSON.stringify(next))return file;return this.persist(next);});
   this.queue=result.catch(()=>undefined);return result;
  }
 }

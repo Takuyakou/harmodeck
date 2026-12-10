@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import * as Tone from "tone";
-import { analyzeSamples, type DropoutRun } from "./pcmAnalysis";
+import { analyzeSamples, quantumBreak, type DropoutRun } from "./pcmAnalysis";
 import workletSource from "./pcmTapWorklet.js?raw";
 
 /**
@@ -44,6 +44,12 @@ export interface PcmQuanta {
   readonly startFrame: number;
   readonly stopFrame: number;
   readonly skipped: number;
+  /**
+   * V432-R H: "" when the recorded quanta follow each other by the worklet's render count and `currentFrame`
+   * (`quantumBreak`); otherwise what broke. A recording with a break is invalid: neither "no clicks" nor a failure,
+   * it is taken again.
+   */
+  readonly gap: string;
 }
 
 export interface PcmMetrics {
@@ -84,12 +90,17 @@ export interface PcmTap {
    */
   readWindow(fromMs: number, toMs?: number): PcmMetrics;
   readWindowPre(fromMs: number, toMs?: number): PcmMetrics;
+  /** V432-VL3: one channel of the last recording before ("pre") or after ("post") the soft clip, in ms from its first sample. */
+  rawChannel(tap: "pre" | "post", channel: "L" | "R", fromMs: number, toMs: number): readonly number[];
   debug(): Record<string, unknown>;
 }
 
 interface Quantum {
   readonly left: Float32Array;
   readonly right: Float32Array;
+  /** V432-R H: the worklet's render count and `currentFrame` for this quantum (`quantumBreak`). */
+  readonly call?: number;
+  readonly frame?: number;
 }
 
 type WorkletMessage =
@@ -104,6 +115,7 @@ interface TapState {
   sampleRate: number;
   quanta: Quantum[];
   skipped: number;
+  gap: string;
   firstCall: number;
   lastCall: number;
   startedAt: number;
@@ -131,6 +143,7 @@ export function installPcmTapProbe(): void {
     sampleRate: 48_000,
     quanta: [],
     skipped: 0,
+    gap: "",
     firstCall: 0,
     lastCall: 0,
     startedAt: 0,
@@ -186,7 +199,7 @@ export function installPcmTapProbe(): void {
       state.skipped += 1;
       return;
     }
-    state.quanta.push({ left: message.left, right: message.right });
+    state.quanta.push({ left: message.left, right: message.right, call: message.call, frame: message.frame });
   };
 
   /** The node is made once per context and per source; the module is added once. */
@@ -300,6 +313,7 @@ export function installPcmTapProbe(): void {
         startFrame: state.startFrame,
         stopFrame: state.stopFrame,
         skipped: state.skipped,
+        gap: state.gap,
       },
     };
   };
@@ -353,6 +367,7 @@ export function installPcmTapProbe(): void {
           state.accepting = false;
           state.quanta = [];
           state.skipped = 0;
+          state.gap = "";
           state.lastRaw = new Float32Array(0);
           state.firstFrame = -1;
           state.error = "";
@@ -386,6 +401,7 @@ export function installPcmTapProbe(): void {
           : 0;
         state.delta = Math.abs(state.quanta.length - state.expected);
         state.clockJump = "";
+        state.gap = quantumBreak(state.quanta, QUANTUM_FRAMES);
         if (!answered) return emptyMetrics(state, "the PCM tap's worklet did not answer when it was stopped");
         if (state.quanta.length === 0) return emptyMetrics(state, "the PCM tap received no render quanta");
         if (state.delta > 1) {
@@ -422,6 +438,16 @@ export function installPcmTapProbe(): void {
       readWindow(fromMs: number, toMs?: number): PcmMetrics {
         return windowMetrics(state, fromMs, toMs);
       },
+      rawChannel(channel: "L" | "R", fromMs: number, toMs: number): readonly number[] {
+        const first = Math.max(0, Math.round((fromMs / 1000) * state.sampleRate));
+        const last = Math.min(state.quanta.length * QUANTUM_FRAMES, Math.round((toMs / 1000) * state.sampleRate));
+        const out: number[] = [];
+        for (let frame = first; frame < last; frame += 1) {
+          const quantum = state.quanta[Math.floor(frame / QUANTUM_FRAMES)]!;
+          out.push((channel === "L" ? quantum.left : quantum.right)[frame % QUANTUM_FRAMES]!);
+        }
+        return out;
+      },
       debug(): Record<string, unknown> {
         return {
           quanta: state.quanta.length,
@@ -430,6 +456,7 @@ export function installPcmTapProbe(): void {
           rendered: state.rendered,
           clockJump: state.clockJump,
           skipped: state.skipped,
+          gap: state.gap,
           startedAt: state.startedAt,
           stoppedAt: state.stoppedAt,
           sampleRate: state.sampleRate,
@@ -453,6 +480,8 @@ export function installPcmTapProbe(): void {
     readWindowPre: (fromMs: number, toMs?: number) => preClip.readWindow(fromMs, toMs),
     rawPre: (fromMs?: number, toMs?: number) => preClip.rawWindow(fromMs, toMs),
     rawWindow: (fromMs?: number, toMs?: number) => destination.rawWindow(fromMs, toMs),
+    rawChannel: (tap: "pre" | "post", channel: "L" | "R", fromMs: number, toMs: number) =>
+      (tap === "pre" ? preClip : destination).rawChannel(channel, fromMs, toMs),
     debug: () => destination.debug(),
   };
 }

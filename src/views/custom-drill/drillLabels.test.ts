@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calibrationText, cardMeta, kindLabel, lastPlayedText, shapeLabel, stateLabel } from "./drillLabels";
+import { calibrationText, cardMeta, kindLabel, shapeLabel, stateLabel } from "./drillLabels";
 import type { CompingPackV1 } from "../../domain/customDrill/types";
 
 const pack = (over: Partial<CompingPackV1> = {}): CompingPackV1 => ({
@@ -16,14 +16,6 @@ describe("Custom Drill's words", () => {
   it("names the two kinds", () => {
     expect(kindLabel("comping")).toBe("バッキング");
     expect(kindLabel("sequence")).toBe("単音ライン");
-  });
-
-  it("says when it was last played (today / yesterday / n days / never)", () => {
-    const now = new Date("2026-12-05T12:00:00.000Z");
-    expect(lastPlayedText("2026-12-05T01:00:00.000Z", now)).toBe("最後に弾いた日 今日");
-    expect(lastPlayedText("2026-12-04T01:00:00.000Z", now)).toBe("最後に弾いた日 昨日");
-    expect(lastPlayedText("2026-12-02T01:00:00.000Z", now)).toBe("最後に弾いた日 3日前");
-    expect(lastPlayedText(undefined, now)).toBe("まだ弾いていません");
   });
 
   it("writes the card's meta line, with swing only when there is some", () => {

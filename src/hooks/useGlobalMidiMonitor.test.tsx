@@ -36,6 +36,7 @@ vi.mock("../audio/midiMonitorMutePreference", () => ({
 vi.mock("tone", () => ({
   getContext: () => ({ state: "running" }),
   start: async () => undefined,
+  ToneAudioNode: class {}, // V432-VL3: monitorSoftClip.ts extends it at import; nothing here builds one
 }));
 
 import { useGlobalMidiMonitor } from "./useGlobalMidiMonitor";

@@ -1,4 +1,12 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { openDojo } from "./helpers/p12";
+import { openTextCapture } from "./helpers/app";
+import { getDrillSpec } from "../src/domain/harmonyLab/curriculum/allUnits";
+import { readDrillChart } from "../src/domain/customDrill/chart";
+import { buildDrillTimeline } from "../src/domain/customDrill/timeline";
+import { SAMPLE_PACKS } from "../src/domain/customDrill/samples";
 
 /**
  * V431-C: the chord changes of a plain run-through, in every place a progression is played, in both sounds.
@@ -16,7 +24,9 @@ import { expect, test, type Page } from "@playwright/test";
  */
 
 type Sound = "piano" | "electric-piano";
-type Scene = "editor" | "voicing-loop" | "voicing-loop-keep" | "home" | "vault-menu" | "midi-keyboard";
+type Scene = "editor" | "voicing-loop" | "voicing-loop-keep" | "home" | "vault-menu" | "midi-keyboard"
+  // V432-R J: the other places a progression is played through, measured the same way.
+  | "jazz" | "ear" | "custom-drill" | "harmony-lab" | "capture-text";
 
 const SOUND_KEY = "loop-vault:preview-sound:v1";
 const COLLECT = process.env.LV_V431C_COLLECT === "1";
@@ -27,6 +37,18 @@ const P104_VOICINGS = [[48, 60, 64, 67], [53, 60, 65, 69], [43, 59, 62, 67], [45
 const VOICING_VOICINGS = [[48, 55, 59], [50, 57, 60]] as const;
 /** The Voicing Loop's vl10-keep fixture: card 2 keeps card 1's voicing (every note a common tone), then cards 3 and 4. */
 const KEEP_VOICINGS = [[57, 65, 72, 75, 77, 79, 84], [57, 65, 72, 75, 77, 79, 84], [42, 52, 56, 59], [50, 57, 60]] as const;
+/** V432-R J: the first Jazz progression's cards, in its own key (the listening sounds every note of each card). */
+const JAZZ_001_VOICINGS = (JSON.parse(readFileSync(fileURLToPath(new URL("../src/domain/chordDojo/jazzProgressions.json", import.meta.url)), "utf-8")) as { progressions: { id: string; events: { expectedPitches: number[] }[] }[] })
+  .progressions.find((progression) => progression.id === "jazz-progressions-001")!.events.map((event) => event.expectedPitches);
+/** V432-R J: the pad chords of Custom Drill's sequence sample at its own tempo (stage 1). */
+const CUSTOM_DRILL_PADS = (() => {
+  const pack = SAMPLE_PACKS.find((sample) => sample.id === "sample-thirds")!.pack;
+  const chart = readDrillChart(pack.chart, pack.timeSignature, pack.slotsPerBeat, { minBars: 1, maxBars: 16 });
+  if (!("chords" in chart)) throw new Error("the sample's chart reads");
+  return buildDrillTimeline(pack, chart, { bpm: pack.bpm }).sounds.filter((sound) => sound.part === "pad").map((sound) => [...sound.notes]);
+})();
+/** V432-R J: the Harmony Lab's first unit, I-IV-V-I in the drill's first key. */
+const HARMONY_LAB_VOICINGS = getDrillSpec("triad-foundation", "i-iv-v-i", 0)!.steps.map((step) => [...step.expectedVoicing]);
 
 /**
  * The lowest dip v4.3.0 (ea78f0b8's src) gave in each scene, cut to two places (LV_V431C_COLLECT=1 runs of the
@@ -42,6 +64,15 @@ const V430_DIP_FLOOR: Record<Scene, Record<Sound, number>> = {
   // MIDI: the lowest of four v4.3.0 runs (0.701 and 0.219). The piano's F→G gives 0.216–0.22 from ecdfb067 on
   // (before V431-C; the keyboard's struck velocity and soft clip of v4.3.1), against 0.219–0.241 in v4.3.0.
   "midi-keyboard": { "electric-piano": 0.7, piano: 0.21 },
+  // V432-R J: the lowest dip of each new scene in v4.3.0 (8f97e84f); the Jazz listening's in v4.3.1 (6311b674), the
+  // version the author heard it in (LV_V431C_COLLECT=1 runs; the table is in V432-RUN-report.md, J).
+  // Jazz (v4.3.1: 0.605 / 0.155) and the ear practice (v4.3.0: 0.007 / 0.043; its chords died away at 92%), Custom Drill
+  // (0.593 / 0.375), the Harmony Lab (0: each chord was cut by the next one's playback) and the text intake's loop turn (0).
+  jazz: { "electric-piano": 0.6, piano: 0.15 },
+  ear: { "electric-piano": 0, piano: 0.04 },
+  "custom-drill": { "electric-piano": 0.59, piano: 0.37 },
+  "harmony-lab": { "electric-piano": 0, piano: 0 },
+  "capture-text": { "electric-piano": 0, piano: 0 },
 };
 /**
  * A common tone 250–350 ms after the change, over its level just before. A held tone gave 0.72 or more in every
@@ -169,7 +200,7 @@ interface Change {
 }
 
 /** Runs in the page (the samples never leave it): the readings at every chord change. */
-function analyzeInPage(input: { voicings: number[][]; minNotes: number }): { changes: Change[]; heads: number; sampleRate: number; error?: string } {
+function analyzeInPage(input: { voicings: number[][]; minNotes: number }): { changes: Change[]; heads: number; sampleRate: number; levelDb?: number; strikeDb?: number; error?: string } {
   const tap = (window as unknown as { __v431cTap: { result(): { sampleRate: number; firstFrame: number; left: Float32Array[]; right: Float32Array[]; starts: { when: number; now: number }[] } } }).__v431cTap.result();
   const join = (parts: Float32Array[]): Float32Array => {
     const out = new Float32Array(parts.length * 128);
@@ -250,7 +281,20 @@ function analyzeInPage(input: { voicings: number[][]; minNotes: number }): { cha
     });
     changes.push({ index, atMs: Math.round((at / rate) * 1000), dip: Number(dip.toFixed(3)), clicks, maxD: Number(maxD.toFixed(4)), maxAtMs: Number(((maxAt / rate) * 1000).toFixed(1)), steadyD: Number(steadyD.toFixed(4)), common });
   }
-  return { changes, heads: chords.length, sampleRate: rate };
+  // V432-R J: the loudness, the RMS from the first chord head to the last (dBFS).
+  const levelDb = chords.length >= 2
+    ? Number((20 * Math.log10(Math.max(1e-9, rms(frameOf(chords[0]!.time), frameOf(chords[chords.length - 1]!.time))))).toFixed(3))
+    : undefined;
+  // The strike: the RMS of every chord's first 100 ms (dBFS), what a longer hold of the chord before adds least to.
+  let strikeSum = 0; let strikeCount = 0;
+  for (const chord of chords) {
+    const from = Math.max(0, frameOf(chord.time));
+    for (let index = from; index < Math.min(left.length, from + ms(100)); index += 1) {
+      strikeSum += left[index]! * left[index]! + right[index]! * right[index]!; strikeCount += 2;
+    }
+  }
+  const strikeDb = strikeCount ? Number((20 * Math.log10(Math.max(1e-9, Math.sqrt(strikeSum / strikeCount)))).toFixed(3)) : undefined;
+  return { changes, heads: chords.length, sampleRate: rate, ...(levelDb === undefined ? {} : { levelDb }), ...(strikeDb === undefined ? {} : { strikeDb }) };
 }
 
 async function seedSound(page: Page, sound: Sound): Promise<void> {
@@ -274,7 +318,7 @@ async function record(page: Page, play: () => Promise<void>, durationMs: number)
 
 async function read(page: Page, scene: Scene, sound: Sound, voicings: readonly (readonly number[])[], minNotes = 2): Promise<Change[]> {
   const reading = await page.evaluate(analyzeInPage, { voicings: voicings.map((chord) => [...chord]), minNotes });
-  console.log(`V431C ROW ${JSON.stringify({ label: LABEL, scene, sound, heads: reading.heads, sampleRate: reading.sampleRate, error: reading.error, changes: reading.changes })}`);
+  console.log(`V431C ROW ${JSON.stringify({ label: LABEL, scene, sound, heads: reading.heads, sampleRate: reading.sampleRate, levelDb: reading.levelDb, strikeDb: reading.strikeDb, error: reading.error, changes: reading.changes })}`);
   expect(reading.error, `${scene} ${sound}: the recording`).toBeUndefined();
   expect(reading.changes.length, `${scene} ${sound}: chord changes recorded`).toBeGreaterThanOrEqual(2);
   return reading.changes;
@@ -399,6 +443,89 @@ const scenes: Record<Scene, (page: Page, sound: Sound) => Promise<Change[]>> = {
     }, P104_VOICINGS.map((chord) => [...chord])), 1_600);
     await emit(P104_VOICINGS[1], false);
     return read(page, "midi-keyboard", sound, P104_VOICINGS, 3);
+  },
+  // V432-R J: Jazz's 通して聴く of the first progression (three cards of 4 beats at 72 BPM).
+  async jazz(page, sound) {
+    await seedSound(page, sound);
+    await openDojo(page, "midi");
+    await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+    await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click();
+    await expect(page.getByTestId("dojo-jazz")).toBeVisible();
+    await metronomeOff(page);
+    const listen = page.getByTestId("jazz-listen-all");
+    await listen.click(); await page.waitForTimeout(600); await listen.click(); await page.waitForTimeout(800);
+    await record(page, () => listen.click(), 8_500);
+    if (await listen.getAttribute("aria-pressed") === "true") await listen.click();
+    return read(page, "jazz", sound, JAZZ_001_VOICINGS, 3);
+  },
+  // V432-R J: the ear practice's 全体をもう一度 (4 bars at 80 BPM); the question is drawn from a fixed seed.
+  async ear(page, sound) {
+    await seedSound(page, sound);
+    await page.addInitScript(() => {
+      let seed = 0x2f6b1a3;
+      Math.random = () => { seed = (seed * 1_664_525 + 1_013_904_223) >>> 0; return seed / 2 ** 32; };
+    });
+    await openDojo(page, "midi");
+    await page.getByTestId("ear-open").click();
+    await page.getByTestId("ear-start").click();
+    await expect(page.getByTestId("ear-run")).toBeVisible();
+    await metronomeOff(page);
+    // The first lap plays by itself: let it end, so nothing of it sounds under the measured one.
+    await page.waitForTimeout(14_000);
+    const voicings = await page.evaluate(() => {
+      const ask = (window as unknown as { __earAnswer: (index: number) => readonly number[] | undefined }).__earAnswer;
+      const all: number[][] = [];
+      for (let index = 0; ask(index); index += 1) all.push([...ask(index)!]);
+      return all;
+    });
+    await record(page, () => page.getByTestId("ear-listen-lap").click(), 12_500);
+    console.log(`V431C EAR ${JSON.stringify(voicings)}`);
+    return read(page, "ear", sound, voicings, 2);
+  },
+  // V432-R J: Custom Drill's stage 1 (お手本を聴く) of the sequence sample: a pad chord a bar under the line, 88 BPM.
+  async "custom-drill"(page, sound) {
+    await seedSound(page, sound);
+    await page.goto("/?p12&cdprobe");
+    await page.locator('[data-nav="custom-drill"]').click();
+    await page.getByTestId("cd-card-sample-thirds").click();
+    await expect(page.getByTestId("cd-stage")).toBeVisible();
+    await metronomeOff(page);
+    const start = page.getByTestId("cd-start");
+    const stop = page.getByTestId("cd-stop");
+    await start.click(); await page.waitForTimeout(600); await stop.click(); await page.waitForTimeout(800);
+    await record(page, () => start.click(), 11_500);
+    if (await stop.isVisible()) await stop.click();
+    return read(page, "custom-drill", sound, CUSTOM_DRILL_PADS, 3);
+  },
+  // V432-R J: the Harmony Lab's この形をお手本再生 (I-IV-V-I of the first unit, in the drill's first key).
+  async "harmony-lab"(page, sound) {
+    await seedSound(page, sound);
+    await page.addInitScript((key) => localStorage.setItem(key, JSON.stringify({ auto: false })), "loop-vault:harmony-lab-flow:v1");
+    await openDojo(page, "midi");
+    await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+    if (!(await page.getByTestId("harmony-lab-map").isVisible().catch(() => false))) await page.getByTestId("dojo-back").click();
+    await page.getByTestId("harmony-lab-unit-triad-foundation").click();
+    const drill = page.getByTestId("harmony-lab-drill-i-iv-v-i");
+    if (await drill.isVisible().catch(() => false)) await drill.click();
+    const model = page.getByTestId("harmony-lab-play-model");
+    await expect(model).toBeEnabled();
+    await model.click(); await page.waitForTimeout(4_000);
+    await record(page, () => model.click(), 4_000);
+    return read(page, "harmony-lab", sound, HARMONY_LAB_VOICINGS, 3);
+  },
+  // V432-R J: the text intake's ▶ (the shared text transport, which this round does not change), loop on.
+  async "capture-text"(page, sound) {
+    await seedSound(page, sound);
+    const capture = await openTextCapture(page);
+    await capture.getByTestId("text-progression-input").fill("| C | F | G | Am |");
+    await metronomeOff(page);
+    const primary = capture.getByTestId("text-transport-primary");
+    const stop = capture.getByTestId("text-transport-stop");
+    await primary.click(); await page.waitForTimeout(600); await stop.click(); await page.waitForTimeout(800);
+    await record(page, () => primary.click(), 9_500);
+    await stop.click();
+    // The text voicings are the transport's own: the common tones are not read here.
+    return read(page, "capture-text", sound, [[]], 2);
   },
 };
 

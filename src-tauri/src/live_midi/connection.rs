@@ -1,11 +1,4 @@
-use std::{
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc, Arc,
-    },
-    thread::JoinHandle,
-    time::Instant,
-};
+use std::{sync::mpsc, thread::JoinHandle, time::Instant};
 
 use midir::{Ignore, MidiInput, MidiInputConnection};
 use tauri::AppHandle;
@@ -17,7 +10,6 @@ use super::{
 
 pub struct ActiveLiveMidiConnection {
     connection: Option<MidiInputConnection<()>>,
-    stop: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
 }
 
@@ -42,8 +34,6 @@ impl ActiveLiveMidiConnection {
         }
 
         let (sender, receiver) = mpsc::channel();
-        let stop = Arc::new(AtomicBool::new(false));
-        let worker = spawn_batch_worker(app, connection_id.clone(), receiver, stop.clone());
         let started_at = Instant::now();
         let connection = input
             .connect(
@@ -63,18 +53,25 @@ impl ActiveLiveMidiConnection {
                 (),
             )
             .map_err(|error| format!("MIDIデバイスを開けませんでした: {error}"))?;
+        // Started only after connect succeeded; events from the gap wait in the channel.
+        let worker = spawn_batch_worker(app, connection_id, receiver);
 
         Ok(Self {
             connection: Some(connection),
-            stop,
             worker: Some(worker),
         })
+    }
+
+    /// Closes the device (which drops the sender) and hands back the worker, which ends after
+    /// it has sent every event already received. Join it outside the open/close lock.
+    pub fn disconnect(mut self) -> Option<JoinHandle<()>> {
+        self.connection.take();
+        self.worker.take()
     }
 }
 
 impl Drop for ActiveLiveMidiConnection {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Release);
         self.connection.take();
         if let Some(worker) = self.worker.take() {
             let _ = worker.join();
@@ -91,13 +88,22 @@ fn normalize_message(
     if !(0x80..=0xef).contains(&status_byte) {
         return None;
     }
+    // Program change and channel pressure carry one data byte; the other channel messages two.
+    let length = if matches!(status_byte & 0xf0, 0xc0 | 0xd0) {
+        2
+    } else {
+        3
+    };
+    if message.len() != length || message[1..].iter().any(|byte| *byte > 0x7f) {
+        return None;
+    }
 
     Some(RawLiveMidiEvent {
         timestamp_ms,
         received_at_ms,
         status: status_byte & 0xf0,
         channel: status_byte & 0x0f,
-        data1: message.get(1).copied().unwrap_or(0),
+        data1: message[1],
         data2: message.get(2).copied().unwrap_or(0),
     })
 }
@@ -115,5 +121,19 @@ mod tests {
         assert_eq!(event.data2, 100);
         assert_eq!(event.received_at_ms, 1_000.0);
         assert!(normalize_message(0.0, 1_001.0, &[0xf8]).is_none());
+    }
+
+    #[test]
+    fn rejects_short_long_and_out_of_range_messages() {
+        // A cut-off note-on must not turn into a velocity-0 note-off.
+        assert!(normalize_message(0.0, 0.0, &[0x90, 60]).is_none());
+        assert!(normalize_message(0.0, 0.0, &[0x90]).is_none());
+        assert!(normalize_message(0.0, 0.0, &[0x90, 60, 100, 7]).is_none());
+        assert!(normalize_message(0.0, 0.0, &[0x90, 0x80, 100]).is_none());
+        assert!(normalize_message(0.0, 0.0, &[0x90, 60, 0xff]).is_none());
+        assert!(normalize_message(0.0, 0.0, &[0xc0, 0x80]).is_none());
+        let program = normalize_message(0.0, 0.0, &[0xc3, 5]).expect("program change");
+        assert_eq!((program.status, program.channel, program.data1, program.data2), (0xc0, 3, 5, 0));
+        assert!(normalize_message(0.0, 0.0, &[0xd0, 5, 1]).is_none());
     }
 }

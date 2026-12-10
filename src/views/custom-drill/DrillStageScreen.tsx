@@ -744,9 +744,9 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
         : <span className="cd-transport-space" />}
       {canSwap ? <span className="cd-swap-wrap">
         <button type="button" className="hl-quiet" data-testid="cd-swap" aria-expanded={swapOpen || undefined} disabled={running}
-          onClick={() => setSwapOpen((open) => !open)}>Vault の進行に差し替える</button>
+          onClick={() => setSwapOpen((open) => !open)}>Deck の進行に差し替える</button>
         <VaultProgressionMenu open={swapOpen} items={swapItems} onPick={pickSwap} onClose={() => setSwapOpen(false)}
-          emptyText={`使える進行が Vault にありません（${pack.timeSignature} で、コードの替わり目が ${SLOT_LABEL[pack.slotsPerBeat]} のマスに乗る物）`} />
+          emptyText={`使える進行が Deck にありません（${pack.timeSignature} で、コードの替わり目が ${SLOT_LABEL[pack.slotsPerBeat]} のマスに乗る物）`} />
       </span> : null}
       {weak ? null : stage === 1 ? null : <button type="button" className="hl-quiet" data-testid="cd-free" aria-pressed={free} onClick={toggleFree}>自由練習（記録しません）</button>}
     </div>

@@ -1,4 +1,7 @@
 import {expect,test} from '@playwright/test';
+
+// V432-R H (V431s E-2): the tests of this file run side by side; alone with --workers=6, three runs in a row were green.
+test.describe.configure({ mode: "parallel" });
 // P12.3: the standard progressions, in the order of the grouped list (P28-01's six groups plus the P28-02 additions), by their display name.
 const STANDARD_NAMES=['ii–V–I','I–V–vi–IV','循環進行','3-6-2-5-1','I–VI7–ii–V','IV–iii–ii–I','王道進行','小室進行','丸サ進行','カノン進行','IV–III7–vi','サブドミナントマイナー','王道進行（前半ベース固定）','4-5-6-1','iiø–V–i','エオリアン','マイナーの終止','アンダルシア進行','マイナー 2-5-1','マイナー4度循環・8小節','裏コード','パッシングディミニッシュ','sus4 を挟むツーファイブ','iv–♭VII7–I','裏コードのターンアラウンド','3-6-2-5','マイナーのラインクリシェ','メジャーのラインクリシェ','下降ベース','長3度サイクル','ドミナントの連鎖','平行 maj7','ボサの下降 2-5','偽終止からの帰還','ジャズブルース','マイナーブルース','リズムチェンジ A','9th・13th のツーファイブワン','Imaj9–IVmaj9','♭VI–♭VII–I','ドリアンの往復','Lo-fi のマイナー進行','ペダルの上で動かす','分数コードのドミナント','リディアン・ヴァンプ','モーダルの半音移動','クロマチック・メディアント'];
 import {emptyStore,emptyItem,dateKey} from '../src/domain/chordDojo/store';
@@ -119,7 +122,7 @@ test('P12 own and standard progression lists stay separate and start their origi
 });
 
 test('P12 empty own progressions explains saving and keeps standards available separately',async({page})=>{
- await openDojo(page);await page.getByRole('button',{name:'自分の進行',exact:true}).click();await expect(page.getByRole('heading',{name:'自分の進行',exact:true})).toBeVisible();await expect(page.locator('.dojo-list .dojo-card')).toHaveCount(0);await expect(page.getByText('自分の進行はまだありません。Vaultに進行を保存すると、ここから練習できます。定番の進行は、Chord Dojoに戻って「定番の進行」から選べます。',{exact:true})).toBeVisible();
+ await openDojo(page);await page.getByRole('button',{name:'自分の進行',exact:true}).click();await expect(page.getByRole('heading',{name:'自分の進行',exact:true})).toBeVisible();await expect(page.locator('.dojo-list .dojo-card')).toHaveCount(0);await expect(page.getByText('自分の進行はまだありません。Deckに進行を保存すると、ここから練習できます。定番の進行は、Chord Dojoに戻って「定番の進行」から選べます。',{exact:true})).toBeVisible(); // V432-2 U16: the screen word is Deck now (was Vault)
  await page.getByTestId('dojo-back').click();await expect(page.locator('.dojo-free-builtins')).toHaveCount(0);await page.getByRole('button',{name:'定番の進行',exact:true}).click();await expect(page.locator('.dojo-list .dojo-card h2')).toHaveText([...STANDARD_NAMES,...ORIGINAL_NAMES]);expect(await page.locator('.dojo').innerText()).not.toContain('組み込みの進行');
 });
 

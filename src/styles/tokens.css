@@ -111,6 +111,9 @@
   --lv-primary-bg: linear-gradient(180deg, #52e3d1, #36cdbb);
   --lv-primary-glow: 0 4px 14px rgb(66 216 198 / 22%);
   --lv-primary-glow-hover: 0 6px 20px rgb(66 216 198 / 32%);
+  /* V432-1 U13: the hover face and text of every filled button (the --dojo-raised face and the light text). */
+  --lv-primary-hover-bg: #162338;
+  --lv-primary-hover-text: #f2f6fc;
   --lv-bg-glow:
     radial-gradient(700px 320px at 85% -20%, rgb(66 216 198 / 10%), transparent 60%),
     radial-gradient(520px 300px at -10% 110%, rgb(116 109 244 / 9%), transparent 60%);
@@ -199,11 +202,6 @@
       color var(--lv-motion-fast) var(--lv-ease-standard),
       filter var(--lv-motion-fast) var(--lv-ease-standard),
       transform var(--lv-motion-fast) var(--lv-ease-standard);
-  }
-
-  .lv-button-primary:hover:not(:disabled) {
-    box-shadow: var(--lv-primary-glow-hover);
-    filter: brightness(1.07);
   }
 
   .lv-button-primary:disabled {
@@ -353,3 +351,43 @@
     background: color-mix(in srgb, var(--lv-danger-soft) 70%, var(--lv-surface));
   }
 }
+
+/* V432-1 U13 (author's decision): every button filled with a colour hovers like Custom Drill's 「＋ 新しく作る」 —
+   the dark raised face, its own colour kept as the frame, light text and icons, over 0.15s. No glow, no brightening,
+   no white mixed in. Unlayered and !important because the screens' own fills sit in layers, in later files and,
+   on the Chord Dojo home, behind !important; the stop states, disabled buttons and the focus rings are left out.
+   A button's frame is its own colour: --lv-primary-frame (teal by default; the Bass 続ける purple, the guide's amber). */
+:is(.lv-dlg-primary.lv-dlg-primary, .lv-save-submit, .lv-cw-btn[data-kind="primary"], .lv-cw-save-primary,
+  .lv-midi-notice-buttons .lv-midi-notice-primary, .lv-vl-transport .lv-transport-primary, .dojo .dojo-primary,
+  .dojo-home-p20-primary, .dojo-home-p20 .dojo-home-today-start, section.hl .hl-map-today .hl-primary, .cd .cd-new, button.lv-resume-go.lv-resume-go,
+  .lv-button-primary:not(.lv-dlg-btn, .lv-cw-save-primary), .lv-home-loop-play:not([aria-pressed="true"]),
+  .bp-play:not([aria-pressed="true"]), .bp-btn[data-tone="primary"],
+  .dojo .guided-course :is(.gc-btn-pri, .gc-btn-warn), section.hl .hl-continue,
+  .dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-harmony-go, .lv-vault-folder-create .lv-vault-facet-clear,
+  .dojo-home-guide-go) {
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+/* Buttons that already draw a 1px border: the border takes the colour. */
+:is(.lv-dlg-primary.lv-dlg-primary, .lv-save-submit, .lv-cw-btn[data-kind="primary"], .lv-cw-save-primary,
+  .lv-midi-notice-buttons .lv-midi-notice-primary, .lv-vl-transport .lv-transport-primary, .dojo .dojo-primary,
+  .dojo-home-p20-primary, .dojo-home-p20 .dojo-home-today-start, section.hl .hl-map-today .hl-primary, .cd .cd-new,
+  button.lv-resume-go.lv-resume-go):hover:not(:disabled) {
+  border-color: var(--lv-primary-frame, var(--lv-accent)) !important;
+  background: var(--lv-primary-hover-bg) !important;
+  box-shadow: none !important;
+  color: var(--lv-primary-hover-text) !important;
+  filter: none !important;
+}
+/* Buttons without a border: an inner 1px ring draws the frame, so the size does not change. */
+:is(.lv-button-primary:not(.lv-dlg-btn, .lv-cw-save-primary), .lv-home-loop-play:not([aria-pressed="true"]),
+  .bp-play:not([aria-pressed="true"]), .bp-btn[data-tone="primary"], .dojo .guided-course :is(.gc-btn-pri, .gc-btn-warn),
+  section.hl .hl-continue, .dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-harmony-go,
+  .lv-vault-folder-create .lv-vault-facet-clear):hover:not(:disabled),
+.dojo-home-guide:hover .dojo-home-guide-go {
+  background: var(--lv-primary-hover-bg) !important;
+  box-shadow: inset 0 0 0 1px var(--lv-primary-frame, var(--lv-accent)) !important;
+  color: var(--lv-primary-hover-text) !important;
+  filter: none !important;
+}
+button.lv-resume-go.lv-resume-go { --lv-primary-frame: var(--lv-resume-accent); }
+.dojo .guided-course .gc-btn-warn { --lv-primary-frame: var(--lv-warning); }

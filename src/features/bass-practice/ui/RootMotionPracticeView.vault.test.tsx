@@ -96,8 +96,8 @@ test("uses a safe Vault-derived root path without treating it as an original bas
   const source = select(container, "root-motion-source");
   await act(async () => changeSelect(source, "vault-root-path"));
   // P23-62: the source explanation moved into the 条件 popover; it still says the Vault roots are not the bassline.
-  expect(container.textContent).toContain("Vault の進行のルートを使います。元のベースラインではありません。");
-  expect(container.querySelector("[data-testid='root-motion-conditions']")?.textContent).toContain("Vault の進行");
+  expect(container.textContent).toContain("Deck の進行のルートを使います。元のベースラインではありません。"); // V432-2 U16: the screen word is Deck now (was Vault)
+  expect(container.querySelector("[data-testid='root-motion-conditions']")?.textContent).toContain("Deck の進行"); // V432-2 U16: the screen word is Deck now (was Vault)
   // The snapshot has 4 roots: 5–8 notes cannot be chosen, 4 can.
   expect((container.querySelector("[data-testid='root-motion-note-count'] option[value='5']") as HTMLOptionElement).disabled).toBe(true);
   expect((container.querySelector("[data-testid='root-motion-note-count'] option[value='4']") as HTMLOptionElement).disabled).toBe(false);

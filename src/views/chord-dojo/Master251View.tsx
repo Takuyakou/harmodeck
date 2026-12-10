@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import * as Tone from "tone";
 import { useStore } from "zustand";
@@ -354,7 +355,7 @@ export function Master251View({ onExit, initialChoice }: { onExit: () => void; i
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (document.querySelector("[role=dialog]") || event.repeat) return;
+      if (isBackgroundKeyBlocked(event) || event.repeat) return;
       const target = event.target as HTMLElement | undefined;
       if (target?.closest("input,select,textarea,summary,button,[role=region][tabindex]")) return;
       if (event.key === "Escape") {

@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { TextCardDock, type DockChip, type DockScope, type DockShapeButton } from "./TextCardDock";
 import {
@@ -384,7 +385,7 @@ export function useTextCardDock(options: TextCardDockOptions) {
   useEffect(() => {
     if (keyboardOn || draftActive || suggestionOpenRef.current) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || event.altKey) return;
+      if (event.defaultPrevented || isBackgroundKeyBlocked(event) || event.altKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (target?.closest("textarea, input, select, [contenteditable='true']")) return;
       if (event.key === "Escape") {
@@ -393,7 +394,7 @@ export function useTextCardDock(options: TextCardDockOptions) {
         if (dockMidiOn) setDockMidiOn(false); else closeDock();
         return;
       }
-      if (helpOpen || cardMenu !== undefined || document.querySelector("[role='dialog'], [role='menu']")) return;
+      if (helpOpen || cardMenu !== undefined || document.querySelector("[role='menu']")) return;
       const ctrl = event.ctrlKey || event.metaKey;
       if (ctrl) {
         if (!event.shiftKey && event.key.toLowerCase() === "z" && dockHistory.current.length > 0) { event.preventDefault(); undoDock(); }

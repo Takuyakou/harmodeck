@@ -8,6 +8,7 @@ import { usePreviewSound } from "../components/PreviewSoundProvider";
 import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
 import { ProgressionChordCards } from "../components/ProgressionChordCards";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
 import { Button, EmptyState, FavoriteDots, HoverTip, Popover, useTransientFlag } from "../components/ui";
 import { useGlobalBpm } from "../components/GlobalBpmProvider";
 import { Presence } from "../components/motion/Presence";
@@ -197,7 +198,7 @@ export function VaultView({
   // P26 C8: in 自分で並べた順 without a filter, a row dragged within its folder (or 未分類) is placed between rows.
   const [orderDrop, setOrderDrop] = useState<{ rowId: string; edge: "before" | "after" }>();
   const reorderable = library.sort === "manual" && !filtered;
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: readonly VaultContextItem[] }>();
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: readonly ContextMenuItem[] }>();
   const [deleteTarget, setDeleteTarget] = useState<VaultFolder>();
   /** V401-01-fix-1: a progression is deleted only after the same kind of confirmation a folder gets. */
   const [deleteProgressionTarget, setDeleteProgressionTarget] = useState<Entry>();
@@ -248,8 +249,11 @@ export function VaultView({
     return () => observer.disconnect();
   }, [virtualized]);
 
+  // V432-2 U17: ↑↓ walk the progression rows as drawn (folders by name, open ones' rows, then 未分類), not `visible`'s sort order.
+  const screenOrder = useMemo(() => items.flatMap((item) => item.kind === "row" ? [item.index] : []), [items]);
   const { selectedIndex, setSelectedIndex, searchRef } = useVaultKeyboardSelection({
     visible,
+    screenOrder,
     enabled: true,
     onPlay: (entry) => void togglePlayback(entry),
     onOpen: openEntry,
@@ -271,6 +275,19 @@ export function VaultView({
   }, [selectedIndex]);
   const selected = visible[selectedIndex];
   useEffect(() => { if (chosenRowRef && selected) chosenRowRef.current = selected.row.id; }, [chosenRowRef, selected]);
+  // V432-2 U17: when the chosen row leaves the screen (its folder closed), the next shown row below takes it, else the
+  // one above, else none. A choice that was never on screen (kept from before, P26 C9e) stays as it is.
+  const lastScreen = useRef<{ ids: string[]; chosen?: string }>({ ids: [] });
+  useLayoutEffect(() => {
+    const ids = screenOrder.map((index) => visible[index]!.row.id);
+    const { ids: before, chosen } = lastScreen.current;
+    const current = visible[selectedIndex]?.row.id;
+    lastScreen.current = { ids, chosen: current };
+    if (current === undefined || ids.includes(current) || chosen === undefined || !before.includes(chosen)) return;
+    const at = before.indexOf(chosen);
+    const next = before.slice(at + 1).find((id) => ids.includes(id)) ?? before.slice(0, at).reverse().find((id) => ids.includes(id));
+    setSelectedIndex(next === undefined ? -1 : visible.findIndex((entry) => entry.row.id === next));
+  }, [screenOrder, selectedIndex, setSelectedIndex, visible]);
   // P26 C8: a reorder re-sorts `visible`; the chosen progression stays chosen.
   const followRow = useRef<string>();
   useLayoutEffect(() => {
@@ -536,7 +553,7 @@ export function VaultView({
     event.preventDefault();
     event.stopPropagation();
     const current = currentFolderOf(entry);
-    const menu: VaultContextItem[] = [
+    const menu: ContextMenuItem[] = [
       { label: "進行を開く（編集）", hint: "Enter", onSelect: () => openEntry(entry) },
       { separator: true },
       ...sortedFolders.map((folder) => ({ label: `「${folder.name}」へ移動`, hint: current === folder.id ? "現在地" : undefined, disabled: current === folder.id, onSelect: () => { keepSelection(); moveProgressionToFolder(entry.row.idea.id, entry.row.block.id, folder.id); } })),
@@ -812,7 +829,7 @@ export function VaultView({
           />
         ) : null}
       </div>
-      {contextMenu ? <VaultContextMenu x={contextMenu.x} y={contextMenu.y} items={contextMenu.items} onClose={() => setContextMenu(undefined)} /> : null}
+      {contextMenu ? <ContextMenu x={contextMenu.x} y={contextMenu.y} items={contextMenu.items} onClose={() => setContextMenu(undefined)} /> : null}
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title={`「${deleteTarget?.name ?? ""}」を削除しますか？`}
@@ -827,7 +844,7 @@ export function VaultView({
       <ConfirmDialog
         open={Boolean(deleteProgressionTarget)}
         title={`「${deleteProgressionTarget?.row.name ?? ""}」を削除しますか？`}
-        description="この進行を Vault から削除します。削除直後は右下の「元に戻す」から戻せます。"
+        description="この進行を Deck から削除します。削除直後は右下の「元に戻す」から戻せます。"
         confirmLabel="進行を削除"
         cancelLabel="戻る"
         tone="danger"
@@ -1161,38 +1178,6 @@ function UnclassifiedHeader({ count, dropState, onContextMenu }: {
       <span className="lv-unclassified-name">未分類</span>
       <span className="lv-unclassified-count">{count}</span>
       <span className="lv-unclassified-hint">{dropState ? "ここへ落とすと未分類へ戻ります" : "フォルダの外にある進行"}</span>
-    </div>
-  );
-}
-
-interface VaultContextEntry {
-  label: ReactNode;
-  hint?: string;
-  danger?: boolean;
-  disabled?: boolean;
-  onSelect: () => void;
-}
-type VaultContextItem = VaultContextEntry | { separator: true };
-
-function VaultContextMenu({ x, y, items, onClose }: { x: number; y: number; items: readonly VaultContextItem[]; onClose: () => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const close = (event: PointerEvent) => { if (!ref.current?.contains(event.target as Node)) onClose(); };
-    const key = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    document.addEventListener("pointerdown", close, true);
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("pointerdown", close, true); document.removeEventListener("keydown", key); };
-  }, [onClose]);
-  const box = ref.current?.getBoundingClientRect();
-  const left = box ? Math.max(8, Math.min(x, window.innerWidth - box.width - 10)) : x;
-  const top = box ? Math.max(8, Math.min(y, window.innerHeight - box.height - 10)) : y;
-  return (
-    <div ref={ref} className="lv-vault-ctx" role="menu" style={{ left, top }} data-testid="vault-context-menu">
-      {items.map((item, index) => "separator" in item
-        ? <div key={`sep-${index}`} className="lv-vault-ctx-sep" role="separator" />
-        : <button key={index} type="button" role="menuitem" className="lv-vault-ctx-item" data-danger={item.danger || undefined} disabled={item.disabled} onClick={() => { onClose(); item.onSelect(); }}>
-            <span>{item.label}</span>{item.hint ? <small>{item.hint}</small> : null}
-          </button>)}
     </div>
   );
 }

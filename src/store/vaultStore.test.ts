@@ -714,6 +714,61 @@ describe("vault store", () => {
     expect(store.getState().error).toBe("Not implemented");
   });
 
+  it("review #15 stops an export when the unsaved edits could not be saved first", async () => {
+    const repository = new FakeRepository();
+    repository.saveError = new Error("Disk full");
+    const store = createVaultStore({ repository, idFactory: () => generatedId, now: () => now });
+    await store.getState().initialize();
+    store.getState().createIdeaFromDraft({ title: "Unsaved" });
+
+    expect(await store.getState().exportVault("C:/export.json")).toBe(false);
+
+    expect(repository.exportedPath).toBeUndefined();
+    expect(store.getState().unsaved).toBe(true);
+    expect(store.getState().error).toContain("書き出し");
+  });
+
+  it.each(["merge", "replace"] as const)("review #15 stops a %s import when the unsaved edits could not be saved first", async (mode) => {
+    const repository = new FakeRepository();
+    repository.saveError = new Error("Disk full");
+    repository.importResult = {
+      vault: { ...createEmptyVault(), ideas: [makeIdea({ title: "Imported" })] },
+      quarantine: [],
+      created: false,
+    };
+    const store = createVaultStore({ repository, idFactory: () => generatedId, now: () => now });
+    await store.getState().initialize();
+    store.getState().createIdeaFromDraft({ title: "Unsaved" });
+
+    expect(await store.getState().importVault("C:/import.json", mode)).toBe(false);
+
+    expect(repository.importedMode).toBeUndefined();
+    expect(store.getState().ideas.map((idea) => idea.title)).toEqual(["Unsaved"]);
+    expect(store.getState().unsaved).toBe(true);
+    expect(store.getState().loadStatus).toBe("ready");
+    expect(store.getState().error).toContain("読み込み");
+  });
+
+  it.each([
+    ["invalid-json", "recovery"],
+    ["migration-recovery", "recovery"],
+    ["future-version", "readonly"],
+  ] as const)("review #2 a failed import keeps the %s guard (%s) instead of opening the Vault for edits", async (kind, status) => {
+    const repository = new FakeRepository();
+    repository.loadError = new VaultRepositoryError(kind, "Synthetic load failure");
+    const store = createVaultStore({ repository });
+    await store.getState().initialize();
+    expect(store.getState().loadStatus).toBe(status);
+
+    expect(await store.getState().importVault("C:/broken.json", "replace")).toBe(false);
+
+    expect(store.getState().loadStatus).toBe(status);
+    expect(store.getState().error).toBe("Not implemented");
+    expect(store.getState().createIdeaFromDraft({ title: "Must not save" })).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(repository.saved).toHaveLength(0);
+  });
+
   it("keeps MIDI analysis transient and persists only appended progression blocks", async () => {
     const repository = new FakeRepository();
     repository.saveImplementation = async (vault) => {

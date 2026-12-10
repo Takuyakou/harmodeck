@@ -91,7 +91,7 @@ export function VaultProgressionPicker({
       disabled={disabled}
       onClick={openPicker}
     >
-      {"Vaultから選ぶ"}
+      {"Deckから選ぶ"}
     </Button>
     {open ? <Modal
       ariaLabelledBy="vault-progression-picker-heading"
@@ -103,7 +103,7 @@ export function VaultProgressionPicker({
           <div>
             <p className="text-xs font-semibold uppercase text-[var(--lv-text-muted)]">{"読み取り専用"}</p>
             <h2 id="vault-progression-picker-heading" className="mt-1 text-lg font-semibold">
-              {"Vaultからコード進行を選ぶ"}
+              {"Deckからコード進行を選ぶ"}
             </h2>
             <p className="mt-1 text-sm text-[var(--lv-text-secondary)]">
               {"確認するまで、現在の練習用コード進行は変わりません。"}
@@ -130,7 +130,7 @@ export function VaultProgressionPicker({
           }}
           placeholder={"\u30bf\u30a4\u30c8\u30eb\u3001\u30ad\u30fc\u3001\u30b3\u30fc\u30c9\u3001\u30bb\u30af\u30b7\u30e7\u30f3\u3067\u691c\u7d22"} autoComplete="off" />
 
-        {loading ? <p className="mt-4 text-sm text-[var(--lv-text-secondary)]" role="status">{"Vaultの進行を読み込んでいます…"}</p> : null}
+        {loading ? <p className="mt-4 text-sm text-[var(--lv-text-secondary)]" role="status">{"Deckの進行を読み込んでいます…"}</p> : null}
         {!loading && error ? <p className="mt-4 text-sm text-[var(--lv-danger)]" role="alert">{error}</p> : null}
         {!loading && !error && candidates.length === 0 ? <p className="mt-4 text-sm text-[var(--lv-text-secondary)]" role="status">{"選択できる対応済みの4/4コード進行はまだありません。"}</p> : null}
         {!loading && !error && candidates.length > 0 && filteredCandidates.length === 0 ? <p className="mt-4 text-sm text-[var(--lv-text-secondary)]" role="status">{"検索に一致するコード進行はありません。"}</p> : null}
@@ -140,7 +140,7 @@ export function VaultProgressionPicker({
             id="vault-progression-picker-candidates"
             className="mt-4 max-h-64 overflow-y-auto rounded-[var(--lv-radius-md)] border border-[var(--lv-border)] p-2"
             role="group"
-            aria-label={"Vaultのコード進行候補"}
+            aria-label={"Deckのコード進行候補"}
             onKeyDown={(event) => {
               if (event.key === "ArrowDown") moveSelection(event, 1);
               if (event.key === "ArrowUp") moveSelection(event, -1);

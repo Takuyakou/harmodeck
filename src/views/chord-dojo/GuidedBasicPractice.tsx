@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { RotateCcw } from "lucide-react";
 import { usePreviewSound } from "../../components/PreviewSoundProvider";
@@ -343,10 +344,9 @@ export function GuidedBasicPractice(props: GuidedBasicPracticeProps) {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
+      if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
       if (pendingRef.current || feedbackRef.current === undefined) return;
-      if (document.querySelector("[role=dialog]")) return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input,select,textarea,button,a,[contenteditable='true']")) return;
       event.preventDefault();

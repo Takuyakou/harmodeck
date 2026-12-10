@@ -187,7 +187,7 @@ export function buildVaultChordContextSnapshot(
   input: BuildVaultChordContextSnapshotInput,
 ): VaultChordContextSnapshotResult {
   if (!isSourceReference(input.sourceReference)) {
-    return failure("invalid-section", "Chord Context Practice needs stable Vault idea and progression references.");
+    return failure("invalid-section", "Chord Context Practice needs stable Deck idea and progression references.");
   }
   const sectionsResult = selectVaultChordContextSections(input.block);
   if (!sectionsResult.ok) return sectionsResult;

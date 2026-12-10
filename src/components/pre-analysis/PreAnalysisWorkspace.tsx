@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 import {
   ChevronDown,
   ChevronUp,
@@ -574,11 +575,10 @@ export function PreAnalysisWorkspace({
   // Keyboard: ↑↓ part, 1 2 3 0 role, S solo, M mute, Space play, Enter analyse.
   const keyHandlerRef = useRef<(event: KeyboardEvent) => void>();
   keyHandlerRef.current = (event) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isBackgroundKeyBlocked(event)) return;
     const target = event.target;
     if (target instanceof HTMLElement) {
       if (target.closest("input, select, textarea, [contenteditable='true']")) return;
-      if (document.querySelector("[role='dialog']")) return;
       // A focused button keeps Enter / Space for itself.
       if ((event.key === "Enter" || event.key === " ") && target.closest("button, a, [role='radio']")) return;
     }

@@ -107,7 +107,7 @@ test("C1/C6/C7/C8: the card list is gone, the chosen card's band, the save line 
   await expect(capture.getByTestId("text-progression-preview")).toHaveCount(0);
 
   // V10: the save line — the name blocks the save and gives the reason; a save says so.
-  await expect(capture.getByTestId("text-progression-save")).toContainText("Vault に保存");
+  await expect(capture.getByTestId("text-progression-save")).toContainText("Deck に保存"); // V432-2 U16: the screen word is Deck now (was Vault)
   await capture.getByTestId("text-progression-name").fill("");
   await expect(capture.getByTestId("text-progression-save")).toBeDisabled();
   await capture.getByTestId("text-progression-name").fill("新しい進行");
@@ -116,7 +116,7 @@ test("C1/C6/C7/C8: the card list is gone, the chosen card's band, the save line 
   await expect(capture.getByTestId("text-progression-save")).toBeEnabled();
   await capture.getByTestId("text-progression-save").click();
   // V410-01: the save lands in the Vault with the new progression chosen.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toContainText("新しい進行");
 });
 
@@ -265,7 +265,7 @@ test("K1: standard text C Am F G C infers C major automatically and keeps it aft
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("自動: C メジャー");
   await capture.getByTestId("text-progression-name").fill("K1 自動通常");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
 
   const detail = await kOpenSaved(page, "K1 自動通常");
   await expect(detail.locator(".lv-progression-fact").first()).toHaveText("Cメジャー");
@@ -283,7 +283,7 @@ test("K2: the one grammar reads the extended chart and keeps its automatic key a
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("\u81ea\u52d5: C \u30e1\u30b8\u30e3\u30fc");
   await capture.getByTestId("text-progression-name").fill("K2 \u81ea\u52d5\u62e1\u5f35");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
 
   const detail = await kOpenSaved(page, "K2 自動拡張");
   await expect(detail.locator(".lv-progression-fact").first()).toHaveText("C\u30e1\u30b8\u30e3\u30fc");
@@ -301,7 +301,7 @@ test("K3: manually chosen A minor is preserved without being overwritten by auto
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("A マイナー");
   await capture.getByTestId("text-progression-name").fill("K3 手動キー");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
 
   const detail = await kOpenSaved(page, "K3 手動キー");
   await expect(detail.locator(".lv-progression-fact").first()).toHaveText("Aマイナー");
@@ -324,7 +324,7 @@ test("K4: an undecidable C F# Bb E Ab stays 自動: 未確定 and saves without 
   await expect(capture.getByTestId("text-progression-key-value")).toHaveText("自動: 未確定");
   await capture.getByTestId("text-progression-name").fill("K4 未確定");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
 
   const detail = await kOpenSaved(page, "K4 未確定");
   await expect(detail.locator(".lv-progression-fact").first()).toHaveText("キー未設定");
@@ -443,7 +443,7 @@ async function v26SaveOnce(page: Page, text: string) {
   await capture.getByTestId("text-progression-name").fill("P25 V26 保存");
   await capture.getByTestId("text-progression-save").click();
   // V410-01: the save goes to the Vault; come back to the text reader for the measurement.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
   await page.getByTestId("text-progression-capture").getByTestId("text-progression-input").fill(text);
@@ -524,7 +524,7 @@ test("V29 the palette's chord names are never cut and every chip stays inside", 
     await reader.getByTestId("text-progression-name").fill(`P25 V29 丸サ ${index}`);
     await reader.getByTestId("text-progression-save").click();
     // V410-01: each save lands in the Vault; come back to the reader for the next one.
-    await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+    await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
     await page.locator('[data-nav="capture"]').click();
     await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
     await page.getByTestId("text-progression-capture").getByTestId("text-progression-input").fill(text);
@@ -777,6 +777,12 @@ test("V47 the editor's layers follow the textarea sideways", async ({ page }) =>
   await cards.first().click();
   await capture.getByTestId("text-progression-input").press("Home");
   await expect.poll(async () => (await read()).scrollLeft, { timeout: 5_000 }).toBeLessThanOrEqual(59);
+  // V432-RUN answer 7: the textarea's scroll event (which moves the layers) fires on the next frame, so the
+  // layers are read once they have caught up; read at once they still sat at the end (-1685 + 59 = 1626).
+  await expect.poll(async () => {
+    const state = await read();
+    return Math.abs((state.overX ?? Number.NaN) + state.scrollLeft) <= 1;
+  }, { timeout: 5_000 }).toBe(true);
   const nearStart = await read();
   expect(Math.abs((nearStart.overX ?? Number.NaN) + nearStart.scrollLeft)).toBeLessThanOrEqual(1);
   expect(Math.abs((nearStart.underX ?? Number.NaN) + nearStart.scrollLeft)).toBeLessThanOrEqual(1);

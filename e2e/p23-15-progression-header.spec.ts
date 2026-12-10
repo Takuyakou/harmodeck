@@ -24,7 +24,7 @@ async function saveText(page: Page, text: string, key: string, name: string) {
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
   // V410-01: a text save lands in the Vault with the new progression chosen.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
@@ -47,8 +47,8 @@ test("H1–H5: the header rows, no practice buttons, the shell title is Vault, �
   await openSavedLoop(page);
   await openPage(page);
   const page_ = page.locator("[data-progression-detail-view]");
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
-  await expect(page.locator(".lv-app-header-title")).toHaveText("Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
+  await expect(page.locator(".lv-app-header-title")).toHaveText("Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page_.getByRole("navigation", { name: "現在の場所" })).toHaveCount(0);
   for (const name of ["Voicing Loop", "Chord Dojo", "Bass Practice"]) await expect(page_.getByRole("button", { name, exact: true })).toHaveCount(0);
   await expect(page_.getByRole("button", { name: "お気に入りに入れる" })).toBeVisible();
@@ -66,7 +66,7 @@ test("H1–H5: the header rows, no practice buttons, the shell title is Vault, �
   await expect(deleteDialog).toContainText("削除直後は右下の「元に戻す」から戻せます。");
   await deleteDialog.getByRole("button", { name: "戻る" }).click();
   await expect(deleteDialog).toHaveCount(0);
-  await page_.getByRole("button", { name: "Vault", exact: true }).click();
+  await page_.getByRole("button", { name: "Deck", exact: true }).click(); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 });
 
@@ -154,7 +154,7 @@ async function saveTextProgression(page: Page, text: string, key: string, name: 
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
   // V410-01: a text save lands in the Vault with the new progression chosen.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 

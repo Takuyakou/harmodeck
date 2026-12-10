@@ -32,7 +32,7 @@ async function saveText(page: Page, name: string, text: string, key: string) {
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
   // V410-01: a text save lands in the Vault with the new progression chosen.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 

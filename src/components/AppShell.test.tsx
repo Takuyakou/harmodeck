@@ -50,8 +50,9 @@ async function renderShell({
   masterVolume = 100,
   onMasterVolumeChange = vi.fn(),
   vaultCount,
+  pageKicker,
 }: {
-  view?: "home" | "capture" | "library" | "detail" | "practice";
+  view?: AppView;
   saveStatus?: SaveStatus;
   controller?: ReturnType<typeof createPlaybackController>;
   setView?: (view: AppView) => void;
@@ -66,6 +67,7 @@ async function renderShell({
   masterVolume?: number;
   onMasterVolumeChange?: (value: number) => void;
   vaultCount?: number;
+  pageKicker?: string;
 } = {}) {
   const container = document.createElement("div");
   document.body.append(container);
@@ -89,6 +91,7 @@ async function renderShell({
       controller={controller}
       vaultCount={vaultCount}
       pageTitle="ホーム"
+      pageKicker={pageKicker}
     >
       <main id="test-content">Content</main>
     </AppShell>,
@@ -122,7 +125,7 @@ describe("AppShell (P8.9-02)", () => {
     const { container, root } = await renderShell({ view: "detail", openSettings });
     expect(navKeys(container)).toEqual(["home", "capture", "vault", "voicing-loop", "chord-dojo", "bass-practice", "custom-drill", "live-midi", "settings"]);
     expect([...container.querySelectorAll("[data-nav]")].map((item) => item.querySelector(".lv-nav-label")?.textContent)).toEqual([
-      "ホーム", "取り込む", "Vault", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "Live MIDI", "設定",
+      "ホーム", "取り込む", "Deck", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "Live MIDI", "設定", // V432-2 U16: the screen word is Deck now (was Vault)
     ]);
     expect(container.textContent).not.toMatch(/WORKSPACE|SYSTEM/);
     expect(container.querySelector('[aria-current="page"]')?.getAttribute("data-nav")).toBe("vault");
@@ -146,6 +149,23 @@ describe("AppShell (P8.9-02)", () => {
     const { container, root } = await renderShell({ settingsOpen: true });
     expect(container.querySelector('[aria-current="page"]')?.getAttribute("data-nav")).toBe("settings");
     await act(async () => root.unmount());
+  });
+
+  it("V432-1 U6: one sliding marker follows the current entry", async () => {
+    for (const [props, nav] of [
+      [{ settingsOpen: true }, "settings"],
+      [{ view: "progression-detail" }, "vault"],
+      [{ view: "practice", voicingLoopActive: true }, "voicing-loop"],
+      [{ view: "practice" }, "chord-dojo"],
+    ] as const) {
+      const { container, root } = await renderShell(props);
+      const markers = container.querySelectorAll(".lv-nav-marker");
+      expect(markers).toHaveLength(1);
+      expect(markers[0]?.getAttribute("data-marker-nav"), nav).toBe(nav);
+      expect(markers[0]?.hasAttribute("hidden"), nav).toBe(false);
+      expect(container.querySelector('[aria-current="page"]')?.getAttribute("data-nav"), nav).toBe(nav);
+      await act(async () => root.unmount());
+    }
   });
 
   it("starts icon-only below 1200px, keeps names as labels and tooltips, and remembers a manual toggle", async () => {
@@ -341,4 +361,17 @@ describe("AppShell (P23-02)", () => {
       await act(async () => root.unmount());
     }
   });
+});
+
+// V432-1 U5 (author's decision): each screen names what it is for, in a small line above its title.
+it("puts the screen's small line above its title only when one is given", async () => {
+  const kicked = await renderShell({ pageKicker: "コード進行をためる" });
+  const name = kicked.container.querySelector<HTMLElement>(".lv-app-header-leading > .lv-app-header-name")!;
+  expect([...name.children].map((child) => child.className)).toEqual(["lv-kicker lv-app-header-kicker", "lv-app-header-title"]);
+  expect(name.children[0].textContent).toBe("コード進行をためる");
+  await act(async () => kicked.root.unmount());
+  const plain = await renderShell();
+  expect(plain.container.querySelector(".lv-app-header-kicker")).toBeNull();
+  expect(plain.container.querySelector(".lv-app-header-leading > .lv-app-header-title")).not.toBeNull();
+  await act(async () => plain.root.unmount());
 });

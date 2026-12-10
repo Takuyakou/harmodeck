@@ -186,7 +186,7 @@ type PlainScreen = "ホーム" | "Vault の一覧" | "ボイシングループ" 
 
 const PLAIN: ReadonlyArray<{ readonly label: PlainScreen; readonly nav: string; readonly title: string }> = [
   { label: "ホーム", nav: "home", title: "ホーム" },
-  { label: "Vault の一覧", nav: "vault", title: "Vault" },
+  { label: "Vault の一覧", nav: "vault", title: "Deck" }, // V432-2 U16: the screen word is Deck now (was Vault)
   { label: "ボイシングループ", nav: "voicing-loop", title: "Voicing Loop" },
   { label: "取り込むの MIDI", nav: "capture", title: "取り込む" },
   { label: "設定", nav: "settings", title: "設定" },

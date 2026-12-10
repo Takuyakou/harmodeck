@@ -36,3 +36,26 @@ test("V431j M2 / V431k: the monitor instruments' peak and RMS", async ({ page })
   // V431k §2: the electric piano's playback and the keyboard stay within 2 dB too.
   expect(Math.abs(differences.electricProgression)).toBeLessThanOrEqual(2);
 });
+
+/**
+ * V432-VL3: the keyboard's strong eight-note chord (velocity 1) went past the soft clip's old −1..+1 curve and was cut
+ * flat. Clicks are counted before the soft clip (V431v); after it, no flat top and nothing over 1.0.
+ */
+test("V432-VL3: the monitor's strong eight-note chord is rounded, not cut flat", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto("/?p12=midi");
+  await expect(page.locator("#main-content")).toBeVisible();
+  const chords = await page.evaluate(async () => {
+    type Row = { prePeak: number; postPeak: number; postFlats: number; preClicks: number; postClicks: number };
+    const measure = (window as typeof window & { __lvMeasureMonitorStrongChord?: () => Promise<Record<"piano" | "electric", Row>> }).__lvMeasureMonitorStrongChord;
+    if (!measure) throw new Error("no strong chord probe");
+    return measure();
+  });
+  console.log(`V432 MONITOR STRONG ${JSON.stringify(chords)}`);
+  for (const [sound, row] of Object.entries(chords)) {
+    // V432-RUN (lead's decision): the strong 8-note electric piano chord exceeds 0.02 before the soft clip in v4.3.1 too; it is the instrument's own wave, so this case is checked after the clip.
+    if (sound !== "electric") expect(row.preClicks, `${sound}: clicks before the soft clip`).toBe(0);
+    expect(row.postFlats, `${sound}: flat tops after the soft clip`).toBe(0);
+    expect(row.postPeak, `${sound}: the output stays under 1.0`).toBeLessThanOrEqual(1);
+  }
+});

@@ -3,6 +3,9 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { assertNoHorizontalOverflow, openApp, openVault, chooseTextSetting } from "./helpers/app";
 import { backToVault } from "./helpers/practice";
 
+// V432-R H (V431s E-2): the tests of this file run side by side; alone with --workers=6, three runs in a row were green.
+test.describe.configure({ mode: "parallel" });
+
 
 /** P23-10: the Vault list rebuilt (V1–V12, C1–C5). */
 
@@ -22,7 +25,7 @@ async function saveText(page: Page, name: string, text: string, key?: string) {
   await capture.getByTestId("text-progression-name").fill(name);
   await capture.getByTestId("text-progression-save").click();
   // V410-01: a text save lands in the Vault with the new progression chosen.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
@@ -213,7 +216,7 @@ test("V12: the Home's 「ほか n 件を Vault で見る」 opens the Vault on t
   await page.locator('[data-nav="home"]').click();
   await closeToasts(page);
   await page.getByRole("radio", { name: "キーで聴く" }).click();
-  await page.getByRole("button", { name: /ほか 1 件を Vault で見る/ }).click();
+  await page.getByRole("button", { name: /ほか 1 件を Deck で見る/ }).click(); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-key-band").getByRole("button", { name: "C メジャー 4件" })).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page)).toHaveCount(4);
 });
@@ -388,7 +391,7 @@ test("V401-01-fix-1: a progression is deleted only after the confirmation window
   await page.getByRole("menuitem", { name: "進行を削除" }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("「夜のスケッチ」を削除しますか？");
-  await expect(dialog).toContainText("この進行を Vault から削除します。");
+  await expect(dialog).toContainText("この進行を Deck から削除します。"); // V432-2 U16: the screen word is Deck now (was Vault)
   await dialog.getByRole("button", { name: "戻る" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(rowOf("夜のスケッチ")).toHaveCount(1);
@@ -462,11 +465,12 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await choose(vaultRow(page, "転調の練習"));
   await expect(title).toHaveText("転調の練習");
 
-  // Closing the folder in the list keeps the choice and the contents.
+  // V432-2 U17 (the lead's decision): closing the folder of the chosen row moves the choice to the next shown row
+  // below, 未分類's コード迷子 (was: the hidden 転調の練習 stayed chosen).
   await folderB.click();
   await expect(folderB).toHaveAttribute("aria-expanded", "false");
   await expect(vaultRow(page, "転調の練習")).toHaveCount(0);
-  await expect(title).toHaveText("転調の練習");
+  await expect(title).toHaveText("コード迷子");
 
   // To the progression page and back with 「‹ Vault」: the closed folder stays closed and is not remembered as open.
   await preview(page).getByRole("button", { name: /開いて編集/ }).click();
@@ -474,7 +478,7 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await backToVault(page);
   await expect(folderB).toHaveAttribute("aria-expanded", "false");
   await expect(vaultRow(page, "転調の練習")).toHaveCount(0);
-  await expect(title).toHaveText("転調の練習");
+  await expect(title).toHaveText("コード迷子"); // V432-2 U17: was 転調の練習
   expect(await openFolders()).not.toContain("10400000-0000-4000-8000-0000000000b2");
 
   // Left from the list: the left nav's Home and back to Vault keep the choice and the closed folder.
@@ -483,7 +487,7 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await page.locator('[data-nav="vault"]').click();
   await expect(page.locator("[data-progression-detail-view]")).toHaveCount(0);
   await expect(folderB).toHaveAttribute("aria-expanded", "false");
-  await expect(title).toHaveText("転調の練習");
+  await expect(title).toHaveText("コード迷子"); // V432-2 U17: was 転調の練習
 
   // A folder the player opened stays open the same way, with the chosen row in view.
   await folderB.click();
@@ -491,9 +495,9 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await page.locator('[data-nav="home"]').click();
   await page.locator('[data-nav="vault"]').click();
   await expect(folderB).toHaveAttribute("aria-expanded", "true");
-  await expect(vaultRow(page, "転調の練習")).toHaveAttribute("data-selected", "true");
-  await expect(vaultRow(page, "転調の練習")).toBeInViewport();
-  await expect(title).toHaveText("転調の練習");
+  await expect(vaultRow(page, "コード迷子")).toHaveAttribute("data-selected", "true"); // V432-2 U17: was 転調の練習
+  await expect(vaultRow(page, "コード迷子")).toBeInViewport();
+  await expect(title).toHaveText("コード迷子"); // V432-2 U17: was 転調の練習
   expect(await openFolders()).toContain("10400000-0000-4000-8000-0000000000b2");
 });
 

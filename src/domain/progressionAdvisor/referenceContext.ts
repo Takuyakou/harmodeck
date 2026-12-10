@@ -20,10 +20,10 @@ export function selectAdvisorReferenceContexts(input: AdvisorReferenceSelectionI
     .map((entry) => {
       const tags = entry.effectiveTags.filter(isKnownProgressionTagId);
       const romanNumerals = entry.romanNumeralText.split(/\s+/).filter(Boolean);
-      const score = Number(entry.block.userVerified) * 12
-        + Number(entry.block.userEdited) * 7
-        + Number(entry.block.pinned) * 4
-        + Number(Boolean(input.key && entry.key && normalizedKey(input.key) === normalizedKey(entry.key))) * 6
+      const score = (entry.block.userVerified ? 12 : 0)
+        + (entry.block.userEdited ? 7 : 0)
+        + (entry.block.pinned ? 4 : 0)
+        + (input.key && entry.key && normalizedKey(input.key) === normalizedKey(entry.key) ? 6 : 0)
         + tags.filter((tag) => currentTags.has(tag)).length * 3
         + romanNumerals.filter((degree) => currentRoman.has(degree)).length;
       return { entry, tags, romanNumerals, score };

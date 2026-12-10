@@ -26,7 +26,7 @@ export function PracticeRecoveryPanel({ backups, error, onRestore, onRetry, onSt
     <ProblemPanel
       tone={readOnly ? "accent" : "warning"}
       title="練習の記録を読み込めませんでした"
-      description="Bass Practice の記録のファイルです。Vault の進行は無事です。"
+      description="Bass Practice の記録のファイルです。Deck の進行は無事です。"
       what="練習の記録のファイルを読めませんでした。"
       data={readOnly
         ? "消えていません。元のファイルは置き換えも非表示もしません。"

@@ -235,6 +235,6 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
       </aside>
     </div>
 
-    <p className="hl-muted hl-map-foot">記録は和声ラボ専用のファイルに保存され、Vault には書き込みません。小課題は各ユニットの画面で切り替えます。</p>
+    <p className="hl-muted hl-map-foot">記録は和声ラボ専用のファイルに保存され、Deck には書き込みません。小課題は各ユニットの画面で切り替えます。</p>
   </section>;
 }

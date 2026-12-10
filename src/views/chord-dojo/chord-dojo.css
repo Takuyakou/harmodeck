@@ -9,7 +9,6 @@
 .dojo button:focus-visible {outline:2px solid #8bd7ff;outline-offset:2px;}
 .dojo button:disabled {opacity:.45;cursor:default;}
 .dojo .dojo-primary {background:var(--dojo-accent);border-color:var(--dojo-accent);color:#06110f;font-weight:600;}
-.dojo .dojo-primary:hover {background:#5fe3d3;color:#06110f;}
 .dojo .dojo-big {height:48px;padding:0 28px;font-size:16px;border-radius:10px;}
 .dojo-muted {color:var(--dojo-muted);font-size:12px;line-height:1.7;}
 .dojo-card {border:1px solid var(--dojo-border);border-radius:10px;background:var(--dojo-surface);padding:14px 16px;min-width:0;}

@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { Button } from "../../../components/ui";
 import { Chip, Select } from "../../../components/ui/controls";
 import { useAnnounceSongBpm, useGlobalBpm } from "../../../components/GlobalBpmProvider";
@@ -944,7 +945,7 @@ export function BasslinePracticeView({
   const active = useEchoActive();
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!active || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditableTarget(event.target)) return;
+      if (!active || event.repeat || isBackgroundKeyBlocked(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditableTarget(event.target)) return;
       const key = event.key.toLowerCase();
       let handled = true;
       if (key === "escape") {
@@ -987,7 +988,7 @@ export function BasslinePracticeView({
 
   if (!exercise.ok) return <p role="alert">{exercise.error.message}</p>;
   const progressionSourceLabel = activeSnapshot?.source.kind === "vault"
-    ? `${"Vault進行"} \u00b7 ${activeSnapshot.source.safeLabel}`
+    ? `${"Deck進行"} \u00b7 ${activeSnapshot.source.safeLabel}`
     : activeSnapshot?.source.kind === "preset"
       ? `${"プリセット進行"} \u00b7 ${activeSnapshot.source.safeLabel}`
       : "おまかせの進行";
@@ -1147,7 +1148,7 @@ export function BasslinePracticeView({
               >
                 <option value="random">{"ランダム"}</option>
                 <option value="generated">{"生成（C メジャー）"}</option>
-                {activeSnapshot?.source.kind === "vault" ? <option value="vault">{`Vault: ${activeSnapshot.source.safeLabel}`}</option> : null}
+                {activeSnapshot?.source.kind === "vault" ? <option value="vault">{`Deck: ${activeSnapshot.source.safeLabel}`}</option> : null}
                 {BASSLINE_PROGRESSION_PRESETS.map((preset) => <option key={preset.id} value={preset.id}>{preset.name}</option>)}
               </Select>
               <VaultProgressionPicker
@@ -1166,7 +1167,7 @@ export function BasslinePracticeView({
             >
               {"生成（C メジャー）に戻す"}
             </Button> : null}
-            {!hasVaultProgressions ? <p>{"Vaultの進行は、保存するとここに並びます。"}</p> : null}
+            {!hasVaultProgressions ? <p>{"Deckの進行は、保存するとここに並びます。"}</p> : null}
           </div>
 
           {/* 2 プリセットのキー */}
@@ -1217,10 +1218,10 @@ export function BasslinePracticeView({
               {selectedSourceReference && !sourceCandidate ? <option value={selectedSourceReferenceKey} disabled>{"選択したソースは利用できません"}</option> : null}
               {(vaultSourceBasslines ?? []).map((candidate, index) => <option key={sourceReferenceKey(candidate.reference)} value={sourceReferenceKey(candidate.reference)}>{candidate.displayTitle} · {index + 1}</option>)}
             </Select>
-            <p id="source-bassline-selection-description">{"Vaultの項目参照だけを使い、ノート列は複製しません。"}</p>
+            <p id="source-bassline-selection-description">{"Deckの項目参照だけを使い、ノート列は複製しません。"}</p>
           </div> : null}
           {sourceSelected && !sourceAvailable ? <p id="source-bassline-unavailable" aria-live="polite">{sourceUnavailableReason}</p> : null}
-          {!sourceSelected && !sourceCatalogAvailable ? <p>{"元ベースライン付きの進行をVaultへ保存すると選べます。"}</p> : null}
+          {!sourceSelected && !sourceCatalogAvailable ? <p>{"元ベースライン付きの進行をDeckへ保存すると選べます。"}</p> : null}
           </> : null}
 
           {/* 4 レベル */}
@@ -1296,8 +1297,8 @@ export function BasslinePracticeView({
               <Button type="button" variant="ghost" size="sm" onClick={() => chooseEffectiveBpm(tempoBaselineBpm)} disabled={takeRunning || effectiveBpm === tempoBaselineBpm}>{sourceSelected ? ("目安に戻す") : ("元のテンポに戻す")}</Button>
             </div>
             <p className="mt-1">{sourceSelected
-              ? (`目安: ${SOURCE_SESSION_DEFAULT_BPM} BPM。ここで変えると、上の共通 BPM が変わります。Vault は変わりません。`)
-              : (`元のテンポ: ${tempoBaselineBpm} BPM。ここで変えると、上の共通 BPM が変わります。Vault は変わりません。`)}</p>
+              ? (`目安: ${SOURCE_SESSION_DEFAULT_BPM} BPM。ここで変えると、上の共通 BPM が変わります。Deck は変わりません。`)
+              : (`元のテンポ: ${tempoBaselineBpm} BPM。ここで変えると、上の共通 BPM が変わります。Deck は変わりません。`)}</p>
             {takeRunning && globalBpm !== effectiveBpm ? (
               <p role="status" data-testid="chord-context-tempo-pending" className="mt-1">
                 {"録音中は "}{effectiveBpm}{" BPM のままです。終わると "}{globalBpm}{" BPM になります。残していない録音は消えます。"}

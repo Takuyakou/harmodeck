@@ -68,6 +68,7 @@ vi.mock("tone", () => ({
   Filter: tone.Filter,
   Gain: tone.Gain,
   WaveShaper: tone.WaveShaper,
+  ToneAudioNode: tone.AudioNode, // V432-VL3: SoftClip extends it
   getDestination: vi.fn(() => new tone.AudioNode()),
   start: tone.start,
   immediate: tone.immediate,
@@ -127,6 +128,28 @@ describe("MIDI input piano monitor", () => {
     expect(instrument.triggerAttack).toHaveBeenCalledTimes(3);
   });
 
+  it("review #19: on the electric piano a key struck again softly or hard is released as often as it was struck", async () => {
+    setMidiMonitorSound("electric-piano");
+    const monitor = await createMidiInputPianoMonitor();
+    const electric = electricPiano.instruments[electricPiano.instruments.length - 1]!;
+    // struck soft, let go, struck hard, let go
+    monitor.noteOn(60, 30);
+    monitor.noteOff(60);
+    monitor.noteOn(60, 120);
+    monitor.noteOff(60);
+    // struck soft, struck hard again without a note off, let go once
+    monitor.noteOn(62, 30);
+    monitor.noteOn(62, 120);
+    monitor.noteOff(62);
+    const count = (calls: unknown[][], note: string) => calls.filter(([name]) => name === note).length;
+    for (const note of ["C4", "D4"]) {
+      expect(count(electric.triggerRelease.mock.calls, note)).toBe(count(electric.triggerAttack.mock.calls, note));
+    }
+    expect(count(electric.triggerAttack.mock.calls, "C4")).toBe(2);
+    monitor.dispose();
+    setMidiMonitorSound("piano");
+  });
+
   it("keeps the old 0.68 for a caller that hands in a plain note set", async () => {
     const monitor = await createMidiInputPianoMonitor();
     const instrument = piano.instruments[0]!;
@@ -175,6 +198,17 @@ describe("MIDI input piano monitor", () => {
     setMidiMonitorMuted(false);
     monitor.noteOn(67, 90);
     expect(instrument.triggerAttack).toHaveBeenCalledTimes(3);
+    monitor.dispose();
+  });
+
+  it("review #19: a key struck while muted stays silent when the sound is switched", async () => {
+    const monitor = await createMidiInputPianoMonitor();
+    setMidiMonitorMuted(true);
+    monitor.noteOn(60, 90);
+    setMidiMonitorSound("electric-piano");
+    await vi.waitFor(() => expect(electricPiano.instruments).toHaveLength(1));
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+    expect(electricPiano.instruments[0]!.triggerAttack).not.toHaveBeenCalled();
     monitor.dispose();
   });
 

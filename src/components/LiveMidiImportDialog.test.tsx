@@ -85,7 +85,7 @@ describe("the Live MIDI save dialog (P23-19)", () => {
   it("D1 starts with the whole range, its count and a name from the first chords", async () => {
     await mount();
     expect(summary()).toBe("1〜10 番 ・ 10 小節");
-    expect(saveButton().textContent).toContain("10 小節を Vault へ保存");
+    expect(saveButton().textContent).toContain("10 小節を Deck へ保存"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(chords()).toHaveLength(10);
     expect(chords().every((button) => button.getAttribute("aria-pressed") === "true")).toBe(true);
     expect(titleInput().value).toBe("C1 - C2 - C3 - C4");
@@ -206,7 +206,7 @@ describe("the Live MIDI save dialog (P23-19)", () => {
     const onClose = vi.fn();
     await mount({ onCancel, onContinue, onClose });
     const buttons = [...document.querySelectorAll<HTMLButtonElement>(".lv-live-import-actions button")];
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual(["10 小節を Vault へ保存", "続けて弾く", "履歴を破棄して終了"]);
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual(["10 小節を Deck へ保存", "続けて弾く", "履歴を破棄して終了"]); // V432-2 U16: the screen word is Deck now (was Vault)
     await click("live-midi-import-discard");
     expect(onCancel).toHaveBeenCalledTimes(1);
     await click("live-midi-import-continue");

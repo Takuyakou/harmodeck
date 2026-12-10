@@ -60,13 +60,16 @@ export function nextKey(state:EndlessState,manual:boolean):EndlessState{
  return {...state,round,pos,bag,key:bag[pos],chordIndex:0,revealed:[],hinted:false,manual,phase:'ready',startedAt:undefined,clearedAt:undefined};
 }
 export function skipKey(state:EndlessState):EndlessState{
+ // review #27: a key already cleared (its result is in) only moves on; it was recorded again as skipped.
+ if(state.clearedAt!==undefined)return nextKey(state,state.manual);
  const result:EndlessResult={key:state.key,hint:state.hinted,self:state.manual,skipped:true};
  return nextKey({...state,results:[...state.results,result]},state.manual);
 }
 export function pause(state:EndlessState):EndlessState{return {...state,phase:'paused'};}
 /** The same key again from the first card; what was shown stays shown. */
 export function resumeSameKey(state:EndlessState):EndlessState{return {...state,chordIndex:0,phase:'ready',startedAt:undefined};}
-export function switchToSelf(state:EndlessState):EndlessState{return {...state,manual:true,chordIndex:0,phase:'active'};}
+/** P12.3: a key cleared before MIDI dropped moves on (its result is in); it was played and recorded again. */
+export function switchToSelf(state:EndlessState):EndlessState{return state.clearedAt!==undefined?nextKey(state,true):{...state,manual:true,chordIndex:0,phase:'active'};}
 export function finish(state:EndlessState):EndlessState{return {...state,phase:'summary'};}
 
 export interface EndlessSummary {cleared:number;noHint:number;avgSec?:number;slow:EndlessResult[]}

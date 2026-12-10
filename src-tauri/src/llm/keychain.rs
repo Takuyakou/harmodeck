@@ -15,10 +15,16 @@ fn entry() -> Result<keyring::Entry, LlmError> {
 }
 
 pub(crate) fn read_openai_api_key() -> Result<String, LlmError> {
-    entry()?.get_password().map_err(|error| match error {
-        keyring::Error::NoEntry => LlmError::ApiKeyMissing,
-        _ => LlmError::SecretStoreUnavailable,
-    })
+    stored_api_key(entry()?.get_password())
+}
+
+fn stored_api_key(stored: Result<String, keyring::Error>) -> Result<String, LlmError> {
+    match stored {
+        Ok(key) if key.trim().is_empty() => Err(LlmError::ApiKeyMissing),
+        Ok(key) => Ok(key),
+        Err(keyring::Error::NoEntry) => Err(LlmError::ApiKeyMissing),
+        Err(_) => Err(LlmError::SecretStoreUnavailable),
+    }
 }
 
 #[tauri::command]
@@ -52,5 +58,24 @@ mod tests {
 
         assert_eq!(json, serde_json::json!({ "registered": true }));
         assert!(json.get("apiKey").is_none());
+    }
+
+    // review #32: an empty key in the store counted as a registered key.
+    #[test]
+    fn an_empty_stored_key_is_not_registered() {
+        for empty in ["", "  "] {
+            assert!(matches!(
+                stored_api_key(Ok(empty.to_string())),
+                Err(LlmError::ApiKeyMissing)
+            ));
+        }
+        assert_eq!(
+            stored_api_key(Ok("test-key".to_string())).unwrap(),
+            "test-key"
+        );
+        assert!(matches!(
+            stored_api_key(Err(keyring::Error::NoEntry)),
+            Err(LlmError::ApiKeyMissing)
+        ));
     }
 }

@@ -71,7 +71,7 @@ export function SourceBasslineStatus({
         {"元ベースライン: 保存済み"}
       </h3>
       <p className="mt-1 break-words text-[var(--lv-text-secondary)]">
-        {`${snapshot.notes.length}音・${bars}小節・Vault書き出しに含まれます`}
+        {`${snapshot.notes.length}音・${bars}小節・Deck書き出しに含まれます`}
       </p>
       <p className="mt-1 break-words text-xs text-[var(--lv-text-muted)]">
         {`${noteFacts.simultaneous ? "同時発音あり" : "同時発音なし"}・${noteFacts.overlap ? "重なりあり" : "重なりなし"}`}

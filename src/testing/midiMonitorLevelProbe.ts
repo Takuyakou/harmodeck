@@ -2,6 +2,7 @@ import * as Tone from "tone";
 import { createCachedPianoInstrument, createElectricPianoInstrument } from "../audio/chordPreview";
 import { ELECTRIC_PIANO_MONITOR_GAIN, PIANO_MONITOR_GAIN } from "../audio/midiInputPianoMonitor";
 import { createMonitorSoftClip } from "../audio/monitorSoftClip";
+import { analyzeSamples } from "./pcmAnalysis";
 
 /**
  * V431j M2, fixture builds only: render the monitor's instruments offline and report peak/RMS, so the monitor's
@@ -104,7 +105,51 @@ async function electric(output: Tone.Gain) {
   return createElectricPianoInstrument(output);
 }
 
+/**
+ * V432-VL3: the keyboard's strong eight-note chord (velocity 1) through the monitor's gain, rendered without and with
+ * the soft clip. Clicks (second difference over 0.02) are counted before it; after it, flat tops (the same value 3
+ * samples or more in a row at |value| ≥ 0.99) and the peak.
+ */
+async function strongChord(build: (output: Tone.Gain) => Promise<{ triggerAttack?(notes: string | string[], time?: number, velocity?: number): void }>, gain: number) {
+  const renderOnce = (softClip: boolean) => Tone.Offline(async () => {
+    const output = new Tone.Gain(gain);
+    if (softClip) output.connect(createMonitorSoftClip().toDestination());
+    else output.toDestination();
+    const instrument = await build(output);
+    instrument.triggerAttack?.(NOTES.eight.map(noteName), Tone.getContext().currentTime + 0.005, 1);
+  }, 1.5);
+  const before = await renderOnce(false);
+  const after = await renderOnce(true);
+  let prePeak = 0;
+  let postPeak = 0;
+  let postFlats = 0;
+  let preClicks = 0;
+  let postClicks = 0;
+  const preClickMs: number[] = [];
+  for (let channel = 0; channel < before.numberOfChannels; channel += 1) {
+    const pre = before.getChannelData(channel);
+    const post = after.getChannelData(channel);
+    preClicks += analyzeSamples(pre, before.sampleRate, "L").clicks.t002;
+    for (let index = 2; index < pre.length; index += 1) {
+      if (Math.abs(pre[index]! - 2 * pre[index - 1]! + pre[index - 2]!) > 0.02) preClickMs.push(Math.round((index / before.sampleRate) * 10_000) / 10);
+    }
+    postClicks += analyzeSamples(post, after.sampleRate, "L").clicks.t002;
+    let run = 1;
+    for (let index = 0; index < post.length; index += 1) {
+      prePeak = Math.max(prePeak, Math.abs(pre[index]!));
+      postPeak = Math.max(postPeak, Math.abs(post[index]!));
+      if (index > 0 && Math.abs(post[index]!) >= 0.99 && post[index] === post[index - 1]) { run += 1; if (run === 3) postFlats += 1; }
+      else run = 1;
+    }
+  }
+  return { prePeak, postPeak, postFlats, preClicks, postClicks, preClickMs };
+}
+
 export function installMidiMonitorLevelProbe(): void {
+  (window as typeof window & { __lvMeasureMonitorStrongChord?: () => Promise<unknown> }).__lvMeasureMonitorStrongChord = async () => ({
+    piano: await strongChord(newPiano, PIANO_MONITOR_GAIN),
+    electric: await strongChord(electric, ELECTRIC_PIANO_MONITOR_GAIN),
+  });
   (window as typeof window & { __lvMeasureMonitorLevels?: () => Promise<unknown> }).__lvMeasureMonitorLevels = async () => {
     const oldPeak = await render(NOTES.eight, 1, oldPiano);
     const oldFour = await render(NOTES.four, 0.68, oldPiano);

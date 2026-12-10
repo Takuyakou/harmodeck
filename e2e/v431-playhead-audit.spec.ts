@@ -34,6 +34,8 @@ interface Measured {
   readonly base: number;
   readonly lastValue: number | null;
   readonly head: ReadonlyArray<{ t: number; v: number }>;
+  /** V432-R I: the click on the performance clock, to place the raw PCM onset beside the line. */
+  readonly clickedAt: number;
 }
 
 /** Clicks `button`, then watches `selector` and the sound; returns the extrapolated start of the line. */
@@ -110,6 +112,7 @@ async function measureLine(page: Page, options: {
           base: baseValue,
           lastValue: samples[samples.length - 1]?.v ?? null,
           head: samples.slice(0, 10),
+          clickedAt,
         });
       };
       requestAnimationFrame(tick);
@@ -123,6 +126,37 @@ async function measureLine(page: Page, options: {
     fitFrom: options.fitFrom,
     fitTo: options.fitTo,
   });
+}
+
+/**
+ * V432-R I: stops the raw PCM tap started before the click and returns when the first sound is heard, in ms from the
+ * click, read like the menu screens' heads (`v431s-menu-common-bpm`): the first sharp move of the wave (2nd
+ * difference over 0.003), stepped back over the soft start of the same attack, placed on the performance clock by
+ * the tap's audible context time. `gap` is the numbered quanta's break ("" when they follow on).
+ */
+async function pcmHeardAt(page: Page, clickedAt: number): Promise<{ heardAt: number | null; gap: string }> {
+  return page.evaluate(async (clicked) => {
+    const scope = window as typeof window & { __lvPcmTap?: { stop(): Promise<{ ms: number; quanta: { startedAt: number; firstFrame: number; startFrame: number; sampleRate: number; gap: string } }>; rawWindow(from?: number, to?: number): readonly number[] } };
+    const pcm = scope.__lvPcmTap!;
+    const recorded = await pcm.stop();
+    const clock = window.__lvAudioTap!.info() as unknown as { audibleTime: number; performanceNow: number };
+    const { startedAt, firstFrame, startFrame, sampleRate: rate, gap } = recorded.quanta;
+    const samples = pcm.rawWindow(0, recorded.ms);
+    const backSamples = Math.round(rate * 0.005);
+    let recent: number[] = [];
+    for (let index = 2; index < samples.length; index += 1) {
+      const value = Math.abs(samples[index]! - 2 * samples[index - 1]! + samples[index - 2]!);
+      recent.push(value);
+      if (recent.length > backSamples) recent = recent.slice(1);
+      if (value <= 0.003) continue;
+      let at = recent.length - 1;
+      for (let back = recent.length - 2; back >= 0 && recent[back]! > 0.0002; back -= 1) at = back;
+      const ms = ((index - (recent.length - 1 - at)) / rate) * 1000;
+      const origin = startedAt + (firstFrame - startFrame) / rate;
+      return { heardAt: clock.performanceNow + (origin + ms / 1000 - clock.audibleTime) * 1000 - clicked, gap };
+    }
+    return { heardAt: null, gap };
+  }, clickedAt);
 }
 
 const within = (measured: Measured, label: string, use: "fit" | "firstChange" = "fit") => {
@@ -170,13 +204,28 @@ test("E: the Jazz progression's seek bar meets the sound", async ({ page }) => {
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
   await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click();
   await expect(page.getByTestId("dojo-jazz")).toBeVisible();
-  const measured = await measureLine(page, {
-    button: '[data-testid="jazz-listen-all"]',
-    selector: '[data-testid="jazz-seek"]',
-    reading: "seekPercent",
-  });
-  await page.getByTestId("jazz-listen-all").click();
-  within(measured, "E jazz seek");
+  // V432-R I: the raw PCM runs beside the analyser; a recording whose numbered quanta break is taken again.
+  for (let attempt = 1; ; attempt += 1) {
+    expect(await page.evaluate(() => (window as typeof window & { __lvPcmTap?: { start(): Promise<boolean> } }).__lvPcmTap!.start()), "the raw PCM tap starts").toBe(true);
+    const measured = await measureLine(page, {
+      button: '[data-testid="jazz-listen-all"]',
+      selector: '[data-testid="jazz-seek"]',
+      reading: "seekPercent",
+    });
+    const pcm = await pcmHeardAt(page, measured.clickedAt);
+    await page.getByTestId("jazz-listen-all").click();
+    if (pcm.gap !== "" && attempt < 3) {
+      console.log(`V432I INVALID E jazz seek: ${pcm.gap}`);
+      await page.waitForTimeout(800);
+      continue;
+    }
+    expect(pcm.gap, "E jazz seek: three recordings in a row had a break in their quanta").toBe("");
+    console.log(`V432I E ${JSON.stringify({ t0: measured.t0, analyserHeardAt: measured.heardAt, analyserOffset: measured.offset, pcmHeardAt: pcm.heardAt, pcmOffset: measured.t0 !== null && pcm.heardAt !== null ? measured.t0 - pcm.heardAt : null })}`);
+    // V432-R I: judged against the raw PCM onset. The analyser's rise came 13 ms after it on average (10 runs: line
+    // vs PCM +4.9 ms, vs the analyser +17.9 ms), which read as a late line.
+    within({ ...measured, heardAt: pcm.heardAt, offset: measured.t0 !== null && pcm.heardAt !== null ? measured.t0 - pcm.heardAt : null }, "E jazz seek");
+    break;
+  }
 });
 
 test("J: the Voicing Loop's line meets the sound", async ({ page }) => {  test.setTimeout(180_000);

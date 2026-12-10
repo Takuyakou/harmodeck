@@ -13,8 +13,9 @@
 .cd .cd-pill-button { cursor: pointer; padding: 4px 12px; font-size: 12px; background: transparent; gap: 8px; min-height: 30px; }
 .cd-pill-sub { color: var(--dojo-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .cd-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.dojo .cd-card { display: grid; align-content: start; justify-items: stretch; gap: 8px; width: 100%; height: 100%; min-height: 0; padding: 14px 16px 12px; text-align: left; border: 1px solid var(--dojo-border); border-radius: 12px; background: var(--dojo-surface); color: #f2f6fc; }
-.dojo .cd-card:hover { border-color: var(--dojo-accent); background: var(--dojo-surface); }
+.dojo .cd-card { display: grid; align-content: start; justify-items: stretch; gap: 8px; width: 100%; height: 100%; min-height: 0; padding: 14px 16px 12px; text-align: left; border: 1px solid var(--dojo-border); border-radius: 12px; background: var(--dojo-surface); color: #f2f6fc; transition: background-color 0.15s, box-shadow 0.15s, border-color 0.15s; }
+/* V432-1 U3: hover / focus is the Chord Dojo home card's look: the well face and an inner accent ring in place of the outer one. */
+.dojo .cd-card:hover, .dojo .cd-card:focus-visible, .cd-cell[data-hover] .cd-card { border-color: transparent; background: var(--lv-well-hover); box-shadow: inset 0 0 0 1px var(--dojo-accent); }
 .dojo .cd-card[data-state="active"] { border-color: rgb(66 216 198 / 55%); }
 .cd-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .cd-kind { padding: 2px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
@@ -28,10 +29,15 @@
 .cd-card-goal { font-size: 12.5px; color: var(--dojo-secondary); line-height: 1.55; min-height: 39px; }
 .cd-card-meta { font-size: 11.5px; color: var(--dojo-muted); font-variant-numeric: tabular-nums; }
 .cd-card-foot { display: flex; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px dashed var(--dojo-border); font-size: 11.5px; color: var(--dojo-muted); }
-.cd-card-foot .hl-bar { flex: 0 0 120px; }
+.cd-card-foot .hl-bar { flex: 0 0 120px; position: relative; }
+@keyframes lv-cd-bar-sweep { from { transform: translateX(-100%); } to { transform: translateX(120px); } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cd-card .cd-kind { transition: filter 0.15s; }
+  .cd-card:hover .cd-kind { filter: brightness(1.3); }
+  .cd-card:hover .hl-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 36px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 55%), transparent); animation: lv-cd-bar-sweep 2.4s linear infinite; }
+}
 .cd-card-rung { margin-left: auto; }
 .cd-card-rung { color: #dfe7f2; font-weight: 600; white-space: nowrap; }
-.cd-card-last { white-space: nowrap; }
 .cd-mini { display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; background: var(--dojo-bg-2); }
 .cd-mini-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 10px; }
 .cd-mini-row i { border-radius: 2px; background: rgb(150 170 195 / 9%); }
@@ -235,7 +241,6 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
 .dojo .cd-more { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; min-height: 28px; padding: 0; display: grid; place-items: center; border-radius: 7px; border: 1px solid var(--dojo-border-strong); background: var(--dojo-raised); color: #dfe7f2; font-size: 15px; line-height: 1; opacity: 0; }
 .cd-cell:hover .cd-more, .cd-cell[data-hover] .cd-more, .dojo .cd-more:focus-visible { opacity: 1; }
 .cd-cell:hover .cd-state, .cd-cell[data-hover] .cd-state { visibility: hidden; }
-.cd-cell[data-hover] .cd-card { border-color: var(--dojo-accent); }
 .cd-menu { position: absolute; top: 42px; right: 10px; z-index: 5; display: grid; min-width: 210px; padding: 5px; border: 1px solid rgba(150, 170, 195, 0.25); border-radius: 10px; background: #0f1828; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58); transform-origin: top right; }
 .dojo .cd-menu button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: #e2eaf4; font-size: 13px; text-align: left; }
 .dojo .cd-menu button:hover, .dojo .cd-menu button:focus-visible { background: rgba(66, 216, 198, 0.14); color: #ffffff; outline: none; }

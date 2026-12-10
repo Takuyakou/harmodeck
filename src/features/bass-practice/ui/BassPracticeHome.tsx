@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { useEffect, useRef, type ReactNode } from "react";
 import { ResumeBand, ResumeGoButton, SegmentedControl } from "../../../components/ui";
 import "./bassPracticeHome.css";
@@ -62,8 +63,8 @@ const MODE_TEXT: Readonly<Record<BassHomeMode, string>> = {
 const MODE_TAGS: Readonly<Record<Exclude<BassHomeMode, "midi">, readonly string[]>> = {
   degree: ["度数", "別のキーで"],
   rhythm: ["リズム", "3 つの難しさ"],
-  bassline: ["進行の上で", "Vault の進行も使える"],
-  "root-motion": ["ルートの動き", "Vault の進行も使える"],
+  bassline: ["進行の上で", "Deck の進行も使える"],
+  "root-motion": ["ルートの動き", "Deck の進行も使える"],
 };
 
 /** The order of the four Echo cards (2 × 2). */
@@ -316,8 +317,7 @@ export function BassPracticeHome({ modes, info = {}, resume, instrument, onInstr
   useEffect(() => {
     if (!active) return undefined;
     const handler = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
-      if (document.querySelector("[role=dialog]")) return;
+      if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
       const target = event.target instanceof HTMLElement ? event.target : undefined;
       if (target?.closest("input,select,textarea,button,a,summary,[contenteditable=true]")) return;
       const focused = document.activeElement;

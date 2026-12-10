@@ -45,6 +45,21 @@ describe("Advisor reference context", () => {
     expect(first.some((entry) => entry.verified)).toBe(true);
   });
 
+  // review #24: a flag left out (undefined) made the score NaN, and the order fell back to the id alone.
+  it("ranks by the flags that are set when the others are left out", () => {
+    const current = block("current", 0);
+    const index = buildProgressionIndex([
+      idea("current", [current]),
+      idea("references", [
+        block("a-favorite", 2, { pinned: true }),
+        block("b-verified", 4, { userVerified: true, userEdited: true }),
+      ]),
+    ]);
+
+    const [best] = selectAdvisorReferenceContexts({ index, currentBlockId: current.id, key: "C", tagIds: current.tags, limit: 1 });
+    expect(best).toMatchObject({ verified: true, chordLabels: ["Emaj7"] });
+  });
+
   it("serializes only the approved progression context", () => {
     const unsafe = block("unsafe", 0, {
       sourceFileName: "secret.mid",

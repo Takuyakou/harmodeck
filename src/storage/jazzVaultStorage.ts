@@ -9,7 +9,16 @@ export const JAZZ_VAULT_MIGRATION_COPY = `${JAZZ_VAULT_DIR}/legacy-import.json`;
 export class JazzVaultStorage implements VaultStorage {
   private initialized?: Promise<void>;
   private recoveryDepth = 0;
+  // review #16: the first load and every explicit recovery run one after another, so a load
+  // never sees `recoveryDepth > 0` from a backup listing and skips moving the old Vault across.
+  private queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly storage: VaultStorage) {}
+
+  private serial<T>(run: () => Promise<T>): Promise<T> {
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
 
   private ready(): Promise<void> {
     if (this.recoveryDepth > 0) return Promise.resolve();
@@ -19,20 +28,24 @@ export class JazzVaultStorage implements VaultStorage {
     });
   }
 
-  async assertLoadable(): Promise<void> {
-    await this.ready();
-    if (!(await this.storage.exists(JAZZ_VAULT_DATA_PATH))) await this.refuseExistingArtifacts();
+  assertLoadable(): Promise<void> {
+    return this.serial(async () => {
+      await this.ready();
+      if (!(await this.storage.exists(JAZZ_VAULT_DATA_PATH))) await this.refuseExistingArtifacts();
+    });
   }
 
-  async explicitRecovery<T>(action: () => Promise<T>, preserveCommitted = true): Promise<T> {
-    // Keep the previous committed bytes even for an explicitly requested replace.
-    if (preserveCommitted && await this.storage.exists(JAZZ_VAULT_DATA_PATH)) {
-      let index = 0;
-      while (await this.storage.exists(`${JAZZ_VAULT_DIR}/recovery-before-${index}.json`)) index++;
-      await this.storage.copyFile(JAZZ_VAULT_DATA_PATH, `${JAZZ_VAULT_DIR}/recovery-before-${index}.json`);
-    }
-    this.recoveryDepth++;
-    try { return await action(); } finally { this.recoveryDepth--; }
+  explicitRecovery<T>(action: () => Promise<T>, preserveCommitted = true): Promise<T> {
+    return this.serial(async () => {
+      // Keep the previous committed bytes even for an explicitly requested replace.
+      if (preserveCommitted && await this.storage.exists(JAZZ_VAULT_DATA_PATH)) {
+        let index = 0;
+        while (await this.storage.exists(`${JAZZ_VAULT_DIR}/recovery-before-${index}.json`)) index++;
+        await this.storage.copyFile(JAZZ_VAULT_DATA_PATH, `${JAZZ_VAULT_DIR}/recovery-before-${index}.json`);
+      }
+      this.recoveryDepth++;
+      try { return await action(); } finally { this.recoveryDepth--; }
+    });
   }
 
   private async refuseExistingArtifacts(): Promise<void> {
@@ -40,7 +53,7 @@ export class JazzVaultStorage implements VaultStorage {
       if ((await this.storage.listFiles(JAZZ_VAULT_DIR)).length > 0
         || ((await this.storage.exists(`${JAZZ_VAULT_DIR}/backups`))
           && (await this.storage.listFiles(`${JAZZ_VAULT_DIR}/backups`)).length > 0)) {
-        throw migrationError("新しいVaultの復旧が必要です。元の記録は保持しています。設定でバックアップを復元するか、正常なVaultを読み込んでください。");
+        throw migrationError("新しいDeckの復旧が必要です。元の記録は保持しています。設定でバックアップを復元するか、正常なDeckを読み込んでください。");
       }
     }
   }
@@ -54,7 +67,7 @@ export class JazzVaultStorage implements VaultStorage {
       const oldFiles = await this.storage.exists(VAULT_DIR) ? await this.storage.listFiles(VAULT_DIR) : [];
       const oldBackups = await this.storage.exists(BACKUP_DIR) ? await this.storage.listFiles(BACKUP_DIR) : [];
       if (oldBackups.length || oldFiles.some(name => name.startsWith("data."))) {
-        throw migrationError("旧Vaultの復旧が必要です。元の記録は保持しています。");
+        throw migrationError("旧Deckの復旧が必要です。元の記録は保持しています。");
       }
       return;
     }
@@ -63,12 +76,12 @@ export class JazzVaultStorage implements VaultStorage {
     let version: unknown;
     try { version = (JSON.parse(raw) as {fileVersion?: unknown}).fileVersion; } catch { /* full parser supplies the rejection */ }
     if (!parsed.ok || parsed.quarantine.length || (version !== 1 && version !== 2)) {
-      throw migrationError("旧Vaultを安全に移行できません。元の記録とバックアップを保持しています。");
+      throw migrationError("旧Deckを安全に移行できません。元の記録とバックアップを保持しています。");
     }
     // The permanent byte-for-byte copy is outside rotating backups. A failed
     // write leaves artifacts and blocks a silent retry from a different source.
     if (hasAlteredClassification(parsed.vault)) {
-      throw migrationError("旧Vaultに未対応の分類情報があります。元の記録は保持しています。");
+      throw migrationError("旧Deckに未対応の分類情報があります。元の記録は保持しています。");
     }
     await this.storage.ensureDir(JAZZ_VAULT_DIR);
     await this.storage.writeText(JAZZ_VAULT_MIGRATION_COPY, raw);
@@ -80,7 +93,7 @@ export class JazzVaultStorage implements VaultStorage {
 
   private path(path: string): string {
     if (path === VAULT_DIR) return JAZZ_VAULT_DIR;
-    if (!path.startsWith(`${VAULT_DIR}/`)) throw migrationError("Vault内部の保存先が不正です。");
+    if (!path.startsWith(`${VAULT_DIR}/`)) throw migrationError("Deck内部の保存先が不正です。");
     return `${JAZZ_VAULT_DIR}/${path.slice(VAULT_DIR.length + 1)}`;
   }
 

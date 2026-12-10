@@ -27,7 +27,7 @@ describe("P23-30 P1-P8: the problem panels", () => {
     );
     const element = panel(container);
     expect(element.dataset.tone).toBe("error");
-    expect(element.querySelector(".problem-panel-title")?.textContent).toBe("Vault を読み込めませんでした");
+    expect(element.querySelector(".problem-panel-title")?.textContent).toBe("Deck を読み込めませんでした"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(element.querySelector(".problem-panel-desc")?.textContent).toBe("アプリを開き直すと直ることがあります。");
     expect(rows(container)).toEqual(["何が起きたか", "データは", "次にすること"]);
     expect(values(container)).toEqual([
@@ -48,7 +48,7 @@ describe("P23-30 P1-P8: the problem panels", () => {
       <StartupState loadStatus="loading" recovery={undefined} readonly={undefined} requestRestoreBackup={() => undefined} copy={appCopy.ja} />,
     );
     expect(container.querySelector("[data-testid='startup-loading']")).not.toBeNull();
-    expect(container.querySelector("[role='status'][aria-live='polite']")?.textContent).toContain("Vault を読み込んでいます");
+    expect(container.querySelector("[role='status'][aria-live='polite']")?.textContent).toContain("Deck を読み込んでいます"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(container.textContent).toContain("この PC に保存した進行を読んでいます。");
     expect(container.querySelector("img")?.getAttribute("src")).toBe("/loop-vault-icon.svg");
     expect(container.querySelector(".lv-startup-loading-bar i")).not.toBeNull();
@@ -66,7 +66,7 @@ describe("P23-30 P1-P8: the problem panels", () => {
     );
     const element = panel(container);
     expect(element.dataset.tone).toBe("warning");
-    expect(element.querySelector(".problem-panel-title")?.textContent).toBe("Vault のファイルが壊れていました");
+    expect(element.querySelector(".problem-panel-title")?.textContent).toBe("Deck のファイルが壊れていました"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(values(container)).toEqual([
       "保存したデータのファイルを読めませんでした。",
       "消えていません。壊れたファイルは別の場所に移して残しました。",
@@ -174,7 +174,7 @@ describe("P23-30 P1-P8: the problem panels", () => {
     );
     const element = panel(container);
     expect(element.querySelector(".problem-panel-title")?.textContent).toBe("練習の記録を読み込めませんでした");
-    expect(element.querySelector(".problem-panel-desc")?.textContent).toBe("Bass Practice の記録のファイルです。Vault の進行は無事です。");
+    expect(element.querySelector(".problem-panel-desc")?.textContent).toBe("Bass Practice の記録のファイルです。Deck の進行は無事です。"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(values(container)).toEqual([
       "練習の記録のファイルを読めませんでした。",
       "消えていません。元のファイルは残してあります。バックアップは置き換える前にすべて検証します。",

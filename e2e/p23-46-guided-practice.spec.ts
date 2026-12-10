@@ -95,7 +95,8 @@ test("P23-46 home guidance, the Lv5 hub and the demo at 1440 and 768", async ({ 
   await openApp(page);
   await page.locator('[data-nav="chord-dojo"]').click();
   await expect(page.getByTestId("dojo-home")).toBeVisible();
-  await expect(page.getByTestId("home-guide")).toContainText("コードを、名前・耳・進行の中で弾けるようにします");
+  // V432-1 U10 (author's decision): simpler descriptions.
+  await expect(page.getByTestId("home-guide")).toContainText("コードを名前・耳・進行の中で弾けるようにします");
   await page.screenshot({ path: `${ASSETS}/home-guide-1440.png` });
   await page.locator('[data-focus-key="home:guide:open"]').click();
   await expect(page.getByTestId("course-map")).toBeVisible();

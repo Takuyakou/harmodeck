@@ -490,7 +490,7 @@ function parseVaultFileJsonWithMaximumVersion(
       issues: result?.error.issues ?? [{
         code: z.ZodIssueCode.custom,
         path: ["progressionBlocks"],
-        message: "Vault v1 cannot contain a source bassline snapshot.",
+        message: "Deck v1 cannot contain a source bassline snapshot.",
       }],
     });
   });

@@ -105,3 +105,27 @@ describe("buildDrillTimeline", () => {
     }
   });
 });
+
+describe("V432-R J: a chord held for its chord's length sounds up to the next chord's head", () => {
+  it("the sequence sample's pad chords meet head to head (and the last one ends at the lap's end)", () => {
+    const timeline = buildDrillTimeline(SEQUENCE_SAMPLE, read(SEQUENCE_SAMPLE), { bpm: SEQUENCE_SAMPLE.bpm });
+    const pads = timeline.sounds.filter((sound) => sound.part === "pad");
+    expect(pads).toHaveLength(4);
+    pads.forEach((pad, index) => expect(pad.atMs + pad.durationMs).toBeCloseTo(pads[index + 1]?.atMs ?? timeline.lapMs, 6));
+  });
+
+  it("the bass a comping drill plays where no left hand is written does too", () => {
+    const comping = ANTICIPATION as Extract<DrillPackV1, { kind: "comping" }>;
+    const pack: DrillPackV1 = { ...comping, pattern: { rh: comping.pattern.rh } };
+    const timeline = buildDrillTimeline(pack, read(pack), { bpm: 96 });
+    const basses = timeline.sounds.filter((sound) => sound.part === "lh");
+    expect(basses).toHaveLength(4);
+    basses.forEach((bass, index) => expect(bass.atMs + bass.durationMs).toBeCloseTo(basses[index + 1]?.atMs ?? timeline.lapMs, 6));
+  });
+
+  it("the written rhythms keep their room before the next strike (a comping hit, a line note)", () => {
+    const timeline = buildDrillTimeline(ANTICIPATION, read(ANTICIPATION), { bpm: 96 });
+    const firstHit = timeline.sounds.find((sound) => sound.part === "rh")!;
+    expect(firstHit.durationMs).toBeCloseTo(timeline.slotMs * 0.92, 6);
+  });
+});

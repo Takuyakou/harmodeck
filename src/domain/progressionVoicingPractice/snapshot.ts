@@ -58,7 +58,7 @@ export function buildProgressionVoicingPracticeSnapshot(
   if (!isSafeLogicalIdentifier(input.sourceReference.ideaId)
     || !isSafeLogicalIdentifier(input.sourceReference.blockId)
     || input.block.id !== input.sourceReference.blockId) {
-    return failure("invalid-reference", "Voicing Loop requires safe logical Vault identifiers.");
+    return failure("invalid-reference", "Voicing Loop requires safe logical Deck identifiers.");
   }
   if (!supportedSelections.has(input.selection)) {
     return failure("invalid-selection", "Voicing Loop selection is not supported.");

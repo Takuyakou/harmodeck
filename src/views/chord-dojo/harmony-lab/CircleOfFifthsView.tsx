@@ -8,6 +8,7 @@
  * full width and takes the spare height, every input is a hit of the streak, and a finished pass shows the clear bar
  * that goes on to the next key round the wheel. A wrong input is only 「もう一度」 while its keys are down.
  */
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { MidiRequiredNotice } from "../../../components/MidiRequiredNotice";
 import { ChordCardMark, cardResult } from "../../../components/practice/ChordCardResult";
@@ -23,6 +24,7 @@ import {
 import type { HarmonyJudgeStrictness, HarmonyKey, HarmonyLabFile } from "../../../domain/harmonyLab/types";
 import { runtimeHarmonyLabRepository } from "../../../domain/harmonyLab/records";
 import { heldNotes } from "../../../domain/liveMidi";
+import { noteOff, noteOn, SETTLE_MS } from "../../../domain/harmonyLab/voiceLeadingJudge";
 import { defaultLiveMidiStore } from "../../../liveMidi/defaultLiveMidiStore";
 import { liveMidiService } from "../../../liveMidi/liveMidiService";
 import type { MidiConnectionView } from "../../../liveMidi/connectionView";
@@ -214,9 +216,14 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         apply(judged, at);
         if (judged.advance) gateRef.current = true;
       } else if (current.step === 3) {
+        // V432-R G-1: as in the Harmony Lab, only the last chord's keys still coming up are not judged; a passed chord
+        // hands its held keys on as carry-over (no all-up gate), so a common tone can stay down into the next chord.
+        if (held.every((note) => current.voice.carryOverNotes.has(note))) return;
         const judged = judgeCofStep3(current, held, strictness, performance.now(), { keyPc: current.key, tonality: "major" });
         apply(judged, at);
-        if (judged.advance) gateRef.current = true;
+        if (!judged.advance && judged.status !== "wrong" && current.voice.extraSettlingStartMs !== undefined) {
+          judgeTimer = setTimeout(() => { judgeTimer = undefined; judgeHeld(); }, SETTLE_MS + 20);
+        }
       }
     };
     const unsubscribe = liveMidiService.subscribeBatches((batch) => {
@@ -228,10 +235,12 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         const up = event.status === 128 || (event.status === 144 && event.data2 === 0);
         if (down) {
           heldRef.current.add(event.data1);
+          noteOn(sessionRef.current.voice, event.data1);
           noteOns.push(event.data1);
           changed = true;
         } else if (up) {
           heldRef.current.delete(event.data1);
+          noteOff(sessionRef.current.voice, event.data1);
           changed = true;
         }
       }
@@ -373,7 +382,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   useEffect(() => {
     if (!completed) return undefined;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key !== "Enter" || event.repeat || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isBackgroundKeyBlocked(event)) return;
       if (event.target instanceof Element && event.target.closest("button, a, input, select, textarea, [role='dialog'], [role='menu']")) return;
       event.preventDefault();
       goNextRef.current();

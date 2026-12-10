@@ -394,10 +394,6 @@
   box-shadow: 0 4px 14px rgb(66 216 198 / 22%);
 }
 
-.dojo .guided-course .gc-btn-pri:hover {
-  background: linear-gradient(180deg, #62ebda, #42d8c6);
-}
-
 .dojo .guided-course .gc-btn-sec {
   border: 1px solid rgb(150 170 195 / 28%);
   background: transparent;
@@ -412,10 +408,6 @@
 .dojo .guided-course .gc-btn-warn {
   background: #f2c14e;
   color: #2a1d05;
-}
-
-.dojo .guided-course .gc-btn-warn:hover {
-  background: #f7cd6b;
 }
 
 .dojo .guided-course .gc-btn-quiet {

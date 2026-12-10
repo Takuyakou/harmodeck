@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { createPortal } from "react-dom";
 import { Presence } from "../motion/Presence";
@@ -404,6 +405,7 @@ export function TextProgressionCapturePanel({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (isBackgroundKeyBlocked(event)) return;
       const undo = deleteUndoRef.current;
       if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
         if (undo !== undefined && input === undo.after) {
@@ -971,7 +973,7 @@ export function TextProgressionCapturePanel({
             disabled={disabled || saveBlocked !== undefined}  onClick={saveStandard}>
             {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
               : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
-              : "Vault に保存"}
+              : "Deck に保存"}
           </button> : null}
         </div>
       </footer>

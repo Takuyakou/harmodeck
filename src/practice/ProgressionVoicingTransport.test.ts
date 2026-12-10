@@ -117,6 +117,8 @@ vi.mock("tone", () => ({
   Synth: toneMock.Synth,
   Gain: toneMock.Gain,
   WaveShaper: toneMock.WaveShaper,
+  // V432-VL3: SoftClip extends ToneAudioNode; this stands in for its connect/disconnect, which go through output.
+  ToneAudioNode: class { declare output: { connect(to: unknown): unknown; disconnect(): unknown }; connect(to: { input?: unknown }) { this.output.connect(to?.input ?? to); return this; } disconnect() { this.output.disconnect(); return this; } dispose() { return this; } },
   getDestination: () => toneMock.destination,
   getTransport: () => toneMock.transport,
   getDraw: () => toneMock.draw,

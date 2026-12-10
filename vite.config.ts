@@ -10,7 +10,7 @@ const packageMetadata = JSON.parse(
 export default defineConfig({
   plugins: [react(), buildIdentity()],
   clearScreen: false,
-  envPrefix: ["VITE_", "TAURI_"],
+  envPrefix: ["VITE_", "TAURI_ENV_"],
   define: {
     __LOOP_VAULT_VERSION__: JSON.stringify(packageMetadata.version),
     __LOOP_VAULT_BUILD_COMMIT__: JSON.stringify(buildCommit()),

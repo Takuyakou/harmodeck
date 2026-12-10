@@ -14,8 +14,8 @@ const PRACTICE_FILE = "loop-vault:practice-v1:data";
 const MODES = [
   { name: "度数", mode: "degree", view: "degree-echo-view", tags: ["度数", "別のキーで"] },
   { name: "リズム", mode: "rhythm", view: "rhythm-echo-view", tags: ["リズム", "3 つの難しさ"] },
-  { name: "ルートの動き", mode: "root-motion", view: "root-motion-echo-view", tags: ["ルートの動き", "Vault の進行も使える"] },
-  { name: "コード進行のベース", mode: "bassline", view: "bassline-echo-view", tags: ["進行の上で", "Vault の進行も使える"] },
+  { name: "ルートの動き", mode: "root-motion", view: "root-motion-echo-view", tags: ["ルートの動き", "Deck の進行も使える"] }, // V432-2 U16: the screen word is Deck now (was Vault)
+  { name: "コード進行のベース", mode: "bassline", view: "bassline-echo-view", tags: ["進行の上で", "Deck の進行も使える"] }, // V432-2 U16: the screen word is Deck now (was Vault)
   { name: "MIDI のベースライン", mode: "midi", view: "midi-bass-library", tags: ["MIDI を読み込める"] },
 ] as const;
 
@@ -146,7 +146,7 @@ test("C1 P5 + C4: one attempt feeds 続きから/最後/この 7 日, and the Ho
   await capture.getByTestId("text-progression-input").fill("| Cmaj7 | Am7 | Dm7 | G7 |");
   await capture.getByTestId("text-progression-name").fill("P23-25 Home fixture");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 
@@ -213,7 +213,7 @@ test("C4 P7: a Vault progression opened from Bassline Echo reaches the same prac
   await page.getByTestId("vault-progression-picker-confirm").click();
 
   await expect(page.getByTestId("bassline-progression-select")).toHaveValue("vault");
-  await expect(page.getByTestId("bassline-conditions")).toContainText(/Vault進行/);
+  await expect(page.getByTestId("bassline-conditions")).toContainText(/Deck進行/); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.getByTestId("bassline-conditions").click();
   await expect(bassline.locator("[data-testid='bp-lane']")).toBeVisible();
   await expect(bassline.getByTestId("bassline-listen")).toBeVisible();

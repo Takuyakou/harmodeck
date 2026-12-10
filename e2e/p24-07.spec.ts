@@ -560,10 +560,8 @@ test("V13: the three bands are 56px and the homes scroll no more than before", a
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await resume13OpenHome(page, "cd");
-  const chips = page.getByTestId(RESUME13_BAND.cd).locator(".lv-resume-band-chip");
-  expect(await chips.count()).toBeGreaterThanOrEqual(1);
-  const chip = await chips.first().evaluate((element) => ({ radius: getComputedStyle(element).borderTopLeftRadius, height: element.getBoundingClientRect().height, decoration: getComputedStyle(element).textDecorationLine }));
-  expect(chip).toEqual({ radius: "15px", height: 30, decoration: "none" });
+  // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
+  await expect(page.getByTestId(RESUME13_BAND.cd).locator(".lv-resume-band-chip")).toHaveCount(0);
 
   await resume13OpenHome(page, "bp");
   const bp = await page.getByTestId(RESUME13_BAND.bp).evaluate((band) => ({ image: getComputedStyle(band).backgroundImage, line: getComputedStyle(band, "::before").backgroundColor }));
@@ -571,23 +569,16 @@ test("V13: the three bands are 56px and the homes scroll no more than before", a
   expect(bp.image).toContain("linear-gradient(90deg");
 });
 
-test("C9m: on the Chord Dojo home the day and ほかの最近 sit on one text line", async ({ page }) => {
+test("C9m: the Chord Dojo home band has no ほかの最近 and stays one 56px line", async ({ page }) => {
   test.setTimeout(120_000);
+  // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
   await resume13Seed(page);
   await resume13OpenHome(page, "cd");
   const band = page.getByTestId("home-resume");
   await expect(band).toBeVisible();
-  const centers = await band.evaluate((element) => {
-    const center = (selector: string) => {
-      const range = document.createRange();
-      range.selectNodeContents(element.querySelector(selector)!);
-      const rect = range.getBoundingClientRect();
-      return (rect.top + rect.bottom) / 2;
-    };
-    return { when: center(".lv-resume-band-when"), extra: center(".lv-resume-band-extra-label"), height: element.getBoundingClientRect().height };
-  });
-  expect(Math.abs(centers.when - centers.extra)).toBeLessThanOrEqual(0.5);
-  expect(centers.height).toBeCloseTo(56, 0);
+  await expect(band.locator(".lv-resume-band-extra")).toHaveCount(0);
+  await expect(band).not.toContainText("ほかの最近");
+  expect((await band.boundingBox())!.height).toBeCloseTo(56, 0);
 });
 
 test("P8.9-09b 続きから strip keeps 7-character chord names whole and plays a chord on click", async ({ page }) => {
@@ -598,7 +589,7 @@ test("P8.9-09b 続きから strip keeps 7-character chord names whole and plays 
   await capture.getByTestId("text-progression-name").fill("Continue strip");
   await capture.getByTestId("text-progression-save").click();
   // V410-01: a text save lands in the Vault with the new progression chosen.
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 
   for (const [width, height, cells] of [[1920, 1080, 16], [1440, 900, 16], [960, 1032, 8], [768, 640, 8]] as const) {

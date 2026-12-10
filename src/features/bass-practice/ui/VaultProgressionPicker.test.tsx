@@ -28,7 +28,7 @@ describe("VaultProgressionPicker", () => {
     const container = await renderPicker({ candidates, activeSignature: snapshots[0]!.signature, onConfirm });
 
     await click(container.querySelector<HTMLButtonElement>("[data-testid='vault-progression-picker-open']"));
-    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Vaultからコード進行を選ぶ");
+    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Deckからコード進行を選ぶ"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(onConfirm).not.toHaveBeenCalled();
 
     const candidateButtons = document.querySelectorAll<HTMLButtonElement>("[data-testid='vault-progression-picker-candidate']");
@@ -116,7 +116,7 @@ describe("VaultProgressionPicker", () => {
   it("renders loading, empty, error, and bounded large-list states", async () => {
     const container = await renderPicker({ candidates: [], loading: true, onConfirm: vi.fn() });
     await click(container.querySelector<HTMLButtonElement>("[data-testid='vault-progression-picker-open']"));
-    expect(document.querySelector("[role='status']")?.textContent).toContain("Vaultの進行を読み込んでいます");
+    expect(document.querySelector("[role='status']")?.textContent).toContain("Deckの進行を読み込んでいます"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(document.querySelector<HTMLButtonElement>("[data-testid='vault-progression-picker-confirm']")?.disabled).toBe(true);
 
     await act(async () => root?.unmount());

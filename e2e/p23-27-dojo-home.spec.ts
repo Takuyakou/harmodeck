@@ -48,8 +48,9 @@ test("C1/C2: the two columns, the resume band, the pictures and the right column
   await expect(band.locator(".lv-resume-band-mark")).toHaveText("CD");
   await expect(band).toContainText("続きから");
   await expect(band).toContainText("定番の進行");
-  await expect(band.getByTestId("home-recent-0")).toBeVisible();
-  await expect(band.getByTestId("home-recent-1")).toBeVisible();
+  // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
+  await expect(band.getByTestId("home-recent-0")).toHaveCount(0);
+  await expect(band).not.toContainText("ほかの最近");
   const go = band.getByTestId("home-resume-go");
   await expect(go).toHaveAttribute("data-primary", "true");
   await expect(go).toContainText("続ける");
@@ -131,7 +132,7 @@ test("C1/C2: the two columns, the resume band, the pictures and the right column
   await expect(home.getByTestId("home-shape")).toContainText("コードの型");
   await expect(home.getByTestId("home-shape")).toContainText("一覧");
   await expect(home.getByTestId("home-shape-keys").locator(".dojo-key-status")).toHaveCount(12);
-  await expect(home.getByTestId("home-saved")).toContainText("Vault の進行で練習");
+  await expect(home.getByTestId("home-saved")).toContainText("Deck の進行で練習"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(home.getByTestId("home-wanted")).toContainText("使いたい");
 
   // H8: P23-67 — the 「よく使う練習 押すと開きます」 heading is gone (the only heading left is the guide's 「順番に学ぶ」),
@@ -151,8 +152,6 @@ test("C3: every old entry is still on the home and pressable", async ({ page }) 
   const home = page.getByTestId("dojo-home");
   const entries: [string, ReturnType<Page["getByTestId"]>][] = [
     ["続ける", home.getByTestId("home-resume-go")],
-    ["最近 1", home.getByTestId("home-recent-0")],
-    ["最近 2", home.getByTestId("home-recent-1")],
     ["定番の進行", home.getByTestId("home-standard").getByRole("button", { name: "定番の進行", exact: true })],
     ["Jazz Progressions", home.getByTestId("home-open-jazz")],
     ["Original Practice", home.getByTestId("home-open-original")],
@@ -266,26 +265,8 @@ test("P23-31 C8: 続きから → the notice → the cards; the recents on one l
     expect(boxes.notice!.top, `${size.width}: the notice is under 続きから`).toBeGreaterThanOrEqual(boxes.resume!.bottom - 1);
     expect(boxes.body!.top, `${size.width}: the columns are under the notice`).toBeGreaterThanOrEqual(boxes.notice!.bottom - 1);
 
-    // D2: the other recent practices are one line of buttons (220px at most, no wrap).
-    // P25 V13: they are quiet round tags now (30px, no underline; Resume.dc.html).
-    const recents = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-testid^='home-recent-']")]
-      .map((element) => {
-        const rect = element.getBoundingClientRect();
-        const style = getComputedStyle(element);
-        return {
-          top: rect.top, height: rect.height, width: rect.width,
-          whiteSpace: style.whiteSpace, decoration: style.textDecorationLine,
-          title: element.getAttribute("title"), text: element.textContent,
-        };
-      }));
-    expect(recents.length, `${size.width}: two recents`).toBeGreaterThanOrEqual(2);
-    expect(Math.abs(recents[1]!.top - recents[0]!.top), `${size.width}: one line`).toBeLessThanOrEqual(1);
-    for (const recent of recents) {
-      expect(recent.whiteSpace).toBe("nowrap");
-      expect(recent.width).toBeLessThanOrEqual(221);
-      expect(recent.height).toBe(30);
-      expect(recent.decoration).toBe("none");
-    }
+    // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
+    await expect(page.locator("[data-testid^='home-recent-']")).toHaveCount(0);
 
     // D3/D4/D5: picture on the left at the top, the body to its right, the title's › at the right end,
     // the two cards of a row equally tall, and little empty room under the body.
@@ -437,18 +418,6 @@ test("P23-31b C1-C5: the four cards follow the mock at every size", async ({ pag
     expect(forms.count, `${size.width}: no Form buttons on the home`).toBe(0);
     expect(forms.skinny, `${size.width}: no one-character column`).toBe(0);
 
-    // C5: the other recent ones start at their left edge (P25 V13: round tags, the name then a muted ›).
-    const others = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-testid^='home-recent-']")].map((button) => {
-      const style = getComputedStyle(button);
-      return { scrollLeft: button.scrollLeft, display: style.display, align: style.textAlign, left: button.getBoundingClientRect().left };
-    }));
-    expect(others.length).toBeGreaterThanOrEqual(2);
-    for (const other of others) {
-      expect(other.scrollLeft).toBe(0);
-      expect(other.display).toBe("flex"); // inline-flex, blockified in the band's flex row
-      expect(other.align).toBe("left");
-      expect(other.left).toBeGreaterThan(0);
-    }
     await page.screenshot({ path: `p89-generated/p23-31b/home-${size.width}x${size.height}.png`, fullPage: true });
     if (size.width === 1440 || size.width === 1280) {
       await page.screenshot({ path: `p89-generated/p23-31c/home-${size.width}x${size.height}.png`, fullPage: true });

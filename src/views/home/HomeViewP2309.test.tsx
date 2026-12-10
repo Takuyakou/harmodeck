@@ -166,7 +166,7 @@ describe("P23-09 今日のループ (T1–T4)", () => {
     expect(actions.every((item) => item.classList.contains("lv-button-neutral"))).toBe(true);
     expect(loop.querySelector(".lv-button-primary")).toBeNull();
     expect(actions[2]!.querySelector("svg")).not.toBeNull();
-    expect(loop.textContent).not.toContain("Vault で開く");
+    expect(loop.textContent).not.toContain("Deck で開く"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect([...loop.querySelectorAll("button, span, i")].some((item) => item.textContent?.trim() === "V")).toBe(false);
     await click(actions[0]!);
     expect(openVoicingLoop).toHaveBeenCalledWith({ ideaId: "idea-a", blockId: "a" });
@@ -392,7 +392,7 @@ describe("P23-09 自分の引き出し (D1–D6)", () => {
     expect(keys.querySelectorAll(".lv-home-key-row")).toHaveLength(3);
     await click(keys.querySelector(".lv-home-key-row")!);
     expect(toggle).toHaveBeenCalledWith(expect.objectContaining({ id: "key:idea-p8:p8" }), expect.objectContaining({ type: "timeline" }));
-    await click(buttonNamed(keys, "ほか 5 件を Vault で見る"));
+    await click(buttonNamed(keys, "ほか 5 件を Deck で見る")); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(openVault).toHaveBeenCalledOnce();
   });
 

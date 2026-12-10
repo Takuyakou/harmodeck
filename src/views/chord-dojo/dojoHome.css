@@ -26,7 +26,6 @@
 .dojo-home-p20-primary {min-height:44px;border:1px solid var(--dojo-accent);border-radius:8px;background:var(--dojo-accent);color:#06221f;font-weight:700;}
 /* P24-02 I-1: the 続ける button no longer uses this class; these keep the fallback button as it was. */
 .dojo-home-p20-resume-actions .dojo-home-p20-primary {min-height:44px;height:44px;padding:0 18px;font-size:15px;}
-.dojo-home-p20-resume-actions .dojo-home-p20-primary:hover {background:color-mix(in srgb,var(--dojo-accent) 88%,#fff)!important;border-color:var(--dojo-accent)!important;}
 .dojo-home-p20-resume-actions .dojo-home-p20-primary:focus-visible {outline:2px solid var(--lv-focus);outline-offset:2px;}
 .dojo-home-p20-primary:disabled {opacity:.55;cursor:not-allowed;}
 
@@ -337,7 +336,6 @@
 .dojo-home-guide-now b {font:700 20px/1.2 var(--lv-font-mono, ui-monospace, monospace);color:#f2f6fc;white-space:nowrap;}
 .dojo-home-guide-now > span:not(.dojo-home-guide-go) {min-width:0;font-size:12px;line-height:1.5;color:var(--dojo-secondary);}
 .dojo-home-guide-go {display:inline-flex;align-items:center;height:32px;padding:0 14px;border-radius:10px;background:var(--dojo-accent);color:#06221f;font-size:13px;font-weight:700;white-space:nowrap;transition:background-color .15s;}
-.dojo-home-guide:hover .dojo-home-guide-go {background:color-mix(in srgb,var(--dojo-accent) 88%,#fff);}
 .dojo-home-guide-rail {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;margin:0;padding:0;list-style:none;}
 .dojo-home-guide-rail li {display:flex;flex-direction:column;gap:5px;min-width:0;padding:8px 7px 7px;border-radius:9px;background:var(--lv-well);box-shadow:inset 0 0 0 1px transparent;}
 .dojo-home-guide-level {display:flex;align-items:baseline;justify-content:space-between;gap:4px;font:700 11px/1 var(--lv-font-mono, ui-monospace, monospace);color:var(--dojo-muted);white-space:nowrap;}
@@ -363,7 +361,6 @@
 .dojo-home-p20 .dojo-home-p20-mini:hover .dojo-home-one-line > .dojo-home-chev,.dojo-home-p20 .dojo-home-p20-mini:hover .dojo-home-mini-link .dojo-home-chev {color:var(--dojo-accent);transform:translateX(3px);}
 /* 今日のおまかせ: 始める is the filled button; the four flows are one stacked bar and its legend. */
 .dojo-home-p20 .dojo-home-today-start {min-height:36px;padding:0 16px;border:1px solid var(--dojo-accent);border-radius:10px;background:var(--dojo-accent);color:#06221f;font-size:13px;font-weight:700;}
-.dojo-home-p20 .dojo-home-today-start:hover {background:color-mix(in srgb,var(--dojo-accent) 88%,#fff);}
 .dojo-home-p20-today [data-testid="dojo-theme"] {display:flex;align-items:center;gap:2px 6px;flex-wrap:wrap;font-size:12.5px;}
 .dojo-home-today-mix {display:flex;gap:2px;height:10px;margin-top:3px;border-radius:5px;overflow:hidden;background:#1b2b43;}
 .dojo-home-today-mix i {flex:0 0 auto;min-width:6px;border-radius:2px;}
@@ -522,17 +519,6 @@
   margin-left: auto;
 }
 .dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-guide-now b { font: 700 12px/1.2 var(--lv-font-mono, ui-monospace, monospace); color: #f2f6fc; }
-.dojo-home-harmony-badge {
-  flex: none;
-  padding: 1px 7px;
-  border: 1px solid #24595c;
-  border-radius: 999px;
-  background: #163437;
-  color: var(--dojo-accent);
-  font-size: 9.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
 .dojo-home-harmony-resume-text {
   max-width: 100%;
   overflow: hidden;
@@ -557,7 +543,6 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-harmony-go:hover,
 .dojo-home-p20 .dojo-home-p20-card.dojo-home-harmony .dojo-home-harmony-go:focus-visible { background: color-mix(in srgb, var(--dojo-accent) 88%, #fff); color: #06221f; }
 /* Four track tiles shaped like ガイド練習's Lv1〜総合 rail: a head, a bar, the name. */
 .dojo-home-harmony-tracks {
@@ -737,7 +722,6 @@
    keeps its width. A narrow window stacks the sub column below the cards again (the upper tier's rule as it was). */
 .dojo-home-harmony-line { flex-wrap: nowrap; }
 .dojo-home-harmony-line .dojo-home-harmony-resume-text { flex: 0 1 auto; }
-.dojo-home-harmony-line .dojo-home-harmony-badge,
 .dojo-home-harmony-line .dojo-home-harmony-desc { flex: none; }
 @container (max-width: 959px) {
   .dojo-home-p20-body { display: block; }

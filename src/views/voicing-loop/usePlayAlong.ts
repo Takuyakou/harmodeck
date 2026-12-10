@@ -64,16 +64,24 @@ export function usePlayAlong({ active, mode, snapshot, plan, status, bpm, positi
     if (resolution?.status !== "SUPPORTED" || !event) return { startBeat: span.startBeat, durationBeats: span.durationBeats };
     return { startBeat: span.startBeat, durationBeats: span.durationBeats, target: resolution.voicing.midiNotes, chord: event.chord as unknown as ChordSymbol };
   }), [plan, snapshot]);
+  // V432-R G-3: Voicing Loop always loops — the whole progression, or the chosen range (event indices → span indices).
+  const loop = useMemo(() => {
+    const spans = snapshot?.spans ?? [];
+    if (!range) return spans.length ? { first: 0, last: spans.length - 1 } : undefined;
+    const at = (eventIndex: number) => spans.findIndex((span) => span.kind === "chord" && span.eventIndex === eventIndex);
+    const first = at(range.first); const last = at(range.last);
+    return first < 0 || last < 0 ? undefined : { first, last };
+  }, [range, snapshot]);
   const [state, setState] = useState<PlayAlongState>(createPlayAlongState);
   const [judgement, setJudgement] = useState<NoteJudgement>(EMPTY_JUDGEMENT);
   const stateRef = useRef(state);
   stateRef.current = state;
-  const live = useRef({ active, mode, cards, status, bpm, position });
-  live.current = { active, mode, cards, status, bpm, position };
+  const live = useRef({ active, mode, cards, status, bpm, position, loop });
+  live.current = { active, mode, cards, status, bpm, position, loop };
 
   /** Judge the notes held now against the card the ear is in (entering it first when it changed). */
   const judgeNow = useCallback(() => {
-    const { active: on, cards: list, mode: judgeMode, status: clockStatus, bpm: tempo, position: where } = live.current;
+    const { active: on, cards: list, mode: judgeMode, status: clockStatus, bpm: tempo, position: where, loop: wrap } = live.current;
     if (!on) return;
     const at = where();
     if (!at) return;
@@ -83,7 +91,7 @@ export function usePlayAlong({ active, mode, snapshot, plan, status, bpm, positi
     const notes = defaultLiveMidiStore.getState().notes;
     const update = updateNotes(next, list, {
       mode: judgeMode, held: heldNotes(notes), sustained: sustainedNotes(notes), nowMs: now, msPerBeat: 60000 / (tempo || 120),
-      counting: clockStatus === "running" && !at.inCountIn,
+      counting: clockStatus === "running" && !at.inCountIn, ...(wrap ? { loop: wrap } : {}),
     });
     stateRef.current = update.state;
     setState(update.state);

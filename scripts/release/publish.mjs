@@ -10,10 +10,14 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { quoteCmdArg } from "./lib.mjs";
+import { createHash } from "node:crypto";
+import { checkSumsAgainst, quoteCmdArg } from "./lib.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const handoff = resolve(root, "..", "lv-handoff");
+// The hand-off folder sits beside the main checkout, also when this is a worktree inside the repository (.worktrees/<name>).
+const commonDir = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: root, encoding: "utf8", windowsHide: true }).stdout?.trim();
+if (!commonDir) fail("git の共通フォルダが分かりません（lv-handoff の場所を決められません）");
+const handoff = resolve(commonDir, "..", "..", "lv-handoff");
 
 function fail(message) {
   console.error(`STOP: ${message}`);
@@ -36,6 +40,16 @@ function npm(args) {
   return must(process.platform === "win32" ? "npm.cmd" : "npm", args);
 }
 
+/** review #40: the three files hashed again and checked against SHA256SUMS, so a file changed after prepare never goes up. */
+function verifyUploads(folder, files) {
+  const sums = readFileSync(join(folder, "SHA256SUMS"), "utf8");
+  const hashes = files.map((name) => ({ name, hash: createHash("sha256").update(readFileSync(join(folder, name))).digest("hex") }));
+  const problems = checkSumsAgainst(sums, hashes);
+  if (problems.length) fail(`SHA256SUMS と上げるファイルが合いません: ${problems.join(" / ")}`);
+  console.log(`
+## SHA256SUMS: ${files.length} files match`);
+}
+
 function main() {
   const argv = process.argv.slice(2);
   const version = argv.includes("--version") ? argv[argv.indexOf("--version") + 1] : undefined;
@@ -47,10 +61,13 @@ function main() {
   for (const name of [`HarmoDeck_${version}_x64-setup.exe`, `HarmoDeck_${version}_x64_ja-JP.msi`, "HarmoDeck.exe", "SHA256SUMS"]) {
     if (!existsSync(join(folder, name))) fail(`${join(folder, name)} がありません（先に prepare を流してください）`);
   }
+  const uploads = [`HarmoDeck_${version}_x64-setup.exe`, `HarmoDeck_${version}_x64_ja-JP.msi`, "HarmoDeck.exe"];
+  verifyUploads(folder, uploads);
 
   npm(["run", "validate:docs-layout", "--", "--release", "--text-file", notes, "--text", `HarmoDeck ${tag}`]);
   must("git", ["push", "origin", `${branch}:master`], `git push origin ${branch}:master`);
   must("git", ["push", "origin", tag], `git push origin ${tag}`);
+  verifyUploads(folder, uploads);
   must("gh", [
     "release", "create", tag,
     "--repo", "Takuyakou/harmodeck",

@@ -51,7 +51,7 @@ function MidiBassImportDialog({stringCount,busy,onCancel,onSave}:{stringCount:4|
     <p className="text-[var(--lv-success)]">✓ 4/4 {draft?.importFacts.mergedSimultaneousNotes?` · 同時の音を ${draft.importFacts.mergedSimultaneousNotes} 個まとめました`:" · ベースは単音"}</p>{input.tempoChanges?<p className="text-[var(--lv-warning)]">テンポの変化が {input.tempoChanges} か所あります → 最初のテンポ {input.song.tempoChanges?.[0]?.bpm??120} で練習します</p>:null}
     {needsUp?<label><input type="checkbox" checked={transpose===1} onChange={e=>setTranspose(e.target.checked?1:0)} />1オクターブ上げて練習する</label>:null}<label className="block">曲名<input className="bass-input w-full" aria-label="曲名" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)} autoComplete="off" /></label>
     {validation?<p role="alert">{validation}</p>:null}</>:null}
-    <p className="text-xs text-[var(--lv-text-secondary)]">保存するのは、選んだトラックの音（高さ・長さ・タイミング）とテンポだけ。元の MIDI ファイルは保存しません。Vault には入りません。</p>
+    <p className="text-xs text-[var(--lv-text-secondary)]">保存するのは、選んだトラックの音（高さ・長さ・タイミング）とテンポだけ。元の MIDI ファイルは保存しません。Deck には入りません。</p>
     <div className="flex justify-end gap-2"><Button disabled={busy} onClick={onCancel}>やめる</Button><Button variant="primary" disabled={!draft||!title.trim()||busy} onClick={()=>{if(draft)void onSave(draft).catch(()=>setError("保存できませんでした。"));}}>保存して練習する</Button></div>
   </section></div>;
 }

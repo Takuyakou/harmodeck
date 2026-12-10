@@ -70,17 +70,22 @@ test("the guided course sounds a key once, and a list screen sounds it once too"
 
 test("the sidebar: Voicing Loop and Chord Dojo are teal, Bass Practice is purple", async ({ page }) => {
   await openApp(page);
-  const bar = (nav: string) => page.locator(`[data-nav="${nav}"]`).evaluate((element) => getComputedStyle(element, "::before").backgroundColor);
+  // V432-1 U6 (author's decision): the bar is the one sidebar marker; it takes the current entry's colour in 0.22 s.
+  const bar = (nav: string) => page.locator(`[data-nav="${nav}"]`).evaluate((element) => {
+    const marker = document.querySelector(".lv-nav-marker")!;
+    if (Math.abs(marker.getBoundingClientRect().top - element.getBoundingClientRect().top) > 0.5) return "not on the entry";
+    return getComputedStyle(marker, "::before").backgroundColor;
+  });
   const mark = (nav: string) => page.locator(`[data-nav="${nav}"] .lv-nav-mark rect`).evaluate((element) => getComputedStyle(element).fill);
   await expect.poll(() => mark("voicing-loop")).toBe(TEAL_SOFT);
   await page.locator('[data-nav="voicing-loop"]').click();
   await expect(page.locator('[data-nav="voicing-loop"]')).toHaveAttribute("aria-current", "page");
-  expect(await bar("voicing-loop")).toBe(TEAL);
+  await expect.poll(() => bar("voicing-loop")).toBe(TEAL);
   expect(await mark("voicing-loop")).toBe(TEAL);
   await page.locator('[data-nav="chord-dojo"]').click();
-  expect(await bar("chord-dojo")).toBe(TEAL);
+  await expect.poll(() => bar("chord-dojo")).toBe(TEAL);
   await page.locator('[data-nav="bass-practice"]').click();
-  expect(await bar("bass-practice")).toBe(BP);
+  await expect.poll(() => bar("bass-practice")).toBe(BP);
 });
 
 test("Voicing Loop keeps the base teal and the right hand is the keyboard's cyan", async ({ page }) => {

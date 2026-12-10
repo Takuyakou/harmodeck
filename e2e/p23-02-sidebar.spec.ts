@@ -35,23 +35,26 @@ test("the current entry has the accent bar on its left edge and no outline", asy
   await page.locator('[data-nav="chord-dojo"]').click();
   const dojo = page.locator('[data-nav="chord-dojo"]');
   await expect(dojo).toHaveAttribute("aria-current", "page");
-  const current = await dojo.evaluate((element) => {
-    const bar = getComputedStyle(element, "::before");
-    return { width: bar.width, background: bar.backgroundColor, shadow: getComputedStyle(element).boxShadow };
-  });
-  expect(current).toEqual({ width: "3px", background: "rgb(66, 216, 198)", shadow: "none" });
+  // V432-1 U6 (author's decision): the bar is the one sidebar marker that slides to the current entry.
+  await expect.poll(() => dojo.evaluate((element) => {
+    const marker = document.querySelector(".lv-nav-marker")!;
+    const bar = getComputedStyle(marker, "::before");
+    const onEntry = Math.abs(marker.getBoundingClientRect().top - element.getBoundingClientRect().top) <= 0.5;
+    return { onEntry, width: bar.width, background: bar.backgroundColor, shadow: getComputedStyle(element).boxShadow };
+  })).toEqual({ onEntry: true, width: "3px", background: "rgb(66, 216, 198)", shadow: "none" });
   const other = await page.locator('[data-nav="home"]').evaluate((element) => getComputedStyle(element, "::before").content);
   expect(other).toBe("none");
 });
 
 test("集める sits above 取り込む, and 練習 above Voicing Loop", async ({ page }) => {
   await openApp(page);
-  const order = await page.locator(".lv-sidebar-nav").evaluate((nav) => [...nav.children].map((child) => {
+  // V432-1 U6: the sliding marker sits in the nav but is not an entry.
+  const order = await page.locator(".lv-sidebar-nav").evaluate((nav) => [...nav.children].filter((child) => !child.classList.contains("lv-nav-marker")).map((child) => {
     if (child.classList.contains("lv-sidebar-heading")) return child.textContent?.trim() ?? "";
     if (child.classList.contains("lv-sidebar-rule")) return "(線)";
     return child.querySelector(".lv-nav-label")?.textContent?.trim() ?? "";
   }));
-  expect(order).toEqual(["ホーム", "集める", "取り込む", "Vault", "練習", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "(線)", "Live MIDI", "設定"]);
+  expect(order).toEqual(["ホーム", "集める", "取り込む", "Deck", "練習", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "(線)", "Live MIDI", "設定"]); // V432-2 U16: the screen word is Deck now (was Vault)
 });
 
 test("Vault shows how many progressions there are, and the button is still called Vault", async ({ page }) => {
@@ -61,7 +64,7 @@ test("Vault shows how many progressions there are, and the button is still calle
   await capture.getByTestId("text-progression-input").fill("| Cmaj7 Dm7 | G7 Cmaj7 |");
   await capture.getByTestId("text-progression-save").click();
   await expect(page.getByTestId("nav-vault-count")).toHaveText("1");
-  await expect(page.locator(".lv-sidebar").getByRole("button", { name: "Vault", exact: true })).toHaveCount(1);
+  await expect(page.locator(".lv-sidebar").getByRole("button", { name: "Deck", exact: true })).toHaveCount(1); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.getByRole("button", { name: "サイドバーを狭める" }).click();
   await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "collapsed");
   await waitForSidebarSettled(page);

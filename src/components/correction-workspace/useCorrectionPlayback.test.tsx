@@ -13,6 +13,19 @@ import type { MidiPreviewNote, PreviewLifecycleCallbacks } from "../../audio/cho
 import type { CorrectionCard, CorrectionModel, CorrectionNote } from "../../domain/correction/correctionModel";
 import type { ChordSymbol } from "../../domain/types";
 import { useCorrectionPlayback } from "./useCorrectionPlayback";
+import { audibleDelaySecondsFor } from "../../audio/audibleClock";
+import { audibleElapsedAt } from "../../audio/useAudibleElapsed";
+
+/** review #20: a fake output clock for one test; every other test keeps the real context and no start info. */
+const fakeAudio = vi.hoisted(() => ({ raw: undefined as unknown, startInfo: undefined as unknown }));
+vi.mock("tone", async (importOriginal) => {
+  const real = await importOriginal<typeof import("tone")>();
+  return { ...real, getContext: () => (fakeAudio.raw ? { rawContext: fakeAudio.raw } : real.getContext()) };
+});
+vi.mock("../../audio/chordPreview", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../audio/chordPreview")>()),
+  getLastPreviewStartInfo: () => fakeAudio.startInfo,
+}));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,6 +35,8 @@ beforeEach(() => { vi.useFakeTimers(); });
 
 afterEach(async () => {
   await act(async () => roots.splice(0).forEach((root) => root.unmount()));
+  fakeAudio.raw = undefined;
+  fakeAudio.startInfo = undefined;
   document.body.replaceChildren();
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -201,4 +216,37 @@ describe("V411-01 §3-3: the workspace's span owns one end timer", () => {
     expect(container.querySelector("[data-testid='scroller']")?.getAttribute("data-follow")).toBe("on");
     expect(api.current.playFrom).toBe(0);
   });
+});
+
+describe("review #20: the editor's span and line follow the sound with a device delay", () => {
+  for (const latencyMs of [0, 20, 150]) {
+    it(`a ${latencyMs} ms device delay`, async () => {
+      const latency = latencyMs / 1000;
+      const start = 10;
+      const clock = { wall: 0 };
+      fakeAudio.raw = {
+        get currentTime() { return start + clock.wall; },
+        outputLatency: latency,
+        baseLatency: 0,
+        createAnalyser: () => undefined,
+        getOutputTimestamp: () => ({ contextTime: start + clock.wall - latency, performanceTime: performance.now() }),
+      };
+      const booked = start + 0.1;
+      fakeAudio.startInfo = { audioStartTime: booked, audibleDelaySeconds: audibleDelaySecondsFor(booked) };
+      // The first note leaves the speakers 0.1 s plus the device delay after the press; the span is 4 s of sound.
+      const heardAfterMs = (booked - (start - latency)) * 1000;
+      const { driver } = makeDriver();
+      const controller = createPlaybackController(driver, () => performance.now());
+      const { api } = await mountHook(controller);
+      await act(async () => { api.current.playSong(0); });
+      // The line: one second after the first note is heard, it reads one second.
+      clock.wall = heardAfterMs / 1000 + 1;
+      expect(Math.abs(audibleElapsedAt(0, booked).ms - 1000)).toBeLessThanOrEqual(20);
+      // The span ends with the sound's end (within 20 ms), not a device delay later.
+      await act(async () => { vi.advanceTimersByTime(heardAfterMs + 4000 - 20); });
+      expect(api.current.songPlaying).toBe(true);
+      await act(async () => { vi.advanceTimersByTime(40); });
+      expect(api.current.songPlaying).toBe(false);
+    });
+  }
 });

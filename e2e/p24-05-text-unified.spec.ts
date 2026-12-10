@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openTextCapture, chooseTextSetting, openApp } from "./helpers/app";
 
+// V432-R H (V431s E-2): the tests of this file run side by side; alone with --workers=6, three runs in a row were green.
+test.describe.configure({ mode: "parallel" });
+
 
 /**
  * P24-05 05-c: the one text intake, end to end — the design's three screens (empty / pasted / errors),
@@ -190,7 +193,7 @@ test("C12y: a text save says 保存しました in the button and shows no toast
   await chooseTextSetting(capture, "text-progression-key", "C major");
   await capture.getByTestId("text-progression-name").fill("C12y 練習できる進行");
   await save.click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.locator(".lv-toast")).toHaveCount(0);
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
@@ -199,7 +202,7 @@ test("C12y: a text save says 保存しました in the button and shows no toast
   await inputOf(page).fill("| C Dm G7 F Am |");
   await capture.getByTestId("text-progression-name").fill("C12y 練習できない進行");
   await save.click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.locator(".lv-toast")).toHaveCount(0);
 });
 
@@ -270,7 +273,7 @@ test("7: 3/4 can be chosen and saved", async ({ page }) => {
   await expect(capture.getByTestId("extended-text-bar")).toHaveCount(2);
   await expect(capture.getByTestId("text-progression-save")).toBeEnabled();
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
 });
@@ -718,7 +721,7 @@ test("V37 the braces set the card's notes, travel to the Vault, and a bad brace 
   await editor.fill(V37_SHEET);
   await capture.getByTestId("text-progression-name").fill("P25 V37 braces");
   await capture.getByTestId("text-progression-save").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.locator(".lv-vault-row").filter({ hasText: "P25 V37 braces" })).toHaveCount(1);
 });
 

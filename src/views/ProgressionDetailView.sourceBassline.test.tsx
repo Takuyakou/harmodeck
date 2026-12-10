@@ -119,7 +119,7 @@ describe("Progression Detail source bassline status", () => {
   it("shows count, bars, export inclusion and honest harmony availability", () => {
     render({ ...base, sourceBassline }, false);
     expect(host.textContent).toContain("元ベースライン: 保存済み");
-    expect(host.textContent).toContain("1音・1小節・Vault書き出しに含まれます");
+    expect(host.textContent).toContain("1音・1小節・Deck書き出しに含まれます"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(host.textContent).toContain("保存時の和声比較は利用できません");
     expect(host.textContent).toContain("同時発音なし・重なりなし");
     expect(host.querySelector("[data-harmony-relationship=unavailable]")).not.toBeNull();

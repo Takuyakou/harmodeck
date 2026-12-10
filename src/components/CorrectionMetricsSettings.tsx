@@ -44,7 +44,7 @@ export function CorrectionMetricsSettings() {
       <ConfirmDialog
         open={confirmClear}
         title="計測を消しますか？"
-        description="この端末に記録した進行エディタの計測をすべて消します。Vault の進行は消えません。"
+        description="この端末に記録した進行エディタの計測をすべて消します。Deck の進行は消えません。"
         confirmLabel="消す"
         cancelLabel="戻る"
         tone="danger"

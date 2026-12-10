@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw } from "lucide-react";
@@ -754,10 +755,9 @@ function BasicCourseView({ onExit, settleMs, targetLevel, targetBlock, demoOnly,
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
+      if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
       if (restartOpen || pendingRef.current || feedbackRef.current === undefined) return;
-      if (document.querySelector("[role=dialog]")) return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input,select,textarea,button,a,[contenteditable='true']")) return;
       event.preventDefault();

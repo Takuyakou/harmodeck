@@ -186,6 +186,8 @@ describe("Bassline Echo Chord Context", () => {
       });
     };
 
+    // review #29: the 条件 panel (a small panel that stays open) does not stop the screen's keys.
+    expect(document.querySelector(".lv-popover[role='dialog']")).not.toBeNull();
     // Space starts 1 聴く, Esc stops it — and hearing it once unlocks 2 弾く.
     await press(" ");
     expect(playback.sessions).toHaveLength(1);
@@ -231,7 +233,7 @@ describe("Bassline Echo Chord Context", () => {
     const container = await renderView({ chordContextSnapshots: [result.snapshot], vaultPickerCandidates });
     const openPicker = container.querySelector<HTMLButtonElement>("[data-testid='vault-progression-picker-open']")!;
 
-    expect(openPicker.textContent).toContain("Vaultから選ぶ");
+    expect(openPicker.textContent).toContain("Deckから選ぶ"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(laneChords(container)).toContain("Dm7G7Cmaj7");
 
     await clickStart(container);
@@ -239,7 +241,7 @@ describe("Bassline Echo Chord Context", () => {
       openPicker.click();
       await Promise.resolve();
     });
-    expect(document.querySelector("[data-testid='vault-progression-picker']")?.textContent).toContain("Vaultからコード進行を選ぶ");
+    expect(document.querySelector("[data-testid='vault-progression-picker']")?.textContent).toContain("Deckからコード進行を選ぶ"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(document.querySelector("[data-testid='vault-progression-picker-candidate-title']")?.textContent).toBe("Live Vault Title");
     expect(document.querySelector("[data-testid='vault-progression-picker-preview-title']")?.textContent).toBe("Live Vault Title");
     expect(document.querySelector("[data-testid='vault-progression-picker-preview-chords']")?.textContent).toContain("Dmaj7");
@@ -275,7 +277,7 @@ describe("Bassline Echo Chord Context", () => {
     expect(playback.sessions[0]!.stopped).toBeGreaterThan(0);
     expect(playback.sessions[0]!.disposed).toBeGreaterThan(0);
     expect(playback.driversDisposed).toBe(1);
-    expect(container.querySelector("[data-testid='bassline-conditions']")?.textContent).toContain("Vault進行 · D major · bars 1-1");
+    expect(container.querySelector("[data-testid='bassline-conditions']")?.textContent).toContain("Deck進行 · D major · bars 1-1"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(laneChords(container)).toBe("Dmaj7");
     expect(container.querySelector<HTMLInputElement>("[data-testid='chord-context-effective-bpm']")?.value).toBe("96");
 
@@ -576,7 +578,7 @@ describe("Bassline Echo Chord Context", () => {
       await Promise.resolve();
     });
     expect(tempo.value).toBe("100");
-    expect(container.querySelector("[data-testid='chord-context-tempo']")?.textContent).toContain("Vault は変わりません");
+    expect(container.querySelector("[data-testid='chord-context-tempo']")?.textContent).toContain("Deck は変わりません"); // V432-2 U16: the screen word is Deck now (was Vault)
 
     await showAnswer(container);
     expect(container.querySelector<HTMLElement>("[data-testid='bassline-echo-view']")?.dataset.stageStep, "result stage before saving").toBe("2");

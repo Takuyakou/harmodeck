@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 import { useEffect, type Dispatch, type MutableRefObject, type SetStateAction } from "react";
 import { deleteCard, mergeWithNext, splitCard } from "../../domain/correction/cardEdits";
 import { nameCandidatesFor } from "../../domain/correction/nameCandidates";
@@ -98,6 +99,8 @@ export function useCorrectionShortcuts(options: CorrectionShortcutsOptions) {
       if (nameEditor || event.defaultPrevented || event.isComposing || event.altKey || event.metaKey) return;
       if (cardMenu) { if (key === "Escape") { handled(); closeCardMenu(true); } return; }
       if (barMenu) { if (key === "Escape") { handled(); closeBarMenu(); } return; }
+      // review #29: the workspace's own shortcut sheet keeps its keys (Escape / ?); any other dialog stops them.
+      if (!helpOpen && isBackgroundKeyBlocked(event)) return;
       if (key === " " && !event.ctrlKey && !isEditable(event.target) && !inDialog(event.target)) { handled(); toggleSong(); return; }
       if (isEditable(event.target)) return;
       if (key === "Escape") releaseFocus();

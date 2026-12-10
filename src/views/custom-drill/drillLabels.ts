@@ -36,25 +36,6 @@ export function shapeLabel(pack: DrillPackV1): string {
   return SHAPE_LABEL[shape] + (pack.voicing?.tension ? "＋テンション" : "");
 }
 
-const DAY_MS = 86_400_000;
-
-function dayNumber(iso: string): number | undefined {
-  const time = Date.parse(iso);
-  return Number.isFinite(time) ? Math.floor(time / DAY_MS) : undefined;
-}
-
-/** 「最後に弾いた日 今日／昨日／n日前」; never played: 「まだ弾いていません」. */
-export function lastPlayedText(lastPlayedAt: string | undefined, now: Date): string {
-  if (!lastPlayedAt) return "まだ弾いていません";
-  const then = dayNumber(lastPlayedAt);
-  const today = dayNumber(now.toISOString());
-  if (then === undefined || today === undefined) return "まだ弾いていません";
-  const days = Math.max(0, today - then);
-  if (days === 0) return "最後に弾いた日 今日";
-  if (days === 1) return "最後に弾いた日 昨日";
-  return `最後に弾いた日 ${days}日前`;
-}
-
 /** `C · 82 BPM · 16分` and, with swing, ` · スウィング 14%`. */
 export function cardMeta(pack: DrillPackV1): string {
   const swing = pack.swing && pack.swing > 0 ? ` · スウィング ${Math.round(pack.swing * 100)}%` : "";

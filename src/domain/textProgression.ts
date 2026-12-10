@@ -428,10 +428,10 @@ export function evaluateTextProgressionCapabilities(
   const { result, bpm, rootMotionNoteCount } = input;
   const valid = result.canConvert;
   const vaultSave = valid
-    ? capability("vault-save", "supported", "A valid text result can enter the existing session-only Draft and normal Vault save path.")
+    ? capability("vault-save", "supported", "A valid text result can enter the existing session-only Draft and normal Deck save path.")
     : capability("vault-save", "unsupported", "Resolve every parser diagnostic before creating a Draft.");
   const chordDojo = valid && result.events.length > 0
-    ? capability("chord-dojo", "supported", "A normally saved valid block remains eligible for Chord Dojo through the existing Vault path.")
+    ? capability("chord-dojo", "supported", "A normally saved valid block remains eligible for Chord Dojo through the existing Deck path.")
     : capability("chord-dojo", "unsupported", "Chord Dojo requires a valid saved block with a sounding chord.");
   const chordContextEligibility = evaluateChordContextCapability(result, bpm);
   const chordContext = chordContextEligibility.capability;

@@ -116,7 +116,7 @@ export const RefreshIcon = createIcon("RefreshIcon", p("M19.5 12a7.5 7.5 0 1 1-2
 
 /** Catalog for the component gallery (Japanese names used in the P8.9 spec). */
 export const iconCatalog: ReadonlyArray<readonly [string, IconComponent]> = [
-  ["ホーム", HomeIcon], ["取り込む", ImportIcon], ["Vault", VaultIcon], ["練習", PracticeIcon],
+  ["ホーム", HomeIcon], ["取り込む", ImportIcon], ["Deck", VaultIcon], ["練習", PracticeIcon],
   ["Chord Dojo", ChordDojoIcon], ["Voicing Loop", VoicingLoopIcon], ["Bass Practice", BassPracticeIcon],
   ["Live MIDI", LiveMidiIcon], ["履歴", HistoryIcon], ["設定", SettingsIcon], ["この画面の設定", GearIcon], ["検索", SearchIcon], ["MIDI", MidiIcon],
   ["試聴音色", ToneIcon], ["メトロノーム", MetronomeIcon], ["音量", VolumeIcon], ["最小化", MinimizeIcon],

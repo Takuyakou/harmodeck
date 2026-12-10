@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useEffect, type ReactNode } from "react";
 import "./guidedMap.css";
 
@@ -54,9 +55,8 @@ export function GuidedResultSheet(props: GuidedResultSheetProps) {
   useEffect(() => {
     if (primary === undefined || primary.disabled === true || props.disabled === true) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || event.isComposing) return;
+      if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
-      if (document.querySelector("[role=dialog]")) return;
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input,select,textarea,button,a,summary,[contenteditable='true']")) return;
       event.preventDefault();

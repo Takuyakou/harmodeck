@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { checkSumsText, forbiddenWords, msiName, quoteCmdArg, scanArtifact, sha256SumsLine, sha256SumsText } from "./lib.mjs";
+import { checkSumsAgainst, checkSumsText, forbiddenWords, msiName, quoteCmdArg, scanArtifact, sha256SumsLine, sha256SumsText } from "./lib.mjs";
 
 const HASH = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -100,4 +100,23 @@ test("publish pushes the branch and the tag, and creates the release with its fo
   assert.match(publishSource, /"release", "create", tag,/);
   for (const flag of ["--repo", "--title", "--notes-file"]) assert.ok(publishSource.includes(flag), flag);
   for (const name of ["_x64-setup.exe", "_x64_ja-JP.msi", "HarmoDeck.exe", "SHA256SUMS"]) assert.ok(publishSource.includes(name), name);
+});
+test("review #40: the files about to be uploaded are checked against SHA256SUMS", () => {
+  const other = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  const text = sha256SumsText([{ hash: HASH, name: "a.exe" }, { hash: HASH, name: "b.msi" }]);
+  assert.deepEqual(checkSumsAgainst(text, [{ name: "a.exe", hash: HASH.toUpperCase() }, { name: "b.msi", hash: HASH }]), []);
+  const changed = checkSumsAgainst(text, [{ name: "a.exe", hash: other }, { name: "b.msi", hash: HASH }]);
+  assert.deepEqual(changed, ["a.exe の SHA256 が SHA256SUMS と違います"]);
+  assert.ok(checkSumsAgainst(text, [{ name: "a.exe", hash: HASH }]).some((problem) => problem.includes("b.msi")));
+  assert.ok(checkSumsAgainst(text, [{ name: "a.exe", hash: HASH }, { name: "b.msi", hash: HASH }, { name: "c.exe", hash: HASH }])
+    .some((problem) => problem.includes("c.exe")));
+});
+
+test("review #40: publish hashes the three files again before the first push and right before the upload", () => {
+  const firstPush = publishSource.indexOf('must("git", ["push"');
+  const upload = publishSource.indexOf('must("gh", [');
+  const checks = [...publishSource.matchAll(/verifyUploads\(/g)].map((match) => match.index);
+  assert.ok(publishSource.includes("checkSumsAgainst("), "uses the shared check");
+  assert.ok(checks.some((index) => index > publishSource.indexOf("function main") && index < firstPush), "before the first push");
+  assert.ok(checks.some((index) => index > publishSource.lastIndexOf('must("git", ["push"') && index < upload), "right before gh release create");
 });

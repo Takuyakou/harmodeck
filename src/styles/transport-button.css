@@ -22,7 +22,6 @@
   background: var(--lv-accent);
   color: var(--lv-text-on-accent);
 }
-.lv-transport-primary:hover:not(:disabled) { background: var(--lv-accent-strong); }
 /* V420-REL 1-9: while the sound runs, the first button stops it on every screen — the Vault workspace's ■ 停止
    and the text capture's Ⅱ 一時停止 both take the Vault's rose; only the stopped ▶ 再生 and the paused ▶ 再開
    keep the teal play colour. The shared row's own colours (text-intake.css) are one class deeper, so both

@@ -193,8 +193,8 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
                 onClick={() => { setVaultChosen(undefined); setAskedBars(undefined); }}>×</button>
             </span> : <span className="cd-swap-wrap">
               <button type="button" className="hl-quiet" data-testid="cd-use-vault" aria-expanded={vaultOpen || undefined}
-                onClick={() => setVaultOpen((open) => !open)}>Vault の進行を使う</button>
-              <VaultProgressionMenu open={vaultOpen} items={vaultProgressions} emptyText="使える進行が Vault にありません"
+                onClick={() => setVaultOpen((open) => !open)}>Deck の進行を使う</button>
+              <VaultProgressionMenu open={vaultOpen} items={vaultProgressions} emptyText="使える進行が Deck にありません"
                 onPick={(progression) => { setVaultChosen(progression); setVaultOpen(false); setAskedBars(undefined); }}
                 onClose={() => setVaultOpen(false)} />
             </span>}
@@ -252,7 +252,7 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
             <button type="button" className="cd-new" data-testid="cd-open-intake"
               onClick={() => onOpenTextIntake?.(textIntakeSeedOf(progression))}>テキスト取り込みで開く</button>
           </div>
-          <p className="hl-muted cd-right-note">取り込みの画面で聴いて、Vault に保存します。Custom Drill には残りません。</p>
+          <p className="hl-muted cd-right-note">取り込みの画面で聴いて、Deck に保存します。Custom Drill には残りません。</p>
         </section> : drillRead ? <section className="cd-result" data-ok="true" data-testid="cd-read-ok">
           <h2><span className="cd-result-mark" data-ok="true">✓</span>読み取れました<small>{drillRead.pack.kind === "sequence"
             ? `単音ライン · ${drillRead.chart.bars} 小節 · ${(drillRead.pack as Extract<typeof drillRead.pack, { kind: "sequence" }>).hand === "lh" ? "左手" : "右手"}`

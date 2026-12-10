@@ -1,3 +1,4 @@
+import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { playbackController } from "../../audio/playbackController";
@@ -32,6 +33,7 @@ import { PracticeActions, PracticeCard, PracticeConditions, PracticeGuide, Pract
 const DRILL_HELP = "楽譜は構成音の表示です（リズムの指定はありません）。左手はルート 1 音、右手は決まった形です。形どおりに押さえると 1 枚進みます。選んだキーで 1 周の秒数を記録します（ヒントを見た周は記録しません）。";
 import { degreeFunctionKinds } from "../../domain/earPractice/degreeFunction";
 import { usePracticeLayout } from "./practiceLayout";
+import { DrillDebugPanel, type DrillDebugEntry } from "./DrillDebugPanel";
 import { readRepeatSetting, writeRepeatSetting } from "./practiceRepeat";
 import { answerKeyboardRange } from "./keyboardRange";
 import { useDojoMidi } from "./useDojoMidi";
@@ -125,7 +127,7 @@ export function VoicingDrillPracticeView({ setId, onBack, initialKey, initialSta
   const pendingRef = useRef(pending); pendingRef.current = pending;
   const connectedRef = useRef(connected); connectedRef.current = connected;
   const rawNotes = useRef(structuredClone(defaultLiveMidiStore.getState().notes));
-  const debugRef = useRef<{ at: number; channel: number; note: number; on: boolean; index: number; phase: string; passed: boolean }[]>([]);
+  const debugRef = useRef<DrillDebugEntry[]>([]);
   const [, bumpDebug] = useState(0);
   const [reason, setReason] = useState<string>();
   const recentRemembered = useRef(false);
@@ -364,7 +366,7 @@ export function VoicingDrillPracticeView({ setId, onBack, initialKey, initialSta
   // The keys of the practice area: from the arrow keys and Space/Y/R (the same shortcuts as the other practice screens).
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
-      if (event.repeat || document.querySelector("[role=dialog]")) return;
+      if (event.repeat || isBackgroundKeyBlocked(event)) return;
       if (event.target instanceof HTMLElement && event.target.closest("input,select,textarea,button,summary,[role=region][tabindex]")) return;
       const pressed = event.key.toLowerCase();
       if (pressed === "escape") { event.preventDefault(); quit(); }
@@ -528,16 +530,7 @@ export function VoicingDrillPracticeView({ setId, onBack, initialKey, initialSta
             {round.phase === "running" && !manual ? <button type="button" data-testid="drill-listen" onClick={() => void playCard(round.index)} {...keyed("お手本を聴く", "L")} /> : null}
             {stage === "recall" && round.phase !== "idle" ? <button type="button" data-testid="drill-hint" onClick={() => revealCard(round.index)} {...keyed("ヒント", "Space")} /> : null}
           </PracticeActions>
-          <details className="dojo-drill-debug" data-testid="drill-debug">
-            <summary>判定の様子</summary>
-            <table className="dojo-drill-table">
-              <thead><tr><th>時刻</th><th>ch</th><th>音</th><th>押/離</th><th>カード</th><th>結果</th></tr></thead>
-              <tbody>{[...debugRef.current].reverse().map((entry, index) => <tr key={index} data-testid="drill-debug-row">
-                <td>{entry.at.toFixed(0)}</td><td>{entry.channel + 1}</td><td>{entry.note}</td><td>{entry.on ? "押" : "離"}</td><td>{entry.index + 1}</td><td>{entry.passed ? "通過" : entry.phase}</td>
-              </tr>)}</tbody>
-            </table>
-            <p>直近 50 件・この画面だけ。保存しません。</p>
-          </details>
+          <DrillDebugPanel entries={debugRef.current} />
         </>}
       </div>
 

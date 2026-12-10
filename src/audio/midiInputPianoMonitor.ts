@@ -6,7 +6,7 @@ import {
   type PreviewSound,
 } from "./chordPreview";
 import { getMidiMonitorMuted, subscribeMidiMonitorMute } from "./midiMonitorMutePreference";
-import { createMonitorSoftClip } from "./monitorSoftClip";
+import { createMonitorSoftClip, type SoftClip } from "./monitorSoftClip";
 import { DEFAULT_KEY_VELOCITY_GAIN, midiVelocityGain } from "./midiVelocity";
 import { PREVIEW_STOP_FADE_SECONDS, PREVIEW_STOP_RETIRE_MS, rampOutputGain } from "./outputFade";
 
@@ -52,7 +52,7 @@ export function setMidiMonitorSound(sound: PreviewSound): void {
 interface MonitorInstrument {
   readonly sound: PreviewSound;
   readonly output: Tone.Gain;
-  readonly softClip: Tone.WaveShaper;
+  readonly softClip: SoftClip;
   triggerAttack(note: string, at: number, velocity: number): void;
   triggerRelease(note: string, at: number): void;
   releaseAll(at: number): void;
@@ -133,7 +133,8 @@ export async function createMidiInputPianoMonitor(options: MidiInputPianoMonitor
 
   /** Plays the keys the input still holds on a fresh instrument, so a switch never leaves the player silent. */
   const attackHeld = (target: MonitorInstrument): void => {
-    if (desired.size === 0) return;
+    // V432 review #19: a key struck while muted stays silent through the switch, as `attack` keeps it.
+    if (desired.size === 0 || getMidiMonitorMuted()) return;
     const at = Tone.immediate();
     for (const [note, velocity] of desired) target.triggerAttack(midiToNoteName(note), at, gainVelocity(velocity));
     sounding = new Set(desired.keys());

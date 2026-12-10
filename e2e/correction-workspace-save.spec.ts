@@ -23,7 +23,7 @@ const saveForm = (page: Page) => workspace(page).getByTestId("correction-save-fo
 async function saveDirect(page: Page, title: string) {
   await saveForm(page).getByTestId("correction-save-name").fill(title);
   await saveForm(page).getByTestId("correction-save-direct").click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-preview")).toBeVisible();
 }
 
@@ -43,7 +43,7 @@ test("P10.0-06 one click saves the chosen range with the form's name and opens i
   await expect(saveForm(page).getByTestId("correction-save-range")).toContainText("1〜8小節（8コード）・ループもこの範囲");
   await expect(saveForm(page).getByTestId("save-progression-note")).toHaveText("保存すると、外した音は戻せなくなります");
   // One button, one name field, no second popover.
-  await expect(saveForm(page).getByTestId("correction-save-direct")).toContainText("Vault に保存");
+  await expect(saveForm(page).getByTestId("correction-save-direct")).toContainText("Deck に保存"); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.locator('form[role="dialog"]:has(input[name="progression-title"])')).toHaveCount(0);
   const names = await saveForm(page).locator(".lv-cw-save-names").textContent();
   await saveDirect(page, "P10 作業場から保存");
@@ -103,7 +103,7 @@ test("P10.0-06 saving with a one-note card shows why and where; leaving with edi
   await workspace(page).getByTestId("correction-another-midi").click();
   const confirm = page.getByRole("dialog", { name: "保存していない変更があります" });
   await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText(`この曲で直した内容のうち、${edits} 件をまだ Vault に保存していません。このまま開くと、その変更は消えます。`);
+  await expect(confirm).toContainText(`この曲で直した内容のうち、${edits} 件をまだ Deck に保存していません。このまま開くと、その変更は消えます。`); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(confirm.getByRole("button", { name: "保存しない" })).toBeVisible();
   await expect(confirm.getByRole("button", { name: "戻る" })).toBeFocused();
   await confirm.getByRole("button", { name: "戻る" }).click();
@@ -121,7 +121,7 @@ test("P10.0-06 saving with a one-note card shows why and where; leaving with edi
     ["rgb(238, 107, 115)", "rgb(238, 107, 115)"],
   ]);
   await leave.getByRole("button", { name: "保存しない" }).click();
-  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Vault");
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
 });
 
 test("V410-01-fix-1: the save popover, 保存先を選ぶ and 区切りごとに保存 are gone", async ({ page }) => {

@@ -1,40 +1,60 @@
 import * as Tone from "tone";
 
-/**
- * V431k §2: the soft ceiling at the end of the MIDI keyboard's monitor.
- *
- * The e-piano is back at its old output gain so normal playing has its old loudness; a velocity-127
- * eight-note chord then reaches about +5.5 dBFS, so a shoulder above -6 dBFS rounds the peaks instead of
- * letting them clip. Below the knee the curve is the identity, and `oversample: "none"` adds no delay.
- */
 const KNEE = 0.5;
 const SHOULDER = 0.38;
-const CURVE_POINTS = 4097;
-
+/**
+ * V432-VL3: the WaveShaper's curve only covers −1..+1, and an input past that took the curve's end value — a flat
+ * top, heard as a click (a strong electric piano chord reaches 1.1, a strong eight-note monitor chord 1.88). The
+ * input is scaled down by this before the curve, and the curve is built over −4..+4 in the original scale, so the
+ * whole stays the same size and only an input past 4 is clamped.
+ */
+const INPUT_RANGE = 4;
+// The curve covers 4x the old range, so 4x the points keeps the old spacing between them.
+const CURVE_POINTS = 16385;
 export const MONITOR_SOFT_CLIP_KNEE = KNEE;
 /** V431u §4: the Voicing Loop's output rounds only above 0.9, where the accompaniment and an audition overlap. */
 export const VOICING_SOFT_CLIP_KNEE = 0.9;
+/** V432-VL3: the Voicing Loop's shoulder approaches 1.0 itself, so nothing past it is cut at the output. */
+const VOICING_SHOULDER = 1 - VOICING_SOFT_CLIP_KNEE;
 
-/** `y = x` up to the knee, then a tanh shoulder; at full scale the peak is about -1.6 dBFS. */
-export function monitorSoftClipCurve(monitorKnee = KNEE): Float32Array {
+/** The curve over −INPUT_RANGE..+INPUT_RANGE: straight up to the knee, then a tanh shoulder approaching knee + shoulder. */
+export function monitorSoftClipCurve(monitorKnee = KNEE, shoulder = SHOULDER): Float32Array {
   const curve = new Float32Array(CURVE_POINTS);
   for (let index = 0; index < CURVE_POINTS; index += 1) {
-    const x = (index / (CURVE_POINTS - 1)) * 2 - 1;
+    const x = ((index / (CURVE_POINTS - 1)) * 2 - 1) * INPUT_RANGE;
     const magnitude = Math.abs(x);
-    const rounded = magnitude <= monitorKnee ? magnitude : monitorKnee + SHOULDER * Math.tanh((magnitude - monitorKnee) / SHOULDER);
+    const rounded = magnitude <= monitorKnee ? magnitude : monitorKnee + shoulder * Math.tanh((magnitude - monitorKnee) / shoulder);
     curve[index] = (x < 0 ? -1 : 1) * rounded;
   }
   return curve;
 }
 
-/** The shaper the monitor puts after its output gain. */
-export function createMonitorSoftClip(monitorKnee = KNEE): Tone.WaveShaper {
-  const shaper = new Tone.WaveShaper(monitorSoftClipCurve(monitorKnee));
-  shaper.oversample = "none";
-  return shaper;
+/** The input gain and the WaveShaper as one node, so callers connect, chain and dispose it as before. No delay is added. */
+export class SoftClip extends Tone.ToneAudioNode {
+  readonly name = "SoftClip";
+  readonly input: Tone.Gain;
+  readonly output: Tone.WaveShaper;
+
+  constructor(knee: number, shoulder: number) {
+    super();
+    this.input = new Tone.Gain(1 / INPUT_RANGE);
+    this.output = new Tone.WaveShaper(monitorSoftClipCurve(knee, shoulder));
+    this.output.oversample = "none";
+    this.input.connect(this.output);
+  }
+
+  override dispose(): this {
+    super.dispose();
+    this.input.dispose();
+    this.output.dispose();
+    return this;
+  }
 }
 
-/** V431u §4: the same shoulder at 0.9, for the Voicing Loop's own output. */
-export function createVoicingSoftClip(): Tone.WaveShaper {
-  return createMonitorSoftClip(VOICING_SOFT_CLIP_KNEE);
+export function createMonitorSoftClip(monitorKnee = KNEE): SoftClip {
+  return new SoftClip(monitorKnee, SHOULDER);
+}
+
+export function createVoicingSoftClip(): SoftClip {
+  return new SoftClip(VOICING_SOFT_CLIP_KNEE, VOICING_SHOULDER);
 }

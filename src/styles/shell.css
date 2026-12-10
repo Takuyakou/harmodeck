@@ -171,6 +171,7 @@
   }
 
   .lv-sidebar-nav {
+    position: relative;
     display: flex;
     min-height: 0;
     flex: 1 1 auto;
@@ -262,25 +263,73 @@
     --lv-text-on-accent: #2a1d05;
   }
 
+  /* V432-1 U6: the bar and the tint are the one .lv-nav-marker below, so the current entry paints neither. */
   .lv-nav-item[aria-current="page"] {
-    background: color-mix(in srgb, var(--lv-accent) 9%, transparent);
+    background: transparent;
     color: var(--lv-text);
     font-weight: 600;
   }
 
-  .lv-nav-item[aria-current="page"]::before {
+  /* V432-1 U6: one marker for the current entry. AppShell sets translateY to the entry's top; it slides 0.22 s and
+     takes the entry's colour (teal, Bass purple, Drill amber) in the same time. Behind the entries (first child). */
+  .lv-nav-marker {
+    position: absolute;
+    top: 0;
+    right: 10px;
+    left: 10px;
+    height: 38px;
+    overflow: hidden;
+    border-radius: 10px;
+    background: color-mix(in srgb, currentColor 9%, transparent);
+    color: var(--lv-accent);
+    pointer-events: none;
+    transition: transform 220ms var(--lv-ease-out), color 220ms var(--lv-ease-out);
+  }
+
+  .lv-nav-marker[hidden] {
+    display: none;
+  }
+
+  .lv-nav-marker[data-marker-nav="bass-practice"] {
+    color: var(--lv-practice-bass);
+  }
+
+  .lv-nav-marker[data-marker-nav="custom-drill"] {
+    color: var(--lv-practice-drill);
+  }
+
+  .lv-nav-marker::before {
     position: absolute;
     top: 8px;
     bottom: 8px;
     left: 0;
     width: 3px;
     border-radius: 0 3px 3px 0;
-    background: var(--lv-accent);
+    background: currentColor;
     content: "";
   }
 
+  /* V432-1 U6: the pressed entry's icon sinks at once and comes back in 0.18 s; the row and its words keep their size. */
   .lv-nav-item > svg {
     flex: none;
+    transition: transform 180ms var(--lv-ease-out);
+  }
+
+  .lv-nav-item:active > svg {
+    transform: scale(0.88);
+    transition-duration: 0s;
+  }
+
+  /* Kept beside the rules above: the build moves this block after the file's own reduced-motion block. */
+  @media (prefers-reduced-motion: reduce) {
+    .lv-nav-marker,
+    .lv-nav-item > svg {
+      transition: none;
+    }
+
+    .lv-nav-item:active > svg {
+      transform: none;
+    }
   }
 
   /* P23-02: the practice marks (VL / CD / BP / DR). 24px wide; the negative margin keeps the centre where the 19px icons are. */
@@ -1010,7 +1059,23 @@
   scrollbar-width: thin;
 }
 
+/* V432-1 U6: the content box fades in when the screen changes (AppShell sets data-screen-enter for one run). */
+@keyframes lv-screen-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+[data-screen-enter] {
+  animation: lv-screen-enter 200ms var(--lv-ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  [data-screen-enter] {
+    animation: none;
+  }
+
   .lv-nav-item,
   .lv-nav-label,
   .lv-nav-count,
@@ -1050,3 +1115,11 @@
   .lv-app-header-leading { gap: 8px; }
 }
 #main-content { overflow-x: clip; }
+
+/* V432-1 U5 (author's decision): each screen names what it is for, in a small line above its title.
+   .lv-kicker is the shared look (the Custom Drill list's .hl-kicker had it); narrow windows drop the line first. */
+.lv-kicker {font-size:var(--lv-text-11);font-weight:600;color:var(--lv-text-muted);white-space:nowrap;}
+.lv-app-header-name {display:flex;flex:none;flex-direction:column;justify-content:center;line-height:1.3;}
+@media (max-width: 1099px) {
+  .lv-app-header-kicker {display:none;}
+}

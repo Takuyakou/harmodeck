@@ -74,6 +74,23 @@ async function stopBeforeRestart(page: Page, interval: number): Promise<void> {
 }
 
 let trials: Array<{ trial: Trial; dropouts: boolean }> = [];
+/** V432-R H: recordings taken again because their quanta did not follow each other (per test). */
+let invalid = 0;
+
+/**
+ * V432-R H (V431z3 §1): a recording whose numbered quanta have a break (a missing quantum, an overlap, a swap) is
+ * not measured: it is neither "no clicks" nor a failure. The whole trial is taken again; three breaks in a row mean
+ * the tap itself needs fixing.
+ */
+async function validTake(label: string, take: () => Promise<PcmMetrics>): Promise<PcmMetrics> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const metrics = await take();
+    if (metrics.quanta.gap === "") return metrics;
+    invalid += 1;
+    console.log(`V432H INVALID ${label}: ${metrics.quanta.gap}`);
+  }
+  throw new Error(`${label}: three recordings in a row had a break in their quanta; the tap itself needs fixing`);
+}
 
 /**
  * Records one measurement and prints it. Every scene is measured before any of them is judged (V431t), so a failing
@@ -122,26 +139,31 @@ function asTrial(sound: string, operation: string, interval: number, trial: numb
 test("V431q A: ▶/■/▶ clicks nothing, editor", async ({ page }) => {
   test.setTimeout(600_000);
   trials = [];
+  invalid = 0;
   await page.setViewportSize({ width: 1440, height: 900 });
   await openEditor(page);
   for (const sound of ["electric-piano", "piano"] as const) {
     await chooseSound(page, sound);
     for (const interval of INTERVALS) {
       for (let trial = 0; trial < TRIALS; trial += 1) {
-        await stopBeforeRestart(page, interval);
-        const metrics = await measure(page, () => page.getByTestId("correction-play-song").click());
-        await page.getByTestId("correction-play-song").click();
+        const metrics = await validTake(`${sound} stop-play ${interval}ms #${trial}`, async () => {
+          await stopBeforeRestart(page, interval);
+          const taken = await measure(page, () => page.getByTestId("correction-play-song").click());
+          await page.getByTestId("correction-play-song").click();
+          return taken;
+        });
         check(asTrial(sound, "stop-play", interval, trial, metrics));
       }
     }
   }
-  console.log(`V431Q A editor done ${trials.length}`);
+  console.log(`V431Q A editor done ${trials.length} (invalid recordings taken again: ${invalid})`);
   judgeAll();
 });
 
 test("V431q A: a restart from another card clicks nothing, editor", async ({ page }) => {
   test.setTimeout(600_000);
   trials = [];
+  invalid = 0;
   await page.setViewportSize({ width: 1440, height: 900 });
   await openEditor(page);
   for (const sound of ["electric-piano", "piano"] as const) {
@@ -149,24 +171,28 @@ test("V431q A: a restart from another card clicks nothing, editor", async ({ pag
     for (const interval of INTERVALS) {
       for (let trial = 0; trial < TRIALS; trial += 1) {
         const play = page.getByTestId("correction-play-song");
-        await play.click();
-        await page.waitForTimeout(interval);
-        const metrics = await measure(page, async () => {
-          await page.locator(".lv-cw-card[data-card-id='p104-3']").click();
+        const metrics = await validTake(`${sound} restart ${interval}ms #${trial}`, async () => {
           await play.click();
+          await page.waitForTimeout(interval);
+          const taken = await measure(page, async () => {
+            await page.locator(".lv-cw-card[data-card-id='p104-3']").click();
+            await play.click();
+          });
+          await play.click();
+          return taken;
         });
-        await play.click();
         check(asTrial(sound, "restart", interval, trial, metrics), false);
       }
     }
   }
-  console.log(`V431Q A restart done ${trials.length}`);
+  console.log(`V431Q A restart done ${trials.length} (invalid recordings taken again: ${invalid})`);
   judgeAll();
 });
 
 test("V431q A: ▶/■/▶ clicks nothing, home today loop", async ({ page }) => {
   test.setTimeout(600_000);
   trials = [];
+  invalid = 0;
   await page.setViewportSize({ width: 1440, height: 900 });
   const runSound = async (sound: "electric-piano" | "piano"): Promise<void> => {
     // Seed the saved sound so the Home screen never switches it while the loop is measured; the switch can
@@ -198,16 +224,19 @@ test("V431q A: ▶/■/▶ clicks nothing, home today loop", async ({ page }) =>
           await expect(stop).toBeVisible({ timeout: 5_000 });
           await stop.click();
           const head = await page.evaluate(() => window.__lvPcmTap!.raw().slice(0, 1_024).reduce((max, value) => Math.max(max, Math.abs(value)), 0));
-          if (head <= SILENT_HEAD) metrics = taken;
+          if (taken.quanta.gap !== "") {
+            invalid += 1;
+            console.log(`V432H INVALID ${sound} home-stop-play ${interval}ms #${trial}: ${taken.quanta.gap}`);
+          } else if (head <= SILENT_HEAD) metrics = taken;
           else console.log(`V431B INVALID ${sound} ${interval}ms #${trial}: the recording began at ${head.toFixed(4)}, not in silence`);
         }
-        expect(metrics, `${sound} ${interval}ms #${trial}: a recording that begins in silence`).toBeDefined();
+        expect(metrics, `${sound} ${interval}ms #${trial}: a recording that begins in silence and whose quanta follow each other`).toBeDefined();
         check(asTrial(sound, "home-stop-play", interval, trial, metrics!));
       }
     }
   };
   await runSound("electric-piano");
   await runSound("piano");
-  console.log(`V431Q A home done ${trials.length}`);
+  console.log(`V431Q A home done ${trials.length} (invalid recordings taken again: ${invalid})`);
   judgeAll();
 });
