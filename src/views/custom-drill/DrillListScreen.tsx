@@ -9,7 +9,7 @@ import { drillListCounts, drillListState, matchesFilter, nextStage, sortDrillEnt
 import { SegmentedControl, Select } from "../../components/ui/controls";
 import { deletedSampleIds, type CustomDrillFile } from "../../domain/customDrill/records";
 import { DRILL_RULES } from "../../domain/customDrill/rules";
-import { MiniLine, MiniPattern } from "./DrillLane";
+import { DrillMini } from "./DrillLane";
 import { calibrationText, cardMeta, kindLabel, STAGE_NAMES, stageTitle, stateLabel } from "./drillLabels";
 
 export interface DrillListScreenProps {
@@ -212,9 +212,6 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
       <ul className="cd-grid">
         {shown.map((entry) => {
           const state = drillListState(entry.progress, now);
-          const rows = entry.pack.kind === "comping"
-            ? [entry.pack.pattern.rh[0]!, ...(entry.pack.pattern.lh?.[0] === undefined ? [] : [entry.pack.pattern.lh[0]!])]
-            : [];
           return <li key={entry.id} className="cd-cell">
             <button type="button" className="cd-card" data-state={state} data-testid={`cd-card-${entry.id}`} onClick={() => onOpen(entry.id)}
               onContextMenu={onCardContextMenu(entry.id)} onKeyDown={onCardKeyDown(entry.id)}>
@@ -224,7 +221,7 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
               </span>
               <span className="cd-card-title">{entry.pack.title}</span>
               <span className="cd-card-goal">{entry.pack.goal}</span>
-              {entry.pack.kind === "comping" ? <MiniPattern rows={rows} slotsPerBeat={entry.pack.slotsPerBeat} /> : <MiniLine lines={entry.pack.lines} />}
+              <DrillMini pack={entry.pack} />
               <span className="cd-card-meta">{cardMeta(entry.pack)}</span>
               <span className="cd-card-foot">
                 <span className="hl-bar" aria-hidden="true"><i style={{ width: `${entry.progress.passedStage / 5 * 100}%` }} /></span>

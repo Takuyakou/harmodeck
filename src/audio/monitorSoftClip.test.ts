@@ -18,6 +18,11 @@ describe("V432-VL3 soft clip curve over −4..+4", () => {
     for (let x = -0.9; x <= 0.9; x += 0.0007) expect(Math.abs(shape(voicing, x) - x)).toBeLessThanOrEqual(0.001);
   });
 
+  it("V433 B2: passes everything up to 0.9 through on the MIDI keyboard too (difference ≤ 0.001)", () => {
+    expect(MONITOR_SOFT_CLIP_KNEE).toBe(0.9);
+    for (let x = -0.9; x <= 0.9; x += 0.0007) expect(Math.abs(shape(monitor, x) - x)).toBeLessThanOrEqual(0.001);
+  });
+
   it("rounds past 1.0 toward 1.0 without a flat top (Voicing Loop) and stays below 1 (monitor)", () => {
     const at = [1.0, 1.05, 1.1, 1.2].map((x) => shape(voicing, x));
     for (let index = 1; index < at.length; index += 1) expect(at[index]!).toBeGreaterThan(at[index - 1]!);

@@ -68,7 +68,7 @@ import { LiveMidiImportDialog, type LiveMidiImportRequest } from "./components/L
 import { createNotificationStore, NotificationProvider, useReserveBottomSpace, type NotificationTone } from "./components/notifications";
 import { SelectMenuHost } from "./components/ui/SelectMenuHost";
 import { useAppNavigation } from "./hooks/useAppNavigation";
-import { useMasterVolume } from "./hooks/useMasterVolume";
+import { useAudioVolumes } from "./hooks/useAudioVolumes";
 import { loadUseStandardTitleBar } from "./components/shell/shellPreferences";
 import { prepareMainWindowFrame } from "./components/shell/windowControls";
 import { parseMidi } from "./domain/midi";
@@ -226,6 +226,12 @@ function App() {
   const importVault = useStore(defaultVaultStore, (state) => state.importVault);
   const createIdeaFromDraft = useStore(defaultVaultStore, (state) => state.createIdeaFromDraft);
   const createIdeaFromTextProgression = useStore(defaultVaultStore, (state) => state.createIdeaFromTextProgression);
+  // V433 U20: the text batch's one-change save, its undo and its 16 MiB estimate.
+  const createIdeasFromTextProgressions = useStore(defaultVaultStore, (state) => state.createIdeasFromTextProgressions);
+  const removeTextBatchIdeas = useStore(defaultVaultStore, (state) => state.removeTextBatchIdeas);
+  const textBatchRoom = useStore(defaultVaultStore, (state) => state.textBatchRoom);
+  /** V433 U20: the batch toast's 「開く」 — the Deck opens this folder's row set. */
+  const [vaultFolderRequest, setVaultFolderRequest] = useState<{ readonly id: string }>();
   const updateIdea = useStore(defaultVaultStore, (state) => state.updateIdea);
   const deleteIdea = useStore(defaultVaultStore, (state) => state.deleteIdea);
   const appendBlockToIdea = useStore(defaultVaultStore, (state) => state.appendBlockToIdea);
@@ -304,7 +310,7 @@ function App() {
     if (message) notifications.notify({ message, tone });
   }, [notifications]);
   const [webLiveMidiPreviewOpen, setWebLiveMidiPreviewOpen] = useState(false);
-  const { masterVolume, changeMasterVolume } = useMasterVolume();
+  const { masterVolume, changeMasterVolume, midiKeyboardVolume, changeMidiKeyboardVolume } = useAudioVolumes();
   const [pendingLiveMidiHistory, setPendingLiveMidiHistory] = useState<LiveChordHistoryEntry[]>();
   const [startupRestoreName, setStartupRestoreName] = useState<string>();
   const undoFallbackFocusRef = useRef<HTMLHeadingElement>(null);
@@ -795,7 +801,8 @@ function App() {
   }
 
   async function enterLiveMidiMode() {
-    if (liveMidiClosingRef.current || liveMidiModeOpenRef.current) return;
+    // V433 review #18: while closing, the gate runs this open after the close finishes (it was dropped here).
+    if (liveMidiModeOpenRef.current) return;
     await liveMidiOpenGateRef.current!.enter(async (isCurrent) => {
       try {
         const preferences = loadLiveMidiPreferences();
@@ -1006,8 +1013,10 @@ function App() {
           if (document.querySelector("[data-modal-backdrop]")) return;
           setPaletteOpen(true);
         }}
-        masterVolume={masterVolume}
-        onMasterVolumeChange={changeMasterVolume}
+        appVolume={masterVolume}
+        onAppVolumeChange={changeMasterVolume}
+        midiKeyboardVolume={midiKeyboardVolume}
+        onMidiKeyboardVolumeChange={changeMidiKeyboardVolume}
         pageTitle={shellTitle(view, practiceMode)}
         pageSubtitle={view === "home" ? formatHomeDate(new Date()) : undefined}
         pageKicker={shellKicker(view, practiceMode)}
@@ -1110,6 +1119,7 @@ function App() {
                 openBassPractice={bassPracticeEnabled ? openBassPracticeFromVault : undefined}
                 keyRequest={vaultKeyRequest}
                 onKeyRequestDone={clearVaultKeyRequest}
+                folderRequest={vaultFolderRequest}
                 chosenRowRef={vaultRowRef}
                 onAddSamples={addSampleProgressions}
               />
@@ -1132,6 +1142,8 @@ function App() {
                   textIntakeSeed={textIntakeSeed}
                   onPracticeSavedText={textCaptureFromVoicingLoop ? openProgressionVoicingPractice : undefined}
                   onOpenLiveMidi={() => requestProgressionLeave(() => { void enterLiveMidiMode(); })}
+                  // V433 U19: the quick save's 「開く」 shows the saved progression in the Deck (it stayed on this screen).
+                  onOpenSavedProgression={(ideaId, blockId) => showSavedProgressionInVault(ideaId, blockId)}
                   ideas={visibleIdeas}
                   analysis={analysis}
                   analyzeMidiBytes={analyzeMidiBytes}
@@ -1153,6 +1165,14 @@ function App() {
                     return target;
                   }}
                   appendBlockToIdea={appendBlockToIdea}
+                  createIdeasFromTextProgressions={createIdeasFromTextProgressions}
+                  removeTextBatchIdeas={removeTextBatchIdeas}
+                  folders={folders}
+                  textBatchRoom={textBatchRoom}
+                  onOpenTextBatchFolder={(folderId) => {
+                    setVaultFolderRequest(folderId === undefined ? undefined : { id: folderId });
+                    setView("library");
+                  }}
                   appendTextProgressionToIdea={(ideaId, draft) => {
                     const previousIds = new Set(
                       defaultVaultStore.getState().ideas

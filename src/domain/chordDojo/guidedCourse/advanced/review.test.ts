@@ -324,6 +324,25 @@ describe("P23-45 advanced evaluation", () => {
     if (plan.kind === "recheck") expect(plan.itemIds).toEqual(["lv6-rc-11"]);
   });
 
+  it("review #27 (29): a finished Lv6 recheck reports its own questions and the keys still missing", () => {
+    let store = createAdvancedStore();
+    store = block(store, 6, "sameDay", OLD, { correct: (index) => index < 10 });
+    store = block(store, 6, "delay", AT, { correct: (index) => index < 5 });
+    expect(evaluateAdvancedLevel(store, 6).missingKeys).toEqual([10, 11]);
+    const recheckBase = startAdvancedAttempt(store, { level: 6, block: "sameDay", setId: "recheck", itemIds: recheckIdsFor([10, 11]) }, new Date(AT), { attemptId: "lv6-recheck-2" });
+    const recheckAttempt = recheckBase.attempts.find((attempt) => attempt.attemptId === "lv6-recheck-2")!;
+    const answered = answer(recheckBase, recheckAttempt, AT, { correct: (index) => index === 1 });
+    const plan = advancedPlan({ ...answered, active: recheckAttempt.attemptId }, 6, new Date(AT));
+    expect(plan).toMatchObject({ kind: "block-result", setId: "recheck", report: { required: 2, evaluated: 2, correct: 1, ok: false } });
+    if (plan.kind === "block-result") {
+      expect(plan.evaluation.missingKeys).toEqual([10]);
+      expect(plan.evaluation.passed).toBe(false);
+    }
+    const allRight = answer(recheckBase, recheckAttempt, AT);
+    const passedPlan = advancedPlan({ ...allRight, active: recheckAttempt.attemptId }, 6, new Date(AT));
+    expect(passedPlan).toMatchObject({ kind: "block-result", setId: "recheck", report: { required: 2, correct: 2, ok: true }, evaluation: { passed: true } });
+  });
+
   it("moves Lv8 group by group", () => {
     let store = createAdvancedStore();
     const first = advancedPlan(store, 8, new Date(AT));

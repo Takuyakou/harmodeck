@@ -3,7 +3,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { AnalysisSession } from "../../domain/midi";
 import type { ExcludedPart, PartMap, PartSplits } from "../../domain/preAnalysisParts/splitSession";
-import type { CaptureAnalysisRunSummary } from "../CaptureView";
+import type { CaptureAnalysisRunSummary } from "./captureAnalysis";
 
 /** What the analysis left out of a split part, kept after the analysis to put the notes back for display. */
 export interface AnalysisSplitState {

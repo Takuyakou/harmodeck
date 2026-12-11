@@ -45,7 +45,8 @@ test("1: the empty screen shows the example and the writing face (four dotted ba
   await page.setViewportSize({ width: 1440, height: 900 });
   const capture = await openTextCapture(page);
   const input = inputOf(page);
-  expect(await input.getAttribute("placeholder")).toBe("例: | Fmaj7 | Em7 A7 | Dm7 G7 | Cmaj7 |");
+  // V433 U20: the box also says how a chart of several progressions is written.
+  expect(await input.getAttribute("placeholder")).toBe("例: | Fmaj7 | Em7 A7 | Dm7 G7 | Cmaj7 |\n--- の行で区切ると、まとめて保存できます");
   await expect(capture.getByText("書く、または貼り付ける", { exact: true })).toBeVisible();
   await expect(capture.getByText("コード譜をそのまま貼っても読めます。歌詞の行は自動で読み飛ばします。", { exact: true })).toBeVisible();
   await expect(capture.getByTestId("text-empty-bar")).toHaveCount(4);

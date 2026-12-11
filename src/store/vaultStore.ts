@@ -3,11 +3,13 @@ import { explicitSlashLabel } from "../domain/explicitSlashLabel";
 import {
   assertVaultCandidateSerializedBudget,
   createEmptyVault,
+  vaultCanonicalSerializedByteLength,
   VaultRepositoryError,
   type VaultBackup,
   type VaultImportMode,
   type VaultRepository,
 } from "../domain/repository";
+import { MAX_EXTERNAL_VAULT_BYTES } from "../security/intakeBudgets";
 import {
   analyzeMidi,
   annotateVoiceRolesV2,
@@ -34,7 +36,7 @@ import { EXTENDED_TEXT_LIMITS } from "../domain/extendedTextBudgets";
 import { buildSavedTextSource, type SavedTextSourceV1 } from "../domain/textSource";
 import { textAttackPlacements } from "../domain/textAttackSplits";
 import { parseChordLabel, parseTextChordLabel } from "../domain/chords";
-import { attachSourceVoicing, attachSourceVoicings, isUsablePracticeVoicing, isValidVoicingSnapshot, voicingCompatibility } from "../domain/voicing";
+import { attachSourceVoicing, attachSourceVoicings, isUsablePracticeVoicing, isValidVoicingSnapshot, voicingCompatibility, type SourceVoicingCache } from "../domain/voicing";
 import {
   MAX_PERSISTED_CHORD_ALTERNATIVES,
   savedTextSourceSchema,
@@ -163,6 +165,20 @@ export interface ProgressionSaveMetadata {
 
 export type VaultMutationResult = boolean | "pending";
 
+/** V433 U20: one idea the batch save made, with the time it was made (the undo's "was it changed?" test). */
+export interface TextBatchSavedIdea {
+  readonly id: string;
+  readonly updatedAt: string;
+}
+
+/** V433 U20: what a batch save added, so the toast's 「取り消す」 can take exactly those ideas back. */
+export interface TextBatchSaveResult {
+  readonly ids: readonly string[];
+  readonly ideas: readonly TextBatchSavedIdea[];
+  /** The same `createdAt` every idea in the batch shares. */
+  readonly createdAt: string;
+}
+
 export interface VaultStoreState {
   ideas: SongIdea[];
   /** P26 C5 R18: the one-level folders the list draws above 未分類. */
@@ -184,6 +200,21 @@ export interface VaultStoreState {
   initialize: () => Promise<void>;
   createIdeaFromDraft: (draft: SongIdeaDraft) => string | undefined;
   createIdeaFromTextProgression: (draft: TextProgressionIdeaDraft) => string | undefined;
+  /**
+   * V433 U20: N progressions read from one text batch, added in one Deck change. Nothing is added when
+   * any draft is refused or the whole Deck would pass its budget.
+   */
+  createIdeasFromTextProgressions: (
+    drafts: readonly TextProgressionIdeaDraft[],
+    options?: { readonly folderId?: string },
+  ) => TextBatchSaveResult | undefined;
+  /** V433 U20: 「取り消す」 — the batch's ideas nobody changed since the save, in one Deck change. */
+  removeTextBatchIdeas: (saved: readonly TextBatchSavedIdea[]) => { readonly removed: number; readonly kept: number };
+  /**
+   * V433 U20: a light estimate for the batch screen's warning — how many ideas of about `bytesEach`
+   * still fit in the Deck's 16 MiB. The gate itself stays `applyVaultChange`'s own check.
+   */
+  textBatchRoom: (bytesEach: number, count: number) => { readonly over: boolean; readonly maxIdeas: number };
   updateIdea: (id: string, changes: Partial<SongIdea>) => VaultMutationResult;
   appendTextProgressionToIdea: (ideaId: string, draft: TextProgressionIdeaDraft) => boolean;
   /** P24-03: the three sample progressions of the empty-Vault guide. Returns how many were added. */
@@ -570,6 +601,84 @@ export function createVaultStore(
         return applied ? id : undefined;
       },
 
+      createIdeasFromTextProgressions(drafts, options) {
+        if (drafts.length === 0) return undefined;
+        // All or nothing: one refused draft means the person fixes that block before any of them lands.
+        const normalized = drafts.map((draft) => normalizeTextProgressionIdeaDraft(draft));
+        if (normalized.some((draft) => draft === undefined)) return undefined;
+        const createdAt = now().toISOString();
+        const requestedFolder = options?.folderId;
+        const folderId = requestedFolder !== undefined && get().folders.some((folder) => folder.id === requestedFolder)
+          ? requestedFolder
+          : undefined;
+        const ideas: SongIdea[] = [];
+        const blockIds: string[] = [];
+        for (const draft of normalized) {
+          if (draft === undefined) return undefined;
+          const id = idFactory();
+          const block = createSavedTextProgressionBlock(draft, { idFactory, createdAt });
+          blockIds.push(block.id);
+          ideas.push({
+            id,
+            title: draft.title,
+            ...(draft.bpm === undefined ? {} : { bpm: draft.bpm }),
+            ...(draft.resolvedKey === undefined && draft.confirmedKey === undefined
+              ? {}
+              : { key: draft.resolvedKey ?? draft.confirmedKey }),
+            moods: [],
+            status: "idea",
+            nextAction: { text: draft.nextAction, updatedAt: createdAt },
+            chordMemo: draft.summaryText,
+            references: [],
+            assets: [],
+            progressionBlocks: [folderId === undefined ? block : { ...block, folderId }],
+            statusHistory: [{ status: "idea", at: createdAt }],
+            createdAt,
+            updatedAt: createdAt,
+          });
+        }
+        const applied = applyVaultChange((vault) => ({
+          ...vault,
+          ideas: [...vault.ideas, ...ideas],
+        }));
+        if (!applied) return undefined;
+        return {
+          ids: ideas.map((idea) => idea.id),
+          ideas: ideas.map((idea) => ({ id: idea.id, updatedAt: idea.updatedAt })),
+          createdAt,
+        };
+      },
+
+      removeTextBatchIdeas(saved) {
+        const expected = new Map(saved.map((entry) => [entry.id, entry.updatedAt]));
+        if (expected.size === 0) return { removed: 0, kept: 0 };
+        const current = get().ideas;
+        let removed = 0;
+        let kept = 0;
+        for (const idea of current) {
+          const at = expected.get(idea.id);
+          if (at === undefined) continue;
+          if (at === idea.updatedAt) removed += 1;
+          else kept += 1;
+        }
+        if (removed === 0) return { removed: 0, kept };
+        const applied = applyVaultChange((vault) => ({
+          ...vault,
+          ideas: vault.ideas.filter((idea) => {
+            const at = expected.get(idea.id);
+            return at === undefined || at !== idea.updatedAt;
+          }),
+        }));
+        return applied ? { removed, kept } : { removed: 0, kept: 0 };
+      },
+
+      textBatchRoom(bytesEach, count) {
+        const used = vaultCanonicalSerializedByteLength(currentVault(get()));
+        const room = Math.max(0, MAX_EXTERNAL_VAULT_BYTES - used - 1024);
+        const maxIdeas = Math.max(0, Math.floor(room / Math.max(1, bytesEach)));
+        return { over: count > maxIdeas, maxIdeas };
+      },
+
       appendTextProgressionToIdea(ideaId, draft) {
         const normalized = normalizeTextProgressionIdeaDraft(draft);
         if (!normalized || !get().ideas.some((idea) => idea.id === ideaId)) return false;
@@ -898,7 +1007,7 @@ export function createVaultStore(
           // Attach the original MIDI voicing to the candidates now, so the
           // chord the user auditions before saving is the chord they get after
           // saving. The cache is per analysis and never persisted.
-          const voicingCache = new Map<string, ChordTimelineItem["voicingMemory"]>();
+          const voicingCache: SourceVoicingCache = new Map(); // V433 review #24
           const context = {
             analysis: result,
             sourceData,

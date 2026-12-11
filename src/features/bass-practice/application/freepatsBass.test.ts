@@ -41,8 +41,10 @@ vi.mock("tone", () => {
   }
   class Filter extends Node {}
   class Compressor extends Node {}
+  /** V433 FIX1 §4: the instrument's fallback output joins the app bus. */
+  class Gain extends Node { gain = { value: 1 }; }
   class PolySynth extends Node { volume = { value: 0 }; triggerAttackRelease() {} releaseAll() { audio.released += 1; } }
-  return { Sampler, Filter, Compressor, PolySynth, FMSynth: class {}, getDestination: () => audio.destination, loaded: () => audio.loaded() };
+  return { Sampler, Filter, Compressor, Gain, PolySynth, FMSynth: class {}, getDestination: () => audio.destination, loaded: () => audio.loaded() };
 });
 
 import {

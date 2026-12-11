@@ -115,6 +115,8 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
   const scheduleTimeout = options.setTimeout ?? globalThis.setTimeout;
   const cancelTimeout = options.clearTimeout ?? globalThis.clearTimeout;
   let unlistenSnapshot: (() => void) | undefined;
+  /** V433 review #18: activate and deactivate each start a new generation; an older activation's late end touches nothing. */
+  let activation = 0;
   let unlistenBatches: (() => void) | undefined;
   let deadlineTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
   let deviceTimer: ReturnType<typeof globalThis.setInterval> | undefined;
@@ -152,6 +154,7 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
 
     async activate(options) {
       if (get().active) return;
+      const generation = ++activation;
       const preferences = loadPreferences();
       set({ active: true, initializing: true, preferences, error: undefined });
       unlistenSnapshot = service.subscribe((snapshot) => {
@@ -167,16 +170,17 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
       deviceTimer = scheduleInterval(() => { void get().refreshDevices(); }, 2000);
       try {
         await get().refreshDevices();
-        if (!get().active) return;
+        if (generation !== activation) return;
         const preferred = resolvePreferredInput(get().devices, preferences.preferredInput);
         if (preferred && options?.autoSelect !== false) await get().selectDevice(preferred.backendId);
       } finally {
-        set({ initializing: false });
+        if (generation === activation) set({ initializing: false });
       }
     },
 
     async deactivate() {
       if (!get().active) return;
+      activation += 1;
       set({ active: false, initializing: false });
       if (deadlineTimer !== undefined) cancelTimeout(deadlineTimer);
       if (deviceTimer !== undefined) cancelInterval(deviceTimer);

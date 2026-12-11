@@ -1,10 +1,11 @@
 import { displayChordLabel } from "../../ui/chordText";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FoldDrawer } from "./FoldDrawer";
+import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 
 import { Check, Save } from "lucide-react";
 import { ChevronRight } from "lucide-react";
-import { Button, useSaveButtonState } from "../ui";
+import { Button, Kbd, useSaveButtonState } from "../ui";
 import type { CorrectionModel } from "../../domain/correction/correctionModel";
 import { buildSaveCandidate, cardsInRange, type SaveCandidateResult, type SaveProblem, type SaveRange } from "../../domain/correction/saveCandidate";
 import { screenToSource } from "../../domain/correction/barMap";
@@ -23,7 +24,7 @@ export interface WorkspaceSaveActions {
   copy: AppCopy;
   titleFor: (candidate: ProgressionBlockCandidate) => string;
   /** The new idea's id, or undefined when it was not saved. */
-  onCreate: (ready: SaveReady, title: string, nextAction: string, userVerified: boolean, extra?: SaveExtra) => string | undefined;
+  onCreate: (ready: SaveReady, title: string, nextAction: string, userVerified: boolean, extra?: SaveExtra, options?: SaveCreateOptions) => string | undefined;
   onAppend: (ready: SaveReady, ideaId: string, userVerified: boolean, extra?: SaveExtra) => boolean;
   onCopyMemo: (candidate: ProgressionBlockCandidate, ideaId: string) => boolean;
   /** 「詳しい設定」: the source-bassline panel for this range, or null when the song has no bass to keep. */
@@ -40,6 +41,15 @@ export interface SaveExtra {
   memoNote?: string;
 }
 
+/**
+ * V433 U19: a save started by Ctrl+Enter. It stays on the capture screen (the screen decides where to
+ * go next) and speaks through the named notice instead of the generic one.
+ */
+export interface SaveCreateOptions {
+  stayOnCapture?: boolean;
+  silent?: boolean;
+}
+
 export const rangeKey = (range: SaveRange) => `${range.startBar}-${range.endBar}`;
 export const rangeLabel = (range: SaveRange) => range.startBar === range.endBar ? `${range.startBar}小節` : `${range.startBar}〜${range.endBar}小節`;
 
@@ -47,7 +57,7 @@ export const rangeLabel = (range: SaveRange) => range.startBar === range.endBar 
  * Spec v2.4 §10.1: the save form for the chosen range, pinned to the bottom of the right
  * panel (P10.2 §10.3): the range and 範囲を外す, the names, the new song's name (P23-16 W3), Vault に保存 and 「おすすめの範囲」.
  */
-function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGoToCard, onSaved, whole = false }: {
+function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGoToCard, onSaved, whole = false, initialProblems, onSavedByShortcut }: {
   model: CorrectionModel;
   timeline: readonly ChordTimelineItem[];
   range: SaveRange;
@@ -57,8 +67,14 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
   onSaved: () => void;
   /** P10.2 addendum 2 §1: no range chosen — the whole song is saved (「曲全体を保存」). */
   whole?: boolean;
+  /** V433 U19: a quick save could not save — the reasons show from the moment the form opens. */
+  initialProblems?: readonly SaveProblem[];
+  /** V433 U19: Ctrl+Enter saved; the screen decides where to go (the save is already made). */
+  onSavedByShortcut?: (saved: { readonly ideaId: string; readonly title: string; readonly whole: boolean }) => void;
 }) {
-  const [problems, setProblems] = useState<SaveProblem[]>();
+  const [problems, setProblems] = useState<SaveProblem[] | undefined>(
+    initialProblems?.length ? [...initialProblems] : undefined,
+  );
   const saveBtn = useSaveButtonState();
   // V430-FIX1 §3: the toast goes to the screen's bottom-right corner. The save buttons no longer reserve that
   // space (the reservation used to lift the toast into this form, over the save-range sentence).
@@ -88,14 +104,39 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
   const blockedReason = !name.trim()
     ? "名前を入れると保存できます"
     : problems?.length ? "直す所があります" : undefined;
-  const saveNow = () => {
+  // V433 U19: Ctrl+Enter saves what the button saves; two quick presses save one progression.
+  const lastShortcutSaveRef = useRef(0);
+  const saveNowRef = useRef<(byKeyboard?: boolean) => void>(() => undefined);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter" || event.shiftKey || event.altKey) return;
+      // review #29's window check, plus the right-click menus (a role="menu" is not a dialog).
+      if (event.repeat || event.isComposing || isBackgroundKeyBlocked(event) || document.querySelector("[role='menu']")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      saveNowRef.current(true);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, []);
+  const saveNow = (byKeyboard = false) => {
+    if (byKeyboard && Date.now() - lastShortcutSaveRef.current < 800) return;
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setProblems([{ cardId: "", text: "名前を入れると保存できます" }]);
+      return;
+    }
     const ready = check();
     if (!ready) return;
-    if (actions.onCreate(ready, name.trim(), actions.defaultNextAction, false)) {
-      saveBtn.succeed();
-      onSaved();
-    }
+    const id = actions.onCreate(ready, trimmed, actions.defaultNextAction, false, undefined,
+      byKeyboard ? { stayOnCapture: true, silent: true } : undefined);
+    if (!id) return;
+    saveBtn.succeed();
+    if (byKeyboard) lastShortcutSaveRef.current = Date.now();
+    onSaved();
+    if (byKeyboard) onSavedByShortcut?.({ ideaId: id, title: trimmed, whole });
   };
+  saveNowRef.current = saveNow;
   return (
     <section className="lv-cw-save" aria-label="保存" data-testid="correction-save-form" data-whole={whole || undefined}>
       <div className="lv-cw-row-between">
@@ -150,13 +191,17 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
           data-save-state={saveBtn.state}
           data-testid="correction-save-direct"
           disabled={Boolean(blockedReason)}
-          onClick={saveNow}
+          onClick={() => saveNow()}
         >
           {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
             : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
             : <><Save aria-hidden="true" size={16} />{whole ? "曲全体を保存" : "Deck に保存"}</>}
        </Button>
       </div>
+      {/* V433 U19: the keys do different things, so the words beside them say which. */}
+      <p className="m-0 text-right text-[11px] text-[var(--lv-text-muted)]" data-testid="correction-save-shortcut">
+        <Kbd className="!opacity-100">Ctrl+Enter</Kbd> {whole ? "保存して次の MIDI へ" : "保存"}
+      </p>
     </section>
   );
 }

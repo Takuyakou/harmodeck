@@ -2,6 +2,7 @@ import type { CorrectionCard } from "../../domain/correction/correctionModel";
 import { progressionFunctions, type FunctionKind } from "../../domain/harmony/chordFunction";
 import { degreeOf } from "../../domain/harmony/degrees";
 import { displayDegreeLabel } from "../../ui/chordText";
+import { parseKeyName } from "../../domain/keyName";
 
 /** What a card shows about its place in the key: the degree as it is drawn (Ⅱm7) and its role (T / SD / SDm / D, or "" for none). */
 export interface CardHarmony {
@@ -9,14 +10,12 @@ export interface CardHarmony {
   readonly role: FunctionKind;
 }
 
-const PITCH: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /** The same key spellings `degreeOf` reads (`C major`, `Eb major`, `F# minor`, `Am`, `C`). */
 function tonicOf(key: string | undefined): { tonicPc: number; mode: "major" | "minor" } | undefined {
-  const match = /^([A-G])(#|b)?(?:\s*(major|minor)|\s*(m))?$/i.exec(key?.trim() ?? "");
-  if (!match) return undefined;
-  const tonicPc = (PITCH[match[1]!.toUpperCase()]! + (match[2] === "#" ? 1 : match[2] === "b" ? 11 : 0)) % 12;
-  return { tonicPc, mode: match[3]?.toLowerCase() === "minor" || match[4] ? "minor" : "major" };
+  // V433 review #37: the shared, case-sensitive key reader (`CM` is C major).
+  const parsed = parseKeyName(key);
+  return parsed ? { tonicPc: parsed.tonicPc, mode: parsed.mode } : undefined;
 }
 
 /**

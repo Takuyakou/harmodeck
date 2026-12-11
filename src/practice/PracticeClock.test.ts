@@ -37,9 +37,21 @@ const toneMock = vi.hoisted(() => {
     toDestination(): this {
       return this;
     }
+
+    connect(): this {
+      return this;
+    }
   }
+  /** V433 FIX1 §4: the metronome joins the app bus, so a `Gain` and a destination exist. */
+  class Gain {
+    gain = { value: 1 };
+    connect() { return this; }
+  }
+  const destination = { volume: { value: 0 }, mute: false };
   return {
     draw,
+    destination,
+    Gain,
     start: vi.fn<() => Promise<void>>(),
     Synth,
     transport,
@@ -48,8 +60,10 @@ const toneMock = vi.hoisted(() => {
 
 vi.mock("tone", () => ({
   getDraw: () => toneMock.draw,
+  getDestination: () => toneMock.destination,
   getTransport: () => toneMock.transport,
   start: toneMock.start,
+  Gain: toneMock.Gain,
   Synth: toneMock.Synth,
 }));
 

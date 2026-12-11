@@ -332,15 +332,18 @@ test("P23-31 C1/C2/C3/C6: the steps, the mixed row, the roles and the bottom ban
   const blocking = axe.violations.filter((violation) => violation.impact === "critical" || violation.impact === "serious");
   expect(blocking.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) }))).toEqual([]);
 
-  // C6 / V420-UI-3: 「詳しい設定」 → 「キャンセル」 → 「解析する」, each pair 16px at most.
+  // C6 / V420-UI-3: 「詳しい設定」 → 「キャンセル」 → 「解析して保存」 → 「解析する」, each pair 16px at most.
+  // V433-REL: U19 changed this on purpose: 「解析して保存」 now sits between 「キャンセル」 and 「解析する」.
   const gaps = await page.evaluate(() => {
     const bottom = [...document.querySelectorAll<HTMLElement>(".lv-pa-bottom button")];
     const advanced = bottom.find((button) => button.textContent?.includes("詳しい設定"))!;
     const cancel = document.querySelector<HTMLElement>("[data-testid='pre-analysis-cancel']")!;
+    const quick = document.querySelector<HTMLElement>("[data-testid='pre-analysis-analyze-and-save']")!;
     const analyze = document.querySelector<HTMLElement>("[data-testid='pre-analysis-analyze']")!;
     return [
       Math.round(cancel.getBoundingClientRect().left - advanced.getBoundingClientRect().right),
-      Math.round(analyze.getBoundingClientRect().left - cancel.getBoundingClientRect().right),
+      Math.round(quick.getBoundingClientRect().left - cancel.getBoundingClientRect().right),
+      Math.round(analyze.getBoundingClientRect().left - quick.getBoundingClientRect().right),
     ];
   });
   for (const gap of gaps) {

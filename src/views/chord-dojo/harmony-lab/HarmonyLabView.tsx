@@ -43,6 +43,7 @@ import { StageSteps, type StageStep } from "../../../components/practice/StageSt
 import { PracticeCard } from "../PracticeFrame";
 import { HoverTip, SegmentedControl } from "../../../components/ui";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
+import { useGlobalBpm } from "../../../components/GlobalBpmProvider";
 import { useCardStrip } from "./harmonyLabStrip";
 import {
   chordSymbolOfStep, harmonyConcealedFeedback, harmonyDrillTabLabel, harmonyDrillTitle, harmonyStageButtons, harmonyStepFunctions,
@@ -114,6 +115,10 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
   const { entry, connected, midiView } = props;
   const low = useLowWindow();
   const audio = useHarmonyLabAudio();
+  // V433 U24: the model and the examples go at the header's common BPM, two beats a chord; only the room between
+  // them changes, not how they sound (one at a time, the next stops the last).
+  const { bpm: commonBpm } = useGlobalBpm();
+  const chordGapMs = (60_000 / commonBpm) * 2;
   const spec = useMemo(() => getDrillSpec(entry.unitId, entry.drillId, entry.key), [entry.drillId, entry.key, entry.unitId]);
   const steps = spec?.steps ?? NO_STEPS;
   const examples = useMemo(() => (spec ? compareExamples(entry.unitId, entry.key, spec.examples) : NO_EXAMPLES), [entry.key, entry.unitId, spec]);
@@ -753,7 +758,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
       tonality={tonality}
       concealed={concealed}
       isPlaying={audio.isPlaying}
-      onPlayExample={(example) => { void audio.playSequence(`example:${example.id}`, example.steps.map((item) => item.expectedVoicing), { gapMs: 520 }); }}
+      onPlayExample={(example) => { void audio.playSequence(`example:${example.id}`, example.steps.map((item) => item.expectedVoicing), { gapMs: chordGapMs }); }}
       onPlayStep={(exampleId, _index, notes) => { void audio.play(exampleId, notes); }}
       onStop={audio.stop}
       principle={renderKeyText(spec.principle, { keyPc: entry.key, tonality })}
@@ -909,7 +914,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
           className="hl-quiet hl-model"
           data-testid="harmony-lab-play-model"
           disabled={soundLocked}
-          onClick={() => { void audio.playSequence("model", steps.map((item) => item.expectedVoicing), { gapMs: 560 }); }}
+          onClick={() => { void audio.playSequence("model", steps.map((item) => item.expectedVoicing), { gapMs: chordGapMs }); }}
         >この形をお手本再生</button>
       </div>
       <PracticeKeyboard

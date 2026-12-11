@@ -60,6 +60,8 @@ const TAB_LABEL = { turn: "まわす", grab: "つかむ", test: "ためす" } as
 const GUIDE_LABEL: Record<LoopGuide, string> = { keys: "鍵盤あり", chord: "コード名のみ", key: "キー名のみ" };
 const DEGREE_LABEL = { ii: "ii（2拍）", V: "V（2拍）", I: "I（4拍）" } as const;
 const BEAT_LABELS = ["ii 1", "2", "V 3", "4", "I 着地", "2", "準備 3", "4"] as const;
+/** review #27 (30): a lap whose BPM changed mid-way is not recorded. */
+const BPM_CHANGED_TEXT = "BPM を変えたので、この周は数えません";
 /** One bar of count-in at the start of the shared clock. */
 const COUNT_IN_BEATS = 4;
 const MAX_AHEAD_BEATS = 0.25;
@@ -457,7 +459,7 @@ export function Master251View({ onExit, initialChoice }: { onExit: () => void; i
   const bpmTier = quantizeMasterBpm(prefs.bpm) === 80 ? "80+ MASTER対象" : `記録:${quantizeMasterBpm(prefs.bpm)}`;
   // V401-01-fix-1: the loop's own error lasts one tick; the held notice keeps a real miss readable.
   const activeLoopError = loop?.error ?? (loopNotice && performance.now() < loopNotice.until ? loopNotice.text : undefined);
-  const status = error ? { kind: "error" as const, text: error } : activeLoopError ? { kind: "miss" as const, text: activeLoopError } : lastLap ? { kind: "ok" as const, text: lastLap.allHit ? "✓ 3つとも揃いました" : lastLap.anyHit ? "✓ 揃ったコードだけ記録しました" : "この周は記録しません" } : { kind: "idle" as const, text: playing ? "伴奏に合わせて、窓の中で和音を揃えてください" : "ループ開始で、ベースとクリックに合わせて回します" };
+  const status = error ? { kind: "error" as const, text: error } : activeLoopError ? { kind: "miss" as const, text: activeLoopError } : lastLap ? { kind: "ok" as const, text: lastLap.bpmChanged ? BPM_CHANGED_TEXT : lastLap.allHit ? "✓ 3つとも揃いました" : lastLap.anyHit ? "✓ 揃ったコードだけ記録しました" : "この周は記録しません" } : { kind: "idle" as const, text: playing ? "伴奏に合わせて、窓の中で和音を揃えてください" : "ループ開始で、ベースとクリックに合わせて回します" };
 
   const header = <header className="p29-master-head">
     <div className="p29-title-cluster">
@@ -626,7 +628,7 @@ export function Master251View({ onExit, initialChoice }: { onExit: () => void; i
       </div>
       <button type="button" className="p29-chip" data-testid="master251-test-cancel" onClick={stopTest}>キャンセル</button>
     </div>
-    {finished ? <div className="p29-test-result" data-testid="master251-test-result"><b>{finished.allHit ? "✓ 3つとも揃いました" : finished.anyHit ? "✓ 揃ったコードだけ記録しました" : "揃いませんでした（記録しません）"}</b><span>{finished.answerShown ? "答えを見た回として記録" : "ヒントなしの回として記録"}</span><button type="button" className="p29-play" onClick={stopTest}>マップに戻る</button></div>
+    {finished ? <div className="p29-test-result" data-testid="master251-test-result"><b>{finished.bpmChanged ? BPM_CHANGED_TEXT : finished.allHit ? "✓ 3つとも揃いました" : finished.anyHit ? "✓ 揃ったコードだけ記録しました" : "揃いませんでした（記録しません）"}</b>{finished.bpmChanged ? null : <span>{finished.answerShown ? "答えを見た回として記録" : "ヒントなしの回として記録"}</span>}<button type="button" className="p29-play" onClick={stopTest}>マップに戻る</button></div>
       : <>
         <div className="p29-stage-grid">
           <div className="p29-banner">

@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getAppBus } from "../audio/audioBuses";
 import { immediateAudioTime } from "../audio/audibleClock";
 import { createVoicingSoftClip } from "../audio/monitorSoftClip";
 import {
@@ -26,6 +27,17 @@ import {
   progressionPracticePlaybackNotes,
   progressionPracticeTicksAtBeat,
 } from "../domain/progressionVoicingPractice";
+import {
+  VOICING_CARD_LEVEL_RAMP_SECONDS,
+  loadVoicingSamples,
+  voicingCardLevel,
+  voicingStrikePeakEstimate,
+  type VoicingSamples,
+  type VoicingStrike,
+} from "./voicingCardLevel";
+
+/** The velocity every accompaniment chord is struck at. */
+const VOICING_VELOCITY = 0.72;
 
 export interface ProgressionVoicingTransportStartOptions {
   readonly snapshot: ProgressionVoicingPracticeSnapshot;
@@ -113,6 +125,11 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   // V431m: the body after the instrument, before the reference gate. Always 1; the e2e reads it so a
   // silent picture can say whether the instrument or the gate is the one at zero.
   private voicingOutput?: Tone.Gain;
+  /** V433 B1: the card's level after the body: 1, or lower for a card whose chord would pass 0.9 before the soft clip. */
+  private cardLevel?: Tone.Gain;
+  /** V433 B1: the samples the accompaniment plays, and each card window's estimate already worked out. */
+  private cardSamples?: VoicingSamples;
+  private readonly cardEstimates = new Map<string, number>();
   // After all instrument effects: release envelopes/reverb must not fill rests.
   private referenceOutput?: Tone.Gain;
   /** V431m: when the last scheduled fade of the reference gate ends (audio time), so the next gate can cut it. */
@@ -137,6 +154,7 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   private readonly retiringOutputs: Array<{
     readonly instrument?: PreviewInstrument;
     readonly body?: Tone.Gain;
+    readonly level?: Tone.Gain;
     readonly output?: Tone.Gain;
     readonly timer: ReturnType<typeof globalThis.setTimeout>;
   }> = [];
@@ -165,6 +183,8 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
       (window as typeof window & { __lvVoicingOutputGains?: () => ProgressionVoicingOutputGains })
         .__lvVoicingOutputGains = () => this.readOutputGains();
+      (window as typeof window & { __lvVoicingCardLevels?: () => ReturnType<ProgressionVoicingTransport["readCardLevels"]> })
+        .__lvVoicingCardLevels = () => this.readCardLevels();
     }
   }
 
@@ -209,7 +229,8 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     const sound = options.sound ?? "electric-piano";
     this.referenceOutput = new Tone.Gain(0);
     this.referenceOutput.connect(this.ensureVoicingMaster());
-    this.voicingOutput = new Tone.Gain(1).connect(this.referenceOutput);
+    this.cardLevel = new Tone.Gain(1).connect(this.referenceOutput);
+    this.voicingOutput = new Tone.Gain(1).connect(this.cardLevel);
     const voicingInstrumentPromise = createPreviewInstrument(sound, this.voicingOutput);
     this.startingGeneration = undefined;
 
@@ -244,11 +265,14 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
 
     try {
       const voicingInstrument = await voicingInstrumentPromise;
+      // Decoded already for the instrument: this reads the same cache.
+      const cardSamples = await loadVoicingSamples(sound, VOICING_VELOCITY).catch(() => undefined);
       if (generation !== this.generation || !this.ownsTransport || !this.running) {
         voicingInstrument.dispose();
         return;
       }
       this.voicingInstrument = voicingInstrument;
+      this.cardSamples = cardSamples;
       if (this.v2) {
         // A rolling callback at tick zero cannot reliably add another event at
         // that same tick after Tone has begun dispatching it. Prime the first
@@ -630,7 +654,8 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   private ensureVoicingMaster(): Tone.Gain {
     if (!this.voicingMaster) {
       const master = new Tone.Gain(1);
-      master.chain(createVoicingSoftClip(), Tone.getDestination());
+      // V433 FIX1 §4: the practice transport is the app's own sound, so it joins the app bus (after the soft clip).
+      master.chain(createVoicingSoftClip(), getAppBus());
       this.voicingMaster = master;
       // V431v: the fixture build also taps this node, so clicks and dropouts can be read before the shoulder.
       if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
@@ -906,14 +931,18 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   private retireVoicingOutput(): void {
     const instrument = this.voicingInstrument;
     const body = this.voicingOutput;
+    const level = this.cardLevel;
     const output = this.referenceOutput;
     this.voicingInstrument = undefined;
     this.voicingOutput = undefined;
+    this.cardLevel = undefined;
     this.referenceOutput = undefined;
     this.voicingSound = undefined;
+    this.cardSamples = undefined;
     this.referenceFadeEnd = undefined;
     if (!instrument && !output) {
       body?.dispose();
+      level?.dispose();
       return;
     }
     const now = Tone.now();
@@ -922,6 +951,7 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     const retirement = {
       ...(instrument === undefined ? {} : { instrument }),
       ...(body === undefined ? {} : { body }),
+      ...(level === undefined ? {} : { level }),
       ...(output === undefined ? {} : { output }),
       // V431v: the fade is on the audio clock (Tone.now() is a lookahead ahead of the wall clock), so the retire
       // window starts after the fade has actually run — the same drift V431u fixed for the audition banks.
@@ -943,6 +973,7 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     if (index >= 0) this.retiringOutputs.splice(index, 1);
     retirement.instrument?.dispose();
     retirement.body?.dispose();
+    retirement.level?.dispose();
     retirement.output?.dispose();
   }
 
@@ -1123,21 +1154,19 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
       return;
     }
     const event = options.snapshot.events[eventIndex]!;
-    const allNotes = [...progressionPracticePlaybackNotes(resolution.voicing)].sort((a, b) => a - b);
-    const midiNotes = this.referencePart === "bass" ? allNotes.slice(0, 1)
-      : this.referencePart === "upper" ? allNotes.slice(1)
-        : allNotes;
+    const midiNotes = this.referenceNotes(eventIndex);
     if (midiNotes.length === 0) {
       this.closeReferenceOutput(time);
       this.releaseVoices(time);
       return;
     }
     this.scheduleReferenceGate(1, time);
+    this.setCardLevel(this.cardLevelAt(eventIndex, event.startBeat + elapsedBeats), time);
     if (this.voicingInstrument.triggerAttack) {
       // Release at the next canonical attack/rest, not at a wall-time duration
       // guessed before a BPM change. A held event has only one boundary attack.
       this.releaseVoices(time);
-      this.voicingInstrument.triggerAttack(midiNotes.map(midiToNoteName), time, 0.72);
+      this.voicingInstrument.triggerAttack(midiNotes.map(midiToNoteName), time, VOICING_VELOCITY);
       for (const note of midiNotes) this.activeNotes.add(note);
       return;
     }
@@ -1150,9 +1179,95 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
       midiNotes.map(midiToNoteName),
       durationSeconds,
       time,
-      0.72,
+      VOICING_VELOCITY,
     );
     for (const note of midiNotes) this.activeNotes.add(note);
+  }
+
+  /** The notes an event's accompaniment plays (none for an unsupported card), with the part chosen. */
+  private referenceNotes(eventIndex: number): number[] {
+    const resolution = this.activeOptions?.plan.events[eventIndex];
+    if (resolution?.status !== "SUPPORTED") return [];
+    const allNotes = [...progressionPracticePlaybackNotes(resolution.voicing)].sort((a, b) => a - b);
+    return this.referencePart === "bass" ? allNotes.slice(0, 1)
+      : this.referencePart === "upper" ? allNotes.slice(1)
+        : allNotes;
+  }
+
+  /** V433 B1: every attack of the loop being played, in order, at the BPM now (a rest releases, so it is one too). */
+  private loopStrikes(): { strikes: VoicingStrike[]; beats: number[]; loopSeconds: number } {
+    const options = this.activeOptions;
+    if (!options) return { strikes: [], beats: [], loopSeconds: 0 };
+    const secondsPerBeat = 60 / this.desiredBpm;
+    const start = this.v2 ? this.loopStart() : 0;
+    const end = this.v2 ? this.loopEnd() : options.snapshot.lengthBeats;
+    const items = [
+      ...options.snapshot.events.flatMap((event, eventIndex) =>
+        (event.attackBeats ?? [event.startBeat]).map((beat) => ({ beat, eventIndex }))),
+      ...options.snapshot.spans.filter((span) => span.kind === "rest").map((span) => ({ beat: span.startBeat, eventIndex: -1 })),
+    ].filter((item) => item.beat >= start - 1e-9 && item.beat < end - 1e-9)
+      .sort((a, b) => a.beat - b.beat || a.eventIndex - b.eventIndex);
+    return {
+      strikes: items.map((item) => ({
+        atSeconds: (item.beat - start) * secondsPerBeat,
+        notes: item.eventIndex < 0 ? [] : this.referenceNotes(item.eventIndex),
+      })),
+      beats: items.map((item) => item.beat),
+      loopSeconds: (end - start) * secondsPerBeat,
+    };
+  }
+
+  /** V433 B1: the level of the card struck at `beat` (the strike at or before it, for a start part-way into a card). */
+  private cardLevelAt(eventIndex: number, beat: number): number {
+    const { strikes, beats, loopSeconds } = this.loopStrikes();
+    let index = -1;
+    beats.forEach((strikeBeat, at) => { if (strikeBeat <= beat + 1e-6) index = at; });
+    if (index < 0) index = beats.findIndex((_, at) => strikes[at]!.notes.length > 0);
+    if (index < 0 || eventIndex < 0) return 1;
+    return voicingCardLevel(this.cardEstimate(strikes, index, loopSeconds));
+  }
+
+  /** The estimate of one strike's window, worked out once per notes, times and sound (a loop repeats them). */
+  private cardEstimate(strikes: readonly VoicingStrike[], index: number, loopSeconds: number): number {
+    const samples = this.cardSamples;
+    if (!samples) return 0;
+    const key = JSON.stringify([samples.sound, index, loopSeconds, strikes]);
+    let estimate = this.cardEstimates.get(key);
+    if (estimate === undefined) {
+      estimate = voicingStrikePeakEstimate(samples, strikes, index, loopSeconds);
+      if (this.cardEstimates.size >= 256) this.cardEstimates.clear();
+      this.cardEstimates.set(key, estimate);
+    }
+    return estimate;
+  }
+
+  /**
+   * V433 B1: moves the card gain to `level` at a head. Down: over the last few ms of the old chord, so the new one
+   * starts at its level. Up: over the first few ms of the new one, so nothing of either card is above its own level.
+   */
+  private setCardLevel(level: number, time: number): void {
+    const gain = this.cardLevel?.gain;
+    if (!gain) return;
+    const current = gain.getValueAtTime(time);
+    if (Math.abs(current - level) < 1e-6) return;
+    // The context's own clock: Tone.now() is a lookahead ahead, past most heads by the time they are booked.
+    const start = level < current ? Math.max(immediateAudioTime(), time - VOICING_CARD_LEVEL_RAMP_SECONDS) : time;
+    const end = level < current ? Math.max(time, start + 0.001) : time + VOICING_CARD_LEVEL_RAMP_SECONDS;
+    if (!holdGainAt(gain, start)) gain.setValueAtTime(gain.getValueAtTime(start), start);
+    gain.linearRampToValueAtTime(level, end);
+  }
+
+  /** V433 B1, fixture builds: each strike of the loop with its estimate and level, for the e2e's table. */
+  readCardLevels(): { loopSeconds: number; strikes: Array<VoicingStrike & { estimate: number; level: number }> } | undefined {
+    if (!this.cardSamples) return;
+    const { strikes, loopSeconds } = this.loopStrikes();
+    return {
+      loopSeconds,
+      strikes: strikes.map((strike, index) => {
+        const estimate = this.cardEstimate(strikes, index, loopSeconds);
+        return { ...strike, estimate, level: voicingCardLevel(estimate) };
+      }),
+    };
   }
 }
 
@@ -1201,7 +1316,7 @@ function createClickSynth(): Tone.Synth {
   const synth = new Tone.Synth({
     oscillator: { type: "sine" },
     envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 },
-  }).toDestination();
+  }).connect(getAppBus());
   synth.volume.value = -18;
   return synth;
 }

@@ -339,4 +339,23 @@ describe("Live MIDI activation state", () => {
   const mock=service();mock.value.start=vi.fn(async()=>{mock.snapshot({status:"error",error:"Synthetic input unavailable"});return false;});
   const store=make(mock);await store.getState().activate();expect(store.getState()).toMatchObject({initializing:false,status:"error",error:"Synthetic input unavailable"});await store.getState().deactivate();
  });
+ // V433 review #18: activate -> deactivate -> activate; the first activation's late end must not touch the second.
+ it("keeps the newer activation initializing and opens the input only once when an older activation ends late", async () => {
+  const mock = service();
+  const discovers: Array<(devices: LiveMidiDevice[]) => void> = [];
+  mock.value.refreshDevices = vi.fn(() => new Promise<LiveMidiDevice[]>((resolve) => { discovers.push(resolve); }));
+  const store = make(mock);
+  const first = store.getState().activate();
+  await store.getState().deactivate();
+  const second = store.getState().activate();
+  discovers[0]([device]);
+  await first;
+  expect(store.getState().initializing).toBe(true);
+  expect(mock.value.start).not.toHaveBeenCalled();
+  discovers[1]([device]);
+  await second;
+  expect(store.getState().initializing).toBe(false);
+  expect(mock.value.start).toHaveBeenCalledTimes(1);
+  await store.getState().deactivate();
+ });
 });

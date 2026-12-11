@@ -97,4 +97,21 @@ describe("progression classification", () => {
       taxonomyVersion: 1,
     }]);
   });
+
+  it("V433 review #25: A minor's Am F C G is diatonic, not chromatic or modal mixture", () => {
+    const result = classifyProgression({ block: block({
+      detectedKey: "Am",
+      chords: [item(1, makeChordSymbol(9, "min")), item(2, makeChordSymbol(5, "maj")), item(3, makeChordSymbol(0, "maj")), item(4, makeChordSymbol(7, "maj"))],
+    }), key: "Am" });
+    const ids = JSON.stringify(result);
+    expect(ids).toContain("feature.diatonic");
+    expect(ids).not.toContain("feature.chromatic");
+    expect(ids).not.toContain("feature.modal-mixture");
+  });
+
+  it("V433 review #25: an altered dominant (G7alt) counts as altered", () => {
+    const alt = { ...makeChordSymbol(7, "dom7"), altered: true as const, label: "G7alt" };
+    expect(JSON.stringify(classifyProgression({ block: block({ chords: [item(1, alt), item(2, makeChordSymbol(0, "maj"))] }), key: "C" })))
+      .toContain("feature.altered");
+  });
 });

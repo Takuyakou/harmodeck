@@ -111,6 +111,8 @@ export const FavoriteIcon = createIcon("FavoriteIcon", p("M12 19.5s-7.5-4.4-7.5-
 export const UndoIcon = createIcon("UndoIcon", p("M9 14.5L4.5 10 9 5.5M4.5 10H14a5.5 5.5 0 010 11h-3"));
 export const PlusIcon = createIcon("PlusIcon", p("M12 5v14M5 12h14"));
 export const ChevronDownIcon = createIcon("ChevronDownIcon", p("M6 9.5l6 6 6-6"));
+/** V433 U23: the header's ‹ back to a mode's menu (the same shape as lucide's ChevronLeft). */
+export const ChevronLeftIcon = createIcon("ChevronLeftIcon", p("M15 5.5l-6.5 6.5 6.5 6.5"));
 /** V411-01 §2-1: the MIDI panel's 「機器を探し直す」 (a ↻). */
 export const RefreshIcon = createIcon("RefreshIcon", p("M19.5 12a7.5 7.5 0 1 1-2.6-5.72M19.6 4.4v4.3h-4.3"));
 

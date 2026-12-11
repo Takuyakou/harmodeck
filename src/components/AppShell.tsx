@@ -1,6 +1,6 @@
 // P8.9-02 app shell: integrated title bar (36px), sidebar (232px / 64px) and
 // header (56px). Only the content area scrolls. Mock: RHome.dc.html / RHomeCompact.dc.html.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type TransitionEvent } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type TransitionEvent } from "react";
 import type { AppCopy } from "../i18n";
 import { playbackController, type PlaybackController } from "../audio/playbackController";
 import { usePlaybackState } from "../hooks/usePlaybackState";
@@ -8,6 +8,7 @@ import { useGlobalMidiMonitor } from "../hooks/useGlobalMidiMonitor";
 import { MidiConnectionButton } from "./MidiConnectionPanel";
 import {
   BassPracticeIcon,
+  ChevronLeftIcon,
   ChordDojoIcon,
   ErrorIcon,
   HomeIcon,
@@ -19,10 +20,11 @@ import {
   VoicingLoopIcon,
   type IconComponent,
 } from "./icons";
-import { MasterVolumeKnob } from "./MasterVolumeKnob";
+import { useAppMuted, setAppMuted } from "../audio/audioMutePreference";
+import { setMidiMonitorMuted, useMidiMonitorMute } from "../audio/midiMonitorMutePreference";
+import { VolumeBusGroup } from "./VolumeBusGroup";
 import { GlobalPreviewSoundSelector } from "./GlobalPreviewSoundSelector";
 import { GlobalMetronomeButton } from "./GlobalMetronomeButton";
-import { GlobalMidiMonitorMuteButton } from "./GlobalMidiMonitorMuteButton";
 import { GlobalBpmField } from "./GlobalBpmField";
 import { PlaybackLevelMeter } from "./PlaybackLevelMeter";
 import { TitleBar } from "./shell/TitleBar";
@@ -40,6 +42,18 @@ export type SaveStatus = "saved" | "saving" | "unsaved" | "error";
 
 /** Below this window width the sidebar starts as icons only. */
 export const SIDEBAR_NARROW_BELOW_PX = 1200;
+
+/**
+ * V433 U23: a mode's screens say whether they sit on that mode's menu. The shell then draws the header's name as a
+ * button that goes back to it (and plain text while the menu itself is showing).
+ */
+const ScreenMenuContext = createContext<(atMenu: boolean) => void>(() => undefined);
+
+export function useScreenMenu(atMenu: boolean): void {
+  const declare = useContext(ScreenMenuContext);
+  // Before the paint, so a sub-screen's first frame already shows the button (and a menu's never shows it).
+  useLayoutEffect(() => { declare(atMenu); }, [atMenu, declare]);
+}
 
 interface AppShellProps {
   view: AppView;
@@ -64,8 +78,11 @@ interface AppShellProps {
   vaultCount?: number;
   copy: AppCopy;
   saveStatus: SaveStatus;
-  masterVolume: number;
-  onMasterVolumeChange: (value: number) => void;
+  /** V433 FIX1 §4: the app's own sound (the old master volume) and the MIDI keyboard's own sound. */
+  appVolume: number;
+  onAppVolumeChange: (value: number) => void;
+  midiKeyboardVolume: number;
+  onMidiKeyboardVolumeChange: (value: number) => void;
   pageTitle: string;
   /** Small text beside the title, e.g. today's date on Home. */
   pageSubtitle?: string;
@@ -89,8 +106,10 @@ export function AppShell({
   contentRef,
   controller = playbackController,
   copy,
-  masterVolume,
-  onMasterVolumeChange,
+  appVolume,
+  onAppVolumeChange,
+  midiKeyboardVolume,
+  onMidiKeyboardVolumeChange,
   onSearch = () => undefined,
   openLiveMidi,
   openMidiSettings,
@@ -117,6 +136,18 @@ export function AppShell({
   const playback = usePlaybackState(controller);
   // V430-FIX3 §1: one keyboard sound for the whole window, whichever screen the player is on.
   useGlobalMidiMonitor();
+  // V433 FIX1 §4: the two icons are the mute buttons of the two volume groups; a knob moved while its bus is muted
+  // unmutes it to the value the player just chose.
+  const appMuted = useAppMuted();
+  const midiKeyboardMuted = useMidiMonitorMute();
+  const changeAppVolume = (value: number) => {
+    if (appMuted) setAppMuted(false);
+    onAppVolumeChange(value);
+  };
+  const changeMidiKeyboardVolume = (value: number) => {
+    if (midiKeyboardMuted) setMidiMonitorMuted(false);
+    onMidiKeyboardVolumeChange(value);
+  };
   const [manualCollapsed, setManualCollapsed] = useState(() => loadSidebarCollapsed());
   const [narrow, setNarrow] = useState(() => narrowMedia()?.matches ?? false);
   const collapsed = manualCollapsed ?? narrow;
@@ -163,6 +194,33 @@ export function AppShell({
   const markerRef = useRef<HTMLSpanElement>(null);
   useNavMarker(navRef, markerRef, activeNav, collapsed, bassPracticeAvailable);
   useScreenEnter(contentRef, activeNav);
+
+  // V433 U23: on a mode's inner screen the header's name becomes a button back to that mode's menu (the same
+  // action as its sidebar entry, so the unsaved check runs). On the menu itself, and on Home / Settings, it is
+  // plain text. Deck's menu is the library list; the practice modes say so themselves (`useScreenMenu`).
+  const [atModeMenu, setAtModeMenu] = useState(true);
+  const titleReturn = (() => {
+    if (activeNav === "vault") return view === "library" ? undefined : { label: "Deck", run: () => setView("library") };
+    if (activeNav === "voicing-loop" && !atModeMenu) return { label: "Voicing Loop", run: openVoicingLoop };
+    if (activeNav === "chord-dojo" && !atModeMenu) return { label: "Chord Dojo", run: openChordDojo ?? (() => setView("practice")) };
+    if (activeNav === "bass-practice" && !atModeMenu) return { label: "Bass Practice", run: openBassPractice ?? (() => setView("practice")) };
+    if (activeNav === "custom-drill" && !atModeMenu) return { label: "Custom Drill", run: openCustomDrill ?? (() => setView("practice")) };
+    return undefined;
+  })();
+  const title = titleReturn ? (
+    <button type="button" className="lv-app-header-home lv-tip-host" data-mode={activeNav ?? undefined}
+      aria-label={`${titleReturn.label} のメニューへ`} onClick={titleReturn.run}>
+      <ChevronLeftIcon className="lv-app-header-home-chevron" size={16} />
+      {/* The small line is part of the button (U23), so it keeps the name's left edge next to the chevron. */}
+      {pageKicker ? (
+        <span className="lv-app-header-name">
+          <span className="lv-kicker lv-app-header-kicker">{pageKicker}</span>
+          <span className="lv-app-header-title">{pageTitle}</span>
+        </span>
+      ) : <span className="lv-app-header-title">{pageTitle}</span>}
+      <span className="lv-tip lv-tip-bottom" data-tip={`${titleReturn.label} のメニューへ`} aria-hidden="true" />
+    </button>
+  ) : <p className="lv-app-header-title">{pageTitle}</p>;
 
   return (
     <div className="lv-app-frame" data-standard-title-bar={standardTitleBar || undefined} data-sidebar-collapsed={collapsed}>
@@ -216,12 +274,12 @@ export function AppShell({
         <div className="lv-app-column">
           <header className="lv-app-header">
             <div className="lv-app-header-leading">
-              {pageKicker ? (
+              {pageKicker && !titleReturn ? (
                 <div className="lv-app-header-name">
                   <span className="lv-kicker lv-app-header-kicker">{pageKicker}</span>
-                  <p className="lv-app-header-title">{pageTitle}</p>
+                  {title}
                 </div>
-              ) : <p className="lv-app-header-title">{pageTitle}</p>}
+              ) : title}
               {pageSubtitle ? <span className="lv-app-header-subtitle">{pageSubtitle}</span> : null}
               {view === "capture" ? <div id="capture-mode-tabs-host" data-testid="capture-mode-tabs-frame" className="shrink-0" /> : null}
               {pageNavigation && collapsed ? <div className="lv-header-practice-tabs hidden min-w-0 lg:block">{pageNavigation}</div> : null}
@@ -229,23 +287,36 @@ export function AppShell({
             <div className="lv-app-header-actions" data-global-actions>
               <MidiConnectionButton openSettings={openMidiSettings} />
               <GlobalPreviewSoundSelector copy={copy} />
-              <GlobalMidiMonitorMuteButton />
               <GlobalBpmField />
               <GlobalMetronomeButton />
-              <div className="lv-volume-group" role="group" aria-label={copy.nav.masterVolume}>
-                <MasterVolumeKnob value={masterVolume} onChange={onMasterVolumeChange} label={copy.nav.masterVolume} />
-                <PlaybackLevelMeter
-                  label={copy.nav.previewLevel}
-                  masterVolume={masterVolume}
-                  status={playback.status}
-                  stopLabel={copy.nav.stopPlaying}
-                  onStop={() => controller.stop()}
-                />
-              </div>
+              {/* V433 FIX1 §4: 「アプリの音」 (with the level meter) then 「MIDI 鍵盤の音」, then the save mark. */}
+              <VolumeBusGroup
+                bus="app"
+                value={appVolume}
+                muted={appMuted}
+                onChange={changeAppVolume}
+                onToggleMute={() => setAppMuted(!appMuted)}
+                meter={(
+                  <PlaybackLevelMeter
+                    label={copy.nav.previewLevel}
+                    masterVolume={appMuted ? 0 : appVolume}
+                    status={playback.status}
+                    stopLabel={copy.nav.stopPlaying}
+                    onStop={() => controller.stop()}
+                  />
+                )}
+              />
+              <VolumeBusGroup
+                bus="midi"
+                value={midiKeyboardVolume}
+                muted={midiKeyboardMuted}
+                onChange={changeMidiKeyboardVolume}
+                onToggleMute={() => setMidiMonitorMuted(!midiKeyboardMuted)}
+              />
               <SaveStatusMark status={saveStatus} copy={copy} />
             </div>
           </header>
-          {children}
+          <ScreenMenuContext.Provider value={setAtModeMenu}>{children}</ScreenMenuContext.Provider>
         </div>
       </div>
     </div>

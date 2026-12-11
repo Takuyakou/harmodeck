@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getMidiKeyboardBus } from "./audioBuses";
 import {
   createCachedPianoInstrument,
   createElectricPianoInstrument,
@@ -6,6 +7,7 @@ import {
   type PreviewSound,
 } from "./chordPreview";
 import { getMidiMonitorMuted, subscribeMidiMonitorMute } from "./midiMonitorMutePreference";
+import { createMonitorLevel, loadMonitorSampleBank, type MonitorLevel } from "./monitorLevel";
 import { createMonitorSoftClip, type SoftClip } from "./monitorSoftClip";
 import { DEFAULT_KEY_VELOCITY_GAIN, midiVelocityGain } from "./midiVelocity";
 import { PREVIEW_STOP_FADE_SECONDS, PREVIEW_STOP_RETIRE_MS, rampOutputGain } from "./outputFade";
@@ -289,11 +291,51 @@ const PIANO_MONITOR_GAIN = 1.05;
 const ELECTRIC_PIANO_MONITOR_GAIN = 1;
 export { ELECTRIC_PIANO_MONITOR_GAIN, PIANO_MONITOR_GAIN };
 
-async function createPianoMonitorInstrument(): Promise<MonitorInstrument> {
-  const output = new Tone.Gain(PIANO_MONITOR_GAIN);
+/**
+ * V433 B2: the output gain, then the keyboard's level (lowered only for a strike that would pass 0.9), then the soft
+ * clip. Fixture probes build the same chain inside `Tone.Offline`.
+ *
+ * V433 FIX1 §4: the clip feeds the MIDI keyboard bus (a gain after the clip, so the force of a hard strike is not
+ * changed by the header's knob). The app's own sounds never use this path.
+ */
+async function monitorChain(sound: PreviewSound, gain: number) {
+  const output = new Tone.Gain(gain);
+  const level = new Tone.Gain(1);
   const softClip = createMonitorSoftClip();
-  output.connect(softClip);
-  softClip.toDestination();
+  output.chain(level, softClip);
+  softClip.connect(getMidiKeyboardBus());
+  const dispose = () => {
+    output.dispose();
+    level.dispose();
+    softClip.dispose();
+  };
+  // Samples that will not load leave the level at 1 (the soft clip still catches a strong chord); the keyboard sounds.
+  const bank = await loadMonitorSampleBank(sound).catch(() => undefined);
+  return { output, softClip, dispose, level: bank ? createMonitorLevel(sound, bank, level, gain) : UNFOLLOWED };
+}
+
+const UNFOLLOWED: MonitorLevel = { attack: () => undefined, release: () => undefined, releaseAll: () => undefined };
+
+/** The instrument's notes, with the keyboard's level told about each. */
+function followed(level: MonitorLevel, instrument: PreviewInstrument) {
+  return {
+    triggerAttack(note: string, at: number, velocity: number) {
+      instrument.triggerAttack?.(note, at, velocity);
+      level.attack(noteNameToMidi(note), at, velocity);
+    },
+    triggerRelease(note: string, at: number) {
+      instrument.triggerRelease?.(note, at);
+      level.release(noteNameToMidi(note), at);
+    },
+    releaseAll(at: number) {
+      instrument.releaseAll(at);
+      level.releaseAll(at);
+    },
+  };
+}
+
+async function createPianoMonitorInstrument(): Promise<MonitorInstrument> {
+  const { output, softClip, level, dispose: disposeChain } = await monitorChain("piano", PIANO_MONITOR_GAIN);
   const highpass = new Tone.Filter({ frequency: 35, type: "highpass" });
   highpass.connect(output);
   let instrument: PreviewInstrument;
@@ -302,8 +344,7 @@ async function createPianoMonitorInstrument(): Promise<MonitorInstrument> {
     instrument = await createCachedPianoInstrument(highpass, { release: 0.8 });
   } catch (error) {
     highpass.dispose();
-    output.dispose();
-    softClip.dispose();
+    disposeChain();
     throw error;
   }
 
@@ -311,56 +352,55 @@ async function createPianoMonitorInstrument(): Promise<MonitorInstrument> {
     sound: "piano",
     output,
     softClip,
-    triggerAttack: (note, at, velocity) => instrument.triggerAttack?.(note, at, velocity),
-    triggerRelease: (note, at) => instrument.triggerRelease?.(note, at),
-    releaseAll: (at) => instrument.releaseAll(at),
+    ...followed(level, instrument),
     dispose() {
       instrument.dispose();
       highpass.dispose();
-      output.dispose();
-      softClip.dispose();
+      disposeChain();
     },
   };
 }
 
 /** The preview's own electric piano instrument (four Samplers and the auto-pan), through a gain this monitor owns. */
 async function createElectricPianoMonitorInstrument(): Promise<MonitorInstrument> {
-  const output = new Tone.Gain(ELECTRIC_PIANO_MONITOR_GAIN);
-  const softClip = createMonitorSoftClip();
-  output.connect(softClip);
-  softClip.toDestination();
+  const { output, softClip, level, dispose: disposeChain } = await monitorChain("electric-piano", ELECTRIC_PIANO_MONITOR_GAIN);
   let instrument: PreviewInstrument;
   try {
     instrument = await createElectricPianoInstrument(output);
   } catch (error) {
-    output.dispose();
-    softClip.dispose();
+    disposeChain();
     throw error;
   }
-  const triggerAttack = instrument.triggerAttack;
-  const triggerRelease = instrument.triggerRelease;
-  if (!triggerAttack || !triggerRelease) {
+  if (!instrument.triggerAttack || !instrument.triggerRelease) {
     instrument.dispose();
-    output.dispose();
-    softClip.dispose();
+    disposeChain();
     throw new Error("Electric piano monitor instrument does not support held notes.");
   }
   return {
     sound: "electric-piano",
     output,
     softClip,
-    triggerAttack: (note, at, velocity) => triggerAttack.call(instrument, note, at, velocity),
-    triggerRelease: (note, at) => triggerRelease.call(instrument, note, at),
-    releaseAll: (at) => instrument.releaseAll(at),
+    ...followed(level, instrument),
     dispose() {
       instrument.dispose();
-      output.dispose();
-      softClip.dispose();
+      disposeChain();
     },
   };
 }
 
+/** Fixture probes: the keyboard's own instrument and chain (gain, level, soft clip), built in the current context. */
+export function createMonitorInstrumentForProbe(sound: PreviewSound): Promise<Pick<MonitorInstrument, "triggerAttack" | "triggerRelease">> {
+  return sound === "piano" ? createPianoMonitorInstrument() : createElectricPianoMonitorInstrument();
+}
+
+const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+/** The inverse of `midiToNoteName` (sharps only, as it writes them). */
+function noteNameToMidi(name: string): number {
+  const match = /^([A-G]#?)(-?\d+)$/.exec(name);
+  return match ? NOTE_NAMES.indexOf(match[1]!) + (Number(match[2]) + 1) * 12 : -1;
+}
+
 function midiToNoteName(midi: number): string {
-  const noteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-  return `${noteNames[midi % 12]}${Math.floor(midi / 12) - 1}`;
+  return `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 }

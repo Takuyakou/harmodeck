@@ -48,6 +48,60 @@ describe("LiveMidiService", () => {
     expect(service.getSnapshot().status).toBe("disconnected");
     expect(service.getSnapshot().selected).toBeUndefined();
   });
+
+  // V433 review #18: a start still waiting for its listener must not take over or close a newer connection.
+  it("keeps the newer connection when an older start's listener arrives late", async () => {
+    const mock = bridge();
+    const unlistens = [vi.fn(), vi.fn()];
+    let releaseFirst!: () => void;
+    vi.mocked(mock.value.listenBatches)
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((resolve) => { releaseFirst = resolve; });
+        return unlistens[0];
+      })
+      .mockImplementationOnce(async () => unlistens[1]);
+    vi.mocked(mock.value.openInput).mockResolvedValueOnce("connection-b");
+    const service = new LiveMidiService(mock.value);
+    const first = service.start(devices[0]);
+    await vi.waitFor(() => expect(mock.value.listenBatches).toHaveBeenCalledTimes(1));
+    expect(await service.start(devices[1])).toBe(true);
+    const closesBefore = vi.mocked(mock.value.closeInput).mock.calls.length;
+    releaseFirst();
+    expect(await first).toBe(false);
+    expect(unlistens[0]).toHaveBeenCalledTimes(1);
+    expect(unlistens[1]).not.toHaveBeenCalled();
+    expect(mock.value.closeInput).toHaveBeenCalledTimes(closesBefore);
+    expect(service.getSnapshot()).toMatchObject({ status: "connected", connectionId: "connection-b", selected: devices[1] });
+  });
+
+  it("does not let an older failed start close a newer connection", async () => {
+    const mock = bridge();
+    let failFirst!: (error: Error) => void;
+    vi.mocked(mock.value.openInput)
+      .mockImplementationOnce(() => new Promise<string>((_, reject) => { failFirst = reject; }))
+      .mockResolvedValueOnce("connection-b");
+    const service = new LiveMidiService(mock.value);
+    const first = service.start(devices[0]);
+    await vi.waitFor(() => expect(mock.value.openInput).toHaveBeenCalledTimes(1));
+    expect(await service.start(devices[1])).toBe(true);
+    const closesBefore = vi.mocked(mock.value.closeInput).mock.calls.length;
+    failFirst(new Error("late failure"));
+    expect(await first).toBe(false);
+    expect(mock.value.closeInput).toHaveBeenCalledTimes(closesBefore);
+    expect(service.getSnapshot()).toMatchObject({ status: "connected", connectionId: "connection-b" });
+  });
+
+  it("does not write idle over a start that came after the stop", async () => {
+    const mock = bridge();
+    let finishClose!: () => void;
+    vi.mocked(mock.value.closeInput).mockImplementationOnce(() => new Promise<void>((resolve) => { finishClose = resolve; }));
+    const service = new LiveMidiService(mock.value);
+    const stopping = service.stop();
+    const starting = service.start(devices[0]);
+    finishClose();
+    await Promise.all([stopping, starting]);
+    expect(service.getSnapshot()).toMatchObject({ status: "connected", selected: devices[0] });
+  });
 });
 
 describe("resolvePreferredInput", () => {

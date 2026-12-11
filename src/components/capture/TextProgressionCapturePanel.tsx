@@ -73,12 +73,32 @@ import { cardHarmony } from "../correction-workspace/cardHarmony";
 import { useMetronome } from "../MetronomeProvider";
 import { useGlobalBpm } from "../GlobalBpmProvider";
 import { getCardPreviewSoundEnabled } from "../../storage/cardPreviewSound";
+// V433 U20: the batch intake (a `---` chart, its list and the file drops).
+import {
+  parseTextBatchBlock,
+  removeTextBatchBlocks,
+  splitTextProgressionBlocks,
+  textBatchSaveDraft,
+  TEXT_BATCH_LIMITS,
+  TEXT_BATCH_LIMIT_MESSAGE,
+  type TextBatchEntry,
+  type TextBatchSaveDraft,
+} from "../../domain/textBatch";
+import { textAfterDrop, type DroppedTextResult } from "../../domain/textFileDecode";
+import { readDroppedTextSources } from "../../views/capture/textDropIntake";
+import { TextBatchWorkspace } from "./TextBatchWorkspace";
+import type { TextBatchSavedIdea, TextBatchSaveResult } from "../../store/vaultStore";
+import { textAttackPlacements } from "../../domain/textAttackSplits";
+import type { PlaybackRequest, PlayingSource } from "../../audio/playbackController";
+import type { ChordTimelineItem } from "../../domain/types";
 
 /** P25-03 C10: the card dots' colour and title by where the sound comes from. */
 const CARD_DOT_COLOR: Readonly<Record<CardSoundKind, string>> = { shape: "#42d8c6", hand: "#c9b7ff", live: "#8bd7ff" };
 const CARD_DOT_TITLE: Readonly<Record<CardSoundKind, string>> = { shape: "おすすめの形", hand: "手で直した音", live: "鍵盤で弾いた音" };
 /** The input's hidden-line set is empty now (fix-1 removed 「読み飛ばした行を隠す」). */
 const HIDDEN_NONE: ReadonlySet<number> = new Set();
+/** V433 U20: what the single preview reads while the input is a batch (nothing). */
+const EMPTY_UNIFIED = parseUnifiedText("");
 
 /** P24-05: the band's quiet button (the design's 28px bordered one). */
 const BAND_SECONDARY: CSSProperties = {
@@ -120,6 +140,26 @@ interface TextProgressionCapturePanelProps {
   readonly onStop: () => void;
   readonly controller?: PlaybackController;
   readonly previewSound?: PreviewSound;
+  /** V433 U20: the Deck's folders, for the batch save's destination。 */
+  readonly folders?: readonly { readonly id: string; readonly name: string }[];
+  /** V433 U20: the batch save (one Deck change; `undefined` means nothing was added). */
+  readonly onSaveBatch?: (
+    drafts: readonly TextBatchSaveDraft[],
+    options: { readonly folderId?: string },
+  ) => TextBatchSaveResult | undefined;
+  /** V433 U20: 「取り消す」 — the ideas of the last batch save that nobody changed. */
+  readonly onUndoBatch?: (saved: readonly TextBatchSavedIdea[]) => { readonly removed: number; readonly kept: number };
+  /** V433 U20: 「開く」 — show the folder the batch went to in the Deck. */
+  readonly onOpenVaultFolder?: (folderId?: string) => void;
+  /** V433 U20: a light estimate for the 16 MiB warning (the gate is still the Deck's own check). */
+  readonly textBatchRoom?: (bytesEach: number, count: number) => { readonly over: boolean; readonly maxIdeas: number };
+  /** V433 U20: a `.txt` / `.md` drop CaptureView received (one inlet for the whole screen). */
+  readonly dropRequest?:
+    | { readonly nonce: number; readonly kind: "paths"; readonly paths: readonly string[] }
+    | { readonly nonce: number; readonly kind: "files"; readonly files: readonly File[] };
+  readonly onDropRequestDone?: () => void;
+  /** V433 U20: a file is over the text screen — the input's frame lights up. */
+  readonly dropActive?: boolean;
 }
 
 /**
@@ -137,6 +177,14 @@ export function TextProgressionCapturePanel({
   onStop,
   controller,
   previewSound,
+  folders = [],
+  onSaveBatch,
+  onUndoBatch,
+  onOpenVaultFolder,
+  textBatchRoom,
+  dropRequest,
+  onDropRequestDone,
+  dropActive = false,
 }: TextProgressionCapturePanelProps) {
   const { sound: globalSound } = usePreviewSound();
   const { enabled: metronomeEnabled } = useMetronome();
@@ -213,14 +261,22 @@ export function TextProgressionCapturePanel({
 
   const manualKey = keyChoice.kind === "manual" ? keyChoice.key : undefined;
   const explicitBpm = parseExplicitBpm(bpmInput);
+  // V433 U20: a `---` line turns the input into a chart of several progressions; the single preview is
+  // then not read at all (the list reads each block instead), so a long paste never blocks the editor.
+  const batch = useMemo(() => splitTextProgressionBlocks(input), [input]);
+  const batchMode = batch.hasSeparator || batch.hasMarkdown;
+  // V433 FIX4: the likes filter of a Markdown export — the save (and the count) see only the kept entries.
+  const [likesMin, setLikesMin] = useState(0);
+  const [likesCustom, setLikesCustom] = useState(false);
+  const batchHasLikes = batchMode && batch.blocks.some((block) => block.likes !== undefined);
   // P24-05: one grammar for the whole screen. The old standard parser is only used for 「音を細かく直す」,
   // which needs the standard draft shape (and is offered only when that parser reads the same answers).
-  const unified = useMemo(() => parseUnifiedText(input, {
+  const unified = useMemo(() => batchMode ? EMPTY_UNIFIED : parseUnifiedText(input, {
     beat: meter,
     ...(manualKey === undefined ? {} : { key: manualKey, confirmed: true }),
     ...(explicitBpm === undefined ? {} : { bpm: explicitBpm }),
     ...(readAsCode.length === 0 ? {} : { readAsCode }),
-  }), [explicitBpm, input, manualKey, meter, readAsCode]);
+  }), [batchMode, explicitBpm, input, manualKey, meter, readAsCode]);
   const keyStateForView = useMemo(() => manualKey === undefined
     ? ({ kind: "inferred", candidates: [] } as const)
     : confirmedTextProgressionKeyState(manualKey), [manualKey]);
@@ -245,6 +301,213 @@ export function TextProgressionCapturePanel({
     // V420-REL 1-6: the graded fit weighs each chord by the length it is written with.
     durations: result.events.map((event) => event.durationBeats),
   }), [keyChoice, keyChords, result, sheetKey]);
+  // V433 U20: the batch — the list, the reader's progress and the save. Reading is stepped (a paint after
+  // every chunk) and belongs to the input it started from; a newer input throws the older read away.
+  const [batchEntries, setBatchEntries] = useState<readonly TextBatchEntry[]>([]);
+  // V433 FIX4: the entries the save sees (the likes filter applied); the list still shows every entry.
+  const batchSaveEntries = useMemo(
+    () => (batchMode && likesMin > 0 ? batchEntries.filter((entry) => (entry.likes ?? 0) >= likesMin) : batchEntries),
+    [batchEntries, batchMode, likesMin],
+  );
+  const [batchProgress, setBatchProgress] = useState<{ readonly done: number; readonly total: number }>();
+  const [batchLimit, setBatchLimit] = useState<string | undefined>();
+  const [batchRoom, setBatchRoom] = useState<{ readonly over: boolean; readonly maxIdeas: number }>();
+  const [batchFolder, setBatchFolder] = useState<string | undefined>();
+  const [batchSaving, setBatchSaving] = useState(false);
+  const [batchError, setBatchError] = useState<string | undefined>();
+  /** A file's text waiting for 後ろに足す / 置き換える / やめる. */
+  const [pendingTextDrop, setPendingTextDrop] = useState<string | undefined>();
+  const batchGeneration = useRef(0);
+  const batchReading = batchProgress !== undefined;
+  const batchKeyMode = keyChoice.kind;
+  useEffect(() => {
+    const generation = batchGeneration.current + 1;
+    batchGeneration.current = generation;
+    if (!batchMode) {
+      setBatchEntries([]);
+      setBatchProgress(undefined);
+      setBatchLimit(undefined);
+      setBatchRoom(undefined);
+      return undefined;
+    }
+    if (batch.tooLong || batch.tooManyBlocks) {
+      setBatchEntries([]);
+      setBatchProgress(undefined);
+      setBatchRoom(undefined);
+      setBatchLimit(TEXT_BATCH_LIMIT_MESSAGE);
+      return undefined;
+    }
+    const blocks = batch.blocks;
+    const options = {
+      beat: meter,
+      ...(explicitBpm === undefined ? {} : { bpm: explicitBpm }),
+      keyMode: batchKeyMode,
+      ...(manualKey === undefined ? {} : { key: manualKey }),
+      ...(readAsCode.length === 0 ? {} : { readAsCode }),
+    };
+    setBatchLimit(undefined);
+    setBatchError(undefined);
+    setBatchEntries([]);
+    setBatchRoom(undefined);
+    setBatchProgress({ done: 0, total: blocks.length });
+    let cancelled = false;
+    const live = () => !cancelled && generation === batchGeneration.current;
+    const run = async () => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      if (!live()) return;
+      const collected: TextBatchEntry[] = [];
+      for (let index = 0; index < blocks.length; index += TEXT_BATCH_LIMITS.chunkSize) {
+        for (const block of blocks.slice(index, index + TEXT_BATCH_LIMITS.chunkSize)) {
+          collected.push(parseTextBatchBlock(block, options));
+        }
+        if (!live()) return;
+        setBatchEntries([...collected]);
+        const done = collected.length;
+        setBatchProgress(done < blocks.length ? { done, total: blocks.length } : undefined);
+        if (done < blocks.length) {
+          // Give the screen back: the list paints and typing works between two chunks.
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          if (!live()) return;
+        }
+      }
+      // The Deck's size is estimated once, when the read ends (never on every keystroke).
+      const ready = collected.filter((entry) => entry.state === "ready");
+      if (textBatchRoom !== undefined && ready.length > 0) {
+        const drafts = ready.map((entry) => textBatchSaveDraft(entry)).filter((draft): draft is TextBatchSaveDraft => draft !== undefined);
+        if (drafts.length > 0) {
+          const bytes = drafts.reduce((total, draft) => total + JSON.stringify(draft).length * 3, 0) / drafts.length;
+          setBatchRoom(textBatchRoom(Math.ceil(bytes), drafts.length));
+        }
+      }
+    };
+    void run();
+    return () => { cancelled = true; };
+  }, [batchMode, batch.blocks, batch.tooLong, batch.tooManyBlocks, batchKeyMode, explicitBpm, manualKey, meter, readAsCode, textBatchRoom]);
+  useEffect(() => {
+    // A block that was saved is gone from the input; the list of a shorter chart is read again above.
+    if (!batchMode) setPendingTextDrop(undefined);
+  }, [batchMode]);
+  /** V433 U20: the row's ▶ — the same one-event timeline shape the card preview plays. */
+  function batchRequestOf(entry: TextBatchEntry): PlaybackRequest | undefined {
+    if (entry.parsed === undefined) return undefined;
+    const parsed = entry.parsed;
+    const beatsPerBar = parsed.beatsPerBar;
+    const timeline: ChordTimelineItem[] = textAttackPlacements(parsed.spans).map((place) => {
+      const eventId = `text-batch:${entry.block.index}:${place.beat}`;
+      return {
+        bar: Math.floor(place.beat / beatsPerBar) + 1,
+        beat: (place.beat % beatsPerBar) + 1,
+        durationBeats: place.durationBeats,
+        chord: place.chord,
+        confidence: 0,
+        alternatives: [],
+        warnings: [],
+        eventId,
+      };
+    });
+    const notes: Record<string, readonly number[]> = {};
+    for (const item of timeline) notes[item.eventId ?? ""] = [...textPreviewNotes(item.chord, undefined)];
+    return {
+      type: "timeline",
+      timeline,
+      bpm: entry.bpm ?? playbackBpm,
+      sound: selectedSound,
+      beatsPerBar,
+      explicitMidiNotesByEventId: notes,
+    };
+  }
+  function batchSourceOf(entry: TextBatchEntry): PlayingSource {
+    return { kind: "capture", id: `text-batch:${entry.block.index}` };
+  }
+  /** V433 U20: 「その行へ」 — the block's own characters, selected and in view. */
+  function goToBatchEntry(entry: TextBatchEntry) {
+    const editor = document.querySelector<HTMLTextAreaElement>("[data-testid='text-progression-input']");
+    if (!editor) return;
+    editor.focus({ preventScroll: true });
+    editor.setSelectionRange(entry.block.start, entry.block.end);
+    editorSelection.current = { start: entry.block.start, end: entry.block.end };
+    const line = input.slice(0, entry.block.start).split("\n").length - 1;
+    editor.scrollTop = Math.max(0, line * 20 - editor.clientHeight / 3);
+    editor.dispatchEvent(new Event("scroll"));
+  }
+  /** V433 U20: 「N 件を Deck に保存」 — one Deck change, then only the unreadable blocks stay. */
+  function saveBatch() {
+    if (draftActive || batchReading || batchSaving || batchLimit !== undefined || onSaveBatch === undefined) return;
+    const ready = batchSaveEntries.filter((entry) => entry.state === "ready");
+    if (ready.length === 0) {
+      setBatchError("読めた進行がありません。直す所を確かめてください。");
+      return;
+    }
+    const drafts = ready
+      .map((entry) => textBatchSaveDraft(entry, { nextAction: "" }))
+      .filter((draft): draft is TextBatchSaveDraft => draft !== undefined);
+    if (drafts.length !== ready.length) {
+      setBatchError("保存できない進行があります。入力内容は残っています。");
+      return;
+    }
+    const before = input;
+    const restored = ready.map((entry) => input.slice(entry.block.start, entry.block.end)).join("\n---\n");
+    const blocks = ready.map((entry) => entry.block);
+    setBatchSaving(true);
+    setBatchError(undefined);
+    const result = onSaveBatch(drafts, batchFolder === undefined ? {} : { folderId: batchFolder });
+    setBatchSaving(false);
+    if (result === undefined) {
+      setBatchError("保存できませんでした。Deck の上限か、保存の確かめで断られました。入力内容は残っています。");
+      return;
+    }
+    setInput(removeTextBatchBlocks(before, blocks));
+    setSaved(true);
+    saveBtn.succeed();
+    setSaveFailed(false);
+    const folderName = batchFolder === undefined ? undefined : folders.find((folder) => folder.id === batchFolder)?.name;
+    const savedMessage = folderName === undefined
+      ? `未分類に ${drafts.length} 件を保存しました`
+      : `「${folderName}」に ${drafts.length} 件を保存しました`;
+    const undo = () => {
+      const outcome = onUndoBatch?.(result.ideas) ?? { removed: 0, kept: 0 };
+      if (outcome.removed > 0) {
+        setInput((current) => current.trim() === "" ? restored : `${current.replace(/\s+$/u, "")}\n---\n${restored}`);
+      }
+      notify?.({
+        message: outcome.kept > 0
+          ? `${outcome.removed} 件を取り消しました（${outcome.kept} 件は変更されているため残しました）`
+          : outcome.removed > 0 ? `${outcome.removed} 件を取り消しました` : "取り消せませんでした（保存した曲が見つかりません）",
+        tone: outcome.removed > 0 ? "info" : "error",
+      });
+    };
+    notify?.({
+      message: savedMessage,
+      tone: "success",
+      ...(onOpenVaultFolder === undefined ? {} : { action: { label: "開く", onClick: () => onOpenVaultFolder(batchFolder) } }),
+      secondaryAction: { label: "取り消す", onClick: undo },
+      durationMs: 8000,
+    });
+  }
+  // V433 U20: a dropped `.txt` / `.md` (read from a path or a File) becomes the input's text, or asks.
+  const lastDropNonce = useRef(0);
+  useEffect(() => {
+    if (dropRequest === undefined || dropRequest.nonce === lastDropNonce.current) return undefined;
+    lastDropNonce.current = dropRequest.nonce;
+    let cancelled = false;
+    void (async () => {
+      const outcome = await readDroppedTextSources(
+        dropRequest.kind === "paths" ? { kind: "paths", paths: dropRequest.paths } : { kind: "files", files: dropRequest.files },
+      );
+      onDropRequestDone?.();
+      if (cancelled) return;
+      if (!outcome.ok) {
+        notify?.({ message: outcome.message, tone: "error" });
+        return;
+      }
+      if (input.trim() === "") {
+        setInput(outcome.text);
+        return;
+      }
+      setPendingTextDrop(outcome.text);
+    })();
+    return () => { cancelled = true; };
+  }, [dropRequest?.nonce]);
   // P25 V32: a `BPM:` line fills the field once (a hand edit stays until the line changes).
   useEffect(() => {
     const value = sheet.bpm;
@@ -437,6 +700,26 @@ export function TextProgressionCapturePanel({
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
   }, [cardMenu, hoveredCardStart, input, keyboardOn, selectedCardStart, draftActive]);
+
+  // V433 U20: Ctrl+Enter is the save button — the batch save while split, the single save otherwise.
+  // The confirmation windows and an IME conversion take it first.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter" || event.shiftKey || event.altKey) return;
+      if (event.isComposing || isBackgroundKeyBlocked(event)) return;
+      if (resetConfirmOpen || pendingTextDrop !== undefined || helpOpen) return;
+      if (draftActive || batchSaving) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (batchMode) {
+        if (!batchReading && batchLimit === undefined) saveBatch();
+        return;
+      }
+      saveStandard();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [batchLimit, batchMode, batchReading, batchSaving, draftActive, helpOpen, input, pendingTextDrop, resetConfirmOpen]);
 
   /** P24-fix-1: the sound of one attack — the keys played for it, else the span's chosen style. */
   function memoryForAttack(
@@ -849,6 +1132,18 @@ export function TextProgressionCapturePanel({
         </div>
       </div>
       {normalizeBand}
+      {batchMode ? (
+        <TextBatchWorkspace input={input} disabled={disabled} entries={batchEntries} split={batch}
+          {...(batchProgress === undefined ? {} : { progress: batchProgress })}
+          reading={batchReading} saving={batchSaving} {...(batchLimit === undefined ? {} : { limitMessage: batchLimit })}
+          dropActive={dropActive}
+          onInput={(value) => {
+            if (transportState.status === "stopped") onStop();
+            setSaved(false); saveBtn.reset(); setSaveFailed(false); setBatchError(undefined); setInput(value);
+          }}
+          onGoToEntry={goToBatchEntry} onPreview={() => undefined}
+          requestOf={batchRequestOf} sourceOf={batchSourceOf} />
+      ) : (
       <TextUnifiedWorkspace input={input} result={result} unified={unified} disabled={disabled} meter={meter}
         emptyFaceDelay={emptyFaceDelay}
         editorSelection={editorSelection.current}
@@ -926,6 +1221,7 @@ export function TextProgressionCapturePanel({
         onCardHover={setHoveredCardStart}
         onCardMenu={(start, x, y) => setCardMenu({ start, x, y })}
         onSeekBar={bar => transport.seek((bar - 1) * unified.beatsPerBar)} />
+      )}
       {dockBand}
       {cardMenu === undefined ? null : (
         <TextCardMenu x={cardMenu.x} y={cardMenu.y} cardStart={cardMenu.start}
@@ -942,33 +1238,106 @@ export function TextProgressionCapturePanel({
       </span>
 
       <footer ref={statusBarRef} className="lv-text-intake-savebar lv-text-status-bar flex flex-wrap items-center gap-3 border-t border-[var(--lv-border)] pl-2 pr-4 py-1 text-xs">
-        <label className="lv-text-footer-name flex items-center gap-1.5">{"名前"}
-          <input className="lv-field-control min-h-8 w-80 max-w-[36vw] px-2" maxLength={80} data-testid="text-progression-name"
-            value={saveTitle} onChange={event => { setSaveTitle(event.target.value); setSaved(false); saveBtn.reset(); setSaveFailed(false); }} autoComplete="off" />
-        </label>
-        {practiceStatus?.ready === false && input.trim() !== "" ? (
+        {batchMode ? (
+          <>
+            <label className="lv-text-footer-name flex items-center gap-1.5">{"保存先"}
+              <select className="lv-field-control min-h-8 px-2" data-testid="text-batch-folder"
+                value={batchFolder ?? ""} disabled={disabled || batchSaving}
+                onChange={(event) => setBatchFolder(event.currentTarget.value === "" ? undefined : event.currentTarget.value)}>
+                <option value="">{"未分類"}</option>
+                {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+              </select>
+            </label>
+            {batchHasLikes ? (
+              <label className="lv-text-footer-name flex items-center gap-1.5">{"いいね数が"}
+                <select className="lv-field-control min-h-8 px-2" data-testid="text-batch-likes"
+                  value={likesCustom ? "custom" : String(likesMin)} disabled={disabled || batchSaving}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    setLikesCustom(value === "custom");
+                    if (value !== "custom") setLikesMin(Number(value));
+                  }}>
+                  {[0, 1, 3, 5, 10].map((value) => <option key={value} value={value}>{value}</option>)}
+                  <option value="custom">{"自分で入れる"}</option>
+                </select>
+                {likesCustom ? (
+                  <input type="number" min={0} autoComplete="off" className="lv-field-control min-h-8 w-20 px-2" data-testid="text-batch-likes-custom"
+                    value={likesMin} disabled={disabled || batchSaving}
+                    onChange={(event) => setLikesMin(Math.max(0, Math.floor(Number(event.currentTarget.value) || 0)))} />
+                ) : null}
+                <span>{"以上だけ"}</span>
+              </label>
+            ) : null}
+          </>
+        ) : (
+          <label className="lv-text-footer-name flex items-center gap-1.5">{"名前"}
+            <input className="lv-field-control min-h-8 w-80 max-w-[36vw] px-2" maxLength={80} data-testid="text-progression-name"
+              value={saveTitle} onChange={event => { setSaveTitle(event.target.value); setSaved(false); saveBtn.reset(); setSaveFailed(false); }} autoComplete="off" />
+          </label>
+        )}
+        {batchMode ? null : practiceStatus?.ready === false && input.trim() !== "" ? (
           <span data-testid="text-practice-limit"  style={{ fontSize: 12, color: "var(--lv-warning)" }}>
             {"保存できますが、Voicing Loop ではこのタイミングを練習できません"}
           </span>
         ) : null}
-        {saveFailed ? <span role="alert" className="text-[var(--lv-danger)]">
-          {"保存できませんでした。入力内容は保持されています。"}</span> : null}
-        {saveBlocked !== undefined && input.trim() !== "" ? (
+        {(batchMode ? batchError : saveFailed ? "保存できませんでした。入力内容は保持されています。" : undefined) !== undefined ? (
+          <span role="alert" className="text-[var(--lv-danger)]" data-testid={batchMode ? "text-batch-save-error" : undefined}>
+            {batchMode ? batchError : "保存できませんでした。入力内容は保持されています。"}
+          </span>
+        ) : null}
+        {batchMode ? null : saveBlocked !== undefined && input.trim() !== "" ? (
           <span tabIndex={0} role="note"
             className="cursor-help text-[var(--lv-text-secondary)]" data-testid="text-save-blocked-hint">{"ⓘ"}</span>
         ) : null}
         <div className="ml-auto flex min-w-0 items-center gap-2">
-          {visibleDiagnostics.length > 0 ? (
+          {batchMode ? null : visibleDiagnostics.length > 0 ? (
             <span data-testid="text-save-error-count" style={{ fontSize: 12, color: "#ffb3b8", whiteSpace: "nowrap" }}>
               {`直す所が ${visibleDiagnostics.length} か所あります`}
             </span>
           ) : null}
-          {restOnly ? (
+          {batchMode ? null : restOnly ? (
             <span data-testid="text-save-rest-only" style={{ fontSize: 12, color: "#a5b2c6", whiteSpace: "nowrap" }}>
               {"コードのない進行です(休符だけ)"}
             </span>
           ) : null}
-          {(onSaveStandard !== undefined || onSaveExtended !== undefined) ? <button type="button" className="lv-button-primary min-h-9 whitespace-nowrap px-3 text-xs" data-testid="text-progression-save"
+          {batchMode ? (
+            <>
+              {likesMin > 0 ? (
+                <span data-testid="text-batch-filter-count" style={{ fontSize: 12, color: "#a5b2c6", whiteSpace: "nowrap" }}>
+                  {`${batchEntries.length} 件中 ${batchSaveEntries.filter((entry) => entry.state === "ready").length} 件を保存します`}
+                </span>
+              ) : null}
+              {batch.skippedNoCode > 0 ? (
+                <span data-testid="text-batch-skipped" style={{ fontSize: 12, color: "#7f90aa", whiteSpace: "nowrap" }}>
+                  {`コードが無いので飛ばしました ${batch.skippedNoCode} 件`}
+                </span>
+              ) : null}
+              {batchRoom?.over === true ? (
+                <span data-testid="text-batch-room" style={{ fontSize: 12, color: "var(--lv-warning)", whiteSpace: "nowrap" }}>
+                  {`Deck の上限（16 MiB）を超えるため、このままでは保存できません（約 ${batchRoom.maxIdeas} 件まで）`}
+                </span>
+              ) : null}
+              {batchReading ? (
+                <span data-testid="text-batch-reading-reason" style={{ fontSize: 12, color: "#a5b2c6", whiteSpace: "nowrap" }}>
+                  {"読んでいます"}
+                </span>
+              ) : null}
+              {batchError === "読めた進行がありません。直す所を確かめてください。" ? (
+                <span style={{ fontSize: 12, color: "#ffb3b8", whiteSpace: "nowrap" }}>{"読めた進行がありません"}</span>
+              ) : null}
+              <span style={{ fontSize: 11, color: "#7f90aa", whiteSpace: "nowrap" }}>{"Ctrl+Enter"}</span>
+              <button type="button" className="lv-button-primary min-h-9 whitespace-nowrap px-3 text-xs" data-testid="text-batch-save"
+                data-save-state={saveBtn.state}
+                disabled={disabled || batchSaving || batchReading || batchLimit !== undefined}
+                onClick={saveBatch}>
+                {batchSaving ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
+                  : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
+                  : batchEntries.some((entry) => entry.state === "ready")
+                    ? `読めた ${batchSaveEntries.filter((entry) => entry.state === "ready").length} 件を Deck に保存`
+                    : "Deck に保存"}
+              </button>
+            </>
+          ) : (onSaveStandard !== undefined || onSaveExtended !== undefined) ? <button type="button" className="lv-button-primary min-h-9 whitespace-nowrap px-3 text-xs" data-testid="text-progression-save"
             data-save-state={saveBtn.state}
             disabled={disabled || saveBlocked !== undefined}  onClick={saveStandard}>
             {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
@@ -977,6 +1346,37 @@ export function TextProgressionCapturePanel({
           </button> : null}
         </div>
       </footer>
+      {/* V433 U20: a dropped file onto a non-empty input asks the same three ways the MIDI drop asks. */}
+      <ConfirmDialog
+        open={pendingTextDrop !== undefined}
+        title="テキストを読み込みます"
+        description="今の入力欄の内容に、ドロップしたテキストをどうしますか。"
+        confirmLabel="後ろに足す"
+        secondaryLabel="置き換える"
+        cancelLabel="やめる"
+        confirmKey="enter"
+        onConfirm={() => {
+          const incoming = pendingTextDrop;
+          setPendingTextDrop(undefined);
+          if (incoming === undefined) return;
+          const result: DroppedTextResult = textAfterDrop(input, incoming, "append");
+          if (!result.ok) { notify?.({ message: result.message, tone: "error" }); return; }
+          onStop();
+          setSaved(false); saveBtn.reset(); setSaveFailed(false);
+          setInput(result.text);
+        }}
+        onSecondary={() => {
+          const incoming = pendingTextDrop;
+          setPendingTextDrop(undefined);
+          if (incoming === undefined) return;
+          const result = textAfterDrop(input, incoming, "replace");
+          if (!result.ok) { notify?.({ message: result.message, tone: "error" }); return; }
+          onStop();
+          setSaved(false); saveBtn.reset(); setSaveFailed(false);
+          setInput(result.text);
+        }}
+        onCancel={() => setPendingTextDrop(undefined)}
+      />
       <ConfirmDialog
         open={resetConfirmOpen}
         title="入力内容をリセットしますか？"

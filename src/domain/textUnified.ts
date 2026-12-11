@@ -148,6 +148,14 @@ function messageFor(code: string, token: string): string {
   }
 }
 
+/**
+ * V433 U20: the one sentence a diagnostic code gets, for the batch intake's own setting errors
+ * (`Key: X` / `BPM: 999` / `拍子: 7/3`). The batch layer writes the same words as the single intake.
+ */
+export function unifiedDiagnosticMessage(reasonCode: string, token: string): string {
+  return messageFor(reasonCode, token);
+}
+
 const CODES: Record<string, UnifiedDiagnosticCode> = {
   UNKNOWN_CHORD: "unknown-chord",
   INVALID_CHORD: "unknown-chord",

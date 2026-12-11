@@ -4,6 +4,7 @@ import {
   selectQuickChordAlternatives,
 } from "../chordAlternatives";
 import { makeChordSymbol, normalizePc } from "../chords";
+import { parseKeyName } from "../keyName";
 import type { ChordQuality, ChordSymbol } from "../types";
 import { cloneSlot, slotStartBeat } from "./editableProgression";
 import type {
@@ -110,19 +111,9 @@ function diatonicChordPool(root: number, minor: boolean): ChordSymbol[] {
 }
 
 export function parseKeySignature(value: string | undefined): { root: number; minor: boolean } | undefined {
-  if (!value) return undefined;
-  const match = /^([A-G](?:#|b)?)(?:\s*(major|minor)|\s*(m))?$/i.exec(value.trim());
-  if (!match) return undefined;
-  const roots: Record<string, number> = {
-    C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5,
-    "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
-  };
-  const root = roots[match[1]];
-  if (root === undefined) return undefined;
-  return {
-    root,
-    minor: match[2]?.toLowerCase() === "minor" || Boolean(match[3]),
-  };
+  // V433 review #37: the shared, case-sensitive key reader (`CM` is C major).
+  const parsed = parseKeyName(value);
+  return parsed ? { root: parsed.tonicPc, minor: parsed.mode === "minor" } : undefined;
 }
 
 function isMinorQuality(quality: ChordQuality): boolean {

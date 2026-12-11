@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,11 +8,12 @@ import {
   type PlaybackAudioDriver,
 } from "../audio/playbackController";
 import type { PreviewLifecycleCallbacks } from "../audio/chordPreview";
+import { setAppMuted } from "../audio/audioMutePreference";
 import { setMidiMonitorMuted } from "../audio/midiMonitorMutePreference";
 import { appCopy } from "../i18n";
 import { connectionController } from "../liveMidi/connectionController";
 import { defaultLiveMidiStore } from "../liveMidi/defaultLiveMidiStore";
-import { AppShell, type AppView, type SaveStatus } from "./AppShell";
+import { AppShell, useScreenMenu, type AppView, type SaveStatus } from "./AppShell";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
@@ -26,6 +27,7 @@ function mockNarrow(narrow: boolean) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  setAppMuted(false);
   setMidiMonitorMuted(false);
   mockNarrow(false);
 });
@@ -47,10 +49,15 @@ async function renderShell({
   onSearch = vi.fn(),
   settingsOpen = false,
   standardTitleBar = false,
-  masterVolume = 100,
-  onMasterVolumeChange = vi.fn(),
+  appVolume = 100,
+  onAppVolumeChange = vi.fn(),
+  midiKeyboardVolume = 100,
+  onMidiKeyboardVolumeChange = vi.fn(),
   vaultCount,
   pageKicker,
+  pageTitle = "ホーム",
+  openChordDojo,
+  children,
 }: {
   view?: AppView;
   saveStatus?: SaveStatus;
@@ -64,10 +71,15 @@ async function renderShell({
   onSearch?: () => void;
   settingsOpen?: boolean;
   standardTitleBar?: boolean;
-  masterVolume?: number;
-  onMasterVolumeChange?: (value: number) => void;
+  appVolume?: number;
+  onAppVolumeChange?: (value: number) => void;
+  midiKeyboardVolume?: number;
+  onMidiKeyboardVolumeChange?: (value: number) => void;
   vaultCount?: number;
   pageKicker?: string;
+  pageTitle?: string;
+  openChordDojo?: () => void;
+  children?: ReactNode;
 } = {}) {
   const container = document.createElement("div");
   document.body.append(container);
@@ -86,14 +98,17 @@ async function renderShell({
       voicingLoopActive={voicingLoopActive}
       copy={appCopy.ja}
       saveStatus={saveStatus}
-      masterVolume={masterVolume}
-      onMasterVolumeChange={onMasterVolumeChange}
+      appVolume={appVolume}
+      onAppVolumeChange={onAppVolumeChange}
+      midiKeyboardVolume={midiKeyboardVolume}
+      onMidiKeyboardVolumeChange={onMidiKeyboardVolumeChange}
       controller={controller}
       vaultCount={vaultCount}
-      pageTitle="ホーム"
+      pageTitle={pageTitle}
       pageKicker={pageKicker}
+      {...(openChordDojo ? { openChordDojo } : {})}
     >
-      <main id="test-content">Content</main>
+      {children ?? <main id="test-content">Content</main>}
     </AppShell>,
   ));
   return { container, root };
@@ -101,6 +116,44 @@ async function renderShell({
 
 const navKeys = (container: HTMLElement) =>
   [...container.querySelectorAll<HTMLElement>("[data-nav]")].map((item) => item.dataset.nav);
+
+describe("header's name (V433 U23)", () => {
+  it("goes back to Deck's list from a detail screen", async () => {
+    const setView = vi.fn();
+    const { container, root } = await renderShell({ view: "detail", setView, pageTitle: "Deck" });
+    const button = container.querySelector<HTMLButtonElement>("button.lv-app-header-home");
+    expect(button?.getAttribute("aria-label")).toBe("Deck のメニューへ");
+    expect(button?.querySelector(".lv-app-header-title")?.textContent).toBe("Deck");
+    await act(async () => button?.click());
+    expect(setView).toHaveBeenCalledWith("library");
+    await act(async () => root.unmount());
+  });
+
+  it("stays plain text on Deck's list, Home and Settings", async () => {
+    for (const view of ["library", "home", "settings"] as AppView[]) {
+      const { container, root } = await renderShell({ view, pageTitle: "Deck" });
+      expect(container.querySelector("button.lv-app-header-home")).toBeNull();
+      expect(container.querySelector(".lv-app-header-title")?.tagName).toBe("P");
+      await act(async () => root.unmount());
+    }
+  });
+
+  it("is a button only while a practice mode is on an inner screen", async () => {
+    function Inner() { useScreenMenu(false); return null; }
+    function Menu() { useScreenMenu(true); return null; }
+    const openChordDojo = vi.fn();
+    const inner = await renderShell({ view: "practice", pageTitle: "Chord Dojo", openChordDojo, children: <Inner /> });
+    const button = inner.container.querySelector<HTMLButtonElement>("button.lv-app-header-home");
+    expect(button?.getAttribute("aria-label")).toBe("Chord Dojo のメニューへ");
+    await act(async () => button?.click());
+    expect(openChordDojo).toHaveBeenCalledOnce();
+    await act(async () => inner.root.unmount());
+
+    const menu = await renderShell({ view: "practice", pageTitle: "Chord Dojo", openChordDojo, children: <Menu /> });
+    expect(menu.container.querySelector("button.lv-app-header-home")).toBeNull();
+    await act(async () => menu.root.unmount());
+  });
+});
 
 describe("AppShell (P8.9-02)", () => {
   it("keeps the save mark empty unless the local save really failed", async () => {
@@ -187,68 +240,155 @@ describe("AppShell (P8.9-02)", () => {
     await act(async () => remembered.root.unmount());
   });
 
-  it("turns the app's own MIDI keyboard piano off and on from the header", async () => {
+  it("V433 FIX1 §4: the piano icon is the MIDI keyboard's mute button and keeps the old stored switch", async () => {
     const { container, root } = await renderShell();
     const mute = container.querySelector<HTMLButtonElement>('[data-testid="global-midi-mute"]')!;
     expect(mute.getAttribute("aria-pressed")).toBe("false");
     expect(mute.getAttribute("data-muted")).toBeNull();
-    expect(mute.getAttribute("aria-label")).toBe("MIDI 鍵盤の同期音：ON（クリックでミュート）");
-    // V401-01-fix-1: the header draws its own tip; the browser's tooltip must not appear as well.
+    // The spec fixes the label; the state is carried by aria-pressed.
+    expect(mute.getAttribute("aria-label")).toBe("MIDI 鍵盤の音を消す");
     expect(mute.getAttribute("title")).toBeNull();
-    const tip = () => container.querySelector("[data-midi-mute-tooltip]")?.getAttribute("data-tip");
-    expect(tip()).toBe("MIDI演奏の音を出さない");
+    expect(mute.querySelector("svg")).not.toBeNull();
+    expect(mute.querySelector(".lv-volume-mute-slash")).toBeNull();
+    const tip = () => container.querySelector("[data-volume-mute-tooltip='midi']")?.getAttribute("data-tip");
+    expect(tip()).toBe("MIDI 鍵盤の音を消す");
     await act(async () => mute.click());
     expect(mute.getAttribute("aria-pressed")).toBe("true");
     expect(mute.getAttribute("data-muted")).toBe("true");
-    expect(mute.getAttribute("aria-label")).toBe("MIDI 鍵盤の音をミュート中（クリックで鳴らす）");
-    expect(tip()).toBe("MIDI演奏の音を出す");
+    expect(mute.getAttribute("aria-label")).toBe("MIDI 鍵盤の音を消す");
+    expect(mute.querySelector(".lv-volume-mute-slash")).not.toBeNull();
+    expect(tip()).toBe("MIDI 鍵盤の音を出す");
+    expect(window.localStorage.getItem("loop-vault:midi-monitor-muted:v2")).toBe('{"version":1,"muted":true}');
+    // V433 FIX1: the value is carried over from the old key, which is kept in step for its readers.
     expect(window.localStorage.getItem("loop-vault:midi-monitor-muted:v1")).toBe('{"version":1,"muted":true}');
     await act(async () => mute.click());
     expect(mute.getAttribute("aria-pressed")).toBe("false");
-    expect(tip()).toBe("MIDI演奏の音を出さない");
+    expect(mute.querySelector(".lv-volume-mute-slash")).toBeNull();
+    expect(tip()).toBe("MIDI 鍵盤の音を消す");
     await act(async () => root.unmount());
   });
 
-  it("shows the volume knob beside the level meter and changes it by drag, wheel, double click and keys", async () => {
-    const onMasterVolumeChange = vi.fn();
-    const { container, root } = await renderShell({ masterVolume: 72, onMasterVolumeChange });
+  it("V433 FIX1 §4: the app's icon mutes only the app, and a knob moved while muted unmutes it", async () => {
+    const onAppVolumeChange = vi.fn();
+    const onMidiKeyboardVolumeChange = vi.fn();
+    const { container, root } = await renderShell({ appVolume: 72, onAppVolumeChange, onMidiKeyboardVolumeChange });
+    const mute = container.querySelector<HTMLButtonElement>('[data-testid="app-volume-mute"]')!;
+    const group = container.querySelector<HTMLElement>('[data-bus="app"]')!;
+    const knob = container.querySelector<HTMLElement>('[data-bus="app"] [role="slider"]')!;
+    expect(mute.getAttribute("aria-label")).toBe("アプリの音を消す");
+    expect(mute.getAttribute("aria-pressed")).toBe("false");
+    expect(container.querySelector("[data-volume-mute-tooltip='app']")?.getAttribute("data-tip")).toBe("アプリの音を消す");
+
+    await act(async () => mute.click());
+    expect(mute.getAttribute("aria-pressed")).toBe("true");
+    expect(group.getAttribute("data-muted")).toBe("true");
+    // The knob's value is kept while muted.
+    expect(knob.getAttribute("aria-valuenow")).toBe("72");
+    expect(container.querySelector("[data-volume-mute-tooltip='app']")?.getAttribute("data-tip")).toBe("アプリの音を出す");
+    expect(window.localStorage.getItem("loop-vault:app-muted:v1")).toBe('{"version":1,"muted":true}');
+
+    // Moving the knob while muted clears the mute and applies the chosen value.
+    await act(async () => {
+      knob.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" }));
+    });
+    expect(onAppVolumeChange).toHaveBeenLastCalledWith(74);
+    expect(mute.getAttribute("aria-pressed")).toBe("false");
+    expect(group.getAttribute("data-muted")).toBeNull();
+    expect(window.localStorage.getItem("loop-vault:app-muted:v1")).toBe('{"version":1,"muted":false}');
+    expect(onMidiKeyboardVolumeChange).not.toHaveBeenCalled();
+    await act(async () => root.unmount());
+  });
+
+  it("V433 FIX1 §4: shows the app and MIDI keyboard groups, with the meter only in the app's group", async () => {
+    const onAppVolumeChange = vi.fn();
+    const onMidiKeyboardVolumeChange = vi.fn();
+    const { container, root } = await renderShell({
+      appVolume: 72,
+      onAppVolumeChange,
+      midiKeyboardVolume: 64,
+      onMidiKeyboardVolumeChange,
+    });
     const actions = container.querySelector("[data-global-actions]")!;
     expect([...actions.children].map((child) => child.classList.contains("lv-midi-anchor") ? "midi"
       : child.getAttribute("aria-label") === "試聴音色" ? "sound"
-        : child.getAttribute("data-testid") === "global-midi-mute" ? "midi-mute"
         : child.getAttribute("data-testid") === "global-bpm" ? "bpm"
         : child.getAttribute("data-testid") === "global-metronome" ? "metronome"
-          : child.classList.contains("lv-volume-group") ? "volume"
-              : child.getAttribute("data-save-status") ? "save" : "?")).toEqual(["midi", "sound", "midi-mute", "bpm", "metronome", "volume", "save"]);
+          : child.getAttribute("data-bus") === "app" ? "app-volume"
+            : child.getAttribute("data-bus") === "midi" ? "midi-volume"
+              : child.getAttribute("data-save-status") ? "save" : "?")).toEqual(
+      ["midi", "sound", "bpm", "metronome", "app-volume", "midi-volume", "save"],
+    );
     expect(container.querySelector("[data-volume-trigger]")).toBeNull();
-    const knob = container.querySelector<HTMLElement>('[role="slider"][aria-label="マスター音量"]')!;
-    expect(knob.closest(".lv-volume-group")?.querySelector("[data-playback-level-meter]")).not.toBeNull();
-    expect(knob.getAttribute("aria-valuenow")).toBe("72");
-    expect(knob.querySelector("[data-volume-tooltip]")?.getAttribute("data-tip")).toBe("音量 72%");
-    const fire = async (event: Event) => { await act(async () => { knob.dispatchEvent(event); }); };
-    const last = () => onMasterVolumeChange.mock.lastCall?.[0];
+
+    const appGroup = container.querySelector<HTMLElement>('[role="group"][aria-label="アプリの音"]')!;
+    const midiGroup = container.querySelector<HTMLElement>('[role="group"][aria-label="MIDI 鍵盤の音"]')!;
+    expect(appGroup.getAttribute("data-bus")).toBe("app");
+    expect(midiGroup.getAttribute("data-bus")).toBe("midi");
+    expect(appGroup.classList.contains("lv-volume-group")).toBe(true);
+    expect(midiGroup.classList.contains("lv-volume-group")).toBe(true);
+    // The same frame parts in both groups: the mute icon button and the knob.
+    for (const group of [appGroup, midiGroup]) {
+      expect(group.querySelector(".lv-volume-mute")).not.toBeNull();
+      expect(group.querySelector('[role="slider"]')).not.toBeNull();
+    }
+    // The existing level meter stays in the app's group only.
+    expect(appGroup.querySelector("[data-playback-level-meter]")).not.toBeNull();
+    expect(midiGroup.querySelector("[data-playback-level-meter]")).toBeNull();
+
+    const appKnob = appGroup.querySelector<HTMLElement>('[role="slider"]')!;
+    const midiKnob = midiGroup.querySelector<HTMLElement>('[role="slider"]')!;
+    expect(appKnob.getAttribute("aria-label")).toBe("アプリの音の音量");
+    expect(midiKnob.getAttribute("aria-label")).toBe("MIDI 鍵盤の音の音量");
+    expect(appKnob.getAttribute("aria-valuenow")).toBe("72");
+    expect(midiKnob.getAttribute("aria-valuenow")).toBe("64");
+    expect(appKnob.querySelector("[data-volume-tooltip]")?.getAttribute("data-tip")).toBe("アプリの音 72%");
+    expect(midiKnob.querySelector("[data-volume-tooltip]")?.getAttribute("data-tip")).toBe("MIDI 鍵盤の音 64%");
+    await act(async () => root.unmount());
+  });
+
+  it("V433 FIX1 §3/§4: each knob is dragged, wheeled, reset and keyed on its own bus", async () => {
+    const onAppVolumeChange = vi.fn();
+    const onMidiKeyboardVolumeChange = vi.fn();
+    const { container, root } = await renderShell({
+      appVolume: 72,
+      onAppVolumeChange,
+      midiKeyboardVolume: 64,
+      onMidiKeyboardVolumeChange,
+    });
+    const knob = container.querySelector<HTMLElement>('[data-bus="app"] [role="slider"]')!;
+    const midiKnob = container.querySelector<HTMLElement>('[data-bus="midi"] [role="slider"]')!;
+    const fire = async (target: HTMLElement, event: Event) => { await act(async () => { target.dispatchEvent(event); }); };
+    const last = () => onAppVolumeChange.mock.lastCall?.[0];
+    const lastMidi = () => onMidiKeyboardVolumeChange.mock.lastCall?.[0];
 
     // Up is louder: 150px covers the whole range, so 15px is 10%.
-    await fire(new MouseEvent("pointerdown", { bubbles: true, button: 0, clientY: 100 }));
-    await fire(new MouseEvent("pointermove", { bubbles: true, clientY: 85 }));
+    await fire(knob, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientY: 100 }));
+    await fire(knob, new MouseEvent("pointermove", { bubbles: true, clientY: 85 }));
     expect(last()).toBe(82);
-    await fire(new MouseEvent("pointermove", { bubbles: true, clientY: -200 }));
+    await fire(knob, new MouseEvent("pointermove", { bubbles: true, clientY: -200 }));
     expect(last()).toBe(100);
-    await fire(new MouseEvent("pointerup", { bubbles: true, clientY: -200 }));
-    onMasterVolumeChange.mockClear();
-    await fire(new MouseEvent("pointermove", { bubbles: true, clientY: 300 }));
-    expect(onMasterVolumeChange).not.toHaveBeenCalled();
+    await fire(knob, new MouseEvent("pointerup", { bubbles: true, clientY: -200 }));
+    onAppVolumeChange.mockClear();
+    await fire(knob, new MouseEvent("pointermove", { bubbles: true, clientY: 300 }));
+    expect(onAppVolumeChange).not.toHaveBeenCalled();
 
-    await fire(new WheelEvent("wheel", { bubbles: true, deltaY: -100 }));
+    await fire(knob, new WheelEvent("wheel", { bubbles: true, deltaY: -100 }));
     expect(last()).toBe(74);
-    await fire(new WheelEvent("wheel", { bubbles: true, deltaY: 100, shiftKey: true }));
+    await fire(knob, new WheelEvent("wheel", { bubbles: true, deltaY: 100, shiftKey: true }));
     expect(last()).toBe(71);
-    await fire(new MouseEvent("dblclick", { bubbles: true }));
+    await fire(knob, new MouseEvent("dblclick", { bubbles: true }));
     expect(last()).toBe(100);
     for (const [key, expected] of [["ArrowUp", 74], ["ArrowDown", 70], ["PageUp", 82], ["PageDown", 62], ["Home", 0], ["End", 100]] as const) {
-      await fire(new KeyboardEvent("keydown", { bubbles: true, key }));
+      await fire(knob, new KeyboardEvent("keydown", { bubbles: true, key }));
       expect(last(), key).toBe(expected);
     }
+
+    // The MIDI keyboard's knob is its own control: the app's value never moves with it.
+    await fire(midiKnob, new WheelEvent("wheel", { bubbles: true, deltaY: -100 }));
+    expect(lastMidi()).toBe(66);
+    expect(last()).toBe(100);
+    await fire(midiKnob, new KeyboardEvent("keydown", { bubbles: true, key: "End" }));
+    expect(lastMidi()).toBe(100);
     await act(async () => root.unmount());
   });
 

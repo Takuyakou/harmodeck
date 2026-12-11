@@ -74,6 +74,7 @@ import {allHarmonyDrills,getDrillMeta} from '../../domain/harmonyLab/curriculum/
 import type {HarmonyKey,HarmonyLabResumeTarget} from '../../domain/harmonyLab/types';
 import {candidateKeys,isLong,pickKey} from '../../domain/chordDojo/longProgression';
 import './chord-dojo.css';
+import { useScreenMenu } from '../../components/AppShell';
 
 /** P27-03: 和声ラボ with no remembered practice opens the first drill of the 17-unit catalog (Unit 1). */
 const FIRST_HARMONY_DRILL=allHarmonyDrills()[0]!;
@@ -98,6 +99,8 @@ export function ChordDojoView({ideas,initialTarget,initialRecent}:Props){
  const collection=useMemo(()=>collectVault(ideas,new Date().toISOString()),[ideas]);
  const [masterChoice,setMasterChoice]=useState<Master251EntryChoice>();
  const [file,setFile]=useState<DojoStore>(runtime.file),[screen,setScreen]=useState<'home'|'practice'|'finish'|'choose'|'master251'|'endless'|'ear'|'original'|'voicing-drill'|'harmony-lab'|'harmony-lab-unit'|'harmony-lab-cof'>('home'),[endlessId,setEndlessId]=useState<string>(),[drillSetId,setDrillSetId]=useState<string>(),[originalCfg,setOriginalCfg]=useState<{id:string;shift:number;random?:boolean;key?:number;stage?:'see'|'recall'}>(),[choose,setChoose]=useState<Choice>('shape'),[practiceFrom,setPracticeFrom]=useState<Choice>();
+ // V433 U23: the header's name goes back here only from an inner screen.
+ useScreenMenu(screen==='home');
  const [standardJump,setStandardJump]=useState<'original'|'jazz-progressions'|undefined>(),[earInitialView,setEarInitialView]=useState<'records'|undefined>(),[drillStart,setDrillStart]=useState<{key?:number;stage?:'see'|'recall';random?:boolean}>(),[drillStage,setDrillStage]=useState<1|2|3|4|undefined>();
  /** P27-01: the Harmony Lab's entry (a new attempt id per entry) and the 5度圏 key it was opened with. */
  const [harmonyEntry,setHarmonyEntry]=useState<HarmonyLabEntry>(),[cofKey,setCofKey]=useState<number>();

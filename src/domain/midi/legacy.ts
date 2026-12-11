@@ -371,7 +371,12 @@ export function buildWeightedWindows(
   const totalBeats = data.totalBars * barLengthBeats;
   const windows: WeightedWindow[] = [];
 
-  for (let startBeat = 0; startBeat < totalBeats; startBeat += durationBeats) {
+  // V433 F: each window used to scan every note (windows x notes; about 25 s for a 250,000-note
+  // file). The notes are put once into the windows they can touch, in the file's order, and each
+  // window still keeps exactly the notes `overlaps` accepts, in the same order as before.
+  const windowCandidates = noteIndicesByWindow(data, totalBeats, durationBeats);
+  let windowIndex = 0;
+  for (let startBeat = 0; startBeat < totalBeats; startBeat += durationBeats, windowIndex += 1) {
     const histogram = Array(12).fill(0) as number[];
     const bassHistogram = Array(12).fill(0) as number[];
     let totalWeight = 0;
@@ -379,9 +384,9 @@ export function buildWeightedWindows(
     let noteCount = 0;
     const startTick = startBeat * data.ticksPerBeat;
     const endTick = (startBeat + durationBeats) * data.ticksPerBeat;
-    const overlapping = data.notes.filter((note) =>
-      overlaps(note, startTick, endTick),
-    );
+    const overlapping = (windowCandidates[windowIndex] ?? [])
+      .map((index) => data.notes[index]!)
+      .filter((note) => overlaps(note, startTick, endTick));
     const simultaneityBonus = overlapping.length >= 3 ? 1.2 : 1;
 
     for (const note of overlapping) {
@@ -851,6 +856,28 @@ function averageSimultaneity(notes: TimedNote[]): number {
     starts.set(note.startTick, (starts.get(note.startTick) ?? 0) + 1);
   }
   return average([...starts.values()]);
+}
+
+/** V433 F: for each window, the indices (ascending) of the notes that may overlap it, one window of slack on each side. */
+function noteIndicesByWindow(data: MidiSongData, totalBeats: number, durationBeats: number): number[][] {
+  let windowCount = 0;
+  for (let startBeat = 0; startBeat < totalBeats; startBeat += durationBeats) windowCount += 1;
+  const buckets: number[][] = Array.from({ length: windowCount }, () => []);
+  if (windowCount === 0) return buckets;
+  const windowTicks = durationBeats * data.ticksPerBeat;
+  if (!(windowTicks > 0)) return buckets.map(() => data.notes.map((_, index) => index));
+  data.notes.forEach((note, index) => {
+    const endTick = note.startTick + note.durationTick;
+    if (!Number.isFinite(note.startTick) || !Number.isFinite(endTick)) {
+      // Leave odd notes to the exact check in every window, as before.
+      for (const bucket of buckets) bucket.push(index);
+      return;
+    }
+    const first = Math.max(0, Math.floor(note.startTick / windowTicks) - 1);
+    const last = Math.min(windowCount - 1, Math.ceil(endTick / windowTicks));
+    for (let window = first; window <= last; window += 1) buckets[window]!.push(index);
+  });
+  return buckets;
 }
 
 function overlaps(note: TimedNote, startTick: number, endTick: number): boolean {

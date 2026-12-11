@@ -102,6 +102,7 @@ import { buildHandSlots, slotDegree } from "../voicingPractice/handSlots";
 import { computeNextMoves, fixedFingerSlots, handMoveSummary, movementInterval, type FingerMovement } from "../voicingPractice/nextMove";
 import { isBlack, nextShapeRanges, type MiniKeyboardRange } from "../voicingPractice/nextShape";
 import { ChordName } from "../components/ChordName";
+import { useScreenMenu } from "../components/AppShell";
 
 const ALL_PITCH_CLASSES = Object.freeze(Array.from({ length: 12 }, (_, index) => index));
 const EMPTY_NOTES: readonly number[] = Object.freeze([]);
@@ -440,6 +441,8 @@ export function ProgressionVoicingPracticeView({
   const targetKey = transposition?.ok ? transposition.targetKey : sourceKey;
   const keyOptions = sourceKey ? keyCatalogForMode(sourceKey.mode) : [];
   const progressionLoaded = Boolean(snapshots && Object.values(snapshots).some(Boolean));
+  // V433 U23: the picker is Voicing Loop's menu; the header's name goes back to it from a practice.
+  useScreenMenu(!progressionLoaded);
   const activeTempoOrigin = sourceSnapshot && vaultProgressions.find((candidate) =>
     candidate.sourceReference.ideaId === sourceSnapshot.source.reference.ideaId
     && candidate.sourceReference.blockId === sourceSnapshot.source.reference.blockId)?.tempoOrigin;

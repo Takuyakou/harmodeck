@@ -1,3 +1,4 @@
+import { parseKeyName } from "../keyName";
 import type { ChordSymbol } from "../types";
 
 export type RomanNumeralConfidence = "high" | "medium" | "low";
@@ -8,28 +9,10 @@ export interface RomanNumeralHint {
   confidence: RomanNumeralConfidence;
 }
 
-const noteToPitchClass: Record<string, number> = {
-  C: 0,
-  "C#": 1,
-  Db: 1,
-  D: 2,
-  "D#": 3,
-  Eb: 3,
-  E: 4,
-  F: 5,
-  "F#": 6,
-  Gb: 6,
-  G: 7,
-  "G#": 8,
-  Ab: 8,
-  A: 9,
-  "A#": 10,
-  Bb: 10,
-  B: 11,
-};
-
 const majorNumerals = ["I", "bII", "II", "bIII", "III", "IV", "#IV", "V", "bVI", "VI", "bVII", "VII"];
-const minorNumerals = ["i", "bII", "ii", "III", "iv", "V", "VI", "bVII", "VII", "i", "bII", "ii"];
+// V433 review #4: one numeral for each of the 12 semitones above the tonic, counted from the natural minor
+// (III, VI, VII without a flat; the raised ones with #). It had 9 distinct steps and slid from the 4th on.
+const minorNumerals = ["i", "bII", "ii", "III", "#III", "iv", "#iv", "v", "VI", "#VI", "VII", "#VII"];
 
 export function romanNumeralHint(
   chord: ChordSymbol,
@@ -52,13 +35,9 @@ export function romanNumeralHint(
 }
 
 function parseKey(value: string | undefined): { root: number; minor: boolean } | undefined {
-  if (!value) return undefined;
-  const match = /^([A-G](?:#|b)?)(?:\s*(major|minor)|\s*(m))?$/i.exec(value.trim());
-  if (!match) return undefined;
-
-  const root = noteToPitchClass[match[1]];
-  if (root === undefined) return undefined;
-  return { root, minor: Boolean(match[2]?.toLowerCase() === "minor" || match[3]) };
+  // V433 review #37: the shared, case-sensitive key reader (`CM` is C major).
+  const parsed = parseKeyName(value);
+  return parsed ? { root: parsed.tonicPc, minor: parsed.mode === "minor" } : undefined;
 }
 
 function pitchClassName(value: number): string {

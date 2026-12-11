@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getAppBus } from "./audioBuses";
 import { audibleDelaySecondsFor, immediateAudioTime } from "./audibleClock";
 import { voiceChordForPreview } from "../domain/chordVoicing";
 import { previewNotesOfTimelineItem } from "../domain/voicing";
@@ -114,6 +115,16 @@ export function subscribePreviewStart(listener: PreviewStartListener): () => voi
 /** V431f A-2: the info of the last start, for callers the controller cannot carry it through. */
 export function getLastPreviewStartInfo(): PreviewStartInfo | undefined {
   return lastPreviewStartInfo;
+}
+
+/**
+ * V433 FIX1: read-only, for the hands-on measurement of the real app (`check` EXE): the booked first note and
+ * the delay the screen holds the line back by. It exposes nothing that changes a sound or a saved value.
+ */
+if (typeof window !== "undefined") {
+  (window as unknown as {
+    __lvPreviewStart?: () => { audioStartTime?: number; audibleDelaySeconds?: number } | undefined;
+  }).__lvPreviewStart = () => getLastPreviewStartInfo();
 }
 
 /**
@@ -258,12 +269,31 @@ export function toneGainFor(
   return Number.isFinite(gain) ? Math.min(1, Math.max(0, gain)) : 1;
 }
 
+/**
+ * V433 B1: the decoded samples a sound plays (the cache its instrument uses, nothing is decoded again), by MIDI key;
+ * the electric piano's at one velocity layer. The Voicing Loop adds them up to know how loud a card's chord will be.
+ */
+export async function previewSoundSamples(sound: PreviewSound, layer: number): Promise<ReadonlyMap<number, AudioBuffer>> {
+  const context = Tone.getContext();
+  if (sound === "piano") {
+    const buffers = await getPianoBuffers(context);
+    return new Map(Object.entries(buffers).map(([note, buffer]) => [Tone.Frequency(note).toMidi(), buffer]));
+  }
+  const buffers = await getElectricPianoBuffers(context);
+  return new Map(ELECTRIC_PIANO_MAPPING.keys.flatMap((key) => {
+    const buffer = buffers[`${key}-${layer}`];
+    return buffer ? [[key, buffer] as const] : [];
+  }));
+}
+
 let instrument: PreviewInstrument | undefined;
 let instrumentSound: MidiPreviewSound | undefined;
 // V431r A: one slow LFO, running for the app's lifetime; each instrument has its own Panner and eases the
 // modulation in, so the note's attack starts centred and never lands on a hard-panned gain.
 let electricLfo: Tone.LFO | undefined;
 let electricLfoContext: ReturnType<typeof Tone.getContext> | undefined;
+let electricLfoStartSeconds = 0;
+const ELECTRIC_LFO = { frequency: 3.3, depth: 0.4 } as const;
 let instrumentHasScheduledAudioEvents = false;
 /** V431g: the audio time the last booked note ends, and the instrument it was booked on. */
 let instrumentLastNoteEndSeconds: number | undefined;
@@ -614,9 +644,19 @@ function disposeWithOutput(target: PreviewInstrument): void {
 function ensureElectricLfo(context: ReturnType<typeof Tone.getContext>): Tone.LFO {
   if (electricLfo && electricLfoContext === context) return electricLfo;
   electricLfo?.dispose();
-  electricLfo = new Tone.LFO({ frequency: 3.3, min: -0.4, max: 0.4 }).start(Tone.immediate());
+  electricLfoStartSeconds = Tone.immediate();
+  electricLfo = new Tone.LFO({ frequency: ELECTRIC_LFO.frequency, min: -ELECTRIC_LFO.depth, max: ELECTRIC_LFO.depth }).start(electricLfoStartSeconds);
   electricLfoContext = context;
   return electricLfo;
+}
+
+/**
+ * V433 B2: where the electric piano's pan is at an audio time of the current context (the shared LFO's sine; an
+ * instrument's first 0.1 s eases in, so it is nearer the centre then). Undefined before the LFO runs.
+ */
+export function electricPianoPanAt(seconds: number): number | undefined {
+  if (!electricLfo || electricLfoContext !== Tone.getContext()) return undefined;
+  return ELECTRIC_LFO.depth * Math.sin(2 * Math.PI * ELECTRIC_LFO.frequency * (seconds - electricLfoStartSeconds));
 }
 
 /**
@@ -698,7 +738,8 @@ async function preparePreviewAudio(
     }
 
 
-    const output = new Tone.Gain(1).toDestination();
+    // V433 FIX1 §4: the preview's own output gain feeds the app bus (never the destination directly).
+    const output = new Tone.Gain(1).connect(getAppBus());
     let nextInstrument: PreviewInstrument;
     try {
       nextInstrument = sound === "piano" || sound === "electric-piano"
@@ -994,7 +1035,7 @@ export async function createCachedPianoInstrument(
     });
     try {
       if (output) sampler.connect(output);
-      else sampler.toDestination();
+      else sampler.connect(getAppBus());
       return sampler;
     } catch (error) {
       sampler.dispose();
@@ -1180,7 +1221,7 @@ export async function createElectricPianoInstrument(output?: Tone.ToneAudioNode)
       }));
     }
     if (output) panner.connect(output);
-    else panner.toDestination();
+    else panner.connect(getAppBus());
   } catch (error) {
     for (const sampler of samplers) sampler.dispose();
     lfo.disconnect(panDepth);
@@ -1273,7 +1314,7 @@ function createCleanBassInstrument(output?: Tone.ToneAudioNode): PreviewInstrume
       sustain: 0.12,
       release: 0.12,
     },
-  }).chain(highpass, lowpass, compressor, output ?? Tone.getDestination());
+  }).chain(highpass, lowpass, compressor, output ?? getAppBus());
   synth.volume.value = -6;
 
   return {
@@ -1308,7 +1349,7 @@ function createSingingReferenceInstrument(output?: Tone.ToneAudioNode): PreviewI
       sustain: 0.72,
       release: 0.18,
     },
-  }).chain(highpass, lowpass, output ?? Tone.getDestination());
+  }).chain(highpass, lowpass, output ?? getAppBus());
   synth.volume.value = -10;
 
   return {

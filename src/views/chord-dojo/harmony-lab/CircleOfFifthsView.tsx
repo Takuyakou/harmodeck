@@ -38,6 +38,7 @@ import { HoverTip } from "../../../components/ui";
 import { tallMarkScale, useStageFit } from "../tallKeyHeight";
 import { nextCofKey } from "./cofFlow";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
+import { useGlobalBpm } from "../../../components/GlobalBpmProvider";
 import {
   FLOW_AUTO_MS, flowStreak, flowStreakHit, flowStreakMiss, readFlowAuto, streakMilestone, writeFlowAuto,
 } from "./harmonyLabFlow";
@@ -61,6 +62,11 @@ const inputsDone = (session: CofSession): number =>
 export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const low = useLowWindow();
   const audio = useHarmonyLabAudio();
+  // V433 U24: the 5度圏's scale and chords go at the header's common BPM — a chord holds two beats, a scale
+  // note one (100 BPM: 1.2 s a chord, 0.6 s a note). How they sound (one at a time, the next stops the last) is
+  // unchanged; only the room between them follows the tempo.
+  const { bpm: commonBpm } = useGlobalBpm();
+  const beatMs = 60_000 / commonBpm;
   const [session, setSession] = useState<CofSession>(() => startCofSession(props.initialKey, newHarmonyAttemptId()));
   const [file, setFile] = useState<HarmonyLabFile>();
   const [error, setError] = useState<string>();
@@ -329,9 +335,9 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
           : result?.message ?? waitingText;
   const feedbackBadge = completed ? "1周しました" : feedbackStatus === "wrong" ? "もう一度" : feedbackStatus === "pass" ? "OK" : feedbackStatus === "tip" ? "ヒント" : `ステップ ${session.step}`;
 
-  const playScale = () => { void audio.playSequence("cof:scale", step1Notes.map((note) => [note]), { gapMs: 260 }); };
-  const playTriads = () => { void audio.playSequence("cof:triads", step2.map((item) => item.expectedVoicing), { gapMs: 520 }); };
-  const playCadence = () => { void audio.playSequence("cof:cadence", step3.map((item) => item.expectedVoicing), { gapMs: 620 }); };
+  const playScale = () => { void audio.playSequence("cof:scale", step1Notes.map((note) => [note]), { gapMs: beatMs }); };
+  const playTriads = () => { void audio.playSequence("cof:triads", step2.map((item) => item.expectedVoicing), { gapMs: beatMs * 2 }); };
+  const playCadence = () => { void audio.playSequence("cof:cadence", step3.map((item) => item.expectedVoicing), { gapMs: beatMs * 2 }); };
 
   // ---- WARM-01: the row of cards for the step in hand --------------------------------------------------------------
   const step2Functions = useMemo(() => harmonyStepFunctions(step2, key, "major"), [key, step2]);

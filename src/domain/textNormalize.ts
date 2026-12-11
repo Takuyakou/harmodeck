@@ -507,6 +507,8 @@ export interface NormalizeOptions {
 
 const FULL_WIDTH: Record<string, string> = {
   "｜": "|", "／": "/", "＃": "#", "♭": "b", "♯": "#", "　": " ",
+  // V433 FIX5: the rest of the full-width marks a rechord chart carries.
+  "＝": "=", "％": "%", "＿": "_", "＋": "+", "－": "-", "−": "-",
   "０": "0", "１": "1", "２": "2", "３": "3", "４": "4", "５": "5", "６": "6", "７": "7", "８": "8", "９": "9",
   "Ａ": "A", "Ｂ": "B", "Ｃ": "C", "Ｄ": "D", "Ｅ": "E", "Ｆ": "F", "Ｇ": "G", "Ｈ": "H", "Ｉ": "I", "Ｊ": "J",
   "Ｋ": "K", "Ｌ": "L", "Ｍ": "M", "Ｎ": "N", "Ｏ": "O", "Ｐ": "P", "Ｑ": "Q", "Ｒ": "R", "Ｓ": "S", "Ｔ": "T",
@@ -540,8 +542,11 @@ function readSettingKey(value: string): string | undefined {
   return `${root}${accidental} ${minor ? "minor" : "major"}`;
 }
 
-/** P25 V32: what one trimmed line sets, or undefined when it is not a setting line that reads. */
-function readSettingLine(trimmed: string): NormalizeSetting | undefined {
+/**
+ * P25 V32: what one trimmed line sets, or undefined when it is not a setting line that reads.
+ * V433 U20: exported so the batch intake can tell a `#` name from a setting line without reading it again.
+ */
+export function readSettingLine(trimmed: string): NormalizeSetting | undefined {
   const key = SETTING_KEY.exec(trimmed);
   if (key !== null) {
     const value = readSettingKey(key[1] ?? "");
@@ -560,14 +565,101 @@ export function isDegreeLike(token: string): boolean {
   return DEGREE_TOKEN.test(token) || DEGREE_LOWER.test(token);
 }
 const CHORD_ALIASES: ReadonlyArray<{ readonly pattern: RegExp; readonly replace: string }> = [
+  // V433 FIX5: the rechord spellings, mapped onto forms the one grammar already reads. Each one keeps the
+  // original text in the source; only the reading's label changes, as with the older aliases.
+  // `Gφ` / `C#Φ` / `Bø` → `Gm7b5` (a slash bass after it is left alone).
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)(?:φ|Φ|ø)(?![0-9])/g, replace: "$1$2m7b5" },
+  // `Am-5` / `Am♭5` / `Amb5` / `Am(-5)` / `Am(b5)` → `Adim`.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)m(?:\(-5\)|\(b5\)|-5|b5)/g, replace: "$1$2dim" },
+  // `Am7(b5)` already reads as written (label kept); only the hyphen spelling `Am7(-5)` needs the mapping.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)m7\(-5\)/g, replace: "$1$2m7b5" },
+  // `C7aug5` → `C7(#5)`; `aug7` already reads.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)7aug5/g, replace: "$1$27(#5)" },
+  // `CMa7` / `CMaj7` → `Cmaj7`.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)(?:Ma7|Maj7)/g, replace: "$1$2maj7" },
+  // `CM7add9` / `Cmaj7add9` → `CM9`; `Cm7add9` → `Cm9`.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)(?:M7|maj7)add9/g, replace: "$1$2M9" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)m7add9/g, replace: "$1$2m9" },
+  // `Csus2add9` → `Csus2` (the same notes); `Cadd2` → `Cadd9`.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)sus2add9/g, replace: "$1$2sus2" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)add2(?=$|[\s|/),])/g, replace: "$1$2add9" },
+  // `Csus47` / `C7sus` → `C7sus4`.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)sus47/g, replace: "$1$27sus4" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)7sus(?=$|[\s|/),])/g, replace: "$1$27sus4" },
+  // `Comit3` / `Bm7omit5` / `G#m7omit5` → `C(omit3)` / `Bm7(omit5)` (the parenthesised omissions already read).
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj|dim|aug|sus2|sus4|add9|6|7|9|11|13|m7|m9|M7|M9|7sus4)*?)(omit[35])(?=$|[\s|/),]|\()/g, replace: "$1$2($3)" },
+  // `C#7-9` / `E7+9` / `C#7-13` / `F#M9+11` → the parenthesised tensions the grammar reads. Chained spellings
+  // (`C#7-9-13`, `D7+5-9`) become one group of tensions first.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj)?7)-9-13/g, replace: "$1$2(b9,b13)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj)?7)\+5-9/g, replace: "$1$2(#5,b9)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj)?7)\+5\+9/g, replace: "$1$2(#5,#9)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj)?7)-9\+11/g, replace: "$1$2(b9,#11)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:M|maj)?(?:7|9|11|13))-9/g, replace: "$1$2(b9)" },
+  // `F7+9` already reads with its written label kept; only the `M7`/`M9` spellings need the mapping.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:M|maj)?(?:7|9|11|13))-13/g, replace: "$1$2(b13)" },
+  // `F7+11` already reads with its written label kept; the mapping is for the `M9`/`M11` spellings that do not.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj)?(?:9|11|13))\+11/g, replace: "$1$2(#11)" },
+  // A lone `X7+5` is already read as an altered fifth with its written label kept; only the chained spelling above is mapped.
   // `CM7` / `C△7` / `CΔ7` → `Cmaj7`
   { pattern: /(^|[\s|/(])([A-G](?:#|b)?)(?:M7|△7|Δ7)(?=$|[\s|/),])/g, replace: "$1$2maj7" },
   // `ConG` → `C/G`
   { pattern: /(^|[\s|/(])([A-G](?:#|b)?)on([A-G](?:#|b)?)(?=$|[\s|),])/g, replace: "$1$2/$3" },
   // `C-7` → `Cm7` (a hyphen right after the root, followed by a digit). P25-06 E2: it also applies after a
   // dash that separates two chords, so `C-7-F-7` reads as `Cm7 Fm7`.
-  { pattern: /(^|[\s|/(-])([A-G](?:#|b)?)-(\d)/g, replace: "$1$2m$3" },
+  // V433 FIX5: `-5` is not a minor third here (rechord uses `7-5`/`m-5` for the flat fifth; `m-5` is handled
+  // above, and a bare `C-5` stays unreadable rather than turning into a chord nobody wrote).
+  { pattern: /(^|[\s|/(-])([A-G](?:#|b)?)-([0-46-9])/g, replace: "$1$2m$3" },
+  // V433 FIX5: two parenthesised groups on one chord (`G7(b9)(13)`, `m7(9)(11)`) are one group of tensions;
+  // the grammar reads a comma-separated list.
+  { pattern: /\)\(/g, replace: "," },
 ];
+
+/**
+ * V433 FIX6: the spellings left after FIX5 (a 7 chord's `add13`, a half-diminished chord's tension, the triangle
+ * 9, the bracketed `+9`/`+5`). Applied only through the batch layer's fallback, never to a line that reads.
+ */
+const TOKEN_ONLY_ALIASES: ReadonlyArray<{ readonly pattern: RegExp; readonly replace: string }> = [
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj)?7[^\s|/,()]*?)add13/g, replace: "$1$2(13)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)m7-5(?=\()/g, replace: "$1$2m7b5" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)(?:Δ9|△9)/g, replace: "$1$2maj9" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)m7\(\+5\)/g, replace: "$1$2m7(#5)" },
+  { pattern: /\(\+9\)/g, replace: "(#9)" },
+  { pattern: /\(\+5\)/g, replace: "(#5)" },
+  // V433 FIX7: `omit` before the quality, after a tension group, or before `add9` — reordered onto the quality.
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)omit([35])((?:m|M|maj|dim|aug|sus2|sus4|add9|6|7|9|11|13|m7|m9|M7|M9|mM7|7sus4)+)/g, replace: "$1$2$4(omit$3)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?[^()\s|/,]*\([^()]*\))omit([35])/g, replace: "$1$2(omit$3)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?[^()\s|/,]*?)omit([35])add9/g, replace: "$1$2(omit$3,add9)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?[^()\s|/,]*?)omit([35])(?=$|[\s|/),=%_＝％＿A-G])/g, replace: "$1$2(omit$3)" },
+  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)m(?:\(-5\)|\(b5\)|-5|♭5)/g, replace: "$1$2dim" },
+];
+
+/**
+ * V433 FIX6/7: the same aliases with a wider head (`GDφ`, `E7+9E7-9`, `=======C#φ`): the boundary also accepts the
+ * character before a chord inside a run of chords, and the rhythm marks `=` `%` `_` (full-width too) right before
+ * it. Used only by the batch layer, and only for a block the plain reading refused.
+ */
+const WIDE_ALIASES = [...CHORD_ALIASES, ...TOKEN_ONLY_ALIASES].map((alias) => ({
+  pattern: new RegExp(alias.pattern.source.replace("(^|[\\s|/(])", "(^|[\\s|/(=%_＝％＿)]|[A-Za-z0-9])"), alias.pattern.flags),
+  replace: alias.replace,
+}));
+
+/** V433 FIX6: one batch block's text with the rechord aliases applied at every chord head (fallback only). */
+export function rechordAliasesWide(text: string): string {
+  let out = text;
+  for (const alias of WIDE_ALIASES) {
+    for (let guard = 0; guard < 400; guard += 1) {
+      alias.pattern.lastIndex = 0;
+      const match = alias.pattern.exec(out);
+      if (match === null) break;
+      const next = out.slice(0, match.index)
+        + alias.replace.replace("$1", match[1] ?? "").replace("$2", match[2] ?? "").replace("$3", match[3] ?? "").replace("$4", match[4] ?? "")
+        + out.slice(match.index + match[0].length);
+      if (next === out) break;
+      out = next;
+    }
+  }
+  return out;
+}
 
 interface BuiltLine {
   readonly text: string;

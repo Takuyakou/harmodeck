@@ -14,6 +14,7 @@ import { DrillListScreen } from "./DrillListScreen";
 import { DrillStageScreen } from "./DrillStageScreen";
 import type { DrillVaultProgression } from "../../domain/customDrill/vaultChart";
 import type { TextIntakeSeed } from "../../domain/customDrill/intake";
+import { useScreenMenu } from "../../components/AppShell";
 const EMPTY_VAULT_PROGRESSIONS: readonly DrillVaultProgression[] = [];
 
 type Screen =
@@ -24,6 +25,8 @@ type Screen =
 
 export function CustomDrillView({ homeRequest, setToast, vaultProgressions = EMPTY_VAULT_PROGRESSIONS, onOpenTextIntake }: { homeRequest: number; setToast: (message?: string, tone?: NotificationTone) => void; vaultProgressions?: readonly DrillVaultProgression[]; onOpenTextIntake?: (seed: TextIntakeSeed) => void }) {
   const [screen, setScreen] = useState<Screen>({ kind: "list" });
+  // V433 U23: the header's name goes back here only from an inner screen.
+  useScreenMenu(screen.kind === "list");
   const [file, setFile] = useState<CustomDrillFile>();
   const [error, setError] = useState<string>();
   const [filter, setFilter] = useState<DrillListFilter>("all");

@@ -33,8 +33,10 @@ async function renderShell(narrow: boolean) {
       openSettings={vi.fn()}
       copy={appCopy.ja}
       saveStatus="saved"
-      masterVolume={100}
-      onMasterVolumeChange={vi.fn()}
+      appVolume={100}
+      onAppVolumeChange={vi.fn()}
+      midiKeyboardVolume={100}
+      onMidiKeyboardVolumeChange={vi.fn()}
       bassPracticeAvailable
       pageTitle="ホーム"
     >

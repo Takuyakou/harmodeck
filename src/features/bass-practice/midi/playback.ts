@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getAppBus } from "../../../audio/audioBuses";
 import { audibleOutputLatency } from "../../../audio/audibleClock";
 import { createFreepatsBassInstrument, type BassPreviewInstrument } from "../application/freepatsBass";
 import { createPreviewInstrument, type PreviewInstrument } from "../../../audio/chordPreview";
@@ -6,7 +7,7 @@ import type { MidiBassNote } from "./model";
 export class MidiBassPlayback {
   private bass?:BassPreviewInstrument; private harmony?:PreviewInstrument; private click?:Tone.Synth;
   private generation=0; private timer?:ReturnType<typeof setTimeout>; private raf?:number;
-  async prepare() {const g=++this.generation;this.release();await Tone.start();const [bass,harmony]=await Promise.all([createFreepatsBassInstrument("finger"),createPreviewInstrument("electric-piano")]);if(g!==this.generation){bass.dispose();harmony.dispose();return false;}this.bass=bass;this.harmony=harmony;this.click=new Tone.Synth({oscillator:{type:"sine"},envelope:{attack:.001,decay:.03,sustain:0,release:.01}}).toDestination();this.click.volume.value=-20;return true;}
+  async prepare() {const g=++this.generation;this.release();await Tone.start();const [bass,harmony]=await Promise.all([createFreepatsBassInstrument("finger"),createPreviewInstrument("electric-piano")]);if(g!==this.generation){bass.dispose();harmony.dispose();return false;}this.bass=bass;this.harmony=harmony;this.click=new Tone.Synth({oscillator:{type:"sine"},envelope:{attack:.001,decay:.03,sustain:0,release:.01}}).connect(getAppBus());this.click.volume.value=-20;return true;}
   /** Absolute audio origin; no global Transport ownership or meter mutation. */
   start(notes:readonly MidiBassNote[],accompaniment:readonly MidiBassNote[],bpm:number,lengthBeats:number,click:boolean,onBeat:(beat:number)=>void,onEnded:()=>void, additionalDelayMs=0, beatsPerBar=4) {
     const origin=Tone.now()+additionalDelayMs/1000, delayMs=Math.max(0,(origin-Tone.immediate())*1000),seconds=60/bpm,g=this.generation;const start=performance.now()+delayMs;

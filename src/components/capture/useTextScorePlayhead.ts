@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from "react";
 import { getLastPreviewStartInfo } from "../../audio/chordPreview";
+import { playbackController } from "../../audio/playbackController";
 import type { TextTransport, TextTransportState } from "../../audio/textTransport";
 
 /** P24-05: the card's place in the bar; the new preview writes it as data, the old one as inline style. */
@@ -41,9 +42,13 @@ export function useTextScorePlayhead(
       }
       // V431i: only a running transport is held back by the preview's booking delay. A stopped or paused score
       // shows the seek position as it is (clicking bar 2 must light bar 2, not the bar a lead-time earlier).
-      const position = state.status === "playing"
-        ? Math.max(0, transport.position() - leadBeats)
-        : transport.position();
+      // V433 B3: until the first note is booked (the first play waits for the instrument), the transport already
+      // counts from the press; the line holds where the play starts instead of running ahead and jumping back.
+      const position = state.status !== "playing"
+        ? transport.position()
+        : playbackController.getState().status === "starting"
+          ? state.positionBeats
+          : Math.max(0, transport.position() - leadBeats);
       const barNumber = Math.min(bars, Math.max(1, Math.floor(position / beatsPerBar) + 1));
       const progress = Math.max(0, Math.min(1, (position - (barNumber - 1) * beatsPerBar) / beatsPerBar));
       if (!sourceMatches) { clear(); return; }

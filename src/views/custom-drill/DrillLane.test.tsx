@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DrillChartChord, DrillPackV1 } from "../../domain/customDrill/types";
 import type { DrillChordVoicing } from "../../domain/customDrill/voicing";
-import { ChartCards } from "./DrillLane";
+import { ChartCards, DrillMini, MINI_BARS } from "./DrillLane";
 
 /**
  * V420-UI-1: a chart card plays the chord's own model voicing (`[bass, ...rh]`) — the tone the
@@ -52,6 +52,40 @@ function render(overrides: RenderOverrides = {}) {
   ));
   return { root, cards: () => host.querySelectorAll<HTMLButtonElement>(".cd-chart .cd-chart-card") };
 }
+
+/** V433 U21: the list's small staff — four bars, grey bed plus the gold copy the hover's line clips. */
+describe("DrillMini (V433 U21)", () => {
+  const longComping = {
+    ...pack, pattern: { rh: ["X.X.|X..X", "X.X.|X..X", "X.X.|X..X", "X.X.|X..X", "X.X.|X..X"], lh: ["B...|B..."] },
+  } as DrillPackV1;
+
+  function renderMini(value: DrillPackV1) {
+    host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    act(() => root.render(<DrillMini pack={value} />));
+    return root;
+  }
+
+  it("draws the first four bars once in grey and once for the line", () => {
+    renderMini(longComping);
+    expect(MINI_BARS).toBe(4);
+    const rows = [...host.querySelectorAll<HTMLElement>(".cd-mini-base .cd-mini-row")];
+    // Eight 4/4 bars' worth of cells would be 5 bars here: the fifth bar is cut.
+    expect(rows[0]!.querySelectorAll("i")).toHaveLength(4 * 8);
+    expect(host.querySelectorAll(".cd-mini-lit .cd-mini-row")).toHaveLength(rows.length);
+    expect(host.querySelector(".cd-mini-head")).not.toBeNull();
+  });
+
+  it("runs the four bars at the drill's BPM, within 1.6 to 4 seconds", () => {
+    renderMini(longComping);
+    expect(host.querySelector<HTMLElement>(".cd-mini-wrap")!.style.getPropertyValue("--cd-mini-dur")).toBe("4s");
+    renderMini({ ...longComping, bpm: 300 } as DrillPackV1);
+    expect(host.querySelector<HTMLElement>(".cd-mini-wrap")!.style.getPropertyValue("--cd-mini-dur")).toBe("3.2s");
+    renderMini({ ...longComping, bpm: 30 } as DrillPackV1);
+    expect(host.querySelector<HTMLElement>(".cd-mini-wrap")!.style.getPropertyValue("--cd-mini-dur")).toBe("4s");
+  });
+});
 
 describe("ChartCards (V420-UI-1 item 15)", () => {
   it("plays the card's model voicing when it is pressed", () => {

@@ -1,5 +1,17 @@
 # Changelog
 
+## 4.3.3 - 2026-12-11
+
+- **Volume**: the volume is two knobs in the header, one for the app's sound and one for the MIDI keyboard's, each with its own mute switch; changing the volume no longer clicks.
+- **Deck export**: 書き出す writes what the Deck shows as `harmodeck-progressions.json` (format `harmodeck.progressions` version 1, see [the contract](docs/contracts/harmodeck-progressions-v1.md)) and one MIDI file per progression into a new folder under the chosen one.
+- **Saving**: the MIDI screens get 解析して保存 and Ctrl+Enter; the text screen saves many progressions at once (blocks separated by `---`, `.txt` and `.md` can be dropped).
+- **Text intake**: rechord spellings are read (φ, -5, +9, omit, Δ, `=` `%` `_` rhythm marks, bars of up to 16 parts); a rechord Markdown export is split into one progression per entry, with the likes filter and the rechord No., poster, date and likes in the memo; an entry that cannot be read can be jumped to with その行へ.
+- **Audio**: the Voicing Loop's electric piano plays a card whose chord would pass 0.9 quieter, so the soft clip rounds nothing; the MIDI keyboard's soft clip passes everyday playing untouched and a strike past 0.9 lowers the level instead; the text intake and the progression editor start the playhead with the first chord's sound.
+- **Screens**: the header's mode name goes back to that mode's menu; Custom Drill's list card runs its small staff on hover; the model playback shows a playing state; the Harmony Lab examples follow the common BPM and the ear practice plays one chord per bar; the Harmony Lab picker answers the pointer at once; the Deck's ↑↓ stop on folder headers too.
+- **Practice**: the Lv6 key recheck result shows its own count, right/wrong and remaining keys; Master 2-5-1 does not record a lap whose BPM changed.
+- **Fixes**: live MIDI devices switched quickly no longer leave a connection behind; one Esc closes one window; Ctrl+C / Ctrl+S in the Deck; a 250,000-note MIDI file imports in under a second and a tempo of 0 stops with a reason; the key reader reads `CM` as C major, `ii7` searches as a minor seventh.
+- **Data**: v4.3.2 data opens as-is (`fileVersion` 1, `harmony-lab-v1.json`). Three storage keys are new (`loop-vault:midi-monitor-volume:v1`, `loop-vault:app-muted:v1`, `loop-vault:midi-monitor-muted:v2`); the earlier volume and mute keys are read and carried over. See [release notes](docs/release/v4.3.3/release-notes.md).
+
 ## 4.3.2 - 2026-12-10
 
 - **Deck**: the screen once called Vault is now Deck in the sidebar, header, search palette (found by deck and vault), buttons, dialogs and toasts; saved progressions stay as they are. ↑↓ walk the rows in screen order with folders open.

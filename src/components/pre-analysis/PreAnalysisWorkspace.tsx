@@ -74,7 +74,7 @@ import { findPreAnalysisMemory } from "../../storage/preAnalysisMemory";
 import { needsPreAnalysisReview } from "../../storage/preAnalysisSettings";
 import { applyPreAnalysisMemory } from "../../domain/preAnalysisParts/applyMemory";
 import { isUnusualMeter } from "../../domain/preAnalysisParts/meterReading";
-import { Button, HoverTip, IconButton, SegmentedControl } from "../ui";
+import { Button, HoverTip, IconButton, Kbd, SegmentedControl } from "../ui";
 import { PlayFilledIcon, StopFilledIcon } from "../icons";
 
 interface PreAnalysisWorkspaceProps {
@@ -88,6 +88,8 @@ interface PreAnalysisWorkspaceProps {
   onAddMidi: () => void;
   onRemoveSource: (sourceId: string) => void;
   onAnalyze: () => void;
+  /** V433 U19: the same analysis, then the whole song is saved without opening the result screen. */
+  onAnalyzeAndSave?: () => void;
   /** V420-UI-3: back to ①, dropping the added MIDI and everything the part screen built. */
   onCancel: () => void;
   onPlay?: () => void;
@@ -126,6 +128,7 @@ export function PreAnalysisWorkspace({
   onAddMidi,
   onRemoveSource,
   onAnalyze,
+  onAnalyzeAndSave,
   onCancel,
   onPlay,
   onStop,
@@ -572,10 +575,20 @@ export function PreAnalysisWorkspace({
     });
   }, []);
 
-  // Keyboard: ↑↓ part, 1 2 3 0 role, S solo, M mute, Space play, Enter analyse.
+  // Keyboard: ↑↓ part, 1 2 3 0 role, S solo, M mute, Space play, Enter analyse, Ctrl+Enter analyse and save.
   const keyHandlerRef = useRef<(event: KeyboardEvent) => void>();
   keyHandlerRef.current = (event) => {
-    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || isBackgroundKeyBlocked(event)) return;
+    if (event.defaultPrevented || isBackgroundKeyBlocked(event)) return;
+    // V433 U19: Ctrl+Enter is 「解析して保存」 — the same analysis, then the same whole-song save.
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key === "Enter") {
+      if (event.repeat) return;
+      if (!busy && analyzedCount > 0 && onAnalyzeAndSave) {
+        event.preventDefault();
+        onAnalyzeAndSave();
+      }
+      return;
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const target = event.target;
     if (target instanceof HTMLElement) {
       if (target.closest("input, select, textarea, [contenteditable='true']")) return;
@@ -1214,6 +1227,20 @@ export function PreAnalysisWorkspace({
         </div>
         {/* P23-31 P7 / V420-UI-3: 「詳しい設定」, 「キャンセル」, 「解析する」 in this order at the right; the warnings stay on the left. */}
         <Button variant="secondary" className="lv-pa-cancel" data-testid="pre-analysis-cancel" disabled={busy} onClick={onCancel}>キャンセル</Button>
+        {/* V433 U19: the quiet button left of 解析する — the same save the result screen's 曲全体を保存 makes. */}
+        {onAnalyzeAndSave ? (
+          <Button
+            variant="secondary"
+            className="lv-pa-save"
+            data-testid="pre-analysis-analyze-and-save"
+            disabled={busy || analyzedCount === 0}
+            onClick={onAnalyzeAndSave}
+            aria-describedby={analyzedCount === 0 ? "pre-analysis-disabled-reason" : undefined}
+          >
+            解析して保存
+            <Kbd className="lv-pa-save-kbd">Ctrl+Enter</Kbd>
+          </Button>
+        ) : null}
         <Button
           variant="primary"
           className="lv-pa-go"

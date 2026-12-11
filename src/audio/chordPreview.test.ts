@@ -784,10 +784,12 @@ describe("chord preview instruments", () => {
     const samplerCount = tone.samplers.length;
     const pannerCount = tone.panners.length;
     await previewMidiNotes([{ pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }], 120, "electric-piano");
-    // the caller-owned output, then the instrument's pan depth
-    expect(tone.gains).toHaveLength(gainsBefore + 2);
+    // V433 FIX1 §4: the caller-owned output, the shared app bus it joins (one per audio context), then the
+    // instrument's pan depth.
+    expect(tone.gains).toHaveLength(gainsBefore + 3);
     const output = tone.gains[gainsBefore]!;
-    const panDepth = tone.gains[gainsBefore + 1]!;
+    const appBus = tone.gains[gainsBefore + 1]!;
+    const panDepth = tone.gains[gainsBefore + 2]!;
     const active = tone.samplers.slice(samplerCount);
     const panner = tone.panners[pannerCount]!;
     // the last node of the chain is that gain: every layer Sampler joins the Panner, the Panner the caller's
@@ -795,6 +797,7 @@ describe("chord preview instruments", () => {
     for (const sampler of active) expect(sampler.connect).toHaveBeenCalledWith(panner);
     expect(panner.connect).toHaveBeenCalledWith(output);
     expect(panner.connect).toHaveBeenCalledOnce();
+    expect(output.connect).toHaveBeenCalledWith(appBus);
     expect(panDepth.connect).toHaveBeenCalledWith(panner.pan);
     expect(panDepth.connect).not.toHaveBeenCalledWith(output);
     // the depth starts at zero and ramps towards full; the exact easing time is the product's to tune
@@ -813,6 +816,8 @@ describe("chord preview instruments", () => {
     expect(panner.dispose).toHaveBeenCalledOnce();
     expect(panDepth.dispose).toHaveBeenCalledOnce();
     expect(output.dispose).toHaveBeenCalledOnce();
+    // The bus is the app's, not the preview's: it outlives every preview.
+    expect(appBus.dispose).not.toHaveBeenCalled();
     expect(output.gain.linearRampToValueAtTime).not.toHaveBeenCalled();
   });
 

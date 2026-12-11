@@ -503,6 +503,20 @@ export function advancedPlan(store: AdvancedStore, level: AdvancedCourseLevel, n
       if (plan !== undefined) return plan;
     }
     const evaluation = evaluateAdvancedLevel(store, level);
+    if (level === 6 && active.setId === "recheck") {
+      // review #27 (29): a key recheck reports its own questions; each rechecked key needs independent evidence.
+      const raw = blockReport(store, 6, "sameDay", active.itemIds, [active]);
+      const parts = raw.parts.map((part) => ({ ...part, pass: part.required, ok: part.evaluated === part.required && part.independentCorrect === part.required }));
+      return {
+        kind: "block-result",
+        level,
+        block: active.block,
+        setId: active.setId,
+        attemptId: active.attemptId,
+        evaluation,
+        report: { ...raw, parts, ok: raw.missingItemIds.length === 0 && parts.length > 0 && parts.every((part) => part.ok) },
+      };
+    }
     const report = active.group !== undefined
       ? ((active.block === "sameDay" ? evaluation.groups?.find((group) => group.group === active.group)?.sameDay : evaluation.groups?.find((group) => group.group === active.group)?.delay)
         ?? (active.block === "sameDay" ? evaluation.sameDay : evaluation.delay))

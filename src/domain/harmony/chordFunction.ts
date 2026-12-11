@@ -1,5 +1,6 @@
 import type { ChordSymbol } from "../types";
 import { functionAt, functionKind, type FunctionChord } from "../earPractice/degreeFunction";
+import { parseKeyName } from "../keyName";
 
 export type FunctionKind = "T" | "SD" | "SDm" | "D" | "";
 
@@ -43,17 +44,15 @@ const NOTE_PC = [0, 2, 4, 5, 7, 9, 11] as const;
 const relative = (rootPc: number, tonicPc: number) => mod12(rootPc - tonicPc);
 const keyOf = (chord: FunctionChordInput, key: FunctionKey | undefined) => chord.key ?? key;
 
-const KEY_PITCH: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 /**
  * P23-29: a key written the way `degreeOf` reads it (`C major`, `Eb major`, `F# minor`, `Am`) → the key this
  * module works with. Undefined when the text is not a key (then no role is drawn).
  */
 export function functionKeyOf(key: string | undefined): FunctionKey | undefined {
-  const match = /^([A-G])(#|b)?(?:\s*(major|minor)|\s*(m))?$/i.exec(key?.trim() ?? "");
-  if (!match) return undefined;
-  const tonicPc = (KEY_PITCH[match[1]!.toUpperCase()]! + (match[2] === "#" ? 1 : match[2] === "b" ? 11 : 0)) % 12;
-  return { tonicPc, mode: match[3]?.toLowerCase() === "minor" || match[4] ? "minor" : "major" };
+  // V433 review #37: the shared, case-sensitive key reader (`CM` is C major).
+  const parsed = parseKeyName(key);
+  return parsed ? { tonicPc: parsed.tonicPc, mode: parsed.mode } : undefined;
 }
 
 function toRelative(chord: FunctionChordInput, key: FunctionKey): FunctionChord | undefined {

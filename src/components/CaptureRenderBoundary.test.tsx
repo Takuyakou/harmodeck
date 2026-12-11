@@ -57,6 +57,25 @@ describe("CaptureRenderBoundary", () => {
     expect(host?.querySelector('[role="alert"]')).toBeNull();
     expect(host?.textContent).toContain("Recovered Capture");
   });
+
+  it("review #39: the reset button recovers even when the reset leaves the key as it was (a crash while idle)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let broken = true;
+    function MaybeBroken() {
+      if (broken) throw new Error("render failed");
+      return <p>Idle Capture</p>;
+    }
+    await render(
+      <CaptureRenderBoundary resetKey="idle" onReset={() => { broken = false; }}>
+        <MaybeBroken />
+      </CaptureRenderBoundary>,
+    );
+    const reset = [...host!.querySelectorAll<HTMLButtonElement>('[role="alert"] button')]
+      .find((button) => button.textContent === "MIDI選択へ戻る");
+    await act(async () => reset?.click());
+    expect(host?.querySelector('[role="alert"]')).toBeNull();
+    expect(host?.textContent).toContain("Idle Capture");
+  });
 });
 
 function BrokenCapture(): never {

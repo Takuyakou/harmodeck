@@ -551,6 +551,26 @@ describe("P23-45 advanced course screen", () => {
     view.unmount();
   });
 
+  it("review #27 (29): the Lv6 recheck result shows the recheck count and remaining keys, without the delayed check", async () => {
+    let store = createAdvancedStore();
+    const same = start(store, 6, "sameDay", OLD);
+    store = answer(same.store, same.attempt, OLD, (index) => index < 10);
+    const later = start(store, 6, "delay", AT);
+    store = clearAdvancedActive(answer(later.store, later.attempt, AT, (index) => index < 5));
+    const recheck = startAdvancedAttempt(store, { level: 6, block: "sameDay", setId: "recheck", itemIds: ["lv6-rc-10", "lv6-rc-11"] }, new Date(AT), { attemptId: "view-recheck" });
+    store = answer(recheck, recheck.attempts.find((attempt) => attempt.attemptId === "view-recheck")!, AT, (index) => index === 1);
+    seedAdvanced(store);
+    const view = mountAdvanced({ initialLevel: 6 });
+    await settle(view.container, ['[data-testid="advanced-result"]']);
+    const text = view.container.textContent ?? "";
+    expect(text).toContain("キーの再確認");
+    expect(text).toContain("1 / 2");
+    expect(text).toContain("未確認のキー: B♭");
+    expect(text).not.toContain("別の日");
+    expect(view.container.querySelector('[data-testid="advanced-start-delay"]')).toBeNull();
+    view.unmount();
+  });
+
   it("shows the three Lv8 groups and their separate progress", async () => {
     seedAdvanced(undefined);
     const view = mountAdvanced({ initialLevel: 8 });

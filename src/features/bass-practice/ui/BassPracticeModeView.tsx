@@ -28,6 +28,7 @@ import { useMemo } from "react";
 import { BasslinePracticeView, type BasslinePracticeViewProps } from "./BasslinePracticeView";
 import { RhythmPracticeView } from "./RhythmPracticeView";
 import { RootMotionPracticeView } from "./RootMotionPracticeView";
+import { useScreenMenu } from "../../../components/AppShell";
 
 /** P22-03 §1: the same names the Home's 「続きから」 uses to open one practice. */
 export type BassPracticeMode = "degree" | "rhythm" | "bassline" | "root-motion" | "midi";
@@ -145,6 +146,8 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
   ];
   // A practice asked for by name (the Home's 続きから, a saved progression, a chord-context handoff) skips the home.
   const [showHome, setShowHome] = useState(() => !isEnabled(initialMode) && !(enabledChordContextSnapshot && basslineEnabled));
+  // V433 U23: the header's name goes back to the home only from a practice.
+  useScreenMenu(showHome);
   useEffect(() => { if (isEnabled(initialMode)) setShowHome(false); }, [initialMode, degreeEnabled, rhythmEnabled, basslineEnabled, rootMotionEnabled, midiEnabled]);
   // P23-28 F8-1: the left menu's Bass Practice is pressed again while a practice is open — come back to the picking screen.
   const homeRequestRef = useRef(homeRequest);

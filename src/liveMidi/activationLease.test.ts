@@ -179,18 +179,40 @@ describe("LiveMidiOpenGate", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it("does not start another enter while close is pending", async () => {
+  // V433 review #18: an open asked for while closing runs once the close has finished (it was dropped).
+  it("runs an enter asked for during close after the close finishes", async () => {
+    const gate = new LiveMidiOpenGate();
+    let finishClose!: () => void;
+    let closed = false;
+    const close = gate.close(async () => {
+      await new Promise<void>((resolve) => { finishClose = resolve; });
+      closed = true;
+    });
+    const lateOpen = vi.fn(async (isCurrent: () => boolean) => {
+      expect(closed).toBe(true);
+      expect(isCurrent()).toBe(true);
+    });
+    const enterDuringClose = gate.enter(lateOpen);
+    const secondEnter = gate.enter(lateOpen);
+    await Promise.resolve();
+    expect(lateOpen).not.toHaveBeenCalled();
+    finishClose();
+    await Promise.all([close, enterDuringClose, secondEnter]);
+    expect(lateOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops an enter waiting on a close when another close is asked for", async () => {
     const gate = new LiveMidiOpenGate();
     let finishClose!: () => void;
     const close = gate.close(async () => {
       await new Promise<void>((resolve) => { finishClose = resolve; });
     });
     const lateOpen = vi.fn(async () => undefined);
-    const enterDuringClose = gate.enter(async () => lateOpen());
+    const enterDuringClose = gate.enter(lateOpen);
+    const closeAgain = gate.close(async () => undefined);
     await Promise.resolve();
-    expect(lateOpen).not.toHaveBeenCalled();
     finishClose();
-    await Promise.all([close, enterDuringClose]);
+    await Promise.all([close, enterDuringClose, closeAgain]);
     expect(lateOpen).not.toHaveBeenCalled();
   });
 });

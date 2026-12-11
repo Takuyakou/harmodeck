@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
 import { Modal } from "./Modal";
 import { Presence } from "./motion/Presence";
 import { TriangleAlert } from "lucide-react";
@@ -62,19 +62,8 @@ export function ConfirmDialog({
   const face = openFace.current;
   const leaving = !open;
 
-  // V431b §1: Esc must work even when the focus is not inside the panel yet (a drop opens the window from the
-  // drop zone); Modal's own Esc handler only sees keys that bubble through the panel.
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || busy) return;
-      event.preventDefault();
-      onCancel();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [busy, onCancel, open]);
-
+  // V431b §1 / review #39: Esc with the focus outside the panel (a drop opens the window from the drop zone) is
+  // Modal's too now, so one Esc runs once.
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
   // D4: with only 「取り消す」 and 「消える方」, the destructive one is the filled red button.
