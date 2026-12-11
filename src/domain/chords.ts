@@ -352,7 +352,7 @@ function parseChordLabelWithPolicy(label: string, allowExtendedText: boolean): C
         rest = "mMaj7" + rest.slice(minorMajor[0].length);
         if ((minorMajor[1] ?? minorMajor[2]) === "9") aliasTensions = ["9"];
       } else {
-        rest = rest.replace(/^-(?=\d|$)/, "m").replace(/^mi(?=\d|$)/, "m")
+        rest = rest.replace(/^-(?=[0-46-9]|$)/, "m").replace(/^mi(?=\d|$)/, "m")
           .replace(/^(?:m7\(b5\)|[øØ]7)$/, "m7b5")
           .replace(/^[°º]7$/, "dim7").replace(/^[Δ△]$/, "maj7")
           .replace(/^(?:\+7|aug7)$/i, "7(#5)");

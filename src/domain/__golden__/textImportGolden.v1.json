@@ -1,0 +1,8456 @@
+[
+ {
+  "input": "C",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C(b9)",
+     "written": "C(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C(#9)",
+     "written": "C(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C(#11)",
+     "written": "C(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C(b13)",
+     "written": "C(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C(9)",
+     "written": "C(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C(13)",
+     "written": "C(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C(#5)",
+     "written": "C(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm",
+     "written": "Cm",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(b9)",
+     "written": "Cm(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(#9)",
+     "written": "Cm(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(#11)",
+     "written": "Cm(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(b13)",
+     "written": "Cm(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(9)",
+     "written": "Cm(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(13)",
+     "written": "Cm(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(#5)",
+     "written": "Cm(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7",
+     "written": "C7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7(b9)",
+     "written": "C7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7(#9)",
+     "written": "C7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7(#11)",
+     "written": "C7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7(b13)",
+     "written": "C7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7(9)",
+     "written": "C7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7(13)",
+     "written": "C7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7(#5)",
+     "written": "C7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7",
+     "written": "Cm7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7(b9)",
+     "written": "Cm7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7(#9)",
+     "written": "Cm7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7(#11)",
+     "written": "Cm7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7(b13)",
+     "written": "Cm7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7(9)",
+     "written": "Cm7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7(13)",
+     "written": "Cm7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7(#5)",
+     "written": "Cm7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7",
+     "written": "Cmaj7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM7(b9)",
+     "written": "CM7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM7(#9)",
+     "written": "CM7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM7(#11)",
+     "written": "CM7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM7(b13)",
+     "written": "CM7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM7(9)",
+     "written": "CM7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM7(13)",
+     "written": "CM7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM7(#5)",
+     "written": "CM7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cmaj7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7",
+     "written": "Cmaj7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cmaj7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7(b9)",
+     "written": "Cmaj7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cmaj7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7(#9)",
+     "written": "Cmaj7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cmaj7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7(#11)",
+     "written": "Cmaj7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cmaj7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7(b13)",
+     "written": "Cmaj7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cmaj7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7(9)",
+     "written": "Cmaj7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cmaj7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7(13)",
+     "written": "Cmaj7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cmaj7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cmaj7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7(#5)",
+     "written": "Cmaj7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim",
+     "written": "Cdim",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim(b9)",
+     "written": "Cdim(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim(#9)",
+     "written": "Cdim(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim(#11)",
+     "written": "Cdim(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim(b13)",
+     "written": "Cdim(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim(9)",
+     "written": "Cdim(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim(13)",
+     "written": "Cdim(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim(#5)",
+     "written": "Cdim(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim7",
+     "written": "Cdim7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim7(b9)",
+     "written": "Cdim7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim7(#9)",
+     "written": "Cdim7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim7(#11)",
+     "written": "Cdim7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim7(b13)",
+     "written": "Cdim7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim7(9)",
+     "written": "Cdim7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim7(13)",
+     "written": "Cdim7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cdim7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cdim7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cdim7(#5)",
+     "written": "Cdim7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7b5",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7b5"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7b5",
+     "written": "Cm7b5",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7b5(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7b5(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7b5(b9)",
+     "written": "Cm7b5(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7b5(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7b5(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7b5(#9)",
+     "written": "Cm7b5(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7b5(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7b5(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7b5(#11)",
+     "written": "Cm7b5(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7b5(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7b5(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7b5(b13)",
+     "written": "Cm7b5(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7b5(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7b5(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7b5(9)",
+     "written": "Cm7b5(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7b5(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7b5(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7b5(13)",
+     "written": "Cm7b5(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm7b5(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm7b5(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm7b5(#5)",
+     "written": "Cm7b5(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Caug",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Caug"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Caug",
+     "written": "Caug",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Caug(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Caug(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Caug(b9)",
+     "written": "Caug(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Caug(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Caug(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Caug(#9)",
+     "written": "Caug(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Caug(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Caug(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Caug(#11)",
+     "written": "Caug(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Caug(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Caug(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Caug(b13)",
+     "written": "Caug(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Caug(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Caug(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Caug(9)",
+     "written": "Caug(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Caug(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Caug(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Caug(13)",
+     "written": "Caug(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Caug(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Caug(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Caug(#5)",
+     "written": "Caug(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C6"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6",
+     "written": "C6",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C6(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6(b9)",
+     "written": "C6(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C6(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6(#9)",
+     "written": "C6(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C6(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6(#11)",
+     "written": "C6(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C6(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6(b13)",
+     "written": "C6(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C6(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6(9)",
+     "written": "C6(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C6(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6(13)",
+     "written": "C6(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C6(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6(#5)",
+     "written": "C6(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm6",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm6"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm6",
+     "written": "Cm6",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm6(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm6(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm6(b9)",
+     "written": "Cm6(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm6(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm6(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm6(#9)",
+     "written": "Cm6(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm6(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm6(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm6(#11)",
+     "written": "Cm6(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm6(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm6(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm6(b13)",
+     "written": "Cm6(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm6(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm6(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm6(9)",
+     "written": "Cm6(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm6(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm6(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm6(13)",
+     "written": "Cm6(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm6(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm6(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm6(#5)",
+     "written": "Cm6(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C9",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C9"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C9",
+     "written": "C9",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C9(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C9(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C9(b9)",
+     "written": "C9(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C9(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C9(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C9(#9)",
+     "written": "C9(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C9(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C9(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C9(#11)",
+     "written": "C9(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C9(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C9(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C9(b13)",
+     "written": "C9(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C9(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C9(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C9(9)",
+     "written": "C9(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C9(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C9(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C9(13)",
+     "written": "C9(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C9(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C9(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C9(#5)",
+     "written": "C9(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm9",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm9"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm9",
+     "written": "Cm9",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm9(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm9(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm9(b9)",
+     "written": "Cm9(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm9(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm9(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm9(#9)",
+     "written": "Cm9(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm9(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm9(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm9(#11)",
+     "written": "Cm9(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm9(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm9(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm9(b13)",
+     "written": "Cm9(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm9(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm9(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm9(9)",
+     "written": "Cm9(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm9(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm9(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm9(13)",
+     "written": "Cm9(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cm9(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cm9(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm9(#5)",
+     "written": "Cm9(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM9",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM9"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM9",
+     "written": "CM9",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM9(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM9(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM9(b9)",
+     "written": "CM9(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM9(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM9(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM9(#9)",
+     "written": "CM9(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM9(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM9(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM9(#11)",
+     "written": "CM9(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM9(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM9(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM9(b13)",
+     "written": "CM9(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM9(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM9(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM9(9)",
+     "written": "CM9(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM9(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM9(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM9(13)",
+     "written": "CM9(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CM9(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CM9(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "CM9(#5)",
+     "written": "CM9(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus2",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus2"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus2",
+     "written": "Csus2",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus2(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus2(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus2(b9)",
+     "written": "Csus2(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus2(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus2(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus2(#9)",
+     "written": "Csus2(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus2(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus2(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus2(#11)",
+     "written": "Csus2(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus2(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus2(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus2(b13)",
+     "written": "Csus2(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus2(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus2(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus2(9)",
+     "written": "Csus2(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus2(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus2(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus2(13)",
+     "written": "Csus2(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus2(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus2(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus2(#5)",
+     "written": "Csus2(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus4",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus4"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus4",
+     "written": "Csus4",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus4(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus4(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus4(b9)",
+     "written": "Csus4(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus4(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus4(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus4(#9)",
+     "written": "Csus4(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus4(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus4(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus4(#11)",
+     "written": "Csus4(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus4(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus4(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus4(b13)",
+     "written": "Csus4(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus4(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus4(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus4(9)",
+     "written": "Csus4(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus4(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus4(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus4(13)",
+     "written": "Csus4(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Csus4(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Csus4(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Csus4(#5)",
+     "written": "Csus4(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7sus4",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7sus4"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7sus4",
+     "written": "C7sus4",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7sus4(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7sus4(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7sus4(b9)",
+     "written": "C7sus4(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7sus4(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7sus4(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7sus4(#9)",
+     "written": "C7sus4(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7sus4(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7sus4(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7sus4(#11)",
+     "written": "C7sus4(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7sus4(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7sus4(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7sus4(b13)",
+     "written": "C7sus4(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7sus4(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7sus4(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7sus4(9)",
+     "written": "C7sus4(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7sus4(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7sus4(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7sus4(13)",
+     "written": "C7sus4(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7sus4(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7sus4(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7sus4(#5)",
+     "written": "C7sus4(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cadd9",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cadd9"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cadd9",
+     "written": "Cadd9",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cadd9(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cadd9(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cadd9(#11)",
+     "written": "Cadd9(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cadd9(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cadd9(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cadd9(b13)",
+     "written": "Cadd9(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cadd9(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cadd9(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cadd9(9)",
+     "written": "Cadd9(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cadd9(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cadd9(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cadd9(13)",
+     "written": "Cadd9(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Cadd9(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Cadd9(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cadd9(#5)",
+     "written": "Cadd9(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CmM7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CmM7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(maj7)",
+     "written": "CmM7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CmM7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CmM7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(maj7)(b9)",
+     "written": "CmM7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CmM7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CmM7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(maj7)(#9)",
+     "written": "CmM7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CmM7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CmM7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(maj7)(#11)",
+     "written": "CmM7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CmM7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CmM7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(maj7)(b13)",
+     "written": "CmM7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CmM7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CmM7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(maj9)",
+     "written": "CmM7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CmM7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CmM7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(maj7)(13)",
+     "written": "CmM7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "CmM7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "CmM7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cm(maj7)(#5)",
+     "written": "CmM7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#",
+     "written": "C#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#(b9)",
+     "written": "C#(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#(#9)",
+     "written": "C#(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#(#11)",
+     "written": "C#(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#(b13)",
+     "written": "C#(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#(9)",
+     "written": "C#(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#(13)",
+     "written": "C#(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#(#5)",
+     "written": "C#(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m",
+     "written": "C#m",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m(b9)",
+     "written": "C#m(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m(#9)",
+     "written": "C#m(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m(#11)",
+     "written": "C#m(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m(b13)",
+     "written": "C#m(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m(9)",
+     "written": "C#m(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m(13)",
+     "written": "C#m(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m(#5)",
+     "written": "C#m(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7",
+     "written": "C#7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7(b9)",
+     "written": "C#7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7(#9)",
+     "written": "C#7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7(#11)",
+     "written": "C#7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7(b13)",
+     "written": "C#7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7(9)",
+     "written": "C#7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7(13)",
+     "written": "C#7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7(#5)",
+     "written": "C#7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7",
+     "written": "C#m7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7(b9)",
+     "written": "C#m7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7(#9)",
+     "written": "C#m7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7(#11)",
+     "written": "C#m7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7(b13)",
+     "written": "C#m7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7(9)",
+     "written": "C#m7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7(13)",
+     "written": "C#m7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7(#5)",
+     "written": "C#m7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#M7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7",
+     "written": "C#maj7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#M7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#M7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#M7(b9)",
+     "written": "C#M7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#M7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#M7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#M7(#9)",
+     "written": "C#M7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#M7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#M7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#M7(#11)",
+     "written": "C#M7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#M7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#M7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#M7(b13)",
+     "written": "C#M7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#M7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#M7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#M7(9)",
+     "written": "C#M7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#M7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#M7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#M7(13)",
+     "written": "C#M7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#M7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#M7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#M7(#5)",
+     "written": "C#M7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#maj7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7",
+     "written": "C#maj7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#maj7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7(b9)",
+     "written": "C#maj7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#maj7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7(#9)",
+     "written": "C#maj7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#maj7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7(#11)",
+     "written": "C#maj7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#maj7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7(b13)",
+     "written": "C#maj7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#maj7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7(9)",
+     "written": "C#maj7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#maj7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7(13)",
+     "written": "C#maj7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#maj7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#maj7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#maj7(#5)",
+     "written": "C#maj7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim",
+     "written": "C#dim",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim(b9)",
+     "written": "C#dim(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim(#9)",
+     "written": "C#dim(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim(#11)",
+     "written": "C#dim(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim(b13)",
+     "written": "C#dim(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim(9)",
+     "written": "C#dim(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim(13)",
+     "written": "C#dim(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim(#5)",
+     "written": "C#dim(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim7",
+     "written": "C#dim7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim7(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim7(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim7(b9)",
+     "written": "C#dim7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim7(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim7(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim7(#9)",
+     "written": "C#dim7(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim7(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim7(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim7(#11)",
+     "written": "C#dim7(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim7(b13)",
+     "written": "C#dim7(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim7(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim7(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim7(9)",
+     "written": "C#dim7(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim7(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim7(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim7(13)",
+     "written": "C#dim7(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#dim7(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#dim7(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#dim7(#5)",
+     "written": "C#dim7(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7b5",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7b5"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7b5",
+     "written": "C#m7b5",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7b5(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7b5(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7b5(b9)",
+     "written": "C#m7b5(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7b5(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7b5(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7b5(#9)",
+     "written": "C#m7b5(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7b5(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7b5(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7b5(#11)",
+     "written": "C#m7b5(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7b5(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7b5(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7b5(b13)",
+     "written": "C#m7b5(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7b5(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7b5(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7b5(9)",
+     "written": "C#m7b5(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7b5(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7b5(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7b5(13)",
+     "written": "C#m7b5(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m7b5(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m7b5(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m7b5(#5)",
+     "written": "C#m7b5(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#aug",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#aug"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#aug",
+     "written": "C#aug",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#aug(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#aug(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#aug(b9)",
+     "written": "C#aug(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#aug(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#aug(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#aug(#9)",
+     "written": "C#aug(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#aug(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#aug(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#aug(#11)",
+     "written": "C#aug(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#aug(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#aug(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#aug(b13)",
+     "written": "C#aug(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#aug(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#aug(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#aug(9)",
+     "written": "C#aug(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#aug(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#aug(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#aug(13)",
+     "written": "C#aug(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#aug(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#aug(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#aug(#5)",
+     "written": "C#aug(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#6",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#6"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#6",
+     "written": "C#6",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#6(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#6(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#6(b9)",
+     "written": "C#6(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#6(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#6(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#6(#9)",
+     "written": "C#6(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#6(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#6(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#6(#11)",
+     "written": "C#6(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#6(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#6(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#6(b13)",
+     "written": "C#6(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#6(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#6(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#6(9)",
+     "written": "C#6(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#6(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#6(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#6(13)",
+     "written": "C#6(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#6(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#6(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#6(#5)",
+     "written": "C#6(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m6",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m6"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m6",
+     "written": "C#m6",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m6(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m6(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m6(b9)",
+     "written": "C#m6(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m6(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m6(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m6(#9)",
+     "written": "C#m6(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m6(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m6(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m6(#11)",
+     "written": "C#m6(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m6(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m6(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m6(b13)",
+     "written": "C#m6(b13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m6(9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m6(9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m6(9)",
+     "written": "C#m6(9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m6(13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m6(13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m6(13)",
+     "written": "C#m6(13)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#m6(#5)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#m6(#5)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#m6(#5)",
+     "written": "C#m6(#5)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#9",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#9"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#9",
+     "written": "C#9",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#9(b9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#9(b9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#9(b9)",
+     "written": "C#9(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#9(#9)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#9(#9)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#9(#9)",
+     "written": "C#9(#9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#9(#11)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#9(#11)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#9(#11)",
+     "written": "C#9(#11)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7/E",
+     "written": "C7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7/G",
+     "written": "C7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7/Bb",
+     "written": "C7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7/F#",
+     "written": "C7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7/E",
+     "written": "C#7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7/G",
+     "written": "C#7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7/Bb",
+     "written": "C#7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C#7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "C#7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C#7/F#",
+     "written": "C#7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Db7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Db7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Db7/E",
+     "written": "Db7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Db7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Db7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Db7/G",
+     "written": "Db7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Db7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Db7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Db7/Bb",
+     "written": "Db7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Db7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Db7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Db7/F#",
+     "written": "Db7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "D7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "D7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "D7/E",
+     "written": "D7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "D7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "D7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "D7/G",
+     "written": "D7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "D7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "D7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "D7/Bb",
+     "written": "D7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "D7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "D7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "D7/F#",
+     "written": "D7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Eb7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Eb7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Eb7/E",
+     "written": "Eb7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Eb7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Eb7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Eb7/G",
+     "written": "Eb7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Eb7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Eb7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Eb7/Bb",
+     "written": "Eb7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Eb7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Eb7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Eb7/F#",
+     "written": "Eb7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "E7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "E7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "E7/E",
+     "written": "E7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "E7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "E7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "E7/G",
+     "written": "E7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "E7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "E7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "E7/Bb",
+     "written": "E7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "E7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "E7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "E7/F#",
+     "written": "E7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "F7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F7/E",
+     "written": "F7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "F7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F7/G",
+     "written": "F7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "F7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F7/Bb",
+     "written": "F7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "F7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F7/F#",
+     "written": "F7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F#7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "F#7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F#7/E",
+     "written": "F#7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F#7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "F#7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F#7/G",
+     "written": "F#7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F#7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "F#7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F#7/Bb",
+     "written": "F#7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F#7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "F#7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F#7/F#",
+     "written": "F#7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "G7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "G7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "G7/E",
+     "written": "G7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "G7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "G7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "G7/G",
+     "written": "G7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "G7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "G7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "G7/Bb",
+     "written": "G7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "G7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "G7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "G7/F#",
+     "written": "G7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Ab7/E",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Ab7/E"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Ab7/E",
+     "written": "Ab7/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Ab7/G",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Ab7/G"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Ab7/G",
+     "written": "Ab7/G",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Ab7/Bb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Ab7/Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Ab7/Bb",
+     "written": "Ab7/Bb",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Ab7/F#",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 4,
+   "bars": [
+    [
+     "Ab7/F#"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Ab7/F#",
+     "written": "Ab7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "| C | G | Am | F |",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "C"
+    ],
+    [
+     "G"
+    ],
+    [
+     "Am"
+    ],
+    [
+     "F"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G",
+     "written": "G",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Am",
+     "written": "Am",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "F",
+     "written": "F",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C G Am F",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "C"
+    ],
+    [
+     "G"
+    ],
+    [
+     "Am"
+    ],
+    [
+     "F"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G",
+     "written": "G",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Am",
+     "written": "Am",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "F",
+     "written": "F",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C|G|Am|F",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "C"
+    ],
+    [
+     "G"
+    ],
+    [
+     "Am"
+    ],
+    [
+     "F"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G",
+     "written": "G",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Am",
+     "written": "Am",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "F",
+     "written": "F",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "| Dm7 | G7 | Cmaj7 | Cmaj7 |",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "Dm7"
+    ],
+    [
+     "G7"
+    ],
+    [
+     "Cmaj7"
+    ],
+    [
+     "Cmaj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Dm7",
+     "written": "Dm7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G7",
+     "written": "G7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Cmaj7",
+     "written": "Cmaj7",
+     "startBeat": 8,
+     "durationBeats": 8,
+     "startTick": 7680,
+     "durationTicks": 7680
+    }
+   ]
+  }
+ },
+ {
+  "input": "C % | Dm %",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "C",
+     "%"
+    ],
+    [
+     "Dm",
+     "%"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Dm",
+     "written": "Dm",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C = | G7 =",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "C",
+     "="
+    ],
+    [
+     "G7",
+     "="
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G7",
+     "written": "G7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C _ | G7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "C",
+     "_"
+    ],
+    [
+     "G7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 2,
+     "startTick": 0,
+     "durationTicks": 1920
+    },
+    {
+     "label": "G7",
+     "written": "G7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "<\nC|G7\n>",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "C"
+    ],
+    [
+     "G7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G7",
+     "written": "G7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C Dm G7 C",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "C"
+    ],
+    [
+     "Dm"
+    ],
+    [
+     "G7"
+    ],
+    [
+     "C"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Dm",
+     "written": "Dm",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G7",
+     "written": "G7",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "| C D E | F G A B |",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "C",
+     "D",
+     "E"
+    ],
+    [
+     "F",
+     "G",
+     "A",
+     "B"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 2,
+     "startTick": 0,
+     "durationTicks": 1920
+    },
+    {
+     "label": "D",
+     "written": "D",
+     "startBeat": 2,
+     "durationBeats": 1,
+     "startTick": 1920,
+     "durationTicks": 960
+    },
+    {
+     "label": "E",
+     "written": "E",
+     "startBeat": 3,
+     "durationBeats": 1,
+     "startTick": 2880,
+     "durationTicks": 960
+    },
+    {
+     "label": "F",
+     "written": "F",
+     "startBeat": 4,
+     "durationBeats": 1,
+     "startTick": 3840,
+     "durationTicks": 960
+    },
+    {
+     "label": "G",
+     "written": "G",
+     "startBeat": 5,
+     "durationBeats": 1,
+     "startTick": 4800,
+     "durationTicks": 960
+    },
+    {
+     "label": "A",
+     "written": "A",
+     "startBeat": 6,
+     "durationBeats": 1,
+     "startTick": 5760,
+     "durationTicks": 960
+    },
+    {
+     "label": "B",
+     "written": "B",
+     "startBeat": 7,
+     "durationBeats": 1,
+     "startTick": 6720,
+     "durationTicks": 960
+    }
+   ]
+  }
+ },
+ {
+  "input": "| Ｃ ｜ Ｇ ｜ Ａｍ ｜ Ｆ ｜",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "C"
+    ],
+    [
+     "G"
+    ],
+    [
+     "Am"
+    ],
+    [
+     "F"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G",
+     "written": "G",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Am",
+     "written": "Am",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "F",
+     "written": "F",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C6/9|F",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "C6/9"
+    ],
+    [
+     "F"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C6/9",
+     "written": "C6/9",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "F",
+     "written": "F",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Bb6/9/F|Eb",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "Bb6/9/F"
+    ],
+    [
+     "Eb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Bb6/9/F",
+     "written": "Bb6/9/F",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Eb",
+     "written": "Eb",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "A7onC#|Dm",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "A7onC#"
+    ],
+    [
+     "Dm"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "A7onC#",
+     "written": "A7onC#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Dm",
+     "written": "Dm",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "D7/F# Gm",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "D7/F#"
+    ],
+    [
+     "Gm"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "D7/F#",
+     "written": "D7/F#",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Gm",
+     "written": "Gm",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "# note\nDm|G7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "Dm"
+    ],
+    [
+     "G7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Dm",
+     "written": "Dm",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G7",
+     "written": "G7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Am|D7\n# second\nGmaj7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 12,
+   "bars": [
+    [
+     "Am"
+    ],
+    [
+     "D7"
+    ],
+    [
+     "Gmaj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Am",
+     "written": "Am",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "D7",
+     "written": "D7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Gmaj7",
+     "written": "Gmaj7",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "| Cmaj7 | Am7 | Dm7 | G7 |",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "Cmaj7"
+    ],
+    [
+     "Am7"
+    ],
+    [
+     "Dm7"
+    ],
+    [
+     "G7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cmaj7",
+     "written": "Cmaj7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Am7",
+     "written": "Am7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Dm7",
+     "written": "Dm7",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G7",
+     "written": "G7",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "Bm7b5|E7|Am7|Dm7|G7|Cmaj7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 24,
+   "bars": [
+    [
+     "Bm7b5"
+    ],
+    [
+     "E7"
+    ],
+    [
+     "Am7"
+    ],
+    [
+     "Dm7"
+    ],
+    [
+     "G7"
+    ],
+    [
+     "Cmaj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Bm7b5",
+     "written": "Bm7b5",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "E7",
+     "written": "E7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Am7",
+     "written": "Am7",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Dm7",
+     "written": "Dm7",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G7",
+     "written": "G7",
+     "startBeat": 16,
+     "durationBeats": 4,
+     "startTick": 15360,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Cmaj7",
+     "written": "Cmaj7",
+     "startBeat": 20,
+     "durationBeats": 4,
+     "startTick": 19200,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "F#m7-5|B7|Em7|A7|Dmaj7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 20,
+   "bars": [
+    [
+     "F#m7-5"
+    ],
+    [
+     "B7"
+    ],
+    [
+     "Em7"
+    ],
+    [
+     "A7"
+    ],
+    [
+     "Dmaj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F#m7-5",
+     "written": "F#m7-5",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "B7",
+     "written": "B7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Em7",
+     "written": "Em7",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "A7",
+     "written": "A7",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Dmaj7",
+     "written": "Dmaj7",
+     "startBeat": 16,
+     "durationBeats": 4,
+     "startTick": 15360,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C/E|F/G|G/B|C",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "C/E"
+    ],
+    [
+     "F/G"
+    ],
+    [
+     "G/B"
+    ],
+    [
+     "C"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C/E",
+     "written": "C/E",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "F/G",
+     "written": "F/G",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G/B",
+     "written": "G/B",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "| Cadd9 | G/B | Am7 | Fmaj7 |",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "Cadd9"
+    ],
+    [
+     "G/B"
+    ],
+    [
+     "Am7"
+    ],
+    [
+     "Fmaj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Cadd9",
+     "written": "Cadd9",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "G/B",
+     "written": "G/B",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Am7",
+     "written": "Am7",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Fmaj7",
+     "written": "Fmaj7",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "C7(b9)|F7(#11)|Bb7(b13)",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 12,
+   "bars": [
+    [
+     "C7(b9)"
+    ],
+    [
+     "F7(#11)"
+    ],
+    [
+     "Bb7(b13)"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C7(b9)",
+     "written": "C7(b9)",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "F7(#11)",
+     "written": "F7(#11)",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Bb7(b13)",
+     "written": "Bb7(b13)",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "AbM7|DbM7|GbM7|Bmaj7",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "Abmaj7"
+    ],
+    [
+     "Dbmaj7"
+    ],
+    [
+     "Gbmaj7"
+    ],
+    [
+     "Bmaj7"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "Abmaj7",
+     "written": "Abmaj7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Dbmaj7",
+     "written": "Dbmaj7",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Gbmaj7",
+     "written": "Gbmaj7",
+     "startBeat": 8,
+     "durationBeats": 4,
+     "startTick": 7680,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Bmaj7",
+     "written": "Bmaj7",
+     "startBeat": 12,
+     "durationBeats": 4,
+     "startTick": 11520,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ },
+ {
+  "input": "| C | % | % | % |",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "C"
+    ],
+    [
+     "%"
+    ],
+    [
+     "%"
+    ],
+    [
+     "%"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 0,
+     "durationBeats": 16,
+     "startTick": 0,
+     "durationTicks": 15360
+    }
+   ]
+  }
+ },
+ {
+  "input": "| _ | C | = | = |",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 16,
+   "bars": [
+    [
+     "_"
+    ],
+    [
+     "C"
+    ],
+    [
+     "="
+    ],
+    [
+     "="
+    ]
+   ],
+   "spans": [
+    {
+     "label": "C",
+     "written": "C",
+     "startBeat": 4,
+     "durationBeats": 12,
+     "startTick": 3840,
+     "durationTicks": 11520
+    }
+   ]
+  }
+ },
+ {
+  "input": "<\n| F7 | Bb |\n>",
+  "reading": {
+   "state": "VALID",
+   "canConvert": true,
+   "beatsPerBar": 4,
+   "scoreLengthBeats": 8,
+   "bars": [
+    [
+     "F7"
+    ],
+    [
+     "Bb"
+    ]
+   ],
+   "spans": [
+    {
+     "label": "F7",
+     "written": "F7",
+     "startBeat": 0,
+     "durationBeats": 4,
+     "startTick": 0,
+     "durationTicks": 3840
+    },
+    {
+     "label": "Bb",
+     "written": "Bb",
+     "startBeat": 4,
+     "durationBeats": 4,
+     "startTick": 3840,
+     "durationTicks": 3840
+    }
+   ]
+  }
+ }
+]

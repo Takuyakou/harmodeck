@@ -1,7 +1,8 @@
 /** V420-CD: the shape of a pack (the list's miniature) and the lane of its pattern. */
-import type { CSSProperties } from "react";
+import { memo, type CSSProperties } from "react";
 import { previewChord } from "../../audio/chordPreview";
 import type { PreviewSound } from "../../audio/chordPreview";
+import { beatsPerBarOf } from "../../domain/customDrill/chart";
 import type { DrillChartChord, DrillPackV1 } from "../../domain/customDrill/types";
 import type { DrillMarkKind } from "../../domain/customDrill/judge";
 import type { DrillChordVoicing } from "../../domain/customDrill/voicing";
@@ -12,8 +13,20 @@ import { keyPrefersFlats, noteName, parseDrillKey, parseNoteName } from "../../d
 import { displayDegreeLabel } from "../../ui/chordText";
 import { PracticeCard } from "../chord-dojo/PracticeFrame";
 
-/** The 1-bar miniature on a card: right hand (X > P) and left hand (B 5) strikes. */
-export function MiniPattern({ rows, slotsPerBeat }: { rows: readonly string[]; slotsPerBeat: number }) {
+/** V433 U21: how many bars the list's small staff shows. */
+export const MINI_BARS = 4;
+
+/** The small staff on a card: right hand (X > P) and left hand (B 5) strikes, the first bars of the pattern. */
+export function MiniPattern({ pattern, slotsPerBeat, bars = MINI_BARS }: {
+  readonly pattern: { readonly rh: readonly string[]; readonly lh?: readonly string[] };
+  readonly slotsPerBeat: number;
+  readonly bars?: number;
+}) {
+  const shown = Math.max(1, Math.min(bars, pattern.rh.length));
+  const rows = [
+    pattern.rh.slice(0, shown).join(" | "),
+    ...(pattern.lh === undefined ? [] : [pattern.lh.slice(0, shown).join(" | ")]),
+  ];
   return <span className="cd-mini" aria-hidden="true">
     {rows.map((row, r) => <span key={r} className="cd-mini-row" data-row={r}>
       {patternCells(row).map((ch, i) => <i key={i}
@@ -25,10 +38,18 @@ export function MiniPattern({ rows, slotsPerBeat }: { rows: readonly string[]; s
 }
 
 /** V420-CD-4: the single line as a miniature — the pitch as the height, `~` keeps it, `.` is a rest. */
-export function MiniLine({ lines }: { readonly lines: readonly string[] }) {
-  const tokens = lines.flatMap(lineTokens).slice(0, 16);
+export function MiniLine({ lines, beatsPerBar, slotsPerBeat, bars = MINI_BARS }: {
+  readonly lines: readonly string[];
+  readonly beatsPerBar: number;
+  readonly slotsPerBeat: number;
+  readonly bars?: number;
+}) {
+  const slotsPerBar = beatsPerBar * slotsPerBeat;
+  const shown = Math.max(1, Math.min(bars, lines.length));
+  const tokens = lines.flatMap(lineTokens).slice(0, slotsPerBar * shown);
   const pitches = tokens.map((token) => (token === "~" || token === "." ? undefined : parseNoteName(token)));
-  const lowest = Math.min(...pitches.filter((pitch): pitch is number => pitch !== undefined));
+  const known = pitches.filter((pitch): pitch is number => pitch !== undefined);
+  const lowest = known.length ? Math.min(...known) : 0;
   let last = 0;
   return <span className="cd-mini cd-mini-line" aria-hidden="true">
     {tokens.map((token, index) => {
@@ -39,6 +60,27 @@ export function MiniLine({ lines }: { readonly lines: readonly string[] }) {
     })}
   </span>;
 }
+
+/**
+ * V433 U21: the list's small staff. Resting it is grey; on the card's hover / focus-visible a line runs across the
+ * four bars at the drill's own BPM and the notes it has passed turn gold. Drawn twice (a grey bed and the same
+ * staff in gold, clipped at the line) so a hover never re-renders the card: the motion is CSS only, and the drawing
+ * is memoised by the pack so a list of 50 cards builds each staff once.
+ */
+export const DrillMini = memo(function DrillMini({ pack }: { readonly pack: DrillPackV1 }) {
+  const beatsPerBar = beatsPerBarOf(pack.timeSignature);
+  // Four bars at the drill's BPM, within the 1.6–4 s the list allows.
+  const bars = pack.kind === "comping" ? Math.min(MINI_BARS, pack.pattern.rh.length) : Math.min(MINI_BARS, pack.lines.length);
+  const seconds = Math.min(4, Math.max(1.6, (bars * beatsPerBar * 60) / pack.bpm));
+  const staff = () => (pack.kind === "comping"
+    ? <MiniPattern pattern={pack.pattern} slotsPerBeat={pack.slotsPerBeat} />
+    : <MiniLine lines={pack.lines} beatsPerBar={beatsPerBar} slotsPerBeat={pack.slotsPerBeat} />);
+  return <span className="cd-mini-wrap" data-mini-bars={bars} style={{ "--cd-mini-dur": `${seconds}s` } as CSSProperties}>
+    <span className="cd-mini-base">{staff()}</span>
+    <span className="cd-mini-lit">{staff()}</span>
+    <span className="cd-mini-head" aria-hidden="true" />
+  </span>;
+});
 
 export interface ChartCardsProps {
   readonly pack: DrillPackV1;

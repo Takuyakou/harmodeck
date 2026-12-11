@@ -24,11 +24,12 @@ import { appendCorrectionMetrics } from "../../storage/correctionMetricsStorage"
 import { registerClosePreparation } from "../../store/closePreparation";
 import { beatsPerBar as beatsPerBarFor } from "../../domain/midi/timing";
 import type { ChordSymbol, ChordTimelineItem, ProgressionBlockCandidate } from "../../domain/types";
-import { cardsInRange, type SaveRange } from "../../domain/correction/saveCandidate";
+import { cardsInRange, type SaveProblem, type SaveRange } from "../../domain/correction/saveCandidate";
 import { registerCloseBlocker } from "../../store/closeBlocker";
 import { wholeSongRange } from "../../domain/correction/sectionSave";
 import type { SaveKind } from "../../domain/correction/metrics";
 import { GearIcon, UndoIcon } from "../icons";
+import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 import { useCorrectionPlayback } from "./useCorrectionPlayback";
 import { useCorrectionShortcuts } from "./useCorrectionShortcuts";
 import { preferredScrollBehavior } from "../../ui/motion";
@@ -112,6 +113,10 @@ export interface CorrectionWorkspaceProps {
    * bottom right instead of a line inside the control bar, which used to re-flow the row and push the cards down.
    */
   onNotice: (message: string, tone: NotificationTone) => void;
+  /** V433 U19: the save form shows these reasons from the moment it opens (a quick save that could not save). */
+  initialSaveProblems?: readonly SaveProblem[];
+  /** V433 U19: Ctrl+Enter saved — the screen it belongs to decides where to go (the save is already made). */
+  onSaveByShortcut?: (saved: { readonly ideaId: string; readonly title: string; readonly whole: boolean }) => void;
 }
 
 export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
@@ -901,6 +906,19 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   ) : undefined;
   // P10.2 addendum 2 §1: with no range chosen, the whole song (first card's bar to last card's bar).
   const formRange = saveRange ?? wholeSongRange(present);
+  // V433 U19: with no card to save, Ctrl+Enter says so instead of doing nothing.
+  const noSaveRange = !progression && formRange === undefined;
+  useEffect(() => {
+    if (!noSaveRange) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter" || event.shiftKey || event.altKey) return;
+      if (event.repeat || event.isComposing || isBackgroundKeyBlocked(event) || document.querySelector("[role='menu']")) return;
+      event.preventDefault();
+      props.onNotice("保存できるカードがありません", "warning");
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [noSaveRange, props.onNotice]);
   /** Saved ranges get 「保存済み」; what is saved now is the last saved state (unsaved changes). */
   const markSaved = (ranges: readonly SaveRange[], kind: SaveKind) => {
     setSavedRanges((current) => new Set([...current, ...ranges.map(rangeKey)]));
@@ -1560,6 +1578,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               actions={props.save}
               onGoToCard={(cardId) => selectCard(present.cards.find((card) => card.id === cardId))}
               onSaved={() => markSaved([formRange], saveRange ? "range" : "whole")}
+              {...(props.initialSaveProblems ? { initialProblems: props.initialSaveProblems } : {})}
+              {...(props.onSaveByShortcut ? { onSavedByShortcut: props.onSaveByShortcut } : {})}
             />
           ) : <NoSaveRange />}
           </div>

@@ -4,22 +4,34 @@ import type {
 import { beatsPerBar } from "./timing";
 
 export function normalizeNotes(data: MidiSongData): NormalizedTimedNote[] {
+  // V433 F: the same result as before, without the per-note scans (a 250,000-note file with the
+  // sustain pedal took about a minute): each pitch's onsets and each track/channel's pedal events
+  // are sorted once and searched by halves.
   const byTrackPitch = new Map<string, TimedNote[]>();
   for (const note of data.notes) {
     const key = noteIdentity(note);
-    byTrackPitch.set(key, [...(byTrackPitch.get(key) ?? []), note]);
+    const list = byTrackPitch.get(key);
+    if (list) list.push(note);
+    else byTrackPitch.set(key, [note]);
   }
+  const onsetsByIdentity = new Map<string, number[]>();
+  for (const [key, notes] of byTrackPitch) {
+    onsetsByIdentity.set(key, notes.map((note) => note.startTick).sort((a, b) => a - b));
+  }
+  const pedals = pedalIndex(data);
+  const tracks = new Map<number, MidiSongData["tracks"][number]>();
+  for (const track of data.tracks) if (!tracks.has(track.index)) tracks.set(track.index, track);
   const deduplicated = [...byTrackPitch.values()].flatMap((notes) => deduplicate(notes));
   const lastBeat = data.totalBars * beatsPerBar(data.timeSignature);
   return deduplicated.map((note) => {
-    const track = data.tracks.find((entry) => entry.index === note.trackIndex);
+    const track = tracks.get(note.trackIndex);
     const startBeat = note.startTick / data.ticksPerBeat;
     const endBeat = (note.startTick + note.durationTick) / data.ticksPerBeat;
-    const nextOnset = (byTrackPitch.get(noteIdentity(note)) ?? [])
-      .filter((entry) => entry.startTick > note.startTick)
-      .sort((a, b) => a.startTick - b.startTick)[0]?.startTick;
+    const onsets = onsetsByIdentity.get(noteIdentity(note)) ?? [];
+    const after = firstIndexAfter(onsets, (tick) => tick, note.startTick);
+    const nextOnset = after < onsets.length ? onsets[after] : undefined;
     const releaseTick = sustainReleaseTick(
-      data,
+      pedals,
       note.trackIndex,
       note.channel,
       note.startTick + note.durationTick,
@@ -57,21 +69,68 @@ export function overlapWithSegment(note: NormalizedTimedNote, segment: SegmentRa
   };
 }
 
+interface PedalTimeline {
+  readonly ticks: number[];
+  readonly values: number[];
+  /** For each index, the first index at or after it whose value is below half (pedal up), else the length. */
+  readonly nextUp: number[];
+}
+
+function pedalIndex(data: MidiSongData): Map<string, PedalTimeline> {
+  const grouped = new Map<string, MidiSongData["controlChanges"][number][]>();
+  for (const event of data.controlChanges) {
+    if (event.number !== 64) continue;
+    const key = pedalKey(event.trackIndex, event.channel);
+    const list = grouped.get(key);
+    if (list) list.push(event);
+    else grouped.set(key, [event]);
+  }
+  const index = new Map<string, PedalTimeline>();
+  for (const [key, events] of grouped) {
+    // Stable, as before: equal ticks keep the file's order.
+    const sorted = [...events].sort((a, b) => a.tick - b.tick);
+    const ticks = sorted.map((event) => event.tick);
+    const values = sorted.map((event) => event.value);
+    const nextUp = new Array<number>(sorted.length);
+    let next = sorted.length;
+    for (let position = sorted.length - 1; position >= 0; position -= 1) {
+      if (values[position] < 0.5) next = position;
+      nextUp[position] = next;
+    }
+    index.set(key, { ticks, values, nextUp });
+  }
+  return index;
+}
+
 function sustainReleaseTick(
-  data: MidiSongData,
+  pedals: Map<string, PedalTimeline>,
   trackIndex: number,
   channel: number | undefined,
   noteEndTick: number,
 ): number | undefined {
-  const events = data.controlChanges
-    .filter((event) => event.trackIndex === trackIndex
-      && event.channel === channel
-      && event.number === 64)
-    .sort((a, b) => a.tick - b.tick);
-  const priorEvents = events.filter((event) => event.tick <= noteEndTick);
-  const active = priorEvents[priorEvents.length - 1];
-  if (!active || active.value < 0.5) return undefined;
-  return events.find((event) => event.tick > noteEndTick && event.value < 0.5)?.tick;
+  const timeline = pedals.get(pedalKey(trackIndex, channel));
+  if (!timeline) return undefined;
+  const after = firstIndexAfter(timeline.ticks, (tick) => tick, noteEndTick);
+  if (after === 0) return undefined;
+  if (timeline.values[after - 1] < 0.5) return undefined;
+  const up = after < timeline.ticks.length ? timeline.nextUp[after] : timeline.ticks.length;
+  return up < timeline.ticks.length ? timeline.ticks[up] : undefined;
+}
+
+/** The first position whose value is greater than `limit` in an ascending list (the length when none is). */
+function firstIndexAfter<T>(list: readonly T[], valueOf: (entry: T) => number, limit: number): number {
+  let low = 0;
+  let high = list.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (valueOf(list[middle]) > limit) high = middle;
+    else low = middle + 1;
+  }
+  return low;
+}
+
+function pedalKey(trackIndex: number, channel: number | undefined): string {
+  return `${trackIndex}:${channel ?? "unknown"}`;
 }
 
 function deduplicate(notes: TimedNote[]): TimedNote[] {

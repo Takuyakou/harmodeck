@@ -465,12 +465,14 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await choose(vaultRow(page, "転調の練習"));
   await expect(title).toHaveText("転調の練習");
 
-  // V432-2 U17 (the lead's decision): closing the folder of the chosen row moves the choice to the next shown row
-  // below, 未分類's コード迷子 (was: the hidden 転調の練習 stayed chosen).
+  // V433-REL: U26 changed this on purpose (V432-2 U17 took the next shown row, コード迷子): closing the folder of the chosen
+  // row now leaves that folder's header chosen, and the right pane keeps showing the progression that was chosen inside it.
+  const folderBChosen = page.locator('.lv-folder-row[data-selected="true"]').filter({ hasText: "練習用 B" });
   await folderB.click();
   await expect(folderB).toHaveAttribute("aria-expanded", "false");
   await expect(vaultRow(page, "転調の練習")).toHaveCount(0);
-  await expect(title).toHaveText("コード迷子");
+  await expect(folderBChosen).toHaveCount(1);
+  await expect(title).toHaveText("転調の練習");
 
   // To the progression page and back with 「‹ Vault」: the closed folder stays closed and is not remembered as open.
   await preview(page).getByRole("button", { name: /開いて編集/ }).click();
@@ -478,7 +480,7 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await backToVault(page);
   await expect(folderB).toHaveAttribute("aria-expanded", "false");
   await expect(vaultRow(page, "転調の練習")).toHaveCount(0);
-  await expect(title).toHaveText("コード迷子"); // V432-2 U17: was 転調の練習
+  await expect(title).toHaveText("転調の練習"); // V433-REL: U26, was コード迷子
   expect(await openFolders()).not.toContain("10400000-0000-4000-8000-0000000000b2");
 
   // Left from the list: the left nav's Home and back to Vault keep the choice and the closed folder.
@@ -487,7 +489,7 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await page.locator('[data-nav="vault"]').click();
   await expect(page.locator("[data-progression-detail-view]")).toHaveCount(0);
   await expect(folderB).toHaveAttribute("aria-expanded", "false");
-  await expect(title).toHaveText("コード迷子"); // V432-2 U17: was 転調の練習
+  await expect(title).toHaveText("転調の練習"); // V433-REL: U26, was コード迷子
 
   // A folder the player opened stays open the same way, with the chosen row in view.
   await folderB.click();
@@ -495,9 +497,9 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await page.locator('[data-nav="home"]').click();
   await page.locator('[data-nav="vault"]').click();
   await expect(folderB).toHaveAttribute("aria-expanded", "true");
-  await expect(vaultRow(page, "コード迷子")).toHaveAttribute("data-selected", "true"); // V432-2 U17: was 転調の練習
-  await expect(vaultRow(page, "コード迷子")).toBeInViewport();
-  await expect(title).toHaveText("コード迷子"); // V432-2 U17: was 転調の練習
+  await expect(vaultRow(page, "転調の練習")).toHaveAttribute("data-selected", "true"); // V433-REL: U26, was コード迷子
+  await expect(vaultRow(page, "転調の練習")).toBeInViewport();
+  await expect(title).toHaveText("転調の練習"); // V433-REL: U26, was コード迷子
   expect(await openFolders()).toContain("10400000-0000-4000-8000-0000000000b2");
 });
 
@@ -930,7 +932,9 @@ test("R15/R18: 200 rows stay bounded and the filter/folder switches are measured
   const chosenFolder = (await page.getByTestId("vault-preview").locator(".lv-vault-preview-folder").textContent())!.trim();
   await page.locator(".lv-folder-row").filter({ hasText: chosenFolder }).first().click();
   await expect(page.locator('.lv-folder-row[aria-expanded="true"]')).toHaveCount(1);
-  await expect(page.locator('.lv-vault-row[data-selected="true"]')).toBeInViewport();
+  // V433-REL: U26/FIX3 changed this on purpose: a click on a folder header chooses the header (no row carries the mark),
+  // so the chosen header is what stays in view.
+  await expect(page.locator('.lv-folder-row[data-selected="true"]')).toBeInViewport();
   await expect(page.locator('[data-virtualized="true"]')).toHaveCount(1);
   const folderTimes = await page.evaluate(async () => {
     const folder = document.querySelector<HTMLElement>(".lv-folder-row")!;

@@ -80,7 +80,7 @@ export function useCaptureSave({
     propagationEvents: readonly CorrectionPropagationFeedbackEvent[],
     userEditedOverride?: boolean,
     sourceBassline?: SourceBasslineSnapshotV1,
-    options?: { stayOnCapture?: boolean; bpm?: number; memoNote?: string; removedBars?: readonly BeatRange[] },
+    options?: { stayOnCapture?: boolean; bpm?: number; memoNote?: string; removedBars?: readonly BeatRange[]; silent?: boolean },
   ): string | undefined {
     // The new idea's id (P10.2 addendum 2: saving by section adds the rest to it), or undefined.
     setPersistenceError(undefined);
@@ -122,10 +122,11 @@ export function useCaptureSave({
         ),
       ]);
       persistLabelCorrectionLogs(original, editable, removedBars);
-      setToast(copy.capture.workspaceSavedToVault, "success");
+      // V433 U19: a quick save has its own notice (the saved name and 「開く」), so the screen keeps quiet.
+      if (!options?.silent) setToast(copy.capture.workspaceSavedToVault, "success");
       return id;
     }
-    setToast(copy.capture.createFailed, "error");
+    if (!options?.silent) setToast(copy.capture.createFailed, "error");
     return undefined;
   }
 

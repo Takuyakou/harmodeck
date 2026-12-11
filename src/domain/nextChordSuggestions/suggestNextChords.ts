@@ -9,6 +9,7 @@ import { formatChordSymbol, normalizePc } from "../chords";
 import { chordIdentityKey, normalizeChordSymbol } from "../chordIdentity";
 import { parseExtendedTextChordLabel } from "../extendedTextProgression";
 import { defaultCardNotes } from "../textCardSound";
+import { parseKeyName } from "../keyName";
 import type { ChordSymbol } from "../types";
 import { estimateCandidateKeys, familyOf, keyContextFor, type EstimatedKey, type KeyMode, type QualityFamily } from "./estimateKey";
 import {
@@ -65,18 +66,12 @@ interface Candidate {
   baseQuality: BaseQuality;
 }
 
-const ROOTS: Readonly<Record<string, number>> = {
-  C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5,
-  "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
-};
-
 export function parseSuggestionKey(value: string | undefined): EstimatedKey | undefined {
   if (!value) return undefined;
-  const match = /^([A-G](?:#|b)?)(?:\s*(major|minor)|\s*(m))?$/i.exec(value.trim().replace(/♯/g, "#").replace(/♭/g, "b"));
-  if (!match) return undefined;
-  const tonic = ROOTS[match[1]];
-  if (tonic === undefined) return undefined;
-  return { tonic, mode: match[2]?.toLowerCase() === "minor" || Boolean(match[3]) ? "minor" : "major" };
+  // V433 review #37: the shared, case-sensitive key reader (`CM` is C major; `Cb`, `E#` read too).
+  const parsed = parseKeyName(value);
+  if (!parsed) return undefined;
+  return { tonic: parsed.tonicPc, mode: parsed.mode };
 }
 
 function baseFamily(base: BaseQuality): QualityFamily {

@@ -19,6 +19,11 @@ declare global {
  * kept in `e2e/baselines/v432-vl-v430.json` and printed beside this one. The checks (the lead's reading of V431v):
  * no click before the soft clip, no flat top and nothing over 1.0 after it, and up to 0.9 the soft clip passes the
  * wave through (difference ≤ 0.001).
+ *
+ * V433 B1: each card is now read over its whole length (from 50 ms before its head to 50 ms before the next), and
+ * the recording after the soft clip is held to the same line as before it: no click (second difference over 0.02),
+ * no flat top and nothing over 0.95. The Voicing Loop lowers a card whose chord would pass 0.9, so the shoulder that
+ * used to round a chord over 1.0 (and was left out of the count) has nothing to round.
  */
 
 const LABEL = process.env.LV_V432_LABEL ?? "current";
@@ -111,7 +116,7 @@ for (const sound of ["electric-piano", "piano"] as const) {
           for (let loop = 0; loop < loops; loop += 1) {
             for (let card = 0; card < beats.length; card += 1) {
               const from = Math.max(0, at - 50);
-              const to = at + 50;
+              const to = at + beats[card]! * beatMs - 50;
               const preWindow = hasPre ? tap.readWindowPre(from, to) : tap.readWindow(from, to);
               const postWindow = tap.readWindow(from + offsetPost, to + offsetPost);
               let maxDiff = 0;
@@ -164,8 +169,9 @@ for (const sound of ["electric-piano", "piano"] as const) {
         if (LABEL !== "current") return;
         expect(hasPre).toBe(true);
         expect(sum(rows, (row) => row.preClicks), "clicks before the soft clip").toBe(0);
+        expect(sum(rows, (row) => row.postClicks), "clicks after the soft clip").toBe(0);
         expect(sum(rows, (row) => row.postFlats), "flat tops after the soft clip").toBe(0);
-        expect(Math.max(...rows.map((row) => row.postPeak)), "the output stays at or under 1.0").toBeLessThanOrEqual(1);
+        expect(Math.max(...rows.map((row) => row.postPeak)), "the output stays at or under 0.95").toBeLessThanOrEqual(0.95);
         for (const row of rows.filter((entry) => entry.prePeak <= 0.9)) {
           expect(row.maxDiff, `loop ${row.loop} card ${row.card}: up to 0.9 the soft clip passes the wave through`).toBeLessThanOrEqual(0.001);
         }

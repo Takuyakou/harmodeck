@@ -89,6 +89,7 @@ const toneMock = vi.hoisted(() => {
       activeInstruments.add(this);
     }
     toDestination() { return this; }
+    connect() { return this; }
   }
   class Synth extends PolySynth {}
   return {

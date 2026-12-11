@@ -40,6 +40,8 @@ export interface LoopLap {
   readonly answerShown: boolean;
   readonly recallSec?: number;
   readonly bpm: number;
+  /** review #27 (30): the BPM changed inside this lap's 8 beats, so it is not recorded. */
+  readonly bpmChanged?: true;
 }
 
 /**
@@ -53,6 +55,7 @@ export interface LoopRecordDecision {
 }
 
 export function lapRecordDecision(lap: LoopLap, cell: MasterCell): LoopRecordDecision | undefined {
+  if (lap.bpmChanged) return undefined;
   if (lap.answerShown) return lap.allHit ? { ok: true, usedHint: true, mode: "learn" } : undefined;
   if (!lap.anyHit) return undefined;
   return { ok: lap.allHit, usedHint: false, mode: modeFor(cell) };
@@ -88,6 +91,7 @@ interface LapState {
   readonly pass: number;
   readonly startBeat: number;
   answerShown: boolean;
+  bpmChanged?: true;
   readonly hits: [boolean, boolean, boolean];
   readonly windows: (WindowState | undefined)[];
   readonly errors: (string | undefined)[];
@@ -136,7 +140,12 @@ export class Master251LoopSession {
   get passBeats(): number { return this.keys.length * LOOP_BEATS; }
 
   setBpm(bpm: number): void {
-    if (Number.isFinite(bpm) && bpm > 0) this.bpmValue = bpm;
+    if (!Number.isFinite(bpm) || bpm <= 0 || bpm === this.bpmValue) return;
+    this.bpmValue = bpm;
+    // review #27 (30): a lap already under way mixes two tempos; a lap whose head is still ahead is untouched.
+    const position = this.lastPosition;
+    if (position === undefined) return;
+    for (const lap of this.laps.values()) if (lap.startBeat <= position) lap.bpmChanged = true;
   }
 
   /** A guide change is a setting change for the next judged lap; 鍵盤あり shown now marks the open ones. */
@@ -325,6 +334,7 @@ export class Master251LoopSession {
       answerShown: state.answerShown,
       ...(recallSec === undefined ? {} : { recallSec }),
       bpm: this.bpmValue,
+      ...(state.bpmChanged ? { bpmChanged: true as const } : {}),
     };
   }
 }

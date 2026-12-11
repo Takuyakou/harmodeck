@@ -42,7 +42,8 @@ test("P5.27 Voicing Loop route is keyboard-operable and overflow-safe at 320px",
   const voicingLoop = page.getByRole("tab", { name: "Voicing Loop" });
   await expect(voicingLoop).toBeFocused();
   await expect(voicingLoop).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("banner").locator("p").filter({ hasText: /^Voicing Loop$/ })).toBeVisible();
+  // V433-REL: U23 changed this on purpose: on a mode's inner screen the header's name is a button, so it is a span, not a <p>.
+  await expect(page.getByRole("banner").locator(".lv-app-header-title").filter({ hasText: /^Voicing Loop$/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Cmaj7", exact: true }).first()).toBeVisible();
   await expect(page.getByText("Dm7", { exact: true }).first()).toBeVisible();
   // P23-20 L1: each hand is five fixed slot cards; the note and the degree sit in each used card.

@@ -1,15 +1,13 @@
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import type { ToastFn } from "../components/notifications";
+import { useOptionalNotify, type ToastFn } from "../components/notifications";
 import { textPreviewNotes } from "../domain/textVoicingAvailability";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   beatsPerBar as beatsPerBarFor,
-  buildRoleCorrectionLogEvents,
   removeMidiSource,
   type AnalysisSession,
-  type SessionAnalysisRequest,
 } from "../domain/midi";
 import type { AnalysisInput, AnalyzeMidiOptions } from "../domain/midi/types";
 import { formatProgressionText } from "../domain/progressionText";
@@ -20,13 +18,12 @@ import type {
   SongIdea,
   Status,
 } from "../domain/types";
-import type { AnalysisState, ProgressionSaveMetadata, TextProgressionIdeaDraft } from "../store/vaultStore";
+import type { AnalysisState, ProgressionSaveMetadata, TextBatchSavedIdea, TextBatchSaveResult, TextProgressionIdeaDraft } from "../store/vaultStore";
 import type { TextProgressionEvent } from "../domain/textProgression";
 import type { ExtendedTextResult } from "../domain/extendedTextProgression";
 import { extendedTextSaveData } from "../domain/extendedTextSave";
 import { evaluateExtendedTextPractice } from "../domain/extendedTextPractice";
 import { type AppCopy } from "../i18n";
-import { appendRoleCorrectionLog } from "../storage/roleCorrectionLogStorage";
 import { playbackController, type PlaybackController } from "../audio/playbackController";
 import { usePreviewSound } from "../components/PreviewSoundProvider";
 import {
@@ -40,25 +37,24 @@ import {
 import { textProgressionDraftSavePayload } from "../domain/textProgressionDraft";
 import type { TasteBlock } from "../domain/nextChordSuggestions/tasteProfile";
 import type { TextIntakeSeed } from "../domain/customDrill/intake";
+import type { TextBatchSaveDraft } from "../domain/textBatch";
 import { PreAnalysisWorkspace } from "../components/pre-analysis/PreAnalysisWorkspace";
 import { Button, LoadingState, StatusMessage } from "../components/ui";
 import { useWorkspaceBassline } from "./capture/workspaceBassline";
 import { useCaptureIntake } from "./capture/useCaptureIntake";
-import { clearCaptureSession, useCaptureSession } from "./capture/captureSessionStore";
+import { clearCaptureSession, useCaptureSession, type AnalysisSplitState } from "./capture/captureSessionStore";
 import { useCaptureSave } from "./capture/useCaptureSave";
 import { CaptureEntry } from "./capture/CaptureEntry";
 import { CorrectionWorkspace } from "../components/correction-workspace/CorrectionWorkspace";
-import { buildCorrectionModel } from "../domain/correction/correctionModel";
-import { restoreExcludedNotes } from "../domain/preAnalysisParts/restoreExcluded";
+import { deriveSplitSession } from "../domain/preAnalysisParts/splitSession";
+import { captureAnalysisRunCopy } from "./capture/captureAnalysis";
+import { useCaptureAnalysis } from "./capture/useCaptureAnalysis";
 import {
-  buildSplitAnalysisRequest,
-  deriveSplitSession,
-  restorePartNames,
-} from "../domain/preAnalysisParts/splitSession";
-import { partNames } from "../components/pre-analysis/sessionView";
-import { analysisSessionVoiceContributionPreset } from "../domain/midi/preAnalysis";
-import { memoryEntryFor, rememberPreAnalysis } from "../storage/preAnalysisMemory";
-import { reviewThresholds } from "../domain/correction/reviewThresholds";
+  buildCaptureCorrectionModel,
+  buildCaptureSaveTitle,
+  buildWorkspaceSaveFromAnalysis,
+} from "./capture/workspaceSave";
+import type { SaveProblem } from "../domain/correction/saveCandidate";
 import {
   captureAnalysisIdentity,
   captureFullTimelineSource,
@@ -99,6 +95,18 @@ interface CaptureViewProps {
   createIdeaFromTextProgression?: (
     draft: TextProgressionIdeaDraft,
   ) => string | SavedTextProgressionTarget | undefined;
+  /** V433 U20: the batch save — one Deck change for N progressions (all or nothing). */
+  createIdeasFromTextProgressions?: (
+    drafts: readonly TextBatchSaveDraft[],
+    options?: { readonly folderId?: string },
+  ) => TextBatchSaveResult | undefined;
+  /** V433 U20: 「取り消す」 — the batch's ideas that nobody changed since the save. */
+  removeTextBatchIdeas?: (saved: readonly TextBatchSavedIdea[]) => { readonly removed: number; readonly kept: number };
+  /** V433 U20: the Deck's folders and a light 16 MiB estimate for the batch list. */
+  folders?: readonly { readonly id: string; readonly name: string }[];
+  textBatchRoom?: (bytesEach: number, count: number) => { readonly over: boolean; readonly maxIdeas: number };
+  /** V433 U20: 「開く」 after a batch save — show that folder in the Deck. */
+  onOpenTextBatchFolder?: (folderId?: string) => void;
   appendTextProgressionToIdea?: (
     ideaId: string,
     draft: TextProgressionIdeaDraft,
@@ -116,6 +124,11 @@ interface CaptureViewProps {
    * Voicing Loop can practice goes straight back to Voicing Loop with it (no notice in between).
    */
   onPracticeSavedText?: (target: SavedTextProgressionTarget) => void;
+  /**
+   * V433 U19: the quick save's 「開く」 — show the progression that was just saved in the Deck.
+   * Left out where the screen has no way to the Deck (tests); the notice then has no button.
+   */
+  onOpenSavedProgression?: (ideaId: string, blockId?: string) => void;
 }
 
 export interface SavedTextProgressionTarget {
@@ -144,50 +157,7 @@ export function captureAnalysisTargetLabel(
 }
 
 /** What the analysis left out of a split part, kept after the analysis to put the notes back for display. */
-export interface CaptureAnalysisRunSummary {
-  preset: "standard" | "harmonic-core";
-  amplifiedVoiceCount: number;
-  reducedVoiceCount: number;
-  excludedVoiceCount: number;
-}
-
-export function captureAnalysisRunSummary(
-  request: Pick<SessionAnalysisRequest, "options">,
-): CaptureAnalysisRunSummary {
-  const voices = request.options.analysisInput?.voices ?? [];
-  const roles = voices.map((voice) => voice.inferredRole);
-  return {
-    preset: request.options.analysisInput?.voiceContributionPreset === "harmonic-core"
-      ? "harmonic-core"
-      : "standard",
-    amplifiedVoiceCount: roles.filter((role) =>
-      role === "harmony" || role === "pad").length,
-    reducedVoiceCount: roles.filter((role) =>
-      role === "melody" || role === "mixed").length,
-    excludedVoiceCount: roles.filter((role) =>
-      role === "bass" || role === "percussion").length,
-  };
-}
-
-function captureAnalysisRunCopy(
-  summary: CaptureAnalysisRunSummary,
-): { title: string; description: string } {
-  if (summary.preset === "standard") {
-    return {
-        title: "標準モードで解析済み",
-        description: "この結果には標準のVoice重み付けが適用されています。",
-      };
-  }
-  return {
-      title: "和声コアで解析済み",
-      description: [
-        `和声を強調 ${summary.amplifiedVoiceCount} Voice`,
-        `メロディ系を抑制 ${summary.reducedVoiceCount} Voice`,
-        `ベース／ドラムを除外 ${summary.excludedVoiceCount} Voice`,
-        "候補が同じでも内部の重み付けには反映されています。",
-      ].join("・"),
-    };
-}
+export type { CaptureAnalysisRunSummary } from "./capture/captureAnalysis";
 
 export { captureAnalysisIdentity, isMidiFileName, stopCapturePlayback } from "./capture/captureRuntime";
 
@@ -217,6 +187,11 @@ export function CaptureView(props: CaptureViewProps) {
     createIdeaFromDraft,
     appendBlockToIdea,
     createIdeaFromTextProgression,
+    createIdeasFromTextProgressions,
+    removeTextBatchIdeas,
+    folders = [],
+    textBatchRoom,
+    onOpenTextBatchFolder,
     updateIdea,
     setToast,
     copy,
@@ -227,7 +202,21 @@ export function CaptureView(props: CaptureViewProps) {
     textIntakeSeed,
   } = props;
   const { sound: previewSound } = usePreviewSound();
+  // V433 U19: the quick save's notice carries 「開く」; outside the provider the plain toast is used.
+  const notify = useOptionalNotify();
+  /** V433 U19: a 「解析して保存」 is under way; the pre-analysis screen stays in front until it saves. */
+  const [quickSave, setQuickSave] = useState<{ readonly fingerprint: string; readonly split: AnalysisSplitState | undefined }>();
+  /** V433 U19: the plan a quick save already acted on (the effect can be asked to run again by the store's update). */
+  const quickSaveHandledRef = useRef<{ readonly fingerprint: string; readonly split: AnalysisSplitState | undefined }>();
+  const [quickSaveProblems, setQuickSaveProblems] = useState<readonly SaveProblem[]>();
+  const quickSavingRef = useRef(false);
   const [captureInputMode, setCaptureInputMode] = useState<CaptureInputMode>(initialInputMode);
+  /** V433 U20: a `.txt` / `.md` drop is routed here by the one inlet and read by the text screen. */
+  const [textDropRequest, setTextDropRequest] = useState<
+    | { readonly nonce: number; readonly kind: "paths"; readonly paths: readonly string[] }
+    | { readonly nonce: number; readonly kind: "files"; readonly files: readonly File[] }
+  >();
+  const textDropNonce = useRef(0);
   // V420-REL 1-4: 「線で分ける」 and what the last analysis left out live above the screen (see captureSessionStore).
   const partSplits = useCaptureSession((state) => state.partSplits);
   const setPartSplits = useCaptureSession((state) => state.setPartSplits);
@@ -266,6 +255,11 @@ export function CaptureView(props: CaptureViewProps) {
     onAnalysisReset: () => undefined,
     // A drop on the result is a new song, not another part added to the pre-analysis session behind it.
     appendDrops: analysis.result === undefined,
+    inputMode: captureInputMode,
+    onTextDrop: (request) => {
+      textDropNonce.current += 1;
+      setTextDropRequest({ ...request, nonce: textDropNonce.current });
+    },
   });  // V431b §1: one window for every branch that takes a drop (the parts, the result, the empty screen).
   const dropDialog = (
     <ConfirmDialog
@@ -293,6 +287,15 @@ export function CaptureView(props: CaptureViewProps) {
     copy,
     mountedRef: captureViewMountedRef,
   });
+  // V433 U19: 「解析する」 and 「解析して保存」 start this one analysis (same request, same records).
+  const analyze = useCaptureAnalysis({
+    analyzeMidiBytesWithToast,
+    setAnalysisSplit,
+    setCompletedAnalysisSummary,
+    setToast,
+    copy,
+    mountedRef: captureViewMountedRef,
+  });
   const result = analysis.result;
   // 「線で分ける」: the session the analysis was built from (the original when no line is in effect).
   const analysisSession = useMemo(
@@ -306,32 +309,14 @@ export function CaptureView(props: CaptureViewProps) {
     // A line was used: the notes above it were not analysed. They come back here, unused, as melody.
     const split = analysisSplit && analysisSplit.fingerprint !== undefined
       && analysisSplit.fingerprint === result.sourceFingerprint ? analysisSplit : undefined;
-    if (split) {
-      const nameOf = (partId: string) => split.names.get(partId);
-      const restored = restoreExcludedNotes({
-        sourceData: analysis.sourceData,
-        ...(analysisInput?.roleOverrides ? { roleOverrides: analysisInput.roleOverrides } : {}),
-        excluded: split.excluded,
-        nameOf,
-        channelOf: (partId) => split.channels.get(partId) ?? 0,
-      });
-      const named = restorePartNames(analysis.sourceVoices, split.map, nameOf);
-      const restoredVoices = restored.restoredVoiceIds.length
-        ? restored.sourceVoices.map((voice) => named.find((entry) => entry.id === voice.id) ?? voice)
-        : named;
-      return buildCorrectionModel({
-        result,
-        sourceData: restored.sourceData,
-        sourceVoices: restoredVoices,
-        roleOverrides: restored.roleOverrides,
-      }, reviewThresholds);
-    }
-    return buildCorrectionModel({
+    // V433 U19: the same model builder the quick save uses (see capture/workspaceSave).
+    return buildCaptureCorrectionModel({
       result,
       sourceData: analysis.sourceData,
       sourceVoices: analysis.sourceVoices,
       ...(analysisInput?.roleOverrides ? { roleOverrides: analysisInput.roleOverrides } : {}),
-    }, reviewThresholds);
+      ...(split ? { split } : {}),
+    });
   }, [analysis.sourceData, analysis.sourceVoices, analysisInput?.roleOverrides, analysisSplit, result]);
   const analysisTargetLabel = useMemo(
     () => captureAnalysisTargetLabel(
@@ -341,6 +326,131 @@ export function CaptureView(props: CaptureViewProps) {
     ),
     [analysisSplit, preAnalysisSession, result?.sourceFingerprint],
   );
+
+  /** V433 U19: saved, said with its name, then back to the first screen with the next MIDI to drop. */
+  const finishQuickSave = useCallback((ideaId: string, title: string) => {
+    stopCapturePlayback(controller);
+    clearCaptureSession();
+    clearAnalysis();
+    const message = `『${title}』を Deck に保存しました`;
+    const open = props.onOpenSavedProgression;
+    if (notify) {
+      notify({
+        message,
+        tone: "success",
+        durationMs: 8000,
+        ...(open ? { action: { label: "開く", onClick: () => open(ideaId) } } : {}),
+      });
+      return;
+    }
+    setToast(message, "success");
+  }, [clearAnalysis, controller, notify, props.onOpenSavedProgression, setToast]);
+
+  /**
+   * V433 U19: 「解析して保存」 — the same analysis as 「解析する」, then the result screen's whole-song
+   * save without drawing the screen. Everything the save needs comes from the analysis itself (the
+   * result arrives through the store), not from what this render closed over.
+   */
+  useEffect(() => {
+    if (!quickSave || quickSaveHandledRef.current === quickSave) return;
+    const analyzed = analysis.result;
+    if (!analyzed || analyzed.sourceFingerprint !== quickSave.fingerprint) return;
+    // One run only: a second Ctrl+Enter while it saves is not another copy.
+    quickSaveHandledRef.current = quickSave;
+    setQuickSave(undefined);
+    quickSavingRef.current = false;
+    const { sourceData, sourceVoices } = analysis;
+    if (!sourceData || !sourceVoices) {
+      setToast("解析の結果を開けませんでした。もう一度取り込んでください。", "error");
+      return;
+    }
+    const plan = buildWorkspaceSaveFromAnalysis({
+      result: analyzed,
+      sourceData,
+      sourceVoices,
+      ...(analysisInput?.roleOverrides ? { roleOverrides: analysisInput.roleOverrides } : {}),
+      ...(quickSave.split ? { split: quickSave.split } : {}),
+      copy,
+    });
+    if (!plan.ok) {
+      if (plan.kind === "no-cards") setToast("保存できるカードがありません", "warning");
+      else if (plan.kind === "problems") {
+        // The result screen opens with the reasons and 「このカードへ」 already shown.
+        setQuickSaveProblems(plan.problems);
+        setToast("そのままでは保存できませんでした。直す所を確かめてください", "warning");
+      } else setToast("解析の結果を開けませんでした。もう一度取り込んでください。", "error");
+      return;
+    }
+    const saved = saveNew(
+      plan.ready.candidate,
+      plan.title,
+      copy.capture.defaultNextAction,
+      false,
+      plan.ready.original,
+      plan.ready.editable,
+      [],
+      plan.ready.userEdited,
+      plan.sourceBassline,
+      {
+        stayOnCapture: true,
+        silent: true,
+        ...(plan.ready.bpm !== undefined ? { bpm: plan.ready.bpm } : {}),
+        ...(plan.ready.removedBars.length ? { removedBars: plan.ready.removedBars } : {}),
+      },
+    );
+    if (!saved) {
+      // The save failed: the result screen opens with the save column saying so.
+      setQuickSaveProblems([{ cardId: "", text: "保存できませんでした。もう一度お試しください" }]);
+      setToast("そのままでは保存できませんでした。直す所を確かめてください", "warning");
+      return;
+    }
+    finishQuickSave(saved, plan.title);
+  }, [analysis, analysisInput?.roleOverrides, copy, finishQuickSave, quickSave, saveNew, setToast]);
+
+  function startCaptureAnalysis(andSave: boolean) {
+    if (!preAnalysisSession || analysisProgress !== undefined || quickSavingRef.current) return;
+    setQuickSaveProblems(undefined);
+    if (!andSave) {
+      void analyze(preAnalysisSession, partSplits);
+      return;
+    }
+    quickSavingRef.current = true;
+    void analyze(preAnalysisSession, partSplits, {
+      onPlanned: (plan) => setQuickSave({ fingerprint: plan.fingerprint, split: plan.split }),
+    }).then((analyzed) => {
+      if (analyzed) return;
+      // The analysis failed: its own error notice is the answer and the pre-analysis screen stays.
+      quickSavingRef.current = false;
+      setQuickSave(undefined);
+    });
+  }
+
+  /** V433 U19: Ctrl+Enter in the result screen — the whole song means the next MIDI, a range keeps the screen. */
+  function saveByShortcut(saved: { readonly ideaId: string; readonly title: string; readonly whole: boolean }) {
+    const message = `『${saved.title}』を Deck に保存しました`;
+    const open = props.onOpenSavedProgression;
+    const sayIt = () => {
+      if (notify) {
+        notify({
+          message,
+          tone: "success",
+          durationMs: 8000,
+          ...(open ? { action: { label: "開く", onClick: () => open(saved.ideaId) } } : {}),
+        });
+        return;
+      }
+      setToast(message, "success");
+    };
+    if (!saved.whole) {
+      sayIt();
+      return;
+    }
+    stopCapturePlayback(controller);
+    clearCaptureSession();
+    clearAnalysis();
+    sayIt();
+  }
+
   function copyMemo(candidate: ProgressionBlockCandidate, ideaId: string): boolean {
     const idea = ideas.find((entry) => entry.id === ideaId);
     if (!idea) {
@@ -449,7 +559,7 @@ export function CaptureView(props: CaptureViewProps) {
     return (
       <CaptureModeFrame stage="text" value={captureInputMode}
         disabled={false} onChange={changeCaptureInputMode}>
-        <div className="lv-capture-content lv-capture-text-content grid gap-5">
+        <div className="lv-capture-content lv-capture-text-content grid gap-5" {...dropHandlers}>
           <TextProgressionCapturePanel
             {...(textIntakeSeed ? { seed: textIntakeSeed } : {})}
             showRomanNumerals={showRomanNumerals}
@@ -460,16 +570,21 @@ export function CaptureView(props: CaptureViewProps) {
             previewSound={previewSound}
             onPreview={(event, memory, bpm) => void previewTextProgressionEvent(event, memory, bpm)}
             onStop={stopTextPlayback}
+            folders={folders}
+            onSaveBatch={(drafts, options) => createIdeasFromTextProgressions?.(drafts, options)}
+            {...(removeTextBatchIdeas === undefined ? {} : { onUndoBatch: removeTextBatchIdeas })}
+            {...(onOpenTextBatchFolder === undefined ? {} : { onOpenVaultFolder: onOpenTextBatchFolder })}
+            {...(textBatchRoom === undefined ? {} : { textBatchRoom })}
+            {...(textDropRequest === undefined ? {} : { dropRequest: textDropRequest })}
+            onDropRequestDone={() => setTextDropRequest(undefined)}
+            dropActive={isDraggingMidi}
           />
         </div>
       </CaptureModeFrame>
     );
   }
-  if (!result) {
+  if (!result || quickSave) {
     if (preAnalysisSession) {
-      const master = preAnalysisSession.sources.find((source) =>
-        source.id === preAnalysisSession.masterSourceId)
-        ?? preAnalysisSession.sources[0];
       return (
         <CaptureModeFrame stage="pre-analysis" value={captureInputMode}
           disabled={false} onChange={changeCaptureInputMode}>
@@ -477,7 +592,7 @@ export function CaptureView(props: CaptureViewProps) {
           {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
           <PreAnalysisWorkspace
             session={preAnalysisSession}
-            busy={analysisProgress !== undefined}
+            busy={analysisProgress !== undefined || quickSave !== undefined}
             requiresReanalysis={completedAnalysisSummary !== undefined}
             splits={partSplits}
             onSplitsChange={setPartSplits}
@@ -488,45 +603,8 @@ export function CaptureView(props: CaptureViewProps) {
               if (next) setPreAnalysisSession(next);
             }}
             onCancel={() => { stopCapturePlayback(controller); clearCaptureSession(); }}
-            onAnalyze={() => {
-              if (!master) return;
-              try {
-                const split = buildSplitAnalysisRequest(preAnalysisSession, partSplits);
-                const request = split.request;
-                const runSummary = captureAnalysisRunSummary(request);
-                const lineParts = split.excluded;
-                const names = partNames(preAnalysisSession);
-                const channels = new Map(preAnalysisSession.voices.map((voice) => [voice.id, voice.channel]));
-                // Set before the analysis: the workspace takes its model once, when the result appears.
-                setAnalysisSplit(lineParts.length
-                  ? { fingerprint: request.options.analysisFingerprint, excluded: lineParts, map: split.map, names, channels }
-                  : undefined);
-                const roleEvents = buildRoleCorrectionLogEvents(
-                  preAnalysisSession,
-                  new Date().toISOString(),
-                );
-                void analyzeMidiBytesWithToast(
-                  request.bytes,
-                  request.fileName,
-                  request.options,
-                ).then((analyzed) => {
-                  if (!analyzed || !captureViewMountedRef.current) return;
-                  // 「前回と同じ設定」: only the shape of the parts and what was chosen (never names or notes).
-                  rememberPreAnalysis(memoryEntryFor(
-                    preAnalysisSession,
-                    Object.fromEntries(lineParts.map((part) => [part.partId, part.melodyFrom])),
-                    analysisSessionVoiceContributionPreset(preAnalysisSession),
-                  ));
-                  setCompletedAnalysisSummary(runSummary);
-                  void appendRoleCorrectionLog(roleEvents)
-                    .catch(() => undefined);
-                });
-              } catch (error) {
-                setToast(error instanceof Error
-                  ? error.message
-                  : copy.toast.midiFailed, "error");
-              }
-            }}
+            onAnalyze={() => startCaptureAnalysis(false)}
+            onAnalyzeAndSave={() => startCaptureAnalysis(true)}
           />
           </div>
 
@@ -590,15 +668,17 @@ export function CaptureView(props: CaptureViewProps) {
             onNotice={setToast}
             tempoMissing={result.tempoDiagnostics?.provenance === "SMF_DEFAULT" || !result.bpm}
             {...(props.onWorkspaceDirtyChange ? { onDirtyChange: props.onWorkspaceDirtyChange } : {})}
+            {...(quickSaveProblems ? { initialSaveProblems: quickSaveProblems } : {})}
+            onSaveByShortcut={saveByShortcut}
             save={{
               ideas,
               defaultNextAction: copy.capture.defaultNextAction,
               copy,
               titleFor: (candidate) => captureSaveTitle(candidate, result.fileName, result.detectedKey, copy),
-              onCreate: (ready, title, nextAction, userVerified, extra) => {
+              onCreate: (ready, title, nextAction, userVerified, extra, options) => {
                 const sourceBassline = workspaceBassline.forSave(ready.candidate, ready.crossesCut ? null : ready.sourceBars);
                 if (sourceBassline === null) return undefined;
-                return saveNew(ready.candidate, title, nextAction, userVerified, ready.original, ready.editable, [], ready.userEdited, sourceBassline, { ...(ready.bpm !== undefined ? { bpm: ready.bpm } : {}), ...(extra?.memoNote ? { memoNote: extra.memoNote } : {}), ...(ready.removedBars.length ? { removedBars: ready.removedBars } : {}) });
+                return saveNew(ready.candidate, title, nextAction, userVerified, ready.original, ready.editable, [], ready.userEdited, sourceBassline, { ...(ready.bpm !== undefined ? { bpm: ready.bpm } : {}), ...(extra?.memoNote ? { memoNote: extra.memoNote } : {}), ...(ready.removedBars.length ? { removedBars: ready.removedBars } : {}), ...(options?.stayOnCapture ? { stayOnCapture: true } : {}), ...(options?.silent ? { silent: true } : {}) });
               },
               onAppend: (ready, ideaId, userVerified, extra) => {
                 const sourceBassline = workspaceBassline.forSave(ready.candidate, ready.crossesCut ? null : ready.sourceBars);
@@ -718,16 +798,8 @@ export function captureSaveTitle(
   detectedKey: string | undefined,
   copy: AppCopy,
 ): string {
-  const range = copy.capture.barRange(candidate.startBar, candidate.endBar);
-  // P26 C3: a new progression's name leaves the file's .mid extension off (existing names are untouched).
-  const fileName = sourceFileName?.trim().replace(/\.midi?$/i, "");
-  if (fileName) return `${fileName} · ${range}`;
-
-  const key = detectedKey?.trim();
-  if (key) return `${key} · ${range}`;
-
-  const summary = candidate.summaryText.trim();
-  return summary || copy.capture.savedProgression;
+  // V433 U19: one name rule for the result screen and the quick save (capture/workspaceSave).
+  return buildCaptureSaveTitle(candidate, sourceFileName, detectedKey, copy);
 }
 
 export function persistCopiedProgressionMemo(

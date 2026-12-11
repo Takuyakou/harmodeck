@@ -29,6 +29,56 @@ function fakeOutput(latency: number, withStamp: boolean) {
   return { clock, start };
 }
 
+describe("V433 FIX1: a broken output timestamp on the real app (WebView2)", () => {
+  function fakeRaw(currentTime: () => number, stamp: () => { contextTime: number; performanceTime: number }, latency = 0.08) {
+    return {
+      get currentTime() { return currentTime(); },
+      outputLatency: latency,
+      baseLatency: 0,
+      createAnalyser: () => undefined,
+      getOutputTimestamp: stamp,
+    };
+  }
+
+  it("keeps to the device delay while the stamp is still 0 (the start of a take)", () => {
+    fake.raw = fakeRaw(() => 10, () => ({ contextTime: 0, performanceTime: 0 }), 0.08);
+    expect(Math.abs(audibleAudioTime() - 10)).toBeLessThanOrEqual(0.001);
+    expect(Math.abs(audibleDelaySecondsFor(10.5) - (0.5 + 0.08))).toBeLessThanOrEqual(0.002);
+  });
+
+  it("carries a short freeze forward on the last moving stamp (not currentTime, which is one delay apart)", () => {
+    let wall = 0;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => 10_000 + wall * 1_000);
+    fake.raw = fakeRaw(() => 10 + wall, () => ({ contextTime: 9.8, performanceTime: 10_000 }), 0.05);
+    try {
+      // Fresh on the first read: the stamp is the ear's clock.
+      expect(audibleAudioTime()).toBeCloseTo(9.8, 2);
+      wall = 1;
+      // One second later it has not moved: the render clock minus the delay takes over.
+      expect(audibleAudioTime()).toBeCloseTo(10.8, 2);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it("returns to the stamp once it moves again", () => {
+    let wall = 0;
+    let stampContext = 19.8;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => 20_000 + wall * 1_000);
+    fake.raw = fakeRaw(() => 20 + wall, () => ({ contextTime: stampContext, performanceTime: 20_000 + wall * 1_000 }), 0.05);
+    try {
+      expect(audibleAudioTime()).toBeCloseTo(stampContext, 2);
+      wall = 2; // frozen for two seconds: carried forward on the last moving value
+      expect(audibleAudioTime()).toBeCloseTo(21.8, 2);
+      wall = 3;
+      stampContext = 22.9; // moving again
+      expect(audibleAudioTime()).toBeCloseTo(22.9, 2);
+    } finally {
+      now.mockRestore();
+    }
+  });
+});
+
 describe("review #20: the delay to the ear is counted once", () => {
   for (const latencyMs of [0, 20, 150]) {
     it(`with the output timestamp and a ${latencyMs} ms device delay`, () => {

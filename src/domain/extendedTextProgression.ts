@@ -237,11 +237,12 @@ export function parseExtendedTextProgression(
       const extra = beatsPerBar % tokenCount;
       slotTicks = tokens.map((_token, index) => (base + (index < extra ? 1 : 0)) * EXTENDED_TEXT_TIMING_PPQ);
     } else {
-      if (barTicks % tokenCount !== 0) {
-        diagnostics.push(issue(source, "UNSUPPORTED_SUBDIVISION", "This equal subdivision cannot be represented exactly.", range));
-        continue;
-      }
-      slotTicks = tokens.map(() => barTicks / tokenCount);
+      // V433 FIX5: a bar of 5, 7, 9, 10, 11, 13, 14 … equal parts has no whole-tick size (3,840 ticks in 4/4).
+      // The remainder is handed out from the front, one tick each, so the bar's total length is unchanged and
+      // the parts differ by at most one tick. The exact divisions and the front-weighted rule above are untouched.
+      const base = Math.floor(barTicks / tokenCount);
+      const extra = barTicks % tokenCount;
+      slotTicks = tokens.map((_token, index) => base + (index < extra ? 1 : 0));
     }
     let cursorTicks = 0;
     for (let index = 0; index < tokenCount; index += 1) {

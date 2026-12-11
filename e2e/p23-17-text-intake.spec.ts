@@ -63,7 +63,8 @@ test("C1: the band, the help, the input's rules and the preview cards (V1-V4, V7
   await expect(capture.getByTestId("text-empty-bar")).toHaveCount(4);
   await expect(capture.getByTestId("standard-text-preview")).not.toContainText("書き方の早見");
   const placeholder = await capture.getByTestId("text-progression-input").getAttribute("placeholder");
-  expect(placeholder).toBe("例: | Fmaj7 | Em7 A7 | Dm7 G7 | Cmaj7 |");
+  // V433 U20: the box also says how a chart of several progressions is written.
+  expect(placeholder).toBe("例: | Fmaj7 | Em7 A7 | Dm7 G7 | Cmaj7 |\n--- の行で区切ると、まとめて保存できます");
   await expect(capture.getByText("小節は | で区切る。貼ったコード譜もそのまま読めます")).toBeVisible();
 
   // V7/V8: a card per chord, the degree above, the chord name large. P23-33: this ii–V–I settles C major

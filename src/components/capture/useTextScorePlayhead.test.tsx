@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * The transport counts from the press; the first note is booked 0.1 s later and leaves the speakers one
  * device delay after that.
  */
-const fake = vi.hoisted(() => ({ raw: undefined as unknown, startInfo: undefined as unknown }));
+const fake = vi.hoisted(() => ({ raw: undefined as unknown, startInfo: undefined as unknown, controllerStatus: "playing" }));
 
 vi.mock("tone", () => ({
   getContext: () => ({ rawContext: fake.raw }),
@@ -17,6 +17,7 @@ vi.mock("tone", () => ({
   immediate: () => 0,
 }));
 vi.mock("../../audio/chordPreview", () => ({ getLastPreviewStartInfo: () => fake.startInfo }));
+vi.mock("../../audio/playbackController", () => ({ playbackController: { getState: () => ({ status: fake.controllerStatus }) } }));
 
 import { audibleDelaySecondsFor } from "../../audio/audibleClock";
 import type { TextTransport, TextTransportState } from "../../audio/textTransport";
@@ -26,6 +27,7 @@ import { useTextScorePlayhead } from "./useTextScorePlayhead";
 
 const roots: Root[] = [];
 afterEach(async () => {
+  fake.controllerStatus = "playing";
   await act(async () => roots.splice(0).forEach((root) => root.unmount()));
   document.body.replaceChildren();
 });
@@ -73,4 +75,25 @@ describe("review #20: the text intake's line moves with the sound", () => {
       expect(Math.abs(lineSeconds - 1)).toBeLessThanOrEqual(0.02);
     });
   }
+});
+
+describe("V433 B3: the first play waits for the instrument", () => {
+  it("holds the line at the start until the first note is booked, then moves with the sound", async () => {
+    fake.raw = undefined;
+    // The previous play's start is still the last one announced; the new one has not been booked yet.
+    fake.startInfo = { audioStartTime: 1, audibleDelaySeconds: 0.02 };
+    fake.controllerStatus = "starting";
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    roots.push(root);
+    // The transport has counted 1.4 s from the press while the samples load.
+    await act(async () => { root.render(<Harness positionBeats={1.4 * BPM / 60} />); });
+    const line = container.querySelector<HTMLElement>("[data-bar='1'] [data-testid='text-smooth-playhead']")!;
+    expect(line.style.left).toBe("0%");
+    fake.controllerStatus = "playing";
+    await act(async () => { root.render(<Harness positionBeats={0.52 * BPM / 60} />); });
+    const lineSeconds = (Number.parseFloat(line.style.left) / 100) * BEATS_PER_BAR * 60 / BPM;
+    expect(Math.abs(lineSeconds - 0.5)).toBeLessThanOrEqual(0.001);
+  });
 });

@@ -94,7 +94,11 @@ export class LiveMidiOpenGate {
   private closing?: Promise<void>;
 
   enter(operation: (isCurrent: () => boolean) => Promise<void>): Promise<void> {
-    if (this.closing) return this.closing;
+    if (this.closing) {
+      // V433 review #18: an open asked for while closing runs after the close (it was dropped), unless another close came.
+      const asked = this.generation;
+      return this.closing.catch(() => undefined).then(() => (asked === this.generation ? this.enter(operation) : undefined));
+    }
     if (this.pending) return this.pending;
     const generation = ++this.generation;
     const pending = Promise.resolve().then(() => operation(() => generation === this.generation));
@@ -106,8 +110,8 @@ export class LiveMidiOpenGate {
   }
 
   close(operation: () => Promise<void>): Promise<void> {
-    if (this.closing) return this.closing;
     this.generation += 1;
+    if (this.closing) return this.closing;
     const pendingOpen = this.pending;
     const closing = (async () => {
       await pendingOpen?.catch(() => undefined);

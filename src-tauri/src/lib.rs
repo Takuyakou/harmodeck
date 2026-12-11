@@ -4,6 +4,7 @@ mod media_permission;
 mod midi_export;
 mod native_drag;
 mod practice_storage;
+mod progression_bundle;
 mod chord_dojo_storage;
 
 use tauri::Manager;
@@ -35,6 +36,8 @@ pub fn run() {
             midi_export::cleanup_stale_progression_midi_exports,
             midi_export::prepare_progression_midi_drag,
             midi_export::save_progression_midi,
+            progression_bundle::export_progression_bundle,
+            progression_bundle::open_last_export_folder,
             native_drag::start_progression_midi_drag,
             live_midi::commands::list_live_midi_inputs,
             live_midi::commands::open_live_midi_input,

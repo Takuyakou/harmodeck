@@ -1,3 +1,5 @@
+import { parseKeyName } from "./keyName";
+
 const candidateLabels: Record<"ja", Record<string, string>> = {
   ja: {
     main: "メイン",
@@ -20,8 +22,9 @@ export function candidateLabelList(labels: readonly string[]): string[] {
 export function displayKey(key: string | undefined): string | undefined {
   if (!key) return key;
 
-  const match = /^([A-G](?:#|b)?)(?:\s*(major|minor)|m)?$/i.exec(key.trim());
-  if (!match) return key;
+  // V433 review #37: the shared, case-sensitive key reader (`CM` is C major).
+  const parsed = parseKeyName(key);
+  if (!parsed) return key;
 
-  return `${match[1]}${match[2]?.toLowerCase() === "minor" || key.trim().endsWith("m") ? "マイナー" : "メジャー"}`;
+  return `${parsed.letter}${parsed.accidental}${parsed.mode === "minor" ? "マイナー" : "メジャー"}`;
 }

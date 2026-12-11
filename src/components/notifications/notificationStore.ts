@@ -11,6 +11,11 @@ export interface NotifyInput {
   tone?: NotificationTone;
   /** At most one action, e.g. 「開く」. Clicking it also dismisses the toast. */
   action?: { label: string; onClick: () => void };
+  /**
+   * V433 U20: a second action beside `action` (the batch save offers 「開く」 and 「取り消す」).
+   * Clicking it also dismisses the toast.
+   */
+  secondaryAction?: { label: string; onClick: () => void };
   /** Auto-dismiss delay. Errors never auto-dismiss. */
   durationMs?: number;
 }
@@ -20,6 +25,8 @@ export interface NotificationItem {
   message: string;
   tone: NotificationTone;
   action?: { label: string; onClick: () => void };
+  /** V433 U20: the second action (see `NotifyInput.secondaryAction`). */
+  secondaryAction?: { label: string; onClick: () => void };
   /** undefined = stays until closed (errors). */
   durationMs?: number;
 }
@@ -54,6 +61,7 @@ export function createNotificationStore(): NotificationStore {
         message: input.message,
         tone,
         action: input.action,
+        ...(input.secondaryAction === undefined ? {} : { secondaryAction: input.secondaryAction }),
         durationMs: tone === "error" ? undefined : input.durationMs ?? DEFAULT_NOTIFICATION_MS,
       };
       // Keep the newest MAX_NOTIFICATIONS; the oldest drops first.

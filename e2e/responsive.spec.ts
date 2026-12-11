@@ -41,19 +41,23 @@ test("P8.9-09b header volume knob is always visible and follows an up/down drag"
   for (const [width, height] of [[1920, 1080], [1440, 900], [960, 1032], [768, 640]] as const) {
     await page.setViewportSize({ width, height });
     await openApp(page);
-    const knob = page.getByRole("slider", { name: "マスター音量" });
+    // V433 FIX1 §4: the header now has the app's group and the MIDI keyboard's group, same frame and height.
+    const knob = page.getByRole("slider", { name: "アプリの音の音量" });
     await expect(knob).toBeVisible();
-    const group = (await page.locator(".lv-volume-group").boundingBox())!;
-    expect(group.height, `${width}px`).toBeLessThanOrEqual(31);
-    expect(group.x + group.width, `${width}px`).toBeLessThanOrEqual(width);
+    await expect(page.getByRole("slider", { name: "MIDI 鍵盤の音の音量" })).toBeVisible();
+    for (const group of await page.locator(".lv-volume-group").all()) {
+      const box = (await group.boundingBox())!;
+      expect(box.height, `${width}px`).toBeLessThanOrEqual(31);
+      expect(box.x + box.width, `${width}px`).toBeLessThanOrEqual(width);
+    }
   }
-  const knob = page.getByRole("slider", { name: "マスター音量" });
+  const knob = page.getByRole("slider", { name: "アプリの音の音量" });
   await knob.focus();
   await page.keyboard.press("Home");
   await expect(knob).toHaveAttribute("aria-valuenow", "0");
   const box = (await knob.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.locator("[data-volume-tooltip]")).toHaveAttribute("data-tip", "音量 0%");
+  await expect(page.locator('[data-bus="app"] [data-volume-tooltip]')).toHaveAttribute("data-tip", "アプリの音 0%");
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - 75, { steps: 5 });
   await expect(knob).toHaveAttribute("aria-valuenow", "50");

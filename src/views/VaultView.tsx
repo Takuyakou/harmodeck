@@ -18,6 +18,8 @@ import { degreeOf } from "../domain/harmony/degrees";
 import { beatsPerBar } from "../domain/midi";
 import { buildProgressionMidi } from "../domain/midiExport";
 import { ProgressionTagPills } from "../components/ProgressionTags";
+import { useOptionalNotify, type NotificationTone } from "../components/notifications";
+import { defaultVaultStore } from "../store/defaultVaultStore";
 import { buildProgressionIndex, suppressAutoTag } from "../domain/progressionClassification/mod";
 import { formatProgressionText } from "../domain/progressionText";
 import { usePlaybackState } from "../hooks/usePlaybackState";
@@ -26,7 +28,7 @@ import type { AppCopy } from "../i18n";
 import type { SavedProgressionBlock, SongIdea, VaultFolder } from "../domain/types";
 import { isProgressionMidiExportEnabled } from "../midiExport/featureFlag";
 import { buildVaultChordContextSnapshot } from "../features/bass-practice/domain";
-import { Check, ChevronDown, ChevronRight, Copy, Folder, FolderOpen, Pencil, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Copy, Download, Folder, FolderOpen, Pencil, Trash2 } from "lucide-react";
 import { loadPracticeOpens } from "./home/practiceOpens";
 import { useTimelinePlayhead } from "./home/timelinePlayhead";
 import { auditionSavedChord } from "./chordAudition";
@@ -34,9 +36,11 @@ import { groupChords, layoutChordBand, type ChordBandGroup } from "./vault/chord
 import { previewRequestOf } from "./vault/progressionPreviewRequest";
 import { playbackKey, restartedFromChord, restartPlayingTimeline, type CommonBpmRestart } from "./vault/commonBpmRestart";
 import { progressionSourceLabels } from "./vault/progressionFacts";
-import { useVaultKeyboardSelection } from "./vault/useVaultKeyboardSelection";
+import { useVaultKeyboardSelection, type VaultScreenItem } from "./vault/useVaultKeyboardSelection";
 import { loadOpenFolders, saveOpenFolders } from "./vault/folderOpenState";
 import { useVaultLibraryFilters } from "./vault/useVaultLibraryFilters";
+import { buildDeckExport, flushBeforeDeckExport, type DeckExportRow } from "./vault/deckExport";
+import { openLastDeckExportFolder, writeDeckExport } from "./vault/deckExportService";
 import {
   lengthBucketLabels,
   lengthBuckets,
@@ -69,7 +73,7 @@ export function VaultView({
   openVoicingLoop, openChordDojo, openBassPractice, keyRequest, onKeyRequestDone, onAddSamples,
   folders = [], createFolder = () => ({ ok: false as const, reason: "readonly" as const }), renameFolder = () => ({ ok: false as const, reason: "readonly" as const }),
   deleteFolder = () => false, moveProgressionToFolder = () => false, placeProgression = () => false, chosenRowRef,
-  requestDeleteProgression,
+  requestDeleteProgression, folderRequest,
 }: {
   ideas: SongIdea[];
   storedIdeas?: SongIdea[];
@@ -90,6 +94,8 @@ export function VaultView({
   placeProgression?: (ideaId: string, blockId: string, anchor: { ideaId: string; blockId: string }, edge: "before" | "after") => boolean | "pending";
   /** V401-01: 進行を削除 — the app's stop-then-undo flow, the same one the progression page uses. */
   requestDeleteProgression?: (idea: SongIdea, block: SavedProgressionBlock) => void;
+  /** V433 U20: 「開く」 after a text batch save opens the folder it went to (undefined = 未分類). */
+  folderRequest?: { readonly id: string };
   setToast: (toast: string) => void;
   copy: AppCopy;
   showRomanNumerals: boolean;
@@ -189,6 +195,12 @@ export function VaultView({
 
   const filtered = library.activeCount > 0 || query.trim() !== "";
   const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(loadOpenFolders);
+  // V433 U20: a batch save's 「開く」 opens the folder it went to (the row set is then on screen).
+  useEffect(() => {
+    if (folderRequest === undefined) return;
+    if (!folders.some((folder) => folder.id === folderRequest.id)) return;
+    setOpenFolders((current) => current.has(folderRequest.id) ? current : new Set([...current, folderRequest.id]));
+  }, [folderRequest, folders]);
   const [renamingFolderId, setRenamingFolderId] = useState<string>();
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [folderDraft, setFolderDraft] = useState("");
@@ -212,6 +224,58 @@ export function VaultView({
     return map;
   }, [visible, knownFolderIds]);
   const sortedFolders = useMemo(() => [...folders].sort((left, right) => left.name.localeCompare(right.name, "ja")), [folders]);
+  // V433 U18: 「書き出す」 writes what the screen shows — filters and search included, and the rows of closed
+  // folders too — into a new folder the person picks. The JSON's chord times are the MIDI file's own model.
+  const notify = useOptionalNotify();
+  const showDeckToast = useCallback((message: string, tone: NotificationTone = "info", action?: { label: string; onClick: () => void }) => {
+    if (notify) notify({ message, tone, ...(action ? { action } : {}) });
+    else setToast(message);
+  }, [notify, setToast]);
+  const [exporting, setExporting] = useState(false);
+  const exportRunning = useRef(false);
+  const exportProgressions = useCallback(async (rows: readonly DeckExportRow[]) => {
+    if (exportRunning.current) return;
+    if (rows.length === 0) {
+      showDeckToast("書き出す進行がありません");
+      return;
+    }
+    exportRunning.current = true;
+    setExporting(true);
+    try {
+      // V433 U18 §2-1: the same flush as the Deck's own export; a change the flush could not save stops here.
+      const flushed = await flushBeforeDeckExport({
+        flush: () => defaultVaultStore.getState().flush(),
+        getState: () => defaultVaultStore.getState(),
+      });
+      if (!flushed.ok) {
+        showDeckToast(flushed.message, "error");
+        return;
+      }
+      const plan = buildDeckExport({ rows, folders });
+      const written = await writeDeckExport(plan);
+      if (written.status === "cancelled") return;
+      const skipped = plan.midiSkipped > 0 ? `（MIDI にできなかった物 ${plan.midiSkipped} 件は JSON だけ）` : "";
+      showDeckToast(`${plan.total} 件を書き出しました${skipped}`, "success", {
+        label: "開く",
+        onClick: () => {
+          void openLastDeckExportFolder()
+            .catch(() => showDeckToast("書き出したフォルダを開けませんでした", "error"));
+        },
+      });
+    } catch (error) {
+      // V433 U18 §2-5: a folder left half written stays where it is; the toast says where it stopped.
+      showDeckToast(`書き出しが途中で止まりました（${error instanceof Error ? error.message : String(error)}）`, "error");
+    } finally {
+      exportRunning.current = false;
+      setExporting(false);
+    }
+  }, [folders, showDeckToast]);
+  const exportVisibleProgressions = useCallback(() => {
+    void exportProgressions(visible.map((entry) => entry.row));
+  }, [exportProgressions, visible]);
+  const exportFolderProgressions = (folder: VaultFolder) => {
+    void exportProgressions((byFolder.get(folder.id) ?? []).map((entry) => entry.row));
+  };
   const { items } = useMemo(() => {
     const nextItems: VaultListItem[] = [];
     const indexOf = new Map(visible.map((entry, index) => [entry.row.id, index]));
@@ -249,17 +313,26 @@ export function VaultView({
     return () => observer.disconnect();
   }, [virtualized]);
 
-  // V432-2 U17: ↑↓ walk the progression rows as drawn (folders by name, open ones' rows, then 未分類), not `visible`'s sort order.
-  const screenOrder = useMemo(() => items.flatMap((item) => item.kind === "row" ? [item.index] : []), [items]);
-  const { selectedIndex, setSelectedIndex, searchRef } = useVaultKeyboardSelection({
+  // V433 U26: ↑↓ walk the rows as drawn (folders by name, their headers, open ones' rows, then 未分類), not
+  // `visible`'s sort order. The folder headers take the selection too; 未分類 and an open folder's empty
+  // message stay skipped.
+  const screenItems = useMemo(() => items.flatMap((item): VaultScreenItem[] => {
+    if (item.kind === "folder") return [{ kind: "folder", id: item.folder.id, open: item.open }];
+    if (item.kind === "row") return [{ kind: "row", index: item.index, ...(item.folderId === undefined ? {} : { folderId: item.folderId }) }];
+    return [];
+  }), [items]);
+  const screenOrder = useMemo(() => screenItems.flatMap((item) => item.kind === "row" ? [item.index] : []), [screenItems]);
+  const { selectedIndex, selectedFolder, setSelectedIndex, setSelectedFolder, searchRef } = useVaultKeyboardSelection({
     visible,
-    screenOrder,
+    screenItems,
     enabled: true,
     onPlay: (entry) => void togglePlayback(entry),
     onOpen: openEntry,
     onCopy: (entry) => void copyProgression(entry),
     onPin: togglePin,
     onMove: reorderable ? (entry, direction) => moveByOne(entry, direction) : undefined,
+    onFolderToggle: (id) => toggleFolder(id),
+    onFolderMenu: (id) => openFolderMenuFromKeyboard(id),
     initialIndex: () => Math.max(0, visible.findIndex((entry) => entry.row.id === chosenRowRef?.current)),
   });
   // P26 C12m: with the zone as the scroller, the keyboard's chosen row is brought into the frame.
@@ -283,11 +356,13 @@ export function VaultView({
     const { ids: before, chosen } = lastScreen.current;
     const current = visible[selectedIndex]?.row.id;
     lastScreen.current = { ids, chosen: current };
+    // V433 U26: a chosen folder header is the selection; a row hidden by its folder's closing does not take it over.
+    if (selectedFolder !== undefined) return;
     if (current === undefined || ids.includes(current) || chosen === undefined || !before.includes(chosen)) return;
     const at = before.indexOf(chosen);
     const next = before.slice(at + 1).find((id) => ids.includes(id)) ?? before.slice(0, at).reverse().find((id) => ids.includes(id));
     setSelectedIndex(next === undefined ? -1 : visible.findIndex((entry) => entry.row.id === next));
-  }, [screenOrder, selectedIndex, setSelectedIndex, visible]);
+  }, [screenOrder, selectedFolder, selectedIndex, setSelectedIndex, visible]);
   // P26 C8: a reorder re-sorts `visible`; the chosen progression stays chosen.
   const followRow = useRef<string>();
   useLayoutEffect(() => {
@@ -524,11 +599,17 @@ export function VaultView({
     frame = window.requestAnimationFrame(scrollEdge);
     return () => window.cancelAnimationFrame(frame);
   }, [draggingEntry]);
-  const toggleFolder = (id: string) => setOpenFolders((current) => {
-    const next = new Set(current);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
+  const toggleFolder = (id: string) => {
+    const closing = openFolders.has(id);
+    setOpenFolders((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+    // V433 U26: closing a folder whose progression is chosen leaves the folder's header chosen (U17 took the
+    // row just below instead).
+    if (closing && currentFolderOf(selected) === id) setSelectedFolder(id);
+  };
   const allFolderIds = folders.map((folder) => folder.id);
   const openAllFolders = () => setOpenFolders(new Set(allFolderIds));
   const closeAllFolders = () => setOpenFolders(new Set());
@@ -566,19 +647,25 @@ export function VaultView({
     }
     setContextMenu({ x: event.clientX, y: event.clientY, items: menu });
   };
+  const folderMenuItems = (folder: VaultFolder, open: boolean): ContextMenuItem[] => [
+    { label: open ? "フォルダを閉じる" : "フォルダを開く", hint: "クリック", onSelect: () => toggleFolder(folder.id) },
+    { label: "名前を変更", onSelect: () => setRenamingFolderId(folder.id) },
+    { separator: true },
+    // V433 U18 §1: only what is shown of this folder (a filter narrowed it), never the whole folder.
+    { label: "このフォルダを書き出す", onSelect: () => exportFolderProgressions(folder) },
+    { label: "フォルダを削除", hint: "中身は未分類へ", danger: true, onSelect: () => setDeleteTarget(folder) },
+  ];
   const folderMenu = (folder: VaultFolder, open: boolean) => (event: MouseEvent) => {
     event.preventDefault();
     event.stopPropagation();
-    setContextMenu({
-      x: event.clientX,
-      y: event.clientY,
-      items: [
-        { label: open ? "フォルダを閉じる" : "フォルダを開く", hint: "クリック", onSelect: () => toggleFolder(folder.id) },
-        { label: "名前を変更", onSelect: () => setRenamingFolderId(folder.id) },
-        { separator: true },
-        { label: "フォルダを削除", hint: "中身は未分類へ", danger: true, onSelect: () => setDeleteTarget(folder) },
-      ],
-    });
+    setContextMenu({ x: event.clientX, y: event.clientY, items: folderMenuItems(folder, open) });
+  };
+  // V433 U26: Shift+F10 / the menu key on a folder header opens the same window at the header's corner.
+  const openFolderMenuFromKeyboard = (id: string) => {
+    const folder = folders.find((entry) => entry.id === id);
+    if (!folder) return;
+    const box = document.querySelector<HTMLElement>(`.lv-folder-row[data-drop-folder="${CSS.escape(id)}"]`)?.getBoundingClientRect();
+    setContextMenu({ x: (box?.left ?? 120) + 16, y: (box?.top ?? 120) + 16, items: folderMenuItems(folder, openFolders.has(id)) });
   };
   const emptyMenu = (event: MouseEvent) => {
     if (event.target !== event.currentTarget) return;
@@ -603,10 +690,11 @@ export function VaultView({
           folder={item.folder}
           open={item.open}
           count={item.count}
-          selected={false}
+          selected={selectedFolder === item.folder.id}
           renaming={renamingFolderId === item.folder.id}
           dropState={dropTarget === item.folder.id ? "over" : undefined}
           onToggle={() => toggleFolder(item.folder.id)}
+          onSelect={() => setSelectedFolder(item.folder.id)}
           onRename={(name) => folderRename(item.folder, name)}
           onCancelRename={() => setRenamingFolderId(undefined)}
           onContextMenu={folderMenu(item.folder, item.open)}
@@ -636,7 +724,7 @@ export function VaultView({
     const row = (
       <ProgressionRow
         entry={item.entry}
-        selected={item.index === selectedIndex}
+        selected={item.index === selectedIndex && selectedFolder === undefined}
         width={width}
         bpm={commonBpm}
         restart={bpmRestart}
@@ -647,6 +735,7 @@ export function VaultView({
         suppressClick={suppressRowClick}
         onSelect={() => setSelectedIndex(item.index)}
         onOpen={() => openEntry(item.entry)}
+        folderChosen={selectedFolder !== undefined}
         onPin={() => togglePin(item.entry)}
         onPreviewError={(error) => setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed)}
         onPointerDown={beginRowPointerDrag(item.entry)}
@@ -721,6 +810,20 @@ export function VaultView({
               </select>
             </label>
             <button type="button" className="lv-vault-new-folder" onClick={() => { setCreatingFolder(true); setFolderError(undefined); setFolderDraft(""); }}>＋ フォルダ</button>
+            {/* V433 U18 §1: the toolbar's right end; a symbol only, the words ride on the hover chip. */}
+            <button
+              type="button"
+              className="lv-vault-export lv-tip-host"
+              data-testid="vault-export"
+              aria-label="書き出す"
+              aria-busy={exporting || undefined}
+              disabled={exporting}
+              onClick={exportVisibleProgressions}
+            >
+              <Download aria-hidden="true" size={16} />
+              {/* V433 FIX1: under the button — above it the header's band covered the words. */}
+              <HoverTip placement="bottom" end>{`表示中の ${visible.length} 件を書き出す`}</HoverTip>
+            </button>
           </div>
 
           {library.total ? (
@@ -790,7 +893,7 @@ export function VaultView({
 
           {items.length ? (
             <div ref={listZoneRef} className="lv-vault-list-zone" data-testid="vault-list-zone" onContextMenu={emptyMenu}>
-              <VaultList items={items} selectedIndex={selectedIndex} viewportHeight={listViewportHeight} renderItem={renderVaultItem} onContextMenu={emptyMenu} />
+              <VaultList items={items} selectedIndex={selectedIndex} selectedFolder={selectedFolder} viewportHeight={listViewportHeight} renderItem={renderVaultItem} onContextMenu={emptyMenu} />
             </div>
           ) : library.total ? (
             <EmptyState
@@ -964,9 +1067,11 @@ export type VaultListItem =
   | { kind: "empty-folder"; folder: VaultFolder; height: number }
   | { kind: "unclassified"; count: number; height: number };
 
-function VaultList({ items, selectedIndex, viewportHeight, renderItem, onContextMenu }: {
+function VaultList({ items, selectedIndex, selectedFolder, viewportHeight, renderItem, onContextMenu }: {
   items: readonly VaultListItem[];
   selectedIndex: number;
+  /** V433 U26: the chosen folder header, kept in view by the virtual list too. */
+  selectedFolder?: string;
   viewportHeight: number;
   renderItem: (item: VaultListItem, width: number | undefined) => ReactNode;
   onContextMenu?: (event: MouseEvent) => void;
@@ -1000,7 +1105,7 @@ function VaultList({ items, selectedIndex, viewportHeight, renderItem, onContext
       </div>
     );
   }
-  return <div ref={listRef} className="lv-vault-list-frame"><VirtualizedVaultList items={items} selectedIndex={selectedIndex} viewportHeight={viewportHeight} render={render} onContextMenu={onContextMenu} /></div>;
+  return <div ref={listRef} className="lv-vault-list-frame"><VirtualizedVaultList items={items} selectedIndex={selectedIndex} selectedFolder={selectedFolder} viewportHeight={viewportHeight} render={render} onContextMenu={onContextMenu} /></div>;
 }
 
 function isUnclassifiedRow(item: VaultListItem): boolean {
@@ -1059,9 +1164,10 @@ function itemKey(item: VaultListItem): string {
 }
 
 /** Only the items in view are drawn; the offsets are the prefix sums of the 48/58px heights. */
-function VirtualizedVaultList({ items, selectedIndex, viewportHeight, render, onContextMenu }: {
+function VirtualizedVaultList({ items, selectedIndex, selectedFolder, viewportHeight, render, onContextMenu }: {
   items: readonly VaultListItem[];
   selectedIndex: number;
+  selectedFolder?: string;
   /** P26 C12m: measured from `.lv-vault-list-zone` (not the old fixed 560px). */
   viewportHeight: number;
   render: (item: VaultListItem) => ReactNode;
@@ -1082,13 +1188,15 @@ function VirtualizedVaultList({ items, selectedIndex, viewportHeight, render, on
   // Keep the keyboard-selected row in view.
   useEffect(() => {
     const viewport = viewportRef.current;
-    const position = items.findIndex((item) => item.kind === "row" && item.index === selectedIndex);
+    const position = selectedFolder === undefined
+      ? items.findIndex((item) => item.kind === "row" && item.index === selectedIndex)
+      : items.findIndex((item) => item.kind === "folder" && item.folder.id === selectedFolder);
     if (!viewport || position < 0) return;
     const rowTop = offsets[position]!;
     const height = items[position]!.height;
     if (rowTop < viewport.scrollTop) viewport.scrollTop = rowTop;
     else if (rowTop + height > viewport.scrollTop + viewportHeight) viewport.scrollTop = rowTop + height - viewportHeight;
-  }, [items, offsets, selectedIndex, viewportHeight]);
+  }, [items, offsets, selectedFolder, selectedIndex, viewportHeight]);
 
   return (
     <div
@@ -1109,7 +1217,7 @@ function VirtualizedVaultList({ items, selectedIndex, viewportHeight, render, on
   );
 }
 
-function FolderRow({ folder, open, count, selected, renaming, dropState, onToggle, onRename, onCancelRename, onContextMenu }: {
+function FolderRow({ folder, open, count, selected, renaming, dropState, onToggle, onSelect, onRename, onCancelRename, onContextMenu }: {
   folder: VaultFolder;
   open: boolean;
   count: number;
@@ -1117,6 +1225,8 @@ function FolderRow({ folder, open, count, selected, renaming, dropState, onToggl
   renaming?: boolean;
   dropState: "hint" | "over" | undefined;
   onToggle: () => void;
+  /** V433 FIX3: a mouse click chooses the header as well as opening it, so ↑↓ carries on from there. */
+  onSelect?: () => void;
   onRename: (name: string) => void;
   onCancelRename: () => void;
   onContextMenu: (event: MouseEvent) => void;
@@ -1131,9 +1241,11 @@ function FolderRow({ folder, open, count, selected, renaming, dropState, onToggl
       data-drop={dropState}
       data-drop-folder={folder.id}
       aria-expanded={open}
-      onClick={(event) => { if (!renaming) { event.stopPropagation(); onToggle(); } }}
+      onClick={(event) => { if (!renaming) { event.stopPropagation(); onSelect?.(); onToggle(); } }}
       onKeyDown={(event) => {
-        if (renaming) return;
+        // V433 FIX3: only the chosen header answers its own keys; a header that still holds the focus after the
+        // cursor moved on must not open or close (the window-level list handler acts on the chosen one).
+        if (renaming || !selected) return;
         if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onToggle(); }
         else if (event.key === "ArrowRight" && !open) { event.preventDefault(); onToggle(); }
         else if (event.key === "ArrowLeft" && open) { event.preventDefault(); onToggle(); }
@@ -1182,7 +1294,7 @@ function UnclassifiedHeader({ count, dropState, onContextMenu }: {
   );
 }
 
-function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEdge, showDegrees, copy, suppressClick, onSelect, onOpen, onPin, onPreviewError, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, onContextMenu }: {
+function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEdge, showDegrees, copy, suppressClick, onSelect, onOpen, folderChosen, onPin, onPreviewError, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, onContextMenu }: {
   entry: Entry;
   selected: boolean;
   width?: number;
@@ -1199,6 +1311,8 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
   suppressClick?: MutableRefObject<boolean>;
   onSelect: () => void;
   onOpen: () => void;
+  /** V433 FIX3: a folder header holds the list's selection, so a click on this row opens it (and takes the selection back). */
+  folderChosen?: boolean;
   onPin: () => void;
   onPreviewError: (error: unknown) => void;
   onPointerDown?: (event: ReactPointerEvent<HTMLDivElement>) => void;
@@ -1238,7 +1352,11 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
     if (suppressClick?.current) { suppressClick.current = false; return; }
     if (event.detail > 1) return;
     if (selected) onOpen();
-    else onSelect();
+    else if (folderChosen && !(event.target as HTMLElement | null)?.closest("button, [role='button'], a")) {
+      // The click is on the row itself (a folder header held the selection): open it and take the selection back.
+      onSelect();
+      onOpen();
+    } else onSelect();
   };
   const compact = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1439px)").matches;
   const titleWidth = row.folderId ? (compact ? 150 : 187) : (compact ? 171 : 215);

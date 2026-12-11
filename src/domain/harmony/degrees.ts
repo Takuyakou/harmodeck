@@ -1,3 +1,4 @@
+import { parseKeyName } from "../keyName";
 import type { ChordQuality, ChordSymbol, SavedProgressionBlock } from "../types";
 
 export interface DegreeSymbol {
@@ -22,11 +23,6 @@ export interface TextQuery {
   kind: "text";
   normalized: string;
 }
-
-const pitchClasses: Record<string, number> = {
-  C: 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5,
-  "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11,
-};
 
 const majorDegrees = [1, 2, 2, 3, 3, 4, 4, 5, 6, 6, 7, 7];
 const majorAccidentals: Array<-1 | 0 | 1> = [0, -1, 0, -1, 0, 0, 1, 0, -1, 0, -1, 0];
@@ -54,6 +50,22 @@ export function degreeOf(chord: ChordSymbol, key: string | undefined): DegreeSym
     label: `${numeral}${suffix}${bass ? `/${bass}` : ""}`,
   };
 }
+
+/**
+ * V433 review #25: whether the chord's root is a note of the key's scale. The degree labels keep counting
+ * from the major scale (A minor: F is ♭VI), so their accidental is not a diatonic test: the natural minor's
+ * III, VI and VII carry ♭ there. Minor counts the natural minor plus the raised 7th (the V and vii° of
+ * harmonic minor). Undefined when the key cannot be read.
+ */
+export function isDiatonicRoot(chord: ChordSymbol, key: string | undefined): boolean | undefined {
+  const parsedKey = parseKey(key);
+  if (!parsedKey) return undefined;
+  const interval = (chord.root - parsedKey.root + 12) % 12;
+  return (parsedKey.minor ? minorScale : majorScale).has(interval);
+}
+
+const majorScale = new Set([0, 2, 4, 5, 7, 9, 11]);
+const minorScale = new Set([0, 2, 3, 5, 7, 8, 10, 11]);
 
 export function degreeSequence(block: SavedProgressionBlock): string[] {
   return block.chords
@@ -121,23 +133,37 @@ function matchesDegree(
 }
 
 function parseRomanTerm(value: string): DegreeQuery["terms"][number] | undefined {
-  const match = /^(♭|b|♯|#)?(vii|vi|iv|v|iii|ii|i)(.*)$/i.exec(value);
+  const match = /^(♭|b|♯|#)?(vii|vi|iv|v|iii|ii|i|VII|VI|IV|V|III|II|I)(.*)$/.exec(value);
   if (!match) return undefined;
   const roman = match[2].toUpperCase();
   const degree = ({ I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7 } as Record<string, number>)[roman];
   if (!degree) return undefined;
   const accidental = match[1] === "♭" || match[1] === "b" ? -1 : match[1] === "♯" || match[1] === "#" ? 1 : 0;
-  const suffix = match[3].toLowerCase();
-  const quality = suffix ? suffixToQuality(suffix) : (match[2] === match[2].toLowerCase() ? "minor" : "major");
-  return { degree, ...(accidental ? { accidental } : {}), ...(quality ? { quality } : {}) };
+  const lower = match[2] === match[2].toLowerCase();
+  // V433 review #25: an unknown ending is not a degree (`in`, `is`, `it`, `vim` stay words), and the
+  // numeral's case gives the 7th's family (`ii7` is min7, `V7` is dom7).
+  if (!match[3]) return { degree, ...(accidental ? { accidental } : {}), quality: lower ? "minor" : "major" };
+  const quality = suffixToQuality(match[3], lower);
+  if (!quality) return undefined;
+  return { degree, ...(accidental ? { accidental } : {}), quality };
 }
 
-function suffixToQuality(suffix: string): DegreeQuery["terms"][number]["quality"] | undefined {
-  const map: Record<string, ChordQuality> = {
-    maj7: "maj7", maj9: "maj9", min7: "min7", min9: "min9", min11: "min11",
-    "7": "dom7", "9": "dom9", "13": "dom13", sus2: "sus2", sus4: "sus4", add9: "add9",
+function suffixToQuality(suffix: string, lowerNumeral: boolean): DegreeQuery["terms"][number]["quality"] | undefined {
+  const text = suffix.replace(/♭/g, "b").replace(/♯/g, "#");
+  const lowered = text.toLowerCase();
+  const byCase: Record<string, readonly [ChordQuality, ChordQuality]> = {
+    "7": ["dom7", "min7"], "9": ["dom9", "min9"], "6": ["six", "min6"],
   };
-  return map[suffix];
+  const shared: Record<string, ChordQuality> = {
+    maj7: "maj7", maj9: "maj9", min7: "min7", m7: "min7", min9: "min9", m9: "min9", min11: "min11", m11: "min11",
+    "11": "min11", "13": "dom13", sus2: "sus2", sus4: "sus4", "7sus4": "dom7sus4", add9: "add9",
+    dim: "dim", "°": "dim", o: "dim", dim7: "dim7", "°7": "dim7", o7: "dim7",
+    "7b5": "min7b5", m7b5: "min7b5", "ø": "min7b5", "ø7": "min7b5", aug: "aug", "+": "aug",
+  };
+  const pair = byCase[lowered];
+  if (pair) return lowerNumeral ? pair[1] : pair[0];
+  if (text === "M7") return "maj7";
+  return shared[lowered];
 }
 
 function qualitySuffix(quality: ChordQuality, minor: boolean): string {
@@ -160,9 +186,7 @@ function bassPosition(chord: ChordSymbol): DegreeSymbol["bass"] | undefined {
 }
 
 function parseKey(value: string | undefined): { root: number; minor: boolean } | undefined {
-  if (!value) return undefined;
-  const match = /^([A-G](?:#|b)?)(?:\s*(major|minor)|\s*(m))?$/i.exec(value.trim());
-  if (!match) return undefined;
-  const root = pitchClasses[match[1]];
-  return root === undefined ? undefined : { root, minor: Boolean(match[2]?.toLowerCase() === "minor" || match[3]) };
+  // V433 review #37: the shared, case-sensitive key reader (`CM` is C major; `Cb`, `E#` read too).
+  const parsed = parseKeyName(value);
+  return parsed ? { root: parsed.tonicPc, minor: parsed.mode === "minor" } : undefined;
 }

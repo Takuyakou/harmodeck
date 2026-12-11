@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getAppBus } from "../../../audio/audioBuses";
 import type { RhythmPracticeExercise } from "../domain";
 import { createFreepatsBassInstrument, type BassPreviewInstrument } from "./freepatsBass";
 import { buildRhythmPlaybackPlan } from "./rhythmPlayback";
@@ -20,7 +21,7 @@ export class RhythmPlaybackController {
     const plan = buildRhythmPlaybackPlan(exercise, { metronomeEnabled: options.metronomeEnabled });
     const ppq = this.transport.PPQ;
     this.transport.stop(); this.transport.position = 0; this.transport.bpm.value = exercise.tempo;
-    this.click = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: .001, decay: .03, sustain: 0, release: .01 } }).toDestination();
+    this.click = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: .001, decay: .03, sustain: 0, release: .01 } }).connect(getAppBus());
     this.click.volume.value = -18;
     this.pickedBass = await createFreepatsBassInstrument("pick");
     if (generation !== this.generation) { this.pickedBass.dispose(); this.pickedBass = undefined; return; }

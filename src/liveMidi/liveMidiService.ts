@@ -58,16 +58,23 @@ export class LiveMidiService {
     await this.closeTransport();
     if (operation !== this.operation) return false;
     this.update({ selected: device, status: "connecting", error: undefined, connectionId: undefined });
+    // V433 review #18: a newer start/stop owns the transport; a stale start only lets go of its own
+    // listener (the newer one's closeTransport already let go of an assigned one) and closes nothing.
     try {
-      this.unlisten = await this.bridge.listenBatches((batch) => this.acceptBatch(batch));
-      const connectionId = await this.bridge.openInput(device);
+      const unlisten = await this.bridge.listenBatches((batch) => this.acceptBatch(batch));
       if (operation !== this.operation) {
-        await this.closeTransport();
+        unlisten();
         return false;
       }
+      this.unlisten = unlisten;
+      const connectionId = await this.bridge.openInput(device);
+      // shortcut: a newer open replaces this one in Rust and a newer stop's close was sent after this open;
+      // only if the two blocking threads take the lock out of order does this input stay open (until the next start/stop).
+      if (operation !== this.operation) return false;
       this.update({ connectionId, status: "connected", error: undefined });
       return true;
     } catch (error) {
+      if (operation !== this.operation) return false;
       await this.closeTransport();
       if (operation === this.operation) {
         this.update({ status: "error", connectionId: undefined, error: messageFrom(error) });
@@ -77,8 +84,9 @@ export class LiveMidiService {
   }
 
   async stop(status: LiveMidiConnectionStatus = "idle"): Promise<void> {
-    this.operation += 1;
+    const operation = ++this.operation;
     await this.closeTransport();
+    if (operation !== this.operation) return;
     this.update({ status, selected: undefined, connectionId: undefined, error: undefined });
   }
 

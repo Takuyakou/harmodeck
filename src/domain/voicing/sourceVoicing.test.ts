@@ -202,3 +202,19 @@ describe("cache key", () => {
     expect(hasSourceVoicing(enriched[1])).toBe(false);
   });
 });
+
+describe("V433 review #24: the cache", () => {
+  it("does not roll an item's own playback choice back to the cached one", () => {
+    const cache = new Map();
+    attachSourceVoicing(item("Dm7", 1), context, cache);
+    const chosen = { ...item("Dm7", 1), voicingMemory: { playbackChoice: "GENERATED" as const } };
+    expect(attachSourceVoicing(chosen, context, cache).voicingMemory?.playbackChoice).toBe("GENERATED");
+  });
+
+  it("keys on the tensions, the original span and the melody filter", () => {
+    const plain = sourceVoicingCacheKey(item("Dm7", 1), "f");
+    expect(sourceVoicingCacheKey(item("Dm9", 1), "f")).not.toBe(plain);
+    expect(sourceVoicingCacheKey(item("Dm7", 1), "f", { position: { startBeat: 8, endBeat: 12 } })).not.toBe(plain);
+    expect(sourceVoicingCacheKey(item("Dm7", 1), "f", { accuracyFirst: { melodyContaminationFilter: true } })).not.toBe(plain);
+  });
+});

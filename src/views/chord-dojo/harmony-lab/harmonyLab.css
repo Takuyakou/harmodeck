@@ -980,7 +980,9 @@ section.hl .hl-card[data-hidden] .dojo-endless-chord { color: var(--dojo-muted);
   color: #f2f6fc;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.15s, box-shadow 0.15s, border-color 0.15s;
+  /* V433 U25: the drill picker's card answers the pointer at once, as the Chord Dojo home's card does (the 0.15 s
+     the frame and the wash used to take read as a late answer; nothing is delayed). */
+  transition: none;
 }
 .hl-unit-card:hover,
 .hl-unit-card:focus-visible { border-color: transparent; box-shadow: inset 0 0 0 1px var(--dojo-accent); }

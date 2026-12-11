@@ -1,3 +1,5 @@
+import { Modal } from "../Modal";
+
 export function ShortcutSheet({ onClose }: { onClose: () => void }) {
   const rows: [string, string][] = [
     ["← →", "前後のカード"], ["[ ]", "前後の要確認"], ["Space", "再生・停止（どこでも。選んだカードから／選んでいなければ見えている一番左のカードから）"], ["Enter", "フォーカスのあるボタンを押す"], ["F", "再生位置に追従する／しない"],
@@ -13,12 +15,11 @@ export function ShortcutSheet({ onClose }: { onClose: () => void }) {
     ["Esc", "閉じる → 音の選択 → ここから → 保存する範囲 → カードの選択の順に外す"],
   ];
   return (
-    <div className="lv-cw-cheat" role="dialog" aria-modal="true" aria-label="ショートカット一覧" onClick={onClose}>
-      <div className="lv-cw-cheat-box" onClick={(event) => event.stopPropagation()}>
-        <h3>ショートカット</h3>
-        <dl>{rows.map(([key, text]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{text}</dd></div>)}</dl>
-        <button type="button" className="lv-cw-btn" onClick={onClose}>閉じる</button>
-      </div>
-    </div>
+    // review #39: on the shared Modal (focus, Tab, Esc, scroll lock), drawn with the sheet's own look.
+    <Modal unstyled ariaLabel="ショートカット一覧" onClose={onClose} layerClassName="lv-cw-cheat" panelClassName="lv-cw-cheat-box">
+      <h3>ショートカット</h3>
+      <dl>{rows.map(([key, text]) => <div key={key}><dt><kbd>{key}</kbd></dt><dd>{text}</dd></div>)}</dl>
+      <button type="button" className="lv-cw-btn" onClick={onClose}>閉じる</button>
+    </Modal>
   );
 }

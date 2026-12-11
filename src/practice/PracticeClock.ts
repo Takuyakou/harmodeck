@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getAppBus } from "../audio/audioBuses";
 import type { ChordTimelineItem } from "../domain/types";
 
 export const PRACTICE_FLOW_EARLY_MS = 180;
@@ -94,7 +95,7 @@ export class PracticeClock {
     this.metronome = new Tone.Synth({
       oscillator: { type: "sine" },
       envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.02 },
-    }).toDestination();
+    }).connect(getAppBus());
     this.metronome.volume.value = -18;
 
     schedule.events.forEach((event) => {

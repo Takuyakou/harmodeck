@@ -30,11 +30,9 @@
 .cd-card-meta { font-size: 11.5px; color: var(--dojo-muted); font-variant-numeric: tabular-nums; }
 .cd-card-foot { display: flex; align-items: center; gap: 10px; padding-top: 8px; border-top: 1px dashed var(--dojo-border); font-size: 11.5px; color: var(--dojo-muted); }
 .cd-card-foot .hl-bar { flex: 0 0 120px; position: relative; }
-@keyframes lv-cd-bar-sweep { from { transform: translateX(-100%); } to { transform: translateX(120px); } }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cd-card .cd-kind { transition: filter 0.15s; }
   .cd-card:hover .cd-kind { filter: brightness(1.3); }
-  .cd-card:hover .hl-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 36px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 55%), transparent); animation: lv-cd-bar-sweep 2.4s linear infinite; }
 }
 .cd-card-rung { margin-left: auto; }
 .cd-card-rung { color: #dfe7f2; font-weight: 600; white-space: nowrap; }
@@ -42,13 +40,48 @@
 .cd-mini-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 10px; }
 .cd-mini-row i { border-radius: 2px; background: rgb(150 170 195 / 9%); }
 .cd-mini-row i[data-beat] { box-shadow: inset 2px 0 0 rgb(150 170 195 / 22%); }
-.cd-mini-row[data-row="0"] i[data-on] { background: var(--cd-rh); }
-.cd-mini-row[data-row="0"] i[data-accent] { background: #a5f3fc; }
-.cd-mini-row[data-row="1"] i[data-on] { background: var(--cd-lh); }
+/* V433 U21: resting the small staff is grey; the card's hover turns the notes the line has passed gold. */
+.cd-mini-row[data-row="0"] i[data-on] { background: rgb(170 188 210 / 42%); }
+.cd-mini-row[data-row="0"] i[data-accent] { background: rgb(205 218 235 / 62%); }
+.cd-mini-row[data-row="1"] i[data-on] { background: rgb(170 188 210 / 42%); }
 .cd-mini-line { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 39px; align-items: end; }
-.cd-mini-line i { height: 5px; border-radius: 2px; background: #c4bcff; transform: translateY(calc(var(--y) * -1.7px)); }
+.cd-mini-line i { height: 5px; border-radius: 2px; background: rgb(170 188 210 / 42%); transform: translateY(calc(var(--y) * -1.7px)); }
 .cd-mini-line i[data-rest] { background: transparent; }
+/* V433 U21: the line runs across the four bars at the drill's BPM; the gold copy is clipped where the line is. */
+@property --cd-mini-p { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
+.cd-mini-wrap { position: relative; display: block; }
+.cd-mini-base, .cd-mini-lit { display: block; }
+.cd-mini-lit { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--cd-mini-p, 0%)) 0 0); opacity: 0; pointer-events: none; }
+.cd-mini-lit .cd-mini { background: transparent; }
+.cd-mini-lit .cd-mini-row i { background: transparent; }
+.cd-mini-lit .cd-mini-row i[data-beat] { box-shadow: none; }
+.cd-mini-lit .cd-mini-row i[data-on], .cd-mini-lit .cd-mini-line i:not([data-rest]) { background: var(--cd-amber); }
+.cd-mini-lit .cd-mini-row i[data-accent] { background: #ffe3a1; }
+.cd-mini-head { position: absolute; top: 8px; bottom: 8px; left: var(--cd-mini-p, 0%); width: 1.5px; border-radius: 1px; background: var(--cd-amber); box-shadow: 0 0 6px rgb(242 193 78 / 55%); opacity: 0; pointer-events: none; }
+@keyframes cd-mini-sweep { from { --cd-mini-p: 0%; } to { --cd-mini-p: 100%; } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cd-card:hover .cd-mini-wrap, .cd-card:focus-visible .cd-mini-wrap, .cd-cell[data-hover] .cd-mini-wrap { animation: cd-mini-sweep var(--cd-mini-dur, 4s) linear infinite; }
+  .cd-card:hover .cd-mini-lit, .cd-card:focus-visible .cd-mini-lit, .cd-cell[data-hover] .cd-mini-lit,
+  .cd-card:hover .cd-mini-head, .cd-card:focus-visible .cd-mini-head, .cd-cell[data-hover] .cd-mini-head { opacity: 1; }
+}
 .cd-foot { font-size: 11.5px; }
+
+/* V433 U22: while the model itself plays, the head's right box takes the stage steps' place. */
+/* The box must not make the head taller than the stage steps it replaces (V430: nothing below moves while it plays): 3 + 14 + 1 + 13 + 1 + 3 + 1 + 4 = 40px. */
+.hl-head-right[data-model-playing] { padding: 3px 12px 4px; border-radius: 10px; background: var(--dojo-surface); box-shadow: inset 0 0 0 1.5px var(--dojo-accent); }
+.cd-model-now { display: grid; gap: 1px; min-width: 300px; }
+.cd-model-badge { display: flex; align-items: center; gap: 7px; height: 14px; font-size: 11.5px; line-height: 14px; font-weight: 700; color: var(--dojo-accent); white-space: nowrap; }
+.cd-model-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.cd-model-bars i { width: 2.5px; height: 12px; border-radius: 1px; background: var(--dojo-accent); transform-origin: bottom; }
+@media (prefers-reduced-motion: no-preference) {
+  .cd-model-bars i { animation: cd-model-eq 0.9s ease-in-out infinite alternate; }
+  .cd-model-bars i:nth-child(2) { animation-delay: -0.3s; }
+  .cd-model-bars i:nth-child(3) { animation-delay: -0.6s; }
+}
+@keyframes cd-model-eq { from { transform: scaleY(0.4); } to { transform: scaleY(1); } }
+.cd-model-bar { font-size: 11px; line-height: 13px; color: var(--dojo-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cd-model-track { display: block; height: 3px; margin-top: 1px; border-radius: 2px; background: rgb(150 170 195 / 16%); overflow: hidden; }
+.cd-model-track i { display: block; height: 100%; border-radius: 2px; background: var(--dojo-accent); transition: width 0.1s linear; }
 
 /* create */
 .cd-create { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 14px; flex: 1 1 auto; min-height: max(420px, calc(100dvh - 243px)); }

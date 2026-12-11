@@ -99,6 +99,10 @@ export function parseRawSmf(bytes: Uint8Array): RawSmfSong {
         return;
       }
       if (event.type === "setTempo") {
+        // V433 F: a tempo of 0 (or a broken value) would become Infinity BPM and reach every timeline.
+        if (!(Number.isFinite(event.microsecondsPerBeat) && event.microsecondsPerBeat > 0)) {
+          throw new Error("MIDI tempo of 0 is unsupported; the file's tempo event cannot be read");
+        }
         tempos.push({
           tick,
           trackIndex,

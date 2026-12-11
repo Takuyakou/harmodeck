@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getAppBus } from "../../../audio/audioBuses";
 import { createPreviewInstrument, type PreviewInstrument, type PreviewSound } from "../../../audio/chordPreview";
 import { playbackController } from "../../../audio/playbackController";
 import { contextToEpochMs } from "../../../domain/customDrill/clock";
@@ -46,7 +47,7 @@ export class ToneDrillAudio implements DrillAudio {
     const instrument = run.sounds.size ? await createPreviewInstrument(run.sound) : undefined;
     if (generation !== this.generation) { instrument?.dispose(); throw new Error("stopped"); }
     this.instrument = instrument;
-    this.click = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.01 } }).toDestination();
+    this.click = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.001, decay: 0.03, sustain: 0, release: 0.01 } }).connect(getAppBus());
     this.click.volume.value = -16;
     const { timeline } = run;
     const countInSec = run.countInBeats * timeline.beatMs / 1000;

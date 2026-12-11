@@ -147,9 +147,15 @@
     transform: none;
   }
 
-  /* The 22px knob sits centred in a 30px row, so its chip needs 4px more to share the header's tip line. */
+  /* The 22px knob sits centred in a 30px row, so its chip needs 4px more to share the header's tip line.
+     V433 FIX2: the header's right-most knob has only its own width between it and the window's edge, and a chip
+     centred on the knob ran ~18px past it; every knob chip now lines its right edge up with the knob's right edge,
+     which keeps it inside the window at 1024 and 1280 too. */
   .lv-tip-knob {
     --lv-tip-gap: 10px;
+    right: 0;
+    left: auto;
+    transform: none;
   }
 
   /* V411-01 §4-1: a chip with a sentence in it wraps (and keeps the line breaks the words were written with). */

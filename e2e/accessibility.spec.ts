@@ -11,8 +11,13 @@ import { createMidiFixture } from "./helpers/midiFixture";
 
 async function expectNoSeriousViolations(page: Page, label: string) {
   // P23-03 M8: the content fades in when the view changes; measure the settled screen, not a frame of the fade.
-  await page.evaluate(() => Promise.all((document.getElementById("main-content")?.getAnimations() ?? [])
+  // V433 U19: the result's save form has its own short rise, so every running animation is waited for (colors are
+  // read composited, and a half-finished fade made the primary button read 1.88:1).
+  await page.evaluate(() => Promise.all(document.getAnimations()
     .map((animation) => animation.finished.catch(() => undefined))));
+  // V433 U19: the result's save form paints one frame before its name and button settle; scan the settled form.
+  const save = page.getByTestId("correction-save-direct");
+  if (await save.count()) await expect(save).toBeEnabled();
   // @axe-core/playwright allows a newer playwright-core range than the test
   // runner. Runtime Page APIs are compatible; isolate the dependency-only type.
   const result = await new AxeBuilder({ page: page as never })

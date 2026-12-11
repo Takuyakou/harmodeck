@@ -1619,7 +1619,8 @@ export function AdvancedCourseView(props: AdvancedCourseViewProps) {
         low: part.correct < part.required || !part.ok,
       }))
       : [];
-    const blockName = plan.block === "sameDay" ? "今日の確認" : "日をあけた復習";
+    const recheck = plan.setId === "recheck";
+    const blockName = recheck ? "キーの再確認" : plan.block === "sameDay" ? "今日の確認" : "日をあけた復習";
     const nextIdx = ADVANCED_LEVELS.findIndex((spec) => spec.level === level);
     const candidateNext: StationId | undefined = nextIdx >= 0 && nextIdx + 1 < ADVANCED_LEVELS.length ? ADVANCED_LEVELS[nextIdx + 1]?.level : undefined;
     const nextAvailable = candidateNext !== undefined && (props.frontier === undefined || props.frontier.states.get(candidateNext) !== "locked");
@@ -1629,7 +1630,21 @@ export function AdvancedCourseView(props: AdvancedCourseViewProps) {
     let nextBoxTitle = "コースに戻る";
     let nextBoxSub = "地図から次を選べます";
 
-    if (!passLabel && (practice || plan.block === "sameDay" || eligible)) {
+    if (recheck) {
+      // review #27 (29): after a key recheck, never offer the delayed check; continue to the remaining keys or the next level.
+      const toNext = evaluation.passed ? nextAfterDelay : undefined;
+      nextBoxTitle = toNext !== undefined ? `${stationLabel(toNext)} を始める` : evaluation.missingKeys.length > 0 ? "残りのキーを再確認" : "続ける";
+      nextBoxSub = evaluation.missingKeys.length > 0 ? `${evaluation.missingKeys.length}キー` : "次へ進めます";
+      primary = {
+        label: toNext !== undefined ? "次のレベルへ" : "続ける",
+        testId: toNext !== undefined ? "advanced-next-level" : "advanced-continue",
+        onClick: () => void save(clearAdvancedActive(store)).then(() => {
+          if (toNext === undefined) setFrozen(undefined);
+          else if (props.onOpenStation !== undefined) props.onOpenStation(toNext, "official", "sameDay");
+          else { setLevel(toNext); setMode("official"); setFrozen(undefined); }
+        }),
+      };
+    } else if (!passLabel && (practice || plan.block === "sameDay" || eligible)) {
       nextBoxTitle = practice ? "もう一度練習する" : "もう一度確認する";
       nextBoxSub = `${report.required}問（合格の線 ${passLine}問）`;
       primary = {
@@ -1700,7 +1715,9 @@ export function AdvancedCourseView(props: AdvancedCourseViewProps) {
       { tag: "次はこれ", tagKind: "now", title: nextBoxTitle, sub: nextBoxSub, current: true },
       formal
         ? { tag: "修了", tagKind: "done", title: "修了", sub: `${advancedLevelSpec(level).label} を終えました` }
-        : {
+        : recheck
+          ? { tag: "残り", tagKind: "todo", title: "未確認のキー", sub: evaluation.missingKeys.length > 0 ? evaluation.missingKeys.map((key) => NOTE_NAMES[key]).join("・") : "なし" }
+          : {
           tag: eligible && passLabel && plan.block === "sameDay" ? "確認できます" : "あした以降",
           tagKind: eligible && passLabel && plan.block === "sameDay" ? "wait" : "todo",
           title: "別の日にもう一度",

@@ -461,8 +461,46 @@
     white-space: nowrap;
   }
 
-  .lv-app-header-title:has(+ .lv-app-header-subtitle) {
-    min-width: 0;
+  /* V433 U23: on a mode's inner screen the header's name is a button back to that mode's menu. */
+  .lv-app-header-home {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: -4px;
+    padding: 2px 8px 2px 2px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .lv-app-header-home[data-mode="bass-practice"] { --lv-mode-color: #a79cff; }
+  .lv-app-header-home[data-mode="custom-drill"] { --lv-mode-color: #f2c14e; }
+  .lv-app-header-home[data-mode="vault"],
+  .lv-app-header-home[data-mode="voicing-loop"],
+  .lv-app-header-home[data-mode="chord-dojo"] { --lv-mode-color: var(--lv-accent); }
+
+  .lv-app-header-home-chevron {
+    flex: none;
+    color: var(--lv-mode-color, var(--lv-accent));
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .lv-app-header-home:hover,
+  .lv-app-header-home:focus-visible {
+    border-color: color-mix(in srgb, var(--lv-mode-color, var(--lv-accent)) 32%, transparent);
+    background: color-mix(in srgb, var(--lv-mode-color, var(--lv-accent)) 9%, transparent);
+  }
+
+  .lv-app-header-home:hover .lv-app-header-title { color: var(--lv-mode-color, var(--lv-accent)); }
+  .lv-app-header-home:hover .lv-app-header-home-chevron,
+  .lv-app-header-home:focus-visible .lv-app-header-home-chevron { opacity: 1; }
+  .lv-app-header-home:focus-visible { outline: 2px solid color-mix(in srgb, var(--lv-mode-color, var(--lv-accent)) 60%, transparent); outline-offset: 1px; }
+
+  .lv-app-header-title:has(+ .lv-app-header-subtitle) { min-width: 0;
   }
 
   .lv-app-header-subtitle {
@@ -748,24 +786,6 @@
     font-weight: 600;
   }
 
-  /* V401-01 「MIDI 鍵盤の同期音」 muted: amber frame and wash, so the state reads without opening the tooltip.
-     It wins over `.lv-button-state[aria-pressed="true"]` because shell.css loads after components.css in one layer. */
-  .lv-global-midi-mute {
-    position: relative;
-  }
-
-  .lv-global-midi-mute[data-muted] {
-    border-color: rgb(242 193 78 / 55%);
-    background: rgb(242 193 78 / 14%);
-    color: var(--lv-warning, #f2c66d);
-  }
-
-  .lv-global-midi-mute[data-muted]:hover {
-    border-color: rgb(242 193 78 / 85%);
-    background: rgb(242 193 78 / 22%);
-    color: var(--lv-warning, #f2c66d);
-  }
-
   /* V410-01: the knob's tip is the shared `.lv-tip`; the knob sits in a 30px row, so `.lv-tip-knob` keeps the line. */
 
   /* P23-05 the one app-wide BPM, left of the metronome button. */
@@ -889,16 +909,74 @@
     line-height: 1.6;
   }
 
-  /* P8.9-09b header volume: an always-visible knob (drag up/down) beside the level meter. */
+  /* P8.9-09b header volume: an always-visible knob (drag up/down) beside the level meter.
+     V433 FIX1 §4: two groups (the app's sound and the MIDI keyboard's sound) with the same frame and height as the
+     one group had. The mute icon on the left is a button, not decoration. */
   .lv-volume-group {
     display: inline-flex;
     box-sizing: border-box;
     height: 30px;
     align-items: center;
-    gap: 8px;
-    padding: 0 8px 0 6px;
+    gap: 6px;
+    padding: 0 8px 0 4px;
     border: 1px solid rgb(150 170 195 / 14%);
     border-radius: 8px;
+  }
+
+  .lv-volume-group[data-bus="app"] { --lv-knob-accent: var(--lv-accent); }
+
+  /* The Bass purple family (--bp-accent where the Bass screen defines it); the header itself stays teal otherwise. */
+  .lv-volume-group[data-bus="midi"] { --lv-knob-accent: var(--bp-accent, #a79cff); }
+
+  .lv-volume-mute {
+    position: relative;
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--lv-text-muted);
+    cursor: pointer;
+  }
+
+  .lv-volume-mute:hover {
+    background: rgb(150 170 195 / 12%);
+    color: var(--lv-text);
+  }
+
+  .lv-volume-mute:focus-visible {
+    outline: 2px solid var(--lv-knob-accent, var(--lv-accent));
+    outline-offset: 1px;
+  }
+
+  .lv-volume-mute[aria-pressed="true"] {
+    background: rgb(242 193 78 / 14%);
+    color: var(--lv-warning);
+  }
+
+  .lv-volume-group[data-bus="midi"] .lv-volume-mute {
+    color: var(--lv-knob-accent, #a79cff);
+  }
+
+  .lv-volume-group[data-bus="midi"] .lv-volume-mute[aria-pressed="true"] {
+    background: rgb(167 156 255 / 14%);
+    color: #d7d2ff;
+  }
+
+  /* 「MIDI 鍵盤の音」 muted: one diagonal line over the piano (no second icon name). */
+  .lv-volume-mute-slash {
+    position: absolute;
+    width: 19px;
+    height: 1.5px;
+    border-radius: 1px;
+    background: currentColor;
+    transform: rotate(-45deg);
+    pointer-events: none;
   }
 
   .lv-volume-knob {
@@ -923,14 +1001,14 @@
     outline-offset: 3px;
   }
 
-  /* 270° ring from -135° to +135°: the value in the accent, the rest in the track colour. */
+  /* 270° ring from -135° to +135°: the value in the group's accent (teal or the Bass purple), the rest in the track colour. */
   .lv-volume-knob-arc {
     position: absolute;
     inset: -3px;
     border-radius: 50%;
     background: conic-gradient(
       from 225deg,
-      var(--lv-accent) 0deg calc(var(--lv-knob-value) * 270deg),
+      var(--lv-knob-accent, var(--lv-accent)) 0deg calc(var(--lv-knob-value) * 270deg),
       #1f2e42 calc(var(--lv-knob-value) * 270deg) 270deg,
       transparent 270deg
     );
@@ -940,10 +1018,21 @@
     transition: opacity var(--lv-motion-fast) var(--lv-ease-standard);
   }
 
+  /* The knob's value is kept while its bus is muted: the ring is dimmed, never emptied. */
+  .lv-volume-group[data-muted] .lv-volume-knob-arc {
+    opacity: 0.3;
+  }
+
   .lv-volume-knob:hover .lv-volume-knob-arc,
   .lv-volume-knob[data-dragging] .lv-volume-knob-arc {
     opacity: 1;
     filter: brightness(1.2);
+  }
+
+  .lv-volume-group[data-muted] .lv-volume-knob:hover .lv-volume-knob-arc,
+  .lv-volume-group[data-muted] .lv-volume-knob[data-dragging] .lv-volume-knob-arc {
+    opacity: 0.38;
+    filter: none;
   }
 
   .lv-volume-knob-line {

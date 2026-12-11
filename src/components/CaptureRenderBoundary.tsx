@@ -45,6 +45,8 @@ export class CaptureRenderBoundary extends Component<
 
   private reset = () => {
     this.props.onReset();
+    // review #39: a crash while idle resets to the same key, so componentDidUpdate never clears it.
+    this.setState({ error: null });
   };
 
   render() {

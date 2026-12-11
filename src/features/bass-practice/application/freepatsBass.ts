@@ -2,6 +2,7 @@
 // the saved `loop-vault:bass-practice-timbre:v1` value use them. What they play is the
 // sample set rendered from the author's physical-modelling engine (finger for "finger", bridge for "pick").
 import * as Tone from "tone";
+import { getAppBus } from "../../../audio/audioBuses";
 import mapping from "../assets/electric-bass/mapping.json";
 import { readBassPracticeTimbreSetting } from "./freepatsBassSettings";
 
@@ -142,7 +143,7 @@ export interface FreepatsBassInstrumentOptions {
   readonly volumeDb?: number;
   /**
    * Where the instrument's last node is connected. A caller that owns a gain at the end (to fade the sound out) passes it;
-   * omitted, it is connected to the destination as before.
+   * omitted, it joins the app bus as before (V433 FIX1 §4).
    */
   readonly output?: Tone.ToneAudioNode;
 }
@@ -172,7 +173,7 @@ export async function createFreepatsBassInstrument(
       sampler.connect(highPass);
       samplers.set(layer, sampler);
     }
-    highPass.chain(compressor, options.output ?? Tone.getDestination());
+    highPass.chain(compressor, options.output ?? getAppBus());
     await waitForSamples();
     return {
       source: "freepats",
@@ -212,7 +213,7 @@ function createSynthFallback(timbre: BassTimbre, options: FreepatsBassInstrument
     modulation: { type: "triangle" },
     envelope: { attack: 0.004, decay: timbre === "finger" ? 0.18 : 0.05, sustain: timbre === "finger" ? 0.58 : 0.08, release: timbre === "finger" ? 0.22 : 0.08 },
     modulationEnvelope: { attack: 0.002, decay: 0.1, sustain: 0.12, release: 0.12 },
-  }).chain(highPass, lowPass, options.output ?? Tone.getDestination());
+  }).chain(highPass, lowPass, options.output ?? getAppBus());
   synth.volume.value = options.volumeDb ?? -6;
   return {
     source: "synth-fallback",

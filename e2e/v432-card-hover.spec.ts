@@ -11,8 +11,9 @@ const look = (card: Locator) => card.evaluate((el) => {
   const s = getComputedStyle(el);
   const bar = el.querySelector(".hl-bar");
   const after = bar ? getComputedStyle(bar, "::after") : null;
+  const mini = el.querySelector(".cd-mini-wrap");
   return { bg: s.backgroundColor, shadow: s.boxShadow, border: s.borderTopColor, transition: s.transitionDuration,
-    animation: after?.animationName ?? "none", rect: JSON.stringify(el.getBoundingClientRect()) };
+    animation: after?.animationName ?? "none", miniAnimation: mini ? getComputedStyle(mini).animationName : "none", rect: JSON.stringify(el.getBoundingClientRect()) };
 });
 
 async function openList(page: Page): Promise<Locator> {
@@ -39,13 +40,18 @@ test("U3 the Custom Drill card: inner ring and well face, the bar's light only w
   expect(hovered.bg).toBe(WELL);
   expect(hovered.border).toBe("rgba(0, 0, 0, 0)");
   expect(hovered.rect).toBe(before.rect);
-  expect(hovered.animation).toBe("lv-cd-bar-sweep");
+  // V433-REL: U21 changed this on purpose: the bar's light (lv-cd-bar-sweep) is gone; the card's small staff gets the
+  // running line (cd-mini-sweep) instead, and only with motion allowed.
+  expect(hovered.animation).toBe("none");
+  expect(before.miniAnimation).toBe("none");
+  expect(hovered.miniAnimation).toBe("cd-mini-sweep");
   expect(before.transition).toContain("0.15s");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.waitForTimeout(100);
   const calm = await look(card);
   expect(calm.shadow).toBe(RING);
   expect(calm.animation).toBe("none");
+  expect(calm.miniAnimation).toBe("none");
 });
 
 test("U7 the Harmony Lab map card: inner ring and well face; a mastered card keeps its face", async ({ page }) => {
@@ -61,7 +67,8 @@ test("U7 the Harmony Lab map card: inner ring and well face; a mastered card kee
   expect(hovered.shadow).toBe(RING);
   expect(hovered.bg).toBe(WELL);
   expect(hovered.rect).toBe(before.rect);
-  expect(before.transition).toContain("0.15s");
+  // V433-REL: U25 changed this on purpose: the picker's card answers at once (no transition), as the Chord Dojo home's card does.
+  expect(before.transition).toBe("0s");
   // The mastered face is a CSS state: set the attribute on the card (no progress seeding needed for a look test).
   await card.evaluate((el) => el.setAttribute("data-status", "mastered"));
   await page.waitForTimeout(400);

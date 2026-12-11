@@ -572,6 +572,10 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
 
   const startLabel = running || selfRunning ? undefined : "▶ 始める";
   const phaseKey = weak ? "free" : stage === 5 ? "check" : "same-day-recall";
+  // V433 U22: while the model itself is playing (stage ①), the head's right box says so, with the bar it is on.
+  const modelPlaying = running && stage === 1 && !free && !weak;
+  const modelBarMs = timeline.slotsPerBar * timeline.slotMs;
+  const modelProgress = modelBarMs > 0 ? Math.min(100, Math.max(0, (positionMs / (modelBarMs * Math.max(1, activeChart.bars))) * 100)) : 0;
 
   const header = <>
     <header className="hl-head">
@@ -582,8 +586,15 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
           : `バッキング · ${parseDrillKey(chartPack.key)?.label ?? chartPack.key} · ${activeChart.bars} 小節${swapped ? ` · 進行: ${swapped.title}` : ""}`}</span>
         <h1>{pack.title}</h1>
       </div>
-      <div className="hl-head-right">
-        <StageSteps
+      <div className="hl-head-right" data-model-playing={modelPlaying || undefined}>
+        {modelPlaying ? <div className="cd-model-now" data-testid="cd-model-now">
+          <span className="cd-model-badge">
+            <span className="cd-model-bars" aria-hidden="true"><i /><i /><i /></span>
+            ① お手本を再生中
+          </span>
+          <span className="cd-model-bar" data-testid="cd-model-bar">{Math.min(activeChart.bars, currentBar + 1)} / {activeChart.bars} 小節 ・ 最後まで聴くと ② へ</span>
+          <span className="cd-model-track" aria-hidden="true"><i style={{ width: `${modelProgress}%` }} /></span>
+        </div> : <StageSteps
           label="段階"
           testId="cd-stage"
           disabled={running || weak !== undefined}
@@ -593,7 +604,7 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
             state: n <= progress.passedStage ? "done" : n === stage ? "current" : !isStageOpen(progress, n) ? "locked" : "todo",
             onSelect: () => chooseStage(n),
           }))}
-        />
+        />}
       </div>
     </header>
     <div className="hl-keys-row hl-phase-row" data-phase={phaseKey} data-testid="cd-phase">

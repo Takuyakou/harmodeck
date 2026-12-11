@@ -204,6 +204,26 @@ describe("P29-01 the recording table", () => {
     expect(lapRecordDecision(end.lap!, cellOf())).toEqual({ ok: true, usedHint: true, mode: "learn" });
   });
 
+  it("review #27 (30): a lap whose BPM changed mid-way is not recorded; the next lap is", () => {
+    const session = new Master251LoopSession({ keys: keys(1), bpm: 60, guide: "chord" });
+    hitAt(session, 0, II);
+    hitAt(session, 2, V);
+    hitAt(session, 4, I);
+    session.update({ beat: 6.5, atMs: 6500, held: [] });
+    session.setBpm(80);
+    const end = session.update({ beat: 8, atMs: 8000, held: [] });
+    expect(end.lap!.bpmChanged).toBe(true);
+    expect(lapRecordDecision(end.lap!, cellOf())).toBeUndefined();
+    session.setBpm(80);
+    hitAt(session, 8, II);
+    hitAt(session, 10, V);
+    hitAt(session, 12, I);
+    const next = session.update({ beat: 16, atMs: 16000, held: [] });
+    expect(next.lap!.bpmChanged).toBeUndefined();
+    expect(next.lap!.bpm).toBe(80);
+    expect(lapRecordDecision(next.lap!, cellOf())).toEqual({ ok: true, usedHint: false, mode: "learn" });
+  });
+
   it("counts a lap where the answer was shown mid-way as a hinted lap", () => {
     const session = new Master251LoopSession({ keys: keys(1), bpm: 80, guide: "chord" });
     hitAt(session, 0, II);

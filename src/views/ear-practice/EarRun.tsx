@@ -146,11 +146,14 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
   });
 
   // ---- sound ------------------------------------------------------------------------------------
+  // V433 U24: one chord is one bar at the question's own tempo (its ring is `length * beatsPerBar`).
+  // 腕試し keeps the 1.6 s the older records were made with, so those comparisons stay valid.
+  const chordSeconds = benchmarkStep ? CHORD_SECONDS : (question.beatsPerBar * 60) / question.bpm;
   const play = useCallback((id: string, notes: MidiPreviewNote[], endBeat: number): EarPlayHandle =>
     playback.play({ id, notes, bpm: question.bpm, endBeat, sound }), [playback, question.bpm, sound]);
 
-  const chordNotes = useCallback((index: number, startBeat = 0, beats = CHORD_SECONDS * question.bpm / 60): MidiPreviewNote[] =>
-    question.chords[index]!.notes.map((pitch) => ({ pitch, startBeat, durationBeats: beats, velocity: 90 })), [question]);
+  const chordNotes = useCallback((index: number, startBeat = 0, beats = chordSeconds * question.bpm / 60): MidiPreviewNote[] =>
+    question.chords[index]!.notes.map((pitch) => ({ pitch, startBeat, durationBeats: beats, velocity: 90 })), [chordSeconds, question]);
 
   /** S3: a new sound restarts the wheel; the end of an older sound does not stop the newer one. */
   const startRing = useCallback((ms: number) => {
@@ -164,12 +167,12 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
   }, []);
 
   const playChord = useCallback((index: number) => {
-    const beats = CHORD_SECONDS * question.bpm / 60;
+    const beats = chordSeconds * question.bpm / 60;
     const handle = play(`ear:chord:${index}`, chordNotes(index, 0, beats), beats);
-    const token = startRing(CHORD_SECONDS * 1000);
+    const token = startRing(chordSeconds * 1000);
     void handle.ended.then(() => endRing(token));
     return handle;
-  }, [chordNotes, endRing, play, question.bpm, startRing]);
+  }, [chordNotes, chordSeconds, endRing, play, question.bpm, startRing]);
 
   const playPair = useCallback((index: number) => {
     const each = 2;
@@ -220,7 +223,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
     setRevealed(false);
     if (settingsRef.current.autoPlay) {
       // Measuring starts when the chord has finished sounding. Until the clock has been read, it is the planned end.
-      session.setMeasureStart(perfNow() + CHORD_SECONDS * 1000);
+      session.setMeasureStart(perfNow() + chordSeconds * 1000);
       void playChord(index).started.then((info) => {
         if (info && session.index === index && !session.cards[index]!.done) session.setMeasureStart(info.endPerfMs);
       });
@@ -335,13 +338,13 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
     else if (kind === "bass" || kind === "spread") {
       // S5/S6: the answer of this card, its lowest note alone or its notes one at a time. A listen like any other.
       const chordNow = session.currentChord;
-      const beats = CHORD_SECONDS * question.bpm / 60;
+      const beats = chordSeconds * question.bpm / 60;
       const handle = playAnswerListen(play, `ear:${kind}:${session.index}`, chordNow.notes, kind, { chordBeats: beats });
       const lengthBeats = kind === "bass" ? beats : [...new Set(chordNow.notes)].length;
       const token = startRing(lengthBeats * 60000 / question.bpm);
       void handle.ended.then(() => endRing(token));
     } else playLap("again");
-  }, [endRing, play, playChord, playLap, playPair, question.bpm, session, startRing]);
+  }, [chordSeconds, endRing, play, playChord, playLap, playPair, question.bpm, session, startRing]);
 
   /** A card was pressed: its chord sounds, and nothing else moves (the card being played, the answer, the hints, the seconds). */
   const pressCard = useCallback((index: number) => {
@@ -351,8 +354,8 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
     void playChord(index);
     setPressed(index);
     if (pressTimer.current) clearTimeout(pressTimer.current);
-    pressTimer.current = setTimeout(() => setPressed(undefined), CHORD_SECONDS * 1000);
-  }, [playChord, session]);
+    pressTimer.current = setTimeout(() => setPressed(undefined), chordSeconds * 1000);
+  }, [chordSeconds, playChord, session]);
   useEffect(() => () => { if (pressTimer.current) clearTimeout(pressTimer.current); }, []);
 
   const hint = useCallback(() => {
@@ -822,11 +825,11 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   /** A card on the result screen: its chord sounds; nothing is counted. */
   const pressCard = (index: number) => {
-    const beats = CHORD_SECONDS * question.bpm / 60;
+    const beats = question.beatsPerBar;
     void play(`ear:result-chord:${index}`, question.chords[index]!.notes.map((pitch) => ({ pitch, startBeat: 0, durationBeats: beats, velocity: 90 })), beats);
     setPressed(index);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setPressed(undefined), CHORD_SECONDS * 1000);
+    timer.current = setTimeout(() => setPressed(undefined), beats * 60000 / question.bpm);
   };
   /** X7: the whole progression once, as the score plays it (nothing is counted). */
   const playAll = () => {

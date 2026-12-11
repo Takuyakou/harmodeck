@@ -8,12 +8,18 @@ const clamp = (value: number) => Math.min(100, Math.max(0, Math.round(value)));
 
 /**
  * Always-visible header knob (P8.9-09b): drag up/down, wheel, double-click to reset,
- * and slider keys. The value is stored by the caller (useMasterVolume) unchanged.
+ * and slider keys. The value is stored by the caller (useAudioVolumes) unchanged.
+ *
+ * V433 FIX1 §4: the same part is used by both header groups. `bus` picks the arc's colour (teal for the app's sound,
+ * the Bass purple family for the MIDI keyboard) and `tipLabel` is the group's name in the hover tip
+ * (「アプリの音 75%」 / 「MIDI 鍵盤の音 60%」).
  */
-export function MasterVolumeKnob({ value, onChange, label }: {
+export function MasterVolumeKnob({ value, onChange, label, tipLabel = label, bus = "app" }: {
   value: number;
   onChange: (value: number) => void;
   label: string;
+  tipLabel?: string;
+  bus?: "app" | "midi";
 }) {
   const normalized = clamp(value);
   const drag = useRef<{ y: number; start: number; fine: boolean } | null>(null);
@@ -78,6 +84,7 @@ export function MasterVolumeKnob({ value, onChange, label }: {
       aria-valuenow={normalized}
       aria-valuetext={`${normalized}%`}
       data-volume-knob
+      data-volume-bus={bus}
       data-dragging={dragging || undefined}
       style={style}
       onPointerDown={pointerDown}
@@ -91,7 +98,7 @@ export function MasterVolumeKnob({ value, onChange, label }: {
     >
       <span className="lv-volume-knob-arc" aria-hidden="true" />
       <span className="lv-volume-knob-line" aria-hidden="true" />
-      <span className="lv-tip lv-tip-bottom lv-tip-knob" aria-hidden="true" data-tip={`音量 ${normalized}%`} data-volume-tooltip />
+      <span className="lv-tip lv-tip-bottom lv-tip-knob" aria-hidden="true" data-tip={`${tipLabel} ${normalized}%`} data-volume-tooltip />
     </div>
   );
 }

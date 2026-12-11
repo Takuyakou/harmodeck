@@ -13,6 +13,7 @@ import type { MidiProgressionAnalysis } from "../../domain/types";
 import type { AppCopy } from "../../i18n";
 import { assertMidiTotalBytes } from "../../security/intakeBudgets";
 import { readBoundedMidiPaths } from "../../storage/boundedMidiReader";
+import { isTextFileName } from "../../domain/textFileDecode";
 import { getAnalysisProfileAnalyzeOptions, getAnalysisProfileSettings } from "../../storage/accuracyFirstSettings";
 import { getPreAnalysisSourceSelectionSettings, shouldOpenPreAnalysis } from "../../storage/preAnalysisSettings";
 import {
@@ -41,6 +42,11 @@ export interface DropAsk {
   readonly hasResult: boolean;
 }
 
+/** V433 U20: a `.txt` / `.md` drop the text screen should take (the one inlet decides, the screen reads). */
+export type TextDropRequest =
+  | { readonly kind: "paths"; readonly paths: readonly string[] }
+  | { readonly kind: "files"; readonly files: readonly File[] };
+
 export function useCaptureIntake({
   controller,
   analyzeMidiBytes,
@@ -50,6 +56,8 @@ export function useCaptureIntake({
   mountedRef,
   onAnalysisReset,
   appendDrops = true,
+  inputMode = "midi",
+  onTextDrop,
 }: {
   controller: PlaybackController;
   analyzeMidiBytes: (bytes: Uint8Array, options?: AnalyzeMidiOptions) => MidiProgressionAnalysis | undefined;
@@ -61,6 +69,10 @@ export function useCaptureIntake({
   onAnalysisReset: () => void;
   /** V410-01-fix-2: true only while the pre-analysis screen is the one in front; a drop on the result adds nothing. */
   appendDrops?: boolean;
+  /** V433 U20: the screen in front decides what a text file means (MIDI screens keep today's answer). */
+  inputMode?: "midi" | "text";
+  /** V433 U20: the text screen reads the file; this hook only routes it. */
+  onTextDrop?: (request: TextDropRequest) => void;
 }) {
   const captureViewMountedRef = mountedRef;
   const onAnalysisResetRef = useRef(onAnalysisReset);
@@ -82,34 +94,45 @@ export function useCaptureIntake({
   // V431b §1: a drop onto something already loaded asks add / replace / cancel before it touches the session.
   const [dropAsk, setDropAsk] = useState<DropAsk>();
   const pendingDropRef = useRef<PendingDrop>();
+  // review #39: each read takes the next number; a run whose number is no longer the latest stops at its next await,
+  // so an older, slower read never writes over a newer one.
+  const intakeRunRef = useRef(0);
+  // V433 U20: the listener is registered once; the screen in front and the text screen's reader are read through refs.
+  const inputModeRef = useRef(inputMode);
+  inputModeRef.current = inputMode;
+  const onTextDropRef = useRef(onTextDrop);
+  onTextDropRef.current = onTextDrop;
 
   const analyzeMidiBytesWithToast = useCallback(
     async (
       bytes: Uint8Array,
       fileName: string,
       optionOverrides: AnalyzeMidiOptions = {},
-    ) => {
+    ): Promise<MidiProgressionAnalysis | undefined> => {
+      const run = intakeRunRef.current;
+      const live = () => captureViewMountedRef.current && run === intakeRunRef.current;
       stopCapturePlayback(controller);
       onAnalysisResetRef.current();
       setAnalysisProgress("analyzing");
       await waitForNextPaint();
-      if (!captureViewMountedRef.current) return false;
+      if (!live()) return undefined;
       const analyzed = analyzeMidiBytes(bytes, {
         fileName,
         ...getAnalysisProfileAnalyzeOptions(),
         ...optionOverrides,
       });
-      if (!captureViewMountedRef.current) return false;
+      if (!live()) return undefined;
       setAnalysisRunGeneration((current) => current + 1);
       // V410-01-fix-2: the overlay is cleared as soon as the result is ready to paint; the old floating card's
       // status dwell kept it over the workspace for a moment and swallowed the first click.
       setAnalysisProgress("finalizing");
       await waitForNextPaint();
-      if (!captureViewMountedRef.current) return false;
+      if (!live()) return undefined;
       // V410-01-fix-1: a successful analysis says nothing (the result screen is the notice); only failure speaks.
       if (!analyzed) setToast(copy.toast.midiFailed, "error");
       setAnalysisProgress(undefined);
-      return Boolean(analyzed);
+      // V433 U19: the analysis object comes back, so a caller can save without the screen's state.
+      return analyzed;
     },
     [analyzeMidiBytes, controller, copy.toast.midiFailed, setToast],
   );
@@ -119,6 +142,7 @@ export function useCaptureIntake({
       inputs: readonly MidiSourceInput[],
       options: { append?: boolean; sourcePath?: string } = {},
     ) => {
+      const run = intakeRunRef.current;
       assertMidiTotalBytes(inputs.map(({ bytes }) => bytes.byteLength));
       stopCapturePlayback(controller);
       if (!options.append) {
@@ -127,7 +151,7 @@ export function useCaptureIntake({
       }
       setAnalysisProgress("reading");
       await waitForNextPaint();
-      if (!captureViewMountedRef.current) return;
+      if (!captureViewMountedRef.current || run !== intakeRunRef.current) return;
       const intake = options.append && preAnalysisSession
         ? addMidiSources(preAnalysisSession, inputs)
         : createAnalysisSession(inputs);
@@ -155,7 +179,7 @@ export function useCaptureIntake({
           inputs[0].bytes,
           inputs[0].displayName,
         );
-        if (!captureViewMountedRef.current) return;
+        if (!captureViewMountedRef.current || run !== intakeRunRef.current) return;
         return;
       }
       clearAnalysis();
@@ -187,12 +211,14 @@ export function useCaptureIntake({
         return;
       }
 
+      const run = ++intakeRunRef.current;
+      const live = () => captureViewMountedRef.current && run === intakeRunRef.current;
       try {
         setAnalysisProgress("reading");
         await waitForNextPaint();
-        if (!captureViewMountedRef.current) return;
+        if (!live()) return;
         const byteArrays = await readBoundedMidiPaths(midiPaths);
-        if (!captureViewMountedRef.current) return;
+        if (!live()) return;
         const inputs = midiPaths.map((path, index): MidiSourceInput => ({
           bytes: byteArrays[index],
           displayName: fileNameFromPath(path),
@@ -201,9 +227,9 @@ export function useCaptureIntake({
           append,
           sourcePath: append ? undefined : midiPaths[0],
         });
-        if (!captureViewMountedRef.current) return;
+        if (!live()) return;
       } catch (error) {
-        if (!captureViewMountedRef.current) return;
+        if (!live()) return;
         setAnalysisProgress(undefined);
         const message = error instanceof Error ? error.message : copy.toast.midiReadFailed;
         setIntakeError(message);
@@ -221,21 +247,23 @@ export function useCaptureIntake({
         return;
       }
 
+      const run = ++intakeRunRef.current;
+      const live = () => captureViewMountedRef.current && run === intakeRunRef.current;
       try {
         setAnalysisProgress("reading");
         await waitForNextPaint();
-        if (!captureViewMountedRef.current) return;
+        if (!live()) return;
         assertMidiTotalBytes(midiFiles.map(({ size }) => size));
         const inputs = await Promise.all(midiFiles.map(async (file): Promise<MidiSourceInput> => ({
           bytes: new Uint8Array(await file.arrayBuffer()),
           displayName: file.name,
         })));
-        if (!captureViewMountedRef.current) return;
+        if (!live()) return;
         assertMidiTotalBytes(inputs.map(({ bytes }) => bytes.byteLength));
         await prepareMidiInputs(inputs, { append });
-        if (!captureViewMountedRef.current) return;
+        if (!live()) return;
       } catch (error) {
-        if (!captureViewMountedRef.current) return;
+        if (!live()) return;
         setAnalysisProgress(undefined);
         const message = error instanceof Error ? error.message : copy.toast.midiReadFailed;
         setIntakeError(message);
@@ -284,6 +312,32 @@ export function useCaptureIntake({
     if (!pending || action === "cancel") return;
     await runDrop(pending, action === "append");
   }, [runDrop]);
+
+  /** V433 U20: one place decides what a dropped name means on the screen in front. */
+  const routeDroppedNames = useCallback((names: readonly string[]) => {
+    const textNames = names.filter(isTextFileName);
+    const midiNames = names.filter(isMidiFileName);
+    if (inputModeRef.current === "text") {
+      if (textNames.length > 0) {
+        onTextDropRef.current?.({ kind: "paths", paths: textNames });
+        return;
+      }
+      // The text screen's MIDI drop keeps today's answer: the MIDI intake opens as it did before U20.
+      if (midiNames.length > 0) {
+        void requestDrop({ kind: "paths", paths: midiNames });
+        return;
+      }
+      setToast("テキスト（.txt・.md）か MIDI を落としてください", "error");
+      return;
+    }
+    if (midiNames.length > 0) {
+      void requestDrop({ kind: "paths", paths: midiNames });
+      return;
+    }
+    setToast(textNames.length > 0
+      ? `${copy.toast.midiDropInvalid}テキストはテキストの画面に落とせます。`
+      : copy.toast.midiDropInvalid, "error");
+  }, [copy.toast.midiDropInvalid, requestDrop, setToast]);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) {
       return undefined;
@@ -305,13 +359,8 @@ export function useCaptureIntake({
         }
 
         setIsDraggingMidi(false);
-        const paths = event.payload.paths.filter(isMidiFileName);
-        if (!paths.length) {
-          setToast(copy.toast.midiDropInvalid, "error");
-          return;
-        }
-
-        void requestDrop({ kind: "paths", paths });
+        // V433 U20: the same inlet takes `.txt` / `.md`; the screen in front decides what they mean.
+        routeDroppedNames(event.payload.paths);
       })
       .then((listener) => {
         if (disposed) {
@@ -329,7 +378,7 @@ export function useCaptureIntake({
       disposed = true;
       unlisten?.();
     };
-  }, [copy.toast.midiDropInvalid, requestDrop, setToast]);
+  }, [requestDrop, routeDroppedNames, setToast]);
 
   async function chooseMidi(append = false) {
     stopCapturePlayback(controller);
@@ -388,14 +437,30 @@ export function useCaptureIntake({
 
     event.preventDefault();
     setIsDraggingMidi(false);
-    const files = Array.from(event.dataTransfer.files).filter((item) =>
-      isMidiFileName(item.name));
-    if (!files.length) {
-      setToast(copy.toast.midiDropInvalid, "error");
+    const dropped = Array.from(event.dataTransfer.files);
+    const textFiles = dropped.filter((item) => isTextFileName(item.name));
+    const midiFiles = dropped.filter((item) => isMidiFileName(item.name));
+    if (inputModeRef.current === "text") {
+      // V433 U20: the text screen reads the file itself; a MIDI drop keeps today's answer.
+      if (textFiles.length) {
+        onTextDropRef.current?.({ kind: "files", files: textFiles });
+        return;
+      }
+      if (midiFiles.length) {
+        void requestDrop({ kind: "files", files: midiFiles });
+        return;
+      }
+      setToast("テキスト（.txt・.md）か MIDI を落としてください", "error");
+      return;
+    }
+    if (!midiFiles.length) {
+      setToast(textFiles.length
+        ? `${copy.toast.midiDropInvalid}テキストはテキストの画面に落とせます。`
+        : copy.toast.midiDropInvalid, "error");
       return;
     }
 
-    void requestDrop({ kind: "files", files });
+    void requestDrop({ kind: "files", files: midiFiles });
   }
 
   const dropHandlers = {

@@ -1,4 +1,4 @@
-import { degreeOf } from "../harmony/degrees";
+import { isDiatonicRoot } from "../harmony/degrees";
 import type { ChordQuality, ChordSymbol } from "../types";
 import { PROGRESSION_TAXONOMY_VERSION, getProgressionTagDefinition } from "./taxonomy";
 import type { DerivedProgressionTag, ProgressionClassificationInput } from "./types";
@@ -34,7 +34,7 @@ export function deriveMoodTags(input: ProgressionClassificationInput): DerivedPr
   const floatingRatio = ratio(chords, (chord) => floatingQualities.has(chord.quality) || isSlashChord(chord));
   const dominantRatio = ratio(chords, (chord) => dominantQualities.has(chord.quality));
   const chromaticRatio = key
-    ? ratio(chords, (chord) => (degreeOf(chord, key)?.accidental ?? 0) !== 0)
+    ? ratio(chords, (chord) => isDiatonicRoot(chord, key) === false) // V433 review #25
     : 0;
   const unusualRatio = ratio(chords, (chord) => chord.quality === "dim" || chord.quality === "dim7" || chord.quality === "aug") + chromaticRatio;
 

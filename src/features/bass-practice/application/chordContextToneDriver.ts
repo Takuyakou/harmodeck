@@ -1,4 +1,5 @@
 import * as Tone from "tone";
+import { getAppBus } from "../../../audio/audioBuses";
 import type {
   ChordContextMix,
   ChordContextPlaybackDriver,
@@ -13,8 +14,8 @@ import { createFreepatsBassInstrument, type BassPreviewInstrument } from "./free
  *
  * It deliberately does not use the shared chordPreview singleton: stopping a
  * practice phrase must not interrupt Chord Dojo, Vault preview, or Live MIDI.
- * Every node still ends at Tone's existing destination so the global master
- * volume remains the final volume control.
+ * Every node still ends at the app bus, so the header's 「アプリの音」 stays the final volume control
+ * (V433 FIX1 §4).
  */
 export interface PreparedChordContextToneDriver extends ChordContextPlaybackDriver {
   prepare(): Promise<void>;
@@ -81,12 +82,12 @@ function createTonePlayer(
   } : {
     oscillator: { type: "triangle" },
     envelope: { attack: 0.008, decay: 0.08, sustain: 0.35, release: 0.12 },
-  }).chain(chordGain, Tone.getDestination());
+  }).chain(chordGain, getAppBus());
   const metronomeGain = new Tone.Volume(mix.metronomeDb);
   const metronome = new Tone.Synth({
     oscillator: { type: "sine" },
     envelope: { attack: 0.001, decay: 0.035, sustain: 0, release: 0.01 },
-  }).chain(metronomeGain, Tone.getDestination());
+  }).chain(metronomeGain, getAppBus());
   const timers = new Set<ReturnType<typeof globalThis.setTimeout>>();
   let completionTimer: ReturnType<typeof globalThis.setTimeout> | undefined;
   let stopped = false;

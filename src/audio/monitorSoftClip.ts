@@ -1,7 +1,12 @@
 import * as Tone from "tone";
 
-const KNEE = 0.5;
-const SHOULDER = 0.38;
+/**
+ * V433 B2: the MIDI keyboard passes everything up to 0.9 through, as the Voicing Loop does (the old knee at 0.5 bent
+ * everyday three- to six-note chords and was heard as roughness). The keyboard's level (`monitorLevel`) keeps a strike
+ * under 0.9; above it the shoulder rounds toward 0.99, so the output stays under 1.
+ */
+const KNEE = 0.9;
+const SHOULDER = 0.09;
 /**
  * V432-VL3: the WaveShaper's curve only covers −1..+1, and an input past that took the curve's end value — a flat
  * top, heard as a click (a strong electric piano chord reaches 1.1, a strong eight-note monitor chord 1.88). The

@@ -7,11 +7,14 @@ const tone = vi.hoisted(() => {
     releaseAll = vi.fn();
     triggerAttack = vi.fn();
     triggerRelease = vi.fn();
-    connect() { return this; }
+    connections: unknown[] = [];
+    constructor() { nodes.push(this); }
+    connect(to?: unknown) { this.connections.push(to); return this; }
     chain() { return this; }
     toDestination() { return this; }
   }
   const gains: Array<AudioNode & { gain: Record<string, ReturnType<typeof vi.fn>> }> = [];
+  const nodes: AudioNode[] = [];
   class Gain extends AudioNode {
     gain = {
       getValueAtTime: vi.fn(() => 1),
@@ -25,12 +28,14 @@ const tone = vi.hoisted(() => {
       gains.push(this as unknown as Gain);
     }
   }
+  class WaveShaper extends AudioNode {}
   return {
     AudioNode,
     Filter: AudioNode,
     Gain,
-    WaveShaper: AudioNode,
+    WaveShaper,
     gains,
+    nodes,
     start: vi.fn(async () => undefined),
     immediate: vi.fn(() => 12.5),
   };
@@ -80,11 +85,13 @@ vi.mock("./chordPreview", () => ({
 }));
 
 import { createMidiInputPianoMonitor, setMidiMonitorSound } from "./midiInputPianoMonitor";
+import { getMidiKeyboardBus } from "./audioBuses";
 import { setMidiMonitorMuted } from "./midiMonitorMutePreference";
 
 beforeEach(() => {
   setMidiMonitorSound("piano");
   tone.gains.length = 0;
+  tone.nodes.length = 0;
   piano.instruments.length = 0;
   piano.create.mockClear();
   electricPiano.instruments.length = 0;
@@ -98,6 +105,18 @@ afterEach(() => {
 });
 
 describe("MIDI input piano monitor", () => {
+  it("V433 FIX1 §4: feeds the MIDI keyboard bus from after the soft clip, never before it", async () => {
+    const monitor = await createMidiInputPianoMonitor();
+    const bus = getMidiKeyboardBus();
+    // Exactly one node of the chain connects to the bus; it is the soft clip (the only non-gain node created),
+    // so the bus's gain is applied after the strong-strike limiter.
+    const toBus = tone.nodes.filter((node) => node.connections.includes(bus));
+    expect(toBus).toHaveLength(1);
+    expect(tone.gains.includes(toBus[0] as never)).toBe(false);
+    expect(toBus[0]!.connections).toEqual([bus]);
+    monitor.dispose();
+  });
+
   it("attacks each new pitch with the velocity it was struck at and releases it once", async () => {
     const monitor = await createMidiInputPianoMonitor();
     const instrument = piano.instruments[0]!;

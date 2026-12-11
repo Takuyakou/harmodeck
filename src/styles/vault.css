@@ -1081,6 +1081,12 @@ body.lv-vault-dragging { cursor: grabbing; user-select: none; }
 .lv-unclassified-hint { margin-left: auto; color: #94a3b8; font-size: 10.5px; }
 .lv-vault-new-folder { height: 36px; padding: 0 12px; border: 1px solid rgba(66,216,198,.45); border-radius: 8px; background: rgba(18,59,58,.75); color: #42d8c6; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .lv-vault-new-folder:hover { background: #123b3a; border-color: #42d8c6; }
+/* V433 U18: the symbol-only export button keeps the toolbar's height and line, and is never filled with the accent. */
+.lv-vault-export { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border: 1px solid rgba(148,163,184,.7); border-radius: 8px; background: #0d1522; color: #94a3b8; transition: border-color 140ms ease, color 140ms ease; }
+.lv-vault-export:hover:not(:disabled) { border-color: rgba(66,216,198,.6); color: #42d8c6; }
+.lv-vault-export:focus-visible { border-color: var(--lv-accent); outline: 2px solid var(--lv-focus); outline-offset: 1px; }
+.lv-vault-export:disabled { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .lv-vault-export { transition: none; } }
 .lv-vault-folder-create { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid rgba(66,216,198,.6); border-radius: 8px; background: #102232; }
 .lv-vault-folder-create .lv-input { width: min(280px, 40vw); height: 30px; font-size: 12px; color: #ffffff; }
 .lv-vault-folder-create .lv-input::placeholder { color: #94a3b8; }

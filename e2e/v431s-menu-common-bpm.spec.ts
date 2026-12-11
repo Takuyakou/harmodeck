@@ -88,8 +88,11 @@ interface Recording {
   /** Each roll cell's left edge (px), the line's own coordinate. */
   readonly cells: readonly number[];
   readonly starts: readonly Start[];
-  /** V431z7 1: when each card's light went on (the observer's own times). */
-  readonly lights: readonly { readonly chord: number; readonly t: number }[];
+  /**
+   * V431z7 1: when each card's light went on (the observer's own times). V433 34: `audible` is the app's audible
+   * context time read at that same moment, the clock the light itself follows.
+   */
+  readonly lights: readonly { readonly chord: number; readonly t: number; readonly audible: number }[];
   /** V431z3 ①: the raw PCM the same playback sent, for the chord heads' onsets (the analyser runs late). */
   readonly pcm: RawRecording;
   /** V431z9 1: when the recorder counted the last chord's head + 1 bar (booking clock), and the last frame's x. */
@@ -189,7 +192,7 @@ async function record(page: Page, options: {
       let seenStart: number | undefined;
       const started = performance.now();
       // V431z7 1: the moment a card's light goes on, read by an observer rather than by the 16.7 ms frame poll.
-      const lights: { chord: number; at: number }[] = [];
+      const lights: { chord: number; at: number; audible: number }[] = [];
       const seen = new Set<HTMLElement>();
       const readLights = () => {
         const at = performance.now() - started;
@@ -197,7 +200,7 @@ async function record(page: Page, options: {
           const on = card.getAttribute("data-current") === "true" || card.hasAttribute("data-playing");
           if (on && !seen.has(card)) {
             seen.add(card);
-            lights.push({ chord, at });
+            lights.push({ chord, at, audible: (tap.info() as unknown as TapClock).audibleTime });
           } else if (!on && seen.has(card)) seen.delete(card);
         });
       };
@@ -265,7 +268,7 @@ async function record(page: Page, options: {
               frames,
               cells,
               starts,
-              lights: lights.map((light) => ({ chord: light.chord, t: light.at })),
+              lights: lights.map((light) => ({ chord: light.chord, t: light.at, audible: light.audible })),
               end: { songEndAt: songEndAt ?? null, lastX: frames.at(-1)?.x ?? null },
               gap: recorded.quanta.gap,
               pcm: {
@@ -386,9 +389,10 @@ async function pcmOnsets(page: Page, recording: Recording): Promise<number[]> {
     }
     // Recording time -> the frames' performance clock, on the same map the booking uses: the tap's audible
     // context time pairs with the performance clock (a head is compared with the line on the ear's clock). The
-    // first recorded sample's place on the app's clock is where the worklet was at the start message
-    // (`startFrame`) plus the frames it had already recorded (`firstFrame`).
-    const origin = pcm.startedAt + (pcm.firstFrame - pcm.startFrame) / rate;
+    // first recorded sample's place on the app's clock is its own frame number (`firstFrame`): the worklet's
+    // `currentFrame / sampleRate` is the context time. V433 34: `startedAt` is `currentTime` read when the start
+    // message *arrived* on the main thread, up to a quantum or more after `startFrame`; it put every onset that late.
+    const origin = pcm.firstFrame / rate;
     const perfOf = (ms: number) => pcm.clock.performanceNow + (origin + ms / 1000 - pcm.clock.audibleTime) * 1000 - startedAt;
     return onsetMs.map(perfOf);
   }, { pcm: recording.pcm, startedAt: recording.startedAt });
@@ -464,13 +468,19 @@ function readSteady(recording: Recording, onsets: readonly number[], screen: str
     expect(changes.map((change) => change.chord), `${screen} ${bpm}: each card lights in turn`).toEqual([0, 1, 2, 3]);
     for (const change of changes) {
       const head = heads[change.chord]!;
-      console.log(`V431Z7 LIGHT ${JSON.stringify({ screen, bpm, chord: change.chord, lightAt: Number(change.t.toFixed(1)), soundAt: head.sound === null ? null : Number(head.sound.toFixed(1)), diff: head.sound === null ? null : Number((change.t - head.sound).toFixed(1)) })}`);
+      // V433 34: the light is compared with the sound on the audio clock. The light is read from that clock, and the
+      // raw PCM is on it exactly; mapping both onto the page clock went through one clock pair read at the end of
+      // the recording, whose own error (measured: up to 25 ms, one value per recording) moved every sound at once.
+      const soundCtx = head.sound === null ? null
+        : (head.sound + recording.startedAt - recording.pcm.clock.performanceNow) / 1000 + recording.pcm.clock.audibleTime;
+      const lightVsSound = soundCtx === null ? null : (change.audible - soundCtx) * 1000;
+      console.log(`V431Z7 LIGHT ${JSON.stringify({ screen, bpm, chord: change.chord, lightAt: Number(change.t.toFixed(1)), soundAt: head.sound === null ? null : Number(head.sound.toFixed(1)), pageClockDiff: head.sound === null ? null : Number((change.t - head.sound).toFixed(1)), diff: lightVsSound === null ? null : Number(lightVsSound.toFixed(1)) })}`);
       lights.push({ chord: change.chord, t: change.t, head: head.line });
       expect(head.sound, `${screen} ${bpm}: card ${change.chord + 1} lights where its chord is heard`).not.toBeNull();
       // V431z7 1: the first card is marked current as the playback starts (before its note is due, which the line
       // itself waits for), so only the cards that change with the music are compared with the sound's head.
       if (change.chord === 0) continue;
-      expect.soft(Math.abs(change.t - head.sound!), `${screen} ${bpm}: card ${change.chord + 1} lights with its chord (±20ms)`)
+      expect.soft(Math.abs(lightVsSound!), `${screen} ${bpm}: card ${change.chord + 1} lights with its chord (±20ms)`)
         .toBeLessThanOrEqual(20);
     }
   }

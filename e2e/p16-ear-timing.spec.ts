@@ -24,9 +24,10 @@ async function secondsOf(page: Page, index: number): Promise<number> {
 }
 
 test("P16-02: 秒数は、自動で鳴らし終わってから測る(自動で鳴らさないときは、そのカードに進んだ時点から)", async ({ page }) => {
-  // On: the chord sounds for about 1.6 s first, so an answer after 2.6 s took about 1 s.
+  // On: the chord sounds for one bar first (V433-REL: U24 changed this on purpose, the ear practice sounds 1 chord = 1 bar at
+  // its own tempo, 90 BPM = 2.67 s, no longer a fixed 1.6 s), so an answer after 3.7 s took about 1 s.
   await startPlaying(page, true);
-  await page.waitForTimeout(2600);
+  await page.waitForTimeout(3700);
   await midi(page, await answerOf(page, 0));
   await expect(page.getByTestId("ear-card-0")).toHaveAttribute("data-done", "true", { timeout: 4000 });
   const withSound = await secondsOf(page, 0);

@@ -3,12 +3,20 @@ import { EXTENDED_TEXT_LIMITS } from "./extendedTextBudgets";
 import { parseExtendedTextProgression, type ExtendedTextReasonCode } from "./extendedTextProgression";
 
 describe("P8.8.1 diagnostic reasons", () => {
+  // V433 FIX5 (author's decision): now readable — rechord compatibility. A bar of 7 equal parts is read
+  // (the remainder is handed out from the front), so this case left the error table.
+  it("reads | C D E F G A B | as seven equal parts", () => {
+    const result = parseExtendedTextProgression("| C D E F G A B |");
+    expect(result.canConvert).toBe(true);
+    expect(result.diagnostics).toHaveLength(0);
+    expect(result.slots.map(slot => slot.durationTicks)).toEqual([549, 549, 549, 549, 548, 548, 548]);
+  });
+
   it.each([
     ["| H7 |", "UNKNOWN_TOKEN"],
     ["| Cxyz |", "UNKNOWN_CHORD"],
     ["| CADD9(#9,#5) |", "AMBIGUOUS_TOKENIZATION"],
     ["| C///E |", "INVALID_STRUCTURE"],
-    ["| C D E F G A B |", "UNSUPPORTED_SUBDIVISION"],
   ] as const)("separates %s as %s and keeps its raw bar", (source, reason) => {
     const result = parseExtendedTextProgression(source);
     expect(result.canConvert).toBe(false);

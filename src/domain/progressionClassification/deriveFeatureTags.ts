@@ -1,4 +1,4 @@
-import { degreeOf } from "../harmony/degrees";
+import { degreeOf, isDiatonicRoot } from "../harmony/degrees";
 import type { ChordQuality, ChordSymbol } from "../types";
 import { PROGRESSION_TAXONOMY_VERSION, getProgressionTagDefinition } from "./taxonomy";
 import type { DerivedProgressionTag, ProgressionClassificationInput } from "./types";
@@ -18,7 +18,7 @@ export function deriveFeatureTags(
   if (chords.some((chord) => chord.bass !== undefined && chord.bass !== chord.root)) push(tags, "feature.slash-bass", "Contains a non-root bass note.");
   if (chords.some((chord) => chord.quality === "dim" || chord.quality === "dim7" || chord.quality === "min7b5")) push(tags, "feature.diminished", "Contains a diminished or half-diminished chord.");
   if (chords.some((chord) => chord.quality === "aug")) push(tags, "feature.augmented", "Contains an augmented chord.");
-  if (chords.some((chord) => chord.tensions.some((tension) => alteredTensions.has(tension)))) push(tags, "feature.altered", "Contains an altered tension.");
+  if (chords.some((chord) => chord.altered === true || chord.tensions.some((tension) => alteredTensions.has(tension)))) push(tags, "feature.altered", "Contains an altered tension.");
 
   const dominantCount = chords.filter((chord) => dominantQualities.has(chord.quality)).length;
   if (dominantCount >= 2 && dominantCount / chords.length >= 0.5) {
@@ -28,13 +28,16 @@ export function deriveFeatureTags(
   const key = input.key ?? input.block.detectedKey;
   if (key) {
     const degrees = chords.map((chord) => degreeOf(chord, key));
-    if (degrees.every((degree) => degree && degree.accidental === 0)) {
+    // V433 review #25: diatonic means the root is in the key's scale (A minor: F, C and G are diatonic),
+    // not that the major-scale degree label has no accidental.
+    const diatonic = chords.map((chord) => isDiatonicRoot(chord, key));
+    if (diatonic.every((value) => value === true)) {
       push(tags, "feature.diatonic", "Every chord root maps to an unaltered scale degree in the recorded key.");
     }
-    if (degrees.some((degree) => degree && degree.accidental !== 0)) {
+    if (diatonic.some((value) => value === false)) {
       push(tags, "feature.chromatic", "At least one chord root is chromatic in the recorded key.");
     }
-    if (degrees.some((degree, index) => degree && degree.accidental !== 0 && !dominantQualities.has(chords[index].quality))) {
+    if (diatonic.some((value, index) => value === false && !dominantQualities.has(chords[index].quality))) {
       push(tags, "feature.modal-mixture", "A non-dominant chord uses an altered scale degree in the recorded key.");
     }
     if (chords.some((chord, index) => isSecondaryDominant(chord, chords[index + 1], degrees[index]?.degree))) {

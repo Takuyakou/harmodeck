@@ -17,6 +17,12 @@ vi.mock("tone", () => {
   class Volume extends Node {
     constructor(_value: number) { super(); }
   }
+  /** V433 FIX1 §4: the chord and click chains end at the app bus. */
+  class Gain extends Node {
+    gain = { value: 1 };
+    connect() { return this; }
+  }
+  const destination = { volume: { value: 0 }, mute: false };
   class Synth extends Node {
     triggerAttackRelease() { audio.chordTriggers += 1; }
     triggerRelease() {}
@@ -32,8 +38,9 @@ vi.mock("tone", () => {
     Volume,
     Synth,
     PolySynth,
+    Gain,
     start: vi.fn(async () => undefined),
-    getDestination: () => new Node(),
+    getDestination: () => destination,
   };
 });
 

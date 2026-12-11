@@ -280,8 +280,10 @@ test.describe("Custom Drill CD-3", () => {
     await expect(page.locator('[data-testid^="cd-card-sample-"]')).toHaveCount(3);
     const thirds = page.getByTestId("cd-card-sample-thirds");
     await expect(thirds).toContainText("見本：メジャースケールの3度");
-    await expect(thirds.locator(".cd-mini-line")).toHaveCount(1);
-    await expect(thirds.locator(".cd-mini-line i")).toHaveCount(16);
+    // V433 U21: the small staff shows the first four bars, drawn twice (a grey bed and the gold copy the hover clips).
+    await expect(thirds.locator(".cd-mini-base .cd-mini-line")).toHaveCount(1);
+    await expect(thirds.locator(".cd-mini-base .cd-mini-line i")).toHaveCount(32);
+    await expect(thirds.locator(".cd-mini-lit .cd-mini-line")).toHaveCount(1);
   });
 
   test("9 a single line reads, warns, listens, saves and opens", async ({ page }) => {
