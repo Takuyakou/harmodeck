@@ -231,6 +231,28 @@ describe("MIDI input piano monitor", () => {
     monitor.dispose();
   });
 
+  it("V434-R1 H-11: a key released while the new sound loads is not left stuck down", async () => {
+    const monitor = await createMidiInputPianoMonitor();
+    monitor.noteOn(60, 100);
+    let releaseBuild!: () => void;
+    const gate = new Promise<void>((resolve) => { releaseBuild = resolve; });
+    const original = electricPiano.create.getMockImplementation()!;
+    electricPiano.create.mockImplementationOnce(async () => {
+      await gate;
+      return original();
+    });
+    setMidiMonitorSound("electric-piano");
+    await vi.waitFor(() => expect(electricPiano.create).toHaveBeenCalled());
+    monitor.noteOff(60);
+    releaseBuild();
+    await vi.waitFor(() => expect(electricPiano.instruments).toHaveLength(1));
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+    const electric = electricPiano.instruments[0]!;
+    monitor.noteOn(60, 100);
+    expect(electric.triggerAttack).toHaveBeenCalledWith("C4", 12.5, expect.any(Number));
+    monitor.dispose();
+  });
+
   it("answers with the electric piano when the switch chooses it, and with the piano again when it comes back", async () => {
     setMidiMonitorSound("electric-piano");
     const monitor = await createMidiInputPianoMonitor();

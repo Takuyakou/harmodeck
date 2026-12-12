@@ -1533,6 +1533,8 @@ export function ProgressionVoicingPracticeView({
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || isBackgroundKeyBlocked(event) || !progressionLoaded || !snapshot || bulkSourceOpen || fingeringEditorOpen) return;      const target = event.target;
+      // V434-R1 M-24: leave Ctrl/Alt/Meta combinations to the browser.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (target === timelineViewportRef.current && ["ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"].includes(event.key)) return;
       if (target instanceof Element && target.closest("input, select, textarea, [contenteditable], [role='textbox'], [role='dialog'], [role='combobox'], [role='listbox']")) return;
       const key = event.key.toLowerCase();

@@ -256,6 +256,10 @@ test("P10.0-04 M merges with ×2 and Ctrl+Z undoes it; S splits; Shift+M asks fi
   await expect(cards(page)).toHaveCount(9);
   await page.keyboard.press("Shift+M");
   await expect(dialog).toBeVisible();
+  // V440-REL: V434-R H-43 changed this on purpose: Enter in a confirmation window goes to the focused button, and the
+  // window opens on 「やめる」, so move to 「つなぐ」 first.
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: /つなぐ/ })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);
   await expect(cards(page)).toHaveCount(8);

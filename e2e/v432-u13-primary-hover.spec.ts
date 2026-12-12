@@ -140,11 +140,18 @@ test("U13 Chord Dojo home, the guide map (teal and amber), Harmony Lab and Custo
   await openDojo(page, "no-midi");
   await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
-  // The rail's 「今日の1キーを始める」 is an outlined button (rule 4): its own accent wash on hover stays.
+  // V440-REL: V440-U2 §3.3 changed this on purpose: the 今日の1キー button is gone and the whole 5度圏 day card is the
+  // button. On hover it lightens to --lv-well-hover and draws a 1px inner line in its own colour; its border stays.
   const cof = page.getByTestId("harmony-lab-map-cof");
+  const cofCard = page.getByTestId("harmony-lab-map-cof-card");
+  const resting = await face(cofCard);
   await cof.hover();
   await page.waitForTimeout(260);
-  expect((await face(cof)).bg).toBe("rgb(18, 59, 58)");
+  const hovered = await face(cofCard);
+  expect(hovered.bg).toBe("rgb(20, 33, 48)");
+  expect(hovered.shadow).toContain("rgb(155, 225, 93)");
+  expect(hovered.shadow).toContain("inset");
+  expect(hovered.border).toBe(resting.border);
   // The filled 「始める」 of 今日の復習 only shows with due units: the same markup for a look test.
   await page.getByTestId("harmony-lab-map").evaluate((map) => {
     const row = document.createElement("div");

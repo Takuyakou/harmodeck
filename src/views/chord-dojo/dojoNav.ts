@@ -15,6 +15,10 @@ export type DojoPlace=
  |{screen:'harmony-lab-unit';unitId:string;drillId:string}
  /** P27-01: the 5度圏 warm-up; without a key the screen picks today's recommendation. */
  |{screen:'harmony-lab-cof';key?:number}
+ /** V440: the 10-triad warm-up; without a key the screen picks today's recommendation. */
+ |{screen:'harmony-lab-ten';key?:number}
+ /** V440-U2: the 24-key loop; without a key the screen starts at C. */
+ |{screen:'harmony-lab-loop';key?:number}
  /** `from`: the list a practice was opened from (its result goes back to that list too). */
  |{screen:'finish';from?:DojoChoice}
  |{screen:'choose';choose:DojoChoice}
@@ -30,7 +34,7 @@ export function parentOf(place:DojoPlace):DojoParent|undefined{
   case 'home':return undefined;
   case 'choose':case 'master251':case 'ear':return HOME;
   case 'harmony-lab':return HOME;
-  case 'harmony-lab-unit':case 'harmony-lab-cof':return HARMONY_LAB;
+  case 'harmony-lab-unit':case 'harmony-lab-cof':case 'harmony-lab-ten':case 'harmony-lab-loop':return HARMONY_LAB;
   case 'finish':return place.from?{place:{screen:'choose',choose:place.from},label:CHOICE_NAMES[place.from]}:HOME;
   case 'endless':case 'original':return {place:{screen:'choose',choose:'builtin-progressions'},label:CHOICE_NAMES['builtin-progressions']};
   case 'voicing-drill':return {place:{screen:'choose',choose:'voicing-drill'},label:CHOICE_NAMES['voicing-drill']};
@@ -46,6 +50,8 @@ export const placeKey=(place:DojoPlace,endlessId?:string)=>{
   case 'voicing-drill':return `voicing-drill:${place.setId}`;
   case 'harmony-lab-unit':return `harmony-lab-unit:${place.unitId}:${place.drillId}`;
   case 'harmony-lab-cof':return `harmony-lab-cof:${place.key??''}`;
+  case 'harmony-lab-ten':return `harmony-lab-ten:${place.key??''}`;
+  case 'harmony-lab-loop':return `harmony-lab-loop:${place.key??''}`;
   case 'harmony-lab':return 'harmony-lab';
   default:return place.screen;
  }

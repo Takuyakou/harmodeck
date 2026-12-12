@@ -1,7 +1,7 @@
 import * as Tone from "tone";
 import { getAppBus } from "../audio/audioBuses";
 import { immediateAudioTime } from "../audio/audibleClock";
-import { createVoicingSoftClip } from "../audio/monitorSoftClip";
+import { createVoicingSoftClip, type SoftClip } from "../audio/monitorSoftClip";
 import {
   createPreviewInstrument,
   type PreviewInstrument,
@@ -138,6 +138,9 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   private voicingSound?: PreviewSound;
   /** V431u: the screen's one output (a 0.9 soft shoulder) that the accompaniment and every audition join. */
   private voicingMaster?: Tone.Gain;
+  /** V434-R1 H-14: the soft clip and the context the master was made on, so a context switch can dispose both. */
+  private voicingSoftClip?: SoftClip;
+  private voicingContext?: Tone.BaseContext;
   /**
    * V431u (author's decision): a bank is never struck twice. `activeAudition` is the one sounding and
    * `spareAudition` is made but never struck, so the next press has an instrument ready. A bank that has sounded
@@ -203,6 +206,20 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   get activeNoteCount(): number { return this.activeNotes.size; }
 
   async start(options: ProgressionVoicingTransportStartOptions): Promise<void> {
+    // V434-R1 H-16: an invalid tempo or range used to reach Web Audio as NaN and could spin `refillRolling`.
+    if (!Number.isFinite(options.bpm) || options.bpm <= 0) {
+      throw new Error("The practice tempo must be a positive finite number.");
+    }
+    if (!Number.isFinite(options.snapshot.lengthBeats) || options.snapshot.lengthBeats <= 0) {
+      throw new Error("The practice length must be a positive finite number.");
+    }
+    if (options.loopBounds && (!Number.isFinite(options.loopBounds.startBeat)
+      || !Number.isFinite(options.loopBounds.endBeat)
+      || options.loopBounds.startBeat < 0
+      || options.loopBounds.endBeat <= options.loopBounds.startBeat
+      || options.loopBounds.endBeat > options.snapshot.lengthBeats)) {
+      throw new Error("The practice loop range is invalid.");
+    }
     const generation = this.invalidateAndClear();
     this.desiredBpm = options.bpm;
     this.metronomeEnabled = options.metronomeEnabled;
@@ -548,17 +565,20 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
       const built = await this.createAuditionVoice(sound);
       this.trace({ at: "build-end", clock: this.clockNow() });
       if (generation !== this.auditionGeneration || this.startingGeneration !== undefined) {
-        // V431x 1-3: a turn of an old generation removes nothing and throws nothing away; its instrument waits
-        // as the spare for the next press.
-        this.trace({ at: "early-return", keepAsSpare: true, clock: this.clockNow() });
-        this.spareAudition = this.spareAudition ?? built;
+        // V434-R1 H-13: keep the built bank only when nothing is spare (and the session still runs); otherwise
+        // it would never sound and would stay connected to the graph for good.
+        if (!this.running || this.spareAudition) this.disposeAuditionVoiceNow(built);
+        else this.spareAudition = built;
+        this.trace({ at: "early-return", keepAsSpare: Boolean(this.spareAudition === built), clock: this.clockNow() });
         return;
       }
       voice = built;
     }
     if (generation !== this.auditionGeneration) {
-      this.trace({ at: "early-return", keepAsSpare: false, clock: this.clockNow() });
-      this.spareAudition = this.spareAudition ?? voice;
+      // V434-R1 H-13: a stopped session must dispose what it built; a live one may keep it as the next spare.
+      if (!this.running || this.spareAudition) this.disposeAuditionVoiceNow(voice);
+      else this.spareAudition = voice;
+      this.trace({ at: "early-return", keepAsSpare: Boolean(this.spareAudition === voice), clock: this.clockNow() });
       return;
     }
     const now = Tone.now();
@@ -652,11 +672,29 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
    * rounds that instead of letting it clip, and leaves everything below 0.9 exactly as it is.
    */
   private ensureVoicingMaster(): Tone.Gain {
+    // V434-R1 H-14: a new AudioContext cannot use the old context's nodes; dispose them instead of leaking and
+    // throwing InvalidAccessError on the first connection.
+    let context: Tone.BaseContext | undefined;
+    try {
+      // Some test doubles mock Tone without `getContext`; the app always has it.
+      context = Tone.getContext();
+    } catch {
+      context = undefined;
+    }
+    if (this.voicingMaster && context !== undefined && this.voicingContext !== context) {
+      this.voicingMaster.dispose();
+      this.voicingSoftClip?.dispose();
+      this.voicingMaster = undefined;
+      this.voicingSoftClip = undefined;
+    }
     if (!this.voicingMaster) {
       const master = new Tone.Gain(1);
+      const softClip = createVoicingSoftClip();
       // V433 FIX1 §4: the practice transport is the app's own sound, so it joins the app bus (after the soft clip).
-      master.chain(createVoicingSoftClip(), getAppBus());
+      master.chain(softClip, getAppBus());
       this.voicingMaster = master;
+      this.voicingSoftClip = softClip;
+      this.voicingContext = context;
       // V431v: the fixture build also taps this node, so clicks and dropouts can be read before the shoulder.
       if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && typeof window !== "undefined") {
         (window as typeof window & { __lvVoicingPreClip?: Tone.Gain }).__lvVoicingPreClip = master;
@@ -720,8 +758,11 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     this.resetRollingCursor(current);
     this.skipCurrentRollingAttack();
     const generation = this.generation;
+    const epoch = this.projectionEpoch;
     const id = this.transport.scheduleOnce((time) => {
       if (!this.acceptsCallback(generation) || this.pendingLoopChange?.id !== id) return;
+      // V434-R1 H-15: a seek advanced the projection; the queued change belongs to the old position.
+      if (epoch !== this.projectionEpoch) return;
       this.pendingLoopChange = undefined;
       apply(dueBeat, time, true);
     }, `${Math.round(dueBeat * this.transport.PPQ)}i`);
@@ -765,6 +806,9 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     const now = Tone.now();
     const head = now + 0.01;
     this.projectionEpoch += 1;
+    // V434-R1 H-15: a range change queued before the seek belongs to the old position; drop it here.
+    if (this.pendingLoopChange) this.transport.clear(this.pendingLoopChange.id);
+    this.pendingLoopChange = undefined;
     this.clearPending();
     this.fadeReferenceOutputBefore(head);
     this.releaseVoices();
@@ -848,9 +892,14 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
   private refillRolling(time: number, ppq: number, generation: number): void {
     const options = this.activeOptions;
     if (!options || this.rollingItems.length === 0) return;
+    const loopLength = this.loopLength();
+    if (!Number.isFinite(loopLength) || loopLength <= 0) return;
     const toneBeat = this.transport.getTicksAtTime(time) / ppq;
     const horizon = toneBeat + Math.max(0.75, this.desiredBpm * 1.5 / 60);
-    while (this.pendingIds.size < 128) {
+    // V434-R1 H-16: belt and braces around the while loop; a non-advancing cursor cannot spin forever.
+    let scheduled = 0;
+    while (this.pendingIds.size < 128 && scheduled < 1024) {
+      scheduled += 1;
       const item = this.rollingItems[this.rollingCursor]!;
       const logicalDue = this.countInBeats + this.rollingLoop * this.loopLength()
         + item.startBeat - this.loopStart();

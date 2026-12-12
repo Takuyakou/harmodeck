@@ -356,6 +356,8 @@ export async function previewChordTimeline(
   beatsPerBar = 4,
   explicitMidiNotesByEventId?: Readonly<Record<string, readonly number[]>>,
 ): Promise<void> {
+  // V434-R1 H-17: a bad tempo or meter turns every delay into NaN/Infinity and starts every chord at once.
+  if (!Number.isFinite(bpm) || bpm <= 0 || !Number.isFinite(beatsPerBar) || beatsPerBar <= 0) return;
   const ordered = [...timeline].sort(
     (left, right) =>
       absoluteBeat(left.bar, left.beat, beatsPerBar) - absoluteBeat(right.bar, right.beat, beatsPerBar),
@@ -860,6 +862,11 @@ async function getPianoBuffers(context: PianoContext): Promise<PianoBuffers> {
   })();
   const result = Promise.race([work, timeout]);
   const loading = { context, key, result, settled: Promise.resolve() };
+  // V434-R1 M-08: a timed-out load frees the single-flight slot at once; a decode that never settles must not
+  // keep every later attempt waiting on retired work.
+  void result.catch(() => {
+    if (pianoLoading === loading) pianoLoading = undefined;
+  });
   loading.settled = work.then(() => {}, () => {}).finally(() => {
     globalThis.clearTimeout(timer);
     if (pianoLoading === loading) pianoLoading = undefined;
@@ -972,6 +979,10 @@ async function getElectricPianoBuffers(context: ElectricPianoContext): Promise<E
   })();
   const result = Promise.race([work, timeout]);
   const loading = { context, key, result, settled: Promise.resolve() };
+  // V434-R1 M-08: same as the piano: a timeout frees the slot immediately.
+  void result.catch(() => {
+    if (electricPianoLoading === loading) electricPianoLoading = undefined;
+  });
   loading.settled = work.then(() => {}, () => {}).finally(() => {
     globalThis.clearTimeout(timer);
     if (electricPianoLoading === loading) electricPianoLoading = undefined;
@@ -1369,12 +1380,16 @@ function createSingingReferenceInstrument(output?: Tone.ToneAudioNode): PreviewI
 
 function midiToNoteName(note: number): string {
   const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-  const pc = ((Math.trunc(note) % 12) + 12) % 12;
-  const octave = Math.floor(note / 12) - 1;
+  // V434-R1 H-17: a non-finite or out-of-range pitch is clamped, never passed on as "undefinedNaN".
+  const safe = Number.isFinite(note) ? Math.max(0, Math.min(127, Math.trunc(note))) : 60;
+  const pc = ((safe % 12) + 12) % 12;
+  const octave = Math.floor(safe / 12) - 1;
   return `${names[pc]}${octave}`;
 }
 
 function normalizeMidiVelocity(value: number): number {
+  // V434-R1 H-17: NaN used to pass through and throw in Web Audio.
+  if (!Number.isFinite(value)) return 0.8;
   return Math.max(0.05, Math.min(1, value > 1 ? value / 127 : value));
 }
 

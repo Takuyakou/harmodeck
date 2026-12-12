@@ -103,13 +103,15 @@ test("V431o: the Vault editor plays every card and the line never jumps", async 
   expectWholeSpan(reading, 8, true);
 });
 
-test("V431o: the same playthrough at 共通 tempo", async ({ page }) => {
+test("V431o: the same playthrough at a BPM typed into the 曲 field", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openEditor(page);
-  const common = page.getByTestId("correction-bpm-global");
-  await common.click();
-  await expect(common).toHaveAttribute("aria-pressed", "true");
+  // V434-RUN C: the one 曲 field replaces the old 共通 cell; 120 is the speed the playthrough uses.
+  const tempo = page.getByTestId("correction-tempo");
+  await tempo.fill("120");
+  await tempo.press("Enter");
+  await expect(tempo).toHaveValue("120");
   const reading = await playAndMeasure(page, 17_500);
   console.log(`V431O common ${JSON.stringify(reading)}`);
   expectWholeSpan(reading, 8, true);

@@ -62,7 +62,11 @@ export function judgeVoiceLeading(
   options: JudgeSpellingOptions = {},
 ): VoiceLeadingResult {
   const held = [...new Set(heldMidis)].sort((left, right) => left - right);
-  if (held.length === 0) return { status: "waiting", advance: false, message: "音を弾いてください" };
+  // V434-R1 H-34: letting every key go ends the excess-note grace period; the next chord starts a fresh one.
+  if (held.length === 0) {
+    session.extraSettlingStartMs = undefined;
+    return { status: "waiting", advance: false, message: "音を弾いてください" };
+  }
   const allowed = new Set([...step.requiredPcs, ...step.optionalPcs]);
   const extras = held.filter((note) => !allowed.has(pc(note)));
   const carryOverExtras = extras.filter((note) => session.carryOverNotes.has(note));

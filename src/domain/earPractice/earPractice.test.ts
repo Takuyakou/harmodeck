@@ -341,8 +341,8 @@ describe("判定(この練習の)", () => {
     expect(earJudge(target, [36, 63, 67, 71]).ok).toBe(true);
     expect(earJudge(target, [36, 63, 67]).ok).toBe(false);
     expect(earJudge(target, [36, 63]).message).toBe("長7度(B)がありません");
-    // judgeChord(core) alone would have let the root and the minor 3rd through
-    expect(judgeChord({ chord: symbol, notes: target.notes, judge: "core", bass: "self" }, [36, 63]).ok).toBe(true);
+    // V434-R1 H-36: judgeChord(core) now requires the mMaj7's major 7th as well.
+    expect(judgeChord({ chord: symbol, notes: target.notes, judge: "core", bass: "self" }, [36, 63]).ok).toBe(false);
     const minor = symbolOf("Cm");
     expect(earJudge({ symbol: minor, judge: "core", notes: [36, 63, 67] }, [36, 63]).ok).toBe(true);
   });

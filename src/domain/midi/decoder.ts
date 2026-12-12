@@ -34,7 +34,9 @@ export function decodeChordPath(
   if (!scoredSegments.length) return [];
   const starts = [...new Set(scoredSegments.map((entry) => entry.segment.startBeat))].sort((a, b) => a - b);
   const firstBeat = starts[0];
-  const lastBeat = Math.max(...scoredSegments.map((entry) => entry.segment.endBeat));
+  // V434-R1 H-24: a loop instead of a spread over every segment.
+  let lastBeat = Number.NEGATIVE_INFINITY;
+  for (const entry of scoredSegments) lastBeat = Math.max(lastBeat, entry.segment.endBeat);
   const statesByEnd = new Map<number, State[]>();
   for (const startBeat of starts) {
     const edges = scoredSegments.filter((entry) => sameBeat(entry.segment.startBeat, startBeat));
@@ -68,8 +70,12 @@ export function decodeTwoPass(
 
 export function decodeGreedy(scoredSegments: readonly ScoredSegment[]): DecodedSegment[] {
   if (!scoredSegments.length) return [];
-  const lastBeat = Math.max(...scoredSegments.map((entry) => entry.segment.endBeat));
-  let beat = Math.min(...scoredSegments.map((entry) => entry.segment.startBeat));
+  let lastBeat = Number.NEGATIVE_INFINITY;
+  let beat = Number.POSITIVE_INFINITY;
+  for (const entry of scoredSegments) {
+    lastBeat = Math.max(lastBeat, entry.segment.endBeat);
+    beat = Math.min(beat, entry.segment.startBeat);
+  }
   const path: DecodedSegment[] = [];
   while (beat < lastBeat) {
     const edge = scoredSegments.filter((entry) => sameBeat(entry.segment.startBeat, beat))

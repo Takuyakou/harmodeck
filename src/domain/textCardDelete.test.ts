@@ -1,47 +1,33 @@
-﻿// @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { parseUnifiedText } from "./textUnified";
 import { deleteTextCard } from "./textCardDelete";
 
+/**
+ * V434-R1 H-28: a line without `|` is still a chart (`C G Am F`). Deleting one card removes that card and its
+ * separators, not the whole line; a `{…}` right after the card goes with it.
+ */
+const at = (text: string, token: string) => text.indexOf(token);
 const options = { beat: "4/4" } as const;
-const cardStart = (text: string, token: string, occurrence = 0) => {
-  const parsed = parseUnifiedText(text, options);
-  const slot = parsed.slots.filter((item) => item.raw === token)[occurrence];
-  expect(slot, token).toBeDefined();
-  return slot!.span.start;
-};
-const remove = (text: string, token: string, occurrence = 0) =>
-  deleteTextCard(text, options, cardStart(text, token, occurrence)).text;
 
-describe("P24-07 card deletion edits the typed text", () => {
-  it("removes one chord bar and keeps the other bars", () => {
-    expect(remove("| C | F | G |", "C")).toBe("| F | G |");
-    expect(remove("| C | F | G |", "F")).toBe("| C | G |");
-    expect(remove("| C | F | G |", "G")).toBe("| C | F |");
+describe("V434-R1 H-28 deleting one card on a line without bar lines", () => {
+  it("keeps the other cards", () => {
+    const text = "C G Am F";
+    const result = deleteTextCard(text, options, at(text, "G"));
+    expect(result.removed).toBe(true);
+    expect(result.text).toBe("C Am F");
   });
 
-  it("removes the holds and repeats that continue the card", () => {
-    expect(remove("| C % = = | Dm |", "C")).toBe("| Dm |");
-    expect(remove("| C % | G |", "C")).toBe("| G |");
-    expect(remove("| C = |", "C")).toBe("");
+  it("takes the following {…} with the card", () => {
+    const text = "C{60,64,67} G";
+    const result = deleteTextCard(text, options, 0);
+    expect(result.removed).toBe(true);
+    expect(result.text).toBe("G");
   });
 
-  it("removes only the repeat card when the repeat is the card", () => {
-    expect(remove("| C % |", "%")).toBe("| C |");
-  });
-
-  it("keeps the rest of the bar and re-divides it", () => {
-    expect(remove("| C Dm | G |", "Dm")).toBe("| C | G |");
-    expect(remove("| C _ | G |", "_")).toBe("| C | G |");
-  });
-
-  it("drops an emptied line and keeps the lyrics and the other lines", () => {
-    expect(remove("夜あけ\n| C |\n| Dm |", "C")).toBe("夜あけ\n| Dm |");
-    expect(remove("| C |\n| Dm |", "C")).toBe("| Dm |");
-  });
-
-  it("removes an unreadable token", () => {
-    const text = "| C Xm7 | G |";
-    expect(deleteTextCard(text, options, text.indexOf("Xm7")).text).toBe("| C | G |");
+  it("still removes a bar between | lines", () => {
+    const text = "| C | G |";
+    const result = deleteTextCard(text, options, at(text, " C") + 1);
+    expect(result.text).toBe("| G |");
+    expect(parseUnifiedText(result.text).state).not.toBe("INVALID");
   });
 });

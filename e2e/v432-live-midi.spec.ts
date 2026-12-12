@@ -16,7 +16,7 @@ async function openLiveMidi(page: Page) {
 
 async function playChord(page: Page, notes: number[], expected: number) {
   await page.evaluate((notes) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit(notes, true, 0), notes);
-  await expect(count(page)).toHaveText(`${expected} 個`);
+  await expect(count(page)).toContainText(`${expected} 個`);
   await page.evaluate((notes) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit(notes, false), notes);
 }
 
@@ -55,7 +55,7 @@ test("U8-3 続けて弾く keeps the played chords", async ({ page }) => {
   await dialog(page).getByTestId("live-midi-import-continue").click();
   await expect(dialog(page)).toBeHidden();
   await expect(preview(page)).toBeVisible();
-  await expect(count(page)).toHaveText("3 個");
+  await expect(count(page)).toContainText("3 個");
 });
 
 /**

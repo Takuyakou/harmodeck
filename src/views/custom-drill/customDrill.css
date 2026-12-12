@@ -40,29 +40,36 @@
 .cd-mini-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 10px; }
 .cd-mini-row i { border-radius: 2px; background: rgb(150 170 195 / 9%); }
 .cd-mini-row i[data-beat] { box-shadow: inset 2px 0 0 rgb(150 170 195 / 22%); }
-/* V433 U21: resting the small staff is grey; the card's hover turns the notes the line has passed gold. */
-.cd-mini-row[data-row="0"] i[data-on] { background: rgb(170 188 210 / 42%); }
-.cd-mini-row[data-row="0"] i[data-accent] { background: rgb(205 218 235 / 62%); }
-.cd-mini-row[data-row="1"] i[data-on] { background: rgb(170 188 210 / 42%); }
+/* V434-FIX1: resting, the small staff keeps the note colours the drill lane uses (V433 U21 had made them grey). */
+.cd-mini-row[data-row="0"] i[data-on] { background: var(--cd-rh); }
+.cd-mini-row[data-row="0"] i[data-accent] { background: #a5f3fc; }
+.cd-mini-row[data-row="1"] i[data-on] { background: var(--cd-lh); }
 .cd-mini-line { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 39px; align-items: end; }
-.cd-mini-line i { height: 5px; border-radius: 2px; background: rgb(170 188 210 / 42%); transform: translateY(calc(var(--y) * -1.7px)); }
+.cd-mini-line i { height: 5px; border-radius: 2px; background: #c4bcff; transform: translateY(calc(var(--y) * -1.7px)); }
 .cd-mini-line i[data-rest] { background: transparent; }
-/* V433 U21: the line runs across the four bars at the drill's BPM; the gold copy is clipped where the line is. */
+/* V433 U21: the line runs across the four bars at the drill's BPM; the copy it has passed is clipped to the line. */
 @property --cd-mini-p { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
 .cd-mini-wrap { position: relative; display: block; }
 .cd-mini-base, .cd-mini-lit { display: block; }
+.cd-mini-base { opacity: 1; }
 .cd-mini-lit { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--cd-mini-p, 0%)) 0 0); opacity: 0; pointer-events: none; }
-.cd-mini-lit .cd-mini { background: transparent; }
+.cd-mini-lit .cd-mini { background: transparent; filter: brightness(1.3) saturate(1.15); }
 .cd-mini-lit .cd-mini-row i { background: transparent; }
 .cd-mini-lit .cd-mini-row i[data-beat] { box-shadow: none; }
-.cd-mini-lit .cd-mini-row i[data-on], .cd-mini-lit .cd-mini-line i:not([data-rest]) { background: var(--cd-amber); }
-.cd-mini-lit .cd-mini-row i[data-accent] { background: #ffe3a1; }
-.cd-mini-head { position: absolute; top: 8px; bottom: 8px; left: var(--cd-mini-p, 0%); width: 1.5px; border-radius: 1px; background: var(--cd-amber); box-shadow: 0 0 6px rgb(242 193 78 / 55%); opacity: 0; pointer-events: none; }
+/* V434-FIX1: the passed notes keep their own colour, a little brighter, instead of turning gold. */
+.cd-mini-lit .cd-mini-row[data-row="0"] i[data-on] { background: var(--cd-rh); }
+.cd-mini-lit .cd-mini-row[data-row="0"] i[data-accent] { background: #a5f3fc; }
+.cd-mini-lit .cd-mini-row[data-row="1"] i[data-on] { background: var(--cd-lh); }
+.cd-mini-lit .cd-mini-line i:not([data-rest]) { background: #c4bcff; }
+.cd-mini-head { position: absolute; top: 8px; bottom: 8px; left: var(--cd-mini-p, 0%); width: 1.5px; border-radius: 1px; background: rgb(235 243 255 / 90%); box-shadow: 0 0 6px rgb(235 243 255 / 45%); opacity: 0; pointer-events: none; }
 @keyframes cd-mini-sweep { from { --cd-mini-p: 0%; } to { --cd-mini-p: 100%; } }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cd-card:hover .cd-mini-wrap, .cd-card:focus-visible .cd-mini-wrap, .cd-cell[data-hover] .cd-mini-wrap { animation: cd-mini-sweep var(--cd-mini-dur, 4s) linear infinite; }
   .cd-card:hover .cd-mini-lit, .cd-card:focus-visible .cd-mini-lit, .cd-cell[data-hover] .cd-mini-lit,
   .cd-card:hover .cd-mini-head, .cd-card:focus-visible .cd-mini-head, .cd-cell[data-hover] .cd-mini-head { opacity: 1; }
+  /* V434-FIX1: the passed part is brighter than the rest; the difference is brightness, not a second colour. */
+  .cd-mini-base { transition: opacity 0.15s; }
+  .cd-card:hover .cd-mini-base, .cd-card:focus-visible .cd-mini-base, .cd-cell[data-hover] .cd-mini-base { opacity: 0.4; }
 }
 .cd-foot { font-size: 11.5px; }
 

@@ -28,7 +28,7 @@ export interface RecordCompareSession {
   readonly state: RecorderState | null;
   currentTake(): RecordingTake | undefined;
   inputLevel(): number;
-  enable(): Promise<void>;
+  enable(): Promise<RecorderState | undefined>;
   setChannel(mode: ChannelMode): void;
   startCountIn(): void;
   cancelCountIn(): void;
@@ -88,7 +88,8 @@ export function useRecordCompareSession(
       return withController((controller) => controller.currentTake());
     },
     async enable() {
-      await withController((controller) => controller.enableRecording());
+      const controller = controllerRef.current;
+      return controller ? controller.enableRecording() : undefined;
     },
     setChannel(mode) {
       withController((controller) => controller.setChannel(mode));

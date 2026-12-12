@@ -32,12 +32,19 @@ export function extractTrackFeatures(notes: readonly NormalizedTimedNote[], data
     const starts = new Map<number, number>();
     trackNotes.forEach((note) => starts.set(note.startTick, (starts.get(note.startTick) ?? 0) + 1));
     const pitches = trackNotes.map((note) => note.pitch);
+    // V434-R1 H-24: a loop, not a spread over every pitch of a 250k-note track.
+    let minPitch = Number.POSITIVE_INFINITY;
+    let maxPitch = Number.NEGATIVE_INFINITY;
+    for (const pitch of pitches) {
+      minPitch = Math.min(minPitch, pitch);
+      maxPitch = Math.max(maxPitch, pitch);
+    }
     return {
       trackIndex: track.index,
       noteCount: trackNotes.length,
       averagePitch: average(pitches),
       averageDurationBeats: average(trackNotes.map((note) => note.sustainedEndBeat - note.startBeat)),
-      pitchRange: pitches.length ? Math.max(...pitches) - Math.min(...pitches) : 0,
+      pitchRange: pitches.length ? maxPitch - minPitch : 0,
       notesPerBar: trackNotes.length / Math.max(1, data.totalBars),
       meanOnsetPolyphony: average([...starts.values()]),
       lowRegisterRatio: ratio(trackNotes.filter((note) => note.pitch < 52).length, trackNotes.length),

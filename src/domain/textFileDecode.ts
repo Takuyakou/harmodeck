@@ -47,7 +47,9 @@ export function joinDroppedTextFiles(texts: readonly string[]): string {
 
 /** The input's own limit: the batch one while it is split, the single intake's while it is not. */
 export function textInputLimitOf(input: string): number {
-  return splitTextProgressionBlocks(input).hasSeparator ? TEXT_BATCH_LIMITS.maxInputLength : EXTENDED_TEXT_LIMITS.maxInputCodeUnits;
+  // V434-R1 M-16: a Markdown batch (headings + fences, no `---`) is split too, so it gets the batch limit.
+  const split = splitTextProgressionBlocks(input);
+  return split.hasSeparator || split.hasMarkdown ? TEXT_BATCH_LIMITS.maxInputLength : EXTENDED_TEXT_LIMITS.maxInputCodeUnits;
 }
 
 /** The message a drop shows when the input would grow past its limit. */

@@ -83,6 +83,7 @@ export function LiveMidiWindowRoot() {
       <LiveMidiMiniMode
         copy={appCopy.ja.liveMidi}
         snapshot={snapshot}
+        showDegrees={snapshot.showRomanNumerals === true}
         onShowMain={() => { void sendLiveMidiCommand({ type: "show-main" }); }}
         onRefreshDevices={() => { void sendLiveMidiCommand({ type: "refresh-devices" }); }}
         onSelectDevice={(backendId) => { void sendLiveMidiCommand({ type: "select-device", backendId }); }}

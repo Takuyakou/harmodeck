@@ -155,10 +155,13 @@ function chordSymbol(value: ChordSymbol | string): ChordSymbol | undefined {
   return typeof value === "string" ? parseChordLabel(value) ?? undefined : value;
 }
 
-function chordSymbolsEqual(left: ChordSymbol, right: ChordSymbol): boolean {
+export function chordSymbolsEqual(left: ChordSymbol, right: ChordSymbol): boolean {
   return left.root === right.root
     && left.quality === right.quality
     && left.bass === right.bass
+    // V434-R1 M-18 (deny patch): omissions and the written altered flag are part of the identity.
+    && (left.altered === true) === (right.altered === true)
+    && [...(left.omissions ?? [])].sort().join(",") === [...(right.omissions ?? [])].sort().join(",")
     && tensionKey(left.tensions) === tensionKey(right.tensions);
 }
 

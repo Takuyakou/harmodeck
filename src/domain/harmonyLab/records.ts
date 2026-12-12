@@ -64,7 +64,7 @@ export const harmonyLabFileSchemaV1 = z.object({
   lastResume: resumeSchema.optional(),
 }).strict();
 
-export const harmonyLabFileSchema = z.object({
+export const harmonyLabFileSchemaV2 = z.object({
   app: z.literal(HARMONY_LAB_APP),
   fileVersion: z.literal(2),
   version: z.literal(1),
@@ -73,6 +73,23 @@ export const harmonyLabFileSchema = z.object({
   units: z.record(z.string().min(1).max(80), z.object({ drills: z.record(z.string().min(1).max(80), drillRecordSchema) }).strict()),
   circleOfFifthsKeys: z.record(z.string().regex(/^(?:[0-9]|1[01])$/), cofRecordSchema),
   circleOfFifthsLastKey: keySchema.optional(),
+  lastResume: resumeSchema.optional(),
+}).strict();
+
+/** V440: fileVersion 3 adds the 10-triad warm-up's records; everything else stays byte-compatible. */
+export const harmonyLabFileSchema = z.object({
+  app: z.literal(HARMONY_LAB_APP),
+  fileVersion: z.literal(3),
+  version: z.literal(1),
+  contentVersion: z.literal(1),
+  revision: z.number().int().positive(),
+  units: z.record(z.string().min(1).max(80), z.object({ drills: z.record(z.string().min(1).max(80), drillRecordSchema) }).strict()),
+  circleOfFifthsKeys: z.record(z.string().regex(/^(?:[0-9]|1[01])$/), cofRecordSchema),
+  circleOfFifthsLastKey: keySchema.optional(),
+  tenTriadKeys: z.record(z.string().regex(/^(?:[0-9]|1[01])$/), cofRecordSchema),
+  tenTriadLastKey: keySchema.optional(),
+  loop24Keys: z.record(z.string().regex(/^(?:[0-9]|1[01]):(?:major|minor)$/), cofRecordSchema).default({}),
+  loop24LastKeyId: z.string().regex(/^(?:[0-9]|1[01]):(?:major|minor)$/).optional(),
   lastResume: resumeSchema.optional(),
 }).strict();
 
@@ -97,13 +114,15 @@ export function migrateHarmonyLabV1(file: HarmonyLabFileV1): HarmonyLabFile {
   }
   return {
     app: file.app,
-    fileVersion: 2,
+    fileVersion: 3,
     version: 1,
     contentVersion: 1,
     revision: file.revision,
     units,
     circleOfFifthsKeys: file.circleOfFifthsKeys,
     ...(file.circleOfFifthsLastKey === undefined ? {} : { circleOfFifthsLastKey: file.circleOfFifthsLastKey as HarmonyKey }),
+    tenTriadKeys: {},
+    loop24Keys: {},
     ...(file.lastResume === undefined ? {} : { lastResume: file.lastResume as HarmonyLabResumeTarget }),
   };
 }
@@ -115,11 +134,16 @@ export function parseHarmonyLab(raw: string): ParseHarmonyLab {
   try { value = JSON.parse(raw); } catch { return { ok: false, error: "not-json" }; }
   if (!value || typeof value !== "object") return { ok: false, error: "invalid-shape" };
   const envelope = value as { fileVersion?: unknown; version?: unknown };
-  if ((typeof envelope.fileVersion === "number" && envelope.fileVersion > 2)
+  if ((typeof envelope.fileVersion === "number" && envelope.fileVersion > 3)
     || (typeof envelope.version === "number" && envelope.version > 1)) return { ok: false, error: "future-version" };
   if (envelope.fileVersion === 1) {
     const parsed = harmonyLabFileSchemaV1.safeParse(value);
     return parsed.success ? { ok: true, file: migrateHarmonyLabV1(parsed.data) } : { ok: false, error: "invalid-shape" };
+  }
+  if (envelope.fileVersion === 2) {
+    const parsed = harmonyLabFileSchemaV2.safeParse(value);
+    if (!parsed.success) return { ok: false, error: "invalid-shape" };
+    return { ok: true, file: { ...parsed.data, fileVersion: 3, tenTriadKeys: {}, loop24Keys: {} } as unknown as HarmonyLabFile };
   }
   const parsed = harmonyLabFileSchema.safeParse(value);
   return parsed.success ? { ok: true, file: parsed.data as unknown as HarmonyLabFile } : { ok: false, error: "invalid-shape" };
@@ -172,6 +196,9 @@ export class HarmonyLabRepository {
   }
 
   private async persist(file: HarmonyLabFile): Promise<HarmonyLabFile> {
+    // V440: another repository instance may have restored the file between the quarantine and this write; read
+    // the current revision again so the next revision is always the committed one plus one.
+    if (this.current === undefined) this.current = await this.storage.readCommitted();
     const next = harmonyLabFileSchema.parse({ ...file, revision: (this.current?.revision ?? 0) + 1 }) as unknown as HarmonyLabFile;
     await this.storage.commit(JSON.stringify(next, null, 2) + "\n", timestampToken(), this.current?.revision, this.current?.token);
     this.current = await this.storage.readCommitted();
@@ -208,6 +235,40 @@ export class HarmonyLabRepository {
           [String(input.key)]: { count: existing.count + 1, lastPracticedAt: at, lastSessionId: input.sessionId },
         },
         circleOfFifthsLastKey: input.key,
+      };
+    });
+  }
+
+  /** V440: one counted 10-triad pass per session; the same sessionId sent twice is a no-op. */
+  /** V440-U2: one counted key of the loop per session; the same key+session is a no-op. */
+  recordLoop24KeyCompletion(input: { readonly keyId: string; readonly sessionId: string; readonly completedAt?: string }): Promise<HarmonyLabFile> {
+    return this.mutate((file) => {
+      const at = input.completedAt ?? new Date().toISOString();
+      const existing = file.loop24Keys[input.keyId] ?? { count: 0 };
+      if (existing.lastSessionId === input.sessionId) return file;
+      return {
+        ...file,
+        loop24Keys: {
+          ...file.loop24Keys,
+          [input.keyId]: { count: existing.count + 1, lastPracticedAt: at, lastSessionId: input.sessionId },
+        },
+        loop24LastKeyId: input.keyId as HarmonyLabFile["loop24LastKeyId"],
+      };
+    });
+  }
+
+  recordTenTriadCompletion(input: { readonly key: HarmonyKey; readonly sessionId: string; readonly completedAt?: string }): Promise<HarmonyLabFile> {
+    return this.mutate((file) => {
+      const at = input.completedAt ?? new Date().toISOString();
+      const existing = file.tenTriadKeys[String(input.key)] ?? { count: 0 };
+      if (existing.lastSessionId === input.sessionId) return file;
+      return {
+        ...file,
+        tenTriadKeys: {
+          ...file.tenTriadKeys,
+          [String(input.key)]: { count: existing.count + 1, lastPracticedAt: at, lastSessionId: input.sessionId },
+        },
+        tenTriadLastKey: input.key,
       };
     });
   }

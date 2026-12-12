@@ -28,3 +28,10 @@ export function displayKey(key: string | undefined): string | undefined {
 
   return `${parsed.letter}${parsed.accidental}${parsed.mode === "minor" ? "マイナー" : "メジャー"}`;
 }
+
+/** V434-RUN E: the key as the Deck's key row writes it (`C`, `E♭`, `F♯`), without major/minor. */
+export function keyTonicName(key: string | undefined): string | undefined {
+  const parsed = parseKeyName(key);
+  if (!parsed) return key;
+  return `${parsed.letter}${parsed.accidental === "b" ? "♭" : parsed.accidental}`;
+}

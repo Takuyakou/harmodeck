@@ -121,8 +121,9 @@ describe("resolved voicing transposition", () => {
     ).notes;
     expect(result.plan.globalOctaveOffset).toBe(12);
     expect(result.plan.events[0].midiNotes).toEqual([22, 26, 29]);
+    // V434-R1 M-23: the fallback was already written in the target key; the shared offset is not applied twice.
     expect(result.plan.events[1]).toEqual(expect.objectContaining({
-      midiNotes: targetFallback.map((note) => note + 12),
+      midiNotes: targetFallback,
       origin: "generated",
       generatedFallback: true,
     }));
@@ -269,3 +270,18 @@ function verifiedVoicing(
     },
   };
 }
+
+// V434-R1 M-23: the global octave correction is applied once, not to an already generated fallback.
+describe("V434-R1 M-23 the generated fallback", () => {
+  it("is not moved by the global octave offset a second time", () => {
+    const progression = transposedProgression(11, [
+      chordEvent(makeChordSymbol(0, "maj7"), 0),
+      chordEvent(makeChordSymbol(0, "maj7"), 1, verifiedVoicing(makeChordSymbol(0, "maj7"), [48, 55, 60, 64])),
+    ]);
+    const result = transposeResolvedVoicing(progression);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const generated = result.plan.events.find((event) => event.generatedFallback)!;
+    expect(generated.midiNotes).toEqual(voiceChordForPreview(progression.events[0]!.chord).notes);
+  });
+});

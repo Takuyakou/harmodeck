@@ -377,8 +377,12 @@ test("a duplicate note-on and one release do not leave a stale held key: the bas
   const first = [...lapCards[0]!.left, ...lapCards[0]!.right];
   await emit(page, [first[0]!], true);
   await emit(page, [first[0]!], true);       // the same channel+note twice
-  await emit(page, [first[0]!], false);      // one release still leaves it held
+  await emit(page, [first[0]!], false);
+  // V440-REL: V434-R M-05 changed this on purpose: a repeated Note On is the same key pressed again, so one release
+  // lets it go. The card must not pass without it; pressing it again does.
   await emit(page, first.slice(1), true);
+  await expect(page.getByTestId("dojo-drill")).toHaveAttribute("data-drill-card", "0");
+  await emit(page, [first[0]!], true);
   await expect(page.getByTestId("dojo-drill")).toHaveAttribute("data-drill-card", "1");
   await page.getByTestId("drill-debug").locator("summary").click();
   await expect(page.getByTestId("drill-debug-row").first()).toBeVisible();

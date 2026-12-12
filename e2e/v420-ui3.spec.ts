@@ -26,26 +26,30 @@ test("V420-UI-3 1: キャンセル on the parts step goes back to ①, and a new
   await expect(page.getByTestId("pre-analysis-cancel")).toBeVisible();
 });
 
-test("V420-UI-3 2: the song's BPM is a fixed number and the global cell carries no chip", async ({ page }) => {
+test("V420-UI-3 2 / V434-RUN C: the song's BPM is one editable field in the header's look, and a press opens no list", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
   await loadMidiForPreAnalysis(page, createMidiFixture({ bars: 12, voiceCount: 3 }), "ui3-bpm.mid");
   await analyzeCurrentMidi(page);
 
-  const song = page.getByTestId("correction-bpm-song");
-  await expect(song).toBeVisible();
-  // No editable field inside the song cell; its number is the song's BPM.
-  await expect(song.getByTestId("correction-tempo")).toHaveCount(0);
-  const value = page.getByTestId("correction-bpm-song-value");
-  await expect(value).toHaveText(/^\d+$/);
-  // The global cell has no chip any more.
-  await expect(page.getByTestId("correction-bpm-global").locator(".lv-tip")).toHaveCount(0);
-  // Pressing 曲 picks the song's tempo (it sounds nothing else).
-  await page.getByTestId("correction-bpm-global").click();
-  await expect(page.getByTestId("correction-bpm-global")).toHaveAttribute("aria-pressed", "true");
-  await song.click();
-  await expect(song).toHaveAttribute("aria-pressed", "true");
+  const tempo = page.getByTestId("correction-tempo");
+  await expect(tempo).toBeVisible();
+  await expect(tempo).toHaveValue(/^\d+$/);
+  const field = page.locator(".lv-cw-tempo[data-look='header']");
+  await expect(field.locator(".lv-cw-tempo-label")).toHaveText("曲");
+  await expect(field.locator(".lv-cw-tempo-arrows svg")).toHaveCount(1);
+  // The old 曲/共通 cells are gone.
+  await expect(page.getByTestId("correction-bpm-global")).toHaveCount(0);
+  await expect(page.getByTestId("correction-bpm-song")).toHaveCount(0);
+  // Pressing the field opens no preset list.
+  await field.click();
+  await expect(page.getByTestId("global-bpm-popover")).toHaveCount(0);
+  // The import screen's number is editable now (the V420-UI-3 fixed number was dropped by the author's decision).
+  const before = await tempo.inputValue();
+  await tempo.fill(before === "100" ? "101" : "100");
+  await tempo.press("Enter");
+  await expect(tempo).toHaveValue(before === "100" ? "101" : "100");
 });
 
 test("V420-UI-3 3: 詳しい設定 folds, keeps the switch, and says ベースラインも保存 while closed", async ({ page }) => {
@@ -95,8 +99,8 @@ interface SongRequest { type: string; fromBeat: number; bpm: number; notes: { pi
 /** The last song request (the E2E build keeps it on window; P10.2 §2). */
 const songRequest = (page: import("@playwright/test").Page) => page.evaluate(() => (window as unknown as { __lvWorkspaceSong?: SongRequest }).__lvWorkspaceSong!);
 
-/** V420-REL 1-5: 曲 / 共通 switches the speed the song is played at (the check V420-UI-3 lost). */
-test("V420-REL 1-5: 曲 / 共通 decides the playing speed", async ({ page }) => {
+/** V420-REL 1-5 / V434-RUN C: the one 曲 field decides the speed the song is played at. */
+test("V420-REL 1-5: the 曲 field decides the playing speed", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
@@ -105,13 +109,16 @@ test("V420-REL 1-5: 曲 / 共通 decides the playing speed", async ({ page }) =>
   await analyzeCurrentMidi(page);
 
   const play = page.getByTestId("correction-play-song");
-  // 曲: the song plays at its own tempo.
-  await page.getByTestId("correction-bpm-song").click();
+  const tempo = page.getByTestId("correction-tempo");
+  // The song's own tempo.
+  await expect(tempo).toHaveValue("96");
   await play.click();
   await expect.poll(async () => (await songRequest(page)).bpm).toBe(96);
   await play.click();
-  // 共通: the same song plays at the app's tempo.
-  await page.getByTestId("correction-bpm-global").click();
+  // A typed number: the same song plays at it (the old 共通 cell is gone).
+  await tempo.fill("120");
+  await tempo.press("Enter");
+  await expect(tempo).toHaveValue("120");
   await play.click();
   await expect.poll(async () => (await songRequest(page)).bpm).toBe(120);
   await play.click();

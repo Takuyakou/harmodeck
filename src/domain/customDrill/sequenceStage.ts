@@ -21,8 +21,11 @@ export const SELF_PACED_START: SelfPacedState = { position: 0, wrong: 0, done: f
 
 /** sequence stage 2 as a lap summary: timing 1, pitch = targets / (targets + wrong), extras = wrong. */
 export function selfPacedSummary(state: SelfPacedState, targets: number, at: string): DrillLapSummary {
+  const denominator = targets + state.wrong;
   return {
     stage: 2, at, passed: selfPacedPassed(state), timingRatio: 1,
-    pitchRatio: targets / (targets + state.wrong), meanDeviationMs: 0, sdMs: 0, misses: 0, extras: state.wrong,
+    // V434-R1 M-22: a lap with no target and no wrong note used to be 0/0 (NaN).
+    pitchRatio: denominator > 0 ? targets / denominator : 0,
+    meanDeviationMs: 0, sdMs: 0, misses: 0, extras: state.wrong,
   };
 }

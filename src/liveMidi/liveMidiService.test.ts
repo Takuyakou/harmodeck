@@ -49,6 +49,20 @@ describe("LiveMidiService", () => {
     expect(service.getSnapshot().selected).toBeUndefined();
   });
 
+  // V434-R1 H-08: a transient enumeration error must not turn a healthy connection into "error".
+  it("keeps a connected session when a device scan fails", async () => {
+    const mock = bridge();
+    const service = new LiveMidiService(mock.value);
+    await service.refreshDevices();
+    await service.start(devices[0]);
+    vi.mocked(mock.value.listInputs).mockRejectedValueOnce(new Error("unplugged"));
+    const listed = await service.refreshDevices();
+    expect(service.getSnapshot().status).toBe("connected");
+    expect(listed).toEqual(devices);
+    expect(service.getSnapshot().devices).toEqual(devices);
+    expect(service.getSnapshot().selected?.backendId).toBe("a");
+  });
+
   // V433 review #18: a start still waiting for its listener must not take over or close a newer connection.
   it("keeps the newer connection when an older start's listener arrives late", async () => {
     const mock = bridge();

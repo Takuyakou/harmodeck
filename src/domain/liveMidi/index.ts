@@ -15,7 +15,7 @@ export {
   liveChordHistoryDeadline,
   updateLiveChordHistory,
 } from "./chordHistory";
-export { historyToSavedProgressionBlock } from "./historyImport";
+export { historyToSavedProgressionBlock, liveHistoryKey } from "./historyImport";
 export type { LiveHistoryImportContext } from "./historyImport";
 export type {
   HeldNoteState,

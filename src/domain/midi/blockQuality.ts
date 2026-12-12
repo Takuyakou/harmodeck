@@ -46,8 +46,13 @@ export const qualityFloor = 0.35;
 export function normaliseEvidence(rawScores: readonly number[]): (value: number) => number {
   const finite = rawScores.filter((value) => Number.isFinite(value));
   if (finite.length === 0) return () => 0.5;
-  const min = Math.min(...finite);
-  const max = Math.max(...finite);
+  // V434-R1 H-24: a loop, not a spread over every score.
+  let min = Number.POSITIVE_INFINITY;
+  let max = Number.NEGATIVE_INFINITY;
+  for (const value of finite) {
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
   if (max - min < 1e-9) return () => 0.5;
   return (value: number) => {
     if (!Number.isFinite(value)) return 0.5;

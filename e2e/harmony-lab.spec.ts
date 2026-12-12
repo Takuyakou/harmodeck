@@ -287,7 +287,8 @@ test("P27-01 §5-4: the 5度圏 warm-up — wheel keys, fingerings, 19 inputs an
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab-cof").click();
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await page.getByTestId("harmony-lab-map-cof").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
   await assertNoHorizontalOverflow(page);
   await expect(page.getByTestId("harmony-lab-cof-keyboard")).toBeVisible();
@@ -431,7 +432,8 @@ test("P27-02 §5-2-1: the home at 1440×900 — equal compact rows, the mint CTA
   const card = await boxOf(page, "home-harmony-lab");
   const button = await boxOf(page, "home-harmony-lab-resume");
   expect(Math.abs(button.x + button.width - (card.x + card.width - 17)), "the CTA sits at the card's right edge").toBeLessThanOrEqual(2);
-  await expect(page.getByTestId("home-harmony-lab-cof")).toContainText("5度圏ウォームアップ");
+  await expect(page.getByTestId("home-harmony-lab-map")).toBeVisible();
+  await expect(page.getByTestId("home-harmony-lab-cof")).toHaveCount(0);
 
   // No vertical scroll: ガイド練習 and 和声ラボ both end inside 900.
   expect(await page.evaluate(() => document.getElementById("main-content")!.scrollTop)).toBe(0);
@@ -482,7 +484,8 @@ test("P27-02 §5-2-3: 5度圏 Step 1's eight note cards stand on one row at 1280
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab-cof").click();
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await page.getByTestId("harmony-lab-map-cof").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
   const cards = await page.locator('[data-testid="cof-cards"] .hl-card').evaluateAll((elements) => elements.map((element) => {
     const rect = element.getBoundingClientRect();
@@ -643,7 +646,7 @@ const markerFills = (page: Page, keyboard: string) => page.getByTestId(keyboard)
   .locator("[data-answer-marker]")
   .evaluateAll((elements) => [...new Set(elements.map((element) => element.getAttribute("fill")))].sort());
 
-test("P27-03 §5-1: the home at 1440×900 opens all four tracks and both links", async ({ page }) => {
+test("P27-03 §5-1: the home at 1440×900 opens all four tracks and the unit-list link", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "no-midi");
@@ -655,13 +658,11 @@ test("P27-03 §5-1: the home at 1440×900 opens all four tracks and both links",
   for (const track of ["T1", "T2", "T3", "T4"] as const) {
     await expect(page.getByTestId(`home-harmony-track-${track}`), `${track} has a real progress`).toContainText("ユニット 0/");
   }
-  // Control ⑥: 全ユニット一覧 stands next to 5度圏ウォームアップ.
-  const cof = await boxOf(page, "home-harmony-lab-cof");
+  // Control ⑥: only 全ユニット一覧 remains on the home card.
   const map = await boxOf(page, "home-harmony-lab-map");
   await expect(page.getByTestId("home-harmony-lab-map")).toBeVisible();
   await expect(page.getByTestId("home-harmony-lab-map")).toHaveText("全ユニット一覧");
-  expect(Math.abs(cof.y - map.y), "the two links share a row").toBeLessThanOrEqual(2);
-  expect(map.x).toBeGreaterThan(cof.x);
+  expect(map.width).toBeGreaterThan(0);
   // The whole card still ends inside 900 with no scrolling.
   expect(await page.evaluate(() => document.getElementById("main-content")!.scrollTop)).toBe(0);
   await expectOnScreen(page, "home-guide", 900);
@@ -783,7 +784,7 @@ test("P27-03-fix-2 F15: the 340px rail from 1680px, the band above the tracks be
   expect(band.progress, "進み具合 is not in the band").toBe("none");
   expect(band.rail.y, "the band is above the tracks").toBeLessThan(band.tracks.y);
   expect(band.rail.width).toBeGreaterThan(wide.rail.width);
-  expect(band.stripColumns, "the band's warm-up keys are twelve columns").toBe(12);
+  expect(band.stripColumns, "the band's warm-up keys are six columns of two").toBe(6);
   expect(band.horizontal).toBe(0);
 
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -880,7 +881,7 @@ test("P27-03-fix-2 F16: the home at 1440×900 with the MIDI notice — one scree
   expect(measured.railColumns, "the guide's stops are five by two").toBe(5);
   expect(measured.trackColumns, "the tracks are two by two").toBe(2);
   expect(measured.headHeight, "the harmony head is one row").toBeLessThanOrEqual(40);
-  expect(measured.buttons.map((button) => button.text)).toEqual(["5度圏ウォームアップ", "全ユニット一覧", "始める"]);
+  expect(measured.buttons.map((button) => button.text)).toEqual(["全ユニット一覧", "始める"]);
   expect(Math.max(...measured.buttons.map((button) => button.top)) - Math.min(...measured.buttons.map((button) => button.top))).toBeLessThanOrEqual(4);
   expect(measured.lineHeight, "the badge, the description and the resume are one line").toBeLessThanOrEqual(22);
   expect(measured.horizontal).toBe(0);
@@ -1008,7 +1009,7 @@ test("P27-03-fix-3 G1〜G5: the map's heading is 20px bold with two pills, and t
         titleSize: style(".hl-map-title h1")?.fontSize,
         titleWeight: style(".hl-map-title h1")?.fontWeight,
         trackSize: style(".hl-track-name")?.fontSize,
-        cofSize: style(".hl-map-cof-desc h2")?.fontSize,
+        cofSize: style(".hl-warmup-card h2")?.fontSize,
         stripBorder: style(".hl-map-cof .hl-cof-strip button")?.borderTopWidth,
         stripPadding: style(".hl-map-cof .hl-cof-strip button")?.padding,
         pills: [...document.querySelectorAll(".hl-map-pills .hl-pill")].map((pill) => (pill.textContent ?? "").trim()),
@@ -1025,16 +1026,18 @@ test("P27-03-fix-3 G1〜G5: the map's heading is 20px bold with two pills, and t
     expect(measured.cofSize, `${size.width}: the warm-up title`).toBe("15px");
     expect(measured.stripBorder, `${size.width}: the cell line is the li's only`).toBe("0px");
     expect(measured.stripPadding, `${size.width}: no button padding in a cell`).toBe("0px");
-    expect(measured.pills, `${size.width}: the two progress pills and the check button`).toEqual([
-      expect.stringMatching(/^習得 \d+ \/ 19 ユニット$/),
-      expect.stringMatching(/^5度圏 \d+ \/ 12 キー$/),
+    expect(measured.pills, `${size.width}: the four progress pills and the check button`).toEqual([
+      expect.stringMatching(/^習得 \d+ \/ 19( ユニット)?$/),
+      expect.stringMatching(/^5度圏 \d+ \/ 12( キー)?$/),
+      expect.stringMatching(/^10トライアド \d+ \/ 12( キー)?$/),
+      expect.stringMatching(/^24調 \d+ \/ 24$/),
       expect.stringMatching(/^腕試し/),
     ]);
-    expect(measured.headHeight, `${size.width}: the heading band`).toBe(59);
+    expect(measured.headHeight, `${size.width}: the heading band`).toBe(size.width <= 1024 ? 99 : 59);
     expect(measured.horizontal, `${size.width}: no sideways spill`).toBe(0);
     if (size.width >= 1680) {
       expect(measured.progressDisplay, `${size.width}: 進み具合 in the rail`).toBe("block");
-      expect(measured.railBoxes, `${size.width}: the two rail boxes are 340px`).toEqual([340, 340]);
+      expect(measured.railBoxes, `${size.width}: the rail boxes are 340px`).toEqual([340, 340, 340, 340]);
     }
     if (size.width === 1920 || size.width === 1280) {
       await page.screenshot({ path: `${SHOTS_FIX3}/F3-map-${size.width}x${size.height}.png` });
@@ -1121,7 +1124,8 @@ test("P27-03 §5-4: the 5度圏 wheel rings, the signature bar and the 1-2-3 ste
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab-cof").click();
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await page.getByTestId("harmony-lab-map-cof").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
 
   // Control ②-a: the dashed outer ring and the central disc.
@@ -1288,7 +1292,8 @@ test("P27-03-fix-1: chord spellings, equal card heights, the passed mark, the wh
 
   // 4. The wheel's keys are opaque circles in front of the dashed rings.
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab-cof").click();
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await page.getByTestId("harmony-lab-map-cof").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
   const keyStyle = await page.getByTestId("cof-wheel-key-0").evaluate((element) => {
     const style = getComputedStyle(element);
@@ -1457,7 +1462,8 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, 
     test.setTimeout(180_000);
     await page.setViewportSize(size);
     await openDojo(page, "midi");
-    await page.getByTestId("home-harmony-lab-cof").click();
+    await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await page.getByTestId("harmony-lab-map-cof").click();
     await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
     const measured = await page.evaluate(() => {
       const main = document.getElementById("main-content")!;
@@ -1480,7 +1486,8 @@ test("P27-03-fix-2 F10: at 960 the 12-key strip replaces the wheel and starts G"
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 960, height: 720 });
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab-cof").click();
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await page.getByTestId("harmony-lab-map-cof").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
   await expect(page.locator(".hl-cof-wheel-panel")).toBeHidden();
   await expect(page.getByTestId("cof-strip")).toBeVisible();

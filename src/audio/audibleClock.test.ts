@@ -77,6 +77,40 @@ describe("V433 FIX1: a broken output timestamp on the real app (WebView2)", () =
       now.mockRestore();
     }
   });
+
+  // V434-R1 H-12: a suspended context does not advance; extrapolating it on the wall clock runs the picture
+  // ahead and leaves it frozen after resume.
+  it("does not extrapolate while the context is suspended", () => {
+    let wall = 0;
+    let state = "suspended";
+    let current = 10;
+    let stampContext = 9.8;
+    const now = vi.spyOn(performance, "now").mockImplementation(() => 30_000 + wall * 1_000);
+    fake.raw = {
+      get state() { return state; },
+      get currentTime() { return current; },
+      outputLatency: 0.05,
+      baseLatency: 0,
+      createAnalyser: () => undefined,
+      getOutputTimestamp: () => ({ contextTime: stampContext, performanceTime: 30_000 + wall * 1_000 }),
+    };
+    try {
+      expect(audibleAudioTime()).toBeCloseTo(10, 2);
+      wall = 2;
+      expect(audibleAudioTime()).toBeCloseTo(10, 2);
+      state = "running";
+      current = 10.1;
+      stampContext = 10.0;
+      wall = 3;
+      expect(audibleAudioTime()).toBeLessThanOrEqual(10.2);
+      wall = 4;
+      current = 11.1;
+      stampContext = 11.0;
+      expect(audibleAudioTime()).toBeCloseTo(11, 2);
+    } finally {
+      now.mockRestore();
+    }
+  });
 });
 
 describe("review #20: the delay to the ear is counted once", () => {

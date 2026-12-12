@@ -166,6 +166,9 @@ export function RecordCompareSection({
     overlayGeneration.current += 1;
     activePlaybackRef.current?.stop();
     activePlaybackRef.current = null;
+    // V434-R1 H-40: a second play press (or keeping while playing) must end the state, not throw.
+    const playing = session.state?.status;
+    if (playing === "playing-target" || playing === "playing-take") session.playbackEnded();
   };
   const notifyPlaybackStart = () => {
     try { onPlaybackStart?.(); } catch { /* An owning surface cannot break Record & Compare playback. */ }
@@ -236,7 +239,7 @@ export function RecordCompareSection({
           setOptedIn(false); midiRetryPending.current = true;
           setMidiRetryGeneration(generation => generation + 1); return;
         }
-        if (status === "recorded" || status === "saved") session.retake(); if (!optedIn) { setOptedIn(true); enablingRef.current = true; void session.enable().then(beginRecordingFlow).catch(() => undefined).finally(() => { enablingRef.current = false; }); } else if (sessionStatus === "ready" || sessionStatus === "recorded" || sessionStatus === "saved") beginRecordingFlow(); },
+        if (status === "recorded" || status === "saved") session.retake(); if (!optedIn) { setOptedIn(true); enablingRef.current = true; void session.enable().then(next => { if (next?.status === "ready") beginRecordingFlow(); }).catch(() => undefined).finally(() => { enablingRef.current = false; }); } else if (sessionStatus === "ready" || sessionStatus === "recorded" || sessionStatus === "saved") beginRecordingFlow(); },
       stop: () => { cancelCountIn(); stopRecording(); midiRef.current?.onCanceled(); },
       playTake: hearTake,
       playOverlay: () => {
@@ -250,7 +253,7 @@ export function RecordCompareSection({
           session.playTake(); activePlaybackRef.current = { stop() { own.stop(); target.stop(); } };
         })().catch(() => { if (generation === overlayGeneration.current) session.playbackEnded(); });
       },
-      keep: () => { void session.keep({ practiceSessionId:practiceSessionId??"midi-bass", exerciseSignature:resetKey??"midi-bass",mode,inputDeviceName:"Input",playedBackBeforeReview:session.state?.heardTake??false }).then((reference)=>{ if (reference) onTakeKept?.(reference); }).catch(()=>undefined); },
+      keep: () => { stopPlayback(); void session.keep({ practiceSessionId:practiceSessionId??"midi-bass", exerciseSignature:resetKey??"midi-bass",mode,inputDeviceName:"Input",playedBackBeforeReview:session.state?.heardTake??false }).then((reference)=>{ if (reference) onTakeKept?.(reference); }).catch(()=>undefined); },
     };
     return () => { midiRecording.commands.current = null; };
   });

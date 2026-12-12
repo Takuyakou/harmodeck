@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -161,7 +161,7 @@ describe("the small Live MIDI window (P23-18)", () => {
     expect(container.querySelector("[data-testid='live-midi-mini-no-device']")).toBeNull();
   });
 
-  it("N8 shows the last nine chords, their count, the clear button and save", async () => {
+  it("N8 shows every chord in the card column, their count, the clear button and save", async () => {
     const onClearHistory = vi.fn();
     const onSave = vi.fn();
     const container = await mount({
@@ -170,11 +170,13 @@ describe("the small Live MIDI window (P23-18)", () => {
       onClearHistory,
       onSave,
     });
-    const chips = [...container.querySelectorAll<HTMLElement>("[data-testid='live-midi-mini-trail'] .lv-live-mini-history-chip")];
-    expect(chips.map((chip) => chip.querySelector(".lv-live-mini-history-label")?.textContent)).toEqual(["C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11"]);
-    expect(chips.filter((chip) => chip.hasAttribute("data-last"))).toHaveLength(1);
-    expect(chips[chips.length - 1]?.hasAttribute("data-last")).toBe(true);
-    expect(container.querySelector("[data-testid='live-midi-mini-count']")?.textContent).toBe("11 個");
+    const cards = [...container.querySelectorAll<HTMLElement>("[data-testid='live-midi-mini-trail'] .lv-live-mini-card")];
+    expect(cards.map((card) => card.querySelector(".lv-live-mini-card-face b")?.textContent)).toEqual(["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8", "C9", "C10", "C11"]);
+    const newest = cards[cards.length - 1]!.querySelector<HTMLElement>(".lv-live-mini-card-face")!;
+    expect(newest.hasAttribute("data-last")).toBe(true);
+    expect(newest.hasAttribute("data-current")).toBe(true);
+    expect(cards.filter((card) => card.querySelector("[data-current]"))).toHaveLength(1);
+    expect(container.querySelector(".lv-live-mini-count-long")?.textContent).toBe("11 個");
     const trash = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-delete-last']")!;
     expect(trash.getAttribute("aria-label")).toBe("直近の1個を消す");
     const clear = container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-reset']")!;
@@ -197,8 +199,10 @@ describe("the small Live MIDI window (P23-18)", () => {
     expect(container.querySelector("[data-testid='live-midi-mini-count']")).toBeNull();
     expect(container.querySelector("[data-testid='live-midi-mini-reset']")).toBeNull();
     expect(container.querySelector("[data-testid='live-midi-mini-delete-last']")).toBeNull();
-    expect(container.querySelector(".lv-live-mini-history-remove")).toBeNull();
+    expect(container.querySelector(".lv-live-mini-card-remove")).toBeNull();
     expect(container.querySelector<HTMLButtonElement>("[data-testid='live-midi-mini-save']")?.disabled).toBe(true);
+    // V434-RUN E: no played chord keeps the old 32px row.
+    expect(container.querySelector(".lv-live-mini-foot")?.hasAttribute("data-empty")).toBe(true);
   });
 
   it("N10 has no history toggle and one status line", async () => {
@@ -237,19 +241,19 @@ describe("the small Live MIDI window (P23-18)", () => {
     expect(defaultLiveMidiStore.getState().history).toHaveLength(0);
   });
 
-  it("N14 drops one chord with the × of its chip and keeps the rest", async () => {
+  it("N14 drops one chord with the × of its card and keeps the rest", async () => {
     const onRemoveHistoryEntry = vi.fn();
     const container = await mount({
       copy: appCopy.ja.liveMidi,
       snapshot: snapshotOf({ history: [historyEntry(1), historyEntry(2), historyEntry(3)] }),
       onRemoveHistoryEntry,
     });
-    const chips = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-history-chip")];
-    const remove = chips[1]!.querySelector<HTMLButtonElement>(".lv-live-mini-history-remove")!;
+    const cards = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-card")];
+    const remove = cards[1]!.querySelector<HTMLButtonElement>(".lv-live-mini-card-remove")!;
     expect(remove.getAttribute("aria-label")).toBe("C2 を消す");
     expect(remove.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("C2 を消す");
-    // The chip keeps its label beside the ×, so the trail is still readable while the pointer is on it.
-    expect(chips[1]!.querySelector(".lv-live-mini-history-label")?.textContent).toBe("C2");
+    // The card keeps its name beside the ×, so the column is still readable while the pointer is on it.
+    expect(cards[1]!.querySelector(".lv-live-mini-card-face b")?.textContent).toBe("C2");
     await act(async () => remove.click());
     expect(onRemoveHistoryEntry).toHaveBeenCalledWith("entry-2");
     expect(onRemoveHistoryEntry).toHaveBeenCalledTimes(1);
@@ -259,8 +263,8 @@ describe("the small Live MIDI window (P23-18)", () => {
     const history = [historyEntry(1), historyEntry(2)];
     defaultLiveMidiStore.setState({ history, historyState: { entries: history } });
     const container = await mount({ copy: appCopy.ja.liveMidi });
-    const chips = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-history-chip")];
-    await act(async () => chips[0]!.querySelector<HTMLButtonElement>(".lv-live-mini-history-remove")?.click());
+    const cards = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-card")];
+    await act(async () => cards[0]!.querySelector<HTMLButtonElement>(".lv-live-mini-card-remove")?.click());
     expect(defaultLiveMidiStore.getState().history.map((entry) => entry.label)).toEqual(["C2"]);
   });
 
@@ -286,5 +290,55 @@ describe("the small Live MIDI window (P23-18)", () => {
     expect(defaultLiveMidiStore.getState().history.map((entry) => entry.label)).toEqual(["C1", "C2"]);
     await act(async () => trash.click());
     expect(defaultLiveMidiStore.getState().history.map((entry) => entry.label)).toEqual(["C1"]);
+  });
+
+  it("N18 resolves the key from the played order and shows each card's degree and function", async () => {
+    const turn = [
+      [2, "min7", "Dm7"], [7, "dom7", "G7"], [0, "maj7", "Cmaj7"], [9, "min7", "Am7"],
+      [2, "min7", "Dm7"], [7, "dom7", "G7"], [0, "maj7", "Cmaj7"], [9, "min7", "Am7"],
+    ] as const;
+    const history: LiveChordHistoryEntry[] = turn.map(([root, quality, label], index) => ({
+      id: `turn-${index}`, chord: makeChordSymbol(root, quality), label, notes: [], startedAtMs: index, committedAtMs: index,
+    }));
+    const container = await mount({ copy: appCopy.ja.liveMidi, showDegrees: true, snapshot: snapshotOf({ history }) });
+    // 3+ chords, 3+ kinds and the automatic fit: the 2-5-1-6 played twice settles C major.
+    expect(container.querySelector(".lv-live-mini-count-long")?.textContent).toBe("8 個 · キー C");
+    const cards = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-card-face")];
+    expect(cards).toHaveLength(8);
+    expect(cards[0]!.querySelector("small")?.textContent).toBe("Ⅱm7");
+    expect(cards[1]!.querySelector("small")?.textContent).toBe("Ⅴ7");
+    expect(cards[2]!.querySelector("small")?.textContent).toBe("Ⅰmaj7");
+    expect(cards[3]!.querySelector("small")?.textContent).toBe("Ⅵm7");
+    expect(cards.map((card) => card.getAttribute("data-fn"))).toEqual(["SD", "D", "T", "T", "SD", "D", "T", "T"]);
+    expect(cards[7]!.hasAttribute("data-current")).toBe(true);
+  });
+
+  it("N19 leaves the degree row empty until the key settles, and follows the degree setting", async () => {
+    const container = await mount({
+      copy: appCopy.ja.liveMidi,
+      showDegrees: true,
+      snapshot: snapshotOf({ history: [historyEntry(1), historyEntry(2)] }),
+    });
+    // Two chords are too few for the automatic key: no key word, no function colour, no degree.
+    expect(container.querySelector(".lv-live-mini-count-long")?.textContent).toBe("2 個");
+    const cards = [...container.querySelectorAll<HTMLElement>(".lv-live-mini-card-face")];
+    expect(cards.every((card) => card.getAttribute("data-fn") === null)).toBe(true);
+    expect(cards[0]!.querySelector("small")?.textContent).toBe("\u00a0");
+    await act(async () => root?.unmount());
+    root = undefined;
+    host?.remove();
+    host = undefined;
+
+    const turn = [
+      [2, "min7", "Dm7"], [7, "dom7", "G7"], [0, "maj7", "Cmaj7"], [9, "min7", "Am7"],
+    ] as const;
+    const history: LiveChordHistoryEntry[] = turn.map(([rootPc, quality, label], index) => ({
+      id: `off-${index}`, chord: makeChordSymbol(rootPc, quality), label, notes: [], startedAtMs: index, committedAtMs: index,
+    }));
+    const off = await mount({ copy: appCopy.ja.liveMidi, showDegrees: false, snapshot: snapshotOf({ history }) });
+    const offCards = [...off.querySelectorAll<HTMLElement>(".lv-live-mini-card-face")];
+    // The key still colours the card's line; the setting only hides the degree text.
+    expect(offCards[0]!.getAttribute("data-fn")).toBe("SD");
+    expect(offCards[0]!.querySelector("small")?.textContent).toBe("\u00a0");
   });
 });

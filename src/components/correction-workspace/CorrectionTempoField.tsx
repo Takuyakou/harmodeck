@@ -1,3 +1,4 @@
+import { ChevronsUpDown } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { TEMPO_MAX, TEMPO_MIN } from "../../domain/correction/edits";
 
@@ -6,8 +7,19 @@ import { TEMPO_MAX, TEMPO_MIN } from "../../domain/correction/edits";
  * (±1, Shift ±10) changes the number; the value is committed once — when the drag ends,
  * or when the wheel has been still for 400ms. A double-click (or reaching it by keyboard)
  * types: Enter or leaving commits, ↑/↓ ±1 (Shift ±10) commit at once, Esc goes back.
+ *
+ * V434-RUN C: `look="header"` draws the same box as the header's common BPM (a 30px value box, a small
+ * label such as 曲, the monospace number and the ChevronsUpDown mark) and still opens no list.
  */
-export function TempoField({ value, onCommit, bare = false }: { value: number; onCommit: (bpm: number) => void; /** R9-10: inside the 曲/共通 segment, without its own label and frame. */ bare?: boolean }) {
+export function TempoField({ value, onCommit, look, label }: {
+  value: number;
+  onCommit: (bpm: number) => void;
+  /** The header's look: the 30px value box of the app-wide BPM. */
+  look?: "header";
+  /** The small word at the box's left (曲), shown with `look="header"`. */
+  label?: string;
+}) {
+  const header = look === "header";
   const [text, setText] = useState(String(value));
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<number>();
@@ -60,9 +72,10 @@ export function TempoField({ value, onCommit, bare = false }: { value: number; o
     if (current.moved && bpm !== undefined && bpm !== value) onCommit(bpm);
   };
   return (
-    <label className="lv-cw-tempo" data-bare={bare || undefined}>
-      {bare ? null : "BPM"}
+    <label className="lv-cw-tempo" data-look={look}>
+      {header ? null : "BPM"}
       <span className="lv-cw-tempo-box" data-editing={editing || undefined}>
+        {header && label ? <span className="lv-cw-tempo-label" aria-hidden="true">{label}</span> : null}
         <input
           ref={inputRef}
           type="text"
@@ -104,7 +117,7 @@ export function TempoField({ value, onCommit, bare = false }: { value: number; o
               if (next !== value) onCommit(next);
             }
           }} autoComplete="off" />
-        <i aria-hidden="true">↕</i>
+        {header ? <span className="lv-cw-tempo-arrows" aria-hidden="true"><ChevronsUpDown size={16} /></span> : <i aria-hidden="true">↕</i>}
       </span>
     </label>
   );

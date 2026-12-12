@@ -73,8 +73,9 @@ const unit2Drills: RawDrill[] = [...MAJOR_FORMS.map((form): RawDrill => ({
   ],
 }))];
 
-const IV_C: RawStep = { ...IV_MAJOR, slashBassPc: 0, bassPc: 0 };
-const V_C: RawStep = { ...V_MAJOR, slashBassPc: 0, bassPc: 0 };
+// V434-R1 H-31: the pedal examples keep C3 as the lowest note, so the sound and the written slash bass agree.
+const IV_C: RawStep = { ...IV_MAJOR, notes: [48, 69, 72, 77], slashBassPc: 0, bassPc: 0 };
+const V_C: RawStep = { ...V_MAJOR, notes: [48, 67, 71, 74], slashBassPc: 0, bassPc: 0 };
 
 const em: RawStep = { degreeLabel: "iii", notes: [52, 64, 67, 71], rootPc: 4, suffix: "m", requiredPcs: [4, 7, 11], hint: "共通音を保ちます" };
 const amLow: RawStep = { degreeLabel: "vi", notes: [45, 64, 69, 72], rootPc: 9, suffix: "m", requiredPcs: [9, 0, 4], motion: { kind: "common", fromMidi: 64, toMidi: 64 }, hint: "共通音を保ったまま、上声を動かします" };

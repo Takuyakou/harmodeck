@@ -444,13 +444,17 @@ describe("chord preview instruments", () => {
     const rejected = expect(first).rejects.toThrow("timeout");
     await vi.advanceTimersByTimeAsync(6000);
     await rejected;
-    await expect(createPreviewInstrument("piano")).rejects.toThrow("timeout");
-    expect(fetch).toHaveBeenCalledTimes(8);
+    // V434-R1 M-08: the timed-out load releases the slot, so the retry tries again instead of waiting forever.
+    const retry = createPreviewInstrument("piano");
+    const retryRejected = expect(retry).rejects.toThrow("timeout");
+    await vi.advanceTimersByTimeAsync(6000);
+    await retryRejected;
+    expect(fetch).toHaveBeenCalledTimes(16);
     pending.forEach(resolve => resolve({ length: 100, numberOfChannels: 2 }));
     await vi.advanceTimersByTimeAsync(0);
     context.decodeAudioData.mockImplementation(async () => ({ length: 100, numberOfChannels: 2 }));
     (await createPreviewInstrument("piano")).dispose();
-    expect(fetch).toHaveBeenCalledTimes(16);
+    expect(fetch).toHaveBeenCalledTimes(24);
   });
 
   it("keeps the cache across suspend/resume, releases it on close, and never retains an oversized set", async () => {
@@ -1028,6 +1032,16 @@ describe("chord preview instruments", () => {
     expect(referenceEnded).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1_100);
     expect(referenceEnded).toHaveBeenCalledWith("completed");
+  });
+
+  // V434-R1 H-17: a bad tempo or meter must not schedule every chord at once.
+  it("does not start a timeline with an invalid tempo or meter", async () => {
+    const started = vi.fn();
+    const timeline = [{ eventId: "a", bar: 1, beat: 1, durationBeats: 4, chord, confidence: 1, alternatives: [], warnings: [] }];
+    await previewChordTimeline(timeline, 0, "piano", { onStarted: started });
+    await previewChordTimeline(timeline, Number.NaN, "piano", { onStarted: started });
+    await previewChordTimeline(timeline, 120, "piano", { onStarted: started }, 0);
+    expect(started).not.toHaveBeenCalled();
   });
 });
 

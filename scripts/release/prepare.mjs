@@ -10,9 +10,9 @@
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { checkSumsText, forbiddenWords, msiName, quoteCmdArg, scanArtifact, sha256SumsText } from "./lib.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -31,6 +31,43 @@ const ARTIFACTS = (version) => [
 function fail(message) {
   console.error(`STOP: ${message}`);
   process.exit(1);
+}
+
+/**
+ * V434-R1 H-45: a release build must never inherit the test fixture or debug switches from the shell.
+ * Returns the reason, or undefined when the environment is clean.
+ */
+export function releaseEnvironmentProblem(env = process.env) {
+  for (const key of ["VITE_P527_E2E_FIXTURE", "VITE_P89_GALLERY"]) {
+    if (env[key] !== undefined && env[key] !== "") return `${key} が設定されています（公開ビルドには入れません）`;
+  }
+  const debug = env.TAURI_ENV_DEBUG?.toLowerCase();
+  if (debug === "1" || debug === "true") return "TAURI_ENV_DEBUG がデバッグです（公開ビルドには入れません）";
+  return undefined;
+}
+
+/** V434-R1 H-45: after the build, the bundle it left has to say it is a production build and carry no source maps. */
+export function releaseBuildProblems(distDir) {
+  const infoPath = join(distDir, "build-info.json");
+  if (!existsSync(infoPath)) return [`${infoPath} がありません`];
+  const problems = [];
+  try {
+    const info = JSON.parse(readFileSync(infoPath, "utf8"));
+    if (info.fixture !== false) problems.push("ビルドがテスト用フィクスチャ（fixture=true）です");
+  } catch (error) {
+    problems.push(`build-info.json が読めません: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const maps = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (/\.map$/i.test(entry.name)) maps.push(path);
+    }
+  };
+  if (existsSync(distDir)) walk(distDir);
+  if (maps.length > 0) problems.push(`ソースマップがあります: ${maps.join(", ")}`);
+  return problems;
 }
 /** One command through the shell: Windows' npm/npx are `.cmd` files. `quoteCmdArg` quotes cmd.exe's own characters. */
 function sh(command, args, extraEnv) {
@@ -201,6 +238,8 @@ function publicCommit(version, originHead) {
 
 function main() {
   const { version, dryRun } = readArgs(process.argv.slice(2));
+  const environmentProblem = releaseEnvironmentProblem();
+  if (environmentProblem) fail(environmentProblem);
   console.log(`prepare v${version}${dryRun ? " (dry run)" : ""}`);
   const originHead = cleanTreeAndOrigin();
   console.log(`origin/master: ${originHead}`);
@@ -210,6 +249,8 @@ function main() {
     return;
   }
   const built = build(version);
+  const buildProblems = releaseBuildProblems(join(root, "dist"));
+  if (buildProblems.length > 0) fail(`ビルドの中身が公開用ではありません:\n${buildProblems.join("\n")}`);
   const { target, entries } = copyArtifacts(version, built);
   const scan = scanPublic(version, target);
   const published = publicCommit(version, originHead);
@@ -236,8 +277,10 @@ function main() {
   console.log(`PREPARE: PASS`);
 }
 
-try {
-  main();
-} catch (error) {
-  fail(error instanceof Error ? error.message : String(error));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main();
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
 }

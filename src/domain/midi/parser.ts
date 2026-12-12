@@ -1,3 +1,4 @@
+import { MIDI_INTAKE_LIMITS } from "../../security/intakeBudgets";
 import { parseRawSmf } from "./rawSmf";
 import { beatsPerBar } from "./timing";
 import type { MidiSongData, MidiTrackInfo, TrackRole } from "./types";
@@ -31,7 +32,13 @@ export function parseMidi(bytes: Uint8Array): MidiSongData {
     0,
   );
   const totalBeats = lastTick / raw.ticksPerBeat;
-  const totalBars = Math.max(1, Math.ceil(totalBeats / barLengthBeats));
+  // V434-R1 C-01: a tiny bar length (an unchecked denominator) must not turn a short file into millions of bars.
+  // The cap is the most bars the intake's own beat budget can cover at this bar length.
+  const boundedBarBeats = Number.isFinite(barLengthBeats) && barLengthBeats > 0 ? barLengthBeats : 4;
+  const totalBars = Math.max(1, Math.min(
+    Math.ceil(totalBeats / boundedBarBeats),
+    Math.ceil(MIDI_INTAKE_LIMITS.maxDurationBeats / boundedBarBeats),
+  ));
 
   return {
     notes: raw.notes,

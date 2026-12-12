@@ -212,12 +212,12 @@ export function reduceRecorder(
         : ok({ ...state, status: "ready", take: undefined });
 
     case "PLAY_TARGET":
-      return state.status === "recorded"
+      return state.status === "recorded" || state.status === "saved"
         ? ok({ ...state, status: "playing-target" })
         : invalid(state, action.type);
 
     case "PLAY_TAKE":
-      return state.status === "recorded"
+      return state.status === "recorded" || state.status === "saved"
         ? ok({ ...state, status: "playing-take", heardTake: true })
         : invalid(state, action.type);
 
@@ -237,7 +237,8 @@ export function reduceRecorder(
         : invalid(state, action.type);
 
     case "KEEP":
-      return state.status === "recorded"
+      // V434-R1 H-40: keeping while the take is playing stops it (the UI does) and still saves.
+      return state.status === "recorded" || PLAYBACK_STATUSES.includes(state.status)
         ? ok({ ...state, status: "saving", saveFailed: false })
         : invalid(state, action.type);
 

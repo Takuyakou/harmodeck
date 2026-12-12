@@ -52,6 +52,9 @@ export interface TextBatchBlock {
   readonly startLine: number;
   /** 1-based line of the block's last non-blank line in the whole input. */
   readonly endLine: number;
+  /** V434-R1 H-29: a Markdown block's whole section (its heading and fence), 1-based; absent for `---` blocks. */
+  readonly sectionStartLine?: number;
+  readonly sectionEndLine?: number;
   /** What `parseUnifiedText` reads (stacked settings are split into one line each). */
   readonly text: string;
   /** The block's `#` name, when it has one (`#` and the spaces around it taken off, 80 characters). */
@@ -264,6 +267,8 @@ const META_LIKES = /いいね数\s*[:：]\s*(\d+)/u;
 
 interface MarkdownSection {
   readonly heading: string;
+  /** V434-R1 H-29: the 1-based line of the heading itself (the section's first line). */
+  readonly headingLine: number;
   readonly lines: SourceLine[];
 }
 
@@ -278,7 +283,7 @@ function markdownSections(lines: readonly SourceLine[]): MarkdownSection[] | und
     const match = MARKDOWN_HEADING.exec(line.text.trim());
     if (match !== null) {
       if (current !== undefined) sections.push(current);
-      current = { heading: (match[1] ?? "").trim(), lines: [] };
+      current = { heading: (match[1] ?? "").trim(), headingLine: line.line, lines: [] };
       continue;
     }
     current?.lines.push(line);
@@ -351,6 +356,8 @@ function markdownSplit(input: string, lines: readonly SourceLine[]): TextBatchSp
       end: lastLine.start + lastLine.text.length,
       startLine: firstLine.line,
       endLine: lastLine.line,
+      sectionStartLine: section.headingLine,
+      sectionEndLine: section.lines[section.lines.length - 1]?.line ?? lastLine.line,
       text,
       ...(name === "" ? {} : { name }),
       ...(memo === undefined ? {} : { memo }),
@@ -630,10 +637,15 @@ export function removeTextBatchBlocks(
   blocks: readonly TextBatchBlock[],
 ): string {
   if (blocks.length === 0) return input;
+  // V434-R1 H-29: a Markdown block owns its whole section (heading and fence). Removing only its code lines
+  // left an empty section behind and added `---` lines that broke the next read.
+  const markdown = splitTextProgressionBlocks(input).hasMarkdown;
   const lines = input.split("\n");
   const remove = new Set<number>();
   for (const block of blocks) {
-    for (let line = block.startLine; line <= block.endLine; line += 1) remove.add(line);
+    const start = markdown ? block.sectionStartLine ?? block.startLine : block.startLine;
+    const end = markdown ? block.sectionEndLine ?? block.endLine : block.endLine;
+    for (let line = start; line <= end; line += 1) remove.add(line);
   }
   // Keep what is left as blocks again: a removed block or a separator ends the block being kept.
   const groups: string[] = [];
@@ -654,7 +666,8 @@ export function removeTextBatchBlocks(
     current.push(line);
   }
   flush();
-  return groups.join("\n---\n");
+  // The Markdown sections keep their own headings, so no `---` is needed (and adding one changed the batch).
+  return groups.join(markdown ? "\n\n" : "\n---\n");
 }
 
 /** The text a file drop puts into the input: the file's own text, with the block's name when it has none. */

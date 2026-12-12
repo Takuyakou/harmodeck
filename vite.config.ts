@@ -1,7 +1,8 @@
-﻿import react from "@vitejs/plugin-react";
+import react from "@vitejs/plugin-react";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { defineConfig, type Plugin } from "vitest/config";
+import { isDebugBuild } from "./src/security/buildFlags";
 
 const packageMetadata = JSON.parse(
   readFileSync(new URL("./package.json", import.meta.url), "utf8"),
@@ -25,8 +26,9 @@ export default defineConfig({
   build: {
     target:
       process.env.TAURI_ENV_PLATFORM === "windows" ? "chrome105" : "safari13",
-    minify: !process.env.TAURI_ENV_DEBUG ? "esbuild" : false,
-    sourcemap: Boolean(process.env.TAURI_ENV_DEBUG),
+    // V434-R1 M-25-1: only the exact debug values turn minification off; "0"/"false" are not debug.
+    minify: isDebugBuild(process.env.TAURI_ENV_DEBUG) ? false : "esbuild",
+    sourcemap: isDebugBuild(process.env.TAURI_ENV_DEBUG),
   },
   test: {
     exclude: [

@@ -1,4 +1,4 @@
-﻿/* P10.0-02 correction workspace (display only). Mock: p10-generated/mocks/correction-workspace.html.
+/* P10.0-02 correction workspace (display only). Mock: p10-generated/mocks/correction-workspace.html.
    Page never scrolls sideways; only .lv-cw-scroll does. Breakpoints follow spec v2.2 §11. */
 @layer components {
   .lv-cw {
@@ -643,6 +643,25 @@
   .lv-cw-tempo-box i { color: var(--lv-text-muted); font-size: var(--lv-text-11); font-style: normal; }
   .lv-cw-tempo input { width: 3.2ch; padding: 0; border: 0; background: transparent; color: var(--lv-text); font-family: var(--font-mono, ui-monospace, monospace); font-size: var(--lv-text-13); text-align: right; cursor: inherit; }
   .lv-cw-tempo input:focus { outline: none; }
+  /* V434-RUN C: the playback row's one BPM field, drawn like the header's own value box (shell.css's
+     .lv-global-bpm-value): 30px, the small 曲 word, the monospace number and the ChevronsUpDown mark. */
+  .lv-cw-tempo[data-look="header"] { gap: 0; }
+  .lv-cw-tempo[data-look="header"] .lv-cw-tempo-box {
+    height: 30px;
+    gap: 6px;
+    padding: 0 4px 0 10px;
+    border: 1px solid var(--lv-line);
+    border-radius: var(--lv-radius-control);
+    background: var(--lv-well);
+    touch-action: none;
+    user-select: none;
+    transition: border-color var(--lv-motion-fast) var(--lv-ease-standard);
+  }
+  .lv-cw-tempo[data-look="header"] .lv-cw-tempo-box:hover { border-color: var(--lv-accent); }
+  .lv-cw-tempo[data-look="header"] .lv-cw-tempo-box[data-editing] { border-color: var(--lv-accent); cursor: text; }
+  .lv-cw-tempo-label { color: var(--lv-text-muted); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; line-height: 1; }
+  .lv-cw-tempo[data-look="header"] input { width: 3ch; font-family: var(--font-mono); font-size: 15px; font-weight: 700; line-height: 1; }
+  .lv-cw-tempo-arrows { display: inline-flex; color: var(--lv-text-muted); }
   .lv-cw-tempo-midi { min-height: 24px; padding: 0 6px !important; font-size: var(--lv-text-11); }
   .lv-cw-card[data-name-unreadable] .lv-cw-card-name { opacity: 0.55; }
   .lv-cw-name-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: var(--lv-text-secondary); font-size: var(--lv-text-12); }

@@ -70,7 +70,7 @@ export function recordTranspositionPracticeRound(
     const provisional = progress.provisional;
     const canConfirm = input.confirmationCompleted
       && provisional?.level === input.level
-      && provisional.clearedOnLocalDate !== input.localDate;
+      && provisional.clearedOnLocalDate < input.localDate;
     if (!canConfirm) {
       return { progress, changed: false, outcome: "none" };
     }

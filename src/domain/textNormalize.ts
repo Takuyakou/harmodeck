@@ -564,6 +564,14 @@ const DEGREE_LOWER = /^(?:[#b]?)(?:ii|iii|iv|v|vi|vii)(?:7|m7|m|dim|ø7|m7b5)?$/
 export function isDegreeLike(token: string): boolean {
   return DEGREE_TOKEN.test(token) || DEGREE_LOWER.test(token);
 }
+/**
+ * V434-R1 C-02: the quality/tension tokens one `omit` alias may run through, longest first and capped at eight.
+ * The old regex repeated `m|m7|M|M7|…` with overlapping choices, so a long run of `m7` had exponentially many
+ * splits before the failing `omit` suffix; this one cannot split a token and the cap keeps every walk short.
+ */
+const OMIT_QUALITY_RUN = "(?:7sus4|mMaj7|maj|m7|m9|M7|M9|mM7|dim|aug|sus2|sus4|add9|m|M|6|7|9|11|13){0,8}";
+const OMIT_AFTER_QUALITY_ONLY = "(?:7sus4|mMaj7|maj|m7|m9|M7|M9|mM7|dim|aug|sus2|sus4|add9|m|M|6|7|9|11|13){1,8}";
+
 const CHORD_ALIASES: ReadonlyArray<{ readonly pattern: RegExp; readonly replace: string }> = [
   // V433 FIX5: the rechord spellings, mapped onto forms the one grammar already reads. Each one keeps the
   // original text in the source; only the reading's label changes, as with the older aliases.
@@ -587,7 +595,8 @@ const CHORD_ALIASES: ReadonlyArray<{ readonly pattern: RegExp; readonly replace:
   { pattern: /(^|[\s|/(])([A-G](?:#|b)?)sus47/g, replace: "$1$27sus4" },
   { pattern: /(^|[\s|/(])([A-G](?:#|b)?)7sus(?=$|[\s|/),])/g, replace: "$1$27sus4" },
   // `Comit3` / `Bm7omit5` / `G#m7omit5` → `C(omit3)` / `Bm7(omit5)` (the parenthesised omissions already read).
-  { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj|dim|aug|sus2|sus4|add9|6|7|9|11|13|m7|m9|M7|M9|7sus4)*?)(omit[35])(?=$|[\s|/),]|\()/g, replace: "$1$2($3)" },
+  // V434-R1 C-02: one bounded, non-overlapping quality run (see OMIT_QUALITY_RUN).
+  { pattern: new RegExp(`(^|[\\s|/(])([A-G](?:#|b)?${OMIT_QUALITY_RUN})(omit[35])(?=$|[\\s|/),]|\\()`, "g"), replace: "$1$2($3)" },
   // `C#7-9` / `E7+9` / `C#7-13` / `F#M9+11` → the parenthesised tensions the grammar reads. Chained spellings
   // (`C#7-9-13`, `D7+5-9`) become one group of tensions first.
   { pattern: /(^|[\s|/(])([A-G](?:#|b)?(?:m|M|maj)?7)-9-13/g, replace: "$1$2(b9,b13)" },
@@ -626,7 +635,8 @@ const TOKEN_ONLY_ALIASES: ReadonlyArray<{ readonly pattern: RegExp; readonly rep
   { pattern: /\(\+9\)/g, replace: "(#9)" },
   { pattern: /\(\+5\)/g, replace: "(#5)" },
   // V433 FIX7: `omit` before the quality, after a tension group, or before `add9` — reordered onto the quality.
-  { pattern: /(^|[\s|/(])([A-G](?:#|b)?)omit([35])((?:m|M|maj|dim|aug|sus2|sus4|add9|6|7|9|11|13|m7|m9|M7|M9|mM7|7sus4)+)/g, replace: "$1$2$4(omit$3)" },
+  // V434-R1 C-02: the quality after `omit` is the same bounded run as above.
+  { pattern: new RegExp(`(^|[\\s|/(])([A-G](?:#|b)?)omit([35])(${OMIT_AFTER_QUALITY_ONLY})`, "g"), replace: "$1$2$4(omit$3)" },
   { pattern: /(^|[\s|/(])([A-G](?:#|b)?[^()\s|/,]*\([^()]*\))omit([35])/g, replace: "$1$2(omit$3)" },
   { pattern: /(^|[\s|/(])([A-G](?:#|b)?[^()\s|/,]*?)omit([35])add9/g, replace: "$1$2(omit$3,add9)" },
   { pattern: /(^|[\s|/(])([A-G](?:#|b)?[^()\s|/,]*?)omit([35])(?=$|[\s|/),=%_＝％＿A-G])/g, replace: "$1$2(omit$3)" },

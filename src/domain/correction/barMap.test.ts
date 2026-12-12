@@ -106,3 +106,12 @@ describe("bar map (P17-02)", () => {
     ]);
   });
 });
+
+/** V434-R1 M-15: a recommended range that ends exactly where a cut begins is kept. */
+describe("V434-R1 M-15 a range ending at a cut's first beat", () => {
+  it("keeps the bar before the cut", () => {
+    const candidates = [{ startBar: 1, endBar: 1, label: "A" }, { startBar: 3, endBar: 3, label: "B" }];
+    const out = recommendedOnScreen(candidates, [{ start: 4, end: 8 }], 4, 2);
+    expect(out).toEqual([{ startBar: 1, endBar: 1, label: "A" }, { startBar: 2, endBar: 2, label: "B" }]);
+  });
+});

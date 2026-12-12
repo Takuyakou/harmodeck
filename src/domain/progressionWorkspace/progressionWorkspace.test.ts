@@ -54,6 +54,8 @@ it('close-gap deletion shortens existing playback bounds and keeps its trailing 
  const b=block();b.sourceStartBeat=24;b.sourceEndBeat=40;const model=progressionToWorkspace(b);
  const edit=deleteProgressionCard(b,model,'event-1','close-gap');expect(edit.model.totalBeats).toBe(36);
  const saved=workspaceToProgression(b,edit.model);expect(saved.sourceEndBeat).toBe(36);expect(saved.sourceStartBeat).toBe(24);
+ // V434-R1 M-18: the saved block's own bar extent follows the shorter model.
+ expect(saved.endBar).toBe(9);expect(saved.lengthBars).toBe(3);
  expect(saved.chords[saved.chords.length-1]!.bar).toBe(8);expect(saved.chords[saved.chords.length-1]!.durationBeats).toBe(4);
 });
 

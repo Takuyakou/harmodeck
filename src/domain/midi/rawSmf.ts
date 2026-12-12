@@ -112,11 +112,17 @@ export function parseRawSmf(bytes: Uint8Array): RawSmfSong {
         return;
       }
       if (event.type === "timeSignature") {
+        // V434-R1 C-01: the denominator is 2^dd, so an unchecked dd makes the bar length tiny and totalBars
+        // explode. A meter outside the writeable set is ignored (the previous meter, or 4/4, stays).
+        const numerator = event.numerator;
+        const denominator = event.denominator;
+        if (!(Number.isInteger(numerator) && numerator >= 1 && numerator <= 32)) return;
+        if (![1, 2, 4, 8, 16, 32, 64].includes(denominator)) return;
         timeSignatures.push({
           tick,
           trackIndex,
           eventIndex,
-          value: [event.numerator, event.denominator],
+          value: [numerator, denominator],
         });
         return;
       }

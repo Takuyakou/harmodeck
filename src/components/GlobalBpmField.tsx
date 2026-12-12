@@ -4,7 +4,14 @@ import { GLOBAL_BPM_MAX, GLOBAL_BPM_MIN } from "../audio/globalBpmPreference";
 import { useGlobalBpm } from "./GlobalBpmProvider";
 import { Button, HoverTip } from "./ui";
 
-const PRESETS = [40, 60, 80, 100, 120, 140] as const;
+const PRESETS = [40, 80, 100, 120, 140] as const;
+/** The second row's step buttons, left to right. */
+const STEPS = [
+  { label: "−10", ariaLabel: "10 下げる", delta: -10 },
+  { label: "−5", ariaLabel: "5 下げる", delta: -5 },
+  { label: "+5", ariaLabel: "5 上げる", delta: 5 },
+  { label: "+10", ariaLabel: "10 上げる", delta: 10 },
+] as const;
 /** A press that moves less than this is a click. */
 const DRAG_START_PX = 3;
 /** Each this many pixels up (down) while dragging is +1 (−1). */
@@ -214,7 +221,7 @@ export function GlobalBpmField() {
 
       {open ? (
         <div className="lv-global-bpm-popover" role="dialog" aria-label="共通 BPM を選ぶ" data-testid="global-bpm-popover">
-          <div className="lv-global-bpm-presets">
+          <div className="lv-global-bpm-presets" data-row="presets">
             {PRESETS.map(preset => (
               <Button
                 key={preset}
@@ -230,10 +237,12 @@ export function GlobalBpmField() {
                 {preset}
               </Button>
             ))}
-            <Button variant="neutral" size="sm" aria-label="10 下げる" onClick={() => nudgeBpm(-10)}>−10</Button>
-            <Button variant="neutral" size="sm" aria-label="5 下げる" onClick={() => nudgeBpm(-5)}>−5</Button>
-            <Button variant="neutral" size="sm" aria-label="5 上げる" onClick={() => nudgeBpm(5)}>+5</Button>
-            <Button variant="neutral" size="sm" aria-label="10 上げる" onClick={() => nudgeBpm(10)}>+10</Button>
+          </div>
+          {/* V434-RUN D: the five presets keep one row; the four steps get the second row, the ends aligned. */}
+          <div className="lv-global-bpm-presets" data-row="steps">
+            {STEPS.map(step => (
+              <Button key={step.delta} variant="neutral" size="sm" aria-label={step.ariaLabel} onClick={() => nudgeBpm(step.delta)}>{step.label}</Button>
+            ))}
           </div>
           <p className="lv-global-bpm-hint">
             ホイール：1 ずつ（Shift で 5 ずつ）／上下にドラッグ／ダブルクリックで数字を入力。

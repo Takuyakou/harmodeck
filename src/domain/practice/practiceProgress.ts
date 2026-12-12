@@ -36,7 +36,7 @@ export function practiceProgressState(
     progress.provisional
     && (!progress.confirmedLevel || progress.provisional.level > progress.confirmedLevel)
   ) {
-    return progress.provisional.clearedOnLocalDate === localDate
+    return progress.provisional.clearedOnLocalDate >= localDate
       ? "provisional"
       : "confirmation-due";
   }

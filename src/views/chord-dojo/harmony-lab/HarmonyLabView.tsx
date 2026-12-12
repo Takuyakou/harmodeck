@@ -41,7 +41,7 @@ import type { FingeringChord } from "../fingering";
 import { ComparePanel } from "./ComparePanel";
 import { StageSteps, type StageStep } from "../../../components/practice/StageSteps";
 import { PracticeCard } from "../PracticeFrame";
-import { HoverTip, SegmentedControl } from "../../../components/ui";
+import { Button, HoverTip, SegmentedControl } from "../../../components/ui";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
 import { useGlobalBpm } from "../../../components/GlobalBpmProvider";
 import { useCardStrip } from "./harmonyLabStrip";
@@ -743,8 +743,8 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
         data-testid="harmony-lab-reveal-toggle"
         onClick={() => setAttempt((current) => ({ ...current, revealed: !current.revealed, assisted: current.assisted || !current.revealed }))}
       >{attempt.revealed ? "答えを隠す" : "答えを見る"}</button> : null}
-      {buttons.restart ? <button type="button" className="hl-quiet" data-testid="harmony-lab-restart-attempt" onClick={restart}>最初からやり直す</button> : null}
-      {buttons.free ? <button type="button" className="hl-quiet" data-testid="harmony-lab-free" onClick={() => props.onContinue({ key: entry.key, mode, phase: "free" })}>自由練習（記録しません）</button> : null}
+      {buttons.restart ? <Button variant="secondary" size="sm" data-testid="harmony-lab-restart-attempt" onClick={restart}>最初からやり直す</Button> : null}
+      {buttons.free ? <Button variant="secondary" size="sm" data-testid="harmony-lab-free" onClick={() => props.onContinue({ key: entry.key, mode, phase: "free" })}>自由練習（記録しません）</Button> : null}
       {buttons.backToFlow ? <button type="button" className="hl-toggle" data-testid="harmony-lab-back-to-flow" onClick={() => props.onContinue({ key: entry.key, mode: "guided" })}>練習に戻る</button> : null}
       {mode === "recall" && attempt.assisted ? <span className="hl-assisted" data-testid="harmony-lab-assisted">{testPhase ? "答えを見たので、この確認は不合格になります" : "今回のみ練習・記録対象外"}</span> : null}
     </div>
@@ -832,7 +832,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
             <span className="hl-clear-detail" data-testid="harmony-lab-clear-detail">{clearDetail}</span>
           </>}
           <span className="hl-clear-space" />
-          {testPhase || flowStep.kind === "retry" || flowStep.kind === "queue-end" ? null : <button type="button" className="hl-quiet" data-testid="harmony-lab-again" onClick={restart}>もう一度</button>}
+          {testPhase || flowStep.kind === "retry" || flowStep.kind === "queue-end" ? null : <Button variant="secondary" size="sm" data-testid="harmony-lab-again" onClick={restart}>もう一度</Button>}
           {autoStep ? <button
             type="button"
             className="hl-toggle lv-tip-host"
@@ -909,13 +909,13 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
           <span><i data-hand="left" aria-hidden="true" />左手（最低音）</span>
           <span><i data-hand="right" aria-hidden="true" />右手（{step?.rhNotes.length ?? 3}音）</span>
         </> : <span>見本なし：答えは表示していません</span>}
-        <button
-          type="button"
-          className="hl-quiet hl-model"
+        <Button
+          variant="secondary"
+          size="sm"
           data-testid="harmony-lab-play-model"
           disabled={soundLocked}
           onClick={() => { void audio.playSequence("model", steps.map((item) => item.expectedVoicing), { gapMs: chordGapMs }); }}
-        >この形をお手本再生</button>
+        >この形をお手本再生</Button>
       </div>
       <PracticeKeyboard
         appearance="dojo"

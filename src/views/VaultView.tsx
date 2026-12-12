@@ -9,7 +9,7 @@ import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
 import { ProgressionChordCards } from "../components/ProgressionChordCards";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
-import { Button, EmptyState, FavoriteDots, HoverTip, Popover, useTransientFlag } from "../components/ui";
+import { Button, EmptyState, FavoriteDots, HoverTip, Popover, Select, useTransientFlag } from "../components/ui";
 import { useGlobalBpm } from "../components/GlobalBpmProvider";
 import { Presence } from "../components/motion/Presence";
 import { displayKey } from "../domain/displayLabels";
@@ -797,7 +797,7 @@ export function VaultView({
             </button>
             <label className="lv-vault-sort" htmlFor="vault-sort">
               <span className="sr-only">並び順</span>
-              <select
+              <Select
                 id="vault-sort"
                 name="vault-sort"
                 className="lv-input"
@@ -807,7 +807,7 @@ export function VaultView({
                 {(Object.keys(vaultSortLabels) as VaultSort[]).map((sort) => (
                   <option key={sort} value={sort}>{vaultSortLabels[sort]}</option>
                 ))}
-              </select>
+              </Select>
             </label>
             <button type="button" className="lv-vault-new-folder" onClick={() => { setCreatingFolder(true); setFolderError(undefined); setFolderDraft(""); }}>＋ フォルダ</button>
             {/* V433 U18 §1: the toolbar's right end; a symbol only, the words ride on the hover chip. */}

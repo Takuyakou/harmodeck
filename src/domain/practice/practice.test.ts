@@ -484,3 +484,20 @@ function progression(
     analyzerVersion: "test",
   };
 }
+
+// V434-R1 M-21: a provisional clear dated in the future is not yet due for confirmation.
+describe("V434-R1 M-21 the provisional date", () => {
+  it("stays provisional until its local date has passed", () => {
+    const block = progression([makeChordSymbol(0, "maj7")]);
+    const fingerprint = progressionFingerprint(block);
+    const practice = {
+      schemaVersion: 1 as const,
+      progressionFingerprint: fingerprint,
+      confirmedLevel: 1 as const,
+      provisional: { level: 2 as const, clearedAt: "2026-07-30T00:00:00.000Z", clearedOnLocalDate: "2026-07-30", targetTempo: 70 },
+    };
+    expect(practiceProgressState({ ...block, practice }, "2026-07-24")).toBe("provisional");
+    expect(practiceProgressState({ ...block, practice }, "2026-07-30")).toBe("provisional");
+    expect(practiceProgressState({ ...block, practice }, "2026-07-31")).toBe("confirmation-due");
+  });
+});

@@ -156,8 +156,11 @@ export class Master251LoopSession {
 
   /** The answer was shown during this lap (a hint, the staff, the keyboard or a note name). */
   markAnswerShown(): void {
-    for (const lap of this.laps.values()) lap.answerShown = true;
+    // V434-R1 H-38: only the lap under way is marked; a future key's lap must not be born with the hint flag.
     const position = this.lastPosition;
+    for (const lap of this.laps.values()) {
+      if (position === undefined || lap.startBeat <= position) lap.answerShown = true;
+    }
     if (position !== undefined) this.lapAt(position).answerShown = true;
   }
 
@@ -260,6 +263,9 @@ export class Master251LoopSession {
     for (let degree = 0; degree < 3; degree += 1) {
       const start = where.startBeat + CHORD_STARTS[degree]! - EARLY_BEATS;
       const end = where.startBeat + CHORD_STARTS[degree]! + LANDING_BEATS;
+      // V434-R1 H-38: a window that has not opened yet must not create the lap (that early lap was marked as
+      // having seen the answer, and the next key never counted as unassisted).
+      if (input.beat < start) continue;
       const state = this.lapState(where.pass, where.keyIndex);
       if (this.suppressed.has(state.id)) continue;
       const target = key.notes[degree]!;
@@ -276,7 +282,6 @@ export class Master251LoopSession {
         }
         continue;
       }
-      if (input.beat < start) continue;
       if (!window) {
         window = { settler: new HeldChordSettler(target, SETTLE_MS, PARTIAL_TIMEOUT_MS), hit: false, closed: false, touched: false };
         state.windows[degree] = window;

@@ -35,6 +35,7 @@ export function transposeResolvedVoicing(
         ? [...voiceChordForPreview(event.chord).notes]
         : resolved.midiNotes.map((note) => note + progression.semitoneShift),
       origin: resolved.origin,
+      generatedFallback,
     };
   });
   const shiftedNotes = resolvedEvents.flatMap((event) => event.shiftedMidiNotes);
@@ -55,7 +56,11 @@ export function transposeResolvedVoicing(
   const events: TransposedResolvedVoicingEvent[] = resolvedEvents.map((event) => ({
     eventId: event.eventId,
     sourceMidiNotes: [...event.sourceMidiNotes],
-    midiNotes: event.shiftedMidiNotes.map((note) => note + globalOctaveOffset),
+    // V434-R1 M-23: a generated fallback was already written in the target key; the global octave correction
+    // belongs only to the source voicings that were shifted by the semitone distance.
+    midiNotes: event.generatedFallback
+      ? [...event.shiftedMidiNotes]
+      : event.shiftedMidiNotes.map((note) => note + globalOctaveOffset),
     origin: event.origin,
     generatedFallback: event.origin === "generated",
   }));

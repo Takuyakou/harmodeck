@@ -32,11 +32,10 @@ export function earJudge(target: EarJudgeTarget, played: readonly number[]): Ear
 
 function judgeCore(target: EarJudgeTarget, played: readonly number[]): EarVerdict {
   const verdict = judgeChord({ chord: target.symbol, notes: target.notes, judge: "core", bass: "self" }, played);
-  if (!verdict.ok) return verdict;
-  // Hearing the major 7th is the point of mMaj7: the root and the minor 3rd alone are not an answer.
+  // Hearing the major 7th is the point of mMaj7: name it instead of a bare note name.
   if (target.symbol.quality === "minMaj7") {
     const seventh = pc(target.symbol.root + 11);
-    if (!played.some((note) => pc(note) === seventh)) {
+    if (!verdict.ok && verdict.message === `${NAMES[seventh]} がありません`) {
       return { ok: false, message: `長7度(${NAMES[seventh]})がありません` };
     }
   }

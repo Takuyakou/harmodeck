@@ -1,3 +1,4 @@
+import { resolveImportKey } from "../importKeyResolution";
 import type { SavedProgressionBlock } from "../types";
 import type { LiveChordHistoryEntry } from "./types";
 
@@ -40,4 +41,21 @@ export function historyToSavedProgressionBlock(
     userEdited: false,
     userVerified: false,
   };
+}
+
+/**
+ * V434-RUN E: the key the played chords settle on, from the same chords and the same 4-beat lengths the mini
+ * window shows and the save uses (`resolveImportKey`'s automatic rule). Undefined while 未確定.
+ */
+export function liveHistoryKey(
+  history: readonly LiveChordHistoryEntry[],
+  startIndex: number,
+  endIndex: number,
+): string | undefined {
+  const selected = history.slice(Math.max(0, Math.trunc(startIndex)), Math.min(history.length, Math.trunc(endIndex)));
+  if (selected.length === 0) return undefined;
+  return resolveImportKey({
+    chords: selected.map((entry) => entry.chord),
+    durations: selected.map(() => 4),
+  }).key;
 }

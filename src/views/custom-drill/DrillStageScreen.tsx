@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { PreviewSound } from "../../audio/chordPreview";
 import { PracticeKeyboard } from "../../components/practice/PracticeKeyboard";
-import { HoverTip } from "../../components/ui";
+import { Button, HoverTip } from "../../components/ui";
 import type { NotificationTone } from "../../components/notifications";
 import { ToneDrillAudio } from "../../features/custom-drill/application/drillAudio";
 import { subscribeDrillNotes } from "../../features/custom-drill/application/drillInput";
@@ -660,7 +660,7 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
         <div className="cd-result-band" data-passed={lap.band.passed} data-testid="cd-result-band">
           <b>{lap.band.title}</b>{lap.band.detail ? <span>{lap.band.detail}</span> : null}
           <span className="cd-transport-space" />
-          <button type="button" className="hl-quiet" data-testid="cd-copy-result" onClick={() => void copyResult()}>結果をコピー</button>
+          <Button variant="secondary" size="sm" data-testid="cd-copy-result" onClick={() => void copyResult()}>結果をコピー</Button>
           {!lap.band.passed && weakBar !== undefined
             ? <button type="button" className="cd-weak" data-testid="cd-weak" onClick={startWeak}>弱点ループ：{weakBar + 1} 小節目を {practiceTempo(pack.bpm)} BPM で</button>
             : null}
@@ -741,7 +741,7 @@ export function DrillStageScreen({ entry, file, repository, sound, connected, se
       <div className="cd-transport-main">
         {running || selfRunning ? <>
           <button type="button" className="cd-stop" data-testid="cd-stop" onClick={() => (weak ? stopWeak() : selfRunning ? stop() : endRun())}><span aria-hidden="true">■</span> 止める</button>
-          {weak ? null : <button type="button" className="hl-quiet" onClick={() => { lapRef.current = undefined; setResultView(undefined); stop(); void (stage === 1 && !free ? startListening() : startCurrent()); }}>最初から</button>}
+          {weak ? null : <Button variant="secondary" size="sm" onClick={() => { lapRef.current = undefined; setResultView(undefined); stop(); void (stage === 1 && !free ? startListening() : startCurrent()); }}>最初から</Button>}
         </> : <button type="button" className="cd-new" data-testid="cd-start" disabled={stage === 1 && !free ? false : !connected} onClick={startCurrent}>{startLabel}</button>}
         {stage === 1 && !free ? null : !connected && !running && !selfRunning ? <span className="hl-muted">MIDI 鍵盤をつないでください</span> : null}
       </div>

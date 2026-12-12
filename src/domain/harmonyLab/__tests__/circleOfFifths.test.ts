@@ -149,3 +149,21 @@ describe("P27-01 5度圏 warm-up", () => {
   });
 });
 
+// V434-R1 H-34: a partial retry forgets the old tonic, and a root too high to finish the scale is refused.
+describe("V434-R1 H-34 the circle-of-fifths start", () => {
+  it("forgets the previous tonic on a partial retry", () => {
+    const session = startCofSession(0, "partial");
+    expect(judgeCofStep1(session, 60).status).toBe("pass");
+    startCofPartial(session, 1);
+    expect(session.scaleRootMidi).toBeUndefined();
+    expect(judgeCofStep1(session, 60).status).toBe("pass");
+  });
+
+  it("refuses a root that leaves no room for the seventh degree", () => {
+    const session = startCofSession(0, "high");
+    // 120 is C9; the seventh degree would be 131, outside MIDI.
+    expect(judgeCofStep1(session, 120)).toMatchObject({ status: "wrong", advance: false });
+    expect(session.scaleRootMidi).toBeUndefined();
+  });
+});
+

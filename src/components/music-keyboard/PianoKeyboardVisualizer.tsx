@@ -40,6 +40,12 @@ export interface PianoKeyboardVisualizerProps {
   fillHeight?: boolean;
   appearance?: "default" | "dojo";
   colorGuideHands?: boolean;
+  /** V440: tint the keys themselves with the hand colour; `frameNotes` are the light octave frame. */
+  guideTint?: boolean;
+  /** V440-U1-FIX: suppress the round answer dot (the 10-triad warm-up uses only the frame, fill and next border). */
+  showGuideDots?: boolean;
+  frameNotes?: readonly number[];
+  nextGuideNotes?: readonly number[];
   markScale?: number;
   /** Dojo appearance only: the height the keys are drawn at, in pixels (128 as before). The drawing is not stretched: the
    * caller makes the `svg` this high, and the keys keep their proportions. */
@@ -102,6 +108,10 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   fillHeight = false,
   appearance = "default",
   colorGuideHands = false,
+  guideTint = false,
+  showGuideDots = true,
+  frameNotes = [],
+  nextGuideNotes = [],
   markScale = 1,
   dojoHeight = 128,
   foreignNotes,
@@ -140,6 +150,8 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
     [foreignNotes],
   );
   const commonGuide = useMemo(() => new Set(commonGuideNotes ?? []), [commonGuideNotes]);
+  const frameGuide = useMemo(() => new Set(frameNotes), [frameNotes]);
+  const nextGuide = useMemo(() => new Set(nextGuideNotes), [nextGuideNotes]);
   const carry = useMemo(
     () => (carryNotes && carryNotes.length ? new Set(carryNotes) : undefined),
     [carryNotes],
@@ -189,11 +201,12 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   const wideLayout = layout !== "default";
   // P23-32 K1: the practice lets the keyboard take the rest of its box (only the wide 88-key layout).
   const fill = Boolean(fillHeight) && layout === "wide-88";
+  const dojoFill = Boolean(fillHeight) && appearance === "dojo";
 
   return (
-    <div className={wideLayout ? (fill ? "h-full w-full min-w-0" : "min-w-0") : ""} data-match-state={matchState}>
+    <div className={wideLayout ? (fill ? "h-full w-full min-w-0" : "min-w-0") : dojoFill ? "w-full" : ""} data-match-state={matchState}>
       <div
-        className={`relative overflow-x-auto overflow-y-hidden border border-[var(--lv-border)] bg-[#09090b]${fill ? " h-full p-1" : " p-2"}`}
+        className={`relative overflow-x-auto overflow-y-hidden border border-[var(--lv-border)] bg-[#09090b]${fill || dojoFill ? " h-full p-1" : " p-2"}`}
         role="region"
         aria-label={text.region}
         tabIndex={0}
@@ -223,7 +236,8 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
         <div
           className={wideLayout
             ? `${fill ? "h-full " : ""}w-full ${layout === "wide-88" ? "min-w-[72rem]" : "min-w-[72rem]"}`
-            : centerWhenFitted ? "w-max min-w-full" : "w-max"}
+            : dojoFill ? "w-full"
+              : centerWhenFitted ? "w-max min-w-full" : "w-max"}
           data-keyboard-alignment={centerWhenFitted ? "center-when-fitted" : "start"}
           data-keyboard-layout={layout}
           ref={dojoHost}
@@ -232,12 +246,13 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
             role="img"
             aria-label={ariaLabel}
             viewBox={`0 0 ${renderedGeometry.width} ${appearance === "dojo" ? dojoHeight : KEYBOARD_HEIGHT}`}
-            width={wideLayout ? "100%" : geometry.width}
-            height={KEYBOARD_HEIGHT}
+            width={dojoFill ? "100%" : wideLayout ? "100%" : geometry.width}
+            height={dojoFill ? dojoHeight : KEYBOARD_HEIGHT}
             className={layout === "wide-88"
               ? (fill ? "block h-full w-full max-w-none" : "block h-[clamp(160px,19dvh,200px)] w-full max-w-none")
-              : wideLayout ? "block h-auto w-full max-w-none"
-                : `block h-[clamp(6rem,13vw,8rem)] max-w-none ${centerWhenFitted ? "mx-auto" : ""}`}
+              : dojoFill ? "block w-full"
+                : wideLayout ? "block h-auto w-full max-w-none"
+                  : `block h-[clamp(6rem,13vw,8rem)] max-w-none ${centerWhenFitted ? "mx-auto" : ""}`}
             style={wideLayout ? undefined : { minWidth: `${geometry.width}px` }}
             preserveAspectRatio={layout === "wide-88" ? "none" : wideLayout ? "xMidYMid meet" : "none"}
           >
@@ -271,6 +286,11 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                 concealNoteName={concealNoteNames}
                 appearance={appearance}
                 colorGuideHands={colorGuideHands}
+                guideTint={guideTint}
+                showGuideDots={showGuideDots}
+                guideFrame={frameGuide.has(key.note)}
+                guideBoth={leftGuide.has(key.note) && rightGuide.has(key.note)}
+                isNextGuide={nextGuide.has(key.note)}
                 markScale={markScale}
                 missingGuide={appearance === "dojo" && matchState === "wrong" && guide.has(key.note) && !held.has(key.note)}
                 resultMark={appearance === "dojo" ? resultMarks?.get(key.note) : undefined}
@@ -308,6 +328,11 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                 concealNoteName={concealNoteNames}
                 appearance={appearance}
                 colorGuideHands={colorGuideHands}
+                guideTint={guideTint}
+                showGuideDots={showGuideDots}
+                guideFrame={frameGuide.has(key.note)}
+                guideBoth={leftGuide.has(key.note) && rightGuide.has(key.note)}
+                isNextGuide={nextGuide.has(key.note)}
                 markScale={markScale}
                 missingGuide={appearance === "dojo" && matchState === "wrong" && guide.has(key.note) && !held.has(key.note)}
                 resultMark={appearance === "dojo" ? resultMarks?.get(key.note) : undefined}

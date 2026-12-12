@@ -91,7 +91,7 @@ describe("V410-01 Harmony Lab additions", () => {
     const parsed = parseHarmonyLab(JSON.stringify(v1));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    expect(parsed.file.fileVersion).toBe(2);
+    expect(parsed.file.fileVersion).toBe(3);
     expect(getHarmonyUnit("triad-inversions")!.drills).toHaveLength(4);
     expect(drillRecordOf(parsed.file, "triad-inversions", "canon-descending-bass")).toBeUndefined();
     expect(drillRecordOf(parsed.file, "triad-inversions", "first-inversion")!.guidedDoneKeys).toEqual([0, 7]);

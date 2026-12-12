@@ -190,7 +190,12 @@ export function replaceEditableChords(
 }
 
 export function cloneChord(chord: ChordSymbol): ChordSymbol {
-  return { ...chord, tensions: [...chord.tensions] };
+  return {
+    ...chord,
+    tensions: [...chord.tensions],
+    // V434-R1 M-18: a copied chord must not share the omissions array with the chord it came from.
+    ...(chord.omissions === undefined ? {} : { omissions: [...chord.omissions] }),
+  };
 }
 
 export function cloneSlot(slot: EditableChordSlot): EditableChordSlot {
@@ -324,6 +329,11 @@ function chordSymbolsEqual(left: ChordSymbol, right: ChordSymbol): boolean {
   return left.root === right.root
     && left.quality === right.quality
     && left.bass === right.bass
+    // V434-R1 M-18: the written altered classification and omissions are part of the identity too, or
+    // `G7 → G7alt` / `C → C(omit3)` looked unchanged and the replace was silently skipped.
+    && (left.altered === true) === (right.altered === true)
+    && (left.omissions ?? []).length === (right.omissions ?? []).length
+    && (left.omissions ?? []).every((omission, index) => omission === (right.omissions ?? [])[index])
     && left.tensions.length === right.tensions.length
     && left.tensions.every((tension, index) => tension === right.tensions[index]);
 }

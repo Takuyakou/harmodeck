@@ -207,7 +207,9 @@ export function judgeDrillLap(timeline: DrillTimeline, notes: readonly DrillNote
     targets, just, inWindow, matched, pitchOk, misses, extras, timingRatio, pitchRatio,
     meanDeviationMs: mean(deviations), sdMs: sd(deviations),
     ...(handDeviations.rh.length && handDeviations.lh.length ? { handGapMs: mean(handDeviations.rh) - mean(handDeviations.lh) } : {}),
-    ...(accentVelocities.length && normalVelocities.length ? { accentRatio: mean(accentVelocities) / mean(normalVelocities) } : {}),
+    ...(accentVelocities.length && normalVelocities.length && mean(normalVelocities) > 0
+      ? { accentRatio: mean(accentVelocities) / mean(normalVelocities) }
+      : {}),
     marks: marks.sort((a, b) => a.bar - b.bar || a.slotInBar - b.slotInBar),
     slots: [...slotStats.values()].map((stat) => ({ hand: stat.hand, slotInBar: stat.slotInBar, count: stat.deviations.length, meanDeviationMs: mean(stat.deviations), misses: stat.misses }))
       .sort((a, b) => a.hand.localeCompare(b.hand) || a.slotInBar - b.slotInBar),

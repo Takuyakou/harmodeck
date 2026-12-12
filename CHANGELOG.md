@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.4.0 - 2026-12-12
+
+- **Harmony Lab**: the menu is three cards (1 sort out the circle of fifths, 2 spread out the ten triads, 3 close the loop of 24 keys), each with the day's clear per key, the 7-days-or-less / 8-days-or-more (time to review) mark and the clear count; the ten-triad warm-up plays ten triads up and back with the octave frame held (arpeggio or block, right, left or both hands, one or two round trips); the 24-key loop goes round major, relative minor and the next key in the order of the circle of fifths ("memorise" repeats a key, "turn" moves on and records); both show the model, the fingering and the guide switches, and name the hand and the note when you miss; a window congratulates you when all 12 keys (24 keys) are done; the Chord Dojo home's circle-of-fifths warm-up entry moved into the menu.
+- **Live MIDI**: the small window shows the played chords as the Deck's chord cards above the keys (newest on the right), reads the key and colours degree and function; ▶ lights the sounding card and the row follows it; the save window shows the same key; it holds in a narrow window.
+- **BPM**: the progression editor and the MIDI import have one 曲 BPM field (a progression without a BPM plays at the header's BPM, and a hand-made change is saved as the progression's BPM); the header's BPM window offers 40, 80, 100, 120 and 140.
+- **Screens**: the Deck's order is the shared select; Custom Drill's small staff goes back to the right-hand, left-hand and single-note colours.
+- **Fixes**: a failed restore from a backup goes back to the state before; Live MIDI leaves no sound hanging after a device is unplugged or the sound is changed; the text BPM is clamped to 40–300 and very long input is refused; Enter in a confirm window acts on the focused button; the Chord Dojo judging passes `C(omit3)/E`-style omissions and slash chords.
+- **Data**: v4.3.3 data opens as-is. `harmony-lab-v1.json` becomes `fileVersion` 3 (ten-triad and 24-key records; versions 1 and 2 are carried over on opening), and v4.3.3 or earlier does not open a `fileVersion` 3 record (it keeps the file untouched and says so). Three storage keys are new (`loop-vault:harmony-lab-loop24-fingering:v1`, `loop-vault:harmony-lab-loop24-guide:v1`, `loop-vault:harmony-lab-loop24-mode:v1`). See [release notes](docs/release/v4.4.0/release-notes.md).
+
 ## 4.3.3 - 2026-12-11
 
 - **Volume**: the volume is two knobs in the header, one for the app's sound and one for the MIDI keyboard's, each with its own mute switch; changing the volume no longer clicks.

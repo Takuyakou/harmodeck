@@ -77,7 +77,7 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
   const closeCardMenu = () => {
     const back = cardMenu && document.activeElement?.closest('[data-testid="cd-context-menu"]') ? cardMenu.id : undefined;
     setCardMenu(undefined);
-    if (back) document.querySelector<HTMLElement>(`[data-testid="cd-card-${back}"]`)?.focus();
+    if (back) document.querySelector<HTMLElement>(`[data-testid="cd-card-${CSS.escape(back)}"]`)?.focus();
   };
   // Opened from the keyboard, the first item takes the focus (as in the 「…」 menu).
   useEffect(() => {
@@ -89,7 +89,7 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
   }, [cardMenu]);
 
   // V420-UI-1: the card's menu closes like the app's other menus — a press outside it, Escape, a scroll or a resize.
-  const focusMore = (id: string) => document.querySelector<HTMLElement>(`[data-testid="cd-more-${id}"]`)?.focus();
+  const focusMore = (id: string) => document.querySelector<HTMLElement>(`[data-testid="cd-more-${CSS.escape(id)}"]`)?.focus();
   useEffect(() => {
     if (!menuId) return undefined;
     const onPointerDown = (event: PointerEvent) => {

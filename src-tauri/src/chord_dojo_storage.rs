@@ -6,6 +6,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager, State};
 
@@ -208,11 +209,13 @@ pub fn restore_chord_dojo_backup(
     }
     let next_revision = expected_revision.map_or(1, |revision| revision.saturating_add(1));
     let restored_contents = with_current_version_and_revision(&backup.contents, next_revision)?;
-    let timestamp_token = backup_timestamp_token(&name)?;
+    // V434-R1 H-03: the pre-restore backup is named by *now*, as practice_storage does. Using the restored
+    // backup's old name put the newest data at the oldest end of the rotation, where the next save deleted it.
+    let timestamp_token = utc_timestamp_token(SystemTime::now());
     let revision = save_document_unlocked(
         &paths,
         &restored_contents,
-        timestamp_token,
+        &timestamp_token,
         expected_revision,
         expected_token.as_deref(),
     )?;
@@ -405,7 +408,6 @@ fn save_document_unlocked_with_fault(
     let mut created_backup_name: Option<String> = None;
     let transaction = (|| -> Result<(), String> {
         let backup_name = if let Some(current) = &current {
-            rotate_named_files(&paths.backups, is_backup_name, MAX_BACKUPS - 1)?;
             #[cfg(test)]
             if fault == SaveFault::BackupCreate {
                 return Err(storage_error("injected backup create"));
@@ -428,6 +430,8 @@ fn save_document_unlocked_with_fault(
         }
         atomic_replace(&paths.temp, &paths.data)?;
         sync_directory(&paths.root);
+        // V434-R1 M-01: rotate only after the write and replace committed.
+        rotate_named_files(&paths.backups, is_backup_name, MAX_BACKUPS)?;
         #[cfg(test)]
         if fault == SaveFault::PostCommitCleanup {
             return Ok(());
@@ -792,6 +796,27 @@ fn backup_timestamp_token(name: &str) -> Result<&str, String> {
         return Err(storage_error("validate backup name"));
     }
     Ok(&name["chord_dojo-".len().."chord_dojo-".len() + 15])
+}
+
+/// V434-R1 H-03: the current UTC time in the web's `YYYYMMDD-HHMMSS` form (the same writer practice_storage uses).
+fn utc_timestamp_token(now: SystemTime) -> String {
+    let seconds = now.duration_since(UNIX_EPOCH).map_or(0, |elapsed| elapsed.as_secs());
+    let (days, rest) = ((seconds / 86_400) as i64, seconds % 86_400);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + i64::from(month <= 2);
+    format!(
+        "{year:04}{month:02}{day:02}-{:02}{:02}{:02}",
+        rest / 3_600,
+        rest % 3_600 / 60,
+        rest % 60
+    )
 }
 
 fn relative_chord_dojo_name(path: &Path) -> Result<String, String> {
@@ -1431,6 +1456,59 @@ mod tests {
         }
         assert_eq!(fs::read_to_string(&old.temp).unwrap(),"retained interrupted old bytes");
         assert!(!theme_paths_from_root(base.root.clone()).data.exists());cleanup(&base);
+    }
+
+    // V434-R1 H-03: the pre-restore copy is named by now, never by the restored backup's older name.
+    #[test]
+    fn restore_timestamp_is_now_not_an_old_backup_name() {
+        let old = backup_timestamp_token("chord_dojo-20200101-000000-000001.json").unwrap();
+        let now = utc_timestamp_token(SystemTime::now());
+        assert_ne!(now, old);
+        assert!(validate_timestamp_token(&now).is_ok());
+        assert!(now.starts_with("20"));
+    }
+
+    #[test]
+    fn utc_timestamp_token_matches_the_web_format() {
+        for (seconds, expected) in [
+            (0, "19700101-000000"),
+            (951_782_400, "20000229-000000"),
+            (1_796_947_199, "20261210-235959"),
+        ] {
+            let token = utc_timestamp_token(UNIX_EPOCH + std::time::Duration::from_secs(seconds));
+            assert_eq!(token, expected);
+            assert!(validate_timestamp_token(&token).is_ok());
+        }
+    }
+
+    // V434-R1 M-01: a failed save must not have already deleted the oldest backup.
+    #[test]
+    fn a_failed_backup_create_does_not_rotate_the_backups() {
+        let paths = test_paths("m01-rotate");
+        fs::create_dir_all(&paths.root).unwrap();
+        fs::create_dir_all(&paths.backups).unwrap();
+        save_document_unlocked(&paths, &document(1, "one"), "20260101-000000", None, None).unwrap();
+        for index in 0..MAX_BACKUPS {
+            create_backup(
+                &paths,
+                &format!("20260101-{index:06}"),
+                document(1, "old").as_bytes(),
+            )
+            .unwrap();
+        }
+        let before = fs::read_dir(&paths.backups).unwrap().count();
+        let current = read_document(&paths.data).unwrap();
+        let failed = save_document_unlocked_with_fault(
+            &paths,
+            &document(2, "two"),
+            "20260101-111111",
+            Some(1),
+            Some(&current.token),
+            SaveFault::BackupCreate,
+        );
+        assert!(failed.is_err());
+        assert_eq!(fs::read_dir(&paths.backups).unwrap().count(), before);
+        cleanup(&paths);
     }
 
 }

@@ -244,7 +244,7 @@ it("a preset sets the value, closes the list and puts the cursor on the value; o
   expect(document.activeElement).toBe(value());
   await press();
   expect(pressed()).toEqual(["80"]);
-  for (const preset of ["40", "60", "100", "140"]) {
+  for (const preset of ["40", "80", "100", "140"]) {
     await click(presetButton(preset));
     expect(shown()).toBe(Number(preset));
     await press();
@@ -272,7 +272,7 @@ it("Esc closes the list, returns the cursor and does not reach the window", asyn
   const seen = vi.fn();
   window.addEventListener("keydown", seen);
   await press();
-  await key(presetButton("60"), "Escape");
+  await key(presetButton("80"), "Escape");
   window.removeEventListener("keydown", seen);
   expect(popover()).toBeNull();
   expect(document.activeElement).toBe(value());

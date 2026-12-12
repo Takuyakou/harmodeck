@@ -53,7 +53,7 @@ function render(overrides: RenderOverrides = {}) {
   return { root, cards: () => host.querySelectorAll<HTMLButtonElement>(".cd-chart .cd-chart-card") };
 }
 
-/** V433 U21: the list's small staff — four bars, grey bed plus the gold copy the hover's line clips. */
+/** V433 U21: the list's small staff — four bars, the resting bed plus the brighter copy the hover's line clips. */
 describe("DrillMini (V433 U21)", () => {
   const longComping = {
     ...pack, pattern: { rh: ["X.X.|X..X", "X.X.|X..X", "X.X.|X..X", "X.X.|X..X", "X.X.|X..X"], lh: ["B...|B..."] },
@@ -67,7 +67,7 @@ describe("DrillMini (V433 U21)", () => {
     return root;
   }
 
-  it("draws the first four bars once in grey and once for the line", () => {
+  it("draws the first four bars once in the resting colours and once for the line", () => {
     renderMini(longComping);
     expect(MINI_BARS).toBe(4);
     const rows = [...host.querySelectorAll<HTMLElement>(".cd-mini-base .cd-mini-row")];

@@ -546,7 +546,7 @@ export function advancedPlan(store: AdvancedStore, level: AdvancedCourseLevel, n
       if (sameAttempt === undefined || !same.ok) {
         return { kind: "start", level: 8, block: "sameDay", setId: group.id, group: group.id, itemIds: advancedSetIds(8, "sameDay", group.id) };
       }
-      if (delayAttempt === undefined || !later.ok) {
+      if (delayAttempt === undefined || !later.ok || !dates.eligible) {
         const eligibility = delayEligibility(dates.sameDayCompletedAt, now.toISOString());
         if (eligibility.eligible) {
           return { kind: "start", level: 8, block: "delay", setId: group.id, group: group.id, itemIds: advancedSetIds(8, "delay", group.id) };
@@ -559,11 +559,11 @@ export function advancedPlan(store: AdvancedStore, level: AdvancedCourseLevel, n
   }
 
   const sameDayAttempt = latestAttempt(store, level, "sameDay", "sameDay");
-  if (sameDayAttempt === undefined || !evaluation.sameDay.ok) {
+  if (sameDayAttempt === undefined || !evaluation.sameDayPassed) {
     return { kind: "start", level, block: "sameDay", setId: "sameDay", itemIds: advancedSetIds(level, "sameDay") };
   }
   const delayAttempt = latestAttempt(store, level, "delay", "delay");
-  if (delayAttempt === undefined || !evaluation.delay.ok) {
+  if (delayAttempt === undefined || !evaluation.delayPassed) {
     const eligibility = delayEligibility(evaluation.dates.sameDayCompletedAt, now.toISOString());
     if (eligibility.eligible) {
       return { kind: "start", level, block: "delay", setId: "delay", itemIds: advancedSetIds(level, "delay") };

@@ -8,6 +8,7 @@ import {
   type TransposedPracticeEvent,
 } from "../practiceTransposition";
 import type {
+  ChordQuality,
   ChordSymbol,
   ChordTimelineItem,
   SavedProgressionBlock,
@@ -30,11 +31,16 @@ export interface MixPreflightInput {
   readonly styleOptions?: GenerateStyleVoicingOptions;
 }
 
-const chordQualities = new Set([
-  "maj", "min", "dim", "aug", "maj7", "min7", "dom7", "min7b5", "dim7",
-  "maj9", "min9", "dom9", "min11", "dom13", "sus2", "sus4", "dom7sus4",
-  "add9", "six", "min6", "sixNine",
-]);
+// V434-R1 H-39: one exhaustive map, so a quality added to ChordQuality cannot be silently left out here.
+export const MIX_CHORD_QUALITIES: Record<ChordQuality, true> = {
+  maj: true, min: true, dim: true, aug: true, maj7: true, min7: true, dom7: true, min7b5: true, dim7: true,
+  maj9: true, min9: true, dom9: true, min11: true, dom13: true, sus2: true, sus4: true, dom7sus4: true,
+  add9: true, add13: true, six: true, min6: true, sixNine: true, minMaj7: true, power: true, dom11: true,
+};
+
+export function isSupportedMixChordQuality(quality: ChordQuality): boolean {
+  return MIX_CHORD_QUALITIES[quality] === true;
+}
 const tensions = new Set(["9", "b9", "#9", "11", "#11", "13", "b13", "#5"]);
 
 export function preflightMixSession(
@@ -290,7 +296,7 @@ function validChord(chord: ChordSymbol): boolean {
   return Number.isInteger(chord.root)
     && chord.root >= 0
     && chord.root <= 11
-    && chordQualities.has(chord.quality)
+    && isSupportedMixChordQuality(chord.quality)
     && Array.isArray(chord.tensions)
     && chord.tensions.every((tension) => tensions.has(tension))
     && typeof chord.label === "string"

@@ -15,7 +15,7 @@ export type PracticeNamespace = "practice" | "bass-midi-library" | "ear-practice
 const NAMESPACE_APP: Record<PracticeNamespace, string> = { practice: "loopvault-practice", "bass-midi-library": "loopvault-bass-midi-library", "ear-practice": "loopvault-ear-practice", "original-practice": "loopvault-original-practice", "jazz-progressions": "loopvault-jazz-progressions", "voicing-drill": "loopvault-voicing-drill", "harmony-lab": "loopvault-harmony-lab", "custom-drill": "loopvault-custom-drill" };
 /** Envelopes whose file version stays 1 (everything but the practice file). */
 const VERSION_ONE_APPS = new Set(["loopvault-bass-midi-library", "loopvault-ear-practice", "loopvault-original-practice", "loopvault-jazz-progressions", "loopvault-voicing-drill", "loopvault-harmony-lab", "loopvault-custom-drill"]);
-/** V420: Harmony Lab's envelope is file version 1 or 2 (2 since v4.2); `version` stays 1. */
+/** V420/V440: Harmony Lab's envelope is file version 1, 2 or 3; `version` stays 1. */
 const FILE_VERSION_TWO_APPS = new Set(["loopvault-harmony-lab"]);
 
 interface KeyValueStorage {
@@ -271,7 +271,7 @@ function strictRevision(contents: string): number | undefined {
     const revision = parsed.revision;
     return ((parsed.app === "loopvault-practice" && (parsed.fileVersion === 1 || parsed.fileVersion === 2))
       || (VERSION_ONE_APPS.has(parsed.app as string) && parsed.version === 1
-        && (parsed.fileVersion === 1 || (FILE_VERSION_TWO_APPS.has(parsed.app as string) && parsed.fileVersion === 2))))
+        && (parsed.fileVersion === 1 || (FILE_VERSION_TWO_APPS.has(parsed.app as string) && (parsed.fileVersion === 2 || parsed.fileVersion === 3)))))
       && Number.isSafeInteger(revision)
       && (revision as number) >= 1
       ? revision as number

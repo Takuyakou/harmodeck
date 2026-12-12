@@ -36,11 +36,14 @@ export interface LiveMidiWindowSnapshot {
   confirmedChord: LiveChordDetection;
   history: LiveChordHistoryEntry[];
   showHistory: boolean;
+  /** V434-RUN E: the Deck's 「度数を出す」 setting, so the mini window draws the same degrees (absent = no degrees). */
+  showRomanNumerals?: boolean;
 }
 
 export function createLiveMidiWindowSnapshot(
   state: LiveMidiStoreState,
   controller: MidiConnectionControllerView = connectionController.state.getState(),
+  showRomanNumerals?: boolean,
 ): LiveMidiWindowSnapshot {
   const view = selectMidiConnection(state, controller);
   return {
@@ -55,6 +58,7 @@ export function createLiveMidiWindowSnapshot(
     confirmedChord: state.confirmedChord,
     history: state.history,
     showHistory: state.preferences.showHistory ?? true,
+    ...(showRomanNumerals === undefined ? {} : { showRomanNumerals }),
   };
 }
 

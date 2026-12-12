@@ -106,7 +106,7 @@ import { connectionController } from "./liveMidi/connectionController";
 import { createTauriMiniWindowAdapter, MiniWindowController, showMainThenCloseMini } from "./liveMidi/miniWindowController";
 import { recoverMainWindowIfOffscreen } from "./voicingPractice/mainWindowWorkArea";
 import { loadLiveMidiPreferences, saveLiveMidiPreferences, type WindowBounds } from "./liveMidi/preferences";
-import { historyToSavedProgressionBlock, type LiveChordHistoryEntry } from "./domain/liveMidi";
+import { historyToSavedProgressionBlock, liveHistoryKey, type LiveChordHistoryEntry } from "./domain/liveMidi";
 import {
   loadRecentVoicingLoopProgressions,
   recordRecentVoicingLoopProgression,
@@ -567,7 +567,7 @@ function App() {
     let unlistenCommand: (() => void) | undefined;
     const sendSnapshot = () => {
       void sendLiveMidiSnapshot(
-        createLiveMidiWindowSnapshot(defaultLiveMidiStore.getState()),
+        createLiveMidiWindowSnapshot(defaultLiveMidiStore.getState(), undefined, settings.showRomanNumerals ?? true),
       ).catch(() => undefined);
     };
     const unsubscribeStore = defaultLiveMidiStore.subscribe(sendSnapshot);
@@ -822,7 +822,7 @@ function App() {
         if (!isCurrent()) return;
         if (isTauri()) {
           await sendLiveMidiSnapshot(
-            createLiveMidiWindowSnapshot(defaultLiveMidiStore.getState()),
+            createLiveMidiWindowSnapshot(defaultLiveMidiStore.getState(), undefined, settings.showRomanNumerals ?? true),
           ).catch(() => undefined);
         }
       } catch (error) {
@@ -880,7 +880,10 @@ function App() {
       request.endIndex,
       { id: crypto.randomUUID(), capturedAt: new Date().toISOString() },
     );
-    if (!ideaId || !block || appendBlockToIdea(ideaId, block, undefined, { userVerified: false }) !== true) {
+    // V434-RUN E: the saved progression gets the key the mini window showed, from the same chords and 4-beat lengths.
+    const key = liveHistoryKey(pendingLiveMidiHistory, request.startIndex, request.endIndex);
+    const savedBlock = block && key !== undefined ? { ...block, detectedKey: key } : block;
+    if (!ideaId || !savedBlock || appendBlockToIdea(ideaId, savedBlock, undefined, { userVerified: false }) !== true) {
       setToast(copy.liveMidi.importFailed, "error");
       return;
     }
@@ -1441,6 +1444,7 @@ function App() {
         <div ref={webLiveMidiPreviewRef} className="lv-live-mini-web fixed bottom-4 right-4 z-50 h-[260px] w-[420px] max-w-[calc(100vw-2rem)]" data-testid="live-midi-web-preview">
           <LiveMidiMiniMode
             copy={copy.liveMidi}
+            showDegrees={settings.showRomanNumerals ?? true}
             onShowMain={() => { void leaveLiveMidiMode(); }}
             onSave={() => { void leaveLiveMidiMode(); }}
           />

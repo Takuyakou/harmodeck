@@ -64,6 +64,16 @@ function readAudibleTime(): { value: number; fromStamp: boolean } {
     const raw = rawContext();
     if (!raw) return { value: Tone.now(), fromStamp: false };
     const now = performance.now();
+    // V434-R1 H-12: a new AudioContext starts from a clean slate; the old one's stamps and monotonic guard
+    // must not leak into it.
+    if (raw !== lastContext) {
+      lastContext = raw;
+      lastReturned = -Infinity;
+      lastStampContext = -1;
+      lastValidStamp = undefined;
+      lastStampAt = 0;
+    }
+    const suspended = raw.state !== undefined && raw.state !== "running";
     const stamp = raw.getOutputTimestamp?.();
     let value: number | undefined;
     let fromStamp = false;
@@ -71,7 +81,7 @@ function readAudibleTime(): { value: number; fromStamp: boolean } {
     const stampPerformance = stamp?.performanceTime;
     // V433 FIX1: `contextTime` is the one value that must be there; a missing `performanceTime` (some test
     // doubles hand back 0) only means the value cannot be extrapolated to this very frame.
-    if (stampContext !== undefined && stampContext > 0) {
+    if (!suspended && stampContext !== undefined && stampContext > 0) {
       const performanceTime = stampPerformance !== undefined && stampPerformance > 0 ? stampPerformance : now;
       if (stampContext !== lastStampContext) {
         lastStampContext = stampContext;
@@ -94,15 +104,15 @@ function readAudibleTime(): { value: number; fromStamp: boolean } {
       }
     }
     if (value === undefined) {
-      // No usable output timestamp: the render clock. The delay to the ear is added by `audibleDelaySecondsFor`
-      // (V431z8 5: taking it off here made every line wait one latency longer than the sound in the tap specs).
+      // No usable output timestamp (or the context is suspended): the render clock does not run while suspended,
+      // so it is used as it is instead of being extrapolated from the wall clock.
       value = raw.currentTime;
     }
-    // A clock the eye follows must not step backwards. Switching between the stamp and the fallback can hand
-    // back a smaller value for a moment; the old guard (never backwards, per AudioContext) is kept as it was.
-    if (raw !== lastContext) {
-      lastContext = raw;
-      lastReturned = -Infinity;
+    // A clock the eye follows must not step backwards. While suspended the real clock may be behind the
+    // extrapolated value from before; allow it to return to real time so the resume is not a long freeze.
+    if (suspended) {
+      lastReturned = value;
+      return { value, fromStamp: false };
     }
     // The device's latency estimate can step the timestamp backwards; a clock the eye follows must not.
     if (value < lastReturned) value = lastReturned;

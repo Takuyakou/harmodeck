@@ -160,6 +160,10 @@ export function toStep(
   const root = shiftPc(raw.rootPc);
   const bass = shiftPc(raw.bassPc ?? raw.rootPc);
   const slash = raw.slashBassPc === undefined ? undefined : shiftPc(raw.slashBassPc);
+  // V434-R1 H-31: a slash bass that the written voicing does not actually put in the bass is a data mistake.
+  if (slash !== undefined && notes.length > 0 && pc(notes[0]!) !== slash) {
+    throw new Error(`Slash bass ${slash} does not match the lowest note ${notes[0]} in ${raw.degreeLabel}.`);
+  }
   const context = { keyPc, tonality } as const;
   // F5: a chord borrowed from the key a semitone below writes its root in that key's major letters.
   const rootContext = raw.spellKeyShift === undefined

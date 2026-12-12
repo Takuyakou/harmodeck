@@ -48,8 +48,14 @@ export class LiveMidiService {
       }
       return devices;
     } catch (error) {
+      // V434-R1 H-08: a transient enumeration error (one device unplugged mid-scan) must not turn a healthy
+      // connection into "error", which stops automatic reconnection. Keep the devices and status we had.
+      if (this.snapshot.status === "connected" || this.snapshot.status === "connecting") {
+        this.update({ error: messageFrom(error) });
+        return this.snapshot.devices;
+      }
       this.update({ status: "error", error: messageFrom(error) });
-      return [];
+      return this.snapshot.devices;
     }
   }
 

@@ -190,11 +190,13 @@ describe("V420 Harmony Lab file version 2", () => {
     expect(JSON.parse(current!.contents)).toMatchObject({ fileVersion: 2, version: 1, revision: 2 });
   });
 
-  it("still refuses file version 3 (its revision cannot be read)", async () => {
+  it("accepts file version 3 and keeps its envelope version", async () => {
     const storage = labStorage();
     await storage.commit(harmony(1, 1), "20261201-000010");
     const first = await storage.readCommitted();
-    await expect(storage.commit(harmony(2, 3), "20261201-000011", 1, first?.token)).rejects.toThrow(/revision/);
+    await expect(storage.commit(harmony(2, 3), "20261201-000011", 1, first?.token)).resolves.toBe(2);
+    const current = await storage.readCommitted();
+    expect(JSON.parse(current!.contents)).toMatchObject({ fileVersion: 3, version: 1, revision: 2 });
   });
 
   it("keeps the envelope version when a v2 backup is restored", async () => {
