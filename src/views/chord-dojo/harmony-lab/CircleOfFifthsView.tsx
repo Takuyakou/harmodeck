@@ -1,3 +1,4 @@
+import { setHarmonyLabFile, useHarmonyLabFile } from "./harmonyLabFileStore";
 /**
  * P27-01: the 5度圏 warm-up. One session is 19 inputs (8 scale notes, 7 diatonic chords, the I–IV–V7–I cadence); only
  * a session that began at Step 1 records its completion. The wheel, the chips and the keyboard all read the same
@@ -69,8 +70,9 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const { bpm: commonBpm } = useGlobalBpm();
   const beatMs = 60_000 / commonBpm;
   const [session, setSession] = useState<CofSession>(() => startCofSession(props.initialKey, newHarmonyAttemptId()));
-  const [file, setFile] = useState<HarmonyLabFile>();
-  const [error, setError] = useState<string>();
+  const { file, error: readError } = useHarmonyLabFile();
+  const [saveError, setError] = useState<string>();
+  const error = saveError ?? readError;
   const [, setTick] = useState(0);
   const [result, setResult] = useState<CofResult>();
   const [hand, setHand] = useState<CofFingeringHand>("right");
@@ -99,13 +101,6 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const recordedRef = useRef(false);
   const onRecordedRef = useRef(props.onRecorded);
   onRecordedRef.current = props.onRecorded;
-
-  useEffect(() => {
-    let alive = true;
-    runtimeHarmonyLabRepository().load().then((loaded) => { if (alive) setFile(loaded); })
-      .catch(() => { if (alive) setError("和声ラボの記録を読めませんでした。この記録はそのまま残しています。"); });
-    return () => { alive = false; };
-  }, []);
 
   const records = file?.circleOfFifthsKeys ?? {};
   const recordsRef = useRef(records);
@@ -179,7 +174,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
     if (before.size === 11 && after.size === 12) setTwelveDialog(true);
     runtimeHarmonyLabRepository().recordCofCompletion({ key: completion.key, sessionId: completion.sessionId })
       .then((next) => {
-        setFile(next);
+        setHarmonyLabFile(next);
         setTodayKey(new Date().toDateString());
         const loaded = cofTodayClearKeys(next.circleOfFifthsKeys);
         if (before.size === 11 && loaded.size === 12) setTwelveDialog(true);
@@ -441,6 +436,10 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
     />;
   });
 
+  if (!file) return <section className="dojo hl">
+    <DojoBackButton label="和声ラボ" onBack={props.onBack} />
+    {error && <p role="status" className="hl-error">{error}</p>}
+  </section>;
   return <section className="dojo hl hl-cof" data-testid="harmony-lab-cof" data-low={low || undefined} data-roomy={roomy || undefined} data-step={session.step} data-complete={completed || undefined}>
     <header className="hl-cof-head">
       <DojoBackButton label="和声ラボ" onBack={props.onBack} />

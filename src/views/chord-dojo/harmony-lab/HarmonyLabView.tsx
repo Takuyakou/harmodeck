@@ -1,3 +1,4 @@
+import { setHarmonyLabFile } from "./harmonyLabFileStore";
 /**
  * P27-01/P27-02/P27-03: the Harmony Lab stage for every drill of all four tracks (19 units, 64 drills). One
  * `getDrillSpec` call gives the steps, the A/B(/C) examples, the principle, the default keys and the drill's own
@@ -207,6 +208,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     runtimeHarmonyLabRepository().saveLastResume({
       unitId: entry.unitId, drillId: entry.drillId, key: entry.key, mode, at: new Date().toISOString(),
     }).then((loaded) => {
+      setHarmonyLabFile(loaded);
       if (!alive) return;
       setFile(loaded); setError(undefined);
       if (phase === undefined) {
@@ -273,6 +275,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     runtimeHarmonyLabRepository().recordLap({
       unitId: entry.unitId, drillId: entry.drillId, phase: phase ?? "free", key: entry.key, mode, passed,
     }).then((next) => {
+      setHarmonyLabFile(next);
       setFile(next);
       setRecorded(true);
       setError(undefined);
@@ -290,7 +293,7 @@ export function HarmonyLabView(props: HarmonyLabViewProps) {
     if (phase !== "delay" && phase !== "check") return;
     void runtimeHarmonyLabRepository().recordLap({
       unitId: entry.unitId, drillId: entry.drillId, phase, key: entry.key, mode, passed: false,
-    }).catch(() => undefined);
+    }).then(setHarmonyLabFile).catch(() => undefined);
   }, [entry.drillId, entry.key, entry.unitId, mode, phase]);
 
   /** One judgement of the physically held keys; returns it (undefined when there was nothing to say). */

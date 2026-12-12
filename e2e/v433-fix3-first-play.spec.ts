@@ -31,8 +31,13 @@ async function openTextCapture(page: Page) {
 for (const sample of SAMPLES) {
   test(`V433 FIX3: with the samples ${sample.label} late the first play's line waits for the booked first note`, async ({ page }) => {
     test.setTimeout(120_000);
-    // Every piano sample is late, as on a cold launch (the app fetches them from its bundle).
+    // V450-REL: preload starts during navigation, so it could consume the 300 ms
+    // before the first press. Hold those requests until the press, then apply
+    // the full cold-start delay to each response, including later requests.
+    let signalPress!: () => void;
+    const pressed = new Promise<void>((resolve) => { signalPress = resolve; });
     await page.route(/\.mp3(\?|$)/, async (route) => {
+      await pressed;
       await new Promise((resolve) => setTimeout(resolve, sample.delayMs));
       await route.continue();
     });
@@ -52,7 +57,11 @@ for (const sample of SAMPLES) {
 
     const pressedAt = Date.now();
     // The press is dispatched (not a Playwright click) so the delay measured from it is the app's, not the driver's.
-    await page.getByTestId("text-transport-primary").dispatchEvent("click");
+    try {
+      await page.getByTestId("text-transport-primary").dispatchEvent("click");
+    } finally {
+      signalPress();
+    }
     const samples: { at: number; booked: boolean; bar: string | null; fraction: number | null }[] = [];
     for (let step = 0; step < 80; step += 1) {
       samples.push({ at: Date.now() - pressedAt, ...(await read()) });
@@ -62,7 +71,7 @@ for (const sample of SAMPLES) {
     const bookedFirst = samples.find((entry) => entry.booked);
     expect(bookedFirst, "the first note is booked").toBeTruthy();
     // The delayed load really happened: the booking could not land on the press itself.
-    // The load began before the press, so the wait is shorter than the delay itself — it only has to be a wait.
+    // The first booking must still follow the press by more than one observation interval.
     expect(bookedFirst!.at, "the booking did not land on the press").toBeGreaterThan(50);
 
     // Before the booking the line is still at the score's start (no bar lit, or bar 1 at 0).

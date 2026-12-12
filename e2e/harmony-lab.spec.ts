@@ -819,9 +819,9 @@ test("P27-03-fix-2 F15: the map's 続きから box and the warm-up's 12 keys ope
   await openHarmonyMap(page);
   const resume = page.getByTestId("harmony-lab-map-resume");
   await expect(resume).toBeVisible();
-  await expect(page.getByTestId("harmony-lab-map-resume-what")).toContainText("Unit 2 · 形 1（メジャー）");
+  await expect(resume.locator(".lv-resume-band-title")).toContainText("Unit 2 · 形 1（メジャー）");
   // V420: the old v1 keys are history only, so the drill is still 未着手.
-  await expect(page.getByTestId("harmony-lab-map-resume-meta")).toHaveText("未着手");
+  await expect(resume.locator(".lv-resume-band-when")).toHaveText("未着手");
   // The 12-key strip is pressable: exactly one key is the current warm-up key (the recommended one).
   const pressed = await page.locator('[data-testid^="map-cof-key-"]').evaluateAll((elements) => elements
     .filter((element) => element.getAttribute("aria-pressed") === "true").map((element) => element.getAttribute("data-testid")));

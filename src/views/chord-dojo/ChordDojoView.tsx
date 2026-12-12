@@ -71,6 +71,7 @@ import {HarmonyLabView} from './harmony-lab/HarmonyLabView';
 import {CircleOfFifthsView} from './harmony-lab/CircleOfFifthsView';
 import {TenTriadWarmupView} from './harmony-lab/TenTriadWarmupView';
 import {Loop24View} from './harmony-lab/Loop24View';
+import {preloadHarmonyLabFile} from './harmony-lab/harmonyLabFileStore';
 import {enterUnitFresh,type HarmonyLabEntry} from './harmony-lab/harmonyLabSession';
 import {allHarmonyDrills,getDrillMeta} from '../../domain/harmonyLab/curriculum/allUnits';
 import type {HarmonyKey,HarmonyLabResumeTarget} from '../../domain/harmonyLab/types';
@@ -96,6 +97,7 @@ let lastCourseHome:CourseHomeSummary|undefined;
 function DelayedLoading(){const [shown,setShown]=useState(false);useEffect(()=>{const timer=window.setTimeout(()=>setShown(true),400);return()=>window.clearTimeout(timer);},[]);return <p role="status" aria-busy="true" style={shown?undefined:{visibility:'hidden'}}>練習記録を読み込んでいます…</p>;}
 
 export function ChordDojoView({ideas,initialTarget,initialRecent}:Props){
+ useEffect(()=>{void preloadHarmonyLabFile();},[]);
  const liveNotes=useStore(defaultLiveMidiStore,s=>s.notes);const heldPitchClasses=new Set(heldNotes(liveNotes).map(pc));
  const runtime=useStore(dojoStore);const {sound}=usePreviewSound();const {enabled:metronomeEnabled}=useMetronome();const musicalClock=useRef<ProgressionVoicingTransport>();
  const collection=useMemo(()=>collectVault(ideas,new Date().toISOString()),[ideas]);

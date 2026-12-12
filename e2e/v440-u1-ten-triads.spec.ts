@@ -35,10 +35,14 @@ async function playBothChord(page: Page, key: HarmonyKey) {
   }
 }
 
-const stageRects = (page: Page) => page.evaluate(() => [".tt-head", ".tt-head-row", ".tt-row", ".tt-cards", ".tt-now, .tt-clear", ".tt-keyboard"].map((selector) => {
-  const rect = document.querySelector(selector)!.getBoundingClientRect();
-  return [selector, Math.round(rect.y * 10) / 10, Math.round(rect.height * 10) / 10];
-}));
+async function stageRects(page: Page) {
+  // Measure the settled row, after the intentional 8px entrance transform.
+  await page.locator(".tt-cards").evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)).then(() => undefined));
+  return page.evaluate(() => [".tt-head", ".tt-head-row", ".tt-row", ".tt-cards", ".tt-now, .tt-clear", ".tt-keyboard"].map((selector) => {
+    const rect = document.querySelector(selector)!.getBoundingClientRect();
+    return [selector, Math.round(rect.y * 10) / 10, Math.round(rect.height * 10) / 10];
+  }));
+}
 
 test("V440 U1: menu and practice at three widths", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });

@@ -30,6 +30,7 @@ interface PracticeKeyboardProps {
   interactionMode?: "practice" | "neutral-monitor";
   centerWhenFitted?: boolean;
   fingerLabels?: ReadonlyMap<number, string>;
+  fingerBadges?: boolean;
   keyboardLayout?: "default" | "wide-61" | "wide-88";
   compactSummary?: boolean;
   hideLegend?: boolean;
@@ -87,6 +88,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
   interactionMode = "practice",
   centerWhenFitted = false,
   fingerLabels,
+  fingerBadges = false,
   keyboardLayout = "default",
   compactSummary = false,
   hideLegend = false,
@@ -157,6 +159,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
         interactionMode={interactionMode}
         centerWhenFitted={centerWhenFitted}
         fingerLabels={fingerLabels}
+        fingerBadges={fingerBadges}
         layout={keyboardLayout}
         hideLegend={hideLegend}
         fillHeight={fillHeight}

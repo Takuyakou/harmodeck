@@ -1,13 +1,11 @@
+import { useHarmonyLabFile } from "./harmonyLabFileStore";
 /**
  * P27-01/P27-02/P27-03: the Harmony Lab map. All four tracks (19 units, 64 small tasks) are open from the first visit.
  * Each track is a four-column grid of unit cards — the unit number and its state, the title, the one-line summary, the
  * A/B comparison, and a divider carrying the key progress and the drill count — with the track's own progress beside its
- * name. P27-03-fix-2 F15 gives the map the mock's large-window layout: at 1680px and up the resume / 5度圏 warm-up /
- * progress column stands on the right; below that the same three become the band above the tracks, and under 1320px the
- * cards are two columns and the warm-up's 12 keys are six columns of two. The small tasks are switched inside the stage
- * (tabs), never as a row of buttons under the map card.
+ * name. The resume band spans both columns above 1680px.
  */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { COF_FRESHNESS_MARK, COF_ORDER, cofKeyFreshness, recommendedCofKey } from "../../../domain/harmonyLab/circleOfFifths";
 import {
   TEN_TRIAD_KEYS, recommendedTenTriadKey, tenTriadClearCount, tenTriadOrder,
@@ -15,19 +13,20 @@ import {
 import {
   LOOP24_KEYS, loop24ClearCount, loop24ShortKeyName, recommendedLoop24Key,
 } from "../../../domain/harmonyLab/loop24";
-import { HARMONY_TRACK_IDS, getAllUnits, getDrillMeta, getUnitsByTrack } from "../../../domain/harmonyLab/curriculum/allUnits";
+import { HARMONY_TRACK_IDS, getAllUnits, getDrillSpec, getDrillMeta, getUnitsByTrack } from "../../../domain/harmonyLab/curriculum/allUnits";
 import { TRACK_LABELS, unitNumber } from "../../../domain/harmonyLab/curriculum/catalog";
-import { drillRecordOf, runtimeHarmonyLabRepository } from "../../../domain/harmonyLab/records";
+import { drillRecordOf } from "../../../domain/harmonyLab/records";
 import { harmonyKeyName, harmonyKeyTonicName } from "../../../domain/harmonyLab/spelling";
 import { formatUnitRanges } from "../../../domain/harmonyLab/mapText";
-import type { HarmonyDrillMeta, HarmonyKey, HarmonyLabFile, HarmonyUnitMeta } from "../../../domain/harmonyLab/types";
+import type { HarmonyDrillMeta, HarmonyKey, HarmonyUnitMeta } from "../../../domain/harmonyLab/types";
 import {
   checkQueue, drillState, drillStateText, sameDayKeys, todayQueue, unitState, type HarmonyDrillState,
 } from "../../../domain/harmonyLab/progress";
-import { HoverTip } from "../../../components/ui";
+import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
+import { HoverTip, ResumeBand, ResumeGoButton } from "../../../components/ui";
 import { DojoBackButton } from "../DojoBackButton";
 import {
-  enterUnitFresh, harmonyResumeEntry, type HarmonyLabEntry,
+  enterUnitFresh, harmonyModeLabel, harmonyResumeEntry, type HarmonyLabEntry,
 } from "./harmonyLabSession";
 import "./harmonyLab.css";
 
@@ -86,20 +85,24 @@ const freshnessText = (freshness: "fresh" | "stale" | "none"): string =>
   freshness === "fresh" ? "7日以内" : freshness === "stale" ? "復習どき" : "未着手";
 
 export function HarmonyLabMap(props: HarmonyLabMapProps) {
-  const [file, setFile] = useState<HarmonyLabFile>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    let alive = true;
-    runtimeHarmonyLabRepository().load().then((loaded) => { if (alive) setFile(loaded); })
-      .catch(() => { if (alive) setError("和声ラボの記録を読めませんでした。この記録はそのまま残しています。"); });
-    return () => { alive = false; };
-  }, []);
+  const { file, error } = useHarmonyLabFile();
 
   const records = file?.circleOfFifthsKeys ?? {};
   const recommended = useMemo(() => recommendedCofKey(records), [records]);
   const doneKeys = COF_ORDER.filter((key) => (records[String(key)]?.count ?? 0) > 0).length;
   const resume = harmonyResumeEntry(file);
+  useEffect(() => {
+    if (!resume) return;
+    const handler = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
+      if (document.activeElement && document.activeElement !== document.body) return;
+      if (event.target instanceof Element && event.target.closest("input,select,textarea,button,a,summary,[contenteditable=true]")) return;
+      event.preventDefault();
+      props.onOpenUnit(resume);
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [props.onOpenUnit, resume]);
   const units = getAllUnits();
   const now = Date.now();
   const stateOfDrill = (drill: HarmonyDrillMeta) => drillState(file ? drillRecordOf(file, drill.unitId, drill.drillId) : undefined, now, sameDayKeys(drill.unitId, drill.drillId));
@@ -161,7 +164,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
         <span className="hl-kicker">和声ラボ · 全4トラック / {units.length}ユニット / {drillCount} 小課題</span>
         <h1>和声ラボ — 和声のしくみを、聴き比べて弾く</h1>
       </div>
-      <div className="hl-map-pills" data-testid="harmony-lab-map-progress">
+      {file && <div className="hl-map-pills" data-testid="harmony-lab-map-progress">
         <span className="hl-pill">習得 {mastered} / {units.length} <span className="hl-pill-unit">ユニット</span></span>
         <span className="hl-pill"><i className="hl-pill-dot" data-tone="cof" />5度圏 {doneKeys} / 12 <span className="hl-pill-key">キー</span></span>
         <span className="hl-pill"><i className="hl-pill-dot" data-tone="tt" />10トライアド {tenDone} / 12 <span className="hl-pill-key">キー</span></span>
@@ -170,9 +173,17 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
           腕試し{staleDrills > 0 ? ` · 復習どき ${staleDrills}` : ""}
           <HoverTip placement="bottom" end>習得済みの小課題から 5 問。見本なし・1 回勝負です</HoverTip>
         </button>
-      </div>
+      </div>}
     </header>
     {error ? <p className="hl-error" role="status">{error}</p> : null}
+    {resume && resumeMeta && <ResumeBand
+      screen="cd" testId="harmony-lab-map-resume" label="続きから"
+      title={`Unit ${unitNumber(resume.unitId)} · ${resumeMeta.title}`}
+      tags={[harmonyKeyName(resume.key, getDrillSpec(resume.unitId, resume.drillId, resume.key)?.tonality ?? "major"), harmonyModeLabel(resume.mode)]}
+      when={resumeMeta.keyline || undefined}
+    >
+      <ResumeGoButton label="続ける" data-testid="harmony-lab-map-resume-go" onClick={() => props.onOpenUnit(resume)} />
+    </ResumeBand>}
     {today.length > 0 ? <section className="hl-map-today" data-testid="harmony-lab-map-today-band" aria-label="今日の確認">
       <b>今日の確認</b>
       <span data-testid="harmony-lab-map-today-count">{today.length} 件</span>
@@ -180,7 +191,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
       <button type="button" className="hl-primary" data-testid="harmony-lab-map-today-start" onClick={() => startQueue("today")}>始める</button>
     </section> : null}
 
-    <div className="hl-map-body">
+    {file && <div className="hl-map-body">
       <section className="hl-map-tracks" aria-label="トラック">
         {trackRows.map(({ trackId, trackUnits, drillTotal, drillDone, range }) => <section className="hl-map-track" key={trackId} data-state="open" data-track={trackId}>
           <header className="hl-map-track-head">
@@ -228,14 +239,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
         </section>)}
       </section>
 
-      <aside className="hl-map-rail" data-resume={resume ? "true" : "false"} aria-label="続きから・日課・進み具合">
-        {resume && resumeMeta ? <section className="hl-map-resume hl-daily-card" data-testid="harmony-lab-map-resume">
-          <button type="button" className="hl-card-hit" data-testid="harmony-lab-map-resume-go" aria-label="前回のつづきを開く" onClick={() => props.onOpenUnit(resume)} />
-          <span className="hl-kicker">前回のつづき</span>
-          <p className="hl-map-resume-what" data-testid="harmony-lab-map-resume-what">Unit {unitNumber(resume.unitId)} · {resumeMeta.title}</p>
-          <p className="hl-map-resume-meta" data-testid="harmony-lab-map-resume-meta">{resumeMeta.keyline}</p>
-        </section> : null}
-
+      <aside className="hl-map-rail" aria-label="日課・進み具合">
         <WarmupCard
           tone="cof"
           role="①並べる"
@@ -319,10 +323,10 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
           clearCount={loopCleared}
           title="24調ループ"
           description="長調 → 平行短調 → 次の調へ。5度圏の順に、24 の調を止まらずにまわします。"
-          todayLabel="今日はここから"
+          todayLabel="今日の1キー"
           todayValue={LOOP24_KEYS[loopRecommended]!.name}
           testId="harmony-lab-map-loop24"
-          ariaLabel={`24調ループを ${LOOP24_KEYS[loopRecommended]!.name} から始める`}
+          ariaLabel={`24調ループを今日の1キー ${LOOP24_KEYS[loopRecommended]!.name}で始める`}
           onOpen={() => props.onOpenLoop24(loopRecommended)}
         >
           <ol className="hl-cof-strip hl-pair-strip" aria-label="12組の調">
@@ -364,7 +368,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
           </ul>
         </section>
       </aside>
-    </div>
+    </div>}
 
     <p className="hl-muted hl-map-foot">記録は和声ラボ専用のファイルに保存され、Deck には書き込みません。小課題は各ユニットの画面で切り替えます。</p>
   </section>;

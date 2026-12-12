@@ -11,7 +11,6 @@ import { p21ERankerCostModel } from "../domain/p21SingleNoteFingering";
 import { rankPracticeHandFingerings } from "../voicingPractice/rankPracticeFingerings";
 import { ShapeMenu } from "./voicing-loop/ShapeMenu";
 import { readPlayAlongPreference, usePlayAlong, writePlayAlongPreference, type AudiblePosition } from "./voicing-loop/usePlayAlong";
-import { useMidiConnection } from "../liveMidi/useMidiConnection";
 import type { VoicingLoopShapeOptions } from "../domain/voicingShapes/loopShape";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { prefersReducedMotion, Presence } from "../components/motion/Presence";
@@ -112,6 +111,7 @@ const VOICING_LOOP_KEYBOARD_RANGE = Object.freeze({ minMidiNote: 9, maxMidiNote:
 const PROGRESSION_PAINT_MAX_EXTRAPOLATION_BEATS = 0.25;
 
 interface Vl14Probe {
+  renders: number;
   frames: Array<{ at: number; absoluteBeat: number; transportBeat: number; progressionBeat: number; status: string; audioNow: number }>;
   syncs: Array<{ at: number; beat: number; time: number; before: number; after: number; statusBefore: string; statusAfter: string; lookAhead: number; contextTime: number; outputLatency: number; dropped?: string }>;
   marks: Array<{ type: string; at: number; contextTime: number }>;
@@ -332,7 +332,18 @@ const SHORTCUT_ROWS: readonly (readonly [string, string])[] = [
 ];
 const SHORTCUT_FOOTER = "文字を入れる欄にいる時と、運指の編集・まとめて変える窓が開いている時は、キー操作は効きません。";
 
-export function ProgressionVoicingPracticeView({
+// The device list refreshes every two seconds. Only a changed connection or audio
+// state needs to reach the practice screen; the MIDI subscription itself stays live.
+export function ProgressionVoicingPracticeView(props: ProgressionVoicingPracticeViewProps) {
+  const progressionLoaded = Boolean(props.snapshots && Object.values(props.snapshots).some(Boolean));
+  const { connected, audioState, prepareAudio, retryAudio } = useDojoMidi(progressionLoaded);
+  return <VoicingPracticeStage {...props} progressionLoaded={progressionLoaded}
+    connected={connected} audioState={audioState} prepareAudio={prepareAudio}
+    retryAudio={audioState === "error" ? retryAudio : undefined} />;
+}
+
+const VoicingPracticeStage = memo(function VoicingPracticeStage({
+  progressionLoaded, connected, audioState, prepareAudio, retryAudio,
   initialSelection = "source-midi",
   onSelectProgression,
   onEnterText,
@@ -348,7 +359,10 @@ export function ProgressionVoicingPracticeView({
   showDegrees = true,
   onBackToPicker,
   setToast,
-}: ProgressionVoicingPracticeViewProps) {
+}: ProgressionVoicingPracticeViewProps & Pick<ReturnType<typeof useDojoMidi>, "connected" | "audioState" | "prepareAudio"> & {
+  progressionLoaded: boolean;
+  retryAudio: (() => void) | undefined;
+}) {
   const text = copy.ja;
   const { sound: previewSound } = usePreviewSound();
   const { enabled: metronomeEnabled, toggle: toggleGlobalMetronome } = useMetronome();
@@ -440,7 +454,6 @@ export function ProgressionVoicingPracticeView({
     : undefined;
   const targetKey = transposition?.ok ? transposition.targetKey : sourceKey;
   const keyOptions = sourceKey ? keyCatalogForMode(sourceKey.mode) : [];
-  const progressionLoaded = Boolean(snapshots && Object.values(snapshots).some(Boolean));
   // V433 U23: the picker is Voicing Loop's menu; the header's name goes back to it from a practice.
   useScreenMenu(!progressionLoaded);
   const activeTempoOrigin = sourceSnapshot && vaultProgressions.find((candidate) =>
@@ -581,8 +594,7 @@ export function ProgressionVoicingPracticeView({
   // P26 C12g: 弾き合わせ always starts off; only the judgement kind is kept on this PC.
   const [playAlongPreference, setPlayAlongPreference] = useState(readPlayAlongPreference);
   const judgePickRef = useSlidingPick(playAlongPreference.mode);
-  const midiConnection = useMidiConnection();
-  const playAlongActive = playAlongPreference.on && midiConnection.connected && Boolean(snapshot);
+  const playAlongActive = playAlongPreference.on && connected && Boolean(snapshot);
   /** I3-1: where the ear is — set by the playhead's drawing (the audio-clock position). */
   const audiblePositionRef = useRef<() => AudiblePosition | undefined>(() => undefined);
   const playAlong = usePlayAlong({
@@ -617,12 +629,13 @@ export function ProgressionVoicingPracticeView({
   if (!vl14ProbeRef.current && import.meta.env.VITE_P527_E2E_FIXTURE === "1"
     && typeof window !== "undefined" && new URLSearchParams(window.location.search).has("vl14probe")) {
     const probe: Vl14Probe = {
-      frames: [], syncs: [], marks: [], effectStarts: [],
-      reset() { this.frames = []; this.syncs = []; this.marks = []; this.effectStarts = []; },
+      renders: 0, frames: [], syncs: [], marks: [], effectStarts: [],
+      reset() { this.renders = 0; this.frames = []; this.syncs = []; this.marks = []; this.effectStarts = []; },
     };
     vl14ProbeRef.current = probe;
     (window as unknown as { __vl14Probe?: Vl14Probe }).__vl14Probe = probe;
   }
+  if (vl14ProbeRef.current) vl14ProbeRef.current.renders += 1;
   function vl14Mark(type: string) {
     const probe = vl14ProbeRef.current;
     if (probe) probe.marks.push({ type, at: performance.now(), contextTime: Tone.getContext().currentTime });
@@ -664,7 +677,17 @@ export function ProgressionVoicingPracticeView({
   const auditionRequestRef = useRef(0);
   const boundarySessionUpdateRef = useRef(false);
   const clockStateRef = useRef(clockState);
-  clockStateRef.current = clockState;
+  // Keep the exact transport position for commands (including pause and bar-boundary edits).
+  // React only needs a snapshot at a visible transition.
+  const visualSample = useRef<{ beat: number; time: number }>();
+  function updateClock(action: typeof clockState | ((state: typeof clockState) => typeof clockState)) {
+    const next = typeof action === "function" ? action(clockStateRef.current) : action;
+    clockStateRef.current = next;
+    visualSample.current = undefined;
+    setClockState(next);
+  }
+  const nextWaitRef = useRef<HTMLSpanElement>(null);
+  const paintRef = useRef<(time: number) => void>();
   const timelineViewportRef = useRef<HTMLDivElement | null>(null);
   const playheadRef = useRef<HTMLSpanElement>(null);
   const currentProgressRef = useRef<HTMLDivElement>(null);
@@ -695,7 +718,6 @@ export function ProgressionVoicingPracticeView({
     if (pageTurnHighlightTimerRef.current !== undefined) clearTimeout(pageTurnHighlightTimerRef.current);
   }, []);
   if (!transportRef.current) transportRef.current = transportFactory();
-  const { audioState, prepareAudio, retryAudio } = useDojoMidi(progressionLoaded);
 
   useEffect(() => {
     const changedProgression = previousPreferenceId.current !== progressionPreferenceId;
@@ -731,11 +753,12 @@ export function ProgressionVoicingPracticeView({
     runtimeRequestRef.current += 1;
     auditionRequestRef.current += 1;
     transport?.stop();
+    latestTransportRef.current = undefined;
     setRuntimeError(undefined);
     setAuditionedIndex(undefined);
     cardHeldSpanRef.current = undefined;
     setSeekAnchorIndex(0);
-    setClockState(sourceSnapshot
+    updateClock(sourceSnapshot
       ? { ...createProgressionPracticeClockState(sourceSnapshot, { bpm: globalBpmRef.current, countInBars }),
           loopBounds: rangeBeatBounds(sourceSnapshot.events, rangeSelectionRef.current.active),
           anchorBeat: rangeBeatBounds(sourceSnapshot.events, rangeSelectionRef.current.active)?.startBeat ?? 0 }
@@ -743,7 +766,7 @@ export function ProgressionVoicingPracticeView({
     const keptEvent = keptIndex !== undefined ? sourceSnapshot?.events[keptIndex] : undefined;
     if (sourceSnapshot && keptIndex !== undefined && keptEvent) {
       setSeekAnchorIndex(keptIndex);
-      setClockState((state) => state ? reduceProgressionPracticeClock(sourceSnapshot, state, {
+      updateClock((state) => state ? reduceProgressionPracticeClock(sourceSnapshot, state, {
         type: "SEEK", status: "stopped",
         absoluteBeat: state.countInBars * (sourceSnapshot.practiceGroupBeats ?? 4) + keptEvent.startBeat,
         anchorBeat: keptEvent.startBeat,
@@ -768,7 +791,7 @@ export function ProgressionVoicingPracticeView({
   useEffect(() => {
     if (!snapshot || !clockState || clockState.bpm === globalBpm) return;
     transportRef.current?.setBpm(globalBpm);
-    setClockState((state) => state && state.bpm !== globalBpm
+    updateClock((state) => state && state.bpm !== globalBpm
       ? reduceProgressionPracticeClock(snapshot, state, { type: "SET_BPM", bpm: globalBpm })
       : state);
   }, [globalBpm, snapshot, clockState]);
@@ -777,7 +800,7 @@ export function ProgressionVoicingPracticeView({
     if (previousRangeSourceRef.current === sourceIdentity) return;
     previousRangeSourceRef.current = sourceIdentity;
     setRangeSelection(emptyVoicingLoopRangeSelection);
-    setClockState(state => state && sourceSnapshot
+    updateClock(state => state && sourceSnapshot
       ? reduceProgressionPracticeClock(sourceSnapshot, state, { type: "SET_LOOP_BOUNDS" })
       : state);
   }, [sourceIdentity, sourceSnapshot]);
@@ -947,7 +970,8 @@ export function ProgressionVoicingPracticeView({
   useEffect(() => {
     if (timelineScale !== effectiveTimelineScale) setTimelineScale(effectiveTimelineScale);
   }, [effectiveTimelineScale, timelineScale]);
-  const playheadX = (projection?.progressionBeat ?? 0) * timelinePixelsPerBeat;
+  const currentBeat = () => snapshot && clockStateRef.current
+    ? projectProgressionPracticeClock(snapshot, clockStateRef.current).progressionBeat : 0;
   // P23-20 L5: the repeated stretch of the strip, in pixels (the cards are laid out by beat from the left).
   const rangeBand = selectedRangeBounds ? {
     left: selectedRangeBounds.startBeat * timelinePixelsPerBeat,
@@ -989,10 +1013,9 @@ export function ProgressionVoicingPracticeView({
     pageTurnHighlightTimerRef.current = setTimeout(() => setPageTurnHighlightIndex(undefined), 350);
   }
   useLayoutEffect(() => {
+    paintRef.current = undefined;
     if (!snapshot || !clockState || !playheadRef.current) return;
     const state = clockState;
-    const request = runtimeRequestRef.current;
-    vl14ProbeRef.current?.effectStarts.push({ at: performance.now(), transportBeat: state.transportBeat, status: state.status, bpm: state.bpm });
     /** VL-14: the sound's position — the last (beat, audio time) pair advanced by the audio clock. */
     const soundBeat = () => {
       const pair = latestTransportRef.current;
@@ -1010,11 +1033,34 @@ export function ProgressionVoicingPracticeView({
       const heard = projectProgressionPracticeClock(snapshot, { ...state, transportBeat: soundBeat().beat });
       return { spanIndex: heard.currentSpanIndex, loop: heard.loopCount, inCountIn: heard.inCountIn };
     };
-    const paint = (absoluteBeat: number, audioNow: number) => {
-      const position = projectProgressionPracticeClock(snapshot, { ...state, transportBeat: absoluteBeat });
+    paintRef.current = (time) => {
+      const { beat: absoluteBeat, audioNow } = soundBeat();
+      const heard = projectProgressionPracticeClock(snapshot, { ...state, transportBeat: absoluteBeat });
       // P25-11 I3-1: a reference comparison only; a card change is applied outside the frame.
-      playAlongFrameRef.current({ spanIndex: position.currentSpanIndex, loop: position.loopCount, inCountIn: position.inCountIn });
-      vl14ProbeRef.current?.frames.push({ at: performance.now(), absoluteBeat, transportBeat: state.transportBeat, progressionBeat: position.progressionBeat, status: state.status, audioNow });
+      playAlongFrameRef.current({ spanIndex: heard.currentSpanIndex, loop: heard.loopCount, inCountIn: heard.inCountIn });
+
+      // Output timestamps can repeat across frames. Advance the display at tempo
+      // and ease small clock errors away. Commands clear the sample for an immediate jump.
+      const previous = visualSample.current;
+      let beat = absoluteBeat;
+      if (previous && time > previous.time && time - previous.time < 100) {
+        const step = (time - previous.time) * state.bpm / 60_000;
+        const predicted = previous.beat + step;
+        const error = absoluteBeat - predicted;
+        if (Math.abs(error) < 0.1) {
+          beat = predicted + Math.max(-step / 4, Math.min(step / 4, error / 8));
+        }
+      }
+      const pair = latestTransportRef.current;
+      if (pair) beat = Math.min(beat, pair.beat + PROGRESSION_PAINT_MAX_EXTRAPOLATION_BEATS);
+      visualSample.current = active && pair && (previous || absoluteBeat > pair.beat)
+        ? { time, beat } : undefined;
+      const position = beat === absoluteBeat ? heard : projectProgressionPracticeClock(snapshot, { ...state, transportBeat: beat });
+      if (nextWaitRef.current && active && currentEvent && auditionedIndex === undefined) {
+        const label = remainingBeatsLabel(Math.max(0, currentEvent.startBeat + currentEvent.durationBeats - position.progressionBeat));
+        if (nextWaitRef.current.textContent !== label) nextWaitRef.current.textContent = label;
+      }
+      vl14ProbeRef.current?.frames.push({ at: performance.now(), absoluteBeat: beat, transportBeat: clockStateRef.current?.transportBeat ?? state.transportBeat, progressionBeat: position.progressionBeat, status: state.status, audioNow });
       const playheadPx = position.progressionBeat * timelinePixelsPerBeat;
       if (playheadRef.current) playheadRef.current.style.transform = `translateX(${playheadPx}px)`;
       // VL-13 B: the fill and the head are the same value, so the fill moves every frame too.
@@ -1029,28 +1075,31 @@ export function ProgressionVoicingPracticeView({
         if (target !== undefined) animateTimelinePageTurn(target, position.currentSpanIndex);
       }
     };
-    paint(soundBeat().beat, soundBeat().audioNow);
-    if (state.status !== "running" && state.status !== "count-in" || typeof requestAnimationFrame !== "function") return;
+    if (!active || !visualSample.current) paintRef.current(performance.now());
+  });
+
+  useLayoutEffect(() => {
+    const state = clockStateRef.current;
+    if (!active || !state || typeof requestAnimationFrame !== "function") return;
+    vl14ProbeRef.current?.effectStarts.push({ at: performance.now(), transportBeat: state.transportBeat, status: state.status, bpm: state.bpm });
     let frame = 0;
-    const tick = () => {
-      if (request !== runtimeRequestRef.current) return;
-      const sound = soundBeat();
-      paint(sound.beat, sound.audioNow);
+    const tick = (time: number) => {
+      paintRef.current?.(time);
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [clockState, snapshot, timelinePixelsPerBeat]);
+  }, [active]);
   const allEventsPlayable = Boolean(plan && snapshot?.spans.length)
     && plan!.events.every((resolution) => resolution.status === "SUPPORTED");
   const currentGroup = Math.floor((projection?.progressionBeat ?? 0) / practiceGroupBeats) + 1;
 
   useEffect(() => {
-    setFingeringEditorOpen(false);
+    if (fingeringEditorOpen) setFingeringEditorOpen(false);
   }, [currentEvent?.id, selection]);
 
   useEffect(() => {
-    if (active) setAuditionedIndex(undefined);
+    if (active && auditionedIndex !== undefined) setAuditionedIndex(undefined);
   }, [active, transportCurrentIndex]);
 
   useLayoutEffect(() => {
@@ -1164,7 +1213,7 @@ export function ProgressionVoicingPracticeView({
     const anchorBeat = selectedRangeBounds?.startBeat ?? snapshot.events[seekAnchorIndex]?.startBeat ?? 0;
     const started = reduceProgressionPracticeClock(snapshot, ready, { type: "START" });
     // START resets the clock to zero; apply the selected card anchor afterwards.
-    setClockState(anchorBeat > 0 && !selectedRangeBounds
+    updateClock(anchorBeat > 0 && !selectedRangeBounds
       ? reduceProgressionPracticeClock(snapshot, started, {
         type: "SEEK", status: runtimeCountInBars > 0 ? "count-in" : "running",
         absoluteBeat: runtimeCountInBars > 0 ? 0 : anchorBeat, anchorBeat,
@@ -1194,7 +1243,7 @@ export function ProgressionVoicingPracticeView({
         loopBounds: selectedRangeBounds,
         onLoopBoundsActivated(bounds, rangeStartBeat) {
           if (runtimeRequestRef.current !== request) return;
-          setClockState((state) => state
+          updateClock((state) => state
             ? reduceProgressionPracticeClock(snapshot, state, { type: "SET_LOOP_BOUNDS", bounds,
               startBeat: rangeStartBeat, status: state.status === "paused" ? "paused" : state.status === "count-in" ? "count-in" : "running" })
             : state);
@@ -1210,20 +1259,33 @@ export function ProgressionVoicingPracticeView({
           // Keep the pair even while the clock is paused: the paint reads it.
           // Syncs from a stopped runtime epoch must not feed it (VL-07: the
           // playhead returns to 0 on stop).
+          const previous = latestTransportRef.current;
           latestTransportRef.current = { beat: absoluteBeat, time: audioTime };
-          setClockState((state) => {
-            if (!state) return state;
-            const next = reduceProgressionPracticeClock(snapshot, state, { type: "SYNC_TRANSPORT", absoluteBeat });
-            vl14ProbeRef.current?.syncs.push({ at, beat: absoluteBeat, time: audioTime, before: state.transportBeat, after: next.transportBeat, statusBefore: state.status, statusAfter: next.status, lookAhead: context.lookAhead, contextTime: context.currentTime, outputLatency: raw.outputLatency ?? 0 });
-            return next;
-          });
+          // Reset interpolation at a new anchor. Leave all DOM reads and writes to
+          // the layout effect / frame, outside the transport’s synchronous seek path.
+          if (!previous || absoluteBeat < previous.beat || absoluteBeat - previous.beat > PROGRESSION_PAINT_MAX_EXTRAPOLATION_BEATS) {
+            visualSample.current = undefined;
+          }
+          const state = clockStateRef.current;
+          if (!state) return;
+          const next = reduceProgressionPracticeClock(snapshot, state, { type: "SYNC_TRANSPORT", absoluteBeat });
+          vl14ProbeRef.current?.syncs.push({ at, beat: absoluteBeat, time: audioTime, before: state.transportBeat, after: next.transportBeat, statusBefore: state.status, statusAfter: next.status, lookAhead: context.lookAhead, contextTime: context.currentTime, outputLatency: raw.outputLatency ?? 0 });
+          if (next === state) return;
+          clockStateRef.current = next;
+          const before = projectProgressionPracticeClock(snapshot, state);
+          const after = projectProgressionPracticeClock(snapshot, next);
+          if (state.status !== next.status || before.currentSpanIndex !== after.currentSpanIndex
+            || before.loopCount !== after.loopCount
+            || Math.floor(before.progressionBeat / practiceGroupBeats) !== Math.floor(after.progressionBeat / practiceGroupBeats)) {
+            setClockState(next);
+          }
         },
       });
     } catch {
       if (runtimeRequestRef.current !== request) return;
       latestTransportRef.current = undefined;
       transportRef.current?.stop();
-      setClockState((state) => state
+      updateClock((state) => state
         ? reduceProgressionPracticeClock(snapshot, state, { type: "STOP" })
         : state);
       setRuntimeError(text.playbackErrorBody);
@@ -1247,13 +1309,13 @@ export function ProgressionVoicingPracticeView({
     setAuditionedIndex(undefined);
     const result = transportRef.current?.seek?.(eventIndex);
     if (result) {
-      setClockState((state) => state ? reduceProgressionPracticeClock(snapshot, state, {
+      updateClock((state) => state ? reduceProgressionPracticeClock(snapshot, state, {
         type: "SEEK", status: result.status, absoluteBeat: result.absoluteBeat, anchorBeat,
       }) : state);
       return;
     }
     if (clockState.status !== "ready" && clockState.status !== "stopped") return;
-    setClockState((state) => state ? reduceProgressionPracticeClock(snapshot, state, {
+    updateClock((state) => state ? reduceProgressionPracticeClock(snapshot, state, {
       type: "SEEK", status: "stopped", absoluteBeat: state.countInBars * practiceGroupBeats + anchorBeat, anchorBeat,
     }) : state);
   }
@@ -1286,7 +1348,7 @@ export function ProgressionVoicingPracticeView({
       if (transportRef.current?.setLoopBounds?.(bounds)) return;
     }
     setSeekAnchorIndex(next.active?.first ?? 0);
-    setClockState(state => state ? reduceProgressionPracticeClock(snapshot, state,
+    updateClock(state => state ? reduceProgressionPracticeClock(snapshot, state,
       { type: "SET_LOOP_BOUNDS", bounds }) : state);
   }
 
@@ -1297,7 +1359,7 @@ export function ProgressionVoicingPracticeView({
     if ((status === "running" || status === "count-in" || status === "paused")
       && transportRef.current?.setLoopBounds?.(undefined)) return;
     setSeekAnchorIndex(0);
-    setClockState(state => state ? reduceProgressionPracticeClock(snapshot, state,
+    updateClock(state => state ? reduceProgressionPracticeClock(snapshot, state,
       { type: "SET_LOOP_BOUNDS" }) : state);
   }
 
@@ -1353,7 +1415,7 @@ export function ProgressionVoicingPracticeView({
         ?? [...snapshot.spans].reverse().find((span) => span.startBeat <= pauseBeat);
     // `transport.seekBeat` only moves the position while paused: it does not attack the card.
     const moved = soundingSpan === undefined ? undefined : transportRef.current?.seekBeat?.(soundingSpan.startBeat);
-    setClockState((state) => {
+    updateClock((state) => {
       if (!state) return state;
       if (moved && soundingSpan !== undefined) {
         return reduceProgressionPracticeClock(snapshot, state, {
@@ -1373,7 +1435,7 @@ export function ProgressionVoicingPracticeView({
     try {
       const resumed = await transportRef.current?.resume() ?? false;
       if (runtimeRequestRef.current !== request) return;
-      setClockState((state) => state
+      updateClock((state) => state
         ? reduceProgressionPracticeClock(snapshot, state, { type: "RESUME" })
         : state);
       if (!resumed) await launchRuntime(clockState.transportBeat, clockState.bpm);
@@ -1396,7 +1458,7 @@ export function ProgressionVoicingPracticeView({
     try {
       const restarted = await transportRef.current?.restart() ?? false;
       if (runtimeRequestRef.current !== request) return;
-      setClockState((state) => state
+      updateClock((state) => state
         ? reduceProgressionPracticeClock(snapshot, state, { type: "RESTART" })
         : state);
       if (!restarted) {
@@ -1414,7 +1476,7 @@ export function ProgressionVoicingPracticeView({
     runtimeRequestRef.current += 1;
     latestTransportRef.current = undefined;
     transportRef.current?.stop();
-    setClockState((state) => state
+    updateClock((state) => state
       ? reduceProgressionPracticeClock(snapshot, state, { type: "STOP" })
       : state);
     setRuntimeError(text.playbackErrorBody);
@@ -1430,7 +1492,7 @@ export function ProgressionVoicingPracticeView({
     runtimeRequestRef.current += 1;
     auditionRequestRef.current += 1;
     transportRef.current?.stop();
-    setClockState((state) => {
+    updateClock((state) => {
       if (!state) return state;
       const reset = reduceProgressionPracticeClock(snapshot, state, { type: v2 ? "STOP_RESET" : "STOP" });
       return v2 ? reduceProgressionPracticeClock(snapshot, reset,
@@ -1454,7 +1516,7 @@ export function ProgressionVoicingPracticeView({
       runtimeRequestRef.current += 1;
       latestTransportRef.current = undefined;
       transportRef.current?.stop();
-      setClockState((state) => state
+      updateClock((state) => state
         ? reduceProgressionPracticeClock(snapshot, state, { type: "STOP" })
         : state);
       setRuntimeError(text.playbackErrorBody);
@@ -1634,7 +1696,7 @@ export function ProgressionVoicingPracticeView({
       {onBackToPicker ? <button type="button" className="lv-vl-back" data-testid="voicing-loop-back" aria-label="練習する進行へ戻る" onClick={onBackToPicker}>‹ <span className="lv-vl-back-label">練習する進行</span></button> : null}
       {practiceCandidate?.title ? <b className="lv-vl-head-title">{practiceCandidate.title}</b> : null}
       {practiceFacts ? <span className="lv-vl-head-facts">{practiceFacts}</span> : null}
-      {!midiConnection.connected ? <span className="lv-vl-head-no-midi lv-tip-host text-amber-200" data-testid={inline ? undefined : "voicing-loop-play-along-no-midi"}
+      {!connected ? <span className="lv-vl-head-no-midi lv-tip-host text-amber-200" data-testid={inline ? undefined : "voicing-loop-play-along-no-midi"}
         >{practiceFacts && !inline ? "・ MIDI 未接続" : "MIDI 未接続"}
         <HoverTip placement="bottom">MIDI 鍵盤がつながっていません。弾き合わせは、つなぐと使えます</HoverTip></span> : null}
     </>
@@ -1795,7 +1857,7 @@ export function ProgressionVoicingPracticeView({
                 {currentCardNote ? <p className="mt-0.5 min-w-0 text-[11px] leading-4 text-[var(--lv-text-secondary)]" data-testid="voicing-loop-current-card-note">{currentCardNote}</p> : null}
                 <p className="sr-only" aria-live="polite" aria-atomic="true">{currentEvent ? displayChordLabel(currentEvent.chord.label) : restLabel}</p>
                 <div className="mt-1 h-1 overflow-hidden rounded bg-[var(--lv-border)]" aria-hidden="true">
-                  <div ref={currentProgressRef} data-testid="voicing-loop-current-progress" className="h-full bg-[var(--lv-accent)]" style={{ width: `${Math.round((projection?.chordProgress ?? 0) * 100)}%` }} />
+                  <div ref={currentProgressRef} data-testid="voicing-loop-current-progress" className="h-full bg-[var(--lv-accent)]" style={{ width: "0%" }} />
                 </div>
                 {/* P25 V7: 覚える / 思い出す share one place. 思い出す keeps the hands' height (an empty copy, no notes) and
                     shows the dashed 「思い出して弾く」 frame over it (見本 Motion.dc.html の 4). */}
@@ -1851,7 +1913,7 @@ export function ProgressionVoicingPracticeView({
                     aria-label={"次のコードの詳細"}>
                   <div className="flex items-center justify-between gap-2">
                     <p className="lv-section-kicker">{text.next}</p>
-                    <span className="text-xs font-semibold text-[var(--lv-text-muted)]" data-testid="voicing-loop-next-wait">
+                    <span className="text-xs font-semibold text-[var(--lv-text-muted)]" ref={nextWaitRef} data-testid="voicing-loop-next-wait">
                       {remainingBeatsLabel(nextWaitBeats)}
                     </span>
                   </div>
@@ -1969,14 +2031,14 @@ export function ProgressionVoicingPracticeView({
               <div className="relative" style={{ width: `${snapshot.lengthBeats * timelinePixelsPerBeat}px` }}>
                 <div className="relative mt-1 flex h-3 cursor-pointer overflow-hidden rounded bg-[var(--lv-bg)]" data-testid="voicing-loop-overview"
               role="button" tabIndex={0} aria-label={"進行の全体図から移動"}
-              onClick={seekFromOverviewClick} onContextMenu={(event) => markRangeFromTimeline(event, "overview")} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); seekToBeat((projection?.progressionBeat ?? 0), "overview"); } }}>
+              onClick={seekFromOverviewClick} onContextMenu={(event) => markRangeFromTimeline(event, "overview")} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); seekToBeat(currentBeat(), "overview"); } }}>
               {Array.from({ length: totalGroups }, (_, index) => (
                 <span key={index} className={`h-full flex-1 border-r border-[var(--lv-bg)] ${index < currentGroup - 1 ? "lv-vl-progress-done" : index === currentGroup - 1 ? "bg-[var(--lv-accent)]" : "bg-slate-700"}`} />
               ))}
                 </div>
                 <div className="flex h-5 cursor-pointer border-b border-[var(--lv-border)] text-[10px] text-[var(--lv-text-muted)]" data-testid="voicing-loop-ruler"
                   role="button" tabIndex={0} aria-label={"目盛りから移動"}
-                  onClick={seekFromTimelineClick} onContextMenu={(event) => markRangeFromTimeline(event, "ruler")} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); seekToBeat(projection?.progressionBeat ?? 0, "ruler"); } }}>
+                  onClick={seekFromTimelineClick} onContextMenu={(event) => markRangeFromTimeline(event, "ruler")} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); seekToBeat(currentBeat(), "ruler"); } }}>
                   {Array.from({ length: totalGroups }, (_, index) => (
                     <span key={index} className="shrink-0 border-l border-[var(--lv-border)] pl-1" style={{ width: `${Math.min(practiceGroupBeats, snapshot.lengthBeats - index * practiceGroupBeats) * timelinePixelsPerBeat}px` }}>{index + 1}</span>
                   ))}
@@ -1992,7 +2054,7 @@ export function ProgressionVoicingPracticeView({
                   data-testid="voicing-loop-playhead"
                   ref={playheadRef}
                   className="pointer-events-none absolute inset-y-1 left-0 z-10 w-0.5 bg-[var(--lv-accent)] shadow-[0_0_12px_rgba(59,224,206,0.75)]"
-                  style={{ transform: `translateX(${playheadX}px)` }}
+                  style={{ transform: "translateX(0px)" }}
                 >
                   <span data-testid="voicing-loop-playhead-marker" className="absolute left-1/2 top-0 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--lv-accent)] shadow-[0_0_10px_rgba(59,224,206,0.85)]" />
                 </span>
@@ -2318,10 +2380,10 @@ export function ProgressionVoicingPracticeView({
               </Button>
               {/* V411-02 §4-2-2: 弾き合わせ keeps its chip whether or not a keyboard is connected (the words change). */}
               <Button size="sm" variant="secondary" className="lv-choice lv-tip-host"
-                aria-pressed={playAlongPreference.on} disabled={!midiConnection.connected}
+                aria-pressed={playAlongPreference.on} disabled={!connected}
                 onClick={() => changePlayAlong({ on: !playAlongPreference.on })}>
                 弾き合わせ
-                <HoverTip placement="top" end className="lv-tip-wrap">{midiConnection.connected
+                <HoverTip placement="top" end className="lv-tip-wrap">{connected
                   ? "演奏をリアルタイムで判定します"
                   : "MIDI 鍵盤をつなぐと、演奏をリアルタイムで判定できます"}</HoverTip>
               </Button>
@@ -2335,7 +2397,7 @@ export function ProgressionVoicingPracticeView({
       )}
     </div>
   );
-}
+});
 
 /**
  * P23-20 L3: a chord's degree in the key as it is shown (Ⅱm7), with the role colour of the key.

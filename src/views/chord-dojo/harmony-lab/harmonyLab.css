@@ -787,28 +787,6 @@ section.hl .hl-card[data-hidden] .dojo-endless-chord { color: var(--dojo-muted);
   min-width: 0;
 }
 .hl-map-progress { display: none; }
-/* No remembered practice yet: the warm-up alone takes the band's whole width. */
-.hl-map-rail[data-resume="false"] .hl-map-cof { grid-column: 1 / -1; }
-.hl-map-resume {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--dojo-accent) 45%, var(--dojo-border));
-  border-radius: 12px;
-  background: var(--dojo-surface);
-}
-.hl-map-resume .hl-kicker { font-size: 11.5px; font-weight: 400; color: var(--dojo-muted); }
-.hl-map-resume-what {
-  margin: 8px 0 2px;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.45;
-  color: #f2f6fc;
-}
-.hl-map-resume-meta { margin: 0; font-size: 12px; color: var(--dojo-muted); }
 .hl-map-cof {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -1380,7 +1358,6 @@ section.hl .hl-unit-card[data-status="mastered"] {
 section.hl .hl-unit-card[data-status="mastered"]:hover,
 section.hl .hl-unit-card[data-status="mastered"]:focus-visible { border-color: transparent; }
 /* F15: the rail's two filled buttons are the mock's 38px, full-width primary. */
-section.hl .hl-map-resume .hl-primary,
 section.hl .hl-map-cof-today .hl-primary {
   width: 100%;
   min-height: 38px;
@@ -1389,14 +1366,11 @@ section.hl .hl-map-cof-today .hl-primary {
   font-size: 13px;
   font-weight: 700;
 }
-section.hl .hl-map-resume .hl-primary { margin-top: 12px; }
 section.hl .hl-map-cof-today .hl-primary { margin-top: 8px; }
 /* V410-01: both rail buttons answer the pointer with the accent frame, a pale accent wash and accent words. */
-section.hl .hl-map-resume .hl-primary,
 section.hl .hl-map-cof-today .hl-primary {
   transition: background-color 160ms var(--lv-ease-out), border-color 160ms var(--lv-ease-out), color 160ms var(--lv-ease-out);
 }
-section.hl .hl-map-resume .hl-primary:hover,
 section.hl .hl-map-cof-today .hl-primary:hover {
   border-color: var(--lv-accent);
   background: var(--lv-accent-soft);
@@ -1507,8 +1481,6 @@ section.hl .hl-wheel-key[aria-pressed="true"] { background: var(--dojo-accent); 
  *    and taller parts when the drill still fits without scrolling (`data-roomy`); otherwise the compact values stay.
  * =================================================================================================================== */
 .hl-map-rail { align-items: stretch; }
-section.hl .hl-map-resume .hl-primary { margin-top: auto; }
-.hl-map-resume-meta { margin-bottom: 12px; }
 section.hl .hl-staff .dojo-score svg { max-height: 100%; }
 
 /* data-roomy: set by useRoomyStage (821px or taller, and only while the stage still fits without scrolling). */
@@ -1913,7 +1885,7 @@ section.hl.hl-cof .hl-strip[data-kind="scale"] .hl-card[data-current] .dojo-card
   font-weight: 700;
 }
 /* the step's cards come in together when the step turns (upwards: a sideways move would widen the row's scroll) */
-section.hl.hl-cof .hl-cards { animation: hl-cof-enter 280ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+section.hl .tt-cards, section.hl .lp-cards, section.hl.hl-cof .hl-cards { animation: hl-cof-enter 280ms cubic-bezier(0.2, 0.9, 0.3, 1); }
 @keyframes hl-cof-enter {
   0% { opacity: 0; transform: translateY(8px); }
   100% { opacity: 1; transform: translateY(0); }
@@ -1994,7 +1966,7 @@ section.hl.hl-cof .hl-keyboard svg { height: var(--hl-key-height, 150px); }
   section.hl.hl-cof .hl-strip { flex: 0 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  section.hl.hl-cof .hl-cards, section.hl .hl-card[data-miss], section.hl.hl-cof .hl-wheel-key[data-next] { animation: none; }
+  section.hl .tt-cards, section.hl .lp-cards, section.hl.hl-cof .hl-cards, section.hl .hl-card[data-miss], section.hl.hl-cof .hl-wheel-key[data-next] { animation: none; }
 }
 
 /* ---- V420: 練習画面（S2） ---------------------------------------------------------------------------------------- */
@@ -2031,7 +2003,7 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .dojo .hl-map-head .hl-pill-button:disabled { cursor: default; opacity: 0.45; }
 
 /* V440: the 10-triad warm-up and the shared 12-key complete dialog. */
-.tt-warmup{display:flex;flex-direction:column;gap:10px;min-height:640px}
+.tt-warmup{display:flex;flex-direction:column;gap:10px}
 .tt-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .tt-head h1{margin:0;font-size:17px;font-weight:700}
 .tt-keys{display:flex;gap:3px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
@@ -2097,14 +2069,11 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .hl-daily-today b{font-size:18px;color:#f2f6fc}
 .hl-daily-card .hl-cof-strip,.hl-daily-card .hl-legend{position:relative;z-index:2}
 .hl-daily-card .hl-cof-strip button{position:relative;z-index:2}
-.hl-map-resume .hl-card-hit{z-index:1}
 @media (max-width:1320px){.hl-daily-top{flex-direction:column;gap:8px}.hl-daily-today{align-items:flex-start}}
 
 /* V440: below 1680px the two day cards share one row (the resume band above them); at 1680px+ they stack in the rail. */
 @media (max-width:1679px){
   .hl-map-rail{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .hl-map-resume{grid-column:1/-1}
-  .hl-map-rail[data-resume="false"] .hl-map-cof{grid-column:auto}
 }
 
 /* The whole-card button must be a paint-free layer: the UA button face otherwise covers the card's words. */
@@ -2118,10 +2087,9 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .hl-daily-card .hl-cof-strip{position:relative;z-index:1;pointer-events:none}
 .hl-daily-card .hl-cof-strip li{pointer-events:auto}
 .hl-daily-card .hl-legend{position:relative;z-index:1;pointer-events:none}
-.hl-map-resume>*:not(.hl-card-hit){position:relative;z-index:1;pointer-events:none}
 
 /* V440: the practice's five fixed bands; the keyboard takes every pixel that is left. */
-.tt-warmup{height:calc(100dvh - 96px);min-height:560px;gap:8px;overflow:hidden}
+.tt-warmup{gap:8px}
 .tt-head{flex-wrap:nowrap;min-height:30px}
 .tt-head-space{flex:1}
 .tt-head-row{display:flex;align-items:center;gap:8px;min-height:30px}
@@ -2161,19 +2129,15 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .tt-tip{font-size:11px;color:#f2c14e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tt-clear{height:48px;min-height:48px;padding:4px 9px;flex-wrap:nowrap;overflow:hidden}
 .tt-clear-note{font-size:11px;color:var(--lv-text-muted);white-space:nowrap}
-.tt-keyboard{flex:1;min-height:150px;display:flex;flex-direction:column;gap:2px}
+.tt-keyboard{display:flex;flex-direction:column;gap:2px}
 .tt-keyboard-head{min-height:26px;flex-wrap:nowrap;overflow:hidden}
 .tt-brackets{display:flex;align-items:center;justify-content:space-between;font-size:10px;line-height:1;padding:0 2px;height:11px}
 .tt-brackets span{position:relative;padding-top:3px}
 .tt-brackets span::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;border-radius:1px}
 .tt-brackets span[data-hand=left]{color:#f59e0b}.tt-brackets span[data-hand=left]::before{background:#f59e0b}
 .tt-brackets span[data-hand=right]{color:#22d3ee}.tt-brackets span[data-hand=right]::before{background:#22d3ee}
-.tt-keyboard>div:last-child{flex:1;min-height:0}
 @media (max-height:760px){.tt-card{height:100px}.tt-warmup{gap:6px}.tt-now{min-height:34px}.tt-clear{height:44px;min-height:44px}}
 
-/* V440: keep the five bands inside 1280x720; the keyboard gives back the last 20px. */
-.tt-warmup{height:calc(100dvh - 112px)}
-@media (max-height:760px){.tt-warmup{height:calc(100dvh - 108px)}}
 .tt-frame{height:10px}.tt-frame i[data-kind=frame]{background:#9ca3af}.tt-frame i[data-kind=inner]{background:#ffffff}.tt-frame i[data-kind=off]{background:#334155}
 .tt-card-top{gap:6px}.tt-card-inv{margin-left:auto}
 .tt-card-fn{font-size:10px}
@@ -2237,7 +2201,7 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .hl-warmup-card{--warmup:var(--hl-warmup-cof);display:flex;flex-direction:column;gap:8px;border-top:3px solid var(--warmup);background:var(--dojo-surface,#0c1622)}
 .hl-warmup-card[data-tone="tt"]{--warmup:var(--hl-warmup-tt)}
 .hl-warmup-card[data-tone="lp"]{--warmup:var(--hl-warmup-loop)}
-.hl-warmup-inner{display:flex;flex-direction:column;gap:8px;min-width:0;pointer-events:none;position:relative;z-index:1}
+.hl-warmup-inner{display:flex;flex:1;width:100%;flex-direction:column;gap:8px;min-width:0;pointer-events:none;position:relative;z-index:1}
 .hl-warmup-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
 .hl-warmup-kicker{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px;color:var(--dojo-muted);min-height:20px}
 .hl-warmup-kicker b{color:var(--warmup);font-size:11.5px;font-weight:700}
@@ -2248,9 +2212,10 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .hl-warmup-card h2{margin:0;font-size:15px;font-weight:700;color:#f2f6fc;display:flex;align-items:center;gap:7px}
 .hl-warmup-card h2::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--warmup);flex:none}
 .hl-warmup-card p{margin:0;font-size:12px;line-height:1.55;color:var(--dojo-muted)}
-.hl-warmup-card .hl-cof-strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:4px}
-.hl-warmup-card .hl-cof-strip li{min-height:42px}
-.hl-warmup-card .hl-cof-strip button{min-height:40px}
+.hl-warmup-card p:not(.hl-legend){min-height:3.1em}
+.hl-map-cof.hl-warmup-card .hl-cof-strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:auto}
+.hl-warmup-card .hl-cof-strip li{height:52px;padding:0}
+.hl-warmup-card .hl-cof-strip button{height:100%}
 .hl-warmup-card .hl-legend{margin-top:2px}
 /* V440-REL: V440-U2 §3.3 — on hover and on Tab into the whole-card button the day card lightens to --lv-well-hover and
    draws a 1px inner line in its own colour; the border stays. The hit layer stays paint-free (the generic .dojo button:hover fill). */
@@ -2259,12 +2224,11 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .hl-warmup-card .hl-card-hit:focus-visible{outline:2px solid var(--warmup);outline-offset:2px}
 .hl-pill-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
 .hl-pill-dot[data-tone="cof"]{background:var(--hl-warmup-cof)}.hl-pill-dot[data-tone="tt"]{background:var(--hl-warmup-tt)}.hl-pill-dot[data-tone="lp"]{background:var(--hl-warmup-loop)}
-.hl-pair-strip li{padding:0!important}
-.hl-pair-strip button{display:grid!important;grid-template-rows:1fr 1fr;width:100%;padding:0!important;gap:0!important}
-.hl-pair-strip span{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px!important;font-weight:700;line-height:20px}
+.hl-map-cof .hl-pair-strip button{display:grid;grid-template-rows:1fr 1fr;width:100%;gap:0}
+.hl-pair-strip span{position:relative;padding:0 11px 0 2px;text-align:center;line-height:24px;white-space:nowrap}
 .hl-pair-strip span+span{border-top:1px solid var(--dojo-border)}
 .hl-pair-strip span[data-freshness="fresh"]{background:#0f2428;color:#fff}
-.hl-pair-strip span i{font-style:normal;font-weight:400;color:var(--dojo-muted);font-size:10px}
+.hl-pair-strip span i{position:absolute;right:1px;width:9px;font-style:normal;font-weight:400;color:var(--dojo-muted);font-size:9px}
 .hl-pair-strip span[data-freshness="fresh"] i{color:var(--dojo-accent)}
 .hl-pair-strip span[data-freshness="stale"] i{color:#f2c14e}
 
@@ -2273,13 +2237,12 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 /* V440-U2: three day cards share one row below 1680px. */
 @media (max-width:1679px){
   .hl-map-rail{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .hl-map-resume{grid-column:1/-1}
   .hl-warmup-card{min-width:0}
 }
 @media (max-width:1679px){.hl-warmup-card p:not(.hl-legend){display:block}}
 
 /* V440-U2: the 24-key loop practice. Six bands, fixed heights; only the keyboard takes the spare height. */
-.lp-warmup{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 112px);min-height:560px;overflow:hidden;--lh:#f59e0b;--rh:#22d3ee}
+.lp-warmup{display:flex;flex-direction:column;gap:8px;--lh:#f59e0b;--rh:#22d3ee}
 .lp-head{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:30px;overflow:hidden}
 .lp-head h1{margin:0;font-size:17px;font-weight:700;white-space:nowrap}
 .lp-title-bar{width:4px;height:16px;border-radius:2px;background:var(--hl-warmup-loop);flex:none}
@@ -2331,7 +2294,7 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .lp-wrong{padding:2px 9px;border-radius:99px;background:#3a2f12;color:#f2c14e;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lp-now-space{flex:1}
 .lp-streak{color:#f2c14e;font-size:12px;min-width:70px;text-align:right;white-space:nowrap}
-.lp-keyboard{display:flex;flex-direction:column;gap:4px;flex:1;min-height:190px}
+.lp-keyboard{display:flex;flex-direction:column;gap:4px}
 .lp-keyboard-head{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-height:26px;overflow:hidden;font-size:12px}
 .lp-keyboard-space{flex:1}
 .lp-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
@@ -2345,7 +2308,7 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 @keyframes lp-card-hit{0%{box-shadow:0 0 0 0 rgb(66 216 198/.9);transform:scale(1.03)}100%{box-shadow:0 0 0 11px rgb(66 216 198/0);transform:scale(1)}}
 @keyframes lp-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 @media (max-width:1100px){.lp-modenote{display:none}.lp-row .hl-toggle{min-width:74px}.lp-card{height:118px}.lp-card-name{font-size:13px}.lp-card-fingers{font-size:10px}}
-@media (max-height:760px){.lp-warmup{height:calc(100dvh - 108px);gap:6px}.lp-card{height:124px}.lp-now{height:36px;min-height:36px}.lp-keyboard{min-height:180px}}
+@media (max-height:760px){.lp-warmup{gap:6px}.lp-card{height:124px}.lp-now{height:36px;min-height:36px}}
 @media (prefers-reduced-motion:reduce){.lp-card[data-miss],.lp-card[data-flash],.lp-track button[data-flash]{animation:none}}
 
 /* V440-U2: the 24-key dialog's double ring and the practice-coloured kicker. */
@@ -2424,3 +2387,13 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 .tt-miss .tt-tip{color:var(--lv-text-muted);font-weight:600}
 .tt-now-wrong{border-color:var(--lv-border)}
 .hl-daily-card .hl-legend{justify-content:flex-start;gap:2px 12px}
+
+.hl .hl-model{min-width:132px;justify-content:center;gap:6px;flex-shrink:0}
+.hl .hl-model svg{width:16px;height:16px}
+.hl [data-model] [data-next-guide]{stroke-width:3px;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 5px white) drop-shadow(0 0 8px rgb(255 255 255/.65))}
+.hl [data-model] [data-midi-note]:has([data-next-guide]) rect[fill-opacity]{fill-opacity:.86}
+.hl button.hl-model[aria-pressed=true]{
+  --lv-primary-hover-bg:var(--dojo-accent);
+  --lv-primary-hover-text:#06221f;
+  background:var(--dojo-accent);border-color:var(--dojo-accent);color:#06221f;font-weight:700;
+}

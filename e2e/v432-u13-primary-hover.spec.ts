@@ -200,3 +200,19 @@ test("U13 Bass Practice: the purple 続ける keeps a purple frame; the stage's 
   expect((await face(resume)).border).toBe(PURPLE);
   await page.getByTestId("bass-home-resume").screenshot({ path: `${SHOTS}/u13-hover-purple-bass-resume.png` });
 });
+
+for (const kind of ["tt", "lp"]) {
+  test("U13 " + kind + " model button stays above the keyboard and uses the shared hover", async ({ page }) => {
+    await openDojo(page);
+    await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+    await page.getByTestId(kind === "tt" ? "map-tt-key-0" : "map-lp-pair-0").click();
+    const button = page.locator("." + kind + "-keyboard-head .hl-model");
+    await expect(button).toHaveAccessibleName("お手本を聴く");
+    const actions = await sweep(page, kind + " practice");
+    expect(actions.some(item => item.name.includes("お手本を聴く"))).toBe(true);
+    const model = (await button.boundingBox())!;
+    const keyboard = (await page.locator("[data-key-bed]").boundingBox())!;
+    expect(model.y + model.height).toBeLessThanOrEqual(keyboard.y);
+    expect(model.x + model.width).toBeCloseTo(keyboard.x + keyboard.width, 0);
+  });
+}

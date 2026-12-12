@@ -109,6 +109,9 @@ export function progressionVoicingPracticeE2eFixture(search: string): Progressio
     return oneSelection("source-midi", { ...base, fingerprint: "public-vl10-distant",
       events: [{ ...first, voicing: { kind: "source-midi", midiNotes: [36, 40, 84, 88] } }, ...base.events.slice(1)] });
   }
+  if (status === "smooth-16") {
+    return oneSelection("source-midi", snapshot("source-midi", "maj7", true, true, 16, 4, 120));
+  }
   if (status === "long-song") {
     return oneSelection("source-midi", snapshot("source-midi", "maj7", true, true, 128));
   }

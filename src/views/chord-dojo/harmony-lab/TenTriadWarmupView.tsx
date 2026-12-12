@@ -1,10 +1,13 @@
+import { tallMarkScale } from "../tallKeyHeight";
+import { useWarmupLayout, WarmupHeader, WarmupProgress, WarmupPhrase, WarmupNext } from "./WarmupLayout";
+import { setHarmonyLabFile, useHarmonyLabFile } from "./harmonyLabFileStore";
 import { Check } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SegmentedControl } from "../../../components/ui";
 import { Button } from "../../../components/ui";
 import { MidiRequiredNotice } from "../../../components/MidiRequiredNotice";
 import { PracticeKeyboard } from "../../../components/practice/PracticeKeyboard";
-import { useGlobalBpm } from "../../../components/GlobalBpmProvider";
+import { ModelButton, useWarmupModel, warmupPosition } from "./WarmupModel";
 import type { MidiConnectionView } from "../../../liveMidi/connectionView";
 import { defaultLiveMidiStore } from "../../../liveMidi/defaultLiveMidiStore";
 import { liveMidiService } from "../../../liveMidi/liveMidiService";
@@ -12,7 +15,7 @@ import { heldNotes } from "../../../domain/liveMidi";
 import { runtimeHarmonyLabRepository } from "../../../domain/harmonyLab/records";
 import type { HarmonyKey, HarmonyLabFile } from "../../../domain/harmonyLab/types";
 import {
-  TEN_TRIAD_KEYS, TEN_TRIADS, type TenTriadMode, type TenTriadHand, type TenTriadRepeats,
+  TEN_TRIAD_KEYS, TEN_TRIADS, tenTriadOrder, type TenTriadMode, type TenTriadHand, type TenTriadRepeats,
   type TenTriadSession, createTenTriadSession, judgeTenTriadChord, judgeTenTriadNoteOn,
   nextTenTriadKey, tenTriadArpeggioIndices, tenTriadCurrentNotes,
   tenTriadExpected, tenTriadInputCount, tenTriadReachedTwelve, tenTriadTodayClearKeys, tenTriadsForKey,
@@ -20,10 +23,11 @@ import {
 } from "../../../domain/harmonyLab/tenTriads";
 import { harmonyKeyName, formatNoteNameWithOctave } from "../../../domain/harmonyLab/spelling";
 import { flowStreak, flowStreakHit, flowStreakMiss, readFlowAuto, writeFlowAuto, FLOW_AUTO_MS } from "./harmonyLabFlow";
-import { useHarmonyLabAudio } from "./harmonyLabAudio";
+import { triadModel } from "./warmupModelPlayback";
 import { WarmupCompleteDialog } from "./WarmupCompleteDialog";
 import { DojoBackButton } from "../DojoBackButton";
 import "./harmonyLab.css";
+import "./warmupLayout.css";
 
 export interface TenTriadWarmupViewProps {
   readonly initialKey: HarmonyKey;
@@ -52,9 +56,9 @@ const orderOptions = [
 ] as const;
 
 function keyboardRange(notes: readonly number[]) {
-  let min = Math.min(48, ...notes);
-  let max = Math.max(84, ...notes);
-  while (min < 48) { min += 12; max += 12; }
+  let min = Math.min(48, Math.floor((Math.min(...notes) - 6) / 12) * 12);
+  let max = Math.max(min + 48, ...notes);
+  while (min < 36) { min += 12; max += 12; }
   while (max > 96) { min -= 12; max -= 12; }
   return { minMidiNote: Math.max(0, min), maxMidiNote: Math.min(127, max) };
 }
@@ -82,18 +86,8 @@ function todayKey(): string {
 }
 
 export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
-  const audio = useHarmonyLabAudio();
-  const { bpm: commonBpm } = useGlobalBpm();
-  const beatMs = 60_000 / commonBpm;
-  const [file, setFile] = useState<HarmonyLabFile>();
-  const [viewportHeight, setViewportHeight] = useState(() => typeof window === "undefined" ? 720 : window.innerHeight);
-  useEffect(() => {
-    const resize = () => setViewportHeight(window.innerHeight);
-    window.addEventListener("resize", resize);
-    return () => window.removeEventListener("resize", resize);
-  }, []);
-  const keyHeight = Math.max(180, Math.min(540, viewportHeight - 500));
-  const [error, setError] = useState<string>();
+  const { model, step, stop, toggle } = useWarmupModel("ten-triads-model");
+  const { file, error } = useHarmonyLabFile();
   const [today, setToday] = useState(todayKey);
   const [order, setOrder] = useState<"chromatic" | "cof">("chromatic");
   const [mode, setMode] = useState<ViewMode>("arpeggio");
@@ -125,19 +119,13 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
   const key = session.key;
   const keyName = harmonyKeyName(key);
   const triads = useMemo(() => tenTriadsForKey(key), [key]);
-  const current = triads[session.triadIndex] ?? triads[0]!;
+  const { preview, currentCard, noteInCard, progressCard } = warmupPosition(model, step, session.triadIndex, session.stepIndex);
+  const chord = mode === "chord";
+  const current = triads[currentCard] ?? triads[0]!;
   const expected = tenTriadExpected(session);
   const currentNotes = tenTriadCurrentNotes(session);
   const todayKeys = useMemo(() => tenTriadTodayClearKeys(records, today), [records, today]);
   const recommended = useMemo(() => nextTenTriadKey(key, order, records, today), [key, order, records, today]);
-
-  const load = useCallback(() => {
-    let alive = true;
-    runtimeHarmonyLabRepository().load().then((loaded) => { if (alive) setFile(loaded); })
-      .catch(() => { if (alive) setError("和声ラボの記録を読めませんでした。この記録はそのまま保持しています。"); });
-    return () => { alive = false; };
-  }, []);
-  useEffect(load, [load]);
 
   useEffect(() => {
     const onVisibility = () => { if (document.visibilityState === "visible") setToday(todayKey()); };
@@ -147,7 +135,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
   }, []);
 
   const restart = useCallback((next: Partial<Pick<TenTriadSession, "key">> = {}, options: { readonly eligible?: boolean } = {}) => {
-    audio.stop();
+    stop();
     setCompleted(false);
     completedRef.current = false;
     recordedRef.current = false;
@@ -162,7 +150,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
       sessionId: id(),
       sessionEligible: options.eligible ?? true,
     }));
-  }, [audio]);
+  }, [stop]);
 
   const startWith = useCallback((next: { mode?: ViewMode; hand?: ViewHand; repeats?: TenTriadRepeats; key?: HarmonyKey }) => {
     const nextMode = next.mode ?? mode;
@@ -210,6 +198,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
         const down = event.status === 144 && event.data2 > 0;
         const up = event.status === 128 || (event.status === 144 && event.data2 === 0);
         if (down) {
+          stop();
           heldRef.current.add(event.data1);
           setHeldCount(heldRef.current.size);
           if (sessionRef.current.mode === "arpeggio") {
@@ -229,7 +218,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
       }
     });
     return () => { unsubscribe(); clearJudge(); };
-  }, []);
+  }, [stop]);
 
   useEffect(() => {
     if (!props.connected) {
@@ -249,7 +238,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
     setDialog(reachedTwelve);
     runtimeHarmonyLabRepository().recordTenTriadCompletion({ key, sessionId: session.sessionId })
       .then((loaded) => {
-        setFile(loaded);
+        setHarmonyLabFile(loaded);
         onRecordedRef.current?.(loaded);
         setToday(todayKey());
         const nowCleared = tenTriadTodayClearKeys(loaded.tenTriadKeys, todayKey());
@@ -296,27 +285,6 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [completed, dialog, recommended.key, restart]);
 
-  const playModel = () => {
-    const model = tenTriadsForKey(key);
-    const steps: number[][] = [];
-    if (mode === "chord") {
-      for (const triad of model) {
-        const right = [...triad.notes];
-        const left = right.map((note) => note - 12);
-        steps.push(hand === "left" ? left : hand === "right" ? right : [...left, ...right]);
-      }
-    } else {
-      const indices = tenTriadArpeggioIndices(repeats);
-      for (const triad of model) {
-        for (const index of indices) {
-          const note = triad.notes[index]!;
-          steps.push(hand === "both" ? [note - 12, note] : hand === "left" ? [note - 12] : [note]);
-        }
-      }
-    }
-    void audio.playSequence("ten-triads-model", steps, { gapMs: mode === "chord" ? beatMs * 2 : beatMs / 3 });
-  };
-
   const leftNotes = current.notes.map((note) => note - 12);
   const rightNotes = [...current.notes];
   const fingerLabels = useMemo(() => {
@@ -340,10 +308,10 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
     ...(hand === "left" ? [] : [rightNotes[0]!, rightNotes[3]!]),
   ])];
   const nextNotes = mode === "chord" ? [] : hand === "left" ? [expected.lh] : hand === "right" ? [expected.rh] : [expected.lh, expected.rh];
-  const range = keyboardRange([...current.notes, ...currentNotes]);
+  const range = keyboardRange([...leftNotes, ...rightNotes, ...currentNotes]);
   const steps = mode === "chord" ? 1 : tenTriadArpeggioIndices(repeats).length;
   const inputsDone = completed ? tenTriadInputCount(mode, repeats) : Math.min(tenTriadInputCount(mode, repeats), session.triadIndex * steps + (mode === "chord" ? 0 : session.stepIndex));
-  const sequenceIndices = mode === "chord" ? [0, 1, 2, 3] : tenTriadArpeggioIndices(repeats);
+  const sequenceIndices = chord ? [0, 1, 2, 3] : tenTriadArpeggioIndices(repeats);
   const vocabulary = hand === "both" ? "両手で" : hand === "right" ? "右手で" : "左手で";
   const missText = mode === "chord"
     ? `${vocabulary} ${current.noteNames.map((name) => name.replace(/-?\d+$/, "")).join("・")} を同時に押さえます`
@@ -352,52 +320,57 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
       : `${hand === "right" ? "右手" : "左手"}で ${formatNoteNameWithOctave(hand === "right" ? expected.rh : expected.lh, key)} を弾きます`;
   const total = tenTriadInputCount(mode, repeats);
 
+  const { stage, keyHeight } = useWarmupLayout(!!file, props.connected);
+  if (!file) return <section className="dojo hl">
+    <DojoBackButton label="和声ラボ" onBack={props.onBack} />
+    {error && <p role="status" className="hl-error">{error}</p>}
+  </section>;
   return (
-    <section className="dojo hl tt-warmup" data-testid="ten-triad-warmup" data-key={key} data-mode={mode} data-hand={hand}>
-      <div className="tt-head">
-        <DojoBackButton label="和声ラボ" onBack={props.onBack} />
-        <h1>10トライアドウォームアップ</h1>
-        <span className="tt-head-space" />
-        <span className="tt-today-legend"><b aria-hidden="true">✓</b> 今日クリア</span>
-      </div>
+    <section ref={stage} className="dojo hl wu tt-warmup" data-preview={preview || undefined} data-testid="ten-triad-warmup" data-key={key} data-mode={mode} data-hand={hand}>
+      <WarmupHeader kind="tt" onBack={props.onBack}
+        heading={<h1>10トライアドウォームアップ</h1>}
+        restart={() => restart()}>
+        <SegmentedControl size="compact" label="弾き方" options={modeOptions} value={mode} onChange={(value) => startWith({ mode: value })} />
+        <SegmentedControl size="compact" label="手" options={handOptions} value={hand} onChange={(value) => startWith({ hand: value })} />
+        <SegmentedControl size="compact" label="反復" options={repeatOptions.map((option) => ({ ...option, disabled: mode === "chord" }))} value={`${repeats}`} onChange={(value) => startWith({ repeats: Number(value) as TenTriadRepeats })} />
+        <button type="button" className="hl-toggle" data-testid="tt-fingering" aria-pressed={fingeringOn} onClick={() => setFingeringOn((on) => !on)}>運指 {fingeringOn ? "ON" : "OFF"}</button>
+      </WarmupHeader>
       <div className="tt-head-row">
         <ol className="tt-keys" aria-label="12キーの選択">
-          {TEN_TRIAD_KEYS.map((item) => {
+          {tenTriadOrder(order).map((item) => {
             const cleared = todayKeys.has(item);
             return <li key={item}><button type="button" data-c={cleared || undefined} aria-pressed={item === key} aria-label={`${harmonyKeyName(item)}${cleared ? "・今日クリア" : ""}`} data-testid={`tt-key-${item}`} onClick={() => restart({ key: item })}><span>{harmonyKeyName(item)}</span>{cleared ? <i aria-hidden="true"><Check size={16} /></i> : null}</button></li>;
           })}
         </ol>
         <SegmentedControl size="compact" label="並び" options={orderOptions} value={order} onChange={(value) => { setOrder(value); restart(); }} />
       </div>
-
       {!props.connected ? <MidiRequiredNotice view={props.midiView} compact description="実技判定と記録には MIDI 接続が必要です。試聴と確認はこのまま使えます。" /> : null}
       {error ? <p role="status" className="hl-muted">{error}</p> : null}
+      <WarmupProgress kind="tt" title={keyName + " の10トライアド"} done={inputsDone} total={total} today={todayKeys.size} playing={!!model} />
 
-      <div className="tt-row">
-        <SegmentedControl size="compact" label="弾き方" options={modeOptions} value={mode} onChange={(value) => startWith({ mode: value })} />
-        <SegmentedControl size="compact" label="手" options={handOptions} value={hand} onChange={(value) => startWith({ hand: value })} />
-        <SegmentedControl size="compact" label="反復" options={repeatOptions.map((option) => ({ ...option, disabled: mode === "chord" }))} value={`${repeats}`} onChange={(value) => startWith({ repeats: Number(value) as TenTriadRepeats })} />
-        <button type="button" className="hl-toggle" data-testid="tt-fingering" aria-pressed={fingeringOn} onClick={() => setFingeringOn((on) => !on)}>運指 {fingeringOn ? "ON" : "OFF"}</button>
-        <Button variant="secondary" size="sm" onClick={() => restart()}>最初から</Button>
-        <span className="hl-pill tt-count" data-testid="tt-inputs">入力 {inputsDone} / {total}</span>
-      </div>
-
-      <ol className="tt-cards" aria-label="10個のトライアド">
+      <ol key={`${key}/${mode}/${hand}`} className="tt-cards" aria-label="10個のトライアド">
         {triads.map((triad, index) => {
           const intervals = TEN_TRIADS[index]!.intervals;
-          const dotCount = mode === "chord" ? 0 : tenTriadArpeggioIndices(repeats).length;
-          return <li key={triad.symbol + index}><button type="button" className="tt-card" data-role={triad.role} data-active={index === session.triadIndex || undefined} data-done={index < session.triadIndex || completed || undefined} data-miss={index === session.triadIndex && session.wrong || undefined} data-testid={`tt-card-${index}`} onClick={() => void audio.playSequence(`tt-card:${index}`, Array.from({ length: 6 }, (_, step) => [triad.notes[[0, 1, 2, 3, 2, 1][step]!]!]), { gapMs: beatMs / 3 })}>
+          const dotCount = chord ? 0 : sequenceIndices.length;
+          const active = index === currentCard;
+          const practice = preview && !completed && index === session.triadIndex;
+          const dotIndex = active ? noteInCard : practice ? session.stepIndex : -1;
+          return <li key={triad.symbol + index}><button type="button" className="tt-card" data-role={triad.role}
+            aria-label={`${triad.symbol} を試聴`} aria-pressed={preview && active} aria-current={practice ? "step" : undefined}
+            data-active={active || undefined} data-done={index < progressCard || (completed && (!model || preview)) || undefined}
+            data-miss={!model && active && session.wrong || undefined} data-testid={`tt-card-${index}`}
+            onClick={() => toggle(triadModel(session, index))}>
             <span className="tt-card-top"><span className="tt-card-degree">{displayTenTriadDegree(triad.degreeLabel)}</span><span className="tt-card-inv">{triad.inversion}</span></span>
-            <b>{triad.symbol}</b>
+            <b data-long={triad.symbol.length > 7 || undefined}>{triad.symbol}</b>
             <span className="tt-frame" aria-hidden="true">
-              {Array.from({ length: 13 }, (_, cell) => <i key={cell} data-kind={cell === 0 || cell === 12 ? "frame" : intervals.includes(cell) ? "inner" : "off"} />)}
+              {Array.from({ length: 13 }, (_, cell) => <i key={cell} data-sounding={active && noteInCard >= 0 && (chord ? intervals.includes(cell) : intervals[sequenceIndices[noteInCard]!] === cell) || undefined} data-kind={cell === 0 || cell === 12 ? "frame" : intervals.includes(cell) ? "inner" : "off"} />)}
             </span>
-            <span className="tt-dots" data-count={dotCount}>{Array.from({ length: dotCount }, (_, dot) => <i key={dot} data-on={index === session.triadIndex && dot <= session.stepIndex || undefined} />)}</span>
+            <span className="tt-dots" data-count={dotCount}>{Array.from({ length: dotCount }, (_, dot) => <i key={dot} data-on={dot <= dotIndex || undefined} />)}</span>
           </button></li>;
         })}
       </ol>
 
-      {completed ? <div className="tt-clear" data-show="true" data-testid="tt-clear-band">
+      {completed && !model ? <div className="tt-clear" data-show="true" data-testid="tt-clear-band">
         <b>{clean ? "ノーミスで完走" : "完走"}</b>
         <span className="hl-muted">{`${keyName} の 10 個`}</span>
         <span className="tt-clear-space" />
@@ -405,52 +378,63 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
         <Button variant={auto ? "primary" : "secondary"} size="sm" aria-pressed={auto} onClick={() => { const next = !auto; setAuto(next); writeFlowAuto(next); }}>自動で次へ</Button>
         <span className="tt-clear-note">{recommended.due ? null : "12 キーすべて今日クリアしています"}</span>
         <Button variant="primary" size="sm" className="hl-continue" onClick={() => restart({ key: recommended.key })}>{`次は ${harmonyKeyName(recommended.key)} →`}<span className="tt-enter">Enter</span></Button>
-      </div> : <div className={`tt-now${session.wrong ? " tt-now-wrong" : ""}`} data-testid="tt-now" data-miss={session.wrong && heldCount > 0 || undefined}>
-        <b>{current.symbol}</b>
-        <span className="tt-note-row" aria-label="このトライアドの音">
-          {sequenceIndices.map((noteIndex, index) => <span key={index} className="tt-note-chip" data-state={mode === "chord" ? "now" : index < session.stepIndex ? "done" : index === session.stepIndex ? "now" : "todo"}>{current.noteNames[noteIndex]!.replace(/-?\d+$/, "")}</span>)}
-        </span>
-        <span className="tt-now-space" />
-        {session.wrong ? <span className="tt-miss" role="status">{heldCount > 0 ? <b className="hl-feedback-badge" data-status="wrong">もう一度</b> : null}<span className="tt-tip">{missText}</span></span> : null}
-        {tip ? <span className="tt-tip" role="status">{tip}</span> : null}
-        {streak >= 2 ? <span className="tt-streak" data-testid="tt-streak">{streak} 連続</span> : <span className="tt-streak" />}
+      </div> : <div className={`tt-now${!model && session.wrong ? " tt-now-wrong" : ""}`} data-testid="tt-now" data-miss={!model && session.wrong && heldCount > 0 || undefined}>
+        <div className="wu-current">
+          <strong data-long={current.symbol.length > 5 || undefined}>{current.symbol}</strong>
+          <span>{displayTenTriadDegree(current.degreeLabel)} {current.inversion === "基本" ? "基本形" : current.inversion === "1転" ? "第1転回形" : "第2転回形"}</span>
+        </div>
+        <WarmupPhrase triads notes={sequenceIndices.map(i => current.noteNames[i]!.replace(/-?\d+$/, ""))}
+          hand={hand} active={noteInCard} chord={chord && noteInCard >= 0} fingering={fingeringOn}
+          left={sequenceIndices.map(i => current.leftFingers[i]!)} right={sequenceIndices.map(i => current.rightFingers[i]!)} />
+        {preview
+          ? <WarmupNext label={completed ? "練習完了" : "練習位置"} value={completed ? keyName : triads[session.triadIndex]!.symbol} />
+          : <WarmupNext label={triads[currentCard + 1] ? "次のコード" : "次のキー"}
+              value={triads[currentCard + 1]?.symbol ?? harmonyKeyName(recommended.key)} />}
+        <div className="wu-feedback">
+          {!model && session.wrong ? <span className="tt-miss" role="status">{heldCount > 0 ? <b className="hl-feedback-badge" data-status="wrong">もう一度</b> : null}<span className="tt-tip">{missText}</span></span> : null}
+          {tip ? <span className="tt-tip" role="status">{tip}</span> : null}
+          {streak >= 2 ? <span className="tt-streak" data-testid="tt-streak">{streak} 連続</span> : <span className="tt-streak" />}
+        </div>
       </div>}
 
-      <div className="tt-keyboard" data-stage-fit-end="true">
+      <div className="tt-keyboard" data-model={model ? true : undefined} data-stage-fit-end="true">
         <div className="tt-keyboard-head">
           <span className="hl-muted"><i className="tt-dot" data-hand="left" aria-hidden="true" />左手</span>
           <span className="hl-muted"><i className="tt-dot" data-hand="right" aria-hidden="true" />右手</span>
-          <span className="hl-muted">濃い色が内側の 2 音、薄い色がオクターブの枠、白い縁が次に弾く鍵</span>
+          <span className="hl-muted">濃い色が内側の 2 音、薄い色がオクターブの枠、白い縁が{model ? "鳴っている鍵" : "次に弾く鍵"}</span>
           <span className="tt-keyboard-space" />
-          <Button variant="secondary" size="sm" onClick={playModel}>お手本を聴く</Button>
+          <ModelButton playing={!!model} onClick={() => toggle(triadModel(session))} />
         </div>
         <div className="tt-bracket-lines" aria-hidden="true">
           {hand !== "right" ? <span data-hand="left" style={bracketSpan(leftNotes, range)}><b>左手の枠 5–1</b></span> : null}
           {hand !== "left" ? <span data-hand="right" style={bracketSpan(rightNotes, range)}><b>右手の枠 1–5</b></span> : null}
         </div>
-        <PracticeKeyboard
-          appearance="dojo"
-          hideLegend
-          compactSummary
-          octaveConvention="scientific"
-          colorGuideHands
-          guideTint
-          showGuideDots={false}
-          fillHeight
-          frameNotes={frameNotes}
-          nextGuideNotes={nextNotes}
-          range={range}
-          guideNotes={guideAll}
-          leftHandGuideNotes={guideLeft}
-          rightHandGuideNotes={guideRight}
-          allowedPitchClasses={[]}
-          requiredPitchClasses={[]}
-          interactionMode="neutral-monitor"
-          level={1}
-          matchState={completed ? "match" : "empty"}
-          {...(fingerLabels === undefined ? {} : { fingerLabels })}
-          dojoHeight={keyHeight}
-        />
+        <div data-key-bed>
+          <PracticeKeyboard
+            appearance="dojo"
+            hideLegend
+            compactSummary
+            octaveConvention="scientific"
+            colorGuideHands
+            guideTint
+            showGuideDots={false}
+            fillHeight
+            frameNotes={frameNotes}
+            nextGuideNotes={model ? step?.pitches ?? [] : nextNotes}
+            range={range}
+            guideNotes={guideAll}
+            leftHandGuideNotes={guideLeft}
+            rightHandGuideNotes={guideRight}
+            allowedPitchClasses={[]}
+            requiredPitchClasses={[]}
+            interactionMode="neutral-monitor"
+            level={1}
+            matchState={completed ? "match" : "empty"}
+            {...(fingerLabels === undefined ? {} : { fingerLabels })}
+            dojoHeight={keyHeight}
+            {...(keyHeight > 150 ? { markScale: tallMarkScale(keyHeight * 128 / 150) } : {})}
+          />
+        </div>
       </div>
 
       {dialog ? <WarmupCompleteDialog kind="ten-triads" title="全部のキーで、10 個のトライアドを弾き切りました" count={120} unit="トライアド" keys={TEN_TRIAD_KEYS.map((item) => harmonyKeyName(item))} onClose={() => setDialog(false)} onAgain={() => { setDialog(false); restart({ key: TEN_TRIAD_KEYS[0]! }); }} onNext={() => { setDialog(false); props.onBack(); }} /> : null}

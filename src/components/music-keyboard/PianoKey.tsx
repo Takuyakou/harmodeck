@@ -18,6 +18,7 @@ interface PianoKeyProps {
   heldBass: boolean;
   guideHand?: PianoGuideHand;
   fingerLabel?: string;
+  fingerBadges?: boolean;
   accidentalStyle: NoteAccidentalStyle;
   concealNoteName?: boolean;
   appearance?: "default" | "dojo";
@@ -59,6 +60,7 @@ export const PianoKey = memo(function PianoKey({
   heldBass,
   guideHand,
   fingerLabel,
+  fingerBadges = false,
   accidentalStyle,
   concealNoteName = false,
   appearance = "default",
@@ -110,7 +112,9 @@ export const PianoKey = memo(function PianoKey({
       {isNextGuide ? <rect data-next-guide x={x + 1.5} y={1.5} width={Math.max(0, width - 3)} height={Math.max(0, height - 3)} fill="none" stroke="#ffffff" strokeWidth={2.5} rx={black ? 3 : 4}/> : null}
       {resultMark !== undefined ? <ResultMarkGlyph mark={resultMark} black={black} cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 7 : 9) * markScale}/> : null}
       {isGuide && showGuideDots && resultMark === undefined ? <circle data-answer-marker aria-hidden="true" cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 5 : 6) * markScale} fill={missingGuide || commonRing ? "none" : answerColor} stroke={missingGuide || commonRing ? answerColor : "#0a1019"} strokeWidth={2} opacity={commonRing ? 0.75 : undefined} strokeDasharray={missingGuide ? "3 2" : undefined}/> : null}
-      <FingerLabel label={fingerLabel} geometry={geometry} hand={guideHand} dojo scale={markScale}/>
+      {fingerBadges && guideHand && fingerLabel && /^[1-5]$/.test(fingerLabel)
+        ? <FingerBadge label={fingerLabel} geometry={geometry} hand={guideHand} active={isNextGuide} />
+        : <FingerLabel label={fingerLabel} geometry={geometry} hand={guideHand} dojo scale={markScale}/>}
       {isSustained ? <line aria-hidden="true" x1={x+3} x2={x+width-3} y1={height-10} y2={height-10} stroke="#8bd7ff" strokeWidth={2}/> : null}
       {label && !black ? <text data-c-label={label} x={x+width/2} y={height-4} textAnchor="middle" fontSize={10} fill="#45536a">{label}</text> : null}
     </g>;
@@ -242,6 +246,22 @@ function ResultMarkGlyph({ mark, black, cx, cy, r }: { mark: "hit" | "wrong" | "
   </g>;
 }
 const whiteMarkY=(height:number,black:boolean,scale:number)=>height-(black?15:24)*scale+(black||scale<=1?0:(scale-1)*20);
+
+function FingerBadge({ label, geometry, hand, active }: {
+  label: string; geometry: PianoKeyGeometry; hand: PianoGuideHand; active: boolean;
+}) {
+  const { x, width, height, black } = geometry;
+  const cx = x + width / 2;
+  // On a white key use the space below the black keys and above the octave label.
+  const cy = black ? height * 0.65 : (Math.round(height * 80 / 128) + height - 14) / 2;
+  const radius = Math.max(1, Math.min(width / 2 - 2, black ? 12 : 15, height * 0.10));
+  const color = hand === "left" ? "#ffb856" : "#54d6f1";
+  return <g data-finger-badge={hand} pointerEvents="none">
+    <circle cx={cx} cy={cy} r={radius} fill="#101b29" stroke={active ? "#fff" : color} strokeWidth={active ? 2 : 1} />
+    <text data-finger-label={label} x={cx} y={cy} fontSize={Math.round(radius * 1.4)}
+      textAnchor="middle" dominantBaseline="central" fontWeight={800} fill={color}>{label}</text>
+  </g>;
+}
 
 /** The production finger-label renderer is shared by both keyboard appearances. */
 function FingerLabel({label,geometry,hand,dojo=false,scale=1}:{label?:string;geometry:PianoKeyGeometry;hand?:PianoGuideHand;dojo?:boolean;scale?:number}){

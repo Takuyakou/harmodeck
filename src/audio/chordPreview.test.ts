@@ -38,6 +38,8 @@ const tone = vi.hoisted(() => {
 
   /** The gain at the end of an instrument's chain: what is brought down when a preview is stopped. */
   class Gain extends AudioNode {
+    get blockTime() { return 128 / context.sampleRate; }
+
     /** The level the gain was made at; the pan depth starts at 0 and the attack fade at 1. */
     initialValue: number | undefined;
     gain = {
@@ -692,8 +694,10 @@ describe("chord preview instruments", () => {
     for (const sampler of active) expect(sampler.releaseAll).toHaveBeenCalled();
     // not thrown away on the spot: the gain at the end of the chain is brought to zero over 30 ms, and a timer throws it away 80 ms later
     expect(output.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 0.03);
-    // V431z §1: the value is held (not cancelled back to where a running ramp started).
-    expect(output.gain.cancelAndHoldAtTime).toHaveBeenCalled();
+    // V450-REL: book both actions ahead of the render thread, still silent by 30 ms.
+    const start = 2 * 128 / 48_000;
+    expect(output.gain.cancelAndHoldAtTime).toHaveBeenCalledWith(start);
+    for (const sampler of active) expect(sampler.releaseAll).toHaveBeenCalledWith(start);
     for (const sampler of active) expect(sampler.dispose).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(79);
     for (const sampler of active) expect(sampler.dispose).not.toHaveBeenCalled();

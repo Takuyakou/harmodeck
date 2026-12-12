@@ -34,6 +34,7 @@ export interface PianoKeyboardVisualizerProps {
   interactionMode?: "practice" | "neutral-monitor";
   centerWhenFitted?: boolean;
   fingerLabels?: ReadonlyMap<number, string>;
+  fingerBadges?: boolean;
   layout?: "default" | "wide-61" | "wide-88";
   hideLegend?: boolean;
   /** P23-32 K1: fill the box's remaining height (only the wide 88-key layout). */
@@ -103,6 +104,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   interactionMode = "practice",
   centerWhenFitted = false,
   fingerLabels,
+  fingerBadges = false,
   layout = "default",
   hideLegend = false,
   fillHeight = false,
@@ -282,6 +284,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                       : undefined
                   : undefined}
                 fingerLabel={showGuide ? fingerLabels?.get(key.note) : undefined}
+                fingerBadges={fingerBadges}
                 accidentalStyle={accidentalStyle}
                 concealNoteName={concealNoteNames}
                 appearance={appearance}
@@ -324,6 +327,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                       : undefined
                   : undefined}
                 fingerLabel={showGuide ? fingerLabels?.get(key.note) : undefined}
+                fingerBadges={fingerBadges}
                 accidentalStyle={accidentalStyle}
                 concealNoteName={concealNoteNames}
                 appearance={appearance}

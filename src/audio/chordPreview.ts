@@ -681,8 +681,14 @@ function fadeOutPreviewInstrument(fadeSeconds: number): void {
     return;
   }
   const now = Tone.immediate();
-  rampOutputGain(output, 0, now, now + Math.max(0.005, fadeSeconds), true);
-  retired.releaseAll(now);
+  // V450-REL: the audio thread can advance a render quantum between reading
+  // currentTime and receiving the ramp. A late ramp skips its first samples
+  // and steps the gain. Book two quanta ahead, keeping the original end time.
+  const duration = Math.max(0.005, fadeSeconds);
+  const lead = Math.min(2 * output.blockTime, duration / 2);
+  const start = now + lead;
+  rampOutputGain(output, 0, start, now + duration, true);
+  retired.releaseAll(start);
   const fading = {
     instrument: retired,
     timer: globalThis.setTimeout(() => disposeFadingInstrument(fading), PREVIEW_STOP_RETIRE_MS),

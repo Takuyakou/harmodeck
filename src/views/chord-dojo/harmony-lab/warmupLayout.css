@@ -1,0 +1,198 @@
+/* The score, phrase and keyboard share the same vertical positions across both warm-ups. */
+section.wu {
+  --score-height: clamp(98px, 14.5vh, 168px);
+  --phrase-height: clamp(112px, 16vh, 180px);
+  --lh: #ffb856;
+  --rh: #54d6f1;
+  --accent: var(--dojo-accent);
+  gap: clamp(7px, 1.15vh, 16px);
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.wu > * { flex-shrink: 0 }
+.wu .wu-row,.wu-progress,.wu-today,.wu-feedback,.wu-next span {
+  display: flex; align-items: center; gap: 10px; white-space: nowrap;
+}
+/* The original Dojo headings and mode hint use the Harmony Lab styles. */
+.wu .wu-head { min-height: 36px }
+@media (min-width: 1101px) {
+  .wu .wu-learn-note { display: none }
+}
+.wu .wu-reset { margin-left: auto }
+.wu .wu-row { min-height: 34px; overflow: visible; gap: 8px }
+.wu .wu-row .hl-toggle { min-width: 78px; padding: 0 7px }
+.wu .tt-head-row,.wu .lp-track { height: 34px }
+.wu .tt-keys { display: grid; grid-template-columns: repeat(12,1fr); gap: 6px }
+.wu .tt-keys button,.wu .lp-track button { width: 100%; height: 32px; font-size: 14px; background: #101b29; padding: 0; color: #d0dbea }
+.wu .lp-track { gap: 0; align-items: center }
+.wu .lp-track button:nth-child(odd) { border-radius: 7px 0 0 7px; border-right: none }
+.wu .lp-track button:nth-child(even) { width: calc(100% - 5px); border-radius: 0 7px 7px 0; border-left: none; font-size: 12px }
+.wu .lp-track button[data-swap]::before { content: ""; height: 3px; bottom: 1px; width: 14px }
+.wu .lp-track button[data-next] { border: 1px dashed var(--accent) }
+.wu .tt-keys button[aria-pressed=true],.wu .lp-track button[aria-pressed=true] {
+  color: #06221f; background: var(--accent); border: 1px solid var(--accent); border-radius: 6px;
+}
+.wu .tt-keys button:hover:not([aria-pressed=true]),.wu .lp-track button:hover:not([aria-pressed=true]) { background: #203346 }
+.wu-progress { min-height: 28px; gap: 16px; color: #acbdd0; font-size: 13px }
+.wu .wu-progress h2 { font-size: clamp(18px,1.6vw,26px); margin: 0; color: var(--lv-text); line-height: 1.25 }
+.wu-progress b { font-size: 15px; color: var(--lv-text) }
+.wu-progress strong,.wu-today svg { color: var(--accent) }
+.wu-today { margin-left: auto; gap: 6px }
+.wu-meter { display: flex; gap: 3px; width: clamp(104px,13vw,216px) }
+.wu-meter i { flex: 1; height: 5px; background: #29374a; border-radius: 2px; overflow: hidden }
+.wu-meter span { display: block; height: 100%; background: var(--accent) }
+
+/* Keep the overview stationary as the active note advances. */
+.wu .tt-cards,.wu .lp-cards { padding: 0; min-height: 0; height: var(--score-height) }
+.wu .tt-card,.wu .lp-card {
+  position: relative; height: var(--score-height); padding: 8px; background: #101b29;
+  justify-content: space-between; align-items: stretch; gap: 4px; overflow: visible;
+}
+.wu .tt-card[data-active],.wu .lp-card[data-current] {
+  background: #103237; box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent);
+}
+.wu .tt-card[data-active]::after,.wu .lp-card[data-current]::after {
+  content: ""; position: absolute; top: 100%; left: calc(50% - 6px);
+  border: 6px solid transparent; border-top-color: var(--accent);
+}
+.wu .tt-card[data-done],.wu .lp-card[data-done] { opacity: .76 }
+.wu .tt-card[data-role=t] { border-top-color: #f2c14e }
+.wu .tt-card[data-role=sd] { border-top-color: #8bd7ff }
+.wu .tt-card[data-role=sdm] { border-top-color: #f59e0b }
+.wu .tt-card[data-role=d] { border-top-color: #f87171 }
+.wu .tt-card[data-miss],.wu .lp-card[data-miss] { border-color: #f2c14e }
+.wu .tt-card-inv { position: static; font-size: 10px }
+.wu .tt-card b { font-size: clamp(15px,1.16vw,24px); max-width: 100% }
+.wu .tt-card b[data-long] { font-size: clamp(12px,1vw,18px) }
+.wu .tt-frame { height: 15px; align-items: end; gap: 2px }
+.wu .tt-frame i { height: 100% }
+.wu .tt-frame i[data-kind=off] { height: 30%; background: #42526a }
+.wu .tt-frame i[data-kind=frame] { height: 80% }
+.wu .tt-card[data-active] .tt-frame i:not([data-kind=off]) { background: var(--accent) }
+.wu .tt-card[data-active] .tt-frame i[data-sounding] { background: #fff }
+.wu .tt-dots { margin: 0; height: 5px; gap: 2px }
+.wu .lp-cards { gap: 0 }
+.wu .lp-card { border-radius: 0; padding: 9px 6px }
+.wu .lp-card:first-child { border-radius: 10px 0 0 10px }
+.wu .lp-card:last-child { border-radius: 0 10px 10px 0 }
+.wu .lp-card[data-current] { border-radius: 9px }
+.wu .lp-card-top { padding: 0 4px }
+.wu .lp-badge { background: none; padding: 0; font-size: 11px }
+.wu .lp-card-name { display: grid; grid-template-columns: repeat(4,1fr); text-align: center; gap: 0; font-size: clamp(13px,1.2vw,19px) }
+.wu .lp-card-name span[data-state=todo] { color: #d9e6f4 }
+.wu .lp-contour { margin: 0 }
+.wu .lp-contour svg { width: 100%; height: 100%; position: absolute; stroke: #576c86; fill: none; stroke-width: 1.5 }
+.wu [data-current] .lp-contour svg { stroke: var(--accent) }
+.wu .lp-contour i[data-state=todo] { background: #9aafc6 }
+
+/* The mint underline stays on the practice card during a single-card preview. */
+.wu[data-preview] { --preview: #c3abff }
+.wu[data-preview] .wu-progress strong { color: var(--preview) }
+.wu[data-preview] .wu-next { color: var(--accent) }
+.wu[data-preview] :is(.tt-card,.lp-card)[aria-current=step] {
+  box-shadow: inset 0 -3px var(--accent);
+}
+.wu[data-preview] :is(.tt-card,.lp-card)[aria-pressed=true] {
+  --accent: var(--preview);
+  box-shadow: inset 0 0 0 1px var(--preview);
+  border-color: var(--preview); background: #28213f; opacity: 1;
+}
+.wu[data-preview] :is(.tt-card,.lp-card)[aria-current=step][aria-pressed=true] {
+  box-shadow: inset 0 -3px var(--dojo-accent), inset 0 0 0 1px var(--preview);
+}
+.wu[data-preview] .tt-card[data-active] .tt-dots i[data-on],
+.wu[data-preview] .lp-card[data-current] .lp-contour i[data-state=done] {
+  background: var(--preview); border-color: var(--preview);
+}
+.wu[data-preview] .lp-card[data-current] .lp-card-name span[data-state=done] { color: var(--preview) }
+.wu[data-preview] .lp-card[data-current] .lp-card-name span[data-state=current] { text-decoration-color: var(--preview) }
+.wu[data-preview] .lp-card[data-current] .lp-contour i[data-state=current] { box-shadow: 0 0 0 3px #c3abff66 }
+.wu[data-preview] .wu-note[data-state=now] {
+  border-color: var(--preview); color: #dfd1ff; background: #28213f;
+}
+
+/* The phrase stays in the centre regardless of the chord label or the next beat. */
+.wu .tt-now,.wu .lp-now,.wu .tt-clear {
+  height: var(--phrase-height); min-height: var(--phrase-height); padding: 0;
+}
+.wu .tt-now,.wu .lp-now {
+  display: grid; grid-template-columns: 1fr 2.85fr 1fr; grid-template-rows: 1fr 22px;
+  gap: 0 12px; overflow: visible; border: none; background: transparent;
+}
+.wu-current,.wu-next { display: grid; gap: 6px; font-size: 13px; color: #b2bfd1 }
+.wu-current strong { font-size: clamp(34px,3.6vw,68px); color: var(--lv-text); line-height: 1.1; letter-spacing: -.02em }
+.wu-current strong[data-long] { font-size: clamp(22px,2.55vw,46px) }
+.wu-current small { font-size: .5em }
+.wu-next { justify-self: end; text-align: right }
+.wu-next span { gap: 4px; justify-content: end }
+.wu-next strong { font-size: clamp(20px,2vw,34px); line-height: 1.2 }
+.wu-phrase { display: flex; min-width: 0; gap: clamp(4px,.6vw,12px); justify-content: center }
+.wu .wu-note,.wu-labels {
+  min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  flex: 0 1 76px; padding: 5px 0; height: auto; gap: 2px; border: 2px solid transparent;
+  border-radius: 9px; line-height: 1.28; color: var(--lv-text); font-size: clamp(14px,1.24vw,21px);
+  font-weight: 600; background: none;
+}
+.wu-labels { flex-basis: 36px }
+.wu-labels span { font-size: 13px; line-height: inherit; display: flex; align-items: center; min-height: 1.58em }
+.wu-phrase [data-hand=left] { color: var(--lh) }
+.wu-phrase [data-hand=right] { color: var(--rh) }
+.wu-note strong { font-size: clamp(23px,2.15vw,40px); font-weight: 600 }
+.wu .wu-note[data-state=now] { border-color: var(--accent); background: #14373e; box-shadow: none; color: #86f5e7 }
+.wu [data-state=done] strong { color: #8a9ab1 }
+.wu-phrase[data-double] { gap: 3px }
+.wu-phrase[data-double] strong { font-size: clamp(17px,1.6vw,26px) }
+.wu-phrase[data-double] .wu-note:nth-last-child(6) { margin-left: 7px }
+.wu-feedback { grid-column: 1/-1; align-self: center; font-size: 12px; justify-content: flex-end }
+.wu .tt-streak,.wu .lp-streak:empty { min-width: 0; margin: 0 }
+.wu .lp-note { border: 0; padding: 0 }
+.wu .tt-clear { padding: 12px }
+.wu .tt-keyboard,.wu .lp-keyboard { gap: 0 }
+.wu .tt-keyboard-head,.wu .lp-keyboard-head { overflow: visible; gap: 10px }
+.wu .tt-bracket-lines,.wu .lp-bracket-lines { height: 22px; margin: 0 1px 4px }
+.wu .tt-bracket-lines span,.wu .lp-bracket-lines span { bottom: 0; border-width: 1px; height: 8px }
+.wu .tt-bracket-lines b,.wu .lp-bracket-lines b { bottom: 8px; font-size: 12px }
+.wu [data-midi-note]:has([data-next-guide]) rect[fill-opacity] { fill-opacity: .86 }
+.wu [data-next-guide] { stroke-width: 3px; vector-effect: non-scaling-stroke }
+.wu [data-key-bed] [data-finger-label] { font-weight: 700 }
+@media (min-height: 950px) {
+  section.wu { --score-height: 17vh; --phrase-height: 20vh; gap: 1.65vh }
+  .wu .tt-keys button,.wu .lp-track button { height: 36px }
+  .wu .tt-card,.wu .lp-card { padding-block: 14px }
+  .wu .wu-note,.wu-labels { flex-basis: 92px }
+  .wu-labels { flex-basis: 54px }
+}
+@media (max-height: 780px) {
+  section.wu { gap: 6px; --score-height: 95px; --phrase-height: 109px }
+  .wu .wu-note { font-size: 14px; padding: 3px 0 }
+  .wu .wu-note strong { font-size: 23px }
+  .wu .wu-phrase[data-double] strong { font-size: 17px }
+  .wu .tt-card,.wu .lp-card { padding-block: 5px }
+}
+@container (max-width: 960px) {
+  .wu .wu-row { gap: 5px }
+  .wu .wu-row button:not([role=radio]) { padding: 0 6px }
+  .wu .tt-card,.wu .lp-card { padding-inline: 4px }
+  .wu .tt-card b { font-size: 13px }
+  .wu .tt-card-top { gap: 1px }
+  .wu .tt-card-inv { font-size: 9px }
+  .wu .tt-card-degree { font-size: 10px }
+  .wu .tt-dots { gap: 1px }
+  .wu .lp-badge { font-size: 10px }
+  .wu .lp-card-top { padding-inline: 0 }
+  .wu .lp-card-name { font-size: 12px }
+  .wu .lp-track button:nth-child(even) { font-size: 11px }
+  .wu .lp-track button:nth-child(odd) { font-size: 12px }
+  .wu .wu-progress { gap: 8px; font-size: 12px }
+  .wu .wu-phrase[data-double] strong { font-size: 14px }
+  .wu .wu-current,.wu .wu-next { font-size: 12px }
+  .wu .wu-next strong { font-size: 16px }
+  .wu .wu-current strong[data-long] { font-size: 22px }
+}
+@container (max-width: 799px) {
+  .wu .wu-row { flex-wrap: wrap }
+  .wu .wu-meter,.wu .wu-today { display: none }
+  .wu .lp-track { grid-template-columns: repeat(12,1fr); height: auto; gap: 4px 0 }
+  .wu .tt-cards,.wu .lp-cards { overflow-x: auto; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(86px,1fr); height: auto }
+  .wu .wu-current span,.wu .wu-next strong { white-space: normal }
+}

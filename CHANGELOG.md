@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.5.0 - 2026-12-13
+
+- **Harmony Lab**: the ten-triad and 24-key loop models play legato at the common BPM (the button turns into stop, and the sounding keys and card light together); the card rows slide in when the key changes; the keyboard matches the circle of fifths' size, with the chord (beat), note names and both hands' fingering just above it; listening to a card keeps the practice position and shows the two apart; the 24-key loop's keys show large finger numbers in the hand's colour, one number for a repeated finger on the same key; the menu's 前回のつづき is the shared 続きから band (Enter continues), the three key rows share one size and position, and the 24-key loop's corner reads 今日の1キー.
+- **Voicing Loop**: the playhead and the map below move smoothly during playback.
+- **Resume bands**: in Chord Dojo, Bass Practice, Voicing Loop and Harmony Lab, a press anywhere on the 続きから band continues, not only on its button.
+- **Fixes**: opening Harmony Lab no longer flashes zero clear counts; replaying no longer gives a small click.
+- **Data**: v4.4.0 data opens as-is (`harmony-lab-v1.json` stays at `fileVersion` 3, no new storage keys). See [release notes](docs/release/v4.5.0/release-notes.md).
+
 ## 4.4.0 - 2026-12-12
 
 - **Harmony Lab**: the menu is three cards (1 sort out the circle of fifths, 2 spread out the ten triads, 3 close the loop of 24 keys), each with the day's clear per key, the 7-days-or-less / 8-days-or-more (time to review) mark and the clear count; the ten-triad warm-up plays ten triads up and back with the octave frame held (arpeggio or block, right, left or both hands, one or two round trips); the 24-key loop goes round major, relative minor and the next key in the order of the circle of fifths ("memorise" repeats a key, "turn" moves on and records); both show the model, the fingering and the guide switches, and name the hand and the note when you miss; a window congratulates you when all 12 keys (24 keys) are done; the Chord Dojo home's circle-of-fifths warm-up entry moved into the menu.

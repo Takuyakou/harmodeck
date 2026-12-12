@@ -36,6 +36,8 @@ async function playKey(page: Page, keyIndex: number, hand: Loop24Hand = "both") 
 }
 
 async function stageRects(page: Page) {
+  // Measure the settled row, after the intentional 8px entrance transform.
+  await page.locator(".lp-cards").evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)).then(() => undefined));
   return page.evaluate(() => [".lp-head", ".lp-row", ".lp-track", ".lp-cards", ".lp-now", ".lp-keyboard"].map((selector) => {
     const rect = document.querySelector(selector)!.getBoundingClientRect();
     return [selector, Math.round(rect.y * 10) / 10, Math.round(rect.height * 10) / 10];

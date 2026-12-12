@@ -11,6 +11,9 @@ const SCREEN: Record<ResumeBandScreen, { mark: string; accent: string; onAccent:
   vl: { mark: "VL", accent: "#42d8c6", onAccent: "#06221f" },
 };
 
+const resumeAction = (band: HTMLElement) =>
+  band.querySelector<HTMLButtonElement>(".lv-resume-band-action button");
+
 /**
  * P25 V13 (Resume.dc.html 「案」): one 56px row — the mark, 「続きから」 and the title on one line, the facts
  * as small tags, a rule, when it was played, the screen's own part and 「続ける」.
@@ -31,6 +34,15 @@ export function ResumeBand({ screen, testId, label, title, tags, when, note, chi
 }) {
   const tone = SCREEN[screen];
   return <section className={`lv-resume-band lv-resume-band-${screen}`} data-testid={testId} aria-label={label}
+    ref={band => {
+      if (band) band.style.cursor = resumeAction(band)?.matches(":enabled") ? "pointer" : "default";
+    }}
+    onClick={event => {
+      if (event.defaultPrevented || window.getSelection()?.toString()) return;
+      if (event.target instanceof Element && event.target.closest("button,a,input,select,textarea,label,[contenteditable=true]")) return;
+      const action = resumeAction(event.currentTarget);
+      if (action && !action.disabled) action.click();
+    }}
     style={{
       ["--lv-resume-accent" as string]: tone.accent,
       ["--lv-resume-on-accent" as string]: tone.onAccent,
