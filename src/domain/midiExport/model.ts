@@ -184,7 +184,12 @@ export function beatsToTicks(beats: number): number {
   if (!Number.isFinite(beats)) {
     throw new ProgressionMidiExportError("invalid-position", "Beat value must be finite.");
   }
-  return Math.round(beats * PROGRESSION_MIDI_PPQ);
+  // V434-R1 M-13: an SMF delta time is a 28-bit value; a negative or larger tick cannot be written.
+  const ticks = Math.round(beats * PROGRESSION_MIDI_PPQ);
+  if (!Number.isSafeInteger(ticks) || ticks < 0 || ticks > 0x0fffffff) {
+    throw new ProgressionMidiExportError("invalid-position", "Beat value is outside the MIDI tick range.");
+  }
+  return ticks;
 }
 
 function normalizeMidiNotes(notes: readonly number[], eventIndex: number): number[] {
@@ -271,15 +276,16 @@ function validateTimeSignature(timeSignature: MidiExportTimeSignature): void {
 }
 
 function isValidTimeSignature(timeSignature: MidiExportTimeSignature): boolean {
+  // V434-R1 H-26: the numerator is one byte and the denominator is 2^dd, so only these values are writable.
   return Number.isInteger(timeSignature.numerator)
-    && timeSignature.numerator > 0
-    && Number.isInteger(timeSignature.denominator)
-    && timeSignature.denominator > 0
-    && (timeSignature.denominator & (timeSignature.denominator - 1)) === 0;
+    && timeSignature.numerator >= 1
+    && timeSignature.numerator <= 64
+    && [1, 2, 4, 8, 16, 32, 64, 128].includes(timeSignature.denominator);
 }
 
 function validBpm(value: number | undefined): value is number {
-  return Number.isFinite(value) && (value ?? 0) > 0;
+  // V434-R1 H-26: a 24-bit microseconds-per-beat cannot carry an extreme tempo (0 or an overflow).
+  return Number.isFinite(value) && value !== undefined && value >= 20 && value <= 999;
 }
 
 function normalizePitchClass(value: number): number {

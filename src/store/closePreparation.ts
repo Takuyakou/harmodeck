@@ -10,5 +10,12 @@ export function registerClosePreparation(
 }
 
 export function runClosePreparations(): void {
-  for (const preparation of [...preparations]) preparation();
+  // V434-R1 M-12: one failing preparation must not stop the rest (nor the caller's flush).
+  for (const preparation of [...preparations]) {
+    try {
+      preparation();
+    } catch {
+      // A preparation is best effort; the close path keeps going.
+    }
+  }
 }

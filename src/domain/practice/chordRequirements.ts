@@ -44,6 +44,9 @@ const seventhIntervals: Partial<Record<ChordQuality, number>> = {
   min11: 10,
   dom13: 10,
   dom7sus4: 10,
+  // V434-R1 H-36: these two were missing, so a triad or root alone counted as the chord.
+  minMaj7: 11,
+  dom11: 10,
 };
 
 const characteristicIntervals: Partial<Record<ChordQuality, number[]>> = {
@@ -56,6 +59,9 @@ const characteristicIntervals: Partial<Record<ChordQuality, number[]>> = {
   six: [9],
   min6: [9],
   sixNine: [9, 2],
+  // V434-R1 H-36: the interval that makes each of these the chord it names.
+  add13: [9],
+  dom11: [5],
 };
 
 const alteredFifthIntervals: Partial<Record<ChordQuality, number>> = {
@@ -80,10 +86,17 @@ export function buildPracticeChordRequirements(
   chord: ChordSymbol,
   leniency: PracticeLeniency,
 ): PracticeChordRequirements {
-  const all = unique(chordPitchClasses(chord));
+  const bassPc = chord.bass === undefined ? undefined : normalizePc(chord.bass);
+  // V434-R1 H-36: a slash bass outside the chord tones (F/G, Dm7/G) is part of the answer, not a foreign note.
+  const all = unique([
+    ...chordPitchClasses(chord),
+    ...(bassPc === undefined ? [] : [bassPc]),
+  ]);
   const core = unique([
     chord.root,
     ...thirdOrSusIntervals[chord.quality].map((interval) => chord.root + interval),
+    // A power chord is root + fifth; it has neither a third nor a seventh.
+    ...(chord.quality === "power" ? [chord.root + 7] : []),
     ...(seventhIntervals[chord.quality] === undefined
       ? []
       : [chord.root + seventhIntervals[chord.quality]!]),
@@ -101,11 +114,10 @@ export function buildPracticeChordRequirements(
     : leniency === "normal"
       ? unique([...core, ...characteristic])
       : all;
+  // A non-chord slash bass is required in strict and merely optional in easy/normal.
   const optional = all.filter((pitchClass) => !required.includes(pitchClass));
-  const requiredBassPitchClass = leniency === "strict"
-    && chord.bass !== undefined
-    && normalizePc(chord.bass) !== normalizePc(chord.root)
-    ? normalizePc(chord.bass)
+  const requiredBassPitchClass = leniency === "strict" && bassPc !== undefined && bassPc !== normalizePc(chord.root)
+    ? bassPc
     : undefined;
 
   return {

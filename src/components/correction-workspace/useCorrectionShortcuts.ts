@@ -93,6 +93,11 @@ export function useCorrectionShortcuts(options: CorrectionShortcutsOptions) {
       };
       const handled = () => { event.preventDefault(); if (key !== "Enter") releaseFocus(); };
       if (confirm) {
+        // V434-R1 H-43: the confirmation dialog's buttons own Enter; taking it here ran the destructive action
+        // while the safe default (cancel) had the focus.
+        if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+        const active = document.activeElement;
+        if (active instanceof HTMLButtonElement && active.closest('[role="dialog"]')) return;
         if (key === "Enter" && confirm !== "restart") { handled(); runConfirm(); }
         return;
       }

@@ -78,7 +78,6 @@ export interface DojoHomeProps {
   readonly onHarmonyLabResume: (target?: HarmonyLabResumeTarget) => void;
   /** V420 3-2: the home's 今日の確認 starts the same queue the map's 「始める」 does. */
   readonly onHarmonyLabToday: (entry: HarmonyLabEntry) => void;
-  readonly onHarmonyLabCof: () => void;
   readonly onChangeBudget: (minutes: number) => void;
   readonly onChangeReviewLimit: (limit: number) => void;
   /** The source progression changed or disappeared; shown in the one home banner. */
@@ -107,7 +106,6 @@ function HarmonyLabCard(props: {
   readonly onOpen: () => void;
   readonly onResume: (target?: HarmonyLabResumeTarget) => void;
   readonly onToday: (entry: HarmonyLabEntry) => void;
-  readonly onCof: () => void;
 }) {
   const file = props.harmony.state === "ready" ? props.harmony.file : undefined;
   const now = Date.now();
@@ -140,7 +138,6 @@ function HarmonyLabCard(props: {
     <div className="dojo-home-guide-head">
       <h2><button type="button" className="dojo-card-primary" aria-label="和声ラボ" data-focus-key="home:harmony-lab:open" onClick={props.onOpen}>和声ラボ</button></h2>
       <div className="dojo-home-harmony-actions">
-        <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-cof" data-focus-key="home:harmony-lab:cof" onClick={props.onCof}>5度圏ウォームアップ</button>
         <button type="button" className="dojo-home-p20-link" data-testid="home-harmony-lab-map" data-focus-key="home:harmony-lab:map" onClick={props.onOpen}>全ユニット一覧</button>
         <button type="button" className="dojo-home-harmony-go" data-testid="home-harmony-lab-resume" data-focus-key="home:harmony-lab:resume"
           aria-label={today.length > 0 ? "和声ラボの今日の確認を始める" : resume ? "和声ラボを続きから" : "和声ラボを始める"}
@@ -547,7 +544,7 @@ export function DojoHome(props: DojoHomeProps) {
         <div className="dojo-home-p20-section-title dojo-home-guide-group">順番に学ぶ<span className="dojo-home-p20-hint">コードと和声を、基礎から順を追って学びます</span></div>
         <div className="dojo-home-learn-pair">
           <GuideCard {...props} rolled={rolled} />
-          <HarmonyLabCard harmony={records.harmony} onOpen={props.onHarmonyLab} onResume={props.onHarmonyLabResume} onToday={props.onHarmonyLabToday} onCof={props.onHarmonyLabCof} />
+          <HarmonyLabCard harmony={records.harmony} onOpen={props.onHarmonyLab} onResume={props.onHarmonyLabResume} onToday={props.onHarmonyLabToday} />
         </div>
       </div>
     </div>

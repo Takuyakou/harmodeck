@@ -6,7 +6,7 @@ import { openMaster } from "./helpers/master251Loop";
  * UI-01 (2026-12-01, the lead): the user's four requests and the lead's finds.
  * - 2-5-1 Master: the chord cards stand under their beats (ii 2 · V 2 · I 4), fill the banner and carry a large name;
  *   the MIDI notice is one line; the staff shows the whole grand staff in a tall window; tall windows get taller keys.
- * - Harmony Lab: the map's resume card is as tall as the warm-up; the A/B band never moves the page while it plays;
+ * - Harmony Lab: the map's three day cards stand at one height under the resume band; the A/B band never moves the page while it plays;
  *   the principle is always shown (no 解説を隠す / 解説を表示); a tall window gets the larger stage type when it fits.
  */
 async function openLabUnit1(page: Page): Promise<void> {
@@ -59,7 +59,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
     await page.screenshot({ path: `p89-generated/UI-01/master-grab-${size.width}x${size.height}.png` });
   });
 
-  test(`UI-01 Harmony Lab: the A/B band never moves the page, the principle has no switch, the resume card matches the warm-up (${size.width}×${size.height})`, async ({ page }) => {
+  test(`UI-01 Harmony Lab: the A/B band never moves the page, the principle has no switch, the three day cards stand at one height (${size.width}×${size.height})`, async ({ page }) => {
     await page.setViewportSize(size);
     await openLabUnit1(page);
     await expect(page.getByTestId("harmony-lab-principle")).toBeVisible();
@@ -90,8 +90,17 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
     await page.getByTestId("dojo-back").click();
     await expect(page.getByTestId("harmony-lab-map-resume")).toBeVisible();
     const resume = await box(page, '[data-testid="harmony-lab-map-resume"]');
-    const cof = await box(page, ".hl-map-cof");
-    if (size.width < 1680) expect(Math.abs(resume.height - cof.height), "the resume card and the warm-up stand at one height").toBeLessThanOrEqual(1);
+    // V440-REL: V440-U2 §3.1 changed this on purpose: below 1680px the resume card is a band above the day cards,
+    // and the three day cards (5度圏・10トライアド・24調ループ) share one row at one width and one height.
+    if (size.width < 1680) {
+      const days = await Promise.all(["cof", "ten-triads", "loop24"].map((name) => box(page, `[data-testid="harmony-lab-map-${name}-card"]`)));
+      expect(resume.bottom, "the resume band sits above the day cards").toBeLessThanOrEqual(days[0]!.y + 1);
+      for (const day of days.slice(1)) {
+        expect(Math.abs(day.y - days[0]!.y), "the day cards share one row").toBeLessThanOrEqual(1);
+        expect(Math.abs(day.height - days[0]!.height), "the day cards stand at one height").toBeLessThanOrEqual(1);
+        expect(Math.abs(day.width - days[0]!.width), "the day cards stand at one width").toBeLessThanOrEqual(1);
+      }
+    }
     await page.screenshot({ path: `p89-generated/UI-01/map-${size.width}x${size.height}.png` });
   });
 }

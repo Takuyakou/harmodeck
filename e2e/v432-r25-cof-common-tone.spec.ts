@@ -16,7 +16,8 @@ const [I, IV] = cofStep3Cadence(0).map((step) => step.expectedVoicing);
 async function openStep3(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab-cof").click();
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await page.getByTestId("harmony-lab-map-cof").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
   await page.getByTestId("cof-partial-3").click();
   await expect(page.getByTestId("harmony-lab-cof")).toHaveAttribute("data-step", "3");

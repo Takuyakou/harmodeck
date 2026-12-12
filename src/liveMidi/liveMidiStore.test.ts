@@ -27,7 +27,8 @@ function service() {
     batch: (
       events: RawLiveMidiEventBatch["events"],
       timing: Pick<RawLiveMidiEventBatch, "emittedAtMs" | "frontendReceivedAtMs"> = {},
-    ) => batchHandler?.({ connectionId: "new", ...timing, events }),
+      connectionId = "new",
+    ) => batchHandler?.({ connectionId, ...timing, events }),
   };
 }
 
@@ -236,7 +237,7 @@ describe("Live MIDI store", () => {
     };
     store.setState({ historyState: { entries }, history: entries, confirmedChord: confirmed });
 
-    // V401-01: the × of one chip drops that chord only.
+    // V401-01: the ﾃ・of one chip drops that chord only.
     store.getState().removeHistoryEntry("one");
     expect(store.getState().history.map((entry) => entry.label)).toEqual(["G"]);
     expect(store.getState().historyState.entries.map((entry) => entry.id)).toEqual(["two"]);
@@ -358,4 +359,58 @@ describe("Live MIDI activation state", () => {
   expect(mock.value.start).toHaveBeenCalledTimes(1);
   await store.getState().deactivate();
  });
+});
+
+/** V434-R1 H-06 / H-10: a new connection's timestamps start at 0, and a late stop() must not clear a newer session. */
+describe("V434-R1 H-06 H-10 Live MIDI session boundaries", () => {
+  it("starts the chord delays from 0 after a reconnect", async () => {
+    const mock = service();
+    let monotonicMs = 0;
+    let scheduled: { callback: () => void; delayMs: number } | undefined;
+    const store = createLiveMidiStore({
+      service: mock.value,
+      now: () => monotonicMs,
+      loadPreferences: () => ({}),
+      savePreferences: vi.fn(),
+      setInterval: (() => 1) as never,
+      clearInterval: vi.fn(),
+      setTimeout: ((callback: () => void, delayMs: number) => {
+        scheduled = { callback, delayMs };
+        return 2;
+      }) as never,
+      clearTimeout: vi.fn(),
+    });
+    await store.getState().activate();
+    await store.getState().selectDevice("one");
+    mock.batch([{ timestampMs: 10_000, status: 0x90, channel: 0, data1: 60, data2: 100 }], {}, "old");
+    monotonicMs = 10_000;
+    mock.batch([
+      { timestampMs: 0, status: 0x90, channel: 0, data1: 60, data2: 100 },
+      { timestampMs: 0, status: 0x90, channel: 0, data1: 64, data2: 100 },
+      { timestampMs: 0, status: 0x90, channel: 0, data1: 67, data2: 100 },
+    ], {}, "new");
+    expect(scheduled?.delayMs).toBe(50);
+  });
+
+  it("does not clear the state of a session activated while stop() is pending", async () => {
+    const mock = service();
+    let finishStop: (() => void) | undefined;
+    mock.value.stop = vi.fn(() => new Promise<void>((resolve) => { finishStop = resolve; }));
+    const store = createLiveMidiStore({
+      service: mock.value,
+      loadPreferences: () => ({}),
+      savePreferences: vi.fn(),
+      setInterval: (() => 1) as never,
+      clearInterval: vi.fn(),
+    });
+    await store.getState().activate();
+    mock.batch([{ timestampMs: 0, status: 0x90, channel: 0, data1: 60, data2: 100 }]);
+    expect(store.getState().notes.held.size).toBe(1);
+    const ending = store.getState().deactivate();
+    await store.getState().activate();
+    finishStop?.();
+    await ending;
+    expect(store.getState().active).toBe(true);
+    expect(store.getState().notes.held.size).toBe(1);
+  });
 });

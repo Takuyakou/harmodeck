@@ -193,7 +193,7 @@ function degreeChordLabel(token: string, key: string): string | undefined {
  * Turns degree tokens into absolute chord labels, keeping a map from the converted text back to the
  * normalised text so every span the parser reports still points at the line the user typed.
  */
-function convertDegrees(text: string, key: string): { text: string; map: number[] } {
+function convertDegrees(text: string, key: string, keep: readonly boolean[] = []): { text: string; map: number[] } {
   let output = "";
   const map: number[] = [];
   const tokenPattern = /[^\s|]+/g;
@@ -206,7 +206,8 @@ function convertDegrees(text: string, key: string): { text: string; map: number[
       cursor += 1;
     }
     const token = match[0];
-    const label = degreeChordLabel(token, key);
+    // V434-R1 M-17: a `#` comment line is not a chart; its words stay as typed.
+    const label = keep[start] === true ? undefined : degreeChordLabel(token, key);
     const replacement = label ?? token;
     for (let offset = 0; offset < replacement.length; offset += 1) {
       map.push(label === undefined ? start + offset : start);
@@ -308,20 +309,75 @@ function refineUnreadableToken(
 
 /** The one entry. Pure; the old parsers remain available for their own tests. */
 export function parseUnifiedText(input: string, options: UnifiedTextOptions = {}): UnifiedTextResult {
+  // V434-R1 H-27: the budget is about what the user typed, before any comment or heading line can shrink it.
+  // Refuse here so the normalizer never walks an over-long input (the parser's own check ran on its output).
+  if (input.length > EXTENDED_TEXT_LIMITS.maxInputCodeUnits) {
+    const empty = parseUnifiedText("", options);
+    const span = { start: 0, end: input.length };
+    return {
+      ...empty,
+      source: input,
+      state: "INVALID",
+      canConvert: false,
+      diagnostics: [{
+        code: "input-too-long",
+        message: messageFor("INPUT_LIMIT", ""),
+        severity: "ERROR",
+        span,
+        rawSpan: span,
+        line: 1,
+        column: 1,
+        token: "",
+        reasonCode: "INPUT_LIMIT",
+      }],
+    };
+  }
   const normalized = normalizeTextScore(input, options.readAsCode === undefined ? {} : { readAsCode: options.readAsCode });
   const confirmedKey = options.confirmed === true ? options.key : undefined;
+  // V434-R1 M-17: the `#` comment (and `<`/`>` marker) lines are not charts, so no degree there is converted
+  // and none is reported as a degree without a key.
+  const commentLines = new Set(normalized.lines.filter((line) => line.kind === "comment").map((line) => line.line));
+  const noDegree: boolean[] = new Array(normalized.text.length).fill(false);
+  if (commentLines.size > 0) {
+    let offset = 0;
+    normalized.text.split("\n").forEach((lineText, lineIndex) => {
+      if (commentLines.has(normalized.codeLineNumbers[lineIndex] ?? 0)) {
+        for (let index = offset; index < offset + lineText.length; index += 1) noDegree[index] = true;
+      }
+      offset += lineText.length + 1;
+    });
+  }
   const converted = confirmedKey === undefined
     ? { text: normalized.text, map: normalized.text.split("").map((_character, index) => index) }
-    : convertDegrees(normalized.text, confirmedKey);
+    : convertDegrees(normalized.text, confirmedKey, noDegree);
   const parsed: ExtendedTextResult = parseExtendedTextProgression(converted.text, options);
   const diagnostics: UnifiedDiagnostic[] = parsed.diagnostics
     .map((diagnostic) => toUnified(diagnostic, normalized, converted.map))
     .map((diagnostic) => refineUnreadableToken(diagnostic, converted.text, converted.map, normalized, input));
 
   // Degrees without a key are the one error the extended grammar cannot name by itself.
+  // V434-R1 M-17: a `#` comment line and the `<` / `>` marker lines are not charts; words like `I` / `V` in them
+  // are not degrees. Skipping them keeps the comment's own words out of the error list.
   if (confirmedKey === undefined) {
+    const commentLines = new Set(normalized.lines.filter((line) => line.kind === "comment").map((line) => line.line));
+    const lineStarts = [0];
+    for (let index = 0; index < converted.text.length; index += 1) {
+      if (converted.text[index] === "\n") lineStarts.push(index + 1);
+    }
+    const lineAt = (offset: number) => {
+      let low = 0;
+      let high = lineStarts.length - 1;
+      while (low < high) {
+        const middle = Math.ceil((low + high) / 2);
+        if (lineStarts[middle]! <= offset) low = middle;
+        else high = middle - 1;
+      }
+      return low;
+    };
     for (const match of converted.text.matchAll(/[^\s|]+/g)) {
       if (!isDegreeLike(match[0])) continue;
+      const inputLine = normalized.codeLineNumbers[lineAt(match.index)] ?? 0;
+      if (commentLines.has(inputLine)) continue;
       const span = mapSpan({ start: match.index, end: match.index + match[0].length }, converted.map);
       if (diagnostics.some((entry) => entry.code === "degree-requires-confirmed-key"
         && entry.span.start === span.start && entry.span.end === span.end)) continue;
@@ -379,7 +435,9 @@ export function parseUnifiedText(input: string, options: UnifiedTextOptions = {}
   const hasError = diagnostics.some((entry) => entry.severity === "ERROR");
   const canConvert = !hasError && (parsed.canConvert || restOnly);
 
-  const state: UnifiedTextResult["state"] = restOnly ? "VALID" : parsed.state;
+  // V434-R1 M-17: an error this entry added (a degree without a key, a `.`/`?` the normaliser named) has to
+  // show as INVALID, not as a VALID reading that happens to carry an error row.
+  const state: UnifiedTextResult["state"] = restOnly ? "VALID" : hasError ? "INVALID" : parsed.state;
   const toRaw = (span: { start: number; end: number }) => rawRangeOfNormalized(normalized, mapSpan(span, converted.map));
   return {
     source: input,

@@ -107,7 +107,8 @@ describe("P27-02 hand-written literals", () => {
       [48, 67, 72, 76], [53, 69, 72, 77], [55, 67, 71, 74], [48, 67, 72, 76],
     ]);
     const exampleA = c.examples.find((example) => example.id === "A")!;
-    expect(exampleA.steps.map((step) => step.expectedVoicing[0])).toEqual([48, 53, 43, 48]);
+    // V434-R1 H-31: the pedal example keeps C3 under IV and V.
+    expect(exampleA.steps.map((step) => step.expectedVoicing[0])).toEqual([48, 48, 48, 48]);
   });
 
   it("Unit 2 forms 2/3 (major) and form 2 (minor) resolve as written", () => {

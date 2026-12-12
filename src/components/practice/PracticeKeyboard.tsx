@@ -50,6 +50,12 @@ interface PracticeKeyboardProps {
    * V410-01-fix-1: keys still held from the card just passed. They are not foreign to the new card until the
    * player lifts them; after a note-off they leave this set and a fresh press is judged as usual.
    */
+  /** V440: tint the keys with the hand colours (the 10-triad warm-up) and mark the frame/next key. */
+  guideTint?: boolean;
+  /** V440-U1-FIX: draw the round answer dot on each guide key (off for the 10-triad warm-up). */
+  showGuideDots?: boolean;
+  frameNotes?: readonly number[];
+  nextGuideNotes?: readonly number[];
   carryNotes?: readonly number[];
   commonGuideNotes?: readonly number[];
 }
@@ -94,6 +100,10 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
   playAlongMarks,
   carryNotes,
   commonGuideNotes,
+  guideTint = false,
+  showGuideDots = true,
+  frameNotes = [],
+  nextGuideNotes = [],
 }: PracticeKeyboardProps) {
   const liveNoteState = useStore(defaultLiveMidiStore, (state) => state.notes);
   const currentHeldNotes = useMemo(() => heldNotes(liveNoteState), [liveNoteState]);
@@ -152,6 +162,10 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
         fillHeight={fillHeight}
         appearance={appearance}
         colorGuideHands={colorGuideHands}
+        guideTint={guideTint}
+        showGuideDots={showGuideDots}
+        frameNotes={frameNotes}
+        nextGuideNotes={nextGuideNotes}
         markScale={markScale}
         {...(dojoHeight === undefined ? {} : { dojoHeight })}
         {...(forcedForeignNotes === undefined ? {} : { foreignNotes: forcedForeignNotes })}

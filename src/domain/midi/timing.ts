@@ -4,7 +4,11 @@ export function beatsPerBar(timeSignature?: string | readonly [number, number]):
   const [numerator, denominator] = typeof timeSignature === "string"
     ? timeSignature.split("/").map(Number)
     : timeSignature ?? [4, 4];
-  if (!Number.isFinite(numerator) || numerator <= 0 || !Number.isFinite(denominator) || denominator <= 0) {
+  // V434-R1 C-01: only the writeable meters (numerator 1–32, denominator 1/2/4/8/16/32/64) can define a bar.
+  if (!Number.isInteger(numerator) || numerator < 1 || numerator > 32) {
+    return 4;
+  }
+  if (![1, 2, 4, 8, 16, 32, 64].includes(denominator)) {
     return 4;
   }
   return numerator * 4 / denominator;

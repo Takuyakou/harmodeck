@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MIDI_INTAKE_LIMITS } from "../security/intakeBudgets";
 import type { SongIdea } from "../domain/types";
-import { openRealEvaluationFolder, rebuildLocalMidiSourceIndex } from "./realEvaluationStorage";
+import { MAX_LOCAL_MIDI_SOURCE_ASSETS, openRealEvaluationFolder, rebuildLocalMidiSourceIndex } from "./realEvaluationStorage";
 
 const fs = vi.hoisted(() => ({
   BaseDirectory: { AppData: 14 },
@@ -55,6 +55,31 @@ describe("rebuildLocalMidiSourceIndex", () => {
 
     await expect(rebuildLocalMidiSourceIndex([ideaWithMidi("C:/songs/a.mid")])).resolves.toBe(2);
     expect(fs.stat.mock.invocationCallOrder[0]).toBeLessThan(fs.readFile.mock.invocationCallOrder[0]);
+  });
+
+  // V434-R1 M-12: an imported asset path is not trusted: only a plain local .mid/.midi is stat'ed, and the walk
+  // stops at the shared cap instead of reading an unlimited number of assets.
+  it("does not stat a URL, a UNC path or a non-MIDI extension", async () => {
+    fs.stat.mockResolvedValue({ isFile: true, size: 3 });
+    fs.readFile.mockResolvedValue(Uint8Array.from([1, 2, 3]));
+    await expect(rebuildLocalMidiSourceIndex([
+      ideaWithMidi("https://example.test/a.mid"),
+      ideaWithMidi("//server/share/a.mid"),
+      ideaWithMidi("C:/songs/a.txt"),
+      ideaWithMidi("C:/songs/../a.mid"),
+      ideaWithMidi("C:/songs/a.exe:stream.mid"),
+    ])).resolves.toBe(0);
+    expect(fs.stat).not.toHaveBeenCalled();
+    expect(fs.readFile).not.toHaveBeenCalled();
+  });
+
+  it("stops at the total asset cap", async () => {
+    fs.stat.mockResolvedValue({ isFile: true, size: 3 });
+    fs.readFile.mockResolvedValue(Uint8Array.from([1, 2, 3]));
+    const assets = Array.from({ length: MAX_LOCAL_MIDI_SOURCE_ASSETS + 5 }, (_, index) => `C:/songs/${index}.mid`);
+    const idea = { assets: assets.map((path, index) => ({ id: `asset-${index}`, type: "midi", path })) } as unknown as SongIdea;
+    await rebuildLocalMidiSourceIndex([idea]);
+    expect(fs.stat.mock.calls.length).toBeLessThanOrEqual(MAX_LOCAL_MIDI_SOURCE_ASSETS);
   });
 });
 

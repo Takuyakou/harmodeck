@@ -24,7 +24,7 @@ export function judgeChord(target:Target,input:readonly number[]):{ok:boolean;me
  if(missing!==undefined)return {ok:false,message:`${NAMES[missing]} がありません`};
  if(target.judge==='composition')return {ok:true,message:'合いました'};
  if(target.judge==='exact'){return ns.join(',')===expected.join(',')?{ok:true,message:'合いました'}:{ok:false,message:'音は合っています。音域（鍵盤の位置）が違います'};}
- if(target.bass==='external'?pc(ns[0])===target.chord.root:pc(ns[0])!==target.chord.root)return {ok:false,message:'一番下の音が指定と違います'};
+ if(target.bass==='external'?pc(ns[0])===(target.chord.bass??target.chord.root):pc(ns[0])!==(target.chord.bass??target.chord.root))return {ok:false,message:'一番下の音が指定と違います'};
  if(target.top!==undefined&&pc(ns[ns.length-1]!)!==target.top)return {ok:false,message:'一番上の音が指定と違います'};
  if(ns.length!==expected.length||ns.slice(1).some((n,i)=>pc(n)!==pc(expected[i+1])))return {ok:false,message:'音は合っています。上声部の並びが違います'};
  const shift=ns[0]-expected[0];if(shift%12!==0||ns.some((n,i)=>n-expected[i]!==shift))return {ok:false,message:'音は合っています。音域の広がりが違います'};

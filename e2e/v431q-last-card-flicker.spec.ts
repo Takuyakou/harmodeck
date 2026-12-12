@@ -201,11 +201,15 @@ test("V431q B: the whole song to the end with the last card focused", async ({ p
   expect(recording.stoppedAt).not.toBeNull();
 });
 
-test("V431q B: the whole song at 共通 tempo, with the last card focused", async ({ page }) => {
+test("V431q B: the whole song at a typed 120 BPM, with the last card focused", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openEditor(page);
-  await page.getByTestId("correction-bpm-global").click();
+  // V434-RUN C: the one 曲 field replaces the old 共通 cell.
+  const tempo = page.getByTestId("correction-tempo");
+  await tempo.fill("120");
+  await tempo.press("Enter");
+  await expect(tempo).toHaveValue("120");
   await page.locator(".lv-cw-card[data-card-id='p104-7']").focus();
   await page.getByTestId("correction-play-song").click();
   const recording = await record(page, 17_000);

@@ -23,6 +23,16 @@ import {
 
 const MIN_SPLIT_DURATION = 0.5;
 
+/**
+ * V434-R1 H-30: a slot id made by an insert/split must never come back. The history index goes back to 0
+ * when the progression is saved and stops at the history cap, so it cannot be the suffix.
+ */
+let slotIdSequence = 0;
+function newSlotIdSuffix(): string {
+  slotIdSequence += 1;
+  return `${Date.now().toString(36)}-${slotIdSequence.toString(36)}`;
+}
+
 export function appendSuggestedEditableChord(
   editable: EditableProgression,
   keySignature?: string,
@@ -63,7 +73,7 @@ export function insertSuggestedEditableChordAfter(
   const insertionStartBeat = slotStartBeat(anchor, editable.beatsPerBar) + durationBeats;
   const insertedPosition = positionFromStartBeat(insertionStartBeat, editable.beatsPerBar);
   const inserted: EditableChordSlot = {
-    id: `${anchor.id}:insert:${editable.historyIndex}`,
+    id: `${anchor.id}:insert:${newSlotIdSuffix()}`,
     position: { ...insertedPosition, durationBeats },
     originalChord: cloneChord(selectedSuggestion.chord),
     currentChord: cloneChord(selectedSuggestion.chord),
@@ -122,7 +132,7 @@ export function splitEditableChord(
     slotStartBeat(slot, editable.beatsPerBar) + durationBeats,
     editable.beatsPerBar,
   );
-  const suffix = editable.historyIndex;
+  const suffix = newSlotIdSuffix();
   const left: EditableChordSlot = {
     ...cloneSlot(slot),
     id: slot.id,

@@ -567,9 +567,9 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     setSelectedId, setScrollLeft, setFollow, byCard,
   });
   const {
-    songPlaying, startedAt, spanAudioStartTime, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
+    songPlaying, startedAt, spanAudioStartTime, hasSongBpm, playBpm, playStartBeat,
     loop, setLoop, playFrom, stopPlayback, stopFollow, toggleSong, goToStart, playNotes,
-    playCard, auditionCard, cardNotesOf, cardPlaying, globalBpm, playingRef, playBeatRef, cueCard,
+    playCard, auditionCard, cardNotesOf, cardPlaying, playingRef, playBeatRef, cueCard,
     spanEndBeatRef, clearRewindToStart, playRangeStart,
   } = playbackState;
   clearRewindRef.current = clearRewindToStart;
@@ -814,8 +814,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const tempoMissing = props.tempoMissing || !present.bpm;
   /** A tempo from the field, the drag, the wheel or ↺ MIDI: one edit; playing, it carries on from the sounding card. */
   const commitTempo = (bpm: number) => {
-    // P26 C3 R9-10: a typed or dragged BPM is the song's, so the playback choice goes back to 曲.
-    setMatchGlobalBpm(false);
     // P23-16: with no BPM of its own the field shows the app-wide BPM; a typed BPM becomes the song's, even the default's value.
     if (!hasSongBpm) {
       apply({ model: { ...present, tempo: bpm }, changed: true, label: `テンポを ${playBpm} → ${bpm}`, kind: "tempo" });
@@ -1100,25 +1098,9 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           >
             <button type="button" className="lv-cw-btn" aria-pressed={follow} onClick={() => setFollow((value) => !value)} data-testid="correction-follow">追従</button>
             <CardPreviewSoundSwitch />
-            {/* P26 C3 R9-10: 「鳴らす速さ」 is two choices, 曲 (the song's own BPM, the one saved) and 共通
-                (the app-wide BPM); the song's number keeps the editable tempo field. */}
-            {hasSongBpm ? (
-              <TempoChoice
-                songBpm={songBpm}
-                globalBpm={globalBpm}
-                matchGlobal={matchGlobalBpm}
-                tempoMissing={tempoMissing}
-                fixedSong={!progression}
-                onPickSong={() => setMatchGlobalBpm(false)}
-                onPickGlobal={() => setMatchGlobalBpm(true)}
-                onCommit={commitTempo}
-              />
-            ) : (
-              <TempoField
-                value={playBpm}
-                onCommit={commitTempo}
-              />
-            )}
+            {/* V434-RUN C: one field — the song's BPM (or, until it has one, the header's common BPM) — drawn
+                like the header's BPM box. The old 曲/共通 choice is gone: ▶ always plays at this number. */}
+            <TempoField look="header" label="曲" value={playBpm} onCommit={commitTempo} />
             {present.tempo !== undefined ? (
               <button type="button" className="lv-cw-btn lv-cw-tempo-midi lv-tip-host" onClick={() => commitTempo(midiBpm)}
                 aria-label={`MIDI の BPM（${midiBpm}）に戻す${tempoMissing ? "。MIDI にテンポの情報がありません" : ""}`} data-testid="correction-tempo-midi">
@@ -1705,62 +1687,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
         />
       ) : null}
     </section>
-  );
-}
-
-/**
- * V411-02 §3-2-2: 「鳴らす速さ」 — 曲 (the song's own BPM, with its editable number) and 共通 (the header's BPM).
- * The two cells keep their shape; one pill slides under the chosen one. The whole 曲 cell (its number, its gaps)
- * puts the choice back on 曲, so pressing the number after 共通 returns to the song's tempo.
- */
-function TempoChoice({ songBpm, globalBpm, matchGlobal, fixedSong, onPickSong, onPickGlobal, onCommit }: {
-  readonly songBpm: number;
-  readonly globalBpm: number;
-  readonly matchGlobal: boolean;
-  readonly tempoMissing: boolean;
-  /** V420-UI-3: the 取り込む screen shows the song's BPM as a fixed number (the Vault's progression keeps the field). */
-  readonly fixedSong: boolean;
-  readonly onPickSong: () => void;
-  readonly onPickGlobal: () => void;
-  readonly onCommit: (bpm: number) => void;
-}) {
-  const groupRef = useRef<HTMLSpanElement>(null);
-  const [pill, setPill] = useState<{ left: number; width: number }>();
-  const measure = useCallback(() => {
-    const group = groupRef.current;
-    if (!group) return;
-    const cell = group.querySelector<HTMLElement>(`[data-cell="${matchGlobal ? "global" : "song"}"]`);
-    if (!cell || cell.offsetWidth === 0) { setPill(undefined); return; }
-    setPill((prev) => (prev && prev.left === cell.offsetLeft && prev.width === cell.offsetWidth ? prev : { left: cell.offsetLeft, width: cell.offsetWidth }));
-  }, [matchGlobal]);
-  useLayoutEffect(() => { measure(); }, [measure, songBpm, globalBpm]);
-  useEffect(() => {
-    const group = groupRef.current;
-    if (!group || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => measure());
-    observer.observe(group);
-    return () => observer.disconnect();
-  }, [measure]);
-  return (
-    <span ref={groupRef} className="lv-cw-tempo-choice" role="group" aria-label="鳴らす速さ">
-      {pill ? <span aria-hidden="true" data-testid="correction-bpm-pill" className="lv-cw-tempo-pill" style={{ width: `${pill.width}px`, transform: `translateX(${pill.left}px)` }} /> : null}
-      {fixedSong ? (
-        <button type="button" className="lv-cw-tempo-choice-cell" data-cell="song" data-selected={!matchGlobal || undefined}
-          aria-pressed={!matchGlobal} onClick={onPickSong} data-testid="correction-bpm-song">
-          曲 <b data-testid="correction-bpm-song-value">{songBpm}</b>
-        </button>
-      ) : (
-        <span className="lv-cw-tempo-choice-cell" data-cell="song" data-selected={!matchGlobal || undefined}
-          onPointerDownCapture={onPickSong} onFocusCapture={onPickSong} onWheelCapture={onPickSong}>
-          <button type="button" className="lv-cw-tempo-choice-label" aria-pressed={!matchGlobal} onClick={onPickSong} data-testid="correction-bpm-song">曲</button>
-          <TempoField bare value={songBpm} onCommit={onCommit} />
-        </span>
-      )}
-      <button type="button" className="lv-cw-tempo-choice-cell" data-cell="global" data-selected={matchGlobal || undefined}
-        aria-pressed={matchGlobal} onClick={onPickGlobal} data-testid="correction-bpm-global">
-        共通 <b>{globalBpm}</b>
-      </button>
-    </span>
   );
 }
 

@@ -131,8 +131,10 @@ function nextSeed(seed: number): number {
   return normalizeSeed(value);
 }
 
-function normalizeSeed(seed: number): number {
-  return (Number.isFinite(seed) ? Math.trunc(seed) : 0) >>> 0;
+/** V434-R1 M-22: xorshift is stuck at 0; the seed 0 (and a state that becomes 0) falls back to a non-zero constant. */
+export function normalizeSeed(seed: number): number {
+  const value = (Number.isFinite(seed) ? Math.trunc(seed) : 0) >>> 0;
+  return value === 0 ? 0x9e3779b9 : value;
 }
 
 function cloneReference(

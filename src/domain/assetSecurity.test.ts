@@ -16,4 +16,24 @@ describe("asset security", () => {
   it("extracts extensions case-insensitively", () => {
     expect(assetExtension("C:/Music/Idea.MP3")).toBe(".mp3");
   });
+
+  it("refuses URLs, UNC paths, traversal, alternate streams and padding", () => {
+    expect(canOpenAssetPath("https://example.test/loops/a.mid")).toBe(false);
+    expect(canOpenAssetPath("file:///C:/Loops/a.mid")).toBe(false);
+    expect(canOpenAssetPath("//server/share/a.mid")).toBe(false);
+    expect(canOpenAssetPath("\\\\server\\share\\a.mid")).toBe(false);
+    expect(canOpenAssetPath("C:/Loops/../secret/a.mid")).toBe(false);
+    expect(canOpenAssetPath("C:\\Loops\\..\\secret\\a.mid")).toBe(false);
+    expect(canOpenAssetPath("C:/Loops/a.exe:stream.mid")).toBe(false);
+    expect(canOpenAssetPath("C:Loops/a.mid")).toBe(false);
+    expect(canOpenAssetPath("  C:/Loops/a.mid")).toBe(false);
+    expect(canOpenAssetPath("C:/Loops/a.mid  ")).toBe(false);
+    expect(canOpenAssetPath("C:/Loops/a\u0000.mid")).toBe(false);
+    expect(canOpenAssetPath("C:/Loops/a.mid\n")).toBe(false);
+  });
+
+  it("still opens the plain drive paths", () => {
+    expect(canOpenAssetPath("C:\\Users\\me\\Music\\Idea.mid")).toBe(true);
+    expect(canOpenAssetPath("D:/Samples/kick.wav")).toBe(true);
+  });
 });

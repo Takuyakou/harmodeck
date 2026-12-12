@@ -192,6 +192,12 @@ fn validate_relative_path(value: &str) -> Result<Vec<String>, String> {
         }
         segments.push(segment.to_string());
     }
+    // V434-R1 H-02: a bundle carries the JSON and MIDI files; an arbitrary extension (`.exe`, `.ps1`) was a way
+    // to place any binary on disk through this command.
+    let file_name = segments.last().map_or("", String::as_str).to_ascii_lowercase();
+    if !(file_name.ends_with(".json") || file_name.ends_with(".mid") || file_name.ends_with(".midi")) {
+        return Err("相対パスが不正です".to_string());
+    }
     Ok(segments)
 }
 
@@ -611,5 +617,16 @@ mod tests {
             b"{}\n"
         );
         let _ = fs::remove_dir_all(parent);
+    }
+
+    // V434-R1 H-02: the bundle may hold only the JSON and MIDI files it is for.
+    #[test]
+    fn refuses_a_non_bundle_extension() {
+        for path in ["payload.exe", "scripts/run.ps1", "notes.txt", "midi/Jazz/a.mid.exe"] {
+            assert!(validate_relative_path(path).is_err(), "{path}");
+        }
+        for path in ["harmodeck-progressions.json", "midi/Jazz/夜の 2-5-1.mid", "midi/a.MIDI"] {
+            assert!(validate_relative_path(path).is_ok(), "{path}");
+        }
     }
 }

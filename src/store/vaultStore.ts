@@ -573,13 +573,14 @@ export function createVaultStore(
       createIdeaFromTextProgression(draft) {
         const normalized = normalizeTextProgressionIdeaDraft(draft);
         if (!normalized) return undefined;
+        const ideaBpm = ideaBpmFromTextProgression(normalized.bpm);
         const createdAt = now().toISOString();
         const id = idFactory();
         const block = createSavedTextProgressionBlock(normalized, { idFactory, createdAt });
         const idea: SongIdea = {
           id,
           title: normalized.title,
-          ...(normalized.bpm === undefined ? {} : { bpm: normalized.bpm }),
+          ...(ideaBpm === undefined ? {} : { bpm: ideaBpm }),
           ...(normalized.resolvedKey === undefined && normalized.confirmedKey === undefined
             ? {}
             : { key: normalized.resolvedKey ?? normalized.confirmedKey }),
@@ -617,11 +618,12 @@ export function createVaultStore(
           if (draft === undefined) return undefined;
           const id = idFactory();
           const block = createSavedTextProgressionBlock(draft, { idFactory, createdAt });
+          const ideaBpm = ideaBpmFromTextProgression(draft.bpm);
           blockIds.push(block.id);
           ideas.push({
             id,
             title: draft.title,
-            ...(draft.bpm === undefined ? {} : { bpm: draft.bpm }),
+            ...(ideaBpm === undefined ? {} : { bpm: ideaBpm }),
             ...(draft.resolvedKey === undefined && draft.confirmedKey === undefined
               ? {}
               : { key: draft.resolvedKey ?? draft.confirmedKey }),
@@ -682,6 +684,7 @@ export function createVaultStore(
       appendTextProgressionToIdea(ideaId, draft) {
         const normalized = normalizeTextProgressionIdeaDraft(draft);
         if (!normalized || !get().ideas.some((idea) => idea.id === ideaId)) return false;
+        const ideaBpm = ideaBpmFromTextProgression(normalized.bpm);
         const updatedAt = now().toISOString();
         const block = createSavedTextProgressionBlock(normalized, { idFactory, createdAt: updatedAt });
         return applyVaultChange((vault) => ({
@@ -690,7 +693,7 @@ export function createVaultStore(
             ? {
                 ...idea,
                 progressionBlocks: [...(idea.progressionBlocks ?? []), block],
-                ...(idea.bpm === undefined && normalized.bpm !== undefined ? { bpm: normalized.bpm } : {}),
+                ...(idea.bpm === undefined && ideaBpm !== undefined ? { bpm: ideaBpm } : {}),
                 // P23-33: an existing idea keeps its key; a missing one is filled from the effective key only.
                 ...(idea.key === undefined && (normalized.resolvedKey ?? normalized.confirmedKey) !== undefined
                   ? { key: normalized.resolvedKey ?? normalized.confirmedKey }
@@ -781,7 +784,7 @@ export function createVaultStore(
                     assets: metadata?.sourcePath && sourceAssetId && !existingAsset
                       ? [...idea.assets, { id: sourceAssetId, type: "midi" as const, path: metadata.sourcePath }]
                       : idea.assets,
-                    bpm: idea.bpm ?? savedBlock.bpm,
+                    bpm: idea.bpm ?? ideaBpmFromTextProgression(savedBlock.bpm),
                     key: idea.key ?? savedBlock.detectedKey,
                     chordMemo: idea.chordMemo.trim()
                       ? idea.chordMemo
@@ -1117,6 +1120,8 @@ export function createVaultStore(
 
       restoreBackup(backupName) { return serialVaultOperation(async () => {
         await get().flush();
+        // V434-R1 H-21: a failed restore leaves the vault that was already loaded alone, including its status.
+        const loadStatusBefore = get().loadStatus;
         set({ loadStatus: "loading", error: undefined });
         try {
           const result = await options.repository.restore(backupName);
@@ -1124,11 +1129,8 @@ export function createVaultStore(
           await get().refreshBackups();
         } catch (error) {
           set({
-            loadStatus: "recovery",
-            error:
-              error instanceof Error
-                ? error.message
-                : "バックアップを復元できませんでした。",
+            loadStatus: loadStatusBefore,
+            error: errorText(error, "バックアップを復元できませんでした。"),
           });
         }
       }); },
@@ -1583,6 +1585,16 @@ function textAbsoluteBeat(item: Pick<ChordTimelineItem, "bar" | "beat">, beatsPe
 
 function isValidTextProgressionBpm(value: number | undefined): value is number {
   return value !== undefined && Number.isFinite(value) && value >= 30 && value <= 240;
+}
+
+/**
+ * V434-R1 H-19: the text BPM is 30–240 and may have a fraction; a `SongIdea.bpm` is an integer 40–300.
+ * Only a value that rounds into that range is copied, so one out-of-range text cannot fail every save.
+ */
+function ideaBpmFromTextProgression(value: number | undefined): number | undefined {
+  if (value === undefined || !Number.isFinite(value)) return undefined;
+  const rounded = Math.round(value);
+  return rounded >= 40 && rounded <= 300 ? rounded : undefined;
 }
 export function toSavedProgressionBlock(
   block: SavedProgressionBlock | ProgressionBlockCandidate,

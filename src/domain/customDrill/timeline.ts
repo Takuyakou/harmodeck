@@ -170,6 +170,8 @@ export function buildDrillTimeline(pack: DrillPackV1, chart: ReadChart, options:
       const pitch = parseNoteName(cells[bar]![slotInBar]!);
       if (pitch === undefined) continue;
       const moved = pitch + transpose;
+      // V434-R1 M-23: after transposition the line must stay on the practice piano (A0–C8).
+      if (moved < 21 || moved > 108) continue;
       targets.push({ index: 0, hand: "line", bar, slotInBar, slot, atMs: at(slot), chordIndex: chordIndexAtSlot(chords, slot), expect: { kind: "pitch", pitch: moved }, accent: false, push: false });
       sounds.push({ atMs: at(slot), durationMs: duration(slot, holdSlots(cells, slot)), notes: [moved], velocity: 0.75, part: "line" });
     }

@@ -43,15 +43,35 @@ export type CloseDialogRequest =
 type CloseDialogHost = (request: CloseDialogRequest) => Promise<boolean>;
 
 let host: CloseDialogHost | undefined;
+/** V434-R1 H-20: the answers a mounted host still owes; leaving the host answers them 「閉じない」. */
+const pendingAnswers = new Set<(value: boolean) => void>();
+
+function settlePendingAnswers(value: boolean): void {
+  for (const resolve of pendingAnswers) resolve(value);
+  pendingAnswers.clear();
+}
 
 export function registerCloseDialogHost(next: CloseDialogHost): () => void {
+  // A replaced host cannot answer the dialog the old one is showing: the window stays open.
+  settlePendingAnswers(false);
   host = next;
   return () => {
-    if (host === next) host = undefined;
+    if (host !== next) return;
+    settlePendingAnswers(false);
+    host = undefined;
   };
 }
 
 /** The in-app answer, or undefined when no host is mounted in this window. */
 export function showCloseDialogInApp(request: CloseDialogRequest): Promise<boolean> | undefined {
-  return host?.(request);
+  if (!host) return undefined;
+  const shown = host;
+  return new Promise<boolean>((resolve) => {
+    const answer = (value: boolean) => {
+      if (!pendingAnswers.delete(answer)) return;
+      resolve(value);
+    };
+    pendingAnswers.add(answer);
+    shown(request).then(answer, () => answer(false));
+  });
 }

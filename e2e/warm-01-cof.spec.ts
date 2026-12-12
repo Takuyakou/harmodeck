@@ -34,7 +34,8 @@ async function openWarmUp(page: Page, size: { width: number; height: number }, a
   await page.setViewportSize(size);
   await page.addInitScript(({ key, auto }) => { if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, JSON.stringify({ auto })); }, { key: FLOW_KEY, auto });
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab-cof").click();
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await page.getByTestId("harmony-lab-map-cof").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
 }
 const feedback = (page: Page) => page.getByTestId("harmony-lab-cof-feedback");

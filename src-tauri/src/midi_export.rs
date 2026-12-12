@@ -163,7 +163,8 @@ fn midi_export_cache_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 }
 
 fn validate_midi_bytes(bytes: &[u8]) -> Result<(), String> {
-    if bytes.len() < 14 || &bytes[0..4] != b"MThd" {
+    // V434-R1 H-02: a generated MIDI file is small; the 16 MiB cap stops a huge payload from filling the disk.
+    if bytes.len() < 14 || &bytes[0..4] != b"MThd" || bytes.len() > 16 * 1024 * 1024 {
         return Err("Generated MIDI data is invalid.".to_string());
     }
     Ok(())
@@ -613,6 +614,13 @@ mod tests {
         assert!(validate_midi_bytes(&[]).is_err());
         assert!(validate_midi_bytes(b"not-midi-bytes").is_err());
         assert!(validate_midi_bytes(MIDI_BYTES).is_ok());
+    }
+
+    #[test]
+    fn rejects_a_payload_over_the_size_cap() {
+        let mut huge = vec![0u8; 16 * 1024 * 1024 + 1];
+        huge[0..4].copy_from_slice(b"MThd");
+        assert!(validate_midi_bytes(&huge).is_err());
     }
 
     #[test]

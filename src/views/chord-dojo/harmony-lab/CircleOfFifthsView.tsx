@@ -34,9 +34,10 @@ import { DojoBackButton } from "../DojoBackButton";
 import { useDojoFingering } from "../useDojoFingering";
 import type { FingeringChord } from "../fingering";
 import { PracticeCard } from "../PracticeFrame";
-import { HoverTip } from "../../../components/ui";
+import { Button, HoverTip } from "../../../components/ui";
 import { tallMarkScale, useStageFit } from "../tallKeyHeight";
-import { nextCofKey } from "./cofFlow";
+import { cofTodayClearKeys, nextCofTodayKey } from "./cofFlow";
+import { WarmupCompleteDialog } from "./WarmupCompleteDialog";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
 import { useGlobalBpm } from "../../../components/GlobalBpmProvider";
 import {
@@ -84,6 +85,8 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const [miss, setMiss] = useState(0);
   const [tip, setTip] = useState<string>();
   const [auto, setAuto] = useState(() => readFlowAuto());
+  const [twelveDialog, setTwelveDialog] = useState(false);
+  const [todayKey, setTodayKey] = useState(() => new Date().toDateString());
   const [countdown, setCountdown] = useState<"idle" | "running" | "stopped">("idle");
   const countdownStopped = useRef(false);
   const missedInput = useRef(-1);
@@ -105,6 +108,9 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   }, []);
 
   const records = file?.circleOfFifthsKeys ?? {};
+  const recordsRef = useRef(records);
+  recordsRef.current = records;
+  const todayKeys = useMemo(() => cofTodayClearKeys(records), [records, todayKey]);
   const key = session.key;
   const signature = COF_KEY_SIGNATURES[key];
   const step1Notes = cofStep1Guide(session);
@@ -168,9 +174,15 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const record = (completion: { sessionId: string; key: HarmonyKey }) => {
     if (recordedRef.current) return;
     recordedRef.current = true;
+    const before = cofTodayClearKeys(recordsRef.current);
+    const after = new Set(before).add(completion.key);
+    if (before.size === 11 && after.size === 12) setTwelveDialog(true);
     runtimeHarmonyLabRepository().recordCofCompletion({ key: completion.key, sessionId: completion.sessionId })
       .then((next) => {
         setFile(next);
+        setTodayKey(new Date().toDateString());
+        const loaded = cofTodayClearKeys(next.circleOfFifthsKeys);
+        if (before.size === 11 && loaded.size === 12) setTwelveDialog(true);
         setSaved(true);
         setError(undefined);
         onRecordedRef.current?.(next);
@@ -357,7 +369,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const keyHeight = low ? 132 : 150 + keyExtra;
 
   // ---- WARM-01: what a finished pass goes on to ---------------------------------------------------------------------
-  const next = useMemo(() => nextCofKey(key, records), [key, records]);
+  const next = useMemo(() => nextCofTodayKey(key, records), [key, records]);
   const partialPass = completed && !saved && !session.sessionEligible;
   const autoStep = completed && saved && next.due;
   const goNextRef = useRef<() => void>(() => undefined);
@@ -446,7 +458,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         </span>
         <span className="hl-pill" data-testid="harmony-lab-cof-inputs">入力 {inputsDone(session)} / 19</span>
         {!session.sessionEligible ? <span className="hl-assisted">今回のみ練習・記録対象外</span> : null}
-        <button type="button" className="hl-quiet" onClick={(event) => openMidiPanel(event.currentTarget)}>MIDI 設定</button>
+        <Button variant="secondary" size="sm" onClick={(event) => openMidiPanel(event.currentTarget)}>MIDI 設定</Button>
       </div>
     </header>
 
@@ -462,15 +474,17 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
             type="button"
             data-testid={`cof-strip-key-${stripKey}`}
             aria-pressed={stripKey === key}
-            aria-label={`${harmonyKeyName(stripKey)} メジャー・${FRESHNESS_TEXT[stripFreshness]}`}
+            aria-label={`${harmonyKeyName(stripKey)} メジャー・${FRESHNESS_TEXT[stripFreshness]}${todayKeys.has(stripKey) ? "・今日クリア" : ""}`}
             onClick={() => { if (stripKey !== key) startSession(stripKey); }}
           >
             <span>{harmonyKeyTonicName(stripKey)}</span>
             <b aria-hidden="true">{COF_FRESHNESS_MARK[stripFreshness]}</b>
+            {todayKeys.has(stripKey) ? <i className="hl-today-check" aria-hidden="true">✓</i> : null}
           </button>
         </li>;
       })}
     </ol>
+    <p className="hl-cof-today-legend"><span aria-hidden="true">✓</span> 今日クリア</p>
 
     <div className="hl-stage hl-cof-stage">
       <div className="hl-stage-left">
@@ -504,7 +518,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
             </div> : null}
             {session.step === 3 ? <button type="button" className="hl-toggle" data-testid="cof-strictness-toggle" aria-pressed={strictness === "voice-leading"} onClick={() => setStrictness((current) => current === "voice-leading" ? "chord-match" : "voice-leading")}>{strictness === "voice-leading" ? "声部どおり" : "コード一致"}</button> : null}
             {session.step !== 1 ? <button type="button" className="hl-toggle" data-testid="cof-chord-fingering-toggle" aria-pressed={chordFingeringOn} onClick={() => setChordFingeringOn((on) => !on)}>和音運指 {chordFingeringOn ? "ON" : "OFF"}</button> : null}
-            <button type="button" className="hl-quiet" data-testid="cof-step1-restart" onClick={() => startSession(key)}>最初から通し練習</button>
+            <Button variant="secondary" size="sm" data-testid="cof-step1-restart" onClick={() => startSession(key)}>最初から通し練習</Button>
           </div>
         </div>
         <p className="hl-cof-rule" data-testid="cof-sig-rule">{signature.rule}</p>
@@ -542,7 +556,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
             {harmonyKeyName(key)} メジャー ・ {saved ? `通算 ${nowCount} 回` : partialPass ? "部分練習なので記録しません" : "記録しています"}
           </span>
           <span className="hl-clear-space" />
-          {partialPass ? null : <button type="button" className="hl-quiet" data-testid="cof-again" onClick={() => startSession(key)}>もう一度</button>}
+          {partialPass ? null : <Button variant="secondary" size="sm" data-testid="cof-again" onClick={() => startSession(key)}>もう一度</Button>}
           {autoStep ? <button
             type="button"
             className="hl-toggle lv-tip-host"
@@ -550,7 +564,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
             aria-pressed={auto}
             onClick={() => { const on = !auto; if (on) countdownStopped.current = false; setAuto(on); writeFlowAuto(on); }}
           >自動で次へ {auto ? "ON" : "OFF"}<HoverTip placement="bottom">完走すると、少し待って次のキーへ自動で進みます</HoverTip></button> : null}
-          {!partialPass && !next.due ? <span className="hl-clear-detail">12キーすべて7日以内です</span> : null}
+          {!partialPass && !next.due ? <span className="hl-clear-detail">12 キーすべて今日クリアしています</span> : null}
           <button
             type="button"
             className="hl-continue"
@@ -644,9 +658,9 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         </>}
         <span className="hl-muted">{session.step === 1 ? `${hand === "right" ? "右手" : "左手"}の標準運指（表示のみ・判定には使いません）` : "和音運指は表示のみ・判定には使いません"}</span>
         {session.step === 1 ? <span className="hl-keyboard-fingers" data-testid="cof-finger-row">{COF_SCALE_FINGERINGS[key][hand].join(" · ")}</span> : null}
-        <button type="button" className="hl-quiet hl-model" data-testid="cof-play-model" onClick={session.step === 1 ? playScale : session.step === 2 ? playTriads : playCadence}>
-          {session.step === 1 ? "スケール試聴" : session.step === 2 ? "7和音を試聴" : "進行を試聴"}
-        </button>
+        <Button variant="secondary" size="sm" data-testid="cof-play-model" onClick={session.step === 1 ? playScale : session.step === 2 ? playTriads : playCadence}>
+          お手本を聴く
+        </Button>
       </div>
       <PracticeKeyboard
         appearance="dojo"
@@ -668,5 +682,15 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         {...(keyExtra > 0 ? { markScale: tallMarkScale(keyHeight * 128 / 150) } : {})}
       />
     </div>
+    {twelveDialog ? <WarmupCompleteDialog
+      kind="circle-of-fifths"
+      title="全部のキーで、音階・7和音・基本進行を1周しました"
+      count={228}
+      unit="入力"
+      keys={COF_ORDER.map((item) => harmonyKeyTonicName(item))}
+      onClose={() => setTwelveDialog(false)}
+      onAgain={() => { setTwelveDialog(false); startSession(COF_ORDER[0]!); }}
+      onNext={() => { setTwelveDialog(false); props.onBack(); }}
+    /> : null}
   </section>;
 }

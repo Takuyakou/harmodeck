@@ -214,27 +214,33 @@ describe("P23-15 progression page header", () => {
     expect(changes.memo).toContain("サビ前に");
   });
 
-  it("V411-02 §3-2-2: 共通, then the song's own number, puts 鳴らす速さ back on 曲", async () => {
+  it("V434-RUN C: one 曲 BPM field in the header's look; no 共通 choice; a drag sets the block's BPM on save", async () => {
     const m = await mount();
-    const song = () => m.container.querySelector<HTMLButtonElement>("[data-testid='correction-bpm-song']")!;
-    const global = () => m.container.querySelector<HTMLButtonElement>("[data-testid='correction-bpm-global']")!;
-    const input = m.container.querySelector<HTMLInputElement>("[data-testid='correction-tempo']")!;
-    expect(song().getAttribute("aria-pressed")).toBe("true");
+    const tempo = m.container.querySelector<HTMLInputElement>("[data-testid='correction-tempo']")!;
+    const field = tempo.closest<HTMLElement>(".lv-cw-tempo")!;
+    expect(tempo.value).toBe("92");
+    expect(field.getAttribute("data-look")).toBe("header");
+    expect(field.querySelector(".lv-cw-tempo-label")?.textContent).toBe("曲");
+    expect(field.querySelector(".lv-cw-tempo-arrows svg")).not.toBeNull();
+    expect(m.container.querySelector("[data-testid='correction-bpm-global']")).toBeNull();
+    expect(m.container.querySelector("[data-testid='correction-bpm-song']")).toBeNull();
 
-    await act(async () => global().click());
-    expect(global().getAttribute("aria-pressed")).toBe("true");
-    expect(song().getAttribute("aria-pressed")).toBe("false");
+    // A press is not a list: the field has no popover at all.
+    const pointer = (type: string, clientY: number) => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY, button: 0 });
+      Object.defineProperty(event, "pointerId", { value: 1 });
+      tempo.dispatchEvent(event);
+    };
+    await act(async () => { pointer("pointerdown", 100); pointer("pointerup", 100); });
+    expect(m.container.querySelector("[data-testid='global-bpm-popover']")).toBeNull();
+    expect(tempo.value).toBe("92");
 
-    // The number is inside the 曲 cell: a press there (the start of a drag) returns to the song's tempo.
-    await act(async () => { input.dispatchEvent(new Event("pointerdown", { bubbles: true })); });
-    expect(song().getAttribute("aria-pressed")).toBe("true");
-    expect(global().getAttribute("aria-pressed")).toBe("false");
-
-    // 共通 again, then a plain click on the cell's gap: same result, and the drag itself is untouched.
-    await act(async () => global().click());
-    expect(global().getAttribute("aria-pressed")).toBe("true");
-    await act(async () => { input.focus(); });
-    expect(song().getAttribute("aria-pressed")).toBe("true");
+    // 8px up is +2 BPM; the number commits when the drag ends, and 上書き保存 keeps it.
+    await act(async () => { pointer("pointerdown", 100); pointer("pointermove", 92); });
+    expect(tempo.value).toBe("94");
+    await act(async () => { pointer("pointerup", 92); });
+    await m.click("上書き保存");
+    expect(vi.mocked(m.props.updateProgressionBlock).mock.calls[0]![2].bpm).toBe(94);
   });
 
   it("H1: a progression without its own name shows the song's title with its bars; a new name keeps the bars", async () => {

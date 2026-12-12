@@ -143,8 +143,10 @@ export function recommendedOnScreen<T extends { startBar: number; endBar: number
     const sourceEnd = candidate.endBar * meter;
     if (spanCrossesRemoved(sourceStart, sourceEnd, removed)) continue;
     const start = sourceToScreen(sourceStart, removed);
-    const end = sourceToScreen(sourceEnd, removed);
-    if (start === undefined || end === undefined) continue;
+    // V434-R1 M-15: `sourceEnd` is exclusive. Mapping it through the inclusive reader dropped a range that
+    // ends exactly at a cut's first beat (the cut contains that beat); the boundary itself is still on screen.
+    const end = sourceEnd - removedBefore(sourceEnd, removed);
+    if (start === undefined) continue;
     const startBar = Math.floor(start / meter + BEAT_EPSILON) + 1;
     const endBar = Math.round(end / meter);
     if (endBar < startBar || endBar > totalBars) continue;

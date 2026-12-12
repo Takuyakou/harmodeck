@@ -1,14 +1,19 @@
 import { ArrowLeft, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { playbackController, type PlayingSource } from "../audio/playbackController";
 import { noteNameFromPitchClass } from "../domain/chords";
-import { historyToSavedProgressionBlock } from "../domain/liveMidi/historyImport";
+import { keyTonicName } from "../domain/displayLabels";
+import { historyToSavedProgressionBlock, liveHistoryKey } from "../domain/liveMidi/historyImport";
 import type { AppCopy } from "../i18n";
 import { connectionController } from "../liveMidi/connectionController";
 import { defaultLiveMidiStore } from "../liveMidi/defaultLiveMidiStore";
 import { useMidiConnection } from "../liveMidi/useMidiConnection";
 import type { LiveMidiWindowSnapshot } from "../liveMidi/windowProtocol";
+import { displayChordLabel, displayDegreeLabel } from "../ui/chordText";
+import { useTimelinePlayhead } from "../views/home/timelinePlayhead";
+import { auditionSavedChord } from "../views/chordAudition";
+import { cardHarmony } from "./correction-workspace/cardHarmony";
 import { useGlobalBpm } from "./GlobalBpmProvider";
 import { PlayToggle } from "./PlayToggle";
 import { usePreviewSound } from "./PreviewSoundProvider";
@@ -16,14 +21,13 @@ import { Button, HoverTip, IconButton, Select, StatusMessage } from "./ui";
 import { LiveMidiKeyStrip } from "./LiveMidiKeyStrip";
 import { TruncText } from "./ui/TruncText";
 
-/** How many chords of the trail the bottom row shows (the newest is on the right). */
-const TRAIL_LENGTH = 9;
 const HISTORY_SOURCE: PlayingSource = { kind: "capture", id: "live-midi-mini:history" };
 
-/** P23-18: the small Live MIDI window. One row of controls, the chord, an 88-key strip, the trail. */
+/** P23-18: the small Live MIDI window. One row of controls, the chord, the played chord cards, then the 88 keys. */
 export function LiveMidiMiniMode({
   copy,
   snapshot,
+  showDegrees = false,
   onShowMain,
   onBack,
   onRefreshDevices,
@@ -34,6 +38,8 @@ export function LiveMidiMiniMode({
 }: {
   copy: AppCopy["liveMidi"];
   snapshot?: LiveMidiWindowSnapshot;
+  /** V434-RUN E: the Deck's 「度数を出す」 setting; false when this window cannot read it. */
+  showDegrees?: boolean;
   onShowMain?: () => void;
   onBack?: () => void;
   onRefreshDevices?: () => void;
@@ -42,7 +48,7 @@ export function LiveMidiMiniMode({
   onSave?: () => void;
   /** Empties the trail. Without it, the store of this window is emptied. */
   onClearHistory?: () => void;
-  /** V401-01: drops one chord of the trail (the × that shows on a chip while the pointer is over it). */
+  /** V401-01: drops one chord of the trail (the × that shows on a card while the pointer is over it). */
   onRemoveHistoryEntry?: (id: string) => void;
 }) {
   const localDevices = useStore(defaultLiveMidiStore, (state) => state.devices);
@@ -90,19 +96,106 @@ export function LiveMidiMiniMode({
   const save = onSave ?? onShowMain ?? onBack;
   // Nothing is connected and nothing is sounding: say so instead of an empty chord.
   const noDevice = !error && devices.length === 0 && instant.notes.length === 0 && waiting;
-  const trail = history.slice(-TRAIL_LENGTH);
-  // V432-1 U9: the played chords, one bar each in the order played (as the save dialog's 選んだ範囲を聴く).
+  // V434-RUN E: every played chord stays in the one column (the old 9-card limit is gone).
+  const trail = history;
   const { sound } = usePreviewSound();
   const { bpm } = useGlobalBpm();
   const historyTimeline = useMemo(
     () => historyToSavedProgressionBlock(history, 0, history.length, { id: "live-midi-mini-preview", capturedAt: "" })?.chords ?? [],
     [history],
   );
-  // A snapshot brings a new array each time; only a real change of the chords (added, removed, reset) stops the play.
+  // The same block the save builds, so a card's audition is that progression's chord.
+  const historyBlock = useMemo(
+    () => historyToSavedProgressionBlock(history, 0, history.length, { id: "live-midi-mini-preview", capturedAt: "" }),
+    [history],
+  );
+  // V434-RUN E: the key settles from the played order (3+ chords, 3+ kinds, fit 0.6), with 1 chord = 4 beats,
+  // exactly as the save's Live MIDI import reads it.
   const historyKey = history.map((entry) => entry.id).join(" ");
+  const key = useMemo(() => liveHistoryKey(history, 0, history.length), [historyKey]);
+  const harmony = useMemo(
+    () => (key === undefined ? new Map() : cardHarmony(history.map((entry, index) => ({ id: entry.id, name: entry.chord, start: index * 4 })), key)),
+    [historyKey, key],
+  );
+  const playhead = useTimelinePlayhead(HISTORY_SOURCE, historyTimeline, bpm, 4);
+  const playheadRef = useRef(playhead);
+  playheadRef.current = playhead;
+  const trailRef = useRef<HTMLDivElement>(null);
+  const followRef = useRef(true);
+  const wasPlayingRef = useRef(false);
+  const [masked, setMasked] = useState(false);
+  // A snapshot brings a new array each time; only a real change of the chords (added, removed, reset) stops the play.
   useEffect(() => {
     if (playbackController.isPlaying(HISTORY_SOURCE)) playbackController.stop();
   }, [historyKey]);
+
+  const scrollToRight = (behavior: ScrollBehavior) => {
+    const element = trailRef.current;
+    if (!element) return;
+    if (typeof element.scrollTo === "function") element.scrollTo({ left: element.scrollWidth, behavior });
+    else element.scrollLeft = element.scrollWidth;
+  };
+  const updateMask = () => {
+    const element = trailRef.current;
+    if (element) setMasked(element.scrollLeft > 1);
+  };
+  // A new chord goes back to the right edge (the newest is there).
+  useLayoutEffect(() => {
+    scrollToRight("auto");
+    updateMask();
+  }, [historyKey]);
+  useEffect(() => {
+    const element = trailRef.current;
+    if (!element) return undefined;
+    element.addEventListener("scroll", updateMask, { passive: true });
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateMask);
+    observer?.observe(element);
+    updateMask();
+    return () => {
+      element.removeEventListener("scroll", updateMask);
+      observer?.disconnect();
+    };
+  }, []);
+  // The vertical wheel over the cards moves the column sideways; a hand turn stops the playhead's follow.
+  useEffect(() => {
+    const element = trailRef.current;
+    if (!element) return undefined;
+    const onWheel = (event: WheelEvent) => {
+      const delta = event.deltaY || event.deltaX;
+      if (!delta) return;
+      event.preventDefault();
+      if (playheadRef.current >= 0) followRef.current = false;
+      element.scrollLeft += delta;
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onWheel);
+  }, []);
+  // The sounding card stays in view from the oldest one on; when the play ends, the column goes back to the newest.
+  useEffect(() => {
+    const element = trailRef.current;
+    if (!element) return;
+    if (playhead >= 0) {
+      if (!wasPlayingRef.current) followRef.current = true;
+      wasPlayingRef.current = true;
+      if (!followRef.current) return;
+      const card = element.querySelectorAll<HTMLElement>(".lv-live-mini-card")[playhead];
+      if (!card) return;
+      const left = card.offsetLeft;
+      const right = left + card.offsetWidth;
+      if (left < element.scrollLeft) {
+        if (typeof element.scrollTo === "function") element.scrollTo({ left: Math.max(0, left - 2), behavior: "smooth" });
+        else element.scrollLeft = Math.max(0, left - 2);
+      } else if (right > element.scrollLeft + element.clientWidth) {
+        const target = right - element.clientWidth + 2;
+        if (typeof element.scrollTo === "function") element.scrollTo({ left: target, behavior: "smooth" });
+        else element.scrollLeft = target;
+      }
+    } else if (wasPlayingRef.current) {
+      wasPlayingRef.current = false;
+      followRef.current = true;
+      scrollToRight("smooth");
+    }
+  }, [playhead]);
 
   return (
     <main className="lv-live-mini">
@@ -182,29 +275,50 @@ export function LiveMidiMiniMode({
         )}
       </section>
 
-      <LiveMidiKeyStrip pressed={instant.notes} testId="live-midi-mini-keys" />
-
-      <section className="lv-live-mini-foot" aria-label={copy.history}>
-        <div className="lv-live-mini-trail" data-testid="live-midi-mini-trail">
-          {trail.length > 0 ? trail.map((entry, index) => (
-            <span key={entry.id} className="lv-live-mini-history-chip" data-last={index === trail.length - 1 || undefined}>
-              <span className="lv-live-mini-history-label">{entry.label}</span>
-              <button
-                type="button"
-                className="lv-live-mini-history-remove lv-tip-host"
-                aria-label={`${entry.label} を消す`}
-                onClick={() => removeHistoryEntry(entry.id)}
-              >
-                <X aria-hidden="true" size={16} />
-                <HoverTip>{`${entry.label} を消す`}</HoverTip>
-              </button>
-            </span>
-          )) : <span className="lv-live-mini-trail-empty">弾いたコードが、ここに並びます。</span>}
+      <section className="lv-live-mini-foot" aria-label={copy.history} data-empty={history.length === 0 || undefined}>
+        <div ref={trailRef} className="lv-live-mini-trail" data-testid="live-midi-mini-trail" data-masked={masked || undefined}>
+          {trail.length > 0 ? trail.map((entry, index) => {
+            const card = harmony.get(entry.id);
+            const newest = index === trail.length - 1;
+            const current = index === playhead || (playhead < 0 && newest);
+            return (
+              <div key={entry.id} className="lv-live-mini-card" data-testid="live-midi-mini-card">
+                <button
+                  type="button"
+                  className="lv-progression-chord lv-live-mini-card-face"
+                  data-fn={card?.role || undefined}
+                  data-current={current || undefined}
+                  data-last={newest || undefined}
+                  aria-label={`${entry.label} を鳴らす`}
+                  onClick={() => {
+                    if (!historyBlock) return;
+                    void auditionSavedChord(historyBlock, index, { kind: "capture", id: `live-midi-mini:card:${entry.id}` }, sound).catch(() => undefined);
+                  }}
+                >
+                  {showDegrees && card?.degree ? <small>{displayDegreeLabel(card.degree)}</small> : <small aria-hidden="true">&nbsp;</small>}
+                  <b>{displayChordLabel(entry.label)}</b>
+                </button>
+                <button
+                  type="button"
+                  className="lv-live-mini-card-remove lv-tip-host"
+                  aria-label={`${entry.label} を消す`}
+                  onClick={() => removeHistoryEntry(entry.id)}
+                >
+                  <X aria-hidden="true" size={16} />
+                  <HoverTip>{`${entry.label} を消す`}</HoverTip>
+                </button>
+              </div>
+            );
+          }) : <span className="lv-live-mini-trail-empty">弾いたコードが、ここに並びます。</span>}
         </div>
         {history.length > 0 ? (
           <>
-            <span className="lv-live-mini-count" data-testid="live-midi-mini-count"><b>{history.length}</b> 個</span>
-            {/* V401-01: three ways to drop chords — one chip's ×, the newest chord here, or the whole trail with ↺. */}
+            <span className="lv-live-mini-count lv-tip-host" data-testid="live-midi-mini-count" aria-label={`${history.length} 個${key === undefined ? "" : ` · キー ${keyTonicName(key)}`}`}>
+              <span className="lv-live-mini-count-long"><b>{history.length}</b> 個{key === undefined ? null : <> · キー {keyTonicName(key)}</>}</span>
+              <span className="lv-live-mini-count-short" aria-hidden="true"><b>{history.length}</b>{key === undefined ? null : <> · {keyTonicName(key)}</>}</span>
+              <HoverTip>{`${history.length} 個${key === undefined ? "" : ` · キー ${keyTonicName(key)}`}`}</HoverTip>
+            </span>
+            {/* V401-01: three ways to drop chords — one card's ×, the newest chord here, or the whole trail with ↺. */}
             <IconButton
               variant="ghost"
               data-testid="live-midi-mini-delete-last"
@@ -239,6 +353,8 @@ export function LiveMidiMiniMode({
           <HoverTip placement="top">窓を閉じて、保存の窓を開きます</HoverTip>
         </Button>
       </section>
+
+      <LiveMidiKeyStrip pressed={instant.notes} testId="live-midi-mini-keys" />
     </main>
   );
 }

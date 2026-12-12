@@ -102,4 +102,16 @@ describe("P27-01 voice-leading judge and legato machine", () => {
     expect(loose).toMatchObject({ status: "pass-with-hint", advance: true });
     expect(loose.hint).toBe(i.voiceHintOnMismatch);
   });
+
+  // V434-R1 H-34: releasing every key ends the grace period; the next chord gets its own 220 ms.
+  it("starts a fresh excess-note grace period after all keys are released", () => {
+    const session = createVoiceLeadingSession();
+    startCard(session, [48]);
+    noteOn(session, 53);
+    noteOn(session, 69);
+    expect(judgeVoiceLeading(session, step(), [48, 53, 69], "voice-leading", 100).status).toBe("settling");
+    expect(judgeVoiceLeading(session, step(), [], "voice-leading", 700).status).toBe("waiting");
+    expect(session.extraSettlingStartMs).toBeUndefined();
+    expect(judgeVoiceLeading(session, step(), [48, 53, 69], "voice-leading", 800).status).toBe("settling");
+  });
 });

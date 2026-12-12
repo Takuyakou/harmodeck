@@ -22,6 +22,14 @@ interface PianoKeyProps {
   concealNoteName?: boolean;
   appearance?: "default" | "dojo";
   colorGuideHands?: boolean;
+  /** V440: tint the whole key with the hand colour; the octave frame is lighter than the two inner notes. */
+  guideTint?: boolean;
+  /** V440-U1-FIX: draw the round answer dot on a guide key. */
+  showGuideDots?: boolean;
+  guideFrame?: boolean;
+  /** V440: this key is the left hand's top frame and the right hand's bottom frame; the two halves take each colour. */
+  guideBoth?: boolean;
+  isNextGuide?: boolean;
   /** Dojo appearance: how much larger the answer marks and the finger marks are drawn (1 as before). */
   markScale?: number;
   missingGuide?: boolean;
@@ -55,6 +63,11 @@ export const PianoKey = memo(function PianoKey({
   concealNoteName = false,
   appearance = "default",
   colorGuideHands = false,
+  guideTint = false,
+  showGuideDots = true,
+  guideFrame = false,
+  guideBoth = false,
+  isNextGuide = false,
   markScale = 1,
   missingGuide = false,
   guideCommon,
@@ -88,8 +101,15 @@ export const PianoKey = memo(function PianoKey({
     return <g data-midi-note={note} data-key-kind={black ? "black" : "white"} data-visual-state={visualState} data-guide-hand={guideHand} data-missing-guide={missingGuide || undefined} data-result-mark={resultMark} data-guide-kind={guideKind}>
       {!concealNoteName ? <title>{`${formatMidiNoteForDisplay(note, octaveConvention, accidentalStyle)}${fingerLabel ? `, ${fingerLabel}` : ""}`}</title> : null}
       <rect x={x} y={0} width={width} height={height} fill={fill} stroke="#0a1019" strokeWidth={1} rx={black ? 3 : 5}/>
+      {guideTint && isGuide && guideHand ? (guideBoth
+        ? <>
+          <rect x={x + 2} y={2} width={Math.max(0, (width - 4) / 2)} height={Math.max(0, height - 4)} fill={GUIDE_HAND_COLORS.left} fillOpacity={0.5} rx={2}/>
+          <rect x={x + 2 + (width - 4) / 2} y={2} width={Math.max(0, (width - 4) / 2)} height={Math.max(0, height - 4)} fill={GUIDE_HAND_COLORS.right} fillOpacity={0.5} rx={2}/>
+        </>
+        : <rect x={x + 2} y={2} width={Math.max(0, width - 4)} height={Math.max(0, height - 4)} fill={guideColor} fillOpacity={guideFrame ? 0.18 : 0.46} rx={black ? 3 : 4}/>) : null}
+      {isNextGuide ? <rect data-next-guide x={x + 1.5} y={1.5} width={Math.max(0, width - 3)} height={Math.max(0, height - 3)} fill="none" stroke="#ffffff" strokeWidth={2.5} rx={black ? 3 : 4}/> : null}
       {resultMark !== undefined ? <ResultMarkGlyph mark={resultMark} black={black} cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 7 : 9) * markScale}/> : null}
-      {isGuide && resultMark === undefined ? <circle data-answer-marker aria-hidden="true" cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 5 : 6) * markScale} fill={missingGuide || commonRing ? "none" : answerColor} stroke={missingGuide || commonRing ? answerColor : "#0a1019"} strokeWidth={2} opacity={commonRing ? 0.75 : undefined} strokeDasharray={missingGuide ? "3 2" : undefined}/> : null}
+      {isGuide && showGuideDots && resultMark === undefined ? <circle data-answer-marker aria-hidden="true" cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 5 : 6) * markScale} fill={missingGuide || commonRing ? "none" : answerColor} stroke={missingGuide || commonRing ? answerColor : "#0a1019"} strokeWidth={2} opacity={commonRing ? 0.75 : undefined} strokeDasharray={missingGuide ? "3 2" : undefined}/> : null}
       <FingerLabel label={fingerLabel} geometry={geometry} hand={guideHand} dojo scale={markScale}/>
       {isSustained ? <line aria-hidden="true" x1={x+3} x2={x+width-3} y1={height-10} y2={height-10} stroke="#8bd7ff" strokeWidth={2}/> : null}
       {label && !black ? <text data-c-label={label} x={x+width/2} y={height-4} textAnchor="middle" fontSize={10} fill="#45536a">{label}</text> : null}
@@ -124,7 +144,7 @@ export const PianoKey = memo(function PianoKey({
           width={Math.max(0, width - 2)}
           height={Math.max(0, height - 2)}
           fill={overlayFill}
-          fillOpacity={isHeld ? 0.96 : guideHand ? 0.34 : 0.7}
+          fillOpacity={isHeld ? 0.96 : guideHand ? (guideTint ? (guideFrame ? 0.18 : 0.46) : 0.34) : 0.7}
           stroke={isGuide ? guideColor : overlayFill}
           strokeWidth={isHeld || guideHand ? 2 : 1}
           rx={black ? 1 : 0}

@@ -156,13 +156,20 @@ export function deriveSplitSession(
       ids.push(id);
       origin.set(id, { partId: voice.id, side });
       const pitches = sideNotes.map((note) => note.pitch);
+      // V434-R1 H-24: count the range without spreading the whole array.
+      let minPitch = Number.POSITIVE_INFINITY;
+      let maxPitch = Number.NEGATIVE_INFINITY;
+      for (const pitch of pitches) {
+        minPitch = Math.min(minPitch, pitch);
+        maxPitch = Math.max(maxPitch, pitch);
+      }
       voices.push({
         ...voice,
         id,
         displayName: `${voice.displayName}${SUFFIX[side]}`,
         noteCount: sideNotes.length,
-        minPitch: Math.min(...pitches),
-        maxPitch: Math.max(...pitches),
+        minPitch,
+        maxPitch,
         averageDurationBeats: average(sideNotes.map((note) => note.durationBeats)),
         averagePolyphony: averagePolyphony(sideNotes),
         // The upper part is left out of the analysis (rule (c)): it is only kept so that the

@@ -205,8 +205,9 @@ export function chordMatchSets(chord: ChordSymbol): ChordMatchSets {
     required = new Set(c.must().map(pc));
     allowed = new Set([...c.tones().map(pc), ...c.safe.map(pc)]);
   }
-  if (bass !== undefined) { required.add(bass); allowed.add(bass); }
+  // V434-R1 H-35: remove omitted notes first; a slash bass that is also omitted still has to be in `allowed`.
   for (const p of omitted) { required.delete(p); allowed.delete(p); requiredOneOf?.delete(p); }
+  if (bass !== undefined) { required.add(bass); allowed.add(bass); }
   return {
     required, allowed, tones, tensions,
     ...(requiredOneOf ? { requiredOneOf } : {}),

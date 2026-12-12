@@ -1,3 +1,4 @@
+import { Button } from "../../../components/ui";
 import type { CompareExample, HarmonyKey, HarmonyTonality } from "../../../domain/harmonyLab/types";
 
 /**
@@ -30,16 +31,17 @@ export function ComparePanel(props: ComparePanelProps) {
     <div className="hl-compare-head">
       <span className="hl-compare-kicker">A/B 聴き比べ</span>
       {props.soundLocked ? <span className="hl-compare-spacer hl-compare-locked" data-testid="harmony-lab-compare-locked">弾き終わると聴けます</span> : concealed ? <span className="hl-compare-spacer" aria-hidden="true" /> : <p className="hl-compare-principle" data-testid="harmony-lab-principle" >{props.principle}</p>}
-      <button
-        type="button"
-        className="hl-quiet hl-compare-stop"
+      <Button
+        variant="secondary"
+        size="sm"
+        className="hl-compare-stop"
         data-testid="harmony-lab-compare-stop"
         data-idle={sounding ? undefined : "true"}
         aria-hidden={sounding ? undefined : true}
         tabIndex={sounding ? undefined : -1}
         disabled={!sounding}
         onClick={props.onStop}
-      >再生を止める</button>
+      >再生を止める</Button>
     </div>
     <div className="hl-compare-row">
       {examples.map((example) => {

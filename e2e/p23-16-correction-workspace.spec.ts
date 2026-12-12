@@ -84,15 +84,14 @@ test("W1: the playback row is ▶ 再生 · |◀ 最初から · ↻ ループ; 
   await expect(play).toHaveAttribute("aria-pressed", "false");
 });
 
-test("W1/W2 (answer 1): at 1280 the bar keeps one line; the 曲/共通 two-choice keeps its numbers", async ({ page }) => {
+test("W1/W2 (answer 1): at 1280 the bar keeps one line; the one 曲 BPM field keeps its number", async ({ page }) => {
   await importScenario(page, "plain-8");
   const workspace = page.getByTestId("correction-workspace");
   const bar = workspace.getByTestId("correction-control-bar");
   const row = workspace.getByRole("group", { name: "再生" });
   const start = row.getByRole("button", { name: "曲の先頭へ（Home）", exact: true });
   const loop = row.getByRole("button", { name: "ループ OFF", exact: true });
-  const song = row.getByTestId("correction-bpm-song");
-  const global = row.getByTestId("correction-bpm-global");
+  const tempo = row.getByTestId("correction-tempo");
   const oneLine = async () => {
     const middles = await bar.locator("button, input, .lv-cw-time").evaluateAll((items) => items.filter((item) => item.getBoundingClientRect().height > 0).map((item) => item.getBoundingClientRect().top + item.getBoundingClientRect().height / 2));
     expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(6);
@@ -101,8 +100,8 @@ test("W1/W2 (answer 1): at 1280 the bar keeps one line; the 曲/共通 two-choic
   // 1440: the words as the instruction has them (only 「／ 8小節」 steps aside).
   await expect(start.locator(".lv-playback-word")).toBeVisible();
   await expect(loop.locator(".lv-playback-word")).toBeVisible();
-  await expect(song).toHaveAttribute("aria-pressed", "true");
-  await expect(global).toContainText("120");
+  await expect(tempo).toHaveValue(/^\d+$/);
+  await expect(row.locator(".lv-cw-tempo[data-look='header']")).toBeVisible();
   await oneLine();
 
   for (const height of [800, 720]) {
@@ -112,8 +111,7 @@ test("W1/W2 (answer 1): at 1280 the bar keeps one line; the 曲/共通 two-choic
     await expect(loop.locator(".lv-playback-word")).toBeHidden();
     await expect(start).toContainText("|◀");
     await expect(loop).toContainText("↻");
-    await expect(song).toBeVisible();
-    await expect(global).toBeVisible();
+    await expect(tempo).toBeVisible();
     // R7 keeps its words on the 32×18 switch even in the tight 1280 row.
     await expect(row.getByText("押したら鳴らす", { exact: true })).toBeVisible();
     await expect(workspace.getByTestId("card-preview-sound-toggle")).toBeVisible();
@@ -122,17 +120,16 @@ test("W1/W2 (answer 1): at 1280 the bar keeps one line; the 曲/共通 two-choic
     // V411-02 3-1 / 3-4-2: no native titles; the loop's words are the shared chip.
     expect(await start.getAttribute("title")).toBeNull();
     expect(await loop.getAttribute("title")).toBeNull();
-    // V420-UI-3: the 共通 cell carries no chip any more.
-    expect(await global.getAttribute("title")).toBeNull();
     await oneLine();
   }
-  await global.click(); // 共通: the numbers stay, the choice moves
-  await expect(global).toHaveAttribute("aria-pressed", "true");
-  await expect(song).toHaveAttribute("aria-pressed", "false");
+  // V434-RUN C: pressing the one field opens no list; the old 曲/共通 choice is gone.
+  await row.locator(".lv-cw-tempo[data-look='header']").click();
+  await expect(page.getByTestId("global-bpm-popover")).toHaveCount(0);
+  await expect(row.getByTestId("correction-bpm-global")).toHaveCount(0);
   await oneLine();
 });
 
-test("W2: a song without a BPM of its own plays at the app-wide BPM, its field shows that BPM, and has no choice until a BPM is typed", async ({ page }) => {
+test("W2: a song without a BPM of its own plays at the app-wide BPM, its field shows that BPM, and a typed number becomes the song's", async ({ page }) => {
   await openProgressionPage(page); // a text progression saved without a BPM
   const workspace = page.getByTestId("correction-workspace");
   const tempo = workspace.getByTestId("correction-tempo");
@@ -153,12 +150,15 @@ test("W2: a song without a BPM of its own plays at the app-wide BPM, its field s
   expect(await played()).toBe(100);
   await play.click();
 
-  // A BPM typed in the field becomes the song's: the two-choice appears and it plays at 90.
+  // A BPM typed in the field becomes the song's: the number stays 90 even as the header moves, and it plays at 90.
   await tempo.fill("90");
   await tempo.press("Enter");
   await expect(tempo).toHaveValue("90");
-  await expect(workspace.getByTestId("correction-bpm-global")).toContainText("100");
-  await expect(workspace.getByTestId("correction-bpm-song")).toHaveAttribute("aria-pressed", "true");
+  await expect(workspace.getByTestId("correction-bpm-global")).toHaveCount(0);
+  await page.getByTestId("global-bpm-value").dblclick();
+  await page.getByTestId("global-bpm-input").fill("110");
+  await page.getByTestId("global-bpm-input").press("Enter");
+  await expect(tempo).toHaveValue("90");
   await play.click();
   expect(await played()).toBe(90);
   await play.click();

@@ -215,9 +215,13 @@ function averagePolyphony(
   ticksPerBeat: number,
 ): number | undefined {
   if (!notes.length) return undefined;
-  const startTick = Math.min(...notes.map((note) => note.startTick));
-  const endTick = Math.max(...notes.map((note) =>
-    note.startTick + note.durationTick));
+  // V434-R1 H-24: no spread over a 250k-note array.
+  let startTick = Number.POSITIVE_INFINITY;
+  let endTick = Number.NEGATIVE_INFINITY;
+  for (const note of notes) {
+    startTick = Math.min(startTick, note.startTick);
+    endTick = Math.max(endTick, note.startTick + note.durationTick);
+  }
   const spanBeats = (endTick - startTick) / ticksPerBeat;
   if (spanBeats <= 0) return notes.length;
   const soundingBeats = notes.reduce(

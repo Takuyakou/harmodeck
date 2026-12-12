@@ -122,6 +122,7 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
   let deviceTimer: ReturnType<typeof globalThis.setInterval> | undefined;
   let lastEventTimestampMs = 0;
   let lastBatchReceivedAt = 0;
+  let batchConnectionId: string | undefined;
   let historySequence = 0;
   let lastCandidateKey: string | undefined;
   let candidateOriginReceivedAtMs: number | undefined;
@@ -180,7 +181,7 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
 
     async deactivate() {
       if (!get().active) return;
-      activation += 1;
+      const generation = ++activation;
       set({ active: false, initializing: false });
       if (deadlineTimer !== undefined) cancelTimeout(deadlineTimer);
       if (deviceTimer !== undefined) cancelInterval(deviceTimer);
@@ -191,6 +192,8 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
       unlistenSnapshot = undefined;
       unlistenBatches = undefined;
       await service.stop();
+      // V434-R1 H-10: activate() may have started again while stop() was awaited; that session owns the state now.
+      if (generation !== activation) return;
       resetRuntimeNotes(set, get);
       set({ status: "idle", selected: undefined });
     },
@@ -283,6 +286,13 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
     get: StoreApi<LiveMidiStoreState>["getState"],
   ) {
     if (!get().active) return;
+    // V434-R1 H-06: Rust starts timestampMs at 0 for each connection. A reconnected device must not inherit the
+    // previous session's largest elapsed time, or every chord delay is already past and confirms instantly.
+    if (batch.connectionId !== batchConnectionId) {
+      batchConnectionId = batch.connectionId;
+      lastEventTimestampMs = 0;
+      lastBatchReceivedAt = now();
+    }
     lastBatchReceivedAt = now();
     for (const event of batch.events) {
       if (event.receivedAtMs !== undefined) {
@@ -482,6 +492,10 @@ export function createLiveMidiStore(options: CreateLiveMidiStoreOptions = {}): S
   ) {
     if (deadlineTimer !== undefined) cancelTimeout(deadlineTimer);
     deadlineTimer = undefined;
+    // V434-R1 H-06: the next session's timestamps start at 0 again.
+    lastEventTimestampMs = 0;
+    lastBatchReceivedAt = now();
+    batchConnectionId = undefined;
     lastCandidateKey = undefined;
     candidateOriginReceivedAtMs = undefined;
     resetNotes(set, get);

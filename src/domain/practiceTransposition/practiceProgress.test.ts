@@ -273,3 +273,22 @@ describe("transposition practice progress", () => {
     expect(result.progress.confirmedLevel).toBe(5);
   });
 });
+
+// V434-R1 M-21: a confirmation cannot be recorded before the provisional date has passed.
+describe("V434-R1 M-21 the confirmation date", () => {
+  it("does not confirm a provisional clear dated in the future", () => {
+    const provisional = progress({
+      confirmedLevel: 3,
+      provisional: { level: 4, clearedAt: "2026-07-30T00:00:00.000Z", clearedOnLocalDate: "2026-07-30", targetTempo: 70 },
+    });
+    const result = recordTranspositionPracticeRound(provisional, input({
+      level: 4,
+      confirmedLevel: 3,
+      inConfirmationChallenge: true,
+      confirmationCompleted: true,
+      localDate: "2026-07-24",
+    }));
+    expect(result.changed).toBe(false);
+    expect(result.outcome).toBe("none");
+  });
+});

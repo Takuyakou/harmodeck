@@ -124,7 +124,12 @@ function removeBarFromLine(line: string, barStart: number, barEnd: number): stri
   if (left >= 0 && right >= 0) return cleanupLine(line.slice(0, left + 1) + line.slice(right + 1));
   if (left >= 0) return cleanupLine(line.slice(0, left + 1));
   if (right >= 0) return cleanupLine(line.slice(right + 1).trimStart());
-  return "";
+  // V434-R1 H-28: a line without bar lines (`C G Am F`) — remove this card and its separators only, plus a
+  // `{…}` that belongs to it. The old answer ("") deleted every card on the line.
+  let end = barEnd;
+  const brace = /^\s*\{[^}]*\}/.exec(line.slice(end));
+  if (brace) end += brace[0].length;
+  return cleanupLine((line.slice(0, barStart) + line.slice(end)).trimStart());
 }
 
 function cleanupLine(line: string): string {

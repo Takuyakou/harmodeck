@@ -182,6 +182,8 @@ export function startCofPartial(session: CofSession, step: 1 | 2 | 3): void {
   session.step = step;
   session.subIndex = 0;
   session.sessionEligible = false;
+  // V434-R1 H-34: a retry starts from a fresh octave; the old tonic must not decide the next scale.
+  session.scaleRootMidi = undefined;
   session.voice.phraseOctaveShift = undefined;
   startCard(session.voice, []);
 }
@@ -205,6 +207,10 @@ export function judgeCofStep1(session: CofSession, midi: number, options: JudgeS
   if (session.scaleRootMidi === undefined) {
     if (pc(midi) !== session.key) {
       return { status: "wrong", advance: false, message: `最初は主音 ${harmonyKeyName(session.key)} を弾きます` };
+    }
+    // V434-R1 H-34: an octave that leaves no room for the seventh degree (root + 11) soft-locks the step.
+    if (midi > 115) {
+      return { status: "wrong", advance: false, message: "もっと低いオクターブで主音を弾いてください" };
     }
     session.scaleRootMidi = midi;
     session.subIndex = 1;

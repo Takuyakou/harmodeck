@@ -2029,3 +2029,398 @@ section.hl.hl-cof .hl-keyboard svg { height: var(--hl-key-height, 150px); }
 section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; background: var(--dojo-accent); border-color: var(--dojo-accent); color: #06221f; font-weight: 700; padding: 6px 22px; }
 .dojo .hl-map-head .hl-pill-button { cursor: pointer; border-color: rgb(66 216 198 / 55%); color: var(--dojo-accent); }
 .dojo .hl-map-head .hl-pill-button:disabled { cursor: default; opacity: 0.45; }
+
+/* V440: the 10-triad warm-up and the shared 12-key complete dialog. */
+.tt-warmup{display:flex;flex-direction:column;gap:10px;min-height:640px}
+.tt-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tt-head h1{margin:0;font-size:17px;font-weight:700}
+.tt-keys{display:flex;gap:3px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.tt-keys button{position:relative;min-width:37px;height:30px;padding:0 6px;border:1px solid var(--lv-border);border-radius:7px;background:transparent;color:var(--lv-text-muted);font-size:12px}
+.tt-keys button[data-c]{border-color:#1f8f84;background:#0f2428;color:#fff}
+.tt-keys button[aria-pressed=true]{background:var(--lv-accent,#42d8c6);border-color:var(--lv-accent,#42d8c6);color:#06110f;font-weight:700}
+.tt-keys i{position:absolute;top:-6px;right:-4px;width:14px;height:14px;line-height:14px;border-radius:50%;background:#42d8c6;color:#06110f;font-size:10px;font-style:normal;font-weight:700}
+.tt-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tt-count{margin-left:auto}
+.tt-cards{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px;list-style:none;margin:0;padding:2px 0 4px;overflow-x:auto}
+.tt-card{min-width:0;border:1px solid var(--lv-border);border-radius:9px;padding:7px 6px;display:flex;flex-direction:column;gap:2px;background:var(--lv-surface);color:var(--lv-text-muted)}
+.tt-card[data-active]{border-color:#42d8c6;background:color-mix(in srgb,#42d8c6 10%,var(--lv-surface));color:var(--lv-text)}
+.tt-card[data-done]{border-color:#1f8f84}
+.tt-card-degree{font-size:11px;font-weight:700;color:var(--lv-text)}
+.tt-card b{font-size:12px;color:var(--lv-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-card-fn{font-size:10px;font-weight:700;min-height:12px}
+.tt-card-fn[data-role=t]{color:#f2c14e}.tt-card-fn[data-role=sd]{color:#8bd7ff}.tt-card-fn[data-role=sdm]{color:#f59e0b}.tt-card-fn[data-role=d]{color:#f87171}
+.tt-card-notes{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tt-now{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--lv-border);border-radius:10px;padding:8px 10px;background:var(--lv-surface)}
+.tt-now b{font-size:16px;color:var(--lv-text)}
+.tt-now-degree{font-weight:700;color:#42d8c6}
+.tt-now-notes{font-size:12px;color:var(--lv-text-muted)}
+.tt-tip{font-size:12px;color:#f2c14e}
+.tt-clear{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--lv-border);border-radius:10px;padding:8px 10px;min-height:46px;background:var(--lv-surface)}
+.tt-clear[data-show]{border-color:#f2c14e;background:color-mix(in srgb,#f2c14e 8%,var(--lv-surface))}
+.tt-clear b{color:var(--lv-text)}
+.tt-clear-space{flex:1}
+.tt-keyboard{display:flex;flex-direction:column;gap:6px}
+.tt-keyboard-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px}
+.tt-keyboard-space{flex:1}
+.tt-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.tt-dot[data-hand=left]{background:#f59e0b}.tt-dot[data-hand=right]{background:#22d3ee}
+.tt-modal-overlay{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgb(3 7 14/.78);backdrop-filter:blur(3px);padding:20px}
+.tt-dialog{position:relative;width:min(520px,92vw);padding:26px 26px 20px;border-radius:18px;background:#101a2b;text-align:center;border:1px solid #f2c14e;box-shadow:0 0 70px rgb(242 193 78/.25);color:#edf2fb}
+.tt-confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.tt-dialog-inner{position:relative;z-index:2}
+.tt-dialog-close{position:absolute;top:-10px;right:-10px;width:32px;height:32px;border-radius:8px;border:1px solid #2b3b52;background:#101a2b;color:#a8b5c8;font-size:18px;line-height:1}
+.tt-dialog-kick{font-size:12px;letter-spacing:.12em;color:#f2c14e;font-weight:700}
+.tt-dialog-title{margin:6px 0 4px;font-size:32px;font-weight:800;line-height:1.2;color:#fff}
+.tt-dialog-title em{font-style:normal;color:#f2c14e}
+.tt-dialog-sub{margin:2px 0;font-size:12px;color:#a8b5c8}
+.tt-ring{position:relative;width:210px;height:210px;margin:14px auto 8px}
+.tt-ring span{position:absolute;width:36px;height:36px;line-height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:#42d8c6;color:#06110f;font-size:12px;font-weight:800;animation:tt-lit .35s ease-out both}
+.tt-ring span:nth-child(2n){animation-delay:.06s}.tt-ring span:nth-child(3n){animation-delay:.12s}
+.tt-ring-mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tt-ring-mid b{font-size:44px;font-weight:800;color:#fff;line-height:1;font-variant-numeric:tabular-nums}
+.tt-ring-mid span{font-size:12px;color:#a8b5c8}
+.tt-dialog-actions{display:flex;gap:10px;justify-content:center;margin-top:14px;flex-wrap:wrap}
+@keyframes tt-lit{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.2);opacity:1}100%{transform:scale(1);opacity:1}}
+@media (max-width:1320px){.tt-cards{grid-template-columns:repeat(10,minmax(96px,1fr))}}
+@media (prefers-reduced-motion:reduce){.tt-ring span{animation:none}}
+
+/* V440: whole daily cards are the button; the 12 key chips sit above it. */
+.hl-daily-card{position:relative;isolation:isolate}
+.hl-card-hit{position:absolute;inset:0;z-index:1;border:0;border-radius:inherit;background:transparent;cursor:pointer}
+.hl-card-hit:focus-visible{outline:2px solid var(--dojo-accent);outline-offset:2px}
+.hl-daily-card:not(.hl-warmup-card):hover,.hl-daily-card:not(.hl-warmup-card):focus-within{border-color:var(--dojo-accent)}
+.hl-daily-top{grid-column:1/-1;display:flex;align-items:flex-start;justify-content:space-between;gap:18px;min-width:0}
+.hl-daily-desc{min-width:0;flex:1}
+.hl-daily-desc h2{margin:4px 0 0;font-size:15px;font-weight:700;color:#f2f6fc}
+.hl-daily-desc p{margin:6px 0 0;font-size:12px;line-height:1.6}
+.hl-daily-today{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
+.hl-daily-today b{font-size:18px;color:#f2f6fc}
+.hl-daily-card .hl-cof-strip,.hl-daily-card .hl-legend{position:relative;z-index:2}
+.hl-daily-card .hl-cof-strip button{position:relative;z-index:2}
+.hl-map-resume .hl-card-hit{z-index:1}
+@media (max-width:1320px){.hl-daily-top{flex-direction:column;gap:8px}.hl-daily-today{align-items:flex-start}}
+
+/* V440: below 1680px the two day cards share one row (the resume band above them); at 1680px+ they stack in the rail. */
+@media (max-width:1679px){
+  .hl-map-rail{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .hl-map-resume{grid-column:1/-1}
+  .hl-map-rail[data-resume="false"] .hl-map-cof{grid-column:auto}
+}
+
+/* The whole-card button must be a paint-free layer: the UA button face otherwise covers the card's words. */
+.hl-card-hit{appearance:none;-webkit-appearance:none;background:none;color:transparent;z-index:3}
+.hl-daily-card .hl-cof-strip,.hl-daily-card .hl-legend{position:relative;z-index:4}
+.hl-daily-card .hl-cof-strip button{position:relative;z-index:5}
+
+/* V440: the hit layer sits under the card's words; words ignore the pointer, the 12 chips take it back. */
+.hl-card-hit{z-index:0}
+.hl-daily-top{position:relative;z-index:1;pointer-events:none}
+.hl-daily-card .hl-cof-strip{position:relative;z-index:1;pointer-events:none}
+.hl-daily-card .hl-cof-strip li{pointer-events:auto}
+.hl-daily-card .hl-legend{position:relative;z-index:1;pointer-events:none}
+.hl-map-resume>*:not(.hl-card-hit){position:relative;z-index:1;pointer-events:none}
+
+/* V440: the practice's five fixed bands; the keyboard takes every pixel that is left. */
+.tt-warmup{height:calc(100dvh - 96px);min-height:560px;gap:8px;overflow:hidden}
+.tt-head{flex-wrap:nowrap;min-height:30px}
+.tt-head-space{flex:1}
+.tt-head-row{display:flex;align-items:center;gap:8px;min-height:30px}
+.tt-head-row .tt-keys{flex:1}
+.tt-today-legend{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--lv-text-muted);white-space:nowrap}
+.tt-today-legend b{display:inline-grid;place-items:center;width:14px;height:14px;border-radius:50%;background:#42d8c6;color:#06110f;font-size:9px}
+.tt-keys{flex-wrap:nowrap}
+.tt-keys button{min-width:40px;height:28px}
+.tt-row{gap:6px;flex-wrap:nowrap;min-height:32px}
+.tt-cards{grid-template-columns:repeat(10,minmax(0,1fr));gap:5px;overflow:visible}
+.tt-card{appearance:none;height:108px;min-width:0;text-align:left;border:1px solid var(--lv-border);border-radius:8px;padding:5px 6px;display:flex;flex-direction:column;gap:2px;background:var(--lv-surface);color:var(--lv-text-muted);cursor:pointer;overflow:hidden}
+.tt-card:hover{border-color:#42d8c6}
+.tt-card[data-active]{border-color:#42d8c6;background:color-mix(in srgb,#42d8c6 10%,var(--lv-surface));color:var(--lv-text)}
+.tt-card[data-done]{opacity:.55;border-color:#1f8f84}
+.tt-card-top{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:10px}
+.tt-card-degree{font-weight:700;color:var(--lv-text);font-size:11px}
+.tt-card-inv{font-size:9px;color:var(--lv-text-muted);white-space:nowrap}
+.tt-card b{font-size:12px;color:var(--lv-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.tt-frame{display:grid;grid-template-columns:repeat(13,minmax(0,1fr));gap:1px;height:8px;padding:2px 0}
+.tt-frame i{background:#1e293b;border-radius:1px}
+.tt-frame i[data-kind=frame]{background:#6b7280}
+.tt-frame i[data-kind=inner]{background:#f8fafc}
+.tt-card-fn{font-size:9px;font-weight:700;min-height:11px;line-height:1}
+.tt-fn-t{color:#f2c14e}.tt-fn-sd{color:#8bd7ff}.tt-fn-sdm{color:#f59e0b}.tt-fn-d{color:#f87171}.tt-fn-none{color:var(--lv-text-muted)}
+.tt-dots{display:flex;align-items:center;gap:3px;height:8px;margin-top:auto}
+.tt-dots i{width:4px;height:4px;border-radius:50%;border:1px solid #4b5563}
+.tt-dots i[data-on]{background:#42d8c6;border-color:#42d8c6}
+.tt-now{min-height:38px;padding:5px 9px;gap:8px;flex-wrap:nowrap;overflow:hidden}
+.tt-now b{font-size:15px;flex:none}
+.tt-note-row{display:flex;align-items:center;gap:3px;min-width:0;overflow:hidden}
+.tt-note-chip{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 4px;border-radius:5px;border:1px solid #4b5563;font-size:11px;color:var(--lv-text-muted);flex:none}
+.tt-note-chip[data-state=done]{background:#42d8c6;border-color:#42d8c6;color:#06110f;font-weight:700}
+.tt-note-chip[data-state=now]{border-color:#42d8c6;color:#fff;box-shadow:0 0 0 1px #42d8c6 inset}
+.tt-streak{margin-left:auto;min-width:56px;text-align:right;color:#f2c14e;font-size:12px;font-weight:700;white-space:nowrap}
+.tt-now-wrong{border-color:#f87171}
+.tt-now-clear{border-color:#f2c14e}
+.tt-tip{font-size:11px;color:#f2c14e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tt-clear{height:48px;min-height:48px;padding:4px 9px;flex-wrap:nowrap;overflow:hidden}
+.tt-clear-note{font-size:11px;color:var(--lv-text-muted);white-space:nowrap}
+.tt-keyboard{flex:1;min-height:150px;display:flex;flex-direction:column;gap:2px}
+.tt-keyboard-head{min-height:26px;flex-wrap:nowrap;overflow:hidden}
+.tt-brackets{display:flex;align-items:center;justify-content:space-between;font-size:10px;line-height:1;padding:0 2px;height:11px}
+.tt-brackets span{position:relative;padding-top:3px}
+.tt-brackets span::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;border-radius:1px}
+.tt-brackets span[data-hand=left]{color:#f59e0b}.tt-brackets span[data-hand=left]::before{background:#f59e0b}
+.tt-brackets span[data-hand=right]{color:#22d3ee}.tt-brackets span[data-hand=right]::before{background:#22d3ee}
+.tt-keyboard>div:last-child{flex:1;min-height:0}
+@media (max-height:760px){.tt-card{height:100px}.tt-warmup{gap:6px}.tt-now{min-height:34px}.tt-clear{height:44px;min-height:44px}}
+
+/* V440: keep the five bands inside 1280x720; the keyboard gives back the last 20px. */
+.tt-warmup{height:calc(100dvh - 112px)}
+@media (max-height:760px){.tt-warmup{height:calc(100dvh - 108px)}}
+.tt-frame{height:10px}.tt-frame i[data-kind=frame]{background:#9ca3af}.tt-frame i[data-kind=inner]{background:#ffffff}.tt-frame i[data-kind=off]{background:#334155}
+.tt-card-top{gap:6px}.tt-card-inv{margin-left:auto}
+.tt-card-fn{font-size:10px}
+
+/* V440 dialog: only the 12 ring dots take the dot shape; the count and its unit stay text. */
+.tt-ring>span{position:absolute;width:36px;height:36px;line-height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:#42d8c6;color:#06110f;font-size:12px;font-weight:800;animation:tt-lit .35s ease-out both}
+.tt-ring-mid span{position:static;width:auto;height:auto;line-height:1.4;margin:0;border-radius:0;background:none;color:#a8b5c8;font-size:12px;font-weight:400;animation:none}
+.tt-ring-mid{pointer-events:none}
+.tt-brackets{height:13px;margin-bottom:1px}
+
+.tt-today-check,.hl-today-check{position:absolute;top:-5px;right:-4px;display:inline-grid;place-items:center;width:13px;height:13px;border-radius:50%;background:#42d8c6;color:#06110f;font-size:9px;font-style:normal;font-weight:700}
+.hl-cof-strip li{position:relative}
+.hl-cof-today-legend{margin:4px 0 0;font-size:11px;color:var(--dojo-muted)}
+.hl-cof-today-legend span{color:#42d8c6;margin-right:3px}
+
+/* V440: the current-step line keeps one height in every state (the completion note is clipped, never grows it). */
+.tt-now{height:38px;min-height:38px}
+@media (max-height:760px){.tt-now{height:34px;min-height:34px}}
+
+/* V440: at 1680px+ the day card's title and today's key stack; the frame reads as 13 clear cells. */
+@media (min-width:1680px){.hl-daily-top{flex-direction:column;gap:6px}.hl-daily-today{align-items:flex-start;margin-top:2px}}
+.tt-frame{gap:0;padding:0;height:12px;border-radius:2px;overflow:hidden}
+.tt-frame i[data-kind=off]{background:#1e293b}
+.tt-frame i[data-kind=frame]{background:#9ca3af}
+.tt-frame i[data-kind=inner]{background:#ffffff}
+
+/* V440: the shared buttons keep the old text-button height inside the Harmony Lab's compact rows. */
+.hl-controls .lv-button,.hl-keyboard-head .lv-button{height:24px;min-height:24px;padding:0 8px;font-size:10.5px;border-radius:6px}
+.hl-compare-stop.lv-button{height:22px;min-height:22px;padding:0 8px;font-size:10.5px}
+
+/* V440: the shared Button has no lv-button base class; its inline-flex face gets the compact row height. */
+.hl-controls .inline-flex,.hl-keyboard-head .inline-flex{height:24px;min-height:24px;padding:0 8px;font-size:10.5px;border-radius:6px}
+.hl-compare-stop{height:22px;min-height:22px;padding:0 8px;font-size:10.5px}
+
+.hl-compare .hl-compare-stop{height:22px;min-height:22px;padding:0 8px;font-size:10.5px}
+
+.hl-daily-desc p{display:block}
+
+/* V440: four pills fit the 59px map heading at 1680px and below; the title takes one ellipsised line there. */
+@media (max-width:1679px){
+  .dojo .hl-map-title h1{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hl-map-pills{gap:6px}
+  .dojo .hl-map-head .hl-pill{padding:3px 8px;font-size:11px}
+}
+
+@media (max-width:1679px){.dojo .hl-map-title h1{font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+
+/* V440 dialog: the card pops in and its gold frame breathes; reduced motion turns both off. */
+@keyframes tt-pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1)}}
+@keyframes tt-glow{0%,100%{box-shadow:0 0 0 1px #f2c14e,0 0 40px rgb(242 193 78/.25)}50%{box-shadow:0 0 0 1px #f2c14e,0 0 90px rgb(242 193 78/.5)}}
+.tt-dialog{animation:tt-pop .5s cubic-bezier(.2,.9,.3,1.2) both,tt-glow 2.4s ease-in-out .5s infinite}
+@media (prefers-reduced-motion:reduce){.tt-dialog{animation:none}.tt-ring>span{animation:none;opacity:1}}
+
+.tt-enter{display:inline-grid;place-items:center;height:15px;padding:0 4px;margin-left:4px;border:1px solid rgb(6 17 15/.45);border-radius:3px;font-size:9px;font-weight:700;line-height:1}
+
+.tt-card{align-items:stretch}
+
+.tt-frame{width:100%}
+
+/* V440-U2: the three daily cards share one shape and one place for the role colour. */
+.hl-warmup-card{--warmup:var(--hl-warmup-cof);display:flex;flex-direction:column;gap:8px;border-top:3px solid var(--warmup);background:var(--dojo-surface,#0c1622)}
+.hl-warmup-card[data-tone="tt"]{--warmup:var(--hl-warmup-tt)}
+.hl-warmup-card[data-tone="lp"]{--warmup:var(--hl-warmup-loop)}
+.hl-warmup-inner{display:flex;flex-direction:column;gap:8px;min-width:0;pointer-events:none;position:relative;z-index:1}
+.hl-warmup-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
+.hl-warmup-kicker{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:11px;color:var(--dojo-muted);min-height:20px}
+.hl-warmup-kicker b{color:var(--warmup);font-size:11.5px;font-weight:700}
+.hl-warmup-clear{padding:0 7px;border:1px solid var(--dojo-border-strong);border-radius:99px;line-height:17px;white-space:nowrap;color:#cbd5e1}
+.hl-warmup-today{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex:none;text-align:right}
+.hl-warmup-today span{font-size:10.5px;color:var(--dojo-muted)}
+.hl-warmup-today b{font-size:18px;line-height:1.3;color:#f2f6fc;white-space:nowrap}
+.hl-warmup-card h2{margin:0;font-size:15px;font-weight:700;color:#f2f6fc;display:flex;align-items:center;gap:7px}
+.hl-warmup-card h2::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--warmup);flex:none}
+.hl-warmup-card p{margin:0;font-size:12px;line-height:1.55;color:var(--dojo-muted)}
+.hl-warmup-card .hl-cof-strip{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-top:4px}
+.hl-warmup-card .hl-cof-strip li{min-height:42px}
+.hl-warmup-card .hl-cof-strip button{min-height:40px}
+.hl-warmup-card .hl-legend{margin-top:2px}
+/* V440-REL: V440-U2 §3.3 — on hover and on Tab into the whole-card button the day card lightens to --lv-well-hover and
+   draws a 1px inner line in its own colour; the border stays. The hit layer stays paint-free (the generic .dojo button:hover fill). */
+.hl-warmup-card:hover,.hl-warmup-card:has(>.hl-card-hit:focus-visible){background:var(--lv-well-hover);box-shadow:inset 0 0 0 1px var(--warmup)}
+.hl-warmup-card .hl-card-hit:hover{background:none}
+.hl-warmup-card .hl-card-hit:focus-visible{outline:2px solid var(--warmup);outline-offset:2px}
+.hl-pill-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0}
+.hl-pill-dot[data-tone="cof"]{background:var(--hl-warmup-cof)}.hl-pill-dot[data-tone="tt"]{background:var(--hl-warmup-tt)}.hl-pill-dot[data-tone="lp"]{background:var(--hl-warmup-loop)}
+.hl-pair-strip li{padding:0!important}
+.hl-pair-strip button{display:grid!important;grid-template-rows:1fr 1fr;width:100%;padding:0!important;gap:0!important}
+.hl-pair-strip span{display:flex;align-items:center;justify-content:center;gap:4px;font-size:12px!important;font-weight:700;line-height:20px}
+.hl-pair-strip span+span{border-top:1px solid var(--dojo-border)}
+.hl-pair-strip span[data-freshness="fresh"]{background:#0f2428;color:#fff}
+.hl-pair-strip span i{font-style:normal;font-weight:400;color:var(--dojo-muted);font-size:10px}
+.hl-pair-strip span[data-freshness="fresh"] i{color:var(--dojo-accent)}
+.hl-pair-strip span[data-freshness="stale"] i{color:#f2c14e}
+
+:root{--hl-warmup-tt:#ff9a6c;--hl-warmup-cof:#9be15d;--hl-warmup-loop:#d78bff}
+
+/* V440-U2: three day cards share one row below 1680px. */
+@media (max-width:1679px){
+  .hl-map-rail{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hl-map-resume{grid-column:1/-1}
+  .hl-warmup-card{min-width:0}
+}
+@media (max-width:1679px){.hl-warmup-card p:not(.hl-legend){display:block}}
+
+/* V440-U2: the 24-key loop practice. Six bands, fixed heights; only the keyboard takes the spare height. */
+.lp-warmup{display:flex;flex-direction:column;gap:8px;height:calc(100dvh - 112px);min-height:560px;overflow:hidden;--lh:#f59e0b;--rh:#22d3ee}
+.lp-head{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-height:30px;overflow:hidden}
+.lp-head h1{margin:0;font-size:17px;font-weight:700;white-space:nowrap}
+.lp-title-bar{width:4px;height:16px;border-radius:2px;background:var(--hl-warmup-loop);flex:none}
+.lp-modenote{padding:2px 9px;border:1px solid var(--lv-border);border-radius:99px;color:var(--lv-text-muted);font-size:11.5px;white-space:nowrap}
+.lp-head-space{flex:1}
+.lp-check{color:#42d8c6;font-weight:700}
+.lp-swap-key{display:inline-block;width:15px;height:13px;line-height:13px;border-radius:4px;background:#f2c14e;color:#221a05;font-size:10px;font-weight:700;text-align:center}
+.lp-row{display:flex;align-items:center;gap:7px;min-height:32px;flex-wrap:nowrap;overflow:hidden}
+.lp-row .hl-toggle{min-width:84px;justify-content:center}
+.lp-count{margin-left:auto;white-space:nowrap}
+.lp-track{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px}
+.lp-track button{position:relative;height:30px;min-width:0;padding:0 2px;border:1px solid var(--lv-border);border-radius:7px;background:#0a1019;color:#a8b5c8;font-size:11px;white-space:nowrap;overflow:visible}
+.lp-track button:nth-child(even){margin-right:4px}
+.lp-track button:hover{border-color:#42d8c6}
+.lp-track button[data-c]{border-color:#1f8f84;background:#0f2428;color:#fff}
+.lp-track button[data-c]::after{content:'✓';position:absolute;top:-5px;right:-4px;width:13px;height:13px;line-height:13px;border-radius:50%;background:#42d8c6;color:#06110f;font-size:9px;font-weight:700}
+.lp-track button[data-next]{border-color:#42d8c6;border-style:dashed}
+.lp-track button[aria-pressed=true]{background:#42d8c6;border-color:#42d8c6;color:#06110f;font-weight:700}
+.lp-track button[data-swap]::before{content:'⇅';position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);width:15px;height:13px;line-height:13px;border-radius:4px;background:#f2c14e;color:#221a05;font-size:9px;font-weight:700;z-index:1}
+.lp-track button[data-flash]{animation:lp-key-hit .5s ease-out}
+.lp-cards{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;flex:none}
+.lp-card{position:relative;height:124px;min-width:0;border:1px solid var(--lv-border);border-radius:9px;background:#0a1019;padding:7px 9px 8px;display:flex;flex-direction:column;gap:2px;text-align:left;color:var(--lv-text-muted);overflow:hidden}
+.lp-card:hover{border-color:color-mix(in srgb,#42d8c6 55%,var(--lv-border))}
+.lp-card[data-current]{border-color:#42d8c6;background:#0f2428;box-shadow:0 0 0 1px #42d8c6}
+.lp-card[data-done]{opacity:.55}
+.lp-card[data-miss]{animation:lp-shake .25s;border-color:#f2c14e}
+.lp-card[data-flash]{animation:lp-card-hit .4s ease-out}
+.lp-card[data-blind] .lp-card-name,.lp-card[data-blind] .lp-card-fingers,.lp-card[data-blind] .lp-badge{visibility:hidden}
+.lp-card-top{display:flex;align-items:center;justify-content:space-between;min-height:20px}
+.lp-card-no{font-size:12px;font-weight:700;color:var(--lv-text-muted)}
+.lp-badge{padding:0 7px;border-radius:99px;font-size:10.5px;font-weight:700;line-height:18px;white-space:nowrap}
+.lp-badge-f3{background:#3a2f12;color:#f2c14e}.lp-badge-lead{background:#3a1620;color:#ff8fa0}.lp-badge-ant{background:#16263f;color:#8fc0ff}
+.lp-card-name{display:flex;gap:5px;font-size:14px;font-weight:700;white-space:nowrap;line-height:1.3;min-height:20px}
+.lp-card-name span{color:#cbd5e1}
+.lp-card-name span[data-state=done]{color:#7fe8da}
+.lp-card-name span[data-state=current]{color:#fff;text-decoration:underline;text-decoration-color:#42d8c6;text-decoration-thickness:2px;text-underline-offset:3px}
+.lp-card-name span[data-state=todo]{color:#8b9bb0}
+.lp-contour{position:relative;flex:1;min-height:24px;margin:2px 4px}
+.lp-contour i{position:absolute;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#33435c}
+.lp-contour i[data-state=done]{background:#42d8c6}
+.lp-contour i[data-state=current]{background:#fff;box-shadow:0 0 0 3px rgb(66 216 198/.45)}
+.lp-card-fingers{display:flex;flex-direction:column;gap:1px;font-size:10.5px;line-height:1.35;white-space:nowrap;font-variant-numeric:tabular-nums;min-height:29px}
+.lp-card-fingers span[data-hand=right] b{color:var(--rh);font-weight:700}
+.lp-card-fingers span[data-hand=left] b{color:var(--lh);font-weight:700}
+.lp-now{display:flex;align-items:center;gap:9px;height:40px;min-height:40px;padding:0 2px;overflow:hidden;white-space:nowrap}
+.lp-now-key{font-size:19px;font-weight:800;color:#f2f6fc;white-space:nowrap}
+.lp-note{padding:2px 9px;border:1px solid var(--lv-border);border-radius:99px;font-size:11.5px;color:var(--lv-text-muted);white-space:nowrap}
+.lp-swap{padding:2px 9px;border:1px solid #f2c14e;border-radius:99px;color:#f2c14e;font-size:11.5px;white-space:nowrap}
+.lp-wrong{padding:2px 9px;border-radius:99px;background:#3a2f12;color:#f2c14e;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp-now-space{flex:1}
+.lp-streak{color:#f2c14e;font-size:12px;min-width:70px;text-align:right;white-space:nowrap}
+.lp-keyboard{display:flex;flex-direction:column;gap:4px;flex:1;min-height:190px}
+.lp-keyboard-head{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-height:26px;overflow:hidden;font-size:12px}
+.lp-keyboard-space{flex:1}
+.lp-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.lp-dot[data-hand=left]{background:var(--lh)}.lp-dot[data-hand=right]{background:var(--rh)}
+.lp-brackets{display:flex;gap:18px;min-height:14px;font-size:10.5px;font-weight:700;padding-left:0}
+.lp-brackets span[data-hand=left]{color:var(--lh)}.lp-brackets span[data-hand=right]{color:var(--rh)}
+.lp-bracket-lines{position:relative;height:8px;margin:0 1px -3px}
+.lp-bracket-lines span{position:absolute;bottom:0;height:7px;border:2px solid;border-bottom:0;border-radius:4px 4px 0 0;min-width:44px}
+.lp-bracket-lines span[data-hand=left]{border-color:var(--lh)}.lp-bracket-lines span[data-hand=right]{border-color:var(--rh)}
+@keyframes lp-key-hit{0%{transform:scale(1.22);box-shadow:0 0 0 0 rgb(66 216 198/.9)}100%{transform:scale(1);box-shadow:0 0 0 11px rgb(66 216 198/0)}}
+@keyframes lp-card-hit{0%{box-shadow:0 0 0 0 rgb(66 216 198/.9);transform:scale(1.03)}100%{box-shadow:0 0 0 11px rgb(66 216 198/0);transform:scale(1)}}
+@keyframes lp-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (max-width:1100px){.lp-modenote{display:none}.lp-row .hl-toggle{min-width:74px}.lp-card{height:118px}.lp-card-name{font-size:13px}.lp-card-fingers{font-size:10px}}
+@media (max-height:760px){.lp-warmup{height:calc(100dvh - 108px);gap:6px}.lp-card{height:124px}.lp-now{height:36px;min-height:36px}.lp-keyboard{min-height:180px}}
+@media (prefers-reduced-motion:reduce){.lp-card[data-miss],.lp-card[data-flash],.lp-track button[data-flash]{animation:none}}
+
+/* V440-U2: the 24-key dialog's double ring and the practice-coloured kicker. */
+.tt-dialog-kick[data-kind="ten-triads"]{color:var(--hl-warmup-tt)}
+.tt-dialog-kick[data-kind="circle-of-fifths"]{color:var(--hl-warmup-cof)}
+.tt-dialog-kick[data-kind="loop24"]{color:var(--hl-warmup-loop)}
+.tt-ring[data-count="24"]{width:264px;height:264px}
+.tt-ring[data-count="24"] span{width:30px;height:30px;line-height:30px;margin:-15px 0 0 -15px;font-size:10px}
+.tt-ring span[data-inner]{width:25px;height:25px;line-height:25px;margin:-12.5px 0 0 -12.5px;background:#8fc0ff;color:#06110f;font-size:9px}
+.hl-warmup-card h2{justify-content:flex-start}
+.lp-card{appearance:none;-webkit-appearance:none;font:inherit;cursor:pointer}
+.hl-map-cof.hl-warmup-card h2{justify-content:flex-start}
+.lp-card{align-items:stretch}
+.dojo .lp-card{align-items:stretch}
+.dojo .lp-card .lp-card-name,.dojo .lp-card .lp-contour,.dojo .lp-card .lp-card-fingers{align-self:stretch;width:auto}
+.lp-wrong b{margin-right:7px;font-weight:800}
+.hl-map-cof.hl-warmup-card h2{justify-content:flex-start;font-size:15px}
+
+@media (max-width:1439px){.hl-pill-unit,.hl-pill-key{display:none}}
+
+/* V440-U1-FIX: the card's function is a colour on the top line and the degree; no T/SD letters. */
+.tt-card{border-top:3px solid #4b5563}
+.tt-card[data-role="t"]{border-top-color:#f2c14e}
+.tt-card[data-role="sd"]{border-top-color:#8bd7ff}
+.tt-card[data-role="sdm"]{border-top-color:#f59e0b}
+.tt-card[data-role="d"]{border-top-color:#f87171}
+.tt-card[data-role="t"] .tt-card-degree{color:#f2c14e}
+.tt-card[data-role="sd"] .tt-card-degree{color:#8bd7ff}
+.tt-card[data-role="sdm"] .tt-card-degree{color:#f59e0b}
+.tt-card[data-role="d"] .tt-card-degree{color:#f87171}
+.tt-card[data-role="none"] .tt-card-degree{color:var(--lv-text-muted)}
+
+/* V440-U1-FIX: the hand brackets sit over the four keys they span, with the label at their centre. */
+.tt-bracket-lines{position:relative;height:28px;margin:0 1px -4px;flex:none}
+.tt-bracket-lines span{position:absolute;bottom:5px;height:9px;border:2px solid;border-bottom:0;border-radius:5px 5px 0 0;min-width:44px}
+.tt-bracket-lines span[data-hand="left"]{border-color:#f59e0b}
+.tt-bracket-lines span[data-hand="right"]{border-color:#22d3ee}
+.tt-bracket-lines b{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;white-space:nowrap}
+.tt-bracket-lines span[data-hand="left"] b{color:#f59e0b}
+.tt-bracket-lines span[data-hand="right"] b{color:#22d3ee}
+.tt-now,.tt-clear{height:40px;min-height:40px;flex-wrap:nowrap;overflow:hidden}
+.tt-dots i{border-color:transparent}
+.tt-card[data-active] .tt-dots i{border-color:#4b5563}
+.tt-card-top{width:100%}
+.tt-card{position:relative}
+.tt-card-inv{position:absolute;right:6px;top:5px}
+.tt-card[data-miss]{border-color:#f2c14e;animation:tt-shake .25s}
+@keyframes tt-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){.tt-card[data-miss]{animation:none}}
+.tt-clear[data-show]{border-color:color-mix(in srgb,#36c990 60%,var(--lv-border));background:linear-gradient(90deg,rgb(54 201 144/.2),rgb(66 216 198/.06))}
+.tt-clear[data-show] b{color:#7ff0bf}
+.tt-warmup [data-testid="tt-fingering"]{min-width:68px;justify-content:center}
+
+/* V440-U2-FIX: the brackets carry the hand's name above their centre, in both guide states. */
+.lp-bracket-lines{height:20px;margin:0 1px -1px}
+.lp-bracket-lines span{height:7px;bottom:0}
+.lp-bracket-lines b{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;white-space:nowrap;line-height:1}
+.lp-bracket-lines span[data-hand="left"] b{color:var(--lh)}
+.lp-bracket-lines span[data-hand="right"] b{color:var(--rh)}
+
+/* V440-U2-FIX: the miss mark and the normal-coloured words sit at the right, left of the streak. */
+.lp-wrong{padding:0;border-radius:0;background:none;color:var(--lv-text-muted);font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:52%;flex:none}
+.lp-wrong>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lp-wrong b{margin:0}
+
+/* V440-U2-FIX: three legend items keep the same breathing room in all three daily cards. */
+.hl-daily-card .hl-legend{gap:2px 14px}
+
+/* V440-U2-FIX: in the right rail (1680px+) the descriptions go, so all three cards fit 1080. */
+@media (min-width:1680px){.hl-map-rail .hl-warmup-card p:not(.hl-legend){display:none}}
+.tt-card{width:100%}
+.tt-cards{gap:6px}
+.tt-card b{font-size:15px}
+.tt-now-space{flex:1}
+.tt-miss{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:60%;flex:none}
+.tt-miss .tt-tip{color:var(--lv-text-muted);font-weight:600}
+.tt-now-wrong{border-color:var(--lv-border)}
+.hl-daily-card .hl-legend{justify-content:flex-start;gap:2px 12px}

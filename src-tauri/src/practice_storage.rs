@@ -478,7 +478,6 @@ fn save_document_unlocked_with_fault(
     let mut created_backup_name: Option<String> = None;
     let transaction = (|| -> Result<(), String> {
         let backup_name = if let Some(current) = &current {
-            rotate_named_files(&paths.backups, is_backup_name, MAX_BACKUPS - 1)?;
             #[cfg(test)]
             if fault == SaveFault::BackupCreate {
                 return Err(storage_error("injected backup create"));
@@ -501,6 +500,9 @@ fn save_document_unlocked_with_fault(
         }
         atomic_replace(&paths.temp, &paths.data)?;
         sync_directory(&paths.root);
+        // V434-R1 M-01: the rotation runs only after the write and replace committed; a failed save no longer
+        // loses the oldest backup before it is known to have failed.
+        rotate_named_files(&paths.backups, is_backup_name, MAX_BACKUPS)?;
         #[cfg(test)]
         if fault == SaveFault::PostCommitCleanup {
             return Ok(());
@@ -555,11 +557,10 @@ fn recover_interrupted_replace(paths: &PracticePaths) -> Result<(), String> {
     if paths.data.exists() {
         let contents = read_bounded_utf8(&paths.data, MAX_PRACTICE_BYTES)?;
         if let Ok(value) = serde_json::from_str::<Value>(&contents) {
-            // V420: the Harmony Lab's envelope may be version 2, the practice file is up to 2; the others stay at 1.
-            let file_version_limit = if matches!(
-                paths.data.file_name().and_then(|name| name.to_str()),
-                Some("harmony-lab-v1.json" | PRACTICE_FILE)
-            ) {
+            // V440: the Harmony Lab's envelope may be version 3 now (v1/v2 still open); the practice file stays at 2.
+            let file_version_limit = if paths.data.file_name().and_then(|name| name.to_str()) == Some("harmony-lab-v1.json") {
+                3.0
+            } else if paths.data.file_name().and_then(|name| name.to_str()) == Some(PRACTICE_FILE) {
                 2.0
             } else {
                 1.0
@@ -729,22 +730,24 @@ fn validate_document(contents: &str) -> Result<u64, String> {
         object.get("app").and_then(Value::as_str),
         Some("loopvault-bass-midi-library" | "loopvault-ear-practice" | "loopvault-original-practice" | "loopvault-jazz-progressions" | "loopvault-voicing-drill" | "loopvault-harmony-lab" | "loopvault-custom-drill")
     );
-    // V420: the Harmony Lab's envelope is the only library envelope that may be file version 1 or 2.
+    // V420/V440: the Harmony Lab's envelope is the only library envelope that may be file version 1, 2 or 3.
     let app = object.get("app").and_then(Value::as_str);
     let file_version = object.get("fileVersion").and_then(Value::as_u64);
+    let harmony_version = app == Some("loopvault-harmony-lab")
+        && matches!(file_version, Some(2 | 3));
     let library_version_ok = object.get("version").and_then(Value::as_u64) == Some(1)
-        && (file_version == Some(1)
-            || (app == Some("loopvault-harmony-lab") && file_version == Some(2)));
+        && (file_version == Some(1) || harmony_version);
     if library && !library_version_ok {
         return Err(storage_error("validate library version"));
     }
     if !library && object.get("app").and_then(Value::as_str) != Some("loopvault-practice") {
         return Err(storage_error("validate app marker"));
     }
-    if !matches!(
+    let file_version_ok = matches!(
         object.get("fileVersion").and_then(Value::as_u64),
         Some(1 | 2)
-    ) {
+    ) || harmony_version;
+    if !file_version_ok {
         return Err(storage_error("validate fileVersion"));
     }
     object
@@ -1280,6 +1283,12 @@ mod tests {
         )
     }
 
+    fn harmony_lab_record_v3(revision: u64) -> String {
+        format!(
+            r#"{{"app":"loopvault-harmony-lab","fileVersion":3,"version":1,"contentVersion":1,"revision":{revision},"units":{{}},"circleOfFifthsKeys":{{}},"tenTriadKeys":{{}}}}"#
+        )
+    }
+
     fn custom_drill_record(revision: u64) -> String {
         format!(
             r#"{{"app":"loopvault-custom-drill","fileVersion":1,"version":1,"contentVersion":1,"revision":{revision},"entries":{{}},"seededSamples":[]}}"#
@@ -1320,7 +1329,7 @@ mod tests {
         assert_eq!(lab.data, base.root.join("harmony-lab-v1.json"));
         save_document(&lab, &harmony_lab_record(1), "20261130-000000", None).unwrap();
         save_document(&lab, &harmony_lab_record(2), "20261130-000001", Some(1)).unwrap();
-        for (field, version) in [("version", 2), ("fileVersion", 3)] {
+        for (field, version) in [("version", 2), ("fileVersion", 4)] {
             let mut future: Value = serde_json::from_str(&harmony_lab_record(9)).unwrap();
             future[field] = Value::from(version);
             let bytes = serde_json::to_vec(&future).unwrap();
@@ -1354,6 +1363,26 @@ mod tests {
         let after = read_document_if_present(&lab.data).unwrap().unwrap();
         assert_eq!(after.revision, 4);
         assert_eq!(serde_json::from_str::<Value>(&after.contents).unwrap()["fileVersion"], 2);
+        cleanup(&base);
+    }
+
+    /// V440: the Harmony Lab's envelope may be version 3: it is written, read, and a v2 backup still restores as v2.
+    #[test]
+    fn harmony_lab_accepts_file_version_three() {
+        let base = test_paths("harmony-lab-v3");
+        let lab = namespaced_paths_from_root(base.root.clone(), Some("harmony-lab")).unwrap();
+        save_document(&lab, &harmony_lab_record_v2(1), "20261201-000010", None).unwrap();
+        save_document(&lab, &harmony_lab_record_v3(2), "20261201-000011", Some(1)).unwrap();
+        let current = read_document_if_present(&lab.data).unwrap().unwrap();
+        assert_eq!(current.revision, 2);
+        assert_eq!(serde_json::from_str::<Value>(&current.contents).unwrap()["fileVersion"], 3);
+        let backups = list_valid_backups(&lab).unwrap();
+        let backup = read_document(&lab.backups.join(&backups.iter().find(|b| b.revision == 1).unwrap().name)).unwrap();
+        let restored = with_current_version_and_revision(&backup.contents, 3).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&restored).unwrap()["fileVersion"], 2);
+        save_document(&lab, &harmony_lab_record_v3(3), "20261201-000012", Some(2)).unwrap();
+        let after = read_document_if_present(&lab.data).unwrap().unwrap();
+        assert_eq!(after.revision, 3);
         cleanup(&base);
     }
 
@@ -1805,5 +1834,35 @@ mod tests {
             assert_eq!(token, expected);
             assert!(validate_timestamp_token(&token).is_ok());
         }
+    }
+
+    // V434-R1 M-01: a failed save must not have already deleted the oldest backup.
+    #[test]
+    fn a_failed_backup_create_does_not_rotate_the_backups() {
+        let paths = test_paths("m01-rotate");
+        fs::create_dir_all(&paths.root).unwrap();
+        fs::create_dir_all(&paths.backups).unwrap();
+        save_document(&paths, &document(1, "one"), "20260101-000000", None).unwrap();
+        for index in 0..MAX_BACKUPS {
+            create_backup(
+                &paths,
+                &format!("20260101-{index:06}"),
+                document(1, "old").as_bytes(),
+            )
+            .unwrap();
+        }
+        let before = fs::read_dir(&paths.backups).unwrap().count();
+        let current = read_document(&paths.data).unwrap();
+        let failed = save_document_unlocked_with_fault(
+            &paths,
+            &document(2, "two"),
+            "20260101-111111",
+            Some(1),
+            Some(&current.token),
+            SaveFault::BackupCreate,
+        );
+        assert!(failed.is_err());
+        assert_eq!(fs::read_dir(&paths.backups).unwrap().count(), before);
+        cleanup(&paths);
     }
 }

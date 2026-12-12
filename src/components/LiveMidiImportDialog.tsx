@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { playbackController, type PlaybackController, type PlayingSource } from "../audio/playbackController";
-import { historyToSavedProgressionBlock } from "../domain/liveMidi/historyImport";
+import { historyToSavedProgressionBlock, liveHistoryKey } from "../domain/liveMidi/historyImport";
+import { keyTonicName } from "../domain/displayLabels";
 import type { LiveChordHistoryEntry } from "../domain/liveMidi";
 import type { AppCopy } from "../i18n";
 import { ChordName } from "./ChordName";
@@ -94,6 +95,8 @@ export function LiveMidiImportDialog({ history, copy: _copy, onCancel, onContinu
     void controller.toggle(RANGE_SOURCE, { type: "timeline", timeline: rangeTimeline, bpm, sound, beatsPerBar: 4 })
       .catch(() => undefined);
   };
+  // V434-RUN E: the key the chosen range settles on, from the same chords and 4-beat lengths the mini window uses.
+  const rangeKey = useMemo(() => liveHistoryKey(history, start, end + 1), [end, history, start]);
 
   return (
     <Modal onClose={onClose} closeOnBackdrop={false} ariaLabelledBy="live-midi-import-title" panelClassName="lv-dialog-16 w-full max-w-2xl">
@@ -127,6 +130,7 @@ export function LiveMidiImportDialog({ history, copy: _copy, onCancel, onContinu
           <button type="button" className="lv-live-import-quick" data-testid="live-midi-import-last-8" onClick={() => chooseLast(8)}>最後の 8</button>
           <span className="lv-live-import-summary" data-testid="live-midi-import-summary" aria-live="polite">
             {start + 1}〜{end + 1} 番 ・ {count} 小節
+            {rangeKey ? <> ・ キー <span data-testid="live-midi-import-key">{keyTonicName(rangeKey)}</span></> : null}
           </span>
         </div>
 

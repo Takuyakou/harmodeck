@@ -17,11 +17,26 @@ describe("live MIDI note state", () => {
     expect(soundingNotes(state)).toEqual([]);
   });
 
-  it("counts duplicate note-ons before removing a note", () => {
-    let state = apply(createLiveNoteState(), event(0x90, 0, 60, 90), event(0x90, 0, 60, 100));
-    expect(state.held.get("0:60")?.count).toBe(2);
-    state = apply(state, event(0x80, 0, 60, 0));
-    expect(state.held.get("0:60")?.count).toBe(1);
+  // V434-R1 M-05: a repeated Note On is one key, so a single Note Off lets it go.
+  it("lets go of a repeated note-on with one note-off", () => {
+    const state = apply(createLiveNoteState(), event(0x90, 0, 60, 90), event(0x90, 0, 60, 100), event(0x80, 0, 60, 0));
+    expect(soundingNotes(state)).toEqual([]);
+    expect(state.held.size).toBe(0);
+  });
+
+  it("releases the channel, including pedal-held notes, on CC120 and CC123", () => {
+    for (const controller of [120, 123]) {
+      const state = apply(
+        createLiveNoteState(),
+        event(0xb0, 0, 64, 127),
+        event(0x90, 0, 48, 100),
+        event(0x90, 0, 55, 100),
+        event(0x80, 0, 48, 0),
+        event(0xb0, 0, controller, 0),
+      );
+      expect(state.held.size).toBe(0);
+      expect(state.sustained.size).toBe(0);
+    }
   });
 
   it("keeps channels separate for the same note", () => {

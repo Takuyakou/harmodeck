@@ -38,6 +38,8 @@ export class RecordingSessionController {
   private pendingTake?: RecordingTake;
   /** Invalidates delayed recorder starts after Stop/cancel/device teardown. */
   private captureGeneration = 0;
+  /** V434-R1 H-41: a late permission answer must not revive a disposed controller. */
+  private disposed = false;
   private unsubscribeDevices?: () => void;
 
   constructor(private readonly deps: RecordingControllerDeps, channelMode: ChannelMode = "auto") {
@@ -71,12 +73,16 @@ export class RecordingSessionController {
 
   /** Requests permission — only invoked when the user turns recording on. */
   async enableRecording(): Promise<RecorderState> {
+    const generation = this.captureGeneration;
     this.dispatch({ type: "REQUEST_PERMISSION" });
     const permission = await this.deps.devices.requestPermission();
+    // V434-R1 H-41: dispose()/a newer request during the permission dialog must not re-register listeners.
+    if (this.disposed || generation !== this.captureGeneration) return this.state;
     if (permission !== "granted") {
       return this.dispatch({ type: "PERMISSION_DENIED" });
     }
     const devices = await this.deps.devices.listDevices();
+    if (this.disposed || generation !== this.captureGeneration) return this.state;
     this.watchDeviceChanges();
     return this.dispatch({ type: "PERMISSION_GRANTED", hasDevice: devices.length > 0 });
   }
@@ -201,6 +207,7 @@ export class RecordingSessionController {
 
   /** Full teardown: feature-flag OFF, unmount, route leave. */
   dispose(): RecorderState {
+    this.disposed = true;
     this.captureGeneration += 1;
     this.dropPendingTake();
     this.deps.recorder.dispose();

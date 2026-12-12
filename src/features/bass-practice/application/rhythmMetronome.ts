@@ -23,8 +23,11 @@ export class RhythmPlaybackController {
     this.transport.stop(); this.transport.position = 0; this.transport.bpm.value = exercise.tempo;
     this.click = new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: .001, decay: .03, sustain: 0, release: .01 } }).connect(getAppBus());
     this.click.volume.value = -18;
-    this.pickedBass = await createFreepatsBassInstrument("pick");
-    if (generation !== this.generation) { this.pickedBass.dispose(); this.pickedBass = undefined; return; }
+    // V434-R1 H-42: hold the new instrument locally until the generation check; writing `this.pickedBass`
+    // first let an older start replace and then clear the newer one (silence plus a leaked graph).
+    const pickedBass = await createFreepatsBassInstrument("pick");
+    if (generation !== this.generation) { pickedBass.dispose(); return; }
+    this.pickedBass = pickedBass;
     for (const event of plan.events) {
       const ticks = Math.round(event.beat * ppq);
       this.ids.push(this.transport.schedule((time) => {

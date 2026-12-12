@@ -148,6 +148,9 @@ export async function createMidiInputPianoMonitor(options: MidiInputPianoMonitor
       if (current?.sound === sound) return;
       const previous = current;
       current = undefined;
+      // V434-R1 H-11: the old instrument is gone, so its held notes are gone with it. A key released while the
+      // new sound loads would otherwise stay in `sounding` and never sound again.
+      sounding = new Set();
       // The notes stay desired: a key held through the switch sounds again on the new instrument.
       if (previous) retire(previous);
       const next = await build(sound);

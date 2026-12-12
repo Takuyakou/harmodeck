@@ -1,0 +1,317 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openDojo, type MidiControl } from "./helpers/p12";
+import { tenTriadsForKey } from "../src/domain/harmonyLab/tenTriads";
+import type { HarmonyKey } from "../src/domain/harmonyLab/types";
+import { cofStep1Guide, cofStep2Chords, cofStep3Cadence, startCofSession } from "../src/domain/harmonyLab/circleOfFifths";
+
+const SHOTS = "p89-generated/V440-U1";
+const emit = (page: Page, notes: number[], on = true) =>
+  page.evaluate(({ notes, on }) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit(notes, on), { notes, on });
+
+async function openMap(page: Page) {
+  await openDojo(page);
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+}
+
+async function playArpeggio(page: Page, key: HarmonyKey) {
+  for (const triad of tenTriadsForKey(key)) {
+    for (const index of [0, 1, 2, 3, 2, 1]) {
+      await emit(page, [triad.notes[index]!]);
+      await page.waitForTimeout(14);
+      await emit(page, [triad.notes[index]!], false);
+      await page.waitForTimeout(14);
+    }
+  }
+}
+
+async function playBothChord(page: Page, key: HarmonyKey) {
+  for (const triad of tenTriadsForKey(key)) {
+    const notes = [...triad.notes.map((note) => note - 12), ...triad.notes];
+    await emit(page, notes);
+    await page.waitForTimeout(180);
+    await emit(page, notes, false);
+    await page.waitForTimeout(100);
+  }
+}
+
+const stageRects = (page: Page) => page.evaluate(() => [".tt-head", ".tt-head-row", ".tt-row", ".tt-cards", ".tt-now, .tt-clear", ".tt-keyboard"].map((selector) => {
+  const rect = document.querySelector(selector)!.getBoundingClientRect();
+  return [selector, Math.round(rect.y * 10) / 10, Math.round(rect.height * 10) / 10];
+}));
+
+test("V440 U1: menu and practice at three widths", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await expect(page.getByTestId("harmony-lab-map-ten-triads")).toBeVisible();
+  await expect(page.getByTestId("harmony-lab-map-cof")).toBeVisible();
+  await expect(page.getByRole("button", { name: "続きから", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: `${SHOTS}/menu-1280.png` });
+  await page.getByTestId("harmony-lab-map-ten-triads").click({ position: { x: 12, y: 12 } });
+  await expect(page.getByTestId("ten-triad-warmup")).toBeVisible();
+  await expect(page.getByTestId("tt-total")).toHaveCount(0);
+  await expect(page.getByTestId("tt-today")).toHaveCount(0);
+  await expect(page.getByTestId("tt-clear-band")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "自動で次へ", exact: true })).toHaveCount(0);
+  await expect(page.locator(".tt-card-fn")).toHaveCount(0);
+  await expect(page.locator("[data-answer-marker]")).toHaveCount(0);
+  await expect(page.locator(".tt-card-degree")).toHaveText(["Ⅰ", "Ⅰm", "Ⅳ", "Ⅳm", "Ⅵm", "♭Ⅵ", "Ⅰdim", "Ⅰaug", "Ⅵdim", "♯Ⅳdim"]);
+  const cardLayout = await page.evaluate(() => {
+    const card = document.querySelector<HTMLElement>('[data-testid="tt-card-0"]')!;
+    const top = card.querySelector<HTMLElement>(".tt-card-top")!;
+    const degreeEl = top.querySelector<HTMLElement>(".tt-card-degree")!;
+    const degree = degreeEl.getBoundingClientRect();
+    const inv = top.querySelector<HTMLElement>(".tt-card-inv")!.getBoundingClientRect();
+    return {
+      degreeColor: getComputedStyle(degreeEl).color,
+      topLine: getComputedStyle(card).borderTopColor,
+      degreeLeft: degree.x,
+      invLeft: inv.x,
+      invRight: inv.right,
+      cardRight: card.getBoundingClientRect().right,
+      noneColor: getComputedStyle(document.querySelector<HTMLElement>('[data-testid="tt-card-1"] .tt-card-degree')!).color,
+    };
+  });
+  expect(cardLayout.topLine).toBe("rgb(242, 193, 78)");
+  expect(cardLayout.degreeColor).toBe("rgb(242, 193, 78)");
+  expect(cardLayout.noneColor).not.toBe(cardLayout.degreeColor);
+  expect(cardLayout.invLeft).toBeGreaterThan(cardLayout.degreeLeft);
+  expect(cardLayout.cardRight - cardLayout.invRight).toBeLessThan(12);
+  const row = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll<HTMLElement>(".tt-card")];
+    return cards.map((card) => {
+      const rect = card.getBoundingClientRect();
+      const name = card.querySelector<HTMLElement>("b")!;
+      const frame = card.querySelector<HTMLElement>(".tt-frame")!;
+      return { width: rect.width, x: rect.x, right: rect.right, y: rect.y, font: getComputedStyle(name).fontSize, frame: frame.getBoundingClientRect().width, clipped: name.scrollWidth > name.clientWidth + 1 };
+    });
+  });
+  expect(row).toHaveLength(10);
+  expect(Math.min(...row.map((card) => card.width))).toBeGreaterThanOrEqual(90);
+  expect(Math.max(...row.map((card) => card.width)) - Math.min(...row.map((card) => card.width))).toBeLessThanOrEqual(1);
+  expect(new Set(row.map((card) => Math.round(card.y))).size).toBe(1);
+  expect(row.slice(1).map((card, index) => Math.round(card.x - row[index]!.right))).toEqual(Array(9).fill(6));
+  expect(row.every((card) => card.font === "15px")).toBe(true);
+  expect(row.every((card) => card.frame >= 70)).toBe(true);
+  expect(row.every((card) => !card.clipped)).toBe(true);
+  await page.screenshot({ path: `${SHOTS}/practice-1280.png` });
+  const fingering = page.getByTestId("tt-fingering");
+  const fingeringWidth = (await fingering.boundingBox())!.width;
+  await expect(fingering).toHaveText("運指 ON");
+  await fingering.click();
+  await expect(fingering).toHaveText("運指 OFF");
+  expect((await fingering.boundingBox())!.width).toBe(fingeringWidth);
+  await fingering.click();
+  const scrolls = await page.evaluate(() => document.documentElement.scrollHeight > window.innerHeight + 1);
+  expect(scrolls).toBe(false);
+  for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${SHOTS}/practice-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByTestId("dojo-back").click();
+  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+  const legends = await page.locator(".hl-daily-card .hl-legend").evaluateAll((items) => items.map((item) => ({ gap: getComputedStyle(item).columnGap, justify: getComputedStyle(item).justifyContent })));
+  expect(legends).toHaveLength(3);
+  expect(legends.every((legend) => legend.gap === "12px" && (legend.justify === "flex-start" || legend.justify === "flow-start"))).toBe(true);
+  for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${SHOTS}/menu-${width}.png` });
+  }
+  expect(await page.locator("button button").count()).toBe(0);
+});
+
+test("V440 U1 FIX: the miss badge goes with the keys, the words stay until the right note", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await page.getByTestId("harmony-lab-map-ten-triads").click({ position: { x: 12, y: 12 } });
+  await page.getByRole("radio", { name: "右手", exact: true }).click();
+  const borderBefore = await page.getByTestId("tt-now").evaluate((element) => getComputedStyle(element).borderColor);
+  await emit(page, [61]);
+  await page.waitForTimeout(80);
+  await expect(page.getByTestId("tt-now")).toHaveAttribute("data-miss", "true");
+  await expect(page.getByTestId("tt-card-0")).toHaveAttribute("data-miss", "true");
+  await expect(page.locator(".tt-miss .hl-feedback-badge")).toHaveText("もう一度");
+  await expect(page.locator(".tt-miss .tt-tip")).toHaveText("右手で C4 を弾きます");
+  expect(await page.getByTestId("tt-now").evaluate((element) => getComputedStyle(element).borderColor)).toBe(borderBefore);
+  expect(await page.locator(".tt-miss .tt-tip").evaluate((element) => getComputedStyle(element).color)).not.toBe("rgb(242, 193, 78)");
+  await page.screenshot({ path: `${SHOTS}/miss-held-1280.png` });
+  await emit(page, [61], false);
+  await expect(page.getByTestId("tt-now")).not.toHaveAttribute("data-miss", "true");
+  await expect(page.locator(".tt-miss .hl-feedback-badge")).toHaveCount(0);
+  await expect(page.locator(".tt-miss .tt-tip")).toHaveText("右手で C4 を弾きます");
+  await page.screenshot({ path: `${SHOTS}/miss-released-1280.png` });
+  await emit(page, [60]);
+  await page.waitForTimeout(80);
+  await expect(page.getByTestId("tt-now")).not.toHaveClass(/tt-now-wrong/);
+  await expect(page.getByTestId("tt-card-0")).not.toHaveAttribute("data-miss", "true");
+  await expect(page.locator(".tt-miss")).toHaveCount(0);
+  await emit(page, [60], false);
+});
+
+test("V440 U1 FIX: the hand brackets sit over the four keys and move with the key", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await page.getByTestId("harmony-lab-map-ten-triads").click({ position: { x: 12, y: 12 } });
+  const read = () => page.evaluate(() => {
+    const left = document.querySelector<HTMLElement>(".tt-bracket-lines span[data-hand='left']")!;
+    const right = document.querySelector<HTMLElement>(".tt-bracket-lines span[data-hand='right']")!;
+    return {
+      left: { left: left.style.left, width: left.style.width, label: left.textContent },
+      right: { left: right.style.left, width: right.style.width, label: right.textContent },
+    };
+  });
+  const c = await read();
+  expect(c.left.label).toBe("左手の枠 5–1");
+  expect(c.right.label).toBe("右手の枠 1–5");
+  await page.getByTestId("tt-key-5").click();
+  const f = await read();
+  expect(f.left.left).not.toBe(c.left.left);
+  expect(f.right.left).not.toBe(c.right.left);
+  await page.screenshot({ path: `${SHOTS}/brackets-1280.png` });
+});
+
+test("V440 U1: first key clears on 60 right-hand notes", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await page.getByTestId("harmony-lab-map-ten-triads").click({ position: { x: 12, y: 12 } });
+  await page.getByRole("radio", { name: "右手", exact: true }).click();
+  const before = await stageRects(page);
+  await playArpeggio(page, 0);
+  await expect(page.getByTestId("tt-clear-band")).toContainText("完走");
+  await expect(page.getByTestId("tt-key-0")).toHaveAttribute("data-c", "true");
+  expect(await stageRects(page)).toEqual(before);
+  await page.screenshot({ path: `${SHOTS}/complete-band-1280.png` });
+  await page.getByTestId("dojo-back").click();
+  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+  await expect(page.getByTestId("map-tt-key-0")).toContainText("◎");
+  await expect(page.getByTestId("harmony-lab-map-ten-triads-card")).toContainText("クリア 1 回");
+});
+
+test("V440 U1: both hands clear a chord lap with the shared C4", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await page.getByTestId("harmony-lab-map-ten-triads").click({ position: { x: 12, y: 12 } });
+  await page.getByRole("radio", { name: "和音押し", exact: true }).click();
+  await expect(page.getByTestId("tt-inputs")).toContainText("/ 10");
+  await playBothChord(page, 0);
+  await expect(page.getByTestId("tt-clear-band")).toContainText("完走");
+});
+
+test("V440 U1: 5度圏 11 -> 12 opens the same dialog with 228 inputs", async ({ page }) => {
+  await page.addInitScript(() => {
+    const at = new Date().toISOString();
+    const circleOfFifthsKeys = Object.fromEntries(Array.from({ length: 11 }, (_, key) => [String(key), { count: 1, lastPracticedAt: at, lastSessionId: `seed-${key}` }]));
+    localStorage.setItem("loop-vault:harmony-lab-v1:data", JSON.stringify({
+      app: "loopvault-harmony-lab", fileVersion: 3, version: 1, contentVersion: 1, revision: 1,
+      units: {}, circleOfFifthsKeys, tenTriadKeys: {},
+    }));
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await page.getByTestId("map-cof-key-11").click();
+  await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
+  for (const note of cofStep1Guide(startCofSession(11, "e2e"))) {
+    await emit(page, [note]);
+    await page.waitForTimeout(60);
+    await emit(page, [note], false);
+    await page.waitForTimeout(60);
+  }
+  for (const chord of [...cofStep2Chords(11), ...cofStep3Cadence(11)]) {
+    await emit(page, [...chord.expectedVoicing]);
+    await page.waitForTimeout(140);
+    await emit(page, [...chord.expectedVoicing], false);
+    await page.waitForTimeout(110);
+  }
+  await expect(page.getByTestId("warmup-complete-count")).toBeVisible();
+  await expect(page.getByTestId("warmup-complete-count")).toHaveText("228", { timeout: 5_000 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("warmup-complete-count")).toHaveCount(0);
+  await expect(page.locator("[data-modal-backdrop]")).toHaveCount(0);
+  await page.getByRole("button", { name: "最初から通し練習", exact: true }).click();
+  for (const note of cofStep1Guide(startCofSession(11, "e2e"))) {
+    await emit(page, [note]);
+    await page.waitForTimeout(40);
+    await emit(page, [note], false);
+    await page.waitForTimeout(40);
+  }
+  for (const chord of [...cofStep2Chords(11), ...cofStep3Cadence(11)]) {
+    await emit(page, [...chord.expectedVoicing]);
+    await page.waitForTimeout(120);
+    await emit(page, [...chord.expectedVoicing], false);
+    await page.waitForTimeout(90);
+  }
+  await expect(page.getByTestId("warmup-complete-count")).toHaveCount(0, { timeout: 2_000 });
+  await page.getByTestId("dojo-back").click();
+  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+});
+
+test("V440 U1: 10 triads 11 -> 12 opens the complete dialog", async ({ page }) => {
+  await page.addInitScript(() => {
+    const at = new Date().toISOString();
+    const tenTriadKeys = Object.fromEntries(Array.from({ length: 11 }, (_, key) => [String(key), { count: 1, lastPracticedAt: at, lastSessionId: `seed-${key}` }]));
+    localStorage.setItem("loop-vault:harmony-lab-v1:data", JSON.stringify({
+      app: "loopvault-harmony-lab", fileVersion: 3, version: 1, contentVersion: 1, revision: 1,
+      units: {}, circleOfFifthsKeys: {}, tenTriadKeys,
+    }));
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await page.getByTestId("map-tt-key-11").click();
+  await page.getByRole("radio", { name: "右手", exact: true }).click();
+  await playArpeggio(page, 11);
+  await expect(page.getByTestId("warmup-complete-count")).toBeVisible();
+  await expect(page.getByTestId("warmup-complete-count")).toHaveText("120", { timeout: 5_000 });
+  await page.screenshot({ path: `${SHOTS}/complete-1280.png` });
+  for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.screenshot({ path: `${SHOTS}/complete-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("warmup-complete-count")).toHaveCount(0);
+  await page.getByTestId("tt-key-11").click();
+  await page.getByRole("radio", { name: "右手", exact: true }).click();
+  await playArpeggio(page, 11);
+  await expect(page.getByTestId("warmup-complete-count")).toHaveCount(0, { timeout: 2_000 });
+  await page.getByTestId("dojo-back").click();
+  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+});
+
+test("V440 U1: もう 1 周する returns to the first key of the order", async ({ page }) => {
+  await page.addInitScript(() => {
+    const at = new Date().toISOString();
+    const tenTriadKeys = Object.fromEntries(Array.from({ length: 11 }, (_, key) => [String(key), { count: 1, lastPracticedAt: at, lastSessionId: `seed-${key}` }]));
+    localStorage.setItem("loop-vault:harmony-lab-v1:data", JSON.stringify({
+      app: "loopvault-harmony-lab", fileVersion: 3, version: 1, contentVersion: 1, revision: 1,
+      units: {}, circleOfFifthsKeys: {}, tenTriadKeys,
+    }));
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await page.getByTestId("map-tt-key-11").click();
+  await page.getByRole("radio", { name: "右手", exact: true }).click();
+  await playArpeggio(page, 11);
+  await expect(page.getByTestId("warmup-complete-count")).toBeVisible();
+  await page.getByTestId("warmup-again").click();
+  await expect(page.getByTestId("ten-triad-warmup")).toHaveAttribute("data-key", "0");
+});
+
+test("V440 U1: reduced motion shows no confetti and starts at 120", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const at = new Date().toISOString();
+    const tenTriadKeys = Object.fromEntries(Array.from({ length: 11 }, (_, key) => [String(key), { count: 1, lastPracticedAt: at, lastSessionId: `seed-${key}` }]));
+    localStorage.setItem("loop-vault:harmony-lab-v1:data", JSON.stringify({
+      app: "loopvault-harmony-lab", fileVersion: 3, version: 1, contentVersion: 1, revision: 1,
+      units: {}, circleOfFifthsKeys: {}, tenTriadKeys,
+    }));
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openMap(page);
+  await page.getByTestId("map-tt-key-11").click();
+  await page.getByRole("radio", { name: "右手", exact: true }).click();
+  await playArpeggio(page, 11);
+  await expect(page.getByTestId("warmup-complete-count")).toHaveText("120");
+  expect(await page.locator(".tt-confetti").count()).toBe(0);
+});

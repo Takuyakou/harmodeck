@@ -12,8 +12,8 @@ const held = (events: readonly ReturnType<typeof event>[]) => {
 const card: DrillJudgeCard = { rootPitchClass: 0, left: [60], right: [64, 67, 71] };
 
 describe("P19 voicing drill: one channel+note held record", () => {
-  it("does not count the same channel+note on twice (one release still leaves it held)", () => {
-    expect(held([event(0x90, 0, 60), event(0x90, 0, 60), event(0x80, 0, 60)])).toEqual([60]);
+  it("lets go of the same channel+note with one release after a duplicate note-on", () => {
+    expect(held([event(0x90, 0, 60), event(0x90, 0, 60), event(0x80, 0, 60)])).toEqual([]);
     expect(held([event(0x90, 0, 60), event(0x80, 0, 60)])).toEqual([]);
   });
 
@@ -26,13 +26,13 @@ describe("P19 voicing drill: one channel+note held record", () => {
     expect(held([event(0x80, 0, 60), event(0x90, 0, 60)])).toEqual([60]);
   });
 
-  it("passes a card after a duplicate note-on and one release, because the held snapshot still has the key", () => {
+  it("misses a card after a duplicate note-on and one release, because that key is gone", () => {
     const state = [event(0x90, 0, 60), event(0x90, 0, 60), event(0x80, 0, 60), event(0x90, 0, 64), event(0x90, 0, 67), event(0x90, 0, 71)]
       .reduce((current, each) => reduceLiveNoteState(current, each), createLiveNoteState());
     const keys = [...new Set(heldNotes(state))];
     const result = drillEvent(prepareDrillRound([]), [card], 71, true, 1000, keys);
-    expect(result.passed).toBe(true);
-    expect(result.round.held).toEqual([60, 64, 67, 71]);
+    expect(result.passed).toBe(false);
+    expect(result.round.held).toEqual([64, 67, 71]);
   });
 });
 

@@ -1,5 +1,5 @@
 import { writeMidi, type MidiEvent } from "midi-file";
-import type { ProgressionMidiModel } from "./types";
+import { ProgressionMidiExportError, type ProgressionMidiModel } from "./types";
 
 type WithoutDelta<T> = T extends unknown ? Omit<T, "deltaTime"> : never;
 type MidiEventWithoutDelta = WithoutDelta<MidiEvent>;
@@ -113,7 +113,14 @@ function toDeltaEvents(events: readonly AbsoluteMidiEvent[]): MidiEvent[] {
   ));
   let previousTick = 0;
   return ordered.map(({ tick, event }) => {
+    // V434-R1 M-13: a negative or over-28-bit delta makes an invalid SMF file; refuse it here too.
     const deltaTime = tick - previousTick;
+    if (!Number.isSafeInteger(tick) || tick < 0 || tick > 0x0fffffff) {
+      throw new ProgressionMidiExportError("invalid-position", "Event tick is outside the MIDI tick range.");
+    }
+    if (!Number.isSafeInteger(deltaTime) || deltaTime < 0 || deltaTime > 0x0fffffff) {
+      throw new ProgressionMidiExportError("invalid-position", "Event delta is outside the MIDI delta range.");
+    }
     previousTick = tick;
     return { ...event, deltaTime } as MidiEvent;
   });

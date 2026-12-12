@@ -487,3 +487,11 @@ describe("P23-45 advanced evaluation", () => {
     expect(latestAdvancedAttemptId(createAdvancedStore(), 4, "sameDay")).toBeUndefined();
   });
 });
+
+// V434-R1 H-37: a capstone that failed only on speed must be offered again, not fixed as finished.
+describe("V434-R1 H-37 the capstone retry", () => {
+  it("starts the same day again when the speed requirement failed", () => {
+    const plan = advancedPlan(capstone(5000), "capstone", new Date(AT));
+    expect(plan).toMatchObject({ kind: "start", block: "sameDay" });
+  });
+});

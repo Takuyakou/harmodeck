@@ -1,4 +1,4 @@
-﻿import AxeBuilder from "@axe-core/playwright";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
 import { assertNoHorizontalOverflow, dropMidi, openApp, openCapture, openVault, chooseTextSetting } from "./helpers/app";
@@ -612,29 +612,34 @@ test("R9-6/R9-7: the save is an outline until a change, then filled; the notes s
   await expect(save).toContainText("保存済み");
 });
 
-test("R9-10: 曲/共通 is a two-choice segment; 共通 plays the app-wide BPM and the song's BPM stays", async ({ page }) => {
+test("R9-10/V434-C: one 曲 BPM field in the header's look; ▶ plays at its number and opens no list", async ({ page }) => {
   await openDetail(page);
-  const song = workspace(page).getByTestId("correction-bpm-song");
-  const global = workspace(page).getByTestId("correction-bpm-global");
   const tempo = workspace(page).getByTestId("correction-tempo");
-  await expect(song).toHaveAttribute("aria-pressed", "true");
-  await expect(global).toContainText("120");
+  const field = workspace(page).locator(".lv-cw-tempo[data-look='header']");
+  await expect(workspace(page).getByTestId("correction-bpm-global")).toHaveCount(0);
+  await expect(workspace(page).getByTestId("correction-bpm-song")).toHaveCount(0);
   await expect(tempo).toHaveValue("240");
+  await expect(field.locator(".lv-cw-tempo-label")).toHaveText("曲");
+  await expect(field.locator(".lv-cw-tempo-arrows svg")).toHaveCount(1);
   const played = () => page.evaluate(() => (window as unknown as { __lvProgressionPlayback?: { request: { bpm: number } } }).__lvProgressionPlayback?.request.bpm);
 
-  await global.click();
-  await expect(global).toHaveAttribute("aria-pressed", "true");
-  await expect(song).toHaveAttribute("aria-pressed", "false");
-  await workspace(page).getByTestId("correction-play-song").click();
-  expect(await played()).toBe(120);
-  await workspace(page).getByTestId("correction-play-song").click();
-  await expect(tempo).toHaveValue("240");
-
-  await song.click();
+  // A press is not a list.
+  await field.click();
+  await expect(page.getByTestId("global-bpm-popover")).toHaveCount(0);
   await workspace(page).getByTestId("correction-play-song").click();
   expect(await played()).toBe(240);
   await workspace(page).getByTestId("correction-play-song").click();
-  await expect(workspace(page).getByTestId("correction-save-form").locator(".lv-cw-save-primary")).toHaveAttribute("data-kind", "secondary");
+
+  // A typed number is the song's own BPM, and ▶ plays at it.
+  await tempo.fill("120");
+  await tempo.press("Enter");
+  await expect(tempo).toHaveValue("120");
+  await workspace(page).getByTestId("correction-play-song").click();
+  expect(await played()).toBe(120);
+  await workspace(page).getByTestId("correction-play-song").click();
+  // V434-RUN C: the typed BPM is the song's own edit now, so the save button asks for the save (it used to stay
+  // 「保存済み」 because 共通 never touched the song).
+  await expect(workspace(page).getByTestId("correction-save-form").locator(".lv-cw-save-primary")).toHaveAttribute("data-kind", "primary");
 });
 
 test("R9-2/R9-3/R10: the memo pill, three tags + ＋N, the ✖ and the input-only ＋ タグ", async ({ page }) => {

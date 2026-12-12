@@ -6,6 +6,7 @@ import { subscribeDrillNotes } from "../../features/custom-drill/application/dri
 import { DrillRunner } from "../../features/custom-drill/application/drillRunner";
 import { calibrationTimeline, computeCalibration, type CalibrationResult } from "../../domain/customDrill/calibration";
 import { DRILL_RULES } from "../../domain/customDrill/rules";
+import { Button } from "../../components/ui";
 import { publishDrillProbe } from "./drillProbe";
 
 export interface DrillCalibrateScreenProps {
@@ -139,7 +140,7 @@ export function DrillCalibrateScreen({ connected, sound, returnLabel, onBack, on
             <dt>数えた回数</dt><dd><b>{result.kept}</b> / {DRILL_RULES.calibrationTaps - DRILL_RULES.calibrationDiscard}</dd>
           </dl>
           <div className="cd-row cd-row-end">
-            <button type="button" className="hl-quiet" onClick={restart}>もう一度測る</button>
+            <Button variant="secondary" size="sm" onClick={restart}>もう一度測る</Button>
             <button type="button" className="cd-new" data-testid="cd-calibrate-done" onClick={onBack}>{returnLabel}</button>
           </div>
         </div> : <div className="cd-calib-result cd-calib-fail" data-testid="cd-calib-fail">

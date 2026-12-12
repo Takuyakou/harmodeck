@@ -148,6 +148,18 @@ beforeEach(() => {
 });
 
 describe("ProgressionVoicingTransport", () => {
+  // V434-R1 H-16: a bad tempo/length/range must stop before Web Audio, not become NaN or a spinning refill.
+  it("rejects an invalid tempo, length or loop range", async () => {
+    const base = { snapshot, plan, countInBars: 0 as const, metronomeEnabled: false, onTransportBeat: vi.fn() };
+    const runtime = new ProgressionVoicingTransportV2();
+    await expect(runtime.start({ ...base, bpm: 0 })).rejects.toThrow();
+    await expect(runtime.start({ ...base, bpm: Number.NaN })).rejects.toThrow();
+    await expect(runtime.start({ ...base, bpm: 80, snapshot: { ...snapshot, lengthBeats: 0 } })).rejects.toThrow();
+    await expect(runtime.start({ ...base, bpm: 80, loopBounds: { startBeat: 4, endBeat: 4 } })).rejects.toThrow();
+    await expect(runtime.start({ ...base, bpm: 80, loopBounds: { startBeat: 0, endBeat: 999 } })).rejects.toThrow();
+    expect(toneMock.transport.start).not.toHaveBeenCalled();
+  });
+
   // V431u (author's decision): reused banks let the released previous chord come back under the next one; every
   // audition now uses a fresh bank.
   it("strikes a never-sounded audition bank on every press of a paused seek", async () => {

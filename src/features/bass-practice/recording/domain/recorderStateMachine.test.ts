@@ -47,6 +47,19 @@ describe("recorder state machine", () => {
     expect(state.status).toBe("saved");
   });
 
+  it("V434-R1 H-40: plays again after saving and keeps while playing", () => {
+    let state = reachRecording();
+    state = apply(state, { type: "STOP" });
+    state = apply(state, { type: "RECORDER_STOPPED", take: TAKE });
+    state = apply(state, { type: "KEEP" });
+    state = apply(state, { type: "SAVED" });
+    expect(state.status).toBe("saved");
+    state = apply(state, { type: "PLAY_TAKE" });
+    expect(state.status).toBe("playing-take");
+    state = apply(state, { type: "KEEP" });
+    expect(state.status).toBe("saving");
+  });
+
   it("marks unavailable when the capability probe fails", () => {
     const state = apply(createRecorderState(), { type: "PROBE", available: false });
     expect(state.status).toBe("unavailable");

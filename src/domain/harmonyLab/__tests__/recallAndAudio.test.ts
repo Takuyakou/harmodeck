@@ -82,7 +82,7 @@ describe("P27-01 Recall state and recording (V420: a lap is recorded by recordLa
     expect(drillRecord(second)?.passes.map((entry) => entry.kind)).toEqual(["same-day", "same-day"]);
     expect(drillRecord(second)?.sameDayCompletedAt).toBeDefined();
     expect(drillRecord(second)?.delayFrom).toBe(drillRecord(second)?.sameDayCompletedAt);
-    expect(second.fileVersion).toBe(2);
+    expect(second.fileVersion).toBe(3);
   });
 
   // The playback ownership/playRunId test lives with the Stage 4 module (harmonyLabAudio.test.ts).

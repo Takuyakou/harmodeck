@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import process from "node:process";
 
 /**
@@ -15,45 +16,60 @@ const MIDI_ALLOWLIST = [/^test\/fixtures\//];
 
 const BLOCKED_PATHS = [
   { pattern: /^\.local-evaluation\//, reason: "local evaluation input is never committed" },
+  { pattern: /^\.local\//, reason: "local-only material is never committed" },
   { pattern: /^test\/private-midi\//, reason: "private MIDI is never committed" },
   { pattern: /^src-tauri\/gen\//, reason: "generated Tauri schemas are not committed" },
   { pattern: /^src-tauri\/target/, reason: "build output is not committed" },
+  // V434-R1 H-45: recordings and secrets were outside the checked set.
+  { pattern: /\.(wav|mp3|flac|ogg|m4a|aac|aiff|aif|wma|opus)$/i, reason: "audio is never committed" },
+  { pattern: /(^|\/)\.env(\.|$)/, reason: "an environment file is never committed" },
+  { pattern: /\.(pem|key|pfx|p12)$/i, reason: "a private key or certificate is never committed" },
 ];
 
 const MIDI_PATTERN = /\.(mid|midi)$/i;
 
-function stagedFiles() {
-  const output = execFileSync(
+/**
+ * V434-R1 H-45: `-z` keeps Git from quoting a non-ASCII path. The old newline parse turned
+ * `"資料/録音.wav"` (with its quotes and escapes) into a name no pattern matched.
+ */
+export function stagedFiles(exec = execFileSync) {
+  const output = exec(
     "git",
-    ["diff", "--cached", "--name-only", "--diff-filter=ACMR"],
+    ["diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR"],
     { encoding: "utf8" },
   );
-  return output.split("\n").map((line) => line.trim()).filter(Boolean);
+  return String(output).split("\u0000").filter((path) => path !== "");
 }
 
-const violations = [];
-for (const file of stagedFiles()) {
+export function blockedReason(file) {
   const blocked = BLOCKED_PATHS.find(({ pattern }) => pattern.test(file));
-  if (blocked) {
-    violations.push(`${file} — ${blocked.reason}`);
-    continue;
-  }
+  if (blocked) return blocked.reason;
   if (MIDI_PATTERN.test(file) && !MIDI_ALLOWLIST.some((pattern) => pattern.test(file))) {
-    violations.push(
-      `${file} — MIDI may only be committed as a synthetic fixture under test/fixtures/`,
-    );
+    return "MIDI may only be committed as a synthetic fixture under test/fixtures/";
   }
+  return undefined;
 }
 
-if (violations.length > 0) {
-  process.stderr.write("\nStaged files rejected:\n\n");
-  for (const violation of violations) process.stderr.write(`  ${violation}\n`);
-  process.stderr.write(
-    "\nUnstage them with `git restore --staged <file>`."
-    + " If a MIDI file really is synthetic and safe to publish, move it under"
-    + " test/fixtures/ first.\n\n",
-  );
-  process.exit(1);
+export function violationsFor(files) {
+  return files
+    .map((file) => ({ file, reason: blockedReason(file) }))
+    .filter((entry) => entry.reason !== undefined)
+    .map((entry) => `${entry.file} — ${entry.reason}`);
 }
 
-process.stdout.write("Staged files are clear of private audio and generated output.\n");
+function main() {
+  const violations = violationsFor(stagedFiles());
+  if (violations.length > 0) {
+    process.stderr.write("\nStaged files rejected:\n\n");
+    for (const violation of violations) process.stderr.write(`  ${violation}\n`);
+    process.stderr.write(
+      "\nUnstage them with `git restore --staged <file>`."
+      + " If a MIDI file really is synthetic and safe to publish, move it under"
+      + " test/fixtures/ first.\n\n",
+    );
+    process.exit(1);
+  }
+  process.stdout.write("Staged files are clear of private audio and generated output.\n");
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

@@ -337,8 +337,13 @@ function cloneTimelineItem(item: ChordTimelineItem): ChordTimelineItem {
   };
 }
 
-function cloneChord(chord: ChordTimelineItem["chord"]): ChordTimelineItem["chord"] {
-  return { ...chord, tensions: [...chord.tensions] };
+export function cloneChord(chord: ChordTimelineItem["chord"]): ChordTimelineItem["chord"] {
+  // V434-R1 M-18 (deny patch): do not share the omissions array with the source chord.
+  return {
+    ...chord,
+    tensions: [...chord.tensions],
+    ...(chord.omissions === undefined ? {} : { omissions: [...chord.omissions] }),
+  };
 }
 
 function editableEventSignature(event: CandidateChordEvent): string {

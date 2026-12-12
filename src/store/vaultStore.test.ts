@@ -1556,3 +1556,53 @@ describe("vault store", () => {
     expect(progressionSourceLabels[progressionSourceKind(block!)]).toBe("テキスト");
   });
 });
+
+/** V434-R1 H-19: a text BPM outside the idea schema's range must not poison the whole vault. */
+describe("V434-R1 H-19 the text BPM copied to an idea", () => {
+  const draft = (bpm: number) => ({
+    title: `Text BPM ${bpm}`,
+    chords: [textTimelineChord("C", 1), textTimelineChord("F", 2)],
+    summaryText: "C - F",
+    bpm,
+  });
+
+  it("rounds and clamps the copy so serializeVault accepts the vault", async () => {
+    let index = 0;
+    const repository = new FakeRepository();
+    const store = createVaultStore({
+      repository,
+      idFactory: () => `bbbbbbbb-bbbb-4bbb-8bbb-${String(index += 1).padStart(12, "0")}`,
+      now: () => now,
+    });
+    await store.getState().initialize();
+    const one = store.getState().createIdeaFromTextProgression(draft(35));
+    const decimal = store.getState().createIdeaFromTextProgression(draft(120.5));
+    const batch = store.getState().createIdeasFromTextProgressions([draft(35), draft(120.5)], {});
+    const holder = store.getState().createIdeaFromDraft({ title: "holder" })!;
+    expect(store.getState().appendTextProgressionToIdea(holder, draft(35))).toBe(true);
+    expect(one).toBeDefined();
+    expect(decimal).toBeDefined();
+    expect(batch?.ids).toHaveLength(2);
+    const ideas = store.getState().ideas;
+    expect(ideas.find((idea) => idea.id === one)?.bpm).toBeUndefined();
+    expect(ideas.find((idea) => idea.id === decimal)?.bpm).toBe(121);
+    expect(ideas.find((idea) => idea.id === holder)?.bpm).toBeUndefined();
+    await store.getState().flush();
+    const saved = repository.saved[repository.saved.length - 1]!;
+    expect(parseVaultFileJson(JSON.stringify(saved)).ok).toBe(true);
+    expect(serializeVault(saved)).toBeTypeOf("string");
+  });
+});
+
+/** V434-R1 H-21: a failed restore keeps the load status the app had (ready / readonly), not "recovery". */
+describe("V434-R1 H-21 a failed restore", () => {
+  it("keeps a ready vault ready and says why", async () => {
+    const repository = new FakeRepository();
+    const store = createVaultStore({ repository });
+    await store.getState().initialize();
+    expect(store.getState().loadStatus).toBe("ready");
+    await store.getState().restoreBackup("2026-07-19");
+    expect(store.getState().loadStatus).toBe("ready");
+    expect(store.getState().error).toContain("Not implemented");
+  });
+});

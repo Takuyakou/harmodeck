@@ -85,9 +85,10 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   const cueCard = selected ? undefined : leftCardInView(present.cards, scrollLeft / pxPerBeat, (scrollLeft + viewportWidth) / pxPerBeat);
   const [playStartBeat, setPlayStartBeat] = useState(songStartBeat);
   const songBpm = effectiveTempo(present);
-  const [matchGlobalBpm, setMatchGlobalBpm] = useState(false);
   const hasSongBpm = present.tempo !== undefined || (Boolean(present.bpm) && !tempoMissing);
-  const playBpm = hasSongBpm && !matchGlobalBpm ? songBpm : globalBpm;
+  // V434-RUN C: one speed — the song's own BPM; a progression without one follows the header's common BPM
+  // until the field is edited (then the edit makes it the song's own BPM).
+  const playBpm = hasSongBpm ? songBpm : globalBpm;
   // V411-01 §3-3: the workspace opens with ↻ ループ off, as the text capture does.
   const [loop, setLoop] = useState(false);
   const loopRef = useRef(loop);
@@ -289,7 +290,7 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
     : null;
 
   return {
-    playback, songPlaying, startedAt, spanAudioStartTime, songBpm, hasSongBpm, playBpm, playStartBeat, matchGlobalBpm, setMatchGlobalBpm,
+    playback, songPlaying, startedAt, spanAudioStartTime, songBpm, hasSongBpm, playBpm, playStartBeat,
     loop, setLoop, playFrom, stopPlayback, stopFollow, playSong, playRangeStart, toggleSong, goToStart, playNotes, playCard,
     auditionCard, cardNotesOf, cardPlaying, metronome, globalBpm, playingRef, playBeatRef, cueCard,
     spanEndBeatRef, clearRewindToStart,

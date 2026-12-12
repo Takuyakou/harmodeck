@@ -7,6 +7,7 @@ import {
   insertSuggestedEditableChordAfter,
   quickCandidatesForSlot,
   hasProgressionEdits,
+  markEditableProgressionSaved,
   mergeEditableChords,
   progressionSpan,
   redoProgressionEdit,
@@ -136,5 +137,33 @@ describe("progression structural editing", () => {
       editable.slots[1]!.id,
     );
     expect(deleteEditableChord(merged, merged.slots[0]!.id)).toBe(merged);
+  });
+});
+
+/** V434-R1 H-30: the ids of inserted/split slots must not repeat after a save resets the history index. */
+describe("V434-R1 H-30 slot ids stay unique across a save", () => {
+  it("splits twice with a save between and never reuses the right slot's id", () => {
+    const editable = createEditableProgression(makeCandidate());
+    const anchor = editable.slots[0]!;
+    const first = splitEditableChord(editable, anchor.id);
+    const firstRight = first.slots[1]!;
+    const saved = markEditableProgressionSaved(first);
+    const second = splitEditableChord(saved, anchor.id);
+    const secondRight = second.slots[1]!;
+    expect(secondRight.id).not.toBe(firstRight.id);
+    expect(new Set(second.slots.map((slot) => slot.id)).size).toBe(second.slots.length);
+    expect(validateEditableProgression(second)).toEqual([]);
+  });
+
+  it("inserts after the same anchor twice with a save between and never reuses the id", () => {
+    const editable = createEditableProgression(makeCandidate());
+    const anchor = editable.slots[0]!;
+    const first = insertSuggestedEditableChordAfter(editable, anchor.id, "C major");
+    const firstInserted = first.slots[1]!;
+    const saved = markEditableProgressionSaved(first);
+    const second = insertSuggestedEditableChordAfter(saved, anchor.id, "C major");
+    const secondInserted = second.slots[1]!;
+    expect(secondInserted.id).not.toBe(firstInserted.id);
+    expect(new Set(second.slots.map((slot) => slot.id)).size).toBe(second.slots.length);
   });
 });

@@ -127,8 +127,13 @@ function dominantProgram(notes: TimedNote[]): { program: number; explicit: boole
 }
 
 function noteDensity(notes: TimedNote[], ticksPerBeat: number): number {
-  const start = Math.min(...notes.map((note) => note.startTick));
-  const end = Math.max(...notes.map((note) => note.startTick + note.durationTick));
+  // V434-R1 H-24: `Math.min(...arr)` overflows the stack around 100k notes; the intake allows 250k.
+  let start = Number.POSITIVE_INFINITY;
+  let end = Number.NEGATIVE_INFINITY;
+  for (const note of notes) {
+    start = Math.min(start, note.startTick);
+    end = Math.max(end, note.startTick + note.durationTick);
+  }
   const beats = Math.max(1 / ticksPerBeat, (end - start) / ticksPerBeat);
   return notes.length / beats;
 }
