@@ -6,131 +6,99 @@
 
 [日本語](README.md) | English
 
-[![Security and test gates](https://github.com/Takuyakou/harmodeck/actions/workflows/security.yml/badge.svg)](https://github.com/Takuyakou/harmodeck/actions/workflows/security.yml)
 [![Latest release](https://img.shields.io/github/v/release/Takuyakou/harmodeck)](https://github.com/Takuyakou/harmodeck/releases/latest)
 ![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-blue)
-![Privacy: 100% Local](https://img.shields.io/badge/privacy-100%25%20local-42d8c6)
 
 **A Windows app that turns chord progressions you love into your own vocabulary.**
 
-HarmoDeck is a Windows desktop songwriting and practice companion built around three pillars: **Store (Deck)**, **Loop (Voicing Loop)**, and **Train (Chord Dojo, Harmony Lab, Ear & Bass)**. All data stays on your PC and is never sent outside.
-**Song Practice** lets you load a MIDI file and practise a passage on your keyboard. Follow the score and piano roll, or open the sheet music on its own. Suggested finger numbers are optional.
+HarmoDeck is a piano and chord practice app for Windows x64. Play along on a MIDI keyboard or paste chord symbols to hear how they sound together. Your music and practice history stay on your PC.
 
-
-*Formerly Loop Vault (existing data through v3.3.0 opens as-is).*
-
-[![Download for Windows](https://img.shields.io/badge/Download%20for%20Windows-42d8c6?style=for-the-badge&logo=windows&logoColor=0b1220)](https://github.com/Takuyakou/harmodeck/releases/latest)
+[Download for Windows](https://github.com/Takuyakou/harmodeck/releases/latest) · [What’s new in v5.0.0 (Japanese)](docs/release/v5.0.0/release-notes.md) · [Getting started](#start)
 
 </div>
 
----
+[![Hear a four-bar loop, follow both hands in Voicing Loop, then see the same chords with a melody in the piano roll and score in Song Practice.](docs/images/v5-demo.gif)](docs/images/v5-demo.mp4)
 
-![Voicing Loop: current and next chord, hand fingerings, progression timeline, 88-key keyboard](docs/images/v3-voicing-loop.png)
+[**Watch with sound (30 sec, MP4)**](docs/images/v5-demo.mp4)
 
-*Screenshots were captured with synthetic data created for this README. No personal Deck contents, MIDI or recordings are included.*
+<details>
+<summary>View a still of the home screen</summary>
 
-![Demo: text to chord cards and a shape change → looping in Voicing Loop → one Chord Dojo question](docs/images/v3-demo.gif)
+![The home screen playing today’s loop with a shelf of recent progressions](docs/images/v5-home.png)
 
-*A 25-second demo without sound: text import → looping in Voicing Loop (playhead, fingerings, 88-key keyboard) → Chord Dojo. Everything shown uses synthetic data.*
+</details>
 
----
+## What would you like to play?
 
-## Three pillars of HarmoDeck
+| Goal | Where to start |
+| --- | --- |
+| Play a chorus with both hands | Open a MIDI file in [Song Practice](#song) and select a passage. |
+| Make smoother chord changes | Paste a chart into [取り込む (Import)](#loop) and save it to Deck. |
+| Start without a file | Open [Chord Dojo](#dojo) and choose a guided lesson or a familiar progression. |
 
-<table>
-<tr>
-<th width="33%">1. Store<br><small>Capture &amp; Deck</small></th>
-<th width="33%">2. Loop<br><small>Voicing Loop</small></th>
-<th width="33%">3. Train<br><small>Chord Dojo &amp; Custom Drill</small></th>
-</tr>
-<tr>
-<td valign="top">
+<a id="song"></a>
 
-Import MIDI files or chord-chart text, refine notes, chord names and bar boundaries while listening, and keep the result in the Deck. Folders, custom ordering, key/degree/tag search and drag-and-drop MIDI export into a DAW are built in.
+## Learn two bars in Song Practice
 
-</td>
-<td valign="top">
+If the first few notes of a chorus keep tripping you up, drop your MIDI file into **Song Practice**. Check the part assigned to each hand and select those two bars.
 
-Practise a saved progression with the current and next chord, left/right fingerings, the chord timeline and an 88-key keyboard. Six generated voicing shapes (Basic, Shell, Rootless A/B, Shell + Upper Triad, Quartal, Top-line) and real-time MIDI play-along judging are included. Choose the piano or the electric piano for the preview and the MIDI keyboard; the electric piano and the bass use the author's physical-modelling engine sounds.
+![Bars 9 and 10 and the start of the next bar, with notation, a piano roll and fingering suggestions](docs/images/v5-song.png)
 
-</td>
-<td valign="top">
+Use **おまかせ (Guided)** to hear the passage, play the right and left hands separately, then put them together. To repeat just the left hand at a slower speed, choose **手動 (Manual)**. Finger numbers are suggestions. You can hide them in the practice settings, and they never affect scoring.
 
-Build chord and harmony vocabulary with the Guided Course, Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and Harmony Lab, and train your bass ear and playing in Bass Practice. For anything the app does not cover, Custom Drill lets an AI write the drill and brings it in.
+When you’re ready to read ahead, choose **楽譜を開く (Open score)**. The score advances as you play. Pause to look back or check the next system.
 
-</td>
-</tr>
-</table>
+![Score view in the Paper theme](docs/images/v5-score.png)
 
-> [!TIP]
-> A MIDI keyboard is optional: capture, editing and every practice screen work with on-screen controls. Even with an empty Deck you can start right away from Chord Dojo, Harmony Lab or the three built-in sample progressions.
+<a id="loop"></a>
 
-## Screens
+## Turn four bars into a practice loop
 
-<table>
-<tr>
-<td width="50%" valign="top">
+Open **取り込む (Import)**, choose **テキスト (Text)** and paste this chart.
 
-### Home
+```text
+Key: C major
+BPM: 92
+| Dm7 | G7 | Cmaj7 | A7 |
+```
 
-Today's Loop, Continue, recent progressions and your personal drawer in one place. Audition chords, then move straight into Voicing Loop, Chord Dojo or the progression editor.
+Click a chord to hear it. Name the progression, save it to **Deck**, then open it in **Voicing Loop**. Compare your current hand position with the next one as the four bars repeat.
 
-<img src="docs/images/v3-home.png" width="100%" alt="Home">
+![Voicing Loop showing the move from Dm7 to G7 for each hand](docs/images/v5-loop.png)
 
-</td>
-<td width="50%" valign="top">
+<details>
+<summary>See the text editor and Deck</summary>
 
-### Capture & Progression Editor
+![A four-bar chart alongside its chord cards](docs/images/v5-capture.png)
 
-Supports MIDI files and chord-chart text. Check part roles before analysis, then edit notes, chord names, splits, joins, and bar deletions while listening. The original MIDI file is never rewritten.
+You can also import MIDI to extract a progression. Listen back and adjust notes or chord boundaries in the editor. The original MIDI file stays intact.
 
-<img src="docs/images/v3-correction-workspace.png" width="100%" alt="Progression Editor">
+![Browse progressions by key or tag, preview a selection and open it for practice](docs/images/v5-deck.png)
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+</details>
 
-### Deck
+<a id="dojo"></a>
 
-Filter by key, chord/degree search, favourites, source, length and tags. Preview the voicing on the right, then send the progression to your DAW, Voicing Loop, Chord Dojo or Bass Practice.
+## Train your ear and hands in Chord Dojo
 
-<img src="docs/images/v3-vault.png" width="100%" alt="Deck">
+Start with triads in **ガイド練習 (Guided practice)** or pick a song pattern in **定番の進行 (Common progressions)**. Take a ii–V–I through twelve keys in **2-5-1 Master**, compare chord sounds in **和声ラボ (Harmony Lab)**, or try the ear training and voicing drills.
 
-</td>
-<td width="50%" valign="top">
+![Chord Dojo’s lesson covers and daily practice plan](docs/images/v5-chord-dojo.png)
 
-### Chord Dojo
+<details>
+<summary>Explore Bass Practice and Custom Drill</summary>
 
-Guided Course (Lv1–Lv8 plus a final review), Standard Progressions, 2-5-1 Master, Play by Ear, Voicing Drill and Harmony Lab. Without a MIDI keyboard, self-marking with "played / not yet" keeps practice moving.
+**Bass Practice** lets you play back a bass part by ear or follow a MIDI bass line. Record a take to review pitch and timing.
 
-<img src="docs/images/v3-chord-dojo.png" width="100%" alt="Chord Dojo">
+![Bass exercises and fretboard settings](docs/images/v5-bass-practice.png)
 
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
+**Custom Drill** accepts your own rhythm, single-note and chord exercises. Try the built-in example that anticipates the next bar on the offbeat of beat four.
 
-### Bass Practice
+![Three example exercises in Custom Drill](docs/images/v5-custom-drill.png)
 
-Four listen-and-copy exercises (degrees, rhythm, root motion, chord-progression bass) plus practice against a MIDI bassline. Record and check timing and pitch, with 4/5-string, right/left-handed and fret-range settings.
+</details>
 
-<img src="docs/images/v3-bass-practice.png" width="100%" alt="Bass Practice">
-
-</td>
-<td width="50%" valign="top">
-
-### Custom Drill
-
-Have an AI (ChatGPT, Claude or Gemini) write a drill the app does not have, and paste it in: comping rhythms, single lines or chord progressions, in five stages — listen, pattern only, slow, target tempo, no click.
-
-<img src="docs/images/v4-custom-drill.png" width="100%" alt="Custom Drill">
-
-</td>
-</tr>
-</table>
-
----
+<a id="start"></a>
 
 ## Download & getting started
 
@@ -143,11 +111,7 @@ Choose a file from **Assets** on the [latest release page](https://github.com/Ta
 | `HarmoDeck.exe` | Run without installing |
 | `SHA256SUMS` | SHA-256 checksums for verifying downloads |
 
-1. Download and install the setup executable above
-2. On first launch, start from whichever fits you best:
-   - **Start with your own MIDI or chords**: Open **取り込む** (Capture), drop a MIDI file or type chord names, review the notes, save to the **Deck**, and practise in **Voicing Loop**
-   - **Start playing right away without MIDI**: Even with an empty Deck, open **Chord Dojo** and jump straight into the Guided Course, Harmony Lab, Standard Progressions or 2-5-1 Master. The empty Deck also offers three sample progressions
-3. Connect a MIDI keyboard from the **MIDI** button in the header (it reconnects automatically next time)
+Select your MIDI input using the keyboard icon at the top. Without a keyboard you can still practise with self-assessment in Chord Dojo. Data from Loop Vault, the former name of HarmoDeck, carries over.
 
 > [!NOTE]
 > The Deck, settings, practice history and recordings stay entirely on your PC. HarmoDeck does not send MIDI files or recordings to external servers or external AI services. Under **設定** (Settings) → **データ** (Data), you can inspect the storage folder, export/import the Deck and restore from automatic backups. All screenshots in this README were captured with synthetic data; no personal Deck contents, MIDI or recordings are used.
@@ -159,7 +123,7 @@ Choose a file from **Assets** on the [latest release page](https://github.com/Ta
 - **Platform**: Windows (x64). Requires [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (included in Windows 11)
 - **Unsigned binaries**: Release executables are currently unsigned. If Windows shows a warning, confirm the download came from this repository's Releases page and verify against `SHA256SUMS`
 - **MIDI analysis**: Analysis is not a perfect automatic transcription; melodies, ornaments and dense harmonies may need review and adjustment in the Progression Editor
-- **Fingering & meter limits**: Finger numbers are practice guidance and can be customised per progression. Voicing Loop supports constant meters from 1/4 to 12/4
+- **Fingering and meter**: Song Practice suggests finger numbers automatically. In Voicing Loop, you can edit and pin fingerings per progression and use a constant meter from 1/4 to 12/4.
 
 <details>
 <summary>Open architecture & tech stack</summary>
@@ -172,7 +136,7 @@ Choose a file from **Assets** on the [latest release page](https://github.com/Ta
 | Audio | Tone.js (piano: Salamander Grand Piano samples; electric piano and bass: samples rendered from the author's physical-modelling engine) |
 | Testing & CI | Vitest / Playwright / cargo test / GitHub Actions (Windows & Ubuntu) |
 
-- **A music core kept apart from the UI**: MIDI analysis, chord theory and transposition, text progression parsing, voicing shapes and progression-aware voicing choice, and practice judging live in plain TypeScript under `src/domain/`, with no React, DOM or audio runtime. Every change runs through 7,500+ Vitest tests, 1,500+ Playwright checks (screens, visuals, accessibility) and 54 Rust tests. Voicing shapes are pinned by a golden table of 4,320 cases.
+- **A music core kept apart from the UI**: MIDI analysis, chord theory and transposition, text progression parsing, voicing shapes and progression-aware voicing choice, and practice judging live in plain TypeScript under `src/domain/`, with no React, DOM or audio runtime. Voicing shapes are pinned by a golden table of 4,320 cases.
 - **Smooth playback**: Voicing Loop uses `Tone.Transport` as its single clock and draws the playhead with `requestAnimationFrame`, outside React re-renders. Pause and stop fade the output briefly before releasing voices, so there are no clicks.
 - **Local-only data and verifiable releases**: No data leaves your PC. The repository runs automated privacy checks and npm / RustSec audits, and each release confirms that the published tree is the tree that passed the tests, with `SHA256SUMS` for the packaged files.
 - **Work shared with AI**: The author owns the requirements, the final calls and the acceptance criteria; design drafts, task instructions, implementation and verification are shared with AI. Test and check gates are set first, and only work that passes them goes in.
@@ -217,7 +181,7 @@ npm run validate:docs-layout
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
 
-Use `npm run test:fast` during development, `npm run test:feature` for targeted areas, and `npm run test:full -- --fresh` for an uncached full run.
+Use `npm run test:fast` during development, `npm run test:feature` for targeted areas and `npm run test:full:all` for the full suite including heavy and real-time audio checks.
 
 </details>
 
