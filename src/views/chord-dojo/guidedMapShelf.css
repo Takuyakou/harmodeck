@@ -1,0 +1,35 @@
+/* R6's nine stations share one shelf. The existing policy panel still decides
+   when an official attempt can start, and each card can hear its real example. */
+.dojo[data-dojo-screen="guided-course"] .guided-course.gc-map-screen { padding-block:12px; }
+.gc-map .gc-r6-map-next { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:4px 0; border-block:1px solid var(--dojo-border); }
+.gc-map .gc-r6-map-next p { flex:1 1 auto; margin:0; color:var(--lv-text-secondary); }
+.gc-map .gc-r6-map-next p b { color:var(--lv-text); margin-right:8px; }
+.gc-map .gc-r6-map-next button { min-height:27px; padding:0 7px; font-size:12px; }
+.gc-map .gc-rail { grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px 12px; }
+.gc-map .gc-grp,.gc-map .gc-stations { display:contents; }
+.gc-map .gc-grp > header { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0; }
+.gc-r6-station { display:grid; gap:2px; min-width:0; padding:3px 0 5px; border-bottom:1px solid var(--dojo-border); }
+.dojo .guided-course .gc-map .gc-st {
+  display:grid; grid-template-columns:max-content minmax(0,1fr) max-content;
+  align-items:baseline; gap:3px 5px; min-height:30px; padding:3px 4px;
+  border-radius:3px; background:transparent;
+}
+.dojo .guided-course .gc-map .gc-st[aria-pressed="true"] { border-color:var(--lv-border-strong); background:var(--lv-accent-soft); box-shadow:none; }
+.gc-map .gc-st .gc-st-glyph { display:none; }
+.gc-map .gc-st .gc-st-nm { min-height:0; font-size:12px; }
+.gc-map .gc-st .gc-st-nm > span { white-space:normal; }
+.gc-map .gc-st .gc-tag { height:16px; padding-inline:4px; margin-top:0; font-size:9px; }
+.gc-r6-station-purpose { min-width:0; margin:0; font-size:11px; line-height:1.25; color:var(--lv-text-secondary); }
+.gc-r6-station-actions { display:flex; align-items:center; flex-wrap:wrap; gap:3px; }
+.gc-r6-station-actions > .gc-btn { min-height:24px; height:24px; padding:0 5px; font-size:10.5px; border-radius:3px; }
+.gc-r6-station-actions > .gc-btn:last-child:not(:first-child) { margin-inline-start:auto; }
+.gc-r6-station-actions svg { width:12px; height:12px; }
+.gc-map .gc-detail { flex:0 1 auto; gap:8px; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.gc-map .gc-map-panel { border-radius:4px; padding:7px 9px; }
+:root[data-app-skin="paper"] .dojo .gc-map .gc-btn-pri { color:var(--lv-text-on-accent); background:var(--lv-accent); box-shadow:none; }
+:root[data-app-skin="paper"] .gc-map .gc-st .gc-tag:is([data-kind="done"],[data-kind="due"],[data-kind="waiting"],[data-kind="wait"]) { color:#725011; }
+@media (max-width:690px) {
+  .gc-map .gc-rail { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .gc-map .gc-detail { grid-template-columns:minmax(0,1fr); }
+}
+@media (max-width:450px) { .gc-map .gc-rail { grid-template-columns:minmax(0,1fr); } }

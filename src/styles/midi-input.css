@@ -1,0 +1,132 @@
+/* The MIDI panel opens from the same point whether the chip shows a name or just the keyboard. */
+:root .lv-app-header .lv-midi-chip[aria-expanded="true"] {
+  background:var(--lv-accent-soft);
+  border-color:var(--lv-accent);
+  color:var(--lv-text);
+}
+.lv-midi-chevron { transition:transform 205ms cubic-bezier(.18,.8,.18,1); }
+.lv-midi-chip[aria-expanded="true"] .lv-midi-chevron { transform:rotate(180deg); }
+.lv-midi-chip[data-midi-kind="connected"] .lv-midi-dot,
+.lv-midi-panel .lv-midi-dot[data-midi-kind="connected"] { background:var(--lv-accent); }
+@media(min-width:1300px) {
+  .lv-midi-chip .lv-midi-symbol { display:block; }
+  .lv-app-header .lv-midi-chip { max-width:174px; padding-inline:9px; }
+  .lv-midi-chip svg { flex:none; }
+}
+@media(max-width:1299px) { .lv-midi-chevron { display:none; } }
+.lv-midi-panel {
+  --midi-ease:cubic-bezier(.18,.8,.18,1);
+  position:absolute;
+  z-index:40;
+  top:calc(100% + 9px);
+  width:min(352px,calc(100vw - 16px));
+  box-sizing:border-box;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:15px 19px 0;
+  background:var(--lv-surface-raised);
+  color:var(--lv-text);
+  border:1px solid var(--lv-border-strong);
+  border-radius:9px;
+  box-shadow:0 18px 44px #020b0550,0 4px 10px #0002;
+  font:400 13px/1.5 var(--font-sans);
+  text-align:left;
+  outline:none;
+  transform-origin:var(--midi-pivot,50%) 0;
+  transition:transform 205ms var(--midi-ease), opacity 155ms;
+}
+.lv-midi-panel::before {
+  content:"";
+  position:absolute;
+  top:0;
+  left:var(--midi-pivot,50%);
+  width:32px;
+  height:2px;
+  border-radius:0 0 2px 2px;
+  background:var(--lv-accent);
+  transform:translateX(-50%);
+}
+.lv-midi-panel[data-presence="enter"],.lv-midi-panel[data-presence="exit"] {
+  opacity:0;
+  transform:translateY(-8px) scale(.977,.958);
+  pointer-events:none;
+}
+.lv-midi-panel[data-presence="exit"] { transition-duration:135ms; transition-timing-function:ease-in; }
+.lv-midi-panel-head,.lv-midi-state,.lv-midi-summary,.lv-midi-panel-auto,.lv-midi-panel-footer,
+.lv-midi-panel-device,.lv-midi-readout { display:flex; align-items:center; gap:8px; }
+.lv-midi-panel-head { min-height:30px; margin-bottom:14px; }
+.lv-midi-panel-head h2 { font:700 17px/1.3 var(--font-sans); color:var(--lv-text); margin:0; white-space:nowrap; }
+.lv-midi-panel-head > :last-child { margin-left:auto; margin-right:-6px; }
+.lv-midi-panel-head > button:first-child { margin-left:-6px; }
+.lv-midi-state { color:var(--lv-text-secondary); font-size:12px; gap:6px; }
+.lv-midi-panel[data-midi-kind="connected"] .lv-midi-state { color:var(--lv-accent); }
+.lv-midi-panel .lv-midi-dot { width:7px; height:7px; }
+.lv-midi-panel .lv-midi-icon,.lv-midi-panel-footer button {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  border:1px solid transparent; border-radius:4px; color:var(--lv-text-secondary);
+  font:inherit; cursor:pointer; padding:6px;
+  transition:color 130ms,background-color 130ms,border-color 130ms;
+}
+.lv-midi-panel .lv-midi-icon { width:30px; height:30px; flex:none; padding:0; }
+.lv-midi-panel :is(.lv-midi-icon, .lv-midi-panel-footer button):is(:hover,:focus-visible) {
+  background:var(--lv-accent-soft); color:var(--lv-text);
+}
+.lv-midi-panel button:focus-visible { outline:2px solid var(--lv-accent); outline-offset:1px; }
+.lv-midi-panel-device,.lv-midi-summary { margin-bottom:14px; }
+.lv-midi-summary { justify-content:space-between; }
+.lv-midi-summary strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.lv-midi-summary .lv-midi-state { flex:none; }
+.lv-midi-picker { position:relative; min-width:0; flex:1; }
+.lv-midi-picker > svg { position:absolute; z-index:1; pointer-events:none; left:12px; top:12px; color:var(--lv-accent); }
+.lv-midi-picker .lv-select { width:100%; }
+.lv-midi-panel .lv-midi-picker select {
+  width:100%; min-width:0; height:42px; color:var(--lv-text); background:var(--lv-bg);
+  border:1px solid var(--lv-border-strong); border-radius:5px;
+  padding:0 30px 0 39px; font:600 15px/1.3 var(--font-sans); text-overflow:ellipsis;
+}
+.lv-midi-panel .lv-midi-picker select:is(:hover,:focus-visible) { border-color:var(--lv-accent); }
+.lv-midi-panel-refresh[aria-busy=true] > svg:first-child { animation:midi-rescan .65s linear infinite; }
+@keyframes midi-rescan { to { transform:rotate(360deg); } }
+.lv-midi-hint { color:var(--lv-text-secondary); line-height:1.65; margin:0 0 14px; }
+.lv-midi-panel[data-midi-kind="error"] .lv-midi-hint { color:var(--lv-danger); }
+.lv-midi-panel-auto,.lv-midi-panel-footer {
+  justify-content:space-between;
+  border-top:1px solid var(--lv-border);
+  min-height:54px;
+  padding-block:7px;
+}
+.lv-midi-panel-auto small { color:var(--lv-text-secondary); }
+.lv-midi-panel-footer { min-height:52px; }
+.lv-midi-panel-footer > button { margin-left:-6px; }
+.lv-midi-panel-actions button { margin-right:-5px; }
+.lv-midi-panel-actions button[data-connect=true] { margin-right:0; border-color:var(--lv-accent); color:var(--lv-accent); padding:5px 12px; }
+.lv-midi-panel .lv-midi-panel-actions button[data-connect=false]:is(:hover,:focus-visible) { color:var(--lv-danger); background:var(--lv-danger-soft); }
+.lv-midi-monitor { margin-bottom:15px; }
+.lv-midi-readout { height:23px; color:var(--lv-text-secondary); font-size:12px; gap:6px; }
+.lv-midi-note { margin-left:auto; color:var(--lv-accent); font-size:13px; font-variant-numeric:tabular-nums; }
+.lv-midi-velocity { display:flex; gap:2px; height:10px; }
+.lv-midi-velocity i { width:3px; border-radius:1px; background:var(--lv-border-strong); transition:background-color 180ms; }
+.lv-midi-velocity i[data-lit] { background:var(--lv-accent); transition:none; }
+.lv-midi-keybed {
+  position:relative; display:flex; width:100%; height:49px; margin-top:6px;
+  gap:1px; background:#161c18; border-radius:3px; overflow:hidden; isolation:isolate;
+  box-shadow:0 0 0 1px var(--lv-border);
+}
+.lv-midi-panel .lv-midi-keybed .lv-live-mini-key { position:relative; flex:1; background:#e3e4da; border-radius:0 0 1px 1px; }
+.lv-midi-panel .lv-midi-keybed .lv-live-mini-key[data-black] {
+  position:absolute; z-index:1; width:1.2%; transform:translateX(-50%); height:60%; background:#1a201d;
+}
+.lv-midi-panel .lv-midi-monitor[data-middle=true] [data-black] { width:2.8%; }
+.lv-midi-keybed .lv-live-mini-key[data-label]::after { content:none; }
+.lv-midi-monitor[data-middle=true] .lv-live-mini-key[data-midi="60"]::after {
+  content:"C4"; position:absolute; left:0; right:0; bottom:3px; font-size:9px; color:#283529; text-align:center;
+}
+.lv-midi-panel .lv-midi-keybed .lv-live-mini-key[data-key-state] { background:#8ebb82; box-shadow:inset 0 -4px #487b4d; }
+.lv-midi-panel .lv-midi-keybed .lv-live-mini-key[data-black][data-key-state] { background:#7ca573; box-shadow:inset 0 -3px #527a49; }
+.lv-midi-panel[data-presence="shown"] .lv-midi-page[data-slide=true] { animation:midi-page 175ms var(--midi-ease); }
+.lv-midi-page[data-details=true] { --midi-offset:12px; }
+@keyframes midi-page { from { opacity:.5; transform:translateX(var(--midi-offset,-10px)); } }
+@media(prefers-reduced-motion:reduce) {
+  .lv-midi-panel,.lv-midi-chevron,.lv-midi-velocity i { transition:none; }
+  .lv-midi-panel[data-presence] .lv-midi-page[data-slide],.lv-midi-panel-refresh[aria-busy=true] > svg:first-child { animation:none; }
+}

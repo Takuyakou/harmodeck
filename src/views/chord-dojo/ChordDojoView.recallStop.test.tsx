@@ -30,6 +30,21 @@ const press = async (key: string) => {
   await settle();
 };
 
+
+// The first lap now opens a modal. jsdom doesn't turn a synthetic keydown on
+// window into native activation of the focused button. Check focus, then
+// invoke that button rather than dispatching a key behind the modal.
+const continueFromFirstLap = async () => {
+  const dialog = document.body.querySelector('[role="dialog"][aria-modal="true"].dojo-standard-lap-dialog');
+  expect(dialog?.querySelector("h2")?.textContent).toBe("1 周弾きました");
+  const button = dialog?.querySelector<HTMLButtonElement>('button[aria-label="② 覚えて弾くへ（Enter）"]');
+  expect(button).toBeInstanceOf(HTMLButtonElement);
+  expect(document.activeElement).toBe(button);
+  await act(async () => button!.click());
+  await settle(80);
+  expect(document.body.querySelector(".dojo-standard-lap-dialog")).toBeNull();
+};
+
 it("V410-01: the function colour shows only on a card whose answer is shown", async () => {
   const host = document.createElement("div");
   document.body.append(host);
@@ -37,6 +52,8 @@ it("V410-01: the function colour shows only on a card whose answer is shown", as
   await act(async () => root!.render(<ChordDojoView ideas={[]} />));
   await settle(200);
   await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("定番の進行"))!.click());
+  await settle(150);
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="dojo-catalogue-category-jpop"]')!.click());
   await settle(150);
   const card = [...host.querySelectorAll(".dojo-builtin-card")].find((element) => element.querySelector("h2,h3,h4")?.textContent === "王道進行")!;
   await act(async () => [...card.querySelectorAll("button")].find((button) => /を練習する$/.test(button.getAttribute("aria-label") ?? button.textContent ?? ""))!.click());
@@ -50,9 +67,8 @@ it("V410-01: the function colour shows only on a card whose answer is shown", as
   const answer = async () => { await press(" "); await press("y"); await settle(80); };
   for (let i = 0; i < 4; i += 1) { await answer(); await press("Enter"); await settle(80); }
   expect(host.querySelector(".dojo")?.getAttribute("data-dojo-cursor")).toBe("0:memorize:0:0");
-  // ③ 覚えて弾く（名前を隠す）: no function colour may leak the chord while the answer is unseen.
-  await press("Enter");
-  await settle(80);
+  // ② 覚えて弾く（名前を隠す）: no function colour may leak the chord while the answer is unseen.
+  await continueFromFirstLap();
   expect(host.querySelector(".dojo")?.getAttribute("data-dojo-cursor")).toBe("0:recall:0:0");
   expect(withFn()).toHaveLength(0);
 }, 30_000);
@@ -67,6 +83,8 @@ it("a second call with the answer that stopped ② does not skip the question (t
   const screen = () => host.querySelector("[data-dojo-screen]")?.getAttribute("data-dojo-screen");
   await act(async () => [...host.querySelectorAll("button")].find((button) => button.textContent?.includes("定番の進行"))!.click());
   await settle(150);
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="dojo-catalogue-category-jpop"]')!.click());
+  await settle(150);
   const card = [...host.querySelectorAll(".dojo-builtin-card")].find((element) => element.querySelector("h2,h3,h4")?.textContent === "王道進行")!;
   await act(async () => [...card.querySelectorAll("button")].find((button) => /を練習する$/.test(button.getAttribute("aria-label") ?? button.textContent ?? ""))!.click());
   await settle(150);
@@ -75,7 +93,8 @@ it("a second call with the answer that stopped ② does not skip the question (t
   const answer = async () => { await press(" "); await press("y"); await settle(80); };
   for (let i = 0; i < 4; i += 1) { await answer(); await press("Enter"); await settle(80); } // ①
   expect(cursor()).toBe("0:memorize:0:0");
-  await press("Enter"); // ② へ
+  await continueFromFirstLap(); // ② へ
+  expect(cursor()).toBe("0:recall:0:0");
   for (let i = 0; i < 3; i += 1) { await answer(); await press("Enter"); await settle(80); }
   expect(cursor()).toBe("0:recall:0:3");
   await answer(); // the last chord of ② is right: a result on screen

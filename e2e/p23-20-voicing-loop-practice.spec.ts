@@ -100,7 +100,7 @@ test("C1 + C5: the four sizes keep every part inside the window and the top band
 
   // C5: 768x640 with the left menu open — the same checks, and every part stays inside.
   await openLoop(page, 768, 640);
-  await page.getByRole("button", { name: "サイドバーを広げる" }).click();
+  await expect(page.getByRole("navigation", { name: "メインメニュー" })).toBeVisible();
   await page.waitForTimeout(700);
   await assertNoHorizontalOverflow(page);
   const open = await page.evaluate(() => {
@@ -460,32 +460,18 @@ test("P23-31b C9/C10: the whole window stays still in the Voicing Loop practice"
   expect(moves.filter((move) => move.cut), `1024: no ellipsis ${JSON.stringify(moves)}`).toHaveLength(0);
 });
 
-test("P23-31b C13: the header title and the practice tabs at 1024 (sidebar open and closed)", async ({ page }) => {
-  test.setTimeout(180_000);
-  for (const want of ["expanded", "collapsed"] as const) {
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await page.goto("/?p527Status=p533-rules");
-    await page.evaluate(() => document.fonts.ready);
-    const now = await page.locator("[data-sidebar]").getAttribute("data-sidebar");
-    if (now !== want) await page.locator("[data-sidebar-toggle]").click();
-    await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", want);
-    await expect(page.locator("[data-sidebar-animating]")).toHaveCount(0);
-    const tabs = page.locator('[role="tablist"][aria-label="練習モード"]');
-    if (await tabs.count()) {
-      const measured = await tabs.evaluate((nav) => [...nav.querySelectorAll<HTMLElement>("button")].map((button) => {
-        const rect = button.getBoundingClientRect();
-        return { top: Math.round(rect.top), height: Math.round(rect.height) };
-      }));
-      expect(measured.length).toBe(3);
-      expect(new Set(measured.map((item) => item.top)).size, `${want}: one line`).toBe(1);
-      expect(new Set(measured.map((item) => item.height)).size, `${want}: one height`).toBe(1);
-    }
-    const title = await page.evaluate(() => {
-      const element = document.querySelector<HTMLElement>(".lv-app-header-title");
-      if (!element) return null;
-      return { cut: element.scrollWidth > element.clientWidth + 1, text: element.textContent };
-    });
-    if (title) expect(title.cut, `${want}: the title is not cut`).toBe(false);
-    await page.screenshot({ path: `p89-generated/p23-31b/header-1024-${want}.png` });
+test("practice keeps the route heading and all four mode destinations at 1024", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.goto("/?p527Status=p533-rules");
+  await page.evaluate(() => document.fonts.ready);
+  const nav = page.getByRole("navigation", { name: "メインメニュー" });
+  await nav.getByRole("button", { name: "Voicing Loop" }).click();
+  await expect(nav.getByRole("button", { name: "Voicing Loop" })).toHaveAttribute("aria-current", "page");
+  for (const label of ["Chord Dojo", "Voicing Loop", "Bass Practice", "Custom Drill"]) {
+    await expect(nav.getByRole("button", { name: label })).toBeVisible();
   }
+  await expect(page.getByRole("tablist", { name: "練習モード" })).toHaveCount(0);
+  await expect(page.locator(".lv-app-header-title")).toHaveText("Voicing Loop");
+  const titleFits = await page.locator(".lv-app-header-title").evaluate(element => element.scrollWidth <= element.clientWidth + 1);
+  expect(titleFits).toBe(true);
 });

@@ -78,18 +78,10 @@ test("P11 compact movement strip retains current and next hand surfaces at scali
     const nextLeft = workspace.getByTestId("voicing-loop-next-left-hand");
     await expect(left).toBeVisible();
     await expect(nextLeft).toBeVisible();
-    const alphas = await Promise.all([left, nextLeft].map((element) => element.evaluate((node) => {
-      const value = getComputedStyle(node).backgroundColor;
-      // P23-20 L1: the hand surfaces are tinted with color-mix, which Chrome reports as `color(srgb … / α)`.
-      const rgba = value.match(/rgba?\(([^)]+)\)/);
-      if (rgba) {
-        const parts = rgba[1]!.split(",").map((part) => Number(part.trim()));
-        return parts.length === 4 ? parts[3]! : 1;
-      }
-      const modern = value.match(/\/\s*([\d.]+)\s*\)/);
-      return modern ? Number(modern[1]) : 0;
-    })));
-    expect(alphas[0]).toBeGreaterThan(alphas[1]!);
+    const surface = (element: typeof left) => element.evaluate((node) => getComputedStyle(node).backgroundColor);
+    // R6 uses one paper surface for both hands. The current hand grid stays at least as wide as the preview.
+    expect(await surface(left)).toBe(await surface(nextLeft));
+    expect((await left.boundingBox())!.width).toBeGreaterThanOrEqual((await nextLeft.boundingBox())!.width);
   }
 });
 

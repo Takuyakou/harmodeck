@@ -1,9 +1,11 @@
 import {
+  getPreviewMidiNotesBeatAt,
   previewChord,
   previewChordTimeline,
   previewMidiNotes,
   setPreviewMidiNotesBpm,
   stopPreview,
+  type DynamicPreviewClick,
   type MidiPreviewNote,
   type MidiPreviewSound,
   type PreviewLifecycleCallbacks,
@@ -39,6 +41,7 @@ export type PlaybackRequest =
       bpm: number;
       sound: MidiPreviewSound;
       dynamicTempo?: boolean;
+      click?: DynamicPreviewClick;
     };
 
 export interface PlaybackLifecycleCallbacks {
@@ -66,6 +69,7 @@ export interface PlaybackController {
   ): Promise<void>;
   stop(fadeSeconds?: number): void;
   updateNotesBpm?(source: PlayingSource, bpm: number): boolean;
+  getNotesBeatAt?(source: PlayingSource, contextTime: number): number | undefined;
   toggle(source: PlayingSource, request: PlaybackRequest): Promise<void>;
   isPlaying(source: PlayingSource): boolean;
   subscribe(listener: () => void): () => void;
@@ -92,8 +96,10 @@ export interface PlaybackAudioDriver {
     sound: MidiPreviewSound,
     callbacks: PreviewLifecycleCallbacks,
     dynamicTempo?: boolean,
+    click?: DynamicPreviewClick,
   ): Promise<void>;
   updateNotesBpm?(bpm: number): boolean;
+  getNotesBeatAt?(contextTime: number): number | undefined;
   stop(fadeSeconds?: number): void;
 }
 
@@ -113,10 +119,11 @@ const defaultAudioDriver: PlaybackAudioDriver = {
       explicitMidiNotesByEventId,
     );
   },
-  playNotes(notes, bpm, sound, callbacks, dynamicTempo) {
-    return previewMidiNotes(notes, bpm, sound, callbacks, undefined, { dynamicTempo });
+  playNotes(notes, bpm, sound, callbacks, dynamicTempo, click) {
+    return previewMidiNotes(notes, bpm, sound, callbacks, undefined, { dynamicTempo, click });
   },
   updateNotesBpm: setPreviewMidiNotesBpm,
+  getNotesBeatAt: getPreviewMidiNotesBeatAt,
   stop: (fadeSeconds) => stopPreview(fadeSeconds),
 };
 
@@ -231,7 +238,9 @@ export function createPlaybackController(
         if (!driver.playNotes) {
           throw new Error("The playback driver does not support note-event requests.");
         }
-        if (request.dynamicTempo) await driver.playNotes(request.notes, request.bpm,
+        if (request.dynamicTempo && request.click) await driver.playNotes(request.notes, request.bpm,
+          request.sound, callbacks, true, request.click);
+        else if (request.dynamicTempo) await driver.playNotes(request.notes, request.bpm,
           request.sound, callbacks, true);
         else await driver.playNotes(request.notes, request.bpm, request.sound, callbacks);
       }
@@ -254,9 +263,15 @@ export function createPlaybackController(
       if (state.status !== "playing" || state.request?.type !== "notes"
         || !state.request.dynamicTempo || !samePlaybackSource(state.source, source)
         || !Number.isFinite(bpm) || bpm <= 0) return false;
+      if (state.request.bpm === bpm) return true;
       if (!driver.updateNotesBpm?.(bpm)) return false;
       setState({ ...state, request: { ...state.request, bpm } });
       return true;
+    },
+    getNotesBeatAt(source, contextTime) {
+      if (state.status !== "playing" || state.request?.type !== "notes"
+        || !state.request.dynamicTempo || !samePlaybackSource(state.source, source)) return undefined;
+      return driver.getNotesBeatAt?.(contextTime);
     },
     async toggle(source, request) {
       if (state.status !== "idle" && samePlaybackSource(state.source, source)) {

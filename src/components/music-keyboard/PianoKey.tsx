@@ -1,5 +1,6 @@
 import { GUIDE_HAND_COLORS } from "./handColors";
 import { memo } from "react";
+import { BLACK_KEY_HEIGHT, BLACK_KEY_WIDTH } from "./keyboardGeometry";
 import { formatCLabel, formatMidiNoteForDisplay } from "./noteDisplay";
 import type {
   NoteAccidentalStyle,
@@ -18,6 +19,7 @@ interface PianoKeyProps {
   heldBass: boolean;
   guideHand?: PianoGuideHand;
   fingerLabel?: string;
+  fingerLabelScale?: { readonly x: number; readonly y: number };
   fingerBadges?: boolean;
   accidentalStyle: NoteAccidentalStyle;
   concealNoteName?: boolean;
@@ -25,6 +27,8 @@ interface PianoKeyProps {
   colorGuideHands?: boolean;
   /** V440: tint the whole key with the hand colour; the octave frame is lighter than the two inner notes. */
   guideTint?: boolean;
+  /** R6: use the hand colour as the key face only for an unplayed, revealed guide. */
+  studioGuideFill?: boolean;
   /** V440-U1-FIX: draw the round answer dot on a guide key. */
   showGuideDots?: boolean;
   guideFrame?: boolean;
@@ -60,12 +64,14 @@ export const PianoKey = memo(function PianoKey({
   heldBass,
   guideHand,
   fingerLabel,
+  fingerLabelScale,
   fingerBadges = false,
   accidentalStyle,
   concealNoteName = false,
   appearance = "default",
   colorGuideHands = false,
   guideTint = false,
+  studioGuideFill = false,
   showGuideDots = true,
   guideFrame = false,
   guideBoth = false,
@@ -78,7 +84,7 @@ export const PianoKey = memo(function PianoKey({
 }: PianoKeyProps) {
   const { black, height, note, width, x } = geometry;
   const label = showCLabel ? formatCLabel(note, octaveConvention) : undefined;
-  const baseFill = black ? "#171717" : "#f5f5f4";
+  const baseFill = black ? (studioGuideFill ? "#202127" : "#171717") : (studioGuideFill ? "#f4f2ed" : "#f5f5f4");
   const baseStroke = black ? "#525252" : "#737373";
   const guideColor = GUIDE_HAND_COLORS[guideHand ?? "unknown"];
   const overlayFill = isGuideState(visualState) ? guideColor : stateColors[visualState];
@@ -94,15 +100,17 @@ export const PianoKey = memo(function PianoKey({
   const isSustained = visualState === "sustained"
     || visualState === "guide-and-sustained";
 
+  const studioGuide = studioGuideFill && !guideTint && visualState === "guide" &&
+    (guideHand === "left" || guideHand === "right") && !resultMark && !missingGuide;
   if (appearance === "dojo") {
     const answerColor = colorGuideHands ? guideColor : "#42d8c6";
     const fill = resultMark === "hit" || resultMark === "miss" ? black ? "#1f6b52" : "#bfeedd"
       : resultMark === "wrong" ? black ? "#7a2f36" : "#f6c5c9"
       : visualState === "held-foreign" ? black ? "#c4505a" : "#ffb3b8"
-      : isHeld ? black ? "#4f7fd6" : "#8fb7ff" : black ? "#1a2230" : "#d5dce5";
-    return <g data-midi-note={note} data-key-kind={black ? "black" : "white"} data-visual-state={visualState} data-guide-hand={guideHand} data-missing-guide={missingGuide || undefined} data-result-mark={resultMark} data-guide-kind={guideKind}>
+      : isHeld ? black ? "#4f7fd6" : "#8fb7ff" : studioGuideFill ? baseFill : black ? "#1a2230" : "#d5dce5";
+    return <g data-midi-note={note} data-key-kind={black ? "black" : "white"} data-visual-state={visualState} data-guide-hand={guideHand} data-missing-guide={missingGuide || undefined} data-result-mark={resultMark} data-guide-kind={guideKind} data-studio-guide={studioGuide ? guideHand : undefined}>
       {!concealNoteName ? <title>{`${formatMidiNoteForDisplay(note, octaveConvention, accidentalStyle)}${fingerLabel ? `, ${fingerLabel}` : ""}`}</title> : null}
-      <rect x={x} y={0} width={width} height={height} fill={fill} stroke="#0a1019" strokeWidth={1} rx={black ? 3 : 5}/>
+      <rect x={x} y={0} width={width} height={height} fill={studioGuide ? guideColor : fill} stroke="#0a1019" strokeWidth={1} rx={black ? 3 : 5}/>
       {guideTint && isGuide && guideHand ? (guideBoth
         ? <>
           <rect x={x + 2} y={2} width={Math.max(0, (width - 4) / 2)} height={Math.max(0, height - 4)} fill={GUIDE_HAND_COLORS.left} fillOpacity={0.5} rx={2}/>
@@ -114,7 +122,7 @@ export const PianoKey = memo(function PianoKey({
       {isGuide && showGuideDots && resultMark === undefined ? <circle data-answer-marker aria-hidden="true" cx={x + width / 2} cy={whiteMarkY(height, black, markScale)} r={(black ? 5 : 6) * markScale} fill={missingGuide || commonRing ? "none" : answerColor} stroke={missingGuide || commonRing ? answerColor : "#0a1019"} strokeWidth={2} opacity={commonRing ? 0.75 : undefined} strokeDasharray={missingGuide ? "3 2" : undefined}/> : null}
       {fingerBadges && guideHand && fingerLabel && /^[1-5]$/.test(fingerLabel)
         ? <FingerBadge label={fingerLabel} geometry={geometry} hand={guideHand} active={isNextGuide} />
-        : <FingerLabel label={fingerLabel} geometry={geometry} hand={guideHand} dojo scale={markScale}/>}
+        : <FingerLabel label={fingerLabel} geometry={geometry} hand={guideHand} dojo scale={markScale} studioGuideFace={studioGuide}/>}
       {isSustained ? <line aria-hidden="true" x1={x+3} x2={x+width-3} y1={height-10} y2={height-10} stroke="#8bd7ff" strokeWidth={2}/> : null}
       {label && !black ? <text data-c-label={label} x={x+width/2} y={height-4} textAnchor="middle" fontSize={10} fill="#45536a">{label}</text> : null}
     </g>;
@@ -127,6 +135,7 @@ export const PianoKey = memo(function PianoKey({
       data-visual-state={visualState}
       data-guide-hand={guideHand}
       data-guide-kind={guideKind}
+      data-studio-guide={studioGuide ? guideHand : undefined}
     >
       {!concealNoteName ? (
         <title>{`${formatMidiNoteForDisplay(note, octaveConvention, accidentalStyle)} (${note})${fingerLabel ? `, ${fingerLabel}` : ""}${guideBass ? "、ベースの参考音" : ""}`}</title>
@@ -148,7 +157,7 @@ export const PianoKey = memo(function PianoKey({
           width={Math.max(0, width - 2)}
           height={Math.max(0, height - 2)}
           fill={overlayFill}
-          fillOpacity={isHeld ? 0.96 : guideHand ? (guideTint ? (guideFrame ? 0.18 : 0.46) : 0.34) : 0.7}
+          fillOpacity={studioGuide ? 0.92 : isHeld ? 0.96 : guideHand ? (guideTint ? (guideFrame ? 0.18 : 0.46) : 0.34) : 0.7}
           stroke={isGuide ? guideColor : overlayFill}
           strokeWidth={isHeld || guideHand ? 2 : 1}
           rx={black ? 1 : 0}
@@ -183,7 +192,9 @@ export const PianoKey = memo(function PianoKey({
         <g aria-hidden="true" data-play-along={playAlongMark}>
           <rect x={x + 1} y={1} width={Math.max(0, width - 2)} height={Math.max(0, height - 2)}
             fill={playAlongMark === "ok" ? "#36c990" : "#ee6b73"} rx={black ? 1 : 0} />
-          <text x={x + width / 2} y={height - (black ? 6 : 16)} textAnchor="middle" fontSize={black ? 11 : 13} fontWeight={800}
+          <text x={x + width / 2} y={fingerLabelScale ? height * .32 : height - (black ? 6 : 16)}
+            textLength={fingerLabelScale ? Math.max(3, width - (black ? 4 : BLACK_KEY_WIDTH + 1)) : undefined}
+            lengthAdjust={fingerLabelScale ? "spacingAndGlyphs" : undefined} textAnchor="middle" fontSize={black ? 11 : 13} fontWeight={800}
             fill={playAlongMark === "ok" ? "#05271a" : "#2a0508"}>{playAlongMark === "ok" ? "●" : "×"}</text>
         </g>
       ) : null}
@@ -191,7 +202,7 @@ export const PianoKey = memo(function PianoKey({
         <circle
           aria-hidden="true"
           cx={x + width / 2}
-          cy={Math.min(height - 9, height * 0.78)}
+          cy={fingerLabelScale ? height * .32 : Math.min(height - 9, height * 0.78)}
           r={2.5}
           fill="#134e4a"
         />
@@ -221,7 +232,9 @@ export const PianoKey = memo(function PianoKey({
           {label}
         </text>
       ) : null}
-      <FingerLabel label={fingerLabel} geometry={geometry} hand={guideHand}/>
+      {fingerLabel && fingerLabelScale
+        ? <ScreenFingerMark label={fingerLabel} geometry={geometry} scale={fingerLabelScale} />
+        : <FingerLabel label={fingerLabel} geometry={geometry} hand={guideHand}/>}
     </g>
   );
 });
@@ -264,7 +277,36 @@ function FingerBadge({ label, geometry, hand, active }: {
 }
 
 /** The production finger-label renderer is shared by both keyboard appearances. */
-function FingerLabel({label,geometry,hand,dojo=false,scale=1}:{label?:string;geometry:PianoKeyGeometry;hand?:PianoGuideHand;dojo?:boolean;scale?:number}){
+function FingerLabel({label,geometry,hand,dojo=false,scale=1,studioGuideFace=false}:{
+ label?:string;geometry:PianoKeyGeometry;hand?:PianoGuideHand;dojo?:boolean;scale?:number;studioGuideFace?:boolean;
+}){
  if(!label)return null;const {x,width,height,black}=geometry;
- return <text data-finger-label={label} x={x+width/2} y={black?dojo?height*.60:height-8:scale>1?whiteMarkY(height,false,scale)-6*scale-5:height*.68} textAnchor="middle" fontSize={(black?7:9)*scale} fontWeight={800} fill={hand==='left'?black?'#fef3c7':'#451a03':hand==='right'?black?'#cffafe':'#083344':black?'#ccfbf1':'#042f2e'}>{label}</text>;
+ // Studio fills an unplayed guide's entire key with the hand colour, even on a black key.
+ // Choose ink for that painted face; the ordinary dark key and played/tinted states keep their original ink.
+ const lightInk=black&&!studioGuideFace;
+ const ink=hand==='left'?lightInk?'#fef3c7':'#451a03':hand==='right'?lightInk?'#cffafe':'#083344':lightInk?'#ccfbf1':'#042f2e';
+ return <text data-finger-label={label} x={x+width/2} y={black?dojo?height*.60:height-8:scale>1?whiteMarkY(height,false,scale)-6*scale-5:height*.68} textAnchor="middle" fontSize={(black?7:9)*scale} fontWeight={800} fill={ink}>{label}</text>;
+}
+
+/** Paint in physical pixels without narrowing, translating or replacing the piano keys. */
+function ScreenFingerMark({ label, geometry, scale }: {
+  label:string; geometry:PianoKeyGeometry; scale:{readonly x:number;readonly y:number};
+}) {
+  const { x,width,height,black } = geometry;
+  const lines = label.split("/");
+  const top = black ? height * .38 : BLACK_KEY_HEIGHT;
+  const bottom = black ? height - 5 : height - 12;
+  const room = (bottom - top) * scale.y;
+  const fontSize = Math.min(12, (room - 2) / lines.length);
+  if (fontSize < 5) return <FingerLabel label={label} geometry={geometry} />;
+  const start = top + (room - fontSize * lines.length) / 2 / scale.y;
+  return <g data-readable-finger={label} pointerEvents="none"
+    transform={`translate(${x + width / 2} ${start}) scale(${1 / scale.x} ${1 / scale.y})`}>
+    <text data-finger-label={label} fontFamily="var(--font-mono)" fontSize={fontSize} fontWeight={800} textAnchor="middle"
+      dominantBaseline="central" fill="#19201e" stroke="#fff7ec" strokeWidth=".55" paintOrder="stroke fill">
+      {lines.map((line,i) => <tspan key={`${line}:${i}`} x={0} y={fontSize * (i + .5)}
+        textLength={Math.min(Math.max(2, width * scale.x - 1.5), line.length * fontSize * .64)}
+        lengthAdjust="spacingAndGlyphs">{line}</tspan>)}
+    </text>
+  </g>;
 }

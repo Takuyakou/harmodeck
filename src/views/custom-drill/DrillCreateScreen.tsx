@@ -1,5 +1,5 @@
 /** V420-CD: write a pack with an LLM, paste it back, hear it once, save (CD 02 · CD 03). */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { PreviewSound } from "../../audio/chordPreview";
 import type { NotificationTone } from "../../components/notifications";
 import { DrillRunner } from "../../features/custom-drill/application/drillRunner";
@@ -49,6 +49,8 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
   const [listening, setListening] = useState(false);
   const [saving, setSaving] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
+  const vaultOrigin = useRef<HTMLButtonElement>(null);
+  const vaultMenuId = useId();
   const [vaultChosen, setVaultChosen] = useState<DrillVaultProgression>();
   const runnerRef = useRef<DrillRunner>();
   const audioRef = useRef<ToneDrillAudio>();
@@ -98,8 +100,9 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
   };
 
   const stopListening = () => {
-    runnerRef.current?.stop();
+    const runner = runnerRef.current;
     runnerRef.current = undefined;
+    runner?.stop();
     setListening(false);
   };
 
@@ -113,14 +116,20 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
       audio,
       subscribe: (onNote) => subscribeDrillNotes(onNote),
       run: { timeline, countInBeats: 0, laps: 1, sounds: new Set(["rh", "lh", "line", "pad"]), clickInBar: () => true, sound },
-      onDone: () => { setListening(false); setListened(true); runnerRef.current = undefined; },
+      onDone: () => {
+        if (runnerRef.current !== runner) return;
+        runnerRef.current = undefined;
+        setListening(false);
+        setListened(true);
+      },
     });
     runnerRef.current = runner;
     setListening(true);
     try {
       await runner.start();
     } catch {
-      setListening(false);
+      if (runnerRef.current !== runner) return; // A stopped or superseded preview cannot change the new draft.
+      stopListening();
       setToast("お手本を鳴らせませんでした", "error");
     }
   };
@@ -143,6 +152,7 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
   return <section className="dojo hl cd cd-create-screen" data-testid="cd-create">
     <header className="hl-map-head">
       <button type="button" className="cd-back" onClick={onBack}>‹ Custom Drill</button>
+      <span className="cd-sleeve" data-kind={kind} aria-hidden="true"><i /></span>
       <div className="hl-map-title">
         <span className="hl-kicker">Custom Drill · 新しく作る</span>
         <h1>AI に練習を書かせて、取り込む</h1>
@@ -156,7 +166,7 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
             <SegmentedControl
               label="種類"
               value={kind}
-              onChange={(value) => { setKind(value); setCopied(false); setAskedBars(undefined); }}
+              onChange={(value) => { stopListening(); setListened(false); setKind(value); setCopied(false); setAskedBars(undefined); }}
               options={[
                 { value: "comping", label: "バッキング", testId: "cd-kind-comping" },
                 { value: "sequence", label: "単音ライン", testId: "cd-kind-sequence" },
@@ -164,6 +174,11 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
               ]}
             />
           </div>
+          <p className="cd-create-destination">{kind === "progression"
+            ? "保存先：Deck。テキスト取り込みで聴いてから保存。"
+            : kind === "sequence"
+              ? "保存先：Custom Drill。片手の単音ライン。"
+              : "保存先：Custom Drill。左右のバッキング。"}</p>
           <div className="cd-bars">
             <span className="hl-muted">長さ</span>
             <div data-testid="cd-bars">
@@ -181,7 +196,7 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
             </div>
             <span className="hl-muted">小節</span>
           </div>
-          <input type="text" className="cd-input" maxLength={200} value={theme}
+          <input type="text" className="cd-input" aria-label="練習のテーマ" maxLength={200} value={theme}
             placeholder="例: R&B っぽい 16 分裏のバッキング。Dm9 から始まる 4 小節で"
             data-testid="cd-theme"
             onChange={(event) => { setTheme(event.target.value); setCopied(false); }} autoComplete="off" />
@@ -192,9 +207,10 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
               <button type="button" aria-label="進行を外す" data-testid="cd-vault-clear"
                 onClick={() => { setVaultChosen(undefined); setAskedBars(undefined); }}>×</button>
             </span> : <span className="cd-swap-wrap">
-              <button type="button" className="hl-quiet" data-testid="cd-use-vault" aria-expanded={vaultOpen || undefined}
+              <button type="button" ref={vaultOrigin} className="hl-quiet" data-testid="cd-use-vault"
+                aria-haspopup="menu" aria-expanded={vaultOpen} aria-controls={vaultOpen ? vaultMenuId : undefined}
                 onClick={() => setVaultOpen((open) => !open)}>Deck の進行を使う</button>
-              <VaultProgressionMenu open={vaultOpen} items={vaultProgressions} emptyText="使える進行が Deck にありません"
+              <VaultProgressionMenu open={vaultOpen} items={vaultProgressions} originRef={vaultOrigin} menuId={vaultMenuId} emptyText="使える進行が Deck にありません"
                 onPick={(progression) => { setVaultChosen(progression); setVaultOpen(false); setAskedBars(undefined); }}
                 onClose={() => setVaultOpen(false)} />
             </span>}
@@ -214,9 +230,9 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
         </section>
         <section className="cd-step cd-step-grow">
           <h2><b>3</b>返事を貼る<small>{pasted ? `${lines} 行 · ${pasted.length.toLocaleString("ja-JP")} 文字` : "Ctrl + V"}</small></h2>
-          <textarea className="cd-paste" data-testid="cd-paste" spellCheck={false} value={pasted}
+          <textarea className="cd-paste" data-testid="cd-paste" aria-label="AI の返事" spellCheck={false} value={pasted}
             data-error={errors ? true : undefined}
-            onChange={(event) => { setPasted(event.target.value); setListened(false); }} />
+            onChange={(event) => { stopListening(); setPasted(event.target.value); setListened(false); }} />
         </section>
       </div>
       <div className="cd-create-right">
@@ -225,15 +241,14 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
           <p className="hl-muted">AI の返事を左に貼ると、読み取った練習がここに出ます。</p>
         </section> : errors ? <section className="cd-result" data-ok="false" data-testid="cd-read-errors">
           <h2><span className="cd-result-mark" data-ok="false">×</span>読み取れない所が {errors.length} つあります</h2>
-          <ul className="cd-errors">
-            {errors.map((error, index) => <li key={index}><code>{error.path}:</code>{" "}<span>{error.message}</span></li>)}
-          </ul>
-          <p className="hl-muted">自分で直す必要はありません。下のボタンで、直しの依頼を AI に貼ってください。</p>
-          <div className="cd-row">
+          <div className="cd-row cd-repair-next">
             <button type="button" className="cd-new" data-testid="cd-copy-repair"
               onClick={() => void copy(buildRepairRequest(kind, errors, readJsonText), () => undefined, "直しの依頼をコピーしました")}>直しの依頼をコピー</button>
-            <span className="hl-muted">返ってきた JSON を、もう一度 3 に貼ります</span>
+            <span className="hl-muted">AI に依頼を貼り、返ってきた JSON をもう一度 3 に貼ります。</span>
           </div>
+          <ul className="cd-errors" aria-label="読み取れなかった項目" tabIndex={0}>
+            {errors.map((error, index) => <li key={index}><code>{error.path}:</code>{" "}<span>{error.message}</span></li>)}
+          </ul>
         </section> : progression ? <section className="cd-result" data-ok="true" data-testid="cd-read-ok">
           <h2><span className="cd-result-mark" data-ok="true">✓</span>読み取れました<small>コード進行 · {parsed!.chart.bars} 小節</small></h2>
           <p className="cd-preview-title">{progression.title}</p>
@@ -248,11 +263,13 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
           </div>
           {/* V420-REL 1-2 f: the braces are the AI's notes; the reader shows the chart without them. */}
           <pre className="cd-prog-chart">{readProgressionVoicings(progression.chart).plain}</pre>
-          <div className="cd-row cd-row-end">
-            <button type="button" className="cd-new" data-testid="cd-open-intake"
-              onClick={() => onOpenTextIntake?.(textIntakeSeedOf(progression))}>テキスト取り込みで開く</button>
-          </div>
-          <p className="hl-muted cd-right-note">取り込みの画面で聴いて、Deck に保存します。Custom Drill には残りません。</p>
+          <footer className="cd-create-action">
+            <p className="hl-muted cd-right-note">取り込みの画面で聴いて、Deck に保存します。Custom Drill には残りません。</p>
+            <div className="cd-row cd-row-end">
+              <button type="button" className="cd-new" data-testid="cd-open-intake"
+                onClick={() => onOpenTextIntake?.(textIntakeSeedOf(progression))}>テキスト取り込みで開く</button>
+            </div>
+          </footer>
         </section> : drillRead ? <section className="cd-result" data-ok="true" data-testid="cd-read-ok">
           <h2><span className="cd-result-mark" data-ok="true">✓</span>読み取れました<small>{drillRead.pack.kind === "sequence"
             ? `単音ライン · ${drillRead.chart.bars} 小節 · ${(drillRead.pack as Extract<typeof drillRead.pack, { kind: "sequence" }>).hand === "lh" ? "左手" : "右手"}`
@@ -295,13 +312,19 @@ export function DrillCreateScreen({ repository, sound, setToast, onBack, onSaved
                   onClick={() => void copy(buildRepairRequest(kind, drillRead.warnings, drillRead.jsonText), () => undefined, "直しの依頼をコピーしました")}>直しの依頼をコピー</button>
               </div>
             </section> : null}
-            <div className="cd-row cd-row-end">
-              <button type="button" className="cd-listen" data-testid="cd-listen" onClick={() => void listen()}>
-                <span aria-hidden="true">{listening ? "■" : "▶"}</span> {listening ? "止める" : listened ? "もう一度聴く" : "お手本を聴く"}
-              </button>
-              <button type="button" className="cd-new" data-testid="cd-save" disabled={!listened || saving} onClick={() => void save()}>保存して練習</button>
-            </div>
-            <p className="hl-muted cd-right-note">お手本を最後まで 1 回聴くと、保存できます。音楽として変な時は、保存せずに AI に直させてください。</p>
+            <footer className="cd-create-action">
+              <p className="hl-muted cd-right-note" id="cd-create-listen-status" role="status">{listened
+                ? "お手本を最後まで聴きました。この練習を保存できます。"
+                : listening ? "お手本を再生中。最後まで流れると保存できます。"
+                  : "お手本を最後まで 1 回聴くと、保存できます。"}</p>
+              <div className="cd-row cd-row-end">
+                <button type="button" className="cd-listen" data-testid="cd-listen" onClick={() => void listen()}>
+                  <span aria-hidden="true">{listening ? "■" : "▶"}</span> {listening ? "止める" : listened ? "もう一度聴く" : "お手本を聴く"}
+                </button>
+                <button type="button" className="cd-new" data-testid="cd-save" aria-describedby="cd-create-listen-status"
+                  disabled={!listened || saving} onClick={() => void save()}>保存して練習</button>
+              </div>
+            </footer>
           </>
         </section> : null}
       </div>

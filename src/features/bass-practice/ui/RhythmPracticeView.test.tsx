@@ -80,8 +80,63 @@ describe("Rhythm Echo product flow", () => {
     expect(view().getAttribute("data-stage-step")).toBe("2");
     expect(view().getAttribute("data-practice-state")).toBe("review");
     expect(currentStep(container)).toBe("結果");
+    expect(container.querySelector(".bp-foot")?.textContent).toBe("Space お手本 · 1–4 評価 · N 次のリズム");
+    expect(findButton(container, "● 録り直す")).toBeUndefined();
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "r", cancelable: true })));
+    expect(view().getAttribute("data-stage-step")).toBe("2");
+    expect(window.navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
     expect(container.querySelectorAll("[data-review-rating]")).toHaveLength(4);
     expect(findButton(container, "次のリズム")?.disabled).toBe(true);
+  });
+
+  it("R starts only with the visible Record control and does not re-prompt during or after refusal", async () => {
+    let callbacks: RhythmPlaybackCallbacks | undefined;
+    const controller = {
+      start: vi.fn(async (_exercise, options) => { callbacks = options.callbacks; }),
+      stop: vi.fn(),
+      dispose: vi.fn(),
+    } as Parameters<typeof RhythmPracticeView>[0]["playbackController"];
+    let refuse: (() => void) | undefined;
+    const mic = vi.fn(() => new Promise<MediaStream>((_resolve, reject) => {
+      refuse = () => reject(new DOMException("Synthetic refusal", "NotAllowedError"));
+    }));
+    vi.spyOn(window.navigator.mediaDevices, "getUserMedia").mockImplementation(mic);
+    const container = await renderView(controller);
+    const record = () => findButton(container, "● 録って弾く");
+    const footer = () => container.querySelector(".bp-foot")?.textContent;
+    const pressR = async () => {
+      const event = new KeyboardEvent("keydown", { key: "r", cancelable: true });
+      await act(async () => { window.dispatchEvent(event); });
+      return event.defaultPrevented;
+    };
+    expect(record()?.disabled).toBe(true);
+    expect(footer()).not.toContain("R 録って弾く");
+    expect(await pressR()).toBe(false);
+
+    await act(async () => { findButtonByLabel(container, "お手本を聴く")?.click(); });
+    await act(async () => { callbacks?.onEnded?.(); });
+    expect(record()?.disabled).toBe(false);
+    expect(record()?.querySelector("kbd")?.textContent).toBe("R");
+    expect(footer()).toContain("R 録って弾く");
+    expect(await pressR()).toBe(true);
+    expect(mic).toHaveBeenCalledTimes(1);
+    expect(record()?.disabled).toBe(true);
+    expect(await pressR()).toBe(false);
+    expect(mic).toHaveBeenCalledTimes(1);
+
+    await act(async () => { refuse?.(); });
+    expect(rhythmView(container).dataset.stageStep).toBe("1");
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("マイクの使用が許可されませんでした。");
+    expect(findButton(container, "● もう一度録る")).toBeUndefined();
+    expect(footer() ?? "").not.toContain("R もう一度録る");
+    expect(await pressR()).toBe(false);
+    expect(mic).toHaveBeenCalledTimes(1);
+
+    await act(async () => { findButton(container, "録らずに評価する")?.click(); });
+    expect(rhythmView(container).dataset.stageStep).toBe("2");
+    expect(container.querySelectorAll("[data-review-rating]")).toHaveLength(4);
+    expect(footer()).toBe("Space お手本 · 1–4 評価 · N 次のリズム");
+    expect(mic).toHaveBeenCalledTimes(1);
   });
 
   it("ends the listen when stopped during audio preparation and can start again", async () => {

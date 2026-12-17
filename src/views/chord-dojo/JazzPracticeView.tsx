@@ -1,9 +1,8 @@
-import {Fragment,useEffect,useMemo,useRef,useState} from 'react';
+import {Fragment,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import * as Tone from 'tone';
 import {useStore} from 'zustand';
 import {ChordCardMark,cardResult} from '../../components/practice/ChordCardResult';
 import {playbackController} from '../../audio/playbackController';
-import {getLastPreviewStartInfo} from '../../audio/chordPreview';
 import {
   JAZZ_PROGRESSIONS_GROUP_NAME,JAZZ_PROGRESSIONS_NOTE,buildJazzProgression,jazzCardSnapshot,jazzItemMainTonic,jazzItemOf,jazzListenPlan,jazzMainOf,raiseJazzProgression,
   jazzRecordTonic,transposeJazzProgression,
@@ -12,15 +11,16 @@ import {
 import {jazzBagKey,nextJazzKey,startJazzKeyBag,type JazzKeyBag} from '../../domain/chordDojo/jazzRandomKey';
 import {jazzLapStore} from '../../domain/chordDojo/jazzRecords';
 import {dojoStore} from '../../domain/chordDojo/runtime';
-import {BpmScrubField} from '../../components/BpmScrubField';
+import {PracticeBpmField} from '../../components/GlobalBpmField';
 import {useAnnounceSongBpm,useGlobalBpm} from '../../components/GlobalBpmProvider';
-import {heardContextTime,listenBeat,listenCardIndex,listenProgress} from '../../domain/chordDojo/listenPosition';
+import {heardContextTime,listenCardIndex,listenProgress} from '../../domain/chordDojo/listenPosition';
 import {CHOICE_NAMES} from './dojoNav';
+import {HeldHandControls,HeldTimingRoll,type HeldDisplayHand} from './HeldStageVisuals';
 import {HeldCardBoard,heldStaffExtent,HeldCardNotices,heldCardHint} from './HeldCardParts';
 import {RECALL_LISTENED,RECALL_FOCUS_FOLDED,RECALL_FOCUS_OPENED,recallAnswerVisible} from './heldCardRecall';
 import {answerKeyboardRange} from './keyboardRange';
 import {usePracticeLayout} from './practiceLayout';
-import {PracticeActions,PracticeCard,PracticeConditions,PracticeGuide,PracticeHead,PracticeLap,PracticeResult,PracticeSafeArea,RepeatToggle,STAFF_HELP,keyed,type StageItem} from './PracticeFrame';
+import {PracticeActions,PracticeCard,PracticeCardStrip,PracticeConditions,PracticeGuide,PracticeHead,PracticeLap,PracticeResult,PracticeSafeArea,RepeatToggle,STAFF_HELP,keyed,type StageItem} from './PracticeFrame';
 import {degreeFunctionKinds} from '../../domain/earPractice/degreeFunction';
 import {readRepeatSetting,writeRepeatSetting} from './practiceRepeat';
 import {whiteKeysIn} from '../ear-practice/earKeyboardHeight';
@@ -50,6 +50,7 @@ const TONICS=Array.from({length:12},(_,t)=>t);
 const newSeed=()=>Math.floor(Math.random()*2**30);
 
 export function JazzPracticeView({progressionId,onBack,random=false,initialKey,initialStage}:{progressionId:string;onBack:()=>void;/** Begin with the random key on (the first key is the first of a shuffled round). */random?:boolean;/** P20: resume the last key and stage at the start of the lap. */initialKey?:number;initialStage?:'see'|'recall'}){
+ const [displayHand,setDisplayHand]=useState<HeldDisplayHand>('both');
  const item=jazzItemOf(progressionId)!;
  const mainTonic=jazzItemMainTonic(item);
  const [start]=useState(()=>{const bag=random?startJazzKeyBag(newSeed(),initialKey):undefined;return {tonic:initialKey??(bag?jazzBagKey(bag):mainTonic),bag};});
@@ -203,22 +204,22 @@ const focusButton=<button type="button" className="dojo-jazz-focus-more" data-te
  const {bpm,setBpm:setGlobalBpm}=useGlobalBpm();
  useAnnounceSongBpm(prog.tempoBpm);
  const listening=playing&&playback.source?.id===allId;
- /** The audio time of beat 0 of the listening that is on: where the seek bar starts from (set when the sound starts). */
- const listenStart=useRef<number>();
  const seek=useRef<HTMLDivElement>(null);
  const plan=useMemo(()=>jazzListenPlan(prog,bpm),[prog,bpm]);
- const changeBpm=(value:number)=>setGlobalBpm(value);
- // A new tempo (from the field here or from the header): what is sounding stops (the next listening is at the new tempo).
- const listeningRef=useRef(listening);listeningRef.current=listening;
- const lastBpm=useRef(bpm);
- useEffect(()=>{if(lastBpm.current===bpm)return;lastBpm.current=bpm;if(listeningRef.current)playbackController.stop();},[bpm]);
+ const latestBpm=useRef(bpm);latestBpm.current=bpm;
+ useLayoutEffect(()=>{
+  // If a BPM was chosen while samples load, onStarted below applies it to this same session.
+  playbackController.updateNotesBpm?.({kind:'practice',id:allId},bpm);
+ },[allId,bpm]);
  const listenAll=async()=>{
-  if(listening){playbackController.stop();return;}
+  const source={kind:'practice',id:allId} as const;
+  if(playbackController.isPlaying(source)){playbackController.stop();return;}
   if(recall){const first=!listenHintedRef.current;writeListenHinted(true);if(first)writeHintNotice('listen');} // P18-02: the whole progression can be heard, so this round cannot be a clean one
   run.prepareAudio();
-  listenStart.current=undefined;
   if(import.meta.env.VITE_P527_E2E_FIXTURE==='1')(window as typeof window&{__lvJazzListen?:{pitches:number[];bpm:number}}).__lvJazzListen={pitches:[...new Set(plan.notes.map(n=>n.pitch))].sort((a,b)=>a-b),bpm:plan.bpm};
-  try{await playbackController.play({kind:'practice',id:allId},{type:'notes',notes:plan.notes,bpm:plan.bpm,sound:run.sound},{onStarted(){listenStart.current=getLastPreviewStartInfo()?.audioStartTime??Tone.now();}});}catch{/* the cards can still be played one by one */}
+  try{await playbackController.play(source,{type:'notes',notes:plan.notes,bpm:plan.bpm,sound:run.sound,dynamicTempo:true},{
+   onStarted(){playbackController.updateNotesBpm?.(source,latestBpm.current);},
+  });}catch{/* the cards can still be played one by one */}
  };
  // Stopping too long on a card (hintSec) shows the answer of that card only: not while the whole progression is sounding.
  useEffect(()=>{
@@ -234,12 +235,13 @@ const focusButton=<button type="button" className="dojo-jazz-focus-more" data-te
  useEffect(()=>{
   if(!listening)return undefined;
   const context=Tone.getContext().rawContext as unknown as Parameters<typeof heardContextTime>[0];
+  const source={kind:'practice',id:allId} as const;
   const totalBeats=plan.totalBeats;
   let frame=0,shownCard:number|undefined,percent=-1;
   const tick=()=>{
-   const startAt=listenStart.current,bar=seek.current;
-   if(startAt!==undefined&&bar){
-    const beat=listenBeat(heardContextTime(context),startAt,plan.bpm),progress=listenProgress(beat,totalBeats);
+   const beat=playbackController.getNotesBeatAt?.(source,heardContextTime(context)),bar=seek.current;
+   if(beat!==undefined&&bar){
+    const progress=listenProgress(beat,totalBeats);
     bar.style.setProperty('--seek',`${(progress*100).toFixed(2)}%`);
     const whole=Math.round(progress*100);
     if(whole!==percent){percent=whole;bar.setAttribute('aria-valuenow',String(whole));}
@@ -250,7 +252,7 @@ const focusButton=<button type="button" className="dojo-jazz-focus-more" data-te
   };
   frame=requestAnimationFrame(tick);
   return()=>{cancelAnimationFrame(frame);setListeningIndex(undefined);};
- },[listening,prog,plan]);
+ },[allId,listening,prog,plan.totalBeats]);
  // The keys that have been played through (this progression, this version), in the line above the keyboard.
  const back=()=>{playbackController.stop();onBack();};
  const keysDone=TONICS.map(t=>({t,name:keyName(t),count:saved?.[transposeJazzProgression(activeId,t).tonic]?.count??0}));
@@ -276,20 +278,20 @@ const focusButton=<button type="button" className="dojo-jazz-focus-more" data-te
      <button type="button" data-testid="jazz-random" aria-pressed={Boolean(bag)} onClick={toggleRandom}>ランダムキー</button>
      {versionKey?<span className="dojo-jazz-key" data-testid="jazz-version-key">この版のキー <b>{versionKey}</b></span>:null}
      <button type="button" data-testid="jazz-restart" onClick={restart}>最初から</button>
-     <BpmScrubField idPrefix="jazz-bpm" inputTestId="jazz-bpm-input" label="BPM" dragLabel="ドラッグ・ホイールで変える" value={bpm} onChange={changeBpm}/>
+     <PracticeBpmField testId="jazz-bpm" bpm={bpm} onChange={setGlobalBpm} showGestureTip={false}/>
      <div className="dojo-jazz-octave" role="group" aria-label="オクターブ" data-testid="jazz-octave"><span>オクターブ</span>{[0,1].map(o=><button type="button" key={o} aria-pressed={octave===o} data-testid={`jazz-octave-${o}`} onClick={()=>chooseOctave(o)}>{o===0?'標準':'+1'}</button>)}</div>
      <RepeatToggle on={repeat} onToggle={toggleRepeat} testId="jazz-repeat"/>
     </PracticeConditions>
-    <div className="dojo-endless-cards dojo-original-cards dojo-jazz-cards">{prog.cards.map((c,i)=>{
+    <PracticeCardStrip className="dojo-endless-cards dojo-original-cards dojo-jazz-cards" currentIndex={index} sourceKey={activeId}>{prog.cards.map((c,i)=>{
      const done=i<index,current=i===index;
      // P18-02 ②: the degree and the name of the chord stay; the notes of the hands are ? until the card was played through or its answer was shown (until the current card moves).
      const showNotes=!recall||recallAnswerVisible(i,index,revealed?.card);
      const fn=degreeFunctionKinds(prog.cards.map(x=>degreeOf(x,prog.key)),'major')[i];
      return <PracticeCard key={i} label={`${c.display}（${degreeOf(c,prog.key)}）を聴く`} onPress={()=>void playCardHinted(i)} state={done?'done':current?'current':'todo'} playing={playingIndex===i} extra={{'data-listening':listeningIndex===i||undefined}}
-      testId="jazz-card" degreeTestId="jazz-degree" nameTestId="jazz-chord" notesTestId="jazz-notes" degree={degreeOf(c,prog.key)} name={c.display} fn={fn?.kind||undefined} fnBorrowed={fn?.borrowedDominant}
+      roll={showNotes?<HeldTimingRoll card={c} notes={plan.notes}/>:undefined} rollBeats={showNotes?c.durationBeats:undefined} testId="jazz-card" degreeTestId="jazz-degree" nameTestId="jazz-chord" notesTestId="jazz-notes" degree={degreeOf(c,prog.key)} name={c.display} fn={fn?.kind||undefined} fnBorrowed={fn?.borrowedDominant}
       hint={recall&&hints.includes(i)||undefined}
       mark={recall&&hints.includes(i)?<span className="dojo-jazz-hint-chip">ヒント</span>:done?<ChordCardMark result={cardResult(true,manual)} layer="set" corner/>:null}
-      notes={showNotes?<><i>左</i> <Notes card={c} pitches={c.left}/><br/><i>右</i> <Notes card={c} pitches={c.right}/></>:<><i>左</i> {c.left.map((_,k)=><Fragment key={k}>{k>0?' ':null}?</Fragment>)}<br/><i>右</i> {c.right.map((_,k)=><Fragment key={k}>{k>0?' ':null}?</Fragment>)}</>}/>;})}</div>
+      notes={showNotes?<><i>左</i> <Notes card={c} pitches={c.left}/><br/><i>右</i> <Notes card={c} pitches={c.right}/></>:<><i>左</i> {c.left.map((_,k)=><Fragment key={k}>{k>0?' ':null}?</Fragment>)}<br/><i>右</i> {c.right.map((_,k)=><Fragment key={k}>{k>0?' ':null}?</Fragment>)}</>}/>;})}</PracticeCardStrip>
     <div className="dojo-jazz-seek" ref={seek} role="progressbar" aria-label="通して聴く位置" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} data-active={listening||undefined} data-testid="jazz-seek">
      <div className="dojo-jazz-seek-fill"/>
      {prog.cards.slice(1).map(c=><i key={c.startBeat} style={{left:`${c.startBeat/(prog.cards[prog.cards.length-1]!.startBeat+prog.cards[prog.cards.length-1]!.durationBeats)*100}%`}}/>)}
@@ -324,7 +326,7 @@ const focusButton=<button type="button" className="dojo-jazz-focus-more" data-te
       :<div className="dojo-jazz-focus" data-testid="jazz-focus" data-open={focusOpen||undefined}><b>この進行で学ぶこと</b><p ref={focusText}>{prog.focus}</p>{focusClipped||focusOpen?<button type="button" className="dojo-jazz-focus-more" aria-expanded={focusOpen} onClick={()=>setFocusOpen(o=>!o)}>{focusOpen?'閉じる':'続き'}</button>:null}{recall&&!run.lapStop?<button type="button" className="dojo-jazz-focus-more" onClick={()=>setFocusOpen(false)}>畳む</button>:null}</div>)
       :null}
     </div>
-    <HeldCardBoard quiet snapshot={snapshot} concealed={recall&&playingIndex===undefined&&listeningIndex===undefined&&revealed===undefined} left={shown.left} right={shown.right}
+    <HeldCardBoard quiet snapshot={snapshot} displayHand={displayHand} handControls={<HeldHandControls value={displayHand} onChange={setDisplayHand}/>} concealed={recall&&playingIndex===undefined&&listeningIndex===undefined&&revealed===undefined} left={shown.left} right={shown.right}
      caption={playingIndex!==undefined||listeningIndex!==undefined?`${snapshot.chordSymbol} を聴いています`:foldedFocus?undefined:focusBelow?undefined:`この進行で学ぶこと:${prog.focus}`}
      captionNode={!foldedFocus&&recall&&!run.lapStop&&focusOpen&&!focusBelow?<>この進行で学ぶこと:{prog.focus}<button type="button" className="dojo-jazz-focus-more" onClick={()=>setFocusOpen(false)}>畳む</button></>:foldedFocus&&!focusBelow?focusButton:undefined}
      keyHeight={layout.keyHeight} markScale={layout.markScale} fingerLayout="aligned" staffExtent={staffExtent}

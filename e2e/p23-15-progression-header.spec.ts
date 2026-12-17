@@ -249,7 +249,7 @@ test("S1c: reading/analysing covers only the main area with the startup screen a
   // The previous screen is kept until the new file is known to be valid; the invalid-file regression covers the
   // failed-read case, while a successful first analysis replaces the pre-analysis screen only when the result exists.
   // The sidebar, title bar and capture tabs stay; only the main area was covered.
-  await expect(page.locator(".lv-sidebar")).toBeVisible();
+  await expect(page.locator(".lv-top-nav")).toBeVisible();
   await expect(page.locator("[data-titlebar]")).toBeVisible();
   await expect(page.getByTestId("capture-input-mode").first()).toBeVisible();
   const overlay = page.getByTestId("capture-analysis-progress");
@@ -397,7 +397,7 @@ test("S3: at 1280×720 and 1366×768 the six tags take two rows and the practice
     const short = await measure();
     console.log(`S3_${size.width}:`, JSON.stringify(short));
     expect(short.tagCount, `${size.width}: three pills and the two add pills`).toBe(5);
-    expect(short.tagRows, `${size.width}: two rows in the 348px column`).toBe(2);
+    expect(short.tagRows, `${size.width}: the hero fits all five tags on one line`).toBe(1);
     expect(short.overflow, `${size.width}: the column does not scroll`).toBeLessThanOrEqual(1);
     expect(short.aside.scrollOverflow, `${size.width}: the panel does not clip`).toBeLessThanOrEqual(1);
     // P26 C12m: the panel's cap is the column (max-height 100%) and it scrolls inside; it never passes the column.
@@ -524,7 +524,7 @@ test("R9-1/R9-4/R9-11/R9-12: the page fills its width; the card face, the opened
   expect(face.top).toBe("rgb(106, 168, 255)"); // --lv-fn-t
   expect(face.secondFn).toBe("SD");
   expect(face.secondTop).toBe("rgb(245, 220, 74)"); // --lv-fn-sd
-  expect(face.dFlag).toBe("rgb(66, 216, 198)"); // selected: the accent frame
+  expect(face.dFlag).toBe("rgb(183, 206, 172)"); // selected: the accent frame
 
   // V410-01-fix-2: the range is built from every sounding note, with at least 5 semitones of air and ≥24 rows.
   const roll = workspace(page).getByTestId("correction-piano-roll");

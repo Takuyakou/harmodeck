@@ -21,7 +21,23 @@
  * P25 V41: real-time audio is measured or recorded as it plays, so these run one at a time after the heavy pass
  * (two at once starved the audio thread).
  */
+// These measurements used to be in core. Keep running them on test:full as well.
+// Sharing the audio thread with visual sweeps drops PCM quanta and delays animation frames.
+export const CORE_AUDIO_SPECS = Object.freeze([
+  "e2e/v431c-chord-changes.spec.ts",
+  "e2e/v431o-editor-playthrough.spec.ts",
+  "e2e/v431q-replay-clicks.spec.ts",
+  "e2e/v431s-menu-common-bpm.spec.ts",
+  "e2e/v431s-voicing-card-clicks.spec.ts",
+  "e2e/v432-vl-cards.spec.ts",
+  "e2e/v432-vl-sweep.spec.ts",
+  "e2e/v433-b1-vl-card-peaks.spec.ts",
+  "e2e/v433-b3-first-chord.spec.ts",
+  "e2e/v450-u4-model.spec.ts",
+]);
+
 export const EXTENDED_REALTIME_AUDIO_SPECS = Object.freeze([
+  ...CORE_AUDIO_SPECS,
   "e2e/dojo-display-judge.spec.ts",
   // P25 review 5: the synthetic microphone's analysis can pass 15s while other tests run.
   "e2e/phase13-bass-practice.spec.ts",

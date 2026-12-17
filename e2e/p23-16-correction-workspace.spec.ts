@@ -107,8 +107,8 @@ test("W1/W2 (answer 1): at 1280 the bar keeps one line; the one 曲 BPM field ke
   for (const height of [800, 720]) {
     await page.setViewportSize({ width: 1280, height });
     await settle(page);
-    await expect(start.locator(".lv-playback-word")).toBeHidden();
-    await expect(loop.locator(".lv-playback-word")).toBeHidden();
+    await expect(start.locator(".lv-playback-word")).toBeVisible();
+    await expect(loop.locator(".lv-playback-word")).toBeVisible();
     await expect(start).toContainText("|◀");
     await expect(loop).toContainText("↻");
     await expect(tempo).toBeVisible();
@@ -253,7 +253,7 @@ test("V411-01 §3-3: ↻ ループ starts off, loops a two-bar progression with 
   // V411-01 §3-1: the workspace's stop action is the Vault's rose, not the teal play colour. Step off the button
   // first: its hover shade is a different rose.
   await page.mouse.move(2, 2);
-  await expect.poll(async () => play.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe("rgb(43, 29, 40)");
+  await expect(play).toHaveCSS("color", "rgb(254, 205, 211)");
   const first = (await songRequest(page))!;
   expect(first.fromBeat).toBe(0);
   await page.evaluate(() => { (window as unknown as { __lvWorkspaceSong?: unknown }).__lvWorkspaceSong = undefined; });
@@ -385,16 +385,18 @@ test("線を引かなければ、これまでと同じ（線の道具は出て�
 });
 
 /**
- * P25-07 F1: the MIDI correction workspace's tool row is one line at 1280×720 with the sidebar open —
- * with the 要確認 buttons and with a range chip — and keeps its 1440 reading (the existing P23-58 B4).
+ * R6 groups can differ in height. Compare centers, not top edges.
  */
 async function rowsOf(page: Page) {
   return page.evaluate(() => {
     const bar = document.querySelector(".lv-cw-bar") as HTMLElement | null;
     if (!bar) return undefined;
-    const groups = [...bar.querySelectorAll(".lv-cw-group")];
+    const groups = [...bar.querySelectorAll(".lv-cw-group")].map((group) => group.getBoundingClientRect()).filter((box) => box.height > 0);
+    const centers = groups.map((box) => box.top + box.height / 2);
+    const frame = bar.getBoundingClientRect();
     return {
-      rows: new Set(groups.map((group) => Math.round(group.getBoundingClientRect().top))).size,
+      spread: Math.max(...centers) - Math.min(...centers),
+      fits: groups.length > 0 && groups.every((box) => box.left >= frame.left && box.right <= frame.right + 1 && box.bottom <= frame.bottom + 1),
       height: Math.round(bar.getBoundingClientRect().height),
       positionVisible: (() => {
         const time = bar.querySelector(".lv-cw-time") as HTMLElement | null;
@@ -415,7 +417,7 @@ async function openWorkspace(page: Page) {
   while (await closeButtons.count() > 0) await closeButtons.first().click();
 }
 
-test("P25-07 F1: one tool row at 1280×720, with the review buttons or a range chip", async ({ page }) => {
+test("P25-07 F1: tools fit in two rows at 1280×720, with the review buttons or a range chip", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openWorkspace(page);
@@ -425,7 +427,8 @@ test("P25-07 F1: one tool row at 1280×720, with the review buttons or a range c
   await page.getByTestId("correction-control-bar").getByRole("button", { name: "次の要確認" }).click();
   await expect(page.locator('[data-testid="correction-card"][data-review][aria-pressed="true"]')).toHaveCount(1);
   const review = await rowsOf(page);
-  expect(review?.rows).toBe(1);
+  expect(review!.fits).toBe(true);
+  expect(review!.spread).toBeLessThan(43);
 
   // With a save range as well (V430-W5: the band, not a chip in the bar).
   const panelToggle = page.getByTestId("correction-panel-toggle");
@@ -435,9 +438,10 @@ test("P25-07 F1: one tool row at 1280×720, with the review buttons or a range c
   await page.getByTestId("correction-recommended").getByRole("button").first().click();
   await expect(page.getByTestId("correction-range-band")).toBeVisible();
   const chip = await rowsOf(page);
-  expect(chip?.rows).toBe(1);
-  // One row means one control height (30px) plus the bar's own padding.
-  expect(chip!.height).toBeLessThanOrEqual(50);
+  expect(chip!.fits).toBe(true);
+  expect(chip!.height).toBe(review!.height);
+  // The wider R6 transport and review tools wrap once.
+  expect(chip!.height).toBeLessThanOrEqual(92);
 });
 
 test("P25-07 F1: 1440 keeps the reading it had (one row)", async ({ page }) => {
@@ -451,7 +455,7 @@ test("P25-07 F1: 1440 keeps the reading it had (one row)", async ({ page }) => {
   await expect(page.getByTestId("correction-workspace")).toBeVisible();
   await waitForSidebarSettled(page);
   const rows = await rowsOf(page);
-  expect(rows?.rows).toBe(1);
+  expect(rows!.spread).toBeLessThan(6);
   expect(rows!.height).toBeLessThanOrEqual(50);
 });
 

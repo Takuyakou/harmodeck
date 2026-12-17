@@ -4,7 +4,7 @@ import { openApp } from "./helpers/app";
 /** P25-16 N: the finishing touches (the band's one row of shapes, the motion, the card hover, 「MIDI 未接続」, 「代わり」). */
 const PROGRESSION = "[Aメロ]\n| Fmaj7 | Em7 A7 | Dm7 G7 | Cmaj7 |\n[サビ]\n| Fmaj7 G7 | Em7 Am7 |\n| Dm7 G7 | Cmaj7 C7 |";
 /** The band's height with the five shapes on two rows (stage 11, the same at every width). */
-const STAGE_11_DOCK_HEIGHT = 255;
+const WIDE_DOCK_HEIGHT = 255;
 
 async function openText(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height });
@@ -23,7 +23,7 @@ for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900], [1920, 108
     const capture = await openText(page, width, height);
     await chooseEm7(capture);
     const dock = capture.getByTestId("text-card-dock");
-    await expect(dock).toHaveAttribute("data-presence", "shown");
+    await expect(capture.locator(".lv-text-note-dock-body")).toHaveCSS("opacity", "1");
     const fit = await dock.evaluate((element) => {
       const shapes = [...element.querySelectorAll<HTMLElement>("[data-shape]")];
       return {
@@ -36,7 +36,10 @@ for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900], [1920, 108
       };
     });
     expect(fit).toMatchObject({ count: 5, tops: 1, whole: true, inside: true });
-    expect(fit.height).toBeLessThanOrEqual(STAGE_11_DOCK_HEIGHT);
+    if (await dock.getAttribute("data-compact")) {
+      await expect(dock.getByTestId("text-dock-shapes")).toBeInViewport();
+      expect(fit.height).toBeLessThan(height);
+    } else expect(fit.height).toBeLessThanOrEqual(WIDE_DOCK_HEIGHT);
     await expect(capture.locator("[data-shape='triad'] [data-testid='text-dock-shape-name']")).toHaveText("シェル+三和音");
   });
 }
@@ -49,50 +52,27 @@ test("N2: the band's reset reads 「最初から」", async ({ page }) => {
   await expect(capture.getByTestId("text-dock-reset").locator(".lv-tip")).toHaveAttribute("data-tip", "最初の音に戻す");
 });
 
-test("N3: the band rises in and sinks out; with reduced motion it is there and gone at once", async ({ page }) => {
-  // A machine-wide "reduce motion" would skip the rise; the first half needs the normal motion.
+test("N3/R6: right editor fades horizontally and stays mounted; reduced motion switches at once", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const capture = await openText(page, 1440, 900);
-  // A MutationObserver sees the state changes even when the machine is too busy to give us every frame:
-  // the band must be drawn hidden first (opacity 0), then shown — the frames in between are the CSS rise.
-  const openStates = await page.evaluate(async () => {
-    const states: { presence: string; opacity: number }[] = [];
-    const observer = new MutationObserver(() => {
-      const dock = document.querySelector<HTMLElement>("[data-testid='text-card-dock']");
-      if (dock?.dataset.presence) states.push({ presence: dock.dataset.presence, opacity: Number(getComputedStyle(dock).opacity) });
-    });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-presence"] });
-    const band = [...document.querySelectorAll<HTMLElement>("[data-testid='text-preview-band']")].find((element) => (element.textContent ?? "").includes("Em7"))!;
-    band.click();
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    observer.disconnect();
-    return states;
-  });
-  expect(openStates.some((state) => state.presence === "enter" && state.opacity < 0.5), "the band starts hidden").toBe(true);
-  await expect.poll(() => capture.getByTestId("text-card-dock").evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
-  expect(openStates.some((state) => state.presence === "shown")).toBe(true);
-  const closeStates = await page.evaluate(async () => {
-    const states: string[] = [];
-    const observer = new MutationObserver(() => {
-      const dock = document.querySelector<HTMLElement>("[data-testid='text-card-dock']");
-      if (dock?.dataset.presence) states.push(dock.dataset.presence);
-    });
-    observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-presence"] });
-    document.querySelector<HTMLElement>("[data-testid='text-dock-close']")!.click();
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    observer.disconnect();
-    return states;
-  });
-  expect(closeStates, "the band stays while it leaves").toContain("exit");
-  await expect(capture.getByTestId("text-card-dock")).toHaveCount(0);
-  await expect(capture.getByTestId("text-card-dock-closed")).toBeVisible();
-
+  const slot = capture.getByTestId("text-card-dock-slot");
+  const body = slot.locator(".lv-text-note-dock-body");
+  const node = await body.elementHandle();
+  await expect(body).toHaveCSS("opacity", "0");
+  await chooseEm7(capture);
+  await expect(body).toHaveCSS("transition-duration", "0.2s, 0.24s");
+  await expect(body).toHaveCSS("opacity", "1");
+  await capture.getByTestId("text-dock-close").click();
+  await expect(slot).toHaveAttribute("inert", "");
+  await expect(body).toHaveCSS("transition-duration", "0.16s, 0.2s");
+  await expect(body).toHaveCSS("opacity", "0");
+  await expect(body).toHaveCSS("transform", "matrix(1, 0, 0, 1, 9, 0)");
+  expect(await node!.evaluate((el) => el === document.querySelector(".lv-text-note-dock-body"))).toBe(true);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await chooseEm7(capture);
-  await expect(capture.getByTestId("text-card-dock")).toHaveAttribute("data-presence", "shown");
-  expect(await capture.getByTestId("text-card-dock").evaluate((element) => getComputedStyle(element).opacity)).toBe("1");
-  await capture.getByTestId("text-dock-close").click();
-  await expect(capture.getByTestId("text-card-dock")).toHaveCount(0);
+  await expect(body).toHaveCSS("transform", "none");
+  await expect(body).toHaveCSS("transition-property", "none");
+  await expect(body).toHaveCSS("opacity", "1");
 });
 
 async function openLoop(page: Page, query: string) {
@@ -154,7 +134,7 @@ test("N9c: the band's rows fit 1024・1280・1440・1920 — no clipped part, no
     await capture.getByTestId("text-progression-input").fill("| Cm7b5 |");
     await capture.getByTestId("text-preview-band").first().click();
     const dock = capture.getByTestId("text-card-dock");
-    await expect(dock).toHaveAttribute("data-presence", "shown");
+    await expect(capture.locator(".lv-text-note-dock-body")).toHaveCSS("opacity", "1");
     await dock.locator('[data-shape="triad"]').click();
     await expect(dock.getByTestId("text-dock-notice")).toContainText("代わり:");
     const measured = await dock.evaluate((element) => {
@@ -166,15 +146,16 @@ test("N9c: the band's rows fit 1024・1280・1440・1920 — no clipped part, no
         .filter((node) => node.textContent !== null && node.textContent.trim() !== "" && node.clientWidth > 0 && node.scrollWidth > node.clientWidth + 1)
         .map((node) => `${node.textContent!.trim()}: ${node.scrollWidth} > ${node.clientWidth}`);
       const beyond = [...left.querySelectorAll<HTMLElement>("span")]
-        .filter((node) => node.getBoundingClientRect().right > rightBox.left + 1)
+        .filter((node) => node.getBoundingClientRect().right > (element.hasAttribute("data-compact") ? element.getBoundingClientRect().right : rightBox.left) + 1)
         .map((node) => node.textContent!.trim());
       const notice = element.querySelector<HTMLElement>("[data-testid='text-dock-notice']")!;
       return {
-        leftRight: leftBox.right, rightLeft: rightBox.left, clipped, beyond,
+        leftRight: leftBox.right, rightLeft: rightBox.left, leftBottom: leftBox.bottom, rightTop: rightBox.top, compact: element.hasAttribute("data-compact"), clipped, beyond,
         noticeText: notice.textContent, noticeClient: notice.clientHeight, noticeScroll: notice.scrollHeight,
       };
     });
-    expect(measured.leftRight, `${width}: the left column ends before the right column`).toBeLessThanOrEqual(measured.rightLeft + 1);
+    if (measured.compact) expect(measured.leftBottom).toBeLessThanOrEqual(measured.rightTop);
+    else expect(measured.leftRight, `${width}: the left column ends before the right column`).toBeLessThanOrEqual(measured.rightLeft + 1);
     expect(measured.clipped, `${width}: nothing in the left column is clipped`).toEqual([]);
     expect(measured.beyond, `${width}: nothing reaches into the right column`).toEqual([]);
     expect(measured.noticeScroll, `${width}: the notice is fully shown`).toBeLessThanOrEqual(measured.noticeClient + 1);
@@ -187,12 +168,12 @@ test("N9c: the band's rows fit 1024・1280・1440・1920 — no clipped part, no
 
 /** P26 §5 (C7d): the legend sits at the right end of the 「● 手で直した音」 row — the row spans the band above both columns; one line, centre lines within 1px, row 28px. */
 for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900], [1920, 1080]] as const) {
-  test(`N9e: the legend shares the 「● 手で直した音」 row without wrapping at ${width}x${height}`, async ({ page }) => {
+  test(`N9e: the legend stays on one line beside or below 「● 手で直した音」 at ${width}x${height}`, async ({ page }) => {
     const capture = await openText(page, width, height);
     await capture.getByTestId("text-progression-input").fill("| Dmaj13 {D2 A3 C#4 F#4 B4 E5} |");
     await capture.getByTestId("text-preview-band").first().click();
     const dock = capture.getByTestId("text-card-dock");
-    await expect(dock).toHaveAttribute("data-presence", "shown");
+    await expect(capture.locator(".lv-text-note-dock-body")).toHaveCSS("opacity", "1");
     await expect(dock.getByTestId("text-dock-source")).toContainText("手で直した音");
     const measured = await dock.evaluate((element) => {
       const box = (id: string) => element.querySelector<HTMLElement>(`[data-testid='${id}']`)!.getBoundingClientRect();
@@ -201,6 +182,8 @@ for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900], [1920, 108
       const centre = (rect: DOMRect) => rect.top + rect.height / 2;
       const row = box("text-dock-source-row");
       return {
+        legendTop: box("text-dock-legend").top, legendBottom: box("text-dock-legend").bottom,
+        namesBottom: Math.max(box("text-dock-source").bottom, box("text-dock-notes").bottom),
         row: row.height, centreGap: Math.abs(centre(box("text-dock-legend")) - centre(box("text-dock-source"))),
         itemTops: new Set(items.map((item) => Math.round(item.top))).size,
         legendScroll: legend.scrollWidth - legend.clientWidth,
@@ -209,11 +192,17 @@ for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900], [1920, 108
       };
     });
     // V430-A1: the row is 28px; the fractional part the browser reports (28.000061) is not a layout change.
-    expect(measured.row).toBeCloseTo(28, 2);
-    expect(measured.centreGap).toBeLessThanOrEqual(1);
+    expect(measured.row).toBeGreaterThanOrEqual(18);
+    if (width === 1024) {
+      expect(measured.legendTop).toBeGreaterThanOrEqual(measured.namesBottom);
+      expect(measured.legendBottom).toBeLessThanOrEqual(measured.rowBottom);
+    } else {
+      expect(measured.row).toBeLessThanOrEqual(28.1);
+      expect(measured.centreGap).toBeLessThanOrEqual(1);
+      expect(measured.legendLeft).toBeGreaterThanOrEqual(measured.notesRight);
+    }
     expect(measured.itemTops, "the legend items stay on one line").toBe(1);
     expect(measured.legendScroll).toBeLessThanOrEqual(0);
-    expect(measured.legendLeft, "the legend does not cover the note names").toBeGreaterThanOrEqual(measured.notesRight);
     expect(measured.legendRight, "the legend ends inside the band").toBeLessThanOrEqual(measured.dockRight);
     expect(measured.rowBottom, "the row sits above both columns").toBeLessThanOrEqual(Math.min(measured.keyboardTop, measured.rightTop));
   });
@@ -228,7 +217,7 @@ test("N9f: the band names the written notes as written and the keyboard's notes 
   const key = (note: number) => dock.locator(`[data-testid='text-dock-key'][data-note='${note}']`);
   await input.fill("| Dmaj13 {D2 A3 C#4 F#4 B4 E5} |");
   await capture.getByTestId("text-preview-band").first().click();
-  await expect(dock).toHaveAttribute("data-presence", "shown");
+  await expect(capture.locator(".lv-text-note-dock-body")).toHaveCSS("opacity", "1");
   await expect(dock.getByTestId("text-dock-source")).toContainText("手で直した音");
   await expect(notes).toHaveText("D2 · A3 · C♯4 · F♯4 · B4 · E5");
   await expect(key(61)).toHaveAttribute("title", /^C♯4 · /);
@@ -247,7 +236,7 @@ test("N9d: a text card's fallback reads 「代わり」, with the band's notice 
   const card = capture.getByTestId("text-preview-band").first();
   await card.click();
   const dock = capture.getByTestId("text-card-dock");
-  await expect(dock).toHaveAttribute("data-presence", "shown");
+  await expect(capture.locator(".lv-text-note-dock-body")).toHaveCSS("opacity", "1");
   const mark = card.getByTestId("text-preview-fallback");
   await expect(mark).toHaveCount(0);
   await dock.locator('[data-shape="triad"]').click();

@@ -1,13 +1,16 @@
+import { KeysMiniRoll, KeysStudioCover } from "./KeysStudioArt";
 import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { RotateCcw } from "lucide-react";
+import { Ear, RotateCcw } from "lucide-react";
 import { PlayingMark } from "../../components/ui";
 import { usePreviewSound } from "../../components/PreviewSoundProvider";
 import { courseNoteNames } from "./courseNoteNames";
 import { DojoBackButton } from "./DojoBackButton";
 import { useDojoMidi } from "./useDojoMidi";
 import { CourseKeyboard } from "./CourseKeyboard";
+import { GrandStaff } from "./GrandStaff";
+import { targetSnapshot } from "../../domain/chordDojo/targetSnapshot";
 import { GuidedPracticePanel } from "./GuidedPracticePanel";
 import { LevelRestartDialog } from "./LevelRestartDialog";
 import { GuideChordCard } from "./GuideChordCard";
@@ -150,6 +153,7 @@ function AdvancedHeader(props: {
   return <header className="gc-head">
     <div className="gc-head-row">
       <DojoBackButton label="コース" onBack={props.onExit} />
+      <KeysStudioCover family="guide" />
       <div className="gc-head-main">
         <p className="gc-kicker">ガイド練習 · <span data-testid="advanced-level">{advancedLevelSpec(props.level).label}</span>{props.practice ? " · 自由練習" : ""}</p>
         <h1>{props.title}</h1>
@@ -198,19 +202,20 @@ function ChordCards(props: {
   readonly steps: readonly AdvancedStep[];
   readonly done: boolean;
   readonly conceal?: boolean;
+  readonly maskedDesk?: boolean;
 }) {
   const chords = expectedChords(props.item);
   // P23-46: a single chord is already the big task label; do not repeat it in a one-card row.
   if (chords.length <= 1) return null;
   const reveal = props.item.revealCards || props.done;
-  return <ol className="ac-cards" data-testid="advanced-cards">
+  return <ol className="ac-cards" data-testid="advanced-cards" aria-label={props.maskedDesk ? "再現するカード" : undefined}>
     {chords.map((chord, index) => {
       const step = props.steps[index];
       const current = !props.done && index === props.stepIndex;
       const state = props.conceal === true && !props.done ? undefined : step === undefined ? undefined : step.ok ? "ok" : "bad";
       return <li key={`${chord.label}-${index}`} className="ac-card" data-current={current} data-state={state} data-testid={`advanced-card-${index}`}>
         <b>{reveal ? chord.label : `${index + 1}`}</b>
-        <span>{reveal ? (props.conceal === true && !props.done ? "カード" : step === undefined ? "コード" : step.ok ? "◯" : "×") : "カード"}</span>
+        {props.maskedDesk ? <span className="gc-r6-ear-card-mask" aria-hidden="true">?</span> : <span>{reveal ? (props.conceal === true && !props.done ? "カード" : step === undefined ? "コード" : step.ok ? "◯" : "×") : "カード"}</span>}
       </li>;
     })}
   </ol>;
@@ -696,14 +701,27 @@ function AdvancedQuestion(props: {
         : expected.length > 1 ? `${stepIndex + 1}枚目を弾いてください` : connected ? "演奏を待っています" : "自己確認できます");
   const hiddenPrompt = item.prompt === "ear";
   const cardVisible = expected.length === 1 && (done || !hiddenPrompt);
+  // Lv7 has private target pitches/labels. Its listening desk renders only order,
+  // the real listening status, and the existing neutral input keyboard.
+  const earProgression = item.level === 7 && hiddenPrompt && !item.revealCards && expected.length > 1;
+  const earDesk = earProgression && !done;
   const playExample = () => {
     cancelAuto();
     void playChordSequence(expected, sound, `advanced:example:${item.id}`);
   };
 
+  const feedbackBand = <div className="gc-feedback" data-testid="advanced-feedback" role="status" aria-live="polite">
+    <span data-testid="advanced-feedback-text" data-ok={feedback?.ok} data-result={feedback?.result}>{autoWaiting ? "✓ 正解" : status}</span>
+    {wrongIndex >= 0 ? <span className="gc-feedback-detail" data-testid="advanced-review-reason">{expected.length > 1 ? `${wrongIndex + 1}枚目 ${expected[wrongIndex]?.label}: ` : ""}{lines?.kind === "swap" ? lines.line : wrongJudge?.reason ?? "もう一度確認しましょう"}</span> : null}
+  </div>;
+
   return <>
     <div className="gc-card">
-      <section className="gc-card-top" data-testid="advanced-prompt">
+      <section className={`gc-card-top${cardVisible ? " gc-r6-prompt" : ""}${earDesk ? " gc-r6-ear-desk" : ""}`} data-testid="advanced-prompt">
+        {cardVisible ? <aside className="gc-r6-answer-mask" aria-label="答えの表示">
+          <b>{keyboardIndex >= 0 ? "弾き方の例" : "答えは表示していません"}</b>
+          <span>{keyboardIndex >= 0 ? "下の鍵盤で実際の音を確認できます。" : "弾く前は、答えの音を表示しません。"}</span>
+        </aside> : null}
         {cardVisible ? <GuideChordCard
           label={item.label}
           ariaLabel={done ? `${item.label}の正解の一例を聴く` : `${item.label}をヒントとして聴く`}
@@ -714,9 +732,9 @@ function AdvancedQuestion(props: {
           hint={done ? "カードを押すと正解の一例を聴けます" : hintUsed ? "ヒントを聴きました" : "コードカードを押すとヒントになります"}
           hintTestId="advanced-chord-card-hint"
         /> : <p className="gc-chord" data-testid="advanced-prompt-name">{hiddenPrompt && !done ? "耳から再現" : item.label}</p>}
-        <p className="gc-instruction" data-testid="advanced-instruction">{instruction}</p>
-        {item.detail !== undefined ? <p className="ac-note" data-testid="advanced-detail">{item.detail}</p> : null}
-        <ChordCards item={item} stepIndex={stepIndex} steps={steps} done={done} conceal={concealed} />
+        {!earDesk ? <p className="gc-instruction" data-testid="advanced-instruction">{instruction}</p> : null}
+        {!earDesk && item.detail !== undefined ? <p className="ac-note" data-testid="advanced-detail">{item.detail}</p> : null}
+        <ChordCards item={item} stepIndex={stepIndex} steps={steps} done={done} conceal={concealed} maskedDesk={earDesk} />
         {!done && !cardVisible ? <div className="gc-listen-row">
           <button type="button" data-testid="advanced-listen" disabled={props.pending || playing || (item.prompt === "ear" && steps.length > 0)} onClick={() => void playMaterial(item.prompt !== "ear" || playCount >= item.allowedPlaybacks)}>
             {item.prompt === "ear" ? (playCount >= item.allowedPlaybacks ? "もう一度聴く（ヒント）" : "もう一度聴く") : "お手本を聴く"}
@@ -730,10 +748,14 @@ function AdvancedQuestion(props: {
             : <span className="gc-note">{item.prompt === "ear" ? `標準の提示 ${Math.min(playCount, item.allowedPlaybacks)} / ${item.allowedPlaybacks}` : "お手本はヒントありになります"}</span>}
         </div> : null}
         {/* P23-50: the verdict and the auto-advance line sit under the chord, as on the basic course's stage. */}
-        <div className="gc-feedback" data-testid="advanced-feedback" role="status" aria-live="polite">
-          <span data-testid="advanced-feedback-text" data-ok={feedback?.ok} data-result={feedback?.result}>{autoWaiting ? "✓ 正解" : status}</span>
-          {wrongIndex >= 0 ? <span className="gc-feedback-detail" data-testid="advanced-review-reason">{expected.length > 1 ? `${wrongIndex + 1}枚目 ${expected[wrongIndex]?.label}: ` : ""}{lines?.kind === "swap" ? lines.line : wrongJudge?.reason ?? "もう一度確認しましょう"}</span> : null}
-        </div>
+        {earProgression ? <div className="gc-r6-ear-response" data-testid={earDesk ? "advanced-ear-guidance" : undefined}
+          role={earDesk ? "group" : undefined} aria-label={earDesk ? "聴いて弾く案内" : undefined}>
+          {earDesk ? <>
+            <span className="gc-r6-ear-icon" aria-hidden="true"><Ear size={20} /></span>
+            <p className="gc-instruction" data-testid="advanced-instruction">{instruction}</p>
+          </> : null}
+          {feedbackBand}
+        </div> : feedbackBand}
         {lines !== undefined ? <p className="gc-why" data-testid="advanced-why">{lines.sub}</p> : null}
         {guide === undefined ? null : <p className="gc-answer-guide" data-testid="advanced-answer-guide">
           <span>{guide}</span>
@@ -972,8 +994,17 @@ function SightQuestion(props: {
   const currentBar = done || beat < SIGHT_COUNT_IN ? -1 : Math.floor((beat - SIGHT_COUNT_IN) / SIGHT_BEATS_PER_BAR);
   const currentBeatInBar = done || beat < SIGHT_COUNT_IN ? 0 : ((beat - SIGHT_COUNT_IN) % SIGHT_BEATS_PER_BAR) + 1;
   const wrongIndex = done ? steps.findIndex((step) => !step.ok) : -1;
-  const guideReference = wrongIndex >= 0 ? item.chords[Math.floor(wrongIndex / SIGHT_BEATS_PER_BAR)]?.referenceNotes ?? [] : [];
+  // Only the same post-judgment correction already revealed on the keyboard
+  // reaches the score. Before judging, the chart has no reference pitches.
+  const guideBar = wrongIndex >= 0 ? Math.floor(wrongIndex / SIGHT_BEATS_PER_BAR) : -1;
+  const correction = item.chords[guideBar];
+  const guideReference = correction?.referenceNotes ?? [];
+  const score = correction && guideReference.length > 0
+    ? targetSnapshot(`advanced-sight:${item.id}:${guideBar}`, { ...symbol(correction.root, correction.quality), label: correction.label }, guideReference)
+    : undefined;
   const countIn = running && beat < SIGHT_COUNT_IN;
+  const previewBar = Math.max(0, done && guideBar >= 0 ? guideBar : currentBar);
+  const visibleBarStart = Math.floor(previewBar / 4) * 4;
   const status = feedback?.message
     ?? (props.paused
       ? "一時停止中"
@@ -983,39 +1014,77 @@ function SightQuestion(props: {
 
   return <>
     <div className="gc-card">
-      <section className="gc-card-top">
+      <section className="gc-card-top gc-r6-sight-reading">
         <p className="gc-chord ac-sight-title" data-testid="advanced-sight-name">{item.label}</p>
         <p className="gc-instruction">{done ? "結果を確認してください" : running ? (countIn ? "カウントを聴いて、構えてください" : "拍に合わせて、各小節のコードを弾いてください") : `このテンポで 4 拍カウントのあと、8 小節を弾きます（${bpm} BPM）`}</p>
-        <label className="ac-tempo">
-          <span>テンポ</span>
-          <select data-testid="advanced-sight-tempo" value={bpm} disabled={running || done} onChange={(event) => setBpm(Number(event.currentTarget.value))}>
-            {[...new Set([...SIGHT_BPM_CHOICES, item.tempoBpm ?? 80])].sort((left, right) => left - right).map((choice) => <option key={choice} value={choice}>{choice} BPM</option>)}
-          </select>
-        </label>
-        <ol className="ac-sight-chart" data-testid="advanced-sight-chart">
+        <div className="gc-r6-sight-toolbar">
+          <div className="gc-r6-sight-clock">
+            <label className="ac-tempo">
+              <span>テンポ</span>
+              <select data-testid="advanced-sight-tempo" value={bpm} disabled={running || done} onChange={(event) => setBpm(Number(event.currentTarget.value))}>
+                {[...new Set([...SIGHT_BPM_CHOICES, item.tempoBpm ?? 80])].sort((left, right) => left - right).map((choice) => <option key={choice} value={choice}>{choice} BPM</option>)}
+              </select>
+            </label>
+            <div className="ac-tempo" data-testid="advanced-beat">
+              <i className="ac-beat" data-on={running} />
+              <span>{done ? "終了" : running ? (countIn ? `カウント ${beat + 1} / ${SIGHT_COUNT_IN}` : `${bpm} BPM ・ 小節 ${currentBar + 1} / 8 ・ 拍 ${currentBeatInBar} / 4 ・ 全体 ${playingBeats} / ${totalBeats}`) : `${bpm} BPM ・ 8小節 ・ 32拍`}</span>
+            </div>
+          </div>
+          {!done ? <div className="gc-actions">
+            {running ? <button type="button" data-testid="advanced-sight-stop" onClick={() => stop(false)}>止める</button>
+              : <button type="button" className="dojo-primary" data-testid="advanced-sight-start" onClick={start}>{connected ? `このテンポで開始（${bpm} BPM）` : "拍の練習を始める"}</button>}
+          </div> : null}
+        </div>
+        <ol className="ac-sight-chart" data-testid="advanced-sight-chart" aria-label="初見の進行・8小節">
           {item.chords.map((chord, index) => {
-            const bars = steps.length === 0 ? undefined : [0, 1, 2, 3].map((offset) => steps[index * SIGHT_BEATS_PER_BAR + offset]).filter((step) => step !== undefined);
-            const state = bars === undefined || bars.length !== SIGHT_BEATS_PER_BAR ? undefined : bars.every((step) => step.ok) ? "ok" : bars.some((step) => step.ok) ? undefined : "bad";
-            return <li key={`${chord.label}-${index}`} className="ac-sight-bar" data-current={index === currentBar} data-state={state} data-testid={`advanced-bar-${index}`}>
+            const bars = steps.slice(index * SIGHT_BEATS_PER_BAR, (index + 1) * SIGHT_BEATS_PER_BAR);
+            const state = bars.length !== SIGHT_BEATS_PER_BAR ? undefined : bars.every((step) => step.ok) ? "ok" : bars.some((step) => step.ok) ? undefined : "bad";
+            return <li key={index} className="ac-sight-bar" data-current={index === currentBar} data-preview={index === previewBar || undefined}
+              data-state={state} data-testid={`advanced-bar-${index}`}>
+              <span>{String(index + 1).padStart(2, "0")}</span>
               <b>{chord.label}</b>
-              <span>小節 {index + 1}</span>
             </li>;
           })}
         </ol>
-        <div className="ac-tempo" data-testid="advanced-beat">
-          <i className="ac-beat" data-on={running} />
-          <span>{done ? "終了" : running ? (countIn ? `カウント ${beat + 1} / ${SIGHT_COUNT_IN}` : `${bpm} BPM ・ 小節 ${currentBar + 1} / 8 ・ 拍 ${currentBeatInBar} / 4 ・ 全体 ${playingBeats} / ${totalBeats}`) : `${bpm} BPM ・ 8小節 ・ 32拍`}</span>
+        <div className="gc-r6-sight-stage">
+          <ol className="gc-r6-sight-cards" data-testid="advanced-sight-reading-cards" aria-label="表示中の4小節">
+            {item.chords.slice(visibleBarStart, visibleBarStart + 4).map((chord, offset) => {
+              const index = visibleBarStart + offset;
+              return <li key={offset} data-preview={index === previewBar || undefined} aria-current={index === currentBar ? "step" : undefined}>
+                <span className="gc-r6-sight-card-meta"><span>小節 {index + 1}</span><span>{SIGHT_BEATS_PER_BAR}拍</span></span>
+                <b>{chord.label}</b>
+                <span className="gc-r6-sight-beat-strip" aria-hidden="true">
+                  {Array.from({ length: SIGHT_BEATS_PER_BAR }, (_, b) => <i key={b} data-on={index === currentBar && b + 1 === currentBeatInBar || undefined} />)}
+                </span>
+              </li>;
+            })}
+          </ol>
+          <aside className="gc-r6-sight-meter" data-testid="advanced-sight-score" aria-label="初見練習の譜表と拍">
+            <b>{score ? `小節 ${guideBar + 1} の見本` : `小節 ${previewBar + 1} / ${item.chords.length}`}</b>
+            <GrandStaff quiet compact alwaysStaff showFingering={false} cropX={{ x: 0, width: 560 }}
+              hiddenText="初見の練習中は答えを表示しません" snapshot={score} />
+            {score ? <KeysMiniRoll pitches={guideReference} beats={SIGHT_BEATS_PER_BAR}
+              range={[Math.min(...guideReference) - 2, Math.max(...guideReference) + 2]} /> : null}
+            <p>{item.chords.length} 小節 · 1小節 {SIGHT_BEATS_PER_BAR} 拍</p>
+            <ol aria-hidden="true">
+              {item.chords.map((chord, index) => <li key={`beat-row-${chord.label}-${index}`} data-current={index === currentBar || undefined}>
+                <span>{index + 1}</span>
+                {Array.from({ length: SIGHT_BEATS_PER_BAR }, (_, offset) => <i key={offset} data-on={index === currentBar && offset + 1 === currentBeatInBar || undefined} />)}
+              </li>)}
+            </ol>
+          </aside>
         </div>
         <div className="gc-feedback" data-testid="advanced-feedback" role="status" aria-live="polite">
           <span data-testid="advanced-feedback-text" data-ok={feedback?.ok} data-result={feedback?.result}>{status}</span>
         </div>
-        {!connected ? <p className="gc-note" data-testid="advanced-sight-connection">MIDI 未接続です。譜面と拍の練習はできますが、正式な記録は接続して通した試行だけです。</p> : null}
       </section>
       <div className="gc-card-mid gc-keyboard">
         <div className="gc-keyboard-head"><b>鍵盤</b><span>{guideReference.length > 0 ? "見本の音名" : "押している音"}</span></div>
-        <CourseKeyboard guideNotes={guideReference} showNames={guideReference.length > 0} stage />
+        <CourseKeyboard guideNotes={guideReference} showNames={guideReference.length > 0} stage sightRange />
       </div>
-      <div className="gc-card-bottom">
+      <div className="gc-card-bottom gc-r6-sight-bottom">
+        {!connected ? <p className="gc-note" data-testid="advanced-sight-connection">MIDI 未接続です。譜面と拍の練習はできますが、正式な記録は接続して通した試行だけです。</p> : null}
+        {!done && connected ? <p className="gc-note">合格ライン {Math.round(SIGHT_PASS_RATIO * 100)}%・途中停止 {SIGHT_MAX_STOP_BEATS} 拍以内。採点前は答えの音を表示しません。</p> : null}
         {done && official ? <p className="ac-note" data-testid="advanced-sight-summary">合格ライン {Math.round(SIGHT_PASS_RATIO * 100)}%・途中停止 {SIGHT_MAX_STOP_BEATS} 拍以内。{item.chords.map((chord) => chord.label).join(" → ")}</p> : null}
         {done ? <div className="gc-review" data-testid="advanced-review">
           <div className="gc-review-actions">
@@ -1028,8 +1097,6 @@ function SightQuestion(props: {
           </div>
         </div> : null}
         <div className="gc-actions">
-          {running ? <button type="button" data-testid="advanced-sight-stop" onClick={() => stop(false)}>止める</button> : null}
-          {!done && !running ? <button type="button" className="dojo-primary" data-testid="advanced-sight-start" onClick={start}>{connected ? `このテンポで開始（${bpm} BPM）` : "拍の練習を始める"}</button> : null}
           {done && feedback.result === "invalid" ? <button type="button" className="dojo-primary" data-testid="advanced-sight-retry" onClick={reset}>同じ問題からやり直す</button> : null}
           {done && feedback.result !== "invalid" && official ? <button type="button" className="dojo-primary" data-testid="advanced-next" disabled={props.pending} onClick={() => props.onNext()}>次へ</button> : null}
           {done && feedback.result !== "invalid" && !official ? <button type="button" className="dojo-primary" data-testid="advanced-sight-retry" onClick={reset}>もう一度</button> : null}
@@ -1734,6 +1801,7 @@ export function AdvancedCourseView(props: AdvancedCourseViewProps) {
         : undefined;
 
     const notes = <>
+      <p><b>次に意識すること：</b>{tipFor({ level: plan.level, wrong: { prompt: "name" } }).replace(/\*\*/g, "")}</p>
       {report.speed === undefined ? null : <p>{`3秒以内 ${report.speed.withinLimit}/${report.speed.correct}（${Math.round(report.speed.ratio * 100)}%・80%以上で合格）`}</p>}
       {plan.block === "delay" && evaluation.dates.reason !== undefined ? <p>{evaluation.dates.reason}</p> : null}
       {evaluation.mode === "self" ? <p>自己確認の結果です。正式合格には含みません。</p> : null}
@@ -1763,7 +1831,7 @@ export function AdvancedCourseView(props: AdvancedCourseViewProps) {
         primary={primary}
         secondary={secondary}
         tertiary={{
-          label: "今日はここまで",
+          label: "レベル一覧に戻る",
           testId: "advanced-back",
           onClick: () => {
             if (!practice && store.active !== undefined) {

@@ -22,3 +22,47 @@ test('Finish shows theme, exact source voice completion and skips without invent
 test('Finish includes a completed review even when no item is promoted',async({page})=>{await page.goto('/?p12=no-midi&p104=theme');await waitForP104Fixture(page);await page.locator('[data-nav="chord-dojo"]').click();const f=await read(page),voice=f.today.tasks.find((t:{kind:string})=>t.kind==='voicing');f.voicings[voice.key].state='passed';f.today.tasks=[{...voice,review:true}];f.today.startedAt=new Date().toISOString();f.today.cursor={taskIndex:0,stage:'recall',keyIndex:0,chordIndex:0,answerSeen:false,hints:[],tempoResults:[]};await page.evaluate(f=>localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(f)),f);await page.reload();await page.locator('[data-nav="chord-dojo"]').click();await page.getByTestId('practice-start').click();await page.getByRole('button',{name:'答えを見る（Space）'}).click();await page.getByRole('button',{name:'弾けた（Y）'}).click();await next(page);await page.locator('.dojo-finish-log>summary').click();const summary=page.getByTestId('dojo-lesson-summary');await expect(summary).toContainText('確認完了');await expect(page.locator('.dojo-finish')).toContainText('今回の確認完了：1');await expect(summary).toContainText('現在の状態：合格');await expect(summary.locator('[data-task-outcome="completed"]')).toHaveCount(1);expect((await read(page)).today.added).toEqual([]);});
 
 test('Skipping a correct pending answer keeps task and total matches consistent',async({page})=>{await page.goto('/?p12=no-midi&p104=theme');await waitForP104Fixture(page);await page.locator('[data-nav="chord-dojo"]').click();await page.getByTestId('practice-start').click();for(let i=0;i<3;i++)await page.getByRole('button',{name:'とばす',exact:true}).click();await page.getByRole('button',{name:'弾けた（Y）'}).click();await page.getByRole('button',{name:'とばす',exact:true}).click();await page.getByRole('button',{name:'とばす',exact:true}).click();await page.locator('.dojo-finish-log>summary').click();await expect(page.getByTestId('dojo-lesson-summary').locator('[data-task-kind="voicing"][data-task-outcome="skipped"]')).toContainText('一致 1/1回');await expect(page.locator('.dojo-finish-summary')).toContainText('合った数：1');const f=await read(page);expect(f.today.matched).toBe(1);expect(f.today.added).toEqual([]);expect(f.today.taskResults.find((r:{taskIndex:number})=>r.taskIndex===3).matches).toBe(1);});
+
+for (const [width,height] of [[1440,900],[768,640]]) test(`R6 practice result fits Paper at ${width}; detail does not move its actions`,async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('loop-vault:app-skin:v1','paper'));
+ await page.setViewportSize({width,height});
+ await page.goto('/?p12=no-midi&p104=theme');
+ await waitForP104Fixture(page);
+ await page.locator('[data-nav="chord-dojo"]').click();
+ await page.getByTestId('practice-start').click();
+ for(let i=0;i<3;i++)await page.getByRole('button',{name:'とばす',exact:true}).click();
+ for(let i=0;i<2;i++){
+  const answer=page.getByRole('button',{name:'答えを見る（Space）',exact:true});
+  if(await answer.count())await answer.click();
+  await page.getByRole('button',{name:'弾けた（Y）',exact:true}).click();
+  await next(page);
+ }
+ await page.getByRole('button',{name:'とばす',exact:true}).click();
+ const finish=page.getByTestId('dojo-lesson-result');
+ await expect(page.locator('html')).toHaveAttribute('data-app-skin','paper');
+ await expect(finish.getByRole('heading',{name:'今日、自分の語彙に増えたもの'})).toBeInViewport({ratio:1});
+ await expect(finish.locator('output')).toHaveText('2 / 2');
+ const exit=finish.getByRole('button',{name:'終わる',exact:true});
+ const asBox=()=>exit.evaluate(button=>{const r=button.getBoundingClientRect(),main=document.querySelector('#main-content')!;
+  return {top:r.top,bottom:r.bottom,visible:button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),
+   scrolled:main.scrollTop,extra:main.scrollHeight-main.clientHeight};});
+ const before=await asBox();expect(before.visible).toBe(true);expect(before.scrolled).toBe(0);expect(before.extra).toBe(0);
+ const details=finish.locator('.dojo-finish-log');
+ await details.locator('summary').focus();
+ await page.keyboard.press('Enter');
+ await expect(details).toHaveAttribute('open','');
+ const ledger=page.getByTestId('dojo-lesson-summary');
+ await expect(ledger.locator('[data-task-kind="shape"][data-task-outcome="skipped"]')).toHaveCount(3);
+ await expect(ledger.locator('[data-task-kind="voicing"][data-task-outcome="completed"]')).toHaveCount(1);
+ const detail=finish.getByRole('region',{name:'詳しい練習記録'});
+ await detail.focus();
+ await page.keyboard.press('End');
+ await expect.poll(()=>detail.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
+ expect(await asBox()).toEqual(before);
+ await details.locator('summary').focus();
+ await page.keyboard.press('Enter');
+ await expect(details).not.toHaveAttribute('open');
+ expect(await asBox()).toEqual(before);
+ await exit.click();
+ await expect(page.getByTestId('dojo-home')).toBeVisible();
+});

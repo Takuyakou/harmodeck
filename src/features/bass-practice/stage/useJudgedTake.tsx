@@ -20,6 +20,8 @@ export interface JudgedTakeOptions {
   readonly mode: "degree" | "rhythm" | "bassline" | "root-motion" | "midi-bassline";
   /** Changes when the phrase changes; the recorder starts fresh. */
   readonly resetKey: string;
+  /** A new attempt can use the same saved exercise/recording signature. */
+  readonly attemptKey?: number;
   readonly practiceSessionId: string;
   /** The notes to play, from beat 0 of the phrase. */
   readonly target: readonly MidiBassNote[];
@@ -51,6 +53,8 @@ export interface JudgedTakeOptions {
 /** P23-62: the judging rules every Echo practice uses — the MIDI bassline's 「ふつう」 and automatic latency. */
 export const JUDGE: Omit<BassJudgeSettings, "pitchRule"> = { timingToleranceMs: 70, octaveCountsAsCorrect: true, autoLatencyCorrection: true };
 
+type Comparison = "target" | "take" | "overlay";
+
 export interface JudgedTake {
   readonly phase: JudgedTakePhase;
   /** 1…beatsPerBar during the count-in. */
@@ -64,7 +68,7 @@ export interface JudgedTake {
   readonly recorderStatus: string;
   /** True when this PC cannot record (no permission, no device, no API): use the self-rated path. */
   readonly unavailable: boolean;
-  readonly playing: "target" | "take" | "overlay" | undefined;
+  readonly playing: Comparison | undefined;
   start(): void;
   stop(): void;
   reset(): void;
@@ -78,7 +82,7 @@ export interface JudgedTake {
 }
 
 export function useJudgedTake(options: JudgedTakeOptions): JudgedTake {
-  const { mode, resetKey, practiceSessionId, bpm, lengthBeats, beatsPerBar } = options;
+  const { mode, resetKey, attemptKey, practiceSessionId, bpm, lengthBeats, beatsPerBar } = options;
   const playback = useMemo(() => new MidiBassPlayback(), []);
   const commands = useRef<MidiRecordingCommands | null>(null);
   const analysisRef = useRef<AbortController>();
@@ -91,19 +95,25 @@ export function useJudgedTake(options: JudgedTakeOptions): JudgedTake {
   const [error, setError] = useState<string>();
   const [inputLevel, setInputLevel] = useState(0);
   const [recorderStatus, setRecorderStatus] = useState("idle");
-  const [playing, setPlaying] = useState<JudgedTake["playing"]>();
+  const [playing, setPlaying] = useState<Comparison>();
+  const playbackOwner = useRef<{ readonly mode: Comparison }>();
   const latest = useRef(options); latest.current = options;
   const durationMs = lengthBeats * 60_000 / bpm;
 
   const clearCount = () => { if (countTimer.current) clearTimeout(countTimer.current); countTimer.current = undefined; };
-  const stopPlayback = useCallback(() => { playback.stop(); setPlaying(undefined); setBeat(undefined); }, [playback]);
+  const stopPlayback = useCallback(() => {
+    playbackOwner.current = undefined;
+    commands.current?.stopPlayback();
+    playback.stop();
+    setPlaying(undefined); setBeat(undefined);
+  }, [playback]);
 
-  useEffect(() => () => { playback.stop(); analysisRef.current?.abort(); clearCount(); }, [playback]);
-  // A new phrase: forget the last take.
+  useEffect(() => () => { playbackOwner.current = undefined; playback.stop(); analysisRef.current?.abort(); clearCount(); }, [playback]);
+  // A new phrase: forget the last take and disown any deferred audio start.
   useEffect(() => {
-    analysisRef.current?.abort(); clearCount(); playback.stop();
-    setPhase("idle"); setResult(undefined); setError(undefined); setBeat(undefined); setPlaying(undefined);
-  }, [playback, resetKey]);
+    analysisRef.current?.abort(); clearCount(); stopPlayback();
+    setPhase("idle"); setResult(undefined); setError(undefined);
+  }, [stopPlayback, resetKey, attemptKey]);
 
   const completed = async (take: RecordingTake) => {
     clearCount();
@@ -142,27 +152,47 @@ export function useJudgedTake(options: JudgedTakeOptions): JudgedTake {
   const stop = useCallback(() => { commands.current?.stop(); }, []);
   const reset = useCallback(() => { analysisRef.current?.abort(); stopPlayback(); setPhase("idle"); setResult(undefined); setError(undefined); }, [stopPlayback]);
 
-  const playTarget = useCallback(() => {
-    if (playing) { stopPlayback(); return; }
-    const { target: notes, bpm: tempo, lengthBeats: beats, beatsPerBar: bar } = latest.current;
-    void playback.prepare().then((ready) => {
-      if (!ready) return;
-      setPlaying("target"); setBeat(0);
-      playback.start(notes, [], tempo, beats, false, setBeat, () => { setPlaying(undefined); setBeat(undefined); }, 0, bar);
-    });
-  }, [playback, playing, stopPlayback]);
-  const playTake = useCallback(() => { stopPlayback(); setPlaying("take"); commands.current?.playTake(); }, [stopPlayback]);
-  const playOverlay = useCallback(() => { stopPlayback(); setPlaying("overlay"); commands.current?.playOverlay(); }, [stopPlayback]);
-  const keep = useCallback(() => { commands.current?.keep(); }, []);
+  const compare = useCallback((mode: Comparison) => {
+    const toggleOff = playbackOwner.current?.mode === mode;
+    stopPlayback();
+    if (toggleOff) return;
+    const owner = { mode };
+    playbackOwner.current = owner;
+    const current = () => playbackOwner.current === owner;
+    const started = () => { if (current()) setPlaying(mode); };
+    const stopped = () => {
+      if (!current()) return;
+      playbackOwner.current = undefined;
+      setPlaying(undefined); setBeat(undefined);
+    };
+    if (mode === "target") {
+      const { target: notes, bpm: tempo, lengthBeats: beats, beatsPerBar: bar } = latest.current;
+      void playback.prepare().then((ready) => {
+        if (!current()) return;
+        if (!ready) { stopped(); return; }
+        playback.start(notes, [], tempo, beats, false, (value) => { if (current()) setBeat(value); }, stopped, 0, bar);
+        if (current()) { setBeat(0); started(); }
+      }).catch(() => { if (current()) stopPlayback(); });
+      return;
+    }
+    const recorder = commands.current;
+    if (!recorder) { stopped(); return; }
+    if (mode === "take") recorder.playTake({ started, stopped });
+    else recorder.playOverlay({ started, stopped });
+  }, [playback, stopPlayback]);
+  const playTarget = useCallback(() => compare("target"), [compare]);
+  const playTake = useCallback(() => compare("take"), [compare]);
+  const playOverlay = useCallback(() => compare("overlay"), [compare]);
+  const keep = useCallback(() => { stopPlayback(); commands.current?.keep(); }, [stopPlayback]);
 
   const unavailable = ["permission-denied", "device-missing", "unavailable"].includes(recorderStatus);
   useEffect(() => {
-    if (recorderStatus === "recorded" || recorderStatus === "saved") setPlaying((current) => current === "take" || current === "overlay" ? undefined : current);
     if (unavailable || recorderStatus === "error") { clearCount(); setPhase((current) => current === "done" ? current : "failed"); setError((current) => current ?? (recorderStatus === "permission-denied" ? "マイクの使用が許可されませんでした。" : recorderStatus === "device-missing" ? "入力の機器が見つかりません。" : recorderStatus === "unavailable" ? "この環境では録音できません。" : "録音を始められませんでした。")); }
   }, [recorderStatus, unavailable]);
 
   const recorder = (
     <RecordCompareSection
+      key={attemptKey}
       mode={mode}
       presentation="none"
       resetKey={resetKey}
@@ -181,6 +211,7 @@ export function useJudgedTake(options: JudgedTakeOptions): JudgedTake {
         onCompleted: (take) => void completed(take),
         onCanceled: () => { clearCount(); playback.stop(); setBeat(undefined); setPhase("idle"); },
         onCountIn: countDown,
+        onPreparationFailed: () => setPhase("failed"),
       }}
       onRecordingPrepare={async () => {
         setResult(undefined); setError(undefined);
@@ -206,15 +237,21 @@ export function useJudgedTake(options: JudgedTakeOptions): JudgedTake {
         prepare: () => playback.prepare(),
         play: (onEnded) => {
           const { target: notes, bpm: tempo, lengthBeats: beats, beatsPerBar: bar } = latest.current;
-          setBeat(0);
-          const delay = playback.start(notes, [], tempo, beats, false, setBeat, () => { setBeat(undefined); onEnded(); }, softwareOffset.current, bar);
+          const owner = playbackOwner.current;
+          const updateBeat = (value: number | undefined) => {
+            if (owner && playbackOwner.current === owner) setBeat(value);
+          };
+          updateBeat(0);
+          const delay = playback.start(notes, [], tempo, beats, false, updateBeat, () => { updateBeat(undefined); onEnded(); }, softwareOffset.current, bar);
           return { stop: () => playback.stop(), audioDelayMs: Math.max(0, delay - softwareOffset.current) };
         },
       }}
     />
   );
 
-  return { phase, count, beat, result, error, inputLevel, recorderStatus, unavailable, playing, start, stop, reset, playTarget, playTake, playOverlay, stopPlayback, keep, recorder };
+  // Failed accompaniment preparation leaves the recorder ready. A separate device/permission error keeps its own message.
+  const failureMessage = error ?? (phase === "failed" && recorderStatus === "ready" ? "録音の準備ができませんでした。" : undefined);
+  return { phase, count, beat, result, error: failureMessage, inputLevel, recorderStatus, unavailable, playing, start, stop, reset, playTarget, playTake, playOverlay, stopPlayback, keep, recorder };
 }
 
 /**
@@ -230,22 +267,34 @@ export function suggestedRating(correct: number, total: number, hintsOpened: num
   return "again";
 }
 
+function signedTimingLabel(offsetMs: number | undefined): string | undefined {
+  if (offsetMs === undefined || !Number.isFinite(offsetMs)) return undefined;
+  const ms = Math.round(Math.abs(offsetMs));
+  return ms === 0 ? "0ms" : `${offsetMs < 0 ? "-" : "+"}${ms}ms`;
+}
+
 /** 自分's row from a judged take: each note where it was played, marked; missed ones where they should be. */
-export function takeNotes(result: BassAnalysis, bpm: number, lengthBeats: number, target?: readonly { readonly startBeat: number; readonly durationBeats: number }[]): LaneNote[] {
+export function takeNotes(result: BassAnalysis, bpm: number, lengthBeats: number, target?: readonly { readonly startBeat: number; readonly durationBeats: number }[], presentation: "pitch" | "rhythm" = "pitch"): LaneNote[] {
   const beatOf = (ms: number) => ms * bpm / 60_000;
   const clamp = (start: number, duration: number) => {
     const s = Math.max(0, Math.min(lengthBeats - 0.25, start));
     return { startBeat: s, durationBeats: Math.max(0.25, Math.min(lengthBeats - s, duration)) };
   };
   const usedExtras = new Set<number>();
+  const rhythm = presentation === "rhythm";
+  const rhythmDetail = (label: string, offsetMs?: number): Pick<LaneNote, "label" | "sub" | "signedTiming"> => {
+    const sub = signedTimingLabel(offsetMs);
+    return sub ? { label: `${label} ${sub}`, sub, signedTiming: true } : { label };
+  };
   const notes: LaneNote[] = result.marks.map((mark, index) => {
     if (!mark.played) {
-      const expected = target?.[mark.targetIndex] ?? { startBeat: 0, durationBeats: 0.5 };
+      const actualTarget = target?.[mark.targetIndex];
+      const expected = actualTarget ?? { startBeat: 0, durationBeats: 0.5 };
       const windowEnd = expected.startBeat + expected.durationBeats;
       let bestIdx = -1;
       let bestDist = Infinity;
       result.extras.forEach((extra, extraIdx) => {
-        if (usedExtras.has(extraIdx)) return;
+        if (usedExtras.has(extraIdx) || (rhythm && !actualTarget)) return;
         const extraBeat = beatOf(extra.onsetMs);
         if (extraBeat < expected.startBeat - 0.5 || extraBeat >= windowEnd) return;
         const dist = Math.abs(extraBeat - expected.startBeat);
@@ -258,19 +307,25 @@ export function takeNotes(result: BassAnalysis, bpm: number, lengthBeats: number
         const late = extraBeat >= expected.startBeat;
         const kind = late ? "late" : "early";
         const word = late ? "大きく遅い" : "大きく早い";
+        const marked = { ...clamp(extraBeat, beatOf(extra.offsetMs - extra.onsetMs)), kind, text: late ? "遅い" : "早い" } as const;
+        if (rhythm) {
+          // This extra was already paired with a real target by the existing display-only far-note association.
+          return { ...marked, ...rhythmDetail(`自分 ${index + 1} 音目 ${word}(判定の幅の外)`, extra.onsetMs - expected.startBeat * 60_000 / bpm) };
+        }
         const name = noteName(Math.round(extra.pitch));
-        return {
-          ...clamp(extraBeat, beatOf(extra.offsetMs - extra.onsetMs)),
-          kind,
-          text: late ? "遅い" : "早い",
-          sub: name,
-          label: `自分 ${index + 1} 音目 ${word} ${name}(判定の幅の外)`,
-        };
+        return { ...marked, sub: name, label: `自分 ${index + 1} 音目 ${word} ${name}(判定の幅の外)` };
       }
       return { ...clamp(expected.startBeat, expected.durationBeats), kind: "miss", text: "抜け", label: `自分 ${index + 1} 音目 抜け` };
     }
     const played = mark.played;
     const place = clamp(beatOf(played.onsetMs), beatOf(played.offsetMs - played.onsetMs));
+    if (rhythm) {
+      if (mark.kind === "ok" || mark.kind === "pitch") {
+        return { ...place, kind: "ok", text: "✓", ...rhythmDetail(`自分 ${index + 1} 音目 合った`, mark.offsetMs) };
+      }
+      const word = mark.kind === "late" ? "遅い" : "早い";
+      return { ...place, kind: mark.kind, text: word, ...rhythmDetail(`自分 ${index + 1} 音目 ${word}`, mark.offsetMs) };
+    }
     const name = noteName(Math.round(played.pitch));
     const ms = Math.abs(Math.round(mark.offsetMs ?? 0));
     if (mark.kind === "ok") return { ...place, kind: "ok", text: "✓", sub: name, label: `自分 ${index + 1} 音目 合った ${name}` };
@@ -280,8 +335,13 @@ export function takeNotes(result: BassAnalysis, bpm: number, lengthBeats: number
   });
   result.extras.forEach((extra, extraIdx) => {
     if (usedExtras.has(extraIdx)) return;
-    const name = noteName(Math.round(extra.pitch));
-    notes.push({ ...clamp(beatOf(extra.onsetMs), beatOf(extra.offsetMs - extra.onsetMs)), kind: "extra", text: "＋", sub: name, label: `自分 余分な音 ${name}` });
+    const place = clamp(beatOf(extra.onsetMs), beatOf(extra.offsetMs - extra.onsetMs));
+    if (rhythm) {
+      notes.push({ ...place, kind: "extra", text: "＋", label: "自分 余分な音" });
+    } else {
+      const name = noteName(Math.round(extra.pitch));
+      notes.push({ ...place, kind: "extra", text: "＋", sub: name, label: `自分 余分な音 ${name}` });
+    }
   });
   return notes;
 }

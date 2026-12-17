@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,selectDojoCategory,type MidiControl} from './helpers/p12';
 
 /**
  * P12.5-02: Original Practice. The answer is the real voicing from the player's MIDI; notes outside it are ignored;
@@ -22,6 +22,7 @@ const record=(page:Page)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key
 async function openList(page:Page,mode='midi'){
  await openDojo(page,mode);
  await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+ await selectDojoCategory(page, "original");
 }
 async function openOriginal(page:Page,mode='midi'){
  await openList(page,mode);
@@ -35,14 +36,15 @@ async function playCard(page:Page,i:number,extra:number[]=[]){
  await emit(page,[...struck[i]!,...extra],true,40);
 }
 
-test('the list has the Original Practice group after every other group, with the two progressions',async({page})=>{
+test('the Original Practice category precedes Jazz Progressions and mounts its two progressions',async({page})=>{
  await openList(page);
  const jump=page.getByRole('navigation',{name:'まとまりへ移る'}).getByRole('button');
- // Jazz Progressions comes after it, in the list and among the jumps
+ // Jazz Progressions comes next in the category rail.
  await expect(jump.nth(-2)).toHaveText('Original Practice 2');
  await expect(jump.last()).toHaveText('Jazz Progressions 12');
  const cards=page.locator('.dojo-original-card');
  await expect(cards).toHaveCount(2);
+ await expect(page.locator('.dojo-builtin-card:not(.dojo-original-card),.dojo-jazz-card')).toHaveCount(0);
  await expect(cards.nth(0).getByRole('heading',{name:'01 Traditional Passing — E°7'})).toBeVisible();
  await expect(cards.nth(1).getByRole('heading',{name:'02 Modern Passing — Cadd2 on E'})).toBeVisible();
  await expect(cards.nth(0).locator('.dojo-badge')).toHaveText('まだ');
@@ -78,6 +80,7 @@ test('a lap with a melody on top goes round, counts as 完奏 and is kept as lap
  const dojo=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),DOJO_KEY);
  expect(dojo.progressions[`builtin:${ID}:1`]).toBeUndefined();
  await page.reload();await page.locator('[data-nav=chord-dojo]').click();await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+ await selectDojoCategory(page, "original");
  await expect(page.locator(`.dojo-original-card[data-original=${ID}] .dojo-badge`)).toHaveText('完奏 1周');
  await page.locator(`.dojo-original-card[data-original=${ID}]`).getByRole('button', { name: / を練習する$/ }).click();
  // back in the list the record is read as laps

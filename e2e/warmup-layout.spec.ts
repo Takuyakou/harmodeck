@@ -1,3 +1,4 @@
+import { openHarmonyWarmupProgress } from "./helpers/harmonyLabProgress";
 import { expect, test, type Page } from "@playwright/test";
 import { openDojo, type MidiControl } from "./helpers/p12";
 
@@ -8,6 +9,7 @@ async function open(page: Page, kind: "tt" | "lp" = "tt") {
 }
 
 async function enterWarmup(page: Page, kind: "tt" | "lp") {
+  await openHarmonyWarmupProgress(page, kind === "tt" ? "tt" : "lp");
   await page.getByTestId(kind === "tt" ? "map-tt-key-0" : "map-lp-pair-0").click();
   const header = page.locator("." + kind + "-head");
   await expect(header.getByRole("heading", { level: 1 })).toHaveText(kind === "tt" ? "10トライアドウォームアップ" : "24調ループ");
@@ -196,4 +198,55 @@ test("24-key loop puts readable hand-specific finger numbers on the keys", async
   await expect(badges).toHaveCount(3);
   await page.getByTestId("lp-guide").click();
   await expect(badges).toHaveCount(0);
+});
+
+
+test("R6 768 compact overview keeps 10 triad names and all 32 loop pitch labels inside their own cards", async ({page})=>{
+  await page.setViewportSize({width:768,height:640});
+  await page.addInitScript(()=>localStorage.setItem("loop-vault:app-skin:v1","paper"));
+  await open(page);
+  const inspect=async (name:string,count:number)=>{
+    const labels=page.locator(name);
+    await expect(labels).toHaveCount(count);
+    expect(await labels.evaluateAll(nodes=>{
+      const r=(x:Element)=>x.getBoundingClientRect();
+      return nodes.every(n=>{
+        const card=n.closest(".tt-card,.lp-card")!,pair=r(n),bounds=r(card);
+        const text=document.createRange();text.selectNodeContents(n);
+        const ink=text.getBoundingClientRect();
+        return [pair,ink].every(b=>b.top>=bounds.top-.5&&b.bottom<=bounds.bottom+.5&&b.right<=innerWidth-.5&&b.left>=-.5&&b.height>0);
+      });
+    })).toBe(true);
+    const k=page.locator("[data-key-bed] [role=region] svg").last();
+    await expect(k).toBeInViewport({ratio:1});
+  };
+  await inspect(".tt-card b",10);
+  await returnToMap(page);
+  await enterWarmup(page,"lp");
+  await inspect(".lp-card .lp-card-name > span",32);
+});
+
+test("R6 Paper 24-key compact separate guidance bands never collide", async ({page}) => {
+  await page.setViewportSize({width:768,height:640});
+  await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1","paper"));
+  await openDojo(page, "no-midi");
+  await page.getByTestId("home-harmony-lab").getByRole("button",{name:"和声ラボ",exact:true}).click();
+  await page.getByTestId("harmony-lab-map-loop24").click({position:{x:20,y:20}});
+  const loop=page.getByTestId("loop24-view");
+  await expect(loop).toBeVisible();
+  const band=loop.locator(".lp-keyboard-head");
+  const hand=loop.locator(".wu-feedback .lp-note");
+  await expect(hand).toBeVisible();
+  const fit=await hand.evaluate(node=>{
+    const textRange=document.createRange();textRange.selectNodeContents(node);
+    const first=textRange.getBoundingClientRect();
+    const next=document.querySelector(".lp-keyboard-head > .hl-muted")!;
+    const nextRange=document.createRange();nextRange.selectNodeContents(next);
+    const second=nextRange.getBoundingClientRect();
+    return {gap:second.top-first.bottom,text:first.width>0 && second.width>0};
+  });
+  expect(fit.text).toBe(true);
+  expect(fit.gap).toBeGreaterThanOrEqual(1);
+  await expect(band.getByRole("button",{name:"お手本を聴く"})).toBeInViewport({ratio:1});
+  await expect(loop.locator(".lp-keyboard [data-key-bed] svg")).toBeInViewport({ratio:1});
 });

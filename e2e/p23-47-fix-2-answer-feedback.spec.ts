@@ -161,7 +161,7 @@ test("P23-47-fix-2 the restart dialog uses the amber confirm and Enter/Tab follo
   });
   expect(style.border).toBe("rgb(138, 106, 52)");
   expect(style.color).toBe("rgb(230, 189, 116)");
-  expect(style.background).toBe("rgb(17, 27, 42)");
+  expect(style.background).toBe("rgb(34, 43, 38)");
   await page.screenshot({ path: `${ASSETS}/lv1-dialog-1440.png`, fullPage: true });
   await page.setViewportSize({ width: 768, height: 640 });
   await assertNoHorizontalOverflow(page);

@@ -162,12 +162,10 @@ test("the one screen keeps its fields, footer and pane geometry at four sizes", 
     const panes = capture.locator(".lv-text-intake-pane");
     const visible = [];
     for (const pane of await panes.all()) if (await pane.isVisible()) visible.push((await pane.boundingBox())!);
-    // Both panes sit side by side above 899px; below that the tabs show one of them.
-    expect(visible.length).toBe(width >= 900 ? 2 : 1);
-    if (width >= 900) {
-      expect(Math.abs(visible[0]!.y - visible[1]!.y)).toBeLessThanOrEqual(1);
-      expect(Math.abs(visible[0]!.height - visible[1]!.height)).toBeLessThanOrEqual(1);
-      expect(visible[0]!.x + visible[0]!.width).toBeLessThanOrEqual(visible[1]!.x + 1);
-    }
+    // Every supported desktop size keeps the score beside the preview.
+    expect(visible.length).toBe(2);
+    expect(Math.abs(visible[0]!.y - visible[1]!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(visible[0]!.height - visible[1]!.height)).toBeLessThanOrEqual(1);
+    expect(visible[0]!.x + visible[0]!.width).toBeLessThanOrEqual(visible[1]!.x + 1);
   }
 });

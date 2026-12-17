@@ -177,6 +177,7 @@ test.describe("V420 shots", () => {
       await openHarmonyMap(page);
       await expect(page.getByTestId("harmony-lab-map-today-band")).toBeVisible();
       await expect(page.getByTestId("harmony-lab-map-check")).toBeEnabled();
+      await page.getByRole("radiogroup", { name: "トラックを表示" }).getByRole("radio", { name: "全体", exact: true }).click();
       await expect(page.getByTestId(`harmony-lab-unit-${UNIT1.unitId}`)).toHaveAttribute("data-status", "review");
       await expect(page.getByTestId(`harmony-lab-unit-${UNIT2.unitId}`)).toHaveAttribute("data-status", "delay-ready");
       await expect(page.getByTestId(`harmony-lab-unit-${UNIT3.unitId}`)).toHaveAttribute("data-status", "active");
@@ -186,7 +187,7 @@ test.describe("V420 shots", () => {
     });
   }
 
-  test("home-today 1440x900", async ({ page }) => {
+  test("home opens today’s review on the map 1440x900", async ({ page }) => {
     test.setTimeout(180_000);
     await seedHarmony(page, harmonyFile({
       [UNIT2.unitId]: {
@@ -199,8 +200,9 @@ test.describe("V420 shots", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openDojo(page, "midi");
     await expect(page.getByTestId("home-harmony-lab")).toBeVisible();
-    await expect(page.getByTestId("home-harmony-lab-resume")).toHaveText("今日の確認");
-    await expect(page.getByTestId("home-harmony-lab-resume-text")).toHaveText("今日の確認 2 件");
+    await page.getByTestId("home-harmony-lab-map").click();
+    await expect(page.getByTestId("harmony-lab-map-today-start")).toBeEnabled();
+    await expect(page.getByTestId("harmony-lab-map-today-count")).toHaveText("2 件");
     await shot(page, "home-today", [1440, 900]);
   });
 });

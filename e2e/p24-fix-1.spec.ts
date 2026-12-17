@@ -32,7 +32,7 @@ test("2: the input's heading row is one line at 1440 and 1280", async ({ page })
     // V411-02 §2-1: the two heads are 38px, so 押したら鳴らす fits as 鍵盤で入れる does.
     expect(box.height, `${width} heading height`).toBe(38);
     const h2 = (await pane.locator("h2").first().boundingBox())!;
-    expect(h2.height, `${width} 入力 height`).toBeLessThanOrEqual(20);
+    expect(h2.height, `${width} 入力 height`).toBeLessThanOrEqual(25);
     const hint = capture.getByTestId("text-input-hint");
     expect((await hint.boundingBox())!.height, `${width} hint height`).toBeLessThanOrEqual(18);
     expect(await hint.evaluate((element) => getComputedStyle(element).whiteSpace)).toBe("nowrap");

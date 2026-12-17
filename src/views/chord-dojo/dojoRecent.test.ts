@@ -101,10 +101,10 @@ describe("P20 recent practices", () => {
     expect(readDojoRecent(old)[0]!.master).not.toHaveProperty("tab");
   });
 
-  it("shows まわす · Form B · 4度1周 (もしくは つかむ · Form A) for the new 2-5-1 Master choice", () => {
-    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { tab: "turn", form: "B", range: "original", routeId: "fourth" }, at: at(1) }).item).toBe("まわす · Form B · 4度1周");
-    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { tab: "grab", form: "A", range: "octave-down", routeId: "fourth" }, at: at(1) }).item).toBe("つかむ · Form A");
-    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { kind: "learning", form: "A" }, at: at(1) }).item).toBe("Form A・学習");
+  it("shows まわす · Side B · 4度1周 (もしくは つかむ · Side A) for the new 2-5-1 Master choice", () => {
+    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { tab: "turn", form: "B", range: "original", routeId: "fourth" }, at: at(1) }).item).toBe("まわす · Side B · 4度1周");
+    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { tab: "grab", form: "A", range: "octave-down", routeId: "fourth" }, at: at(1) }).item).toBe("つかむ · Side A");
+    expect(dojoRecentLabels({ kind: "master", id: "master251", master: { kind: "learning", form: "A" }, at: at(1) }).item).toBe("Side A・学習");
   });
 
   it("drops a 2-5-1 Master entry with an unknown route", () => {

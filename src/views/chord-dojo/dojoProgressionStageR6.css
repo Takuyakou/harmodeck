@@ -1,0 +1,181 @@
+/* R6 Dojo desk. Reuse the real pitch drawings and staff beside the live
+   cards; no CSS layout participates in MIDI, judging, history or transport. */
+.dojo-r6-card-beats { display:none; }
+
+/* The compact Standard desk fits all three names. Keep the shared
+   numbered fallback for tighter panes and for the other practice frames. */
+@container (min-width:700px) and (max-width:900px) {
+  .dojo[data-dojo-screen="practice"][data-practice-frame="a"] > .dojo-practice > .dojo-practice-head .dojo-stage .dojo-stage-name { display:inline; }
+  /* The disabled chip keeps its inherited dimming, but its newly visible
+     label must not also inherit the legacy dark-on-dark numeral color. */
+  .dojo[data-dojo-screen="practice"][data-practice-frame="a"] > .dojo-practice > .dojo-practice-head .dojo-stage > span[data-off=true] .dojo-stage-name { color:var(--lv-text); }
+}
+/* The completion mark belongs next to its chord, outside the degree and duration row. */
+.dojo-card-name-row { display:flex; flex-wrap:wrap; align-items:center; max-inline-size:100%; gap:2px 4px; }
+.dojo-card-name-row > .lv-card-mark { flex:none; }
+.dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-r6-prompt-roll { display:block; min-width:0; width:100%; }
+.dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-center > .dojo-r6-prompt-roll .keys-mini-roll { display:block; height:24px; }
+@media (min-width:700px) {
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice:has(> .dojo-score):has(> .dojo-keyboard) {
+    grid-template-columns:minmax(0,1fr) minmax(195px,28%);
+    grid-template-rows:auto minmax(0,1fr) minmax(164px,auto);
+  }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice > .dojo-flow { grid-column:1/-1; grid-row:1; }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice > .dojo-center { grid-column:1; grid-row:2; align-content:start; justify-items:stretch; }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice > .dojo-score {
+    grid-column:2; grid-row:2; align-self:stretch;
+    border-top:0; border-left:1px solid var(--dojo-border); padding:3px 8px; align-content:center;
+  }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice > .dojo-keyboard { grid-column:1/-1; grid-row:3; }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-center > :is(.dojo-task-context,.dojo-stage,.dojo-chips) { justify-content:flex-start; }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-center > .dojo-r6-prompt-roll { border-bottom:2px solid var(--dojo-accent); background:var(--dojo-accent-soft); padding:3px 7px; }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-center > .dojo-prompt-card {
+    width:100%; min-width:0; min-height:clamp(64px,10vh,118px);
+    justify-items:start; align-content:center; padding:6px 8px; border-radius:3px;
+  }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-center > .dojo-prompt-card .dojo-prompt { font-family:"HarmoDeck Anton","Arial Narrow",var(--font-sans); font-weight:400; }
+
+  .dojo:is([data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) .dojo-endless-center {
+    justify-items:stretch;
+  }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) .dojo-practice > .dojo-score .dojo-score-scroll { height:auto; min-width:0; }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) .dojo-practice > .dojo-score .dojo-grand-staff { width:100%; min-width:0; height:auto!important; max-height:204px; }
+
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) {
+    display:flex; width:100%; max-width:100%; min-width:0;
+    flex-wrap:nowrap; justify-content:flex-start; gap:4px;
+    overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin;
+  }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button {
+    flex:1 0 105px; width:auto; min-width:0; max-width:none; min-height:64px;
+    max-height:none; height:auto; padding:3px 5px 5px; gap:1px;
+    display:flex; flex-direction:column; align-items:flex-start; justify-content:space-between;
+    border-radius:2px; text-align:left; overflow-wrap:anywhere;
+  }
+  /* Extended chords such as FΔ7(9,13) need space for the accidentals.
+     The drill strip already scrolls horizontally to the current card. */
+  .dojo[data-practice-frame="e"] > .dojo-practice .dojo-drill-cards > button[data-drill-index] {
+    flex-basis: max-content; min-width: 138px;
+  }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button[data-state=current],
+  .dojo[data-r6-local-stage="saved"] > .dojo-practice [data-r6-card-strip] > button[data-current=true] { box-shadow:inset 0 -2px var(--dojo-accent); }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button > :is(.dojo-endless-chord,strong),
+  .dojo[data-testid="dojo-original"] > .dojo-practice [data-r6-card-strip] > button > .dojo-card-name-row > .dojo-endless-chord {
+    margin:0; font-family:"HarmoDeck Anton","Arial Narrow",var(--font-sans); font-weight:400; font-size:clamp(19px,2.9vw,36px);
+    line-height:1.06; text-align:left;
+  }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button > :is(.keys-mini-roll,.dojo-r6-prompt-roll) {
+    display:block; width:100%; height:19px; min-height:19px; margin-top:auto;
+  }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button .dojo-r6-prompt-roll .keys-mini-roll {
+    display:block; height:100%; width:100%;
+  }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button > .dojo-r6-card-beats {
+    display:block; position:absolute; top:4px; right:17px;
+    font-size:8.5px; color:var(--dojo-secondary); line-height:1;
+  }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button > .dojo-card-sound { width:11px; height:11px; top:4px; right:3px; }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button > .dojo-card-degree-row { padding-right:26px; }
+}
+@media (min-width:700px) and (max-width:1050px) {
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice:has(> .dojo-score):has(> .dojo-keyboard) {
+    min-height:0; height:auto; align-content:start;
+    grid-template-rows:auto minmax(154px,auto) minmax(128px,auto);
+  }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice > .dojo-center { padding:5px 8px; gap:3px; }
+  .dojo:is([data-r6-local-stage="saved"],[data-practice-frame="a"]) > .dojo-practice [data-r6-card-strip] > button { min-height:96px; }
+  /* Five saved cards can share the desk's free width without panning.
+     Longer saved strips and Original's authored sequence still pan. */
+  .dojo[data-r6-local-stage="saved"] > .dojo-practice .dojo-r6-saved-cards[data-r6-card-strip]:has(> button:nth-child(5):last-child) > button {
+    flex:1 1 0;
+  }
+  .dojo:is([data-r6-local-stage="saved"],[data-practice-frame="a"]) > .dojo-practice [data-r6-card-strip] > button > :is(.keys-mini-roll,.dojo-r6-prompt-roll) { height:29px; min-height:29px; }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice > .dojo-keyboard :is([data-keyboard-layout="default"],svg) { min-width:0!important; }
+  .dojo:is([data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) .dojo-practice[data-practice-layout="compact"] {
+    grid-template-columns:minmax(0,1fr) minmax(195px,28%);
+  }
+  .dojo:is([data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) :is([data-r6-card-strip],.dojo-drill-cards) > button {
+    flex-basis:103px; font-size:10px;
+  }
+  .dojo:is([data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) :is([data-r6-card-strip],.dojo-drill-cards) > button .dojo-original-notes { font-size:10px; line-height:1.24; }
+  .dojo:is([data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) .dojo-endless-center .lv-midi-notice { gap:3px 6px; padding-block:3px; }
+  .dojo:is([data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) .dojo-endless-center .lv-midi-notice p { margin:0; line-height:1.25; }
+}
+@media (min-width:700px) and (max-width:1050px) and (max-height:720px) {
+  .dojo:is([data-held-kind="jazz"],[data-testid="dojo-original"]) .dojo-keyboard-head { gap:3px 8px; }
+  .dojo:is([data-held-kind="jazz"],[data-testid="dojo-original"]) .dojo-keyboard-head .dojo-jazz-keys { gap:2px; font-size:10px; }
+  .dojo:is([data-held-kind="jazz"],[data-testid="dojo-original"]) .dojo-keyboard-head .dojo-jazz-keys .dojo-endless-chip {
+    min-width:20px; min-height:19px; padding:1px 3px; font-size:10px; line-height:16px;
+  }
+  .dojo:is([data-held-kind="jazz"],[data-testid="dojo-original"]) .dojo-practice[data-practice-layout="compact"] > .dojo-practice-safe { min-height:16px; }
+}
+@media (min-width:1180px) and (min-height:780px) {
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice:has(> .dojo-score):has(> .dojo-keyboard) {
+    grid-template-rows:auto minmax(200px,1fr) minmax(190px,auto);
+  }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] > .dojo-practice .dojo-keyboard svg { height:clamp(158px,21vh,205px); }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-center { padding-block:10px; }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-center > .dojo-prompt-card { min-height:148px; }
+  .dojo[data-dojo-screen="practice"][data-r6-local-stage] .dojo-center > .dojo-r6-prompt-roll .keys-mini-roll { height:42px; }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button { flex-basis:150px; min-height:102px; padding:6px 8px; }
+  .dojo:is([data-r6-local-stage],[data-practice-frame="a"],[data-practice-frame="c"],[data-practice-frame="d"],[data-practice-frame="e"]) > .dojo-practice :is([data-r6-card-strip],.dojo-drill-cards) > button > :is(.keys-mini-roll,.dojo-r6-prompt-roll) { height:31px; min-height:31px; }
+  /* The three Jazz cards keep both note lines and the full pitch roll inside their horizontal tray. */
+  .dojo[data-held-kind="jazz"] > .dojo-practice[data-practice-layout="stacked"] .dojo-jazz-cards[data-r6-card-strip],
+  .dojo[data-held-kind="jazz"] > .dojo-practice[data-practice-layout="stacked"] .dojo-jazz-cards[data-r6-card-strip] > button { min-height:154px; }
+  .dojo:is([data-r6-local-stage="saved"],[data-practice-frame="a"]) > .dojo-practice [data-r6-card-strip] > button { min-height:140px; }
+  .dojo:is([data-r6-local-stage="saved"],[data-practice-frame="a"]) > .dojo-practice [data-r6-card-strip] > button > :is(.keys-mini-roll,.dojo-r6-prompt-roll) { height:46px; min-height:46px; }
+}
+
+@media(min-width:720px) {
+  :root .dojo .dojo-practice [data-r6-card-strip] > button {
+    container-type:inline-size; border-radius:2px; text-align:left;
+  }
+  :root .dojo .dojo-practice [data-r6-card-strip] > button .dojo-endless-chord {
+    font:400 clamp(16px,18cqi,34px)/1.22 var(--hd-chord);
+    height:auto; max-height:none; letter-spacing:0;
+  }
+  :root .dojo[data-practice-frame="a"] .dojo-practice [data-r6-card-strip] > button .dojo-endless-chord {
+    font-size:clamp(18px,23cqi,40px);
+  }
+  :root .dojo .dojo-practice .dojo-endless-head { border-bottom:var(--hd-rule); background:transparent; }
+  :root .dojo .dojo-practice .dojo-practice-set { justify-content:flex-start; }
+  :root .dojo .dojo-practice .dojo-keyboard { background:transparent; border:0; box-shadow:none; }
+  :root .dojo .dojo-practice .dojo-keyboard-head { color:var(--lv-text-secondary); }
+  :root .dojo .dojo-practice .dojo-practice-pill { border:0; background:transparent; color:var(--lv-text-secondary); }
+}
+@media(min-width:1150px) and (min-height:850px) {
+  :root .dojo:is([data-practice-frame="a"],[data-held-kind], [data-testid=dojo-original]) > .dojo-practice[data-practice-layout=stacked] [data-r6-card-strip] > button {
+    min-height:clamp(173px,23vh,266px); padding:10px;
+  }
+  :root .dojo .dojo-practice[data-practice-layout=stacked] [data-r6-card-strip] > button .dojo-endless-chord {
+    font-size:clamp(22px,20cqi,56px);
+  }
+  :root .dojo .dojo-practice[data-practice-layout=stacked] [data-r6-card-strip] > button > .keys-mini-roll {
+    height:clamp(38px,5.5vh,66px);
+  }
+  :root .dojo .dojo-endless-center { align-content:center; }
+}
+
+/* Reading distance at the keyboard matters more than filling a fixed cell.
+   The card is its own size container. Use the extra height on tall stages. */
+@media (min-width:1150px) and (min-height:850px) {
+  :root .dojo[data-dojo-screen=practice][data-r6-local-stage] .dojo-center > .dojo-prompt-card {
+    justify-content:flex-start; justify-items:start; border-inline:0; border-top:0;
+    border-bottom:2px solid var(--lv-accent); background:transparent; border-radius:0;
+  }
+  :root .dojo[data-dojo-screen=practice][data-r6-local-stage] .dojo-center > .dojo-prompt-card .dojo-prompt {
+    font:400 clamp(42px,6.3vw,91px)/1.1 var(--hd-chord); color:var(--lv-accent); text-align:left;
+  }
+  :root .dojo .dojo-practice[data-practice-layout=stacked] [data-r6-card-strip] > button[data-state] {
+    border-inline-color:transparent; border-bottom-color:transparent; border-radius:0;
+  }
+  :root .dojo .dojo-practice[data-practice-layout=stacked] [data-r6-card-strip] > button[data-state=todo]:not(:hover,:focus-visible,[data-playing],[data-hint]) {
+    background:transparent;
+  }
+  :root .dojo .dojo-practice[data-practice-layout=stacked] [data-r6-card-strip] > button[data-state=current] .dojo-endless-chord {
+    color:var(--lv-accent);
+  }
+  :root .dojo[data-practice-frame=a] .dojo-practice[data-practice-layout=stacked] [data-r6-card-strip] > button .dojo-endless-chord {
+    font-size:clamp(21px,22cqi,7.3vh); line-height:1.14;
+  }
+}

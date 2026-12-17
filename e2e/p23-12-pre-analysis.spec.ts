@@ -52,7 +52,8 @@ const rolePixels = (page: Page) => page.evaluate(() => {
   const counts: Record<string, number> = { chord: 0, bass: 0, melody: 0, bright: 0 };
   for (let index = 0; index < data.length; index += 4) {
     const [r, g, b] = [data[index]!, data[index + 1]!, data[index + 2]!];
-    if (r + g + b < 120) continue;
+    // Count fully lit notes rather than the Moss canvas and faded notes.
+    if (r + g + b < 360) continue;
     counts.bright += 1;
     for (const [role, [cr, cg, cb]] of Object.entries(colors)) {
       if (Math.abs(r - cr) < 46 && Math.abs(g - cg) < 46 && Math.abs(b - cb) < 46) counts[role] += 1;
@@ -431,4 +432,26 @@ test("P23-31b C6: the pre-analysis never cuts a word at the four sizes", async (
       await page.screenshot({ path: `p89-generated/p23-31c/pre-analysis-${size.width}x${size.height}.png`, fullPage: true });
     }
   }
+});
+
+for (const [width,height] of [[1440,900],[768,640]]) test(`R6 Paper file shows four parsed parts and all roll controls at ${width}`,async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('loop-vault:app-skin:v1','paper'));
+  await page.setViewportSize({width,height});
+  await openWorkspace(page,4);
+  await expect(page.locator('html')).toHaveAttribute('data-app-skin','paper');
+  await expect(parts(page)).toHaveCount(4);
+  const required=workspace(page).locator([
+    '.lv-pa-part','.lv-pa-part .lv-pa-role','.lv-pa-part .lv-pa-mini',
+    '.lv-pa-transport [data-testid="pre-analysis-playback-toggle"]','.lv-pa-transport .lv-pa-follow',
+    '.lv-pa-zoom-pills [role="radio"]','.lv-pa-vzoom','[data-testid="pre-analysis-analyze"]',
+  ].join(','));
+  const geom=await required.evaluateAll(nodes=>nodes.map(node=>{
+    const r=node.getBoundingClientRect(), hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    const main=document.getElementById('main-content')!, top=main.getBoundingClientRect().top;
+    return {kind:node.className,valid:r.width>0&&r.height>0&&r.x>=0&&r.y>=top&&r.right<=innerWidth&&r.bottom<=innerHeight&&node.contains(hit)};
+  }));
+  expect(geom.length).toBeGreaterThan(33);
+  expect(geom.filter(x=>!x.valid)).toEqual([]);
+  expect(await page.locator('#main-content').evaluate(el=>el.scrollTop)).toBe(0);
+  await assertNoHorizontalOverflow(page);
 });

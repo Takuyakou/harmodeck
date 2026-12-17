@@ -1,7 +1,8 @@
 import { displayChordLabel } from "../../ui/chordText";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useReserveBottomSpace } from "../notifications";
 import { FoldDrawer } from "./FoldDrawer";
-import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
+import { canCancelAfterModalHandoff, isBackgroundKeyBlocked } from "../ui/backgroundKeys";
 
 import { Check, Save } from "lucide-react";
 import { ChevronRight } from "lucide-react";
@@ -18,6 +19,16 @@ import type { SavedProgressionBlock } from "../../domain/types";
 export type SaveReady = Extract<SaveCandidateResult, { ok: true }>;
 
 /** What the screen that mounts the workspace does with a save (CaptureView → useCaptureSave). */
+/** Ephemeral Capture range controls; the Bass sheet never creates a separate saved range. */
+export interface WorkspaceBasslineRangeControls {
+  bounds: SaveRange;
+  currentBar: number;
+  whole: boolean;
+  reopen: boolean;
+  changeRange: (range: SaveRange | undefined) => string | undefined;
+  close: () => void;
+}
+
 export interface WorkspaceSaveActions {
   ideas: SongIdea[];
   defaultNextAction: string;
@@ -28,9 +39,16 @@ export interface WorkspaceSaveActions {
   onAppend: (ready: SaveReady, ideaId: string, userVerified: boolean, extra?: SaveExtra) => boolean;
   onCopyMemo: (candidate: ProgressionBlockCandidate, ideaId: string) => boolean;
   /** 「詳しい設定」: the source-bassline panel for this range, or null when the song has no bass to keep. */
-  renderBassline?: (ready: SaveReady) => ReactNode;
+  renderBassline?: (ready: SaveReady, rangeControls?: WorkspaceBasslineRangeControls) => ReactNode;
   /** V420-UI-3: the switch's state, for the closed 「詳しい設定」 row's small mark. */
   basslineOn?: (ready: SaveReady) => boolean;
+}
+
+/** Only present for the explicit navigation review; ordinary saves continue using WorkspaceSaveActions. */
+export interface WorkspaceLeaveSave {
+  commit: (ready: SaveReady, name: string) => Promise<{ ok: true } | { ok: false; message: string }>;
+  cancel: () => void;
+  acknowledge: (whole: boolean) => void;
 }
 
 /** P10.2 §10.3: on the save button's title and in the save dialog, no longer a line of its own. */
@@ -57,31 +75,34 @@ export const rangeLabel = (range: SaveRange) => range.startBar === range.endBar 
  * Spec v2.4 §10.1: the save form for the chosen range, pinned to the bottom of the right
  * panel (P10.2 §10.3): the range and 範囲を外す, the names, the new song's name (P23-16 W3), Vault に保存 and 「おすすめの範囲」.
  */
-function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGoToCard, onSaved, whole = false, initialProblems, onSavedByShortcut }: {
+function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGoToCard, onSaved, whole = false, initialProblems, onSavedByShortcut, basslineRangeControls, leaveSave }: {
   model: CorrectionModel;
   timeline: readonly ChordTimelineItem[];
   range: SaveRange;
   saved: boolean;
   actions: WorkspaceSaveActions;
   onGoToCard: (cardId: string) => void;
-  onSaved: () => void;
+  onSaved: (kind?: "durable-range") => void;
+  leaveSave?: WorkspaceLeaveSave;
   /** P10.2 addendum 2 §1: no range chosen — the whole song is saved (「曲全体を保存」). */
   whole?: boolean;
   /** V433 U19: a quick save could not save — the reasons show from the moment the form opens. */
   initialProblems?: readonly SaveProblem[];
   /** V433 U19: Ctrl+Enter saved; the screen decides where to go (the save is already made). */
   onSavedByShortcut?: (saved: { readonly ideaId: string; readonly title: string; readonly whole: boolean }) => void;
+  basslineRangeControls?: WorkspaceBasslineRangeControls;
 }) {
   const [problems, setProblems] = useState<SaveProblem[] | undefined>(
     initialProblems?.length ? [...initialProblems] : undefined,
   );
   const saveBtn = useSaveButtonState();
-  // V430-FIX1 §3: the toast goes to the screen's bottom-right corner. The save buttons no longer reserve that
-  // space (the reservation used to lift the toast into this form, over the save-range sentence).
+  const pendingLeaveSave = useRef(false);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const [leaveError, setLeaveError] = useState<string>();
   const actionsRef = useRef<HTMLDivElement>(null);
   const cards = cardsInRange(model, range);
   // V420-UI-3: 「詳しい設定」 opens by itself on the first visit; the choice stays while the range changes.
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(() => basslineRangeControls?.reopen ?? false);
   // Built when needed: the form shows names; the candidate is made on save.
   const check = (): SaveReady | undefined => {
     const result = buildSaveCandidate(model, range, timeline);
@@ -90,7 +111,7 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
   };
   const preview = buildSaveCandidate(model, range, timeline);
   // C9a / V420-UI-3: 「詳しい設定」 (folded, closed at first) holds the 元のベースライン row, only when there is something in it (a song without bass renders nothing).
-  const bassline = preview.ok && actions.renderBassline ? actions.renderBassline(preview) : null;
+  const bassline = preview.ok && actions.renderBassline ? actions.renderBassline(preview, basslineRangeControls) : null;
   const removed = model.context.removedBars ?? [];
   const crossesCut = screenToSource((range.startBar - 1) * model.context.meter, range.endBar * model.context.meter, removed).length > 1;
   // P23-16 W3: the new song's name in the box; until it is typed, the name the save always offered (it follows edits).
@@ -107,8 +128,16 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
   // V433 U19: Ctrl+Enter saves what the button saves; two quick presses save one progression.
   const lastShortcutSaveRef = useRef(0);
   const saveNowRef = useRef<(byKeyboard?: boolean) => void>(() => undefined);
+  const cancelLeaveRef = useRef<() => boolean>(() => false);
+  const saveFormRef = useRef<HTMLElement>(null);
+  useReserveBottomSpace(saveFormRef);
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (canCancelAfterModalHandoff(event, saveFormRef.current) && cancelLeaveRef.current()) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter" || event.shiftKey || event.altKey) return;
       // review #29's window check, plus the right-click menus (a role="menu" is not a dialog).
       if (event.repeat || event.isComposing || isBackgroundKeyBlocked(event) || document.querySelector("[role='menu']")) return;
@@ -119,7 +148,32 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
     document.addEventListener("keydown", onKeyDown, true);
     return () => document.removeEventListener("keydown", onKeyDown, true);
   }, []);
+  const cancelLeave = () => {
+    if (!leaveSave || pendingLeaveSave.current) return false;
+    setLeaveError(undefined);
+    leaveSave.cancel();
+    return true;
+  };
+  cancelLeaveRef.current = cancelLeave;
+  const saveForLeave = async (ready: SaveReady, trimmed: string, request: WorkspaceLeaveSave) => {
+    pendingLeaveSave.current = true;
+    setLeaveBusy(true);
+    setLeaveError(undefined);
+    try {
+      const result = await request.commit(ready, trimmed);
+      if (!result.ok) { setLeaveError(result.message); return; }
+      saveBtn.succeed();
+      onSaved(whole ? undefined : "durable-range");
+      request.acknowledge(whole);
+    } catch {
+      setLeaveError("保存を確認できませんでした。もう一度お試しください。");
+    } finally {
+      pendingLeaveSave.current = false;
+      setLeaveBusy(false);
+    }
+  };
   const saveNow = (byKeyboard = false) => {
+    if (pendingLeaveSave.current) return;
     if (byKeyboard && Date.now() - lastShortcutSaveRef.current < 800) return;
     const trimmed = name.trim();
     if (!trimmed) {
@@ -128,6 +182,7 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
     }
     const ready = check();
     if (!ready) return;
+    if (leaveSave) { void saveForLeave(ready, trimmed, leaveSave); return; }
     const id = actions.onCreate(ready, trimmed, actions.defaultNextAction, false, undefined,
       byKeyboard ? { stayOnCapture: true, silent: true } : undefined);
     if (!id) return;
@@ -138,7 +193,15 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
   };
   saveNowRef.current = saveNow;
   return (
-    <section className="lv-cw-save" aria-label="保存" data-testid="correction-save-form" data-whole={whole || undefined}>
+    <section ref={saveFormRef} className="lv-cw-save" aria-label="保存" aria-busy={leaveBusy || undefined} data-testid="correction-save-form" data-whole={whole || undefined} data-leave-review={Boolean(leaveSave) || undefined}>
+      {leaveSave ? <div className="lv-cw-reason" data-testid="capture-leave-save-prompt">
+        <div className="lv-cw-row-between">
+          {leaveError
+            ? <span role="alert" tabIndex={0} data-testid="capture-leave-save-error">{leaveError}</span>
+            : <span>{whole ? "曲全体の保存を確認できたら移ります。" : "選んだ範囲だけを保存し、この画面に残ります。"}</span>}
+          <button type="button" className="lv-cw-btn" onClick={cancelLeave} disabled={leaveBusy}>移動を取り消す</button>
+        </div>
+      </div> : null}
       <div className="lv-cw-row-between">
         <h4 className="lv-cw-h4">
           保存する範囲{" "}
@@ -190,18 +253,23 @@ function CaptureWorkspaceSaveForm({ model, timeline, range, saved, actions, onGo
           data-kind="primary"
           data-save-state={saveBtn.state}
           data-testid="correction-save-direct"
-          disabled={Boolean(blockedReason)}
+          disabled={leaveBusy || Boolean(blockedReason)}
           onClick={() => saveNow()}
         >
-          {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
+          {leaveBusy || saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
             : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
-            : <><Save aria-hidden="true" size={16} />{whole ? "曲全体を保存" : "Deck に保存"}</>}
+            : <><Save aria-hidden="true" size={16} />{leaveSave
+              ? whole ? "曲全体を保存して移る" : "この範囲だけ保存"
+              : whole ? "曲全体を保存" : "Deck に保存"}</>}
        </Button>
       </div>
       {/* V433 U19: the keys do different things, so the words beside them say which. */}
       <p className="m-0 text-right text-[11px] text-[var(--lv-text-muted)]" data-testid="correction-save-shortcut">
-        <Kbd className="!opacity-100">Ctrl+Enter</Kbd> {whole ? "保存して次の MIDI へ" : "保存"}
+        <Kbd className="!opacity-100">Ctrl+Enter</Kbd> {leaveSave ? "上のボタンと同じ" : whole ? "保存して次の MIDI へ" : "保存"}
       </p>
+      {leaveBusy ? <Modal ariaLabel="保存を確認中" onClose={() => undefined} closeOnBackdrop={false} panelClassName="w-full max-w-md p-5">
+        <p role="status" className="m-0">Deck への保存を確認しています。</p>
+      </Modal> : null}
     </section>
   );
 }
@@ -289,7 +357,7 @@ export function RecommendedRanges({ candidates, open, onToggle, current, saved, 
 
 interface ProgressionSaveOptions {
   base: SavedProgressionBlock; model: CorrectionModel; range?: SaveRange; changes:number;
-  onOverwrite:()=>boolean;onVersion:(name:string,range?:SaveRange)=>boolean;onDiscard:()=>void;
+  onOverwrite:()=>Promise<boolean>;writing?:boolean;saveError?:string;onVersion:(name:string,range?:SaveRange)=>boolean;onDiscard:()=>void;
   /** V410-01: the card chosen in the workspace; 「このカードを元に戻す」 works on it. */
   selectedCardId?: string;
   /** V410-01: back to the saved name and notes of the chosen card (the inspector's copy moved here). */
@@ -323,14 +391,15 @@ function ProgressionSaveForm({options:o}:{options:ProgressionSaveOptions}) {
     <div className="lv-cw-save-state-row">
       <span className="lv-cw-save-state" data-dirty={dirty||undefined}>
         <span className="lv-cw-save-dot" aria-hidden="true" />
-        {dirty?`未保存の変更 ${o.changes} 件`:'保存済み'}
+        {dirty && o.saveError ? <span className="lv-cw-progression-save-error" role="alert" data-testid="progression-overwrite-error">{`未保存：${o.saveError}`}</span>
+          : dirty?`未保存の変更 ${o.changes} 件`:'保存済み'}
       </span>
       {selectedChanged?<button type="button" className="lv-cw-save-card-reset" data-testid="progression-reset-card" onClick={()=>o.onResetSelected?.()}>このカードを元に戻す</button>:null}
     </div>
     <div ref={actionsRef} className="lv-cw-save-actions lv-cw-save-actions-2">
-      <button type="button" className="lv-cw-save-version" onClick={openVersion}>別の版として保存</button>
-      <button type="button" className="lv-cw-save-primary" data-kind={dirty?'primary':'secondary'} data-save-state={saveBtn.state} disabled={!dirty} onClick={()=>{if(o.onOverwrite())saveBtn.succeed();}}>
-        {saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
+      <button type="button" className="lv-cw-save-version" onClick={openVersion} disabled={o.writing}>別の版として保存</button>
+      <button type="button" className="lv-cw-save-primary" data-kind={dirty?'primary':'secondary'} data-save-state={o.writing?"busy":saveBtn.state} disabled={!dirty||o.writing} onClick={()=>{void o.onOverwrite().then(saved=>{if(saved)saveBtn.succeed();});}}>
+        {o.writing || saveBtn.state === "busy" ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
           : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
           : "上書き保存"}
       </button>

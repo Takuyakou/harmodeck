@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,selectDojoCategory,type DojoCatalogueCategory,type MidiControl} from './helpers/p12';
 import {builtinChords} from './helpers/p12-3';
 import {emptyStore,dateKey,type DojoStore} from '../src/domain/chordDojo/store';
 
@@ -32,10 +32,10 @@ const jazzRecord=(page:Page)=>page.evaluate(key=>JSON.parse(localStorage.getItem
 const lapsOf=(laps:Record<string,Record<string,{count:number}>>|undefined,id:string)=>Object.values(laps?.[id]??{}).reduce((n,l)=>n+l.count,0);
 const focusBody=async(page:Page)=>{await page.locator('body').evaluate(e=>{e.tabIndex=-1;e.focus({preventScroll:true});});};
 
-async function list(page:Page){await openDojo(page);await page.getByRole('button',{name:'定番の進行',exact:true}).click();await expect(page.locator('.dojo-builtin-jump')).toBeVisible();}
+async function list(page:Page,category:DojoCatalogueCategory){await openDojo(page);await page.getByRole('button',{name:'定番の進行',exact:true}).click();await selectDojoCategory(page, category);await expect(page.locator('.dojo-builtin-jump')).toBeVisible();}
 const ouudou=(page:Page)=>page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'王道進行',exact:true})});
 async function openA(page:Page){
- await list(page);
+ await list(page, "jpop");
  await ouudou(page).getByRole('button', { name: / を練習する$/ }).click();
  await expect(page.locator('[data-dojo-screen=practice]')).toBeVisible();
  await expect(page.locator('.dojo')).toHaveAttribute('data-dojo-cursor',/:see:0:0$/);
@@ -228,7 +228,7 @@ test('R does nothing while typing, or while a dialog is open',async({page})=>{
  await playRound(page,'recall');
  await expect(page.getByTestId('dojo-again-recall')).toBeVisible({timeout:15000});
  await page.getByRole('button',{name:'練習の設定'}).click();
- await page.locator('#main-content').getByLabel('BPM').focus();
+ await page.locator('#main-content').getByLabel('BPM',{exact:true}).focus();
  await page.keyboard.press('r');
  await expect(page.getByTestId('dojo-again-recall')).toBeVisible();
  await page.getByRole('button',{name:'MIDI 設定'}).click();
@@ -239,7 +239,7 @@ test('R does nothing while typing, or while a dialog is open',async({page})=>{
 });
 
 test('C Original Practice: くり返す off stops at the lap end (the lap is still recorded), R goes on; the switch is remembered',async({page})=>{
- await list(page);
+ await list(page, "original");
  await page.locator(`.dojo-original-card[data-original=${ORIG_ID}]`).getByRole('button', { name: / を練習する$/ }).click();
  await expect(page.getByTestId('dojo-original')).toBeVisible();
  await expect(page.getByTestId('original-repeat')).toHaveAttribute('aria-pressed','true');
@@ -261,7 +261,7 @@ test('C Original Practice: くり返す off stops at the lap end (the lap is sti
 });
 
 test('D Jazz: くり返す off stops at the lap end, and もう一度 continues in the next key of the random round',async({page})=>{
- await list(page);
+ await list(page, "jazz-progressions");
  await page.locator(`[data-jazz-item=${JAZZ_ID}]`).getByTestId('jazz-open').click();
  await expect(page.getByTestId('dojo-jazz')).toBeVisible();
  await expect(page.getByTestId('jazz-repeat')).toHaveAttribute('aria-pressed','true');

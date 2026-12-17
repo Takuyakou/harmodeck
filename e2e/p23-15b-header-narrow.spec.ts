@@ -18,9 +18,9 @@ async function metrics(page: Page) {
   return page.evaluate(() => {
     const main = document.querySelector("#main-content") as HTMLElement;
     const mainBox = main.getBoundingClientRect();
-    const row = document.querySelector(".lv-progression-row") as HTMLElement;
+    const row = document.querySelector(".lv-progression-file") as HTMLElement;
     const title = row.querySelector(".lv-progression-title") as HTMLElement;
-    const buttons = Array.from(row.querySelectorAll<HTMLElement>("button"));
+    const buttons = Array.from(row.querySelectorAll<HTMLElement>("button:not(.lv-tag-x)"));
     return {
       mainAcross: main.scrollWidth - main.clientWidth,
       mainRight: Math.round(mainBox.right),
@@ -83,12 +83,12 @@ test("P23-15b: the top row fits every width from 1440 down to 320", async ({ pag
       expect(selector.words, `${width}px: the label's words are whole`).toContain("この曲の進行");
     }
     if (width >= 1024) {
-      expect(Math.abs(data.titleTop - data.backTop), `${width}px: one line`).toBeLessThanOrEqual(4);
+      expect(data.titleTop, `${width}px: the record title sits below the controls`).toBeGreaterThan(data.backTop);
     }
   }
 });
 
-test("P23-15b: below 560px the MIDI words are hidden but the name stays, and the buttons take a second line", async ({ page }) => {
+test("P23-15b: below 560px the MIDI words are hidden but the name stays, and the buttons precede the title", async ({ page }) => {
   await openSavedLong(page);
   await page.setViewportSize({ width: 480, height: 720 });
   await page.waitForTimeout(250);
@@ -99,14 +99,14 @@ test("P23-15b: below 560px the MIDI words are hidden but the name stays, and the
   const label = page.locator(".lv-midi-export-label").first();
   await expect(label).toBeHidden();
   const data = await metrics(page);
-  // The buttons sit below the title's line.
+  // The file actions sit above the record title.
   const secondLine = await page.evaluate(() => {
-    const row = document.querySelector(".lv-progression-row") as HTMLElement;
+    const row = document.querySelector(".lv-progression-file") as HTMLElement;
     const title = row.querySelector(".lv-progression-title") as HTMLElement;
     const favourite = row.querySelector<HTMLElement>(".lv-progression-icon") as HTMLElement;
     return Math.round(favourite.getBoundingClientRect().top - title.getBoundingClientRect().top);
   });
-  expect(secondLine, "the buttons are on the second line").toBeGreaterThan(4);
+  expect(secondLine, "the actions are above the title").toBeLessThan(-4);
   expect(data.mainAcross).toBeLessThanOrEqual(1);
 });
 
@@ -142,6 +142,6 @@ test("P26 C9f: the detail's 「MIDI を DAW へ」 has the Vault preview button'
   await expect(row.locator(".lv-vault-progression")).toHaveAttribute("aria-current", "true");
   await expect(page.getByTestId("vault-preview").locator(".lv-midi-export-button")).toBeVisible();
   const vault = await look(".lv-vault-preview .lv-midi-export-button");
-  expect(detail).toEqual(vault);
-  expect(detail.background).toBe("rgb(16, 25, 41)");
+  expect(detail).toEqual({ ...vault, background: "rgb(34, 43, 38)" });
+  expect(vault.background).toBe("rgb(34, 41, 38)");
 });

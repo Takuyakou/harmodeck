@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
 export interface EarChartPoint {
   label: string;
   value?: number;
@@ -18,7 +20,7 @@ const BOTTOM = 34;
  * A line chart of one kind of figure (one unit, one axis). Points with too few chords are hollow; a gap in the
  * data breaks the line.
  */
-export function EarChart({ testId, title, points, format, max, extraLabel }: {
+export function EarChart({ testId, title, points, format, max, extraLabel, bars = false, fillPanel = false }: {
   testId: string;
   title: string;
   points: readonly EarChartPoint[];
@@ -26,10 +28,34 @@ export function EarChart({ testId, title, points, format, max, extraLabel }: {
   /** The top of the axis; the bottom is 0. */
   max: number;
   extraLabel?: string;
+  bars?: boolean;
+  /** Fit the actual graph panel without widening the text or distorting the marks. */
+  fillPanel?: boolean;
 }) {
-  const plotW = W - LEFT - RIGHT;
-  const plotH = H - TOP - BOTTOM;
-  const x = (index: number) => LEFT + (points.length <= 1 ? plotW / 2 : (plotW * index) / (points.length - 1));
+  const chartRef = useRef<SVGSVGElement>(null);
+  const [extent, setExtent] = useState({ width: W, height: H });
+  useLayoutEffect(() => {
+    const svg = chartRef.current;
+    if (!fillPanel || !svg) return undefined;
+    const measure = () => {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const width = Math.max(160, Math.round(rect.width));
+      const height = Math.max(65, Math.round(rect.height));
+      setExtent((before) => before.width === width && before.height === height ? before : { width, height });
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, [fillPanel]);
+  const width = fillPanel ? extent.width : W;
+  const height = fillPanel ? extent.height : H;
+  const plotW = width - LEFT - RIGHT;
+  const plotH = height - TOP - BOTTOM;
+  const barWidth = Math.min(fillPanel ? 136 : 38, (plotW / Math.max(1, points.length)) * (fillPanel ? .86 : .74));
+  const x = (index: number) => LEFT + (bars ? plotW * (index + .5) / Math.max(1, points.length) : points.length <= 1 ? plotW / 2 : (plotW * index) / (points.length - 1));
   const y = (value: number) => TOP + plotH - (Math.min(value, max) / max) * plotH;
   const segments: Array<Array<{ x: number; y: number }>> = [];
   points.forEach((point, index) => {
@@ -40,30 +66,33 @@ export function EarChart({ testId, title, points, format, max, extraLabel }: {
   const ticks = [0, max / 2, max];
   const every = points.length > 8 ? 2 : 1;
   return (
-    <figure className="ear-chart" data-testid={testId}>
-      <figcaption>{title}</figcaption>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${points.map((p) => `${p.label} ${p.value === undefined ? "なし" : format(p.value)}`).join("、")}`}>
+    <figure className="ear-chart" data-bars={bars || undefined} data-testid={testId}>
+      <figcaption className={fillPanel ? "sr-only" : undefined}>{title}</figcaption>
+      <svg ref={chartRef} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${title}: ${points.map((p) => `${p.label} ${p.value === undefined ? "なし" : format(p.value)}`).join("、")}`}>
         {ticks.map((tick) => (
           <g key={tick}>
-            <line x1={LEFT} x2={W - RIGHT} y1={y(tick)} y2={y(tick)} className="ear-chart-grid" />
+            <line x1={LEFT} x2={width - RIGHT} y1={y(tick)} y2={y(tick)} className="ear-chart-grid" />
             <text x={LEFT - 6} y={y(tick) + 3.5} textAnchor="end" className="ear-chart-axis">{format(tick)}</text>
           </g>
         ))}
-        {segments.filter((segment) => segment.length > 1).map((segment, index) => (
+        {!bars && segments.filter((segment) => segment.length > 1).map((segment, index) => (
           <polyline key={index} points={segment.map((p) => `${p.x},${p.y}`).join(" ")} className="ear-chart-line" />
         ))}
         {points.map((point, index) => (
           <g key={`${point.label}-${index}`}>
+            {bars && point.value !== undefined ? <rect x={x(index)-barWidth/2} y={y(point.value)}
+              width={barWidth} height={Math.max(.75, y(0)-y(point.value))}
+              className="ear-chart-volume" data-few={point.few || undefined} /> : null}
             {point.value === undefined ? null : (
               <circle cx={x(index)} cy={y(point.value)} r={4} className="ear-chart-dot" data-few={point.few || undefined} data-testid={`${testId}-dot`}>
                 <title>{`${point.label}: ${format(point.value)}${point.few ? "(まだ少ない)" : ""}`}</title>
               </circle>
             )}
-            {index % every === 0 ? <text x={x(index)} y={H - BOTTOM + 14} textAnchor={index === points.length - 1 && points.length < 4 ? "end" : "middle"} className="ear-chart-axis">{point.label}</text> : null}
-            {point.extra !== undefined && index % every === 0 ? <text x={x(index)} y={H - BOTTOM + 27} textAnchor="middle" className="ear-chart-extra">{point.extra}</text> : null}
+            {index % every === 0 ? <text x={x(index)} y={height - BOTTOM + 14} textAnchor={index === points.length - 1 && points.length < 4 ? "end" : "middle"} className="ear-chart-axis">{point.label}</text> : null}
+            {point.extra !== undefined && index % every === 0 ? <text x={x(index)} y={height - BOTTOM + 27} textAnchor="middle" className="ear-chart-extra">{point.extra}</text> : null}
           </g>
         ))}
-        {extraLabel ? <text x={LEFT - 8} y={H - BOTTOM + 27} textAnchor="end" className="ear-chart-extra">{extraLabel}</text> : null}
+        {extraLabel ? <text x={LEFT - 8} y={height - BOTTOM + 27} textAnchor="end" className="ear-chart-extra">{extraLabel}</text> : null}
       </svg>
     </figure>
   );

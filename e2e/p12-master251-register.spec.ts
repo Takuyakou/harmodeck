@@ -127,8 +127,8 @@ test('Master range: the home card keeps its number and its height in both ranges
     heights.push(measured.height);
     // The 48-cell number is the card's own count, not a range-specific one.
     await expect(page.getByTestId('home-master-count')).toContainText('/ 48');
-    await expect(page.getByTestId('master251-continue')).toContainText('続きから');
-    for (const tab of ['まわす', 'つかむ', 'ためす']) await expect(page.getByTestId('home-master').getByRole('button', { name: tab, exact: true })).toBeVisible();
+    await expect(page.getByTestId('home-master').locator('.master251-continue')).toContainText('まわす');
+    await expect(page.getByTestId('home-master').getByRole('button')).toHaveCount(1);
    } finally { await context.close(); }
   }
   // Both ranges keep one card height: the home card does not grow when the lower bank is selected.
@@ -136,20 +136,16 @@ test('Master range: the home card keeps its number and its height in both ranges
  }
 });
 
-test('Master range: the direct home links open their tab on the Form 続きから remembers', async ({page}) => {
- // The card's links carry the remembered Form; the tab is the link's own.
- await seedRecentMaster(page, { tab: 'turn', form: 'C', range: 'original', routeId: 'fourth' });
- await openMaster(page, { homeOnly: true });
- await expect(page.getByTestId('master251-continue')).toContainText('続きから: まわす · Form C · 4度1周');
- await page.getByTestId('home-master').getByRole('button', { name: 'まわす', exact: true }).click();
- await expect(root(page)).toHaveAttribute('data-tab', 'turn');
- await expect(root(page)).toHaveAttribute('data-form', 'C');
- for (const tab of ['grab', 'test'] as const) {
-  await page.getByTestId('dojo-back').click();
-  await expect(page.getByTestId('home-master')).toBeVisible();
-  await page.getByTestId('home-master').getByRole('button', { name: tab === 'grab' ? 'つかむ' : 'ためす', exact: true }).click();
-  await expect(root(page)).toHaveAttribute('data-tab', tab);
-  await expect(root(page)).toHaveAttribute('data-form', 'C');
+test('Master range: the card describes the previous Side but opens the saved settings', async ({page}) => {
+ await seedRecentMaster(page, { tab:'turn', form:'C', range:'original', routeId:'fourth' });
+ await openMaster(page,{homeOnly:true,prefs:{form:'B'}});
+ const card=page.getByTestId('home-master');
+ await expect(card.locator('.master251-continue')).toContainText('まわす · Side C · 4度1周');
+ await card.getByRole('button',{name:'2-5-1 Master',exact:true}).click();
+ for(const tab of ['turn','grab','test'] as const){
+  if(tab!=='turn') await page.getByTestId('master251-tab-'+tab).click();
+  await expect(root(page)).toHaveAttribute('data-tab',tab);
+  await expect(root(page)).toHaveAttribute('data-form','B');
  }
 });
 

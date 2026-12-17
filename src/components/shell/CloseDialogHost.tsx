@@ -13,7 +13,15 @@ import { registerCloseDialogHost, type CloseDialogRequest } from "../../store/cl
  */
 export function CloseDialogHost() {
   const [pending, setPending] = useState<{ request: CloseDialogRequest; resolve: (value: boolean) => void }>();
-  useEffect(() => registerCloseDialogHost((request) => new Promise<boolean>((resolve) => setPending({ request, resolve }))), []);
+  const locked=useRef(false);
+  const [busy,setBusy]=useState(false);
+  const [saveFailed,setSaveFailed]=useState(false);
+  useEffect(() => registerCloseDialogHost((request) => new Promise<boolean>((resolve) => {
+    locked.current=false;
+    setBusy(false);
+    setSaveFailed(false);
+    setPending({request,resolve});
+  })), []);
   if (!pending) return null;
   const finish = (value: boolean) => {
     pending.resolve(value);
@@ -25,14 +33,22 @@ export function CloseDialogHost() {
       <ConfirmDialog
         open
         title={blocker.title}
-        description={blocker.message}
+        description={saveFailed ? "変更を保存できませんでした。ウィンドウは閉じていません。" : blocker.message}
+        busy={busy}
         confirmLabel={blocker.saveLabel??blocker.confirmLabel}
         secondaryLabel={blocker.onSave?blocker.confirmLabel:undefined}
         onSecondary={blocker.onSave?()=>finish(true):undefined}
         cancelLabel={blocker.cancelLabel}
         tone={blocker.onSave ? "default" : "danger"}
         secondaryTone="danger"
-        onConfirm={() => { if(!blocker.onSave||blocker.onSave())finish(true); }}
+        onConfirm={() => {
+          if(locked.current)return;
+          if(!blocker.onSave){finish(true);return;}
+          locked.current=true;setBusy(true);setSaveFailed(false);
+          void Promise.resolve().then(blocker.onSave).then((saved)=>{
+            if(saved)finish(true);else setSaveFailed(true);
+          },()=>setSaveFailed(true)).finally(()=>{locked.current=false;setBusy(false);});
+        }}
         onCancel={() => finish(false)}
       />
     );

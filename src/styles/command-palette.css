@@ -28,6 +28,31 @@
     outline: none;
   }
 
+  /* The explicit clear button works by pointer and keyboard, independent of the native decoration. */
+  .lv-palette-input > input::-webkit-search-cancel-button {
+    display: none;
+  }
+
+  .lv-palette-clear {
+    display: grid;
+    flex: none;
+    width: 28px;
+    height: 28px;
+    place-items: center;
+    border-radius: var(--lv-radius-sm);
+    color: var(--lv-text-secondary);
+  }
+
+  .lv-palette-clear:hover {
+    background: var(--lv-accent-soft);
+    color: var(--lv-text);
+  }
+
+  .lv-palette-clear:focus-visible {
+    outline: 2px solid var(--lv-accent);
+    outline-offset: 1px;
+  }
+
   .lv-palette-input > input::placeholder {
     color: var(--lv-text-muted);
     font-size: 13px;
@@ -39,8 +64,13 @@
     padding-bottom: 6px;
   }
 
+  .lv-palette-list [data-palette-section] + [data-palette-section] {
+    margin-top: var(--lv-space-2);
+    border-top: 1px solid var(--lv-border);
+  }
+
   .lv-palette-group {
-    padding: 8px 14px 3px;
+    padding: 8px 16px 3px;
     color: var(--lv-text-muted);
     font-size: 11px;
     font-weight: 700;
@@ -54,16 +84,22 @@
     align-items: center;
     gap: 12px;
     margin: 0 6px;
-    padding: 0 8px;
-    border-radius: var(--lv-radius-sm);
+    padding: 0 10px;
+    border-radius: 0 var(--lv-radius-sm) var(--lv-radius-sm) 0;
     color: var(--lv-text-secondary);
     cursor: pointer;
     font-size: 13px;
     line-height: 1.4;
   }
 
+  .lv-palette-item[data-kind="progression"] {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) max-content;
+  }
+
   .lv-palette-item[aria-selected="true"] {
     background: var(--lv-accent-soft);
+    box-shadow: inset 2px 0 var(--lv-accent);
     color: var(--lv-text);
   }
 
@@ -75,6 +111,24 @@
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* R6 Paper: keep the result title readable without widening the command-only palette.
+     Only the result list scrolls when several long titles wrap. */
+  :root[data-app-skin="paper"] .lv-palette:has(> .lv-palette-list > [data-palette-section="progression"]) {
+    width: min(700px, 100%);
+  }
+
+  :root[data-app-skin="paper"] .lv-palette-item[data-kind="progression"] {
+    grid-template-columns: minmax(0, 1fr) fit-content(45%) max-content;
+  }
+
+  :root[data-app-skin="paper"] .lv-palette-item[data-kind="progression"] > .lv-palette-item-title {
+    padding-block: 4px;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .lv-palette-item-chords {
@@ -90,9 +144,12 @@
   }
 
   .lv-palette-item-detail {
-    flex-shrink: 0;
+    min-width: 7ch;
     color: var(--lv-text-muted);
     font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    white-space: nowrap;
   }
 
   .lv-palette-none {

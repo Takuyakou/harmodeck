@@ -23,33 +23,37 @@ section.wu {
 .wu .wu-row .hl-toggle { min-width: 78px; padding: 0 7px }
 .wu .tt-head-row,.wu .lp-track { height: 34px }
 .wu .tt-keys { display: grid; grid-template-columns: repeat(12,1fr); gap: 6px }
-.wu .tt-keys button,.wu .lp-track button { width: 100%; height: 32px; font-size: 14px; background: #101b29; padding: 0; color: #d0dbea }
+.wu .tt-keys button,.wu .lp-track button { width: 100%; height: 32px; font-size: 14px; background: var(--lv-surface); padding: 0; color: var(--lv-text) }
 .wu .lp-track { gap: 0; align-items: center }
 .wu .lp-track button:nth-child(odd) { border-radius: 7px 0 0 7px; border-right: none }
 .wu .lp-track button:nth-child(even) { width: calc(100% - 5px); border-radius: 0 7px 7px 0; border-left: none; font-size: 12px }
 .wu .lp-track button[data-swap]::before { content: ""; height: 3px; bottom: 1px; width: 14px }
 .wu .lp-track button[data-next] { border: 1px dashed var(--accent) }
 .wu .tt-keys button[aria-pressed=true],.wu .lp-track button[aria-pressed=true] {
-  color: #06221f; background: var(--accent); border: 1px solid var(--accent); border-radius: 6px;
+  color: var(--lv-text-on-accent); background: var(--accent); border: 1px solid var(--accent); border-radius: 6px;
 }
-.wu .tt-keys button:hover:not([aria-pressed=true]),.wu .lp-track button:hover:not([aria-pressed=true]) { background: #203346 }
-.wu-progress { min-height: 28px; gap: 16px; color: #acbdd0; font-size: 13px }
+.wu .tt-keys button:hover:not([aria-pressed=true]),.wu .lp-track button:hover:not([aria-pressed=true]) { background: var(--lv-surface-raised) }
+.wu-progress { min-height: 28px; gap: 16px; color: var(--lv-text-secondary); font-size: 13px }
 .wu .wu-progress h2 { font-size: clamp(18px,1.6vw,26px); margin: 0; color: var(--lv-text); line-height: 1.25 }
 .wu-progress b { font-size: 15px; color: var(--lv-text) }
 .wu-progress strong,.wu-today svg { color: var(--accent) }
 .wu-today { margin-left: auto; gap: 6px }
 .wu-meter { display: flex; gap: 3px; width: clamp(104px,13vw,216px) }
-.wu-meter i { flex: 1; height: 5px; background: #29374a; border-radius: 2px; overflow: hidden }
+.wu-meter i { flex: 1; height: 5px; background: var(--lv-border); border-radius: 2px; overflow: hidden }
 .wu-meter span { display: block; height: 100%; background: var(--accent) }
 
 /* Keep the overview stationary as the active note advances. */
 .wu .tt-cards,.wu .lp-cards { padding: 0; min-height: 0; height: var(--score-height) }
 .wu .tt-card,.wu .lp-card {
-  position: relative; height: var(--score-height); padding: 8px; background: #101b29;
+  position: relative; height: var(--score-height); padding: 8px; background: var(--lv-surface);
   justify-content: space-between; align-items: stretch; gap: 4px; overflow: visible;
 }
+/* R6 Moss surface is only for idle cards in the ten-triad warm-up. */
+:root[data-app-skin="moss"] .tt-warmup .tt-card:not([data-active], [data-done], [data-miss], [aria-pressed="true"]):not(:hover, :focus, :active) {
+  background-color: #222926;
+}
 .wu .tt-card[data-active],.wu .lp-card[data-current] {
-  background: #103237; box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent);
+  background: var(--lv-accent-soft); box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent);
 }
 .wu .tt-card[data-active]::after,.wu .lp-card[data-current]::after {
   content: ""; position: absolute; top: 100%; left: calc(50% - 6px);
@@ -66,24 +70,28 @@ section.wu {
 .wu .tt-card b[data-long] { font-size: clamp(12px,1vw,18px) }
 .wu .tt-frame { height: 15px; align-items: end; gap: 2px }
 .wu .tt-frame i { height: 100% }
-.wu .tt-frame i[data-kind=off] { height: 30%; background: #42526a }
+.wu .tt-frame i[data-kind=off] { height: 30%; background: var(--lv-border-strong) }
 .wu .tt-frame i[data-kind=frame] { height: 80% }
 .wu .tt-card[data-active] .tt-frame i:not([data-kind=off]) { background: var(--accent) }
 .wu .tt-card[data-active] .tt-frame i[data-sounding] { background: #fff }
 .wu .tt-dots { margin: 0; height: 5px; gap: 2px }
 .wu .lp-cards { gap: 0 }
 .wu .lp-card { border-radius: 0; padding: 9px 6px }
+/* Repeat the R6 Moss idle surface on the 24-key loop without changing its states. */
+:root[data-app-skin="moss"] .lp-warmup .lp-card:not([data-current], [data-done], [data-miss], [data-flash], [aria-pressed="true"]):not(:hover, :focus, :active) {
+  background-color: #222926;
+}
 .wu .lp-card:first-child { border-radius: 10px 0 0 10px }
 .wu .lp-card:last-child { border-radius: 0 10px 10px 0 }
 .wu .lp-card[data-current] { border-radius: 9px }
 .wu .lp-card-top { padding: 0 4px }
 .wu .lp-badge { background: none; padding: 0; font-size: 11px }
 .wu .lp-card-name { display: grid; grid-template-columns: repeat(4,1fr); text-align: center; gap: 0; font-size: clamp(13px,1.2vw,19px) }
-.wu .lp-card-name span[data-state=todo] { color: #d9e6f4 }
+.wu .lp-card-name span[data-state=todo] { color: var(--lv-text) }
 .wu .lp-contour { margin: 0 }
-.wu .lp-contour svg { width: 100%; height: 100%; position: absolute; stroke: #576c86; fill: none; stroke-width: 1.5 }
+.wu .lp-contour svg { width: 100%; height: 100%; position: absolute; stroke: var(--lv-border-strong); fill: none; stroke-width: 1.5 }
 .wu [data-current] .lp-contour svg { stroke: var(--accent) }
-.wu .lp-contour i[data-state=todo] { background: #9aafc6 }
+.wu .lp-contour i[data-state=todo] { background: var(--lv-text-secondary) }
 
 /* The mint underline stays on the practice card during a single-card preview. */
 .wu[data-preview] { --preview: #c3abff }
@@ -119,7 +127,7 @@ section.wu {
   display: grid; grid-template-columns: 1fr 2.85fr 1fr; grid-template-rows: 1fr 22px;
   gap: 0 12px; overflow: visible; border: none; background: transparent;
 }
-.wu-current,.wu-next { display: grid; gap: 6px; font-size: 13px; color: #b2bfd1 }
+.wu-current,.wu-next { display: grid; gap: 6px; font-size: 13px; color: var(--lv-text-secondary) }
 .wu-current strong { font-size: clamp(34px,3.6vw,68px); color: var(--lv-text); line-height: 1.1; letter-spacing: -.02em }
 .wu-current strong[data-long] { font-size: clamp(22px,2.55vw,46px) }
 .wu-current small { font-size: .5em }
@@ -138,8 +146,8 @@ section.wu {
 .wu-phrase [data-hand=left] { color: var(--lh) }
 .wu-phrase [data-hand=right] { color: var(--rh) }
 .wu-note strong { font-size: clamp(23px,2.15vw,40px); font-weight: 600 }
-.wu .wu-note[data-state=now] { border-color: var(--accent); background: #14373e; box-shadow: none; color: #86f5e7 }
-.wu [data-state=done] strong { color: #8a9ab1 }
+.wu .wu-note[data-state=now] { border-color: var(--accent); background: var(--lv-accent-soft); box-shadow: none; color: var(--lv-accent) }
+.wu [data-state=done] strong { color: var(--lv-text-secondary) }
 .wu-phrase[data-double] { gap: 3px }
 .wu-phrase[data-double] strong { font-size: clamp(17px,1.6vw,26px) }
 .wu-phrase[data-double] .wu-note:nth-last-child(6) { margin-left: 7px }
@@ -195,4 +203,214 @@ section.wu {
   .wu .lp-track { grid-template-columns: repeat(12,1fr); height: auto; gap: 4px 0 }
   .wu .tt-cards,.wu .lp-cards { overflow-x: auto; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(86px,1fr); height: auto }
   .wu .wu-current span,.wu .wu-next strong { white-space: normal }
+}
+
+:root[data-app-skin="paper"] section.dojo.wu :is(.tt-keys,.lp-track) button:not([aria-pressed="true"]),
+:root[data-app-skin="paper"] section.dojo.wu :is(.tt-card,.lp-card) { color:var(--lv-text); background:var(--lv-surface); border-color:var(--lv-border-strong); }
+:root[data-app-skin="paper"] section.dojo.wu :is(.tt-card[data-active],.lp-card[data-current],.wu-note[data-state="now"]) { background:var(--lv-accent-soft); color:var(--lv-accent); border-color:var(--lv-accent); }
+:root[data-app-skin="paper"] section.dojo.wu :is(.wu-progress,.wu-next,.wu-current,.lp-card-name span[data-state="todo"],[data-state="done"] strong) { color:var(--lv-text-secondary); }
+:root[data-app-skin="paper"] section.dojo.wu .wu-phrase [data-hand="left"] { color:#7a4b0a; }
+:root[data-app-skin="paper"] section.dojo.wu .wu-phrase [data-hand="right"] { color:#176775; }
+/* Paper uses the phrase's darker hand inks on these labelled brackets only.
+   The piano's guide fills and fingering retain their existing palette. */
+:root[data-app-skin="paper"] section.dojo.wu :is(.tt-bracket-lines,.lp-bracket-lines) > [data-hand="left"] { --wu-bracket-ink:#7a4b0a; }
+:root[data-app-skin="paper"] section.dojo.wu :is(.tt-bracket-lines,.lp-bracket-lines) > [data-hand="right"] { --wu-bracket-ink:#176775; }
+:root[data-app-skin="paper"] section.dojo.wu :is(.tt-bracket-lines,.lp-bracket-lines) > [data-hand] { border-color:var(--wu-bracket-ink); }
+:root[data-app-skin="paper"] section.dojo.wu :is(.tt-bracket-lines,.lp-bracket-lines) > [data-hand] > b { color:var(--wu-bracket-ink); }
+:root[data-app-skin="paper"] section.dojo.wu.lp-warmup .lp-streak { color:var(--lv-warning); }
+:root[data-app-skin="paper"] section.dojo.wu .lp-contour i[data-state="current"] { background:var(--lv-accent); }
+@media (min-width: 700px) and (max-width: 940px) and (max-height: 720px) {
+  section.dojo.hl.wu { --score-height:68px; --phrase-height:76px; gap:3px; }
+  section.dojo.hl.wu :is(.wu-head,.wu-row) { min-height:26px; }
+  section.dojo.hl.wu :is(.tt-keys,.lp-track) button { height:24px; min-height:24px; }
+  section.dojo.hl.wu .lp-track { gap:2px 0; }
+  section.dojo.hl.wu .lv-midi-notice { padding:2px 5px; gap:2px 5px; }
+  section.dojo.hl.wu .lv-midi-notice > p { font-size:10.5px; }
+  section.dojo.hl.wu .lv-midi-notice button { min-height:23px; padding-block:0; font-size:11px; }
+  section.dojo.hl.wu .wu-current { gap:2px; }
+  section.dojo.hl.wu :is(.lp-keyboard,.tt-keyboard) :is(.lp-bracket-lines,.tt-bracket-lines) { height:15px; margin-bottom:2px; }
+  section.dojo.hl.wu :is(.lp-keyboard,.tt-keyboard) [role="region"] { padding:2px; }
+}
+
+/* R6 compact overview: give each real pitch label its own whole row, while
+   retaining the run card, actual contour and note progression in place. */
+@media (min-width: 700px) and (max-width: 940px) and (max-height: 720px) {
+  section.dojo.hl.wu .tt-cards {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-auto-columns: auto;
+    gap: 3px;
+    overflow: visible;
+  }
+  section.dojo.hl.wu .lp-cards {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-auto-columns: auto;
+    overflow: visible;
+  }
+  section.dojo.hl.wu .tt-card {
+    display: grid;
+    grid-template-rows: 13px 16px minmax(12px,1fr) 5px;
+    gap: 2px;
+    min-width: 0;
+    padding: 3px;
+    align-content: stretch;
+    align-items: center;
+  }
+  section.dojo.hl.wu .tt-card-inv { top: auto; right: auto; position: static; }
+  section.dojo.hl.wu .tt-card b { font-size: 12px; line-height: 16px; overflow: visible; }
+  section.dojo.hl.wu .tt-card b[data-long] { font-size: 10px; }
+  section.dojo.hl.wu .tt-frame { height: min(100%, 14px); min-width: 0; }
+  section.dojo.hl.wu .lp-card {
+    display: grid;
+    grid-template-rows: 14px minmax(14px,1fr) 18px;
+    gap: 2px;
+    padding: 3px 4px 4px;
+    align-content: stretch;
+    align-items: center;
+  }
+  section.dojo.hl.wu .lp-card-top { min-height: 0; line-height: 14px; }
+  section.dojo.hl.wu .lp-badge { min-width: 0; font-size: 8px; line-height: 1.1; }
+  section.dojo.hl.wu .lp-contour { min-height: 14px; height: 100%; }
+  section.dojo.hl.wu .lp-card-name { min-height: 0; line-height: 16px; font-size: 12px; }
+  :root[data-app-skin="paper"] section.dojo.hl.wu .lp-card-name > span[data-state] { color: var(--lv-text); }
+  :root[data-app-skin="paper"] section.dojo.hl.wu .lp-card-name > span[data-state="current"] { color: var(--lv-accent); }
+}
+
+@media (min-width:700px) and (max-width:940px) and (max-height:720px) {
+  section.dojo.hl.lp-warmup { --phrase-height:80px; }
+  .wu.lp-warmup .lp-now { grid-template-rows:minmax(0,1fr) 17px; }
+  .wu.lp-warmup :is(.wu-note,.wu-labels) { padding-block:2px; gap:1px; line-height:1.08; font-size:13px; }
+  .wu.lp-warmup .wu-phrase strong { font-size:23px; }
+  .wu.lp-warmup .wu-labels span { min-height:14px; }
+  .wu.lp-warmup .wu-feedback { align-self:end; line-height:1.18; min-width:0; }
+  .wu.lp-warmup .lp-keyboard-head { margin-top:2px; }
+}
+
+/* Wide Paper also needs light-surface ink; keep the current underline and
+   the restraint of the amber finger instruction without its dark-theme text. */
+:root[data-app-skin="paper"] section.dojo.hl.lp-warmup .lp-card-name > span[data-state="current"] {
+  color:var(--lv-accent); text-decoration-color:var(--lv-accent);
+}
+:root[data-app-skin="paper"] section.dojo.hl.lp-warmup .lp-badge-f3 {
+  background:var(--lv-warning-soft); color:var(--lv-warning);
+}
+
+/* The harmonic role remains a colored degree and line on Paper. The muted
+   completed texture must not fade the actual chord/degree text. */
+:root[data-app-skin="paper"] section.dojo.hl.wu .tt-card[data-role="t"] { --tt-paper-role:var(--lv-warning); }
+:root[data-app-skin="paper"] section.dojo.hl.wu .tt-card[data-role="sd"] { --tt-paper-role:var(--lv-info); }
+:root[data-app-skin="paper"] section.dojo.hl.wu .tt-card[data-role="sdm"] { --tt-paper-role:var(--lv-record); }
+:root[data-app-skin="paper"] section.dojo.hl.wu .tt-card[data-role="d"] { --tt-paper-role:var(--lv-danger); }
+:root[data-app-skin="paper"] section.dojo.hl.wu .tt-card { border-block-start-color:var(--tt-paper-role,var(--lv-border)); }
+:root[data-app-skin="paper"] section.dojo.hl.wu .tt-card .tt-card-degree { color:var(--tt-paper-role,var(--lv-text-secondary)); }
+:root[data-app-skin="paper"] section.dojo.hl.wu .tt-card[data-done] { opacity:1; background:var(--lv-bg-subtle); }
+:root[data-app-skin="paper"] section.dojo.hl.wu .tt-card[data-done] .tt-frame { opacity:.65; }
+
+/* A sleeve, its label and the playable keys are distinct hit areas. */
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-card {
+  --print-ink:#222d28;
+  --print-paper:#bad0ac;
+  --print-size:clamp(57px,6.2vw,98px);
+  border:0; border-block:1px solid var(--lv-border); border-radius:0;
+  background:transparent; padding:12px 5px; position:relative;
+  transition:background-color .18s var(--press-out),border-color .2s var(--press-out);
+}
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-card[data-tone=tt] { --print-paper:#e0a28b; }
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-card[data-tone=lp] { --print-paper:#bdb6d8; }
+.dojo.hl-map-r6 .hl-map-rail .hl-card-hit {
+  border:0; border-radius:0; box-shadow:none; background:transparent;
+}
+.dojo.hl-map-r6 .hl-map-rail .hl-card-hit:focus-visible { outline:2px solid var(--lv-accent); outline-offset:-2px; }
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-inner {
+  display:grid; grid-template-columns:var(--print-size) minmax(0,1fr);
+  grid-template-rows:auto minmax(26px,auto) minmax(38px,auto) auto; gap:3px 10px; align-items:center;
+}
+.hl-warmup-inner .hl-print {
+  grid-area:1/1/4/2; width:100%; height:auto; color:var(--print-paper); overflow:visible;
+  pointer-events:none;
+}
+.hl-print-disc { transform:translate(32px,32px); transition:transform 290ms var(--press-out); }
+.hl-print-wheel { transform-origin:30px 30px; transition:transform 480ms var(--press-out); }
+.hl-print-bar,.hl-print-loop { transition:transform 320ms var(--press-out); }
+.hl-print-bar:nth-child(2),.hl-print-loop:nth-child(2) { transition-delay:35ms; }
+.hl-print-bar:nth-child(3),.hl-print-loop:nth-child(3) { transition-delay:70ms; }
+.hl-map-rail .hl-warmup-card:has(.hl-card-hit:is(:hover,:focus-visible)) {
+  background:var(--lv-bg-subtle); border-block-color:var(--press-rule);
+  & .hl-print-disc { transform:translate(49px,32px); }
+  & .hl-print-wheel { transform:rotate(60deg); }
+  & .hl-print-bar { transform:translateY(-6px); }
+  & .hl-print-bar:nth-child(2) { transform:translateY(6px); }
+  & .hl-print-loop { transform:translateX(-5px); }
+}
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-head { grid-area:1/2; align-items:center; min-height:22px; }
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-card h2 { grid-area:2/2; margin:0; line-height:1.3; }
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-card p:not(.hl-legend) { grid-area:3/2; margin:0; line-height:1.48; align-self:start; }
+.dojo.hl-map-r6 .hl-map-rail .hl-map-warmup-details { grid-area:4/1/5/3; }
+.dojo.hl-map-r6 .hl-map-rail .hl-map-warmup-details summary { padding-block:4px; width:fit-content; }
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-today > span { display:none; }
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-today b { font-size:12px; color:var(--lv-accent); }
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-card .hl-warmup-clear { font-size:11px; padding:0; border:none; }
+.dojo.hl-map-r6 .hl-map-rail .hl-map-warmup-keys { margin-block-start:4px; }
+.dojo.hl-map-r6 .hl-map-rail .hl-warmup-card .hl-cof-strip { margin:0; }
+.dojo.hl-map-r6 .hl-map-track .hl-unit-card {
+  padding:10px 8px; gap:5px; transition:background-color 160ms var(--press-out),border-color 160ms var(--press-out);
+}
+.dojo.hl-map-r6 .hl-unit-card .hl-unit-state { border:0; color:var(--lv-text-muted); }
+.dojo.hl-map-r6 .hl-track-meter { background:var(--lv-border); }
+@media(max-width:1100px), (max-height:740px) {
+  .dojo.hl-map-r6 .hl-map-rail .hl-warmup-card { --print-size:clamp(40px,5.7vw,62px); padding:7px 3px; }
+  .dojo.hl-map-r6 .hl-map-rail .hl-warmup-inner { gap:2px 5px; grid-template-rows:19px minmax(26px,auto) minmax(31px,auto) auto; }
+  .dojo.hl-map-r6 .hl-map-rail .hl-print { grid-row:1/3; }
+  .dojo.hl-map-r6 .hl-map-rail .hl-warmup-card p:not(.hl-legend) { grid-column:1/-1; }
+  .dojo.hl-map-r6 .hl-map-rail .hl-warmup-kicker > span:not(.hl-warmup-clear) { display:none; }
+  .dojo.hl-map-r6 .hl-map-track .hl-unit-card { padding:5px 3px; gap:2px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .hl-print :is(.hl-print-disc,.hl-print-wheel,.hl-print-bar,.hl-print-loop) { transition:none; }
+  .hl-print .hl-print-disc { transform:translate(43px,32px) !important; }
+  .hl-print :is(.hl-print-wheel,.hl-print-loop,.hl-print-bar) { transform:none !important; }
+}
+.dojo.wu .wu-phrase .wu-labels { flex:0 0 36px; white-space:nowrap; }
+.dojo.wu .wu-phrase .wu-labels span { white-space:nowrap; line-height:inherit; min-height:0; }
+.dojo.wu .wu-phrase .wu-note > span, .dojo.wu .wu-phrase .wu-labels span { font-size:clamp(13px,1.1vw,18px); line-height:1.28; }
+.dojo.wu :is(.lp-track,.tt-keys) button[aria-pressed=true] {
+  background:var(--lv-accent-soft); color:var(--lv-accent); border-color:var(--press-rule);
+}
+.dojo.wu .lp-toggle:disabled { opacity:.55; cursor:not-allowed; }
+.dojo.wu .tt-card strong { font:400 clamp(15px,1.7vw,31px)/1.2 var(--hd-chord); }
+.dojo.hl .hl-drill-tabs button[aria-pressed=true],.dojo.hl .hl-shapes button[aria-pressed=true] {
+  color:var(--lv-accent); border-color:var(--press-rule); background:var(--lv-accent-soft);
+}
+.dojo.hl .hl-staff-head .hl-staff-caption { flex:1 0 auto; max-width:100%; }
+.dojo.hl .hl-staff .hl-staff-head { flex-wrap:wrap; }
+.hl-compare-dialog .hl-compare-row { grid-template-columns:minmax(0,1fr); gap:10px; }
+.hl-compare-dialog .hl-compare-row .hl-compare-example { background:none; border:0; border-top:1px solid var(--lv-border); padding:8px 0 0; border-radius:0; }
+.hl-compare-dialog .hl-compare-example .hl-compare-play { width:100%;display:flex;gap:12px; align-items:center; padding:0 6px; border:0; background:transparent; }
+.hl-compare-dialog .hl-compare-play .hl-compare-mark { color:var(--lv-accent); font:bold 18px/1 var(--lv-font-display); }
+.hl-compare-dialog .hl-compare-listen { margin-left:auto; border:1px solid var(--lv-border-strong); border-radius:3px; padding:4px 10px; white-space:nowrap; }
+.hl-compare-dialog .hl-compare-play:hover .hl-compare-listen { background:var(--press-hover); }
+.hl-compare-dialog .hl-compare-example .hl-compare-chords { display:flex; gap:6px; }
+.hl-compare-dialog .hl-compare-chords li { flex:1; min-width:0; }
+.hl-compare-dialog .hl-compare-chords .hl-compare-chord { width:100%; padding:4px; text-align:center; border-radius:0; border-bottom:1px solid var(--lv-border-strong); }
+@media(max-width:1000px){
+  .dojo.wu .wu-phrase .wu-labels { flex-basis:30px; }
+  .dojo.wu .wu-phrase[data-double] { gap:1px; }
+  .dojo.wu .wu-phrase[data-double] .wu-note { padding-inline:0; border-width:1px; }
+  .dojo.wu .wu-phrase[data-double] .wu-note strong { font-size:13px; letter-spacing:-.03em; }
+  .dojo.wu .lp-card-name span { font-size:11px; letter-spacing:-.02em; }
+  .dojo.hl[data-testid=harmony-lab-view] .hl-drill-label { display:none; }
+  .dojo.hl[data-testid=harmony-lab-view] .hl-drill-tabs[data-long-list] {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); flex:1 1 100%; gap:3px;
+  }
+  .dojo.hl[data-testid=harmony-lab-view] .hl-controls .hl-drill-tabs button { height:23px; min-height:23px; padding:1px 5px; }
+  .dojo.hl[data-testid=harmony-lab-view] .hl-controls { gap:3px 5px; }
+  .dojo.hl[data-testid=harmony-lab-view] .hl-staff .hl-staff-head { gap:1px 6px; }
+}
+
+.hl-audition { display:contents; }
+@media(max-width:900px) and (max-height:690px) {
+  .dojo.hl .hl-audition:not(:has(.hl-error,.hl-compare-locked)) {
+    display:flex; align-items:center; gap:6px;
+  }
+  .dojo.hl .hl-audition > :first-child:not(.hl-compare-entry) { flex:1; min-width:0; }
+  .dojo.hl .hl-audition .hl-compare-entry { flex:none; }
 }

@@ -12,9 +12,11 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
+    padding-bottom: var(--lv-space-2);
+    border-bottom: 1px solid var(--lv-border-strong);
   }
 
-  /* V410-01: × only closes the dialog; the played chords stay in the small window. */
+  /* Like Esc, × discards the unsaved history. The keep-playing action is separate. */
   .lv-live-import-close {
     display: inline-flex;
     width: 32px;
@@ -35,12 +37,14 @@
   .lv-live-import-title {
     margin: 0;
     color: var(--lv-text);
-    font-size: 18px;
+    font-family: var(--lv-font-display, Georgia, serif);
+    font-size: clamp(19px, 2.5vw, 26px);
     font-weight: 700;
+    line-height: 1.25;
   }
 
   .lv-live-import-text {
-    margin: -8px 0 0;
+    margin: 0;
     color: var(--lv-text-secondary);
     font-size: 13px;
   }
@@ -85,8 +89,9 @@
 
   .lv-live-import-summary {
     margin-left: auto;
-    color: var(--lv-text-secondary);
+    color: var(--lv-accent);
     font-size: 12px;
+    font-weight: 700;
     white-space: nowrap;
   }
 
@@ -102,15 +107,17 @@
   .lv-live-import-chord {
     display: flex;
     min-width: 0;
-    height: 44px;
-    align-items: center;
-    gap: 6px;
-    padding: 0 8px;
-    border: 1.5px solid transparent;
-    border-radius: var(--lv-radius-control);
+    min-height: 52px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 9px;
+    border: 1px solid var(--lv-border);
+    border-radius: var(--lv-radius-sm);
     background: var(--lv-well);
     color: var(--lv-text-secondary);
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 600;
     line-height: 1.3;
     text-align: left;
@@ -121,7 +128,7 @@
   }
 
   .lv-live-import-chord[data-in-range] {
-    border-color: rgb(66 216 198 / 35%);
+    border-color: color-mix(in srgb, var(--lv-accent) 42%, var(--lv-line));
     background: var(--lv-accent-soft);
     color: var(--lv-text);
   }
@@ -129,6 +136,10 @@
   .lv-live-import-chord[data-edge],
   .lv-live-import-chord[data-anchor] {
     border-color: var(--lv-accent);
+  }
+
+  .lv-live-import-chord[data-anchor] {
+    border-style: dashed;
   }
 
   .lv-live-import-chord-n {
@@ -143,6 +154,7 @@
   }
 
   .lv-live-import-chord > .lv-chordname {
+    max-width: 100%;
     overflow: hidden;
     min-width: 0;
     text-overflow: ellipsis;
@@ -209,6 +221,16 @@
     width: 100%;
   }
 
+  .lv-live-import-input[aria-invalid="true"] {
+    border-color: var(--lv-danger);
+  }
+
+  .lv-live-import-name-error {
+    margin: 0;
+    color: var(--lv-danger);
+    font-size: 12px;
+  }
+
   .lv-live-import-input:disabled {
     opacity: 0.5;
   }
@@ -223,27 +245,22 @@
     border-top: 1px solid var(--lv-line);
   }
 
-  .lv-live-import-actions-sep {
-    width: 1px;
-    height: 22px;
-    margin: 0 2px;
-    background: var(--lv-line);
-  }
-
   /* V410-01: the destructive way out is an outlined red button, not a quiet ghost. */
   .lv-live-import-discard {
-    border: 1px solid rgba(240, 106, 122, 0.42);
-    background: rgba(240, 106, 122, 0.06);
-    color: #f497a2;
+    margin-inline-start: auto;
+    border: 1px solid color-mix(in srgb, var(--lv-danger) 56%, var(--lv-line));
+    background: color-mix(in srgb, var(--lv-danger) 8%, var(--lv-surface));
+    color: color-mix(in srgb, var(--lv-danger) 65%, var(--lv-text));
   }
 
   .lv-live-import-discard:hover:not(:disabled) {
     border-color: var(--lv-danger);
-    background: rgba(240, 106, 122, 0.16);
-    color: #ffb8c0;
+    background: color-mix(in srgb, var(--lv-danger) 18%, var(--lv-surface));
+    color: var(--lv-text);
   }
 
   @media (max-width: 520px) {
+    .lv-live-import-discard { margin-inline-start: 0; }
     .lv-live-import-option {
       grid-template-columns: auto minmax(0, 1fr);
     }

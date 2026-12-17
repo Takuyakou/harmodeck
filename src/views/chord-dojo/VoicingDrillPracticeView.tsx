@@ -445,7 +445,7 @@ export function VoicingDrillPracticeView({ setId, onBack, initialKey, initialSta
         progress={<>
           <span data-testid="drill-progress">{stage === "see" ? "①" : "②"} <em>{lapNo}</em>周目 · <em>{round.index + 1}/{cards.length}</em></span>
           <span>記録 <em data-testid="drill-laps">{entry?.laps ?? 0}</em> 周</span>
-          {manual ? <span>秒数なし</span> : null}
+          {manual ? <small>計測なし</small> : null}
         </>} />
       <div className="dojo-endless-center dojo-drill-center">
         <PracticeConditions className="dojo-drill-bar" help={DRILL_HELP}>
@@ -504,7 +504,7 @@ export function VoicingDrillPracticeView({ setId, onBack, initialKey, initialSta
               label={`${each.label}（${each.degree}）${stage === "see" ? "を見る" : "を思い出す"}`}
               onPress={() => void playCard(index)} state={done ? "done" : current ? "current" : "todo"}
               hint={stage === "recall" && revealed.has(index) || undefined}
-              degree={each.degree} name={each.label} status={each.form ? `形${each.form}` : undefined} fn={fn?.kind||undefined} fnBorrowed={fn?.borrowedDominant}
+              rollPitches={shown(index)?[...each.left,...each.right]:undefined} degree={each.degree} name={each.label} status={each.form ? `形${each.form}` : undefined} fn={fn?.kind||undefined} fnBorrowed={fn?.borrowedDominant}
               mark={stage === "recall" && revealed.has(index) ? <span className="dojo-drill-hint-chip">ヒント</span> : undefined}
               notes={<><i>左</i> {shown(index) ? each.leftNames.join(" ") : "?"}<br /><i>右</i> {shown(index) ? each.rightNames.join(" ") : "?"}</>} />;
           })}</div>
@@ -523,6 +523,7 @@ export function VoicingDrillPracticeView({ setId, onBack, initialKey, initialSta
                   : round.phase === "running" ? `${round.index + 1} 枚目: ${card.label}（${card.degree}）${card.form ? ` 形${card.form}` : ""}`
                     : lapNote ? `1 周 ${lapNote}` : ""}
           </div>
+            {boardHidden ? <p className="dojo-drill-cover" data-testid="drill-cover">ヒント（Space）で今のカードの押さえ方と楽譜を確認できます。</p> : null}
           </PracticeGuide>
           <PracticeActions className="dojo-drill-actions">
             {round.phase === "idle" ? <button type="button" className="dojo-primary" data-testid="drill-start" disabled={view.busy} onClick={start}>始める</button> : null}
@@ -536,9 +537,8 @@ export function VoicingDrillPracticeView({ setId, onBack, initialKey, initialSta
 
       {!result ? <>
         <HeldCardBoard quiet snapshot={snapshot} left={card.left} right={card.right} keyHeight={layout.keyHeight} markScale={layout.markScale}
-          staffExtent={staffExtent} concealed={boardHidden} showFingering={false}
+          staffExtent={staffExtent} concealed={boardHidden} neutralKeyboardWhileConcealed showFingering={false}
           caption={manual ? "答えを見ながら弾いてください" : stage === "recall" ? undefined : "このカードの押さえ方"} />
-        {boardHidden ? <p className="dojo-drill-cover" data-testid="drill-cover">② 覚えて弾くでは、鍵盤と楽譜を隠しています。ヒント（Space）で今のカードの答えを見られます。</p> : null}
       </> : null}
       <PracticeSafeArea />
     </div>

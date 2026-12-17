@@ -18,13 +18,13 @@ export function runsDescription(model: CorrectionModel): string {
 }
 
 export function slotFor(card: CorrectionCard, timeline: readonly ChordTimelineItem[]): EditableChordSlot {
-  const item = timeline[card.timelineIndex]!;
+  const item = timeline[card.timelineIndex];
   return {
     id: card.id,
     position: { bar: card.bar, beat: card.beat, durationBeats: card.duration },
-    originalChord: item.chord,
+    originalChord: item?.chord ?? card.name,
     currentChord: card.name,
-    alternatives: item.alternatives,
+    alternatives: item?.alternatives ?? [],
     warnings: [],
     edited: card.nameSource !== "auto",
   };

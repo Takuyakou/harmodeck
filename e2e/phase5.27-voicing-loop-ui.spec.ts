@@ -27,7 +27,7 @@ async function chooseVoicingLoop(page: Page) {
   const sidebar = page.locator('[data-nav="voicing-loop"]');
   if (await sidebar.isVisible()) { await sidebar.click(); return; }
   await page.locator('[data-nav="chord-dojo"]').click();
-  await page.getByRole("tab", { name: "Voicing Loop" }).click();
+  await page.locator('[data-nav="voicing-loop"]').click();
 }
 
 test("P5.27 Voicing Loop route is keyboard-operable and overflow-safe at 320px", async ({ page, baseURL }) => {
@@ -36,12 +36,14 @@ test("P5.27 Voicing Loop route is keyboard-operable and overflow-safe at 320px",
   await openApp(page);
   await page.locator('[data-nav="chord-dojo"]').click();
 
-  const dojo = page.getByRole("tab", { name: "Chord Dojo" });
+  const dojo = page.locator('[data-nav="chord-dojo"]');
   await dojo.focus();
-  await page.keyboard.press("ArrowRight");
-  const voicingLoop = page.getByRole("tab", { name: "Voicing Loop" });
+  await page.keyboard.press("ArrowLeft");
+  const voicingLoop = page.locator('[data-nav="voicing-loop"]');
   await expect(voicingLoop).toBeFocused();
-  await expect(voicingLoop).toHaveAttribute("aria-selected", "true");
+  await expect(dojo).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Enter");
+  await expect(voicingLoop).toHaveAttribute("aria-current", "page");
   // V433-REL: U23 changed this on purpose: on a mode's inner screen the header's name is a button, so it is a span, not a <p>.
   await expect(page.getByRole("banner").locator(".lv-app-header-title").filter({ hasText: /^Voicing Loop$/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Cmaj7", exact: true }).first()).toBeVisible();

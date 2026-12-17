@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,selectDojoCategory,type MidiControl} from './helpers/p12';
 const output='p12-generated/dojo-long-hardening';
 async function list(page:Page){await openDojo(page,'no-midi&p104=dojo-long');await page.getByRole('button',{name:'自分の進行',exact:true}).click();await expect(page.locator('.dojo-saved-card')).toHaveCount(8);}
 const card=(page:Page,bars:number)=>page.locator('.dojo-saved-card').filter({has:page.locator('.dojo-saved-size',{hasText:`全${bars}小節`})});
@@ -11,7 +11,8 @@ for(const [width,height] of [[1168,764],[1280,720],[1920,1080],[1024,768],[768,9
  await expect(page.locator('#main-content').getByRole('spinbutton')).toHaveCount(0);
  await expect(page.locator('.dojo-saved-list')).not.toContainText('練習範囲1');
  await expect(card(page,4).locator('h2')).toHaveText('合成進行 4小節');
- await expect(card(page,12).locator('h2')).toContainText('ユーザー名 ambiguous-bass');
+ await expect(card(page,12).locator('h2')).toHaveText('合成進行 12小節');
+ await expect(card(page,12).locator('.dojo-saved-section')).toHaveText('ユーザー名 ambiguous-bass を含む進行');
  const geometry=()=>page.locator('.dojo-saved-list').evaluate(el=>({columns:getComputedStyle(el).gridTemplateColumns,overflow:document.documentElement.scrollWidth>innerWidth,cards:[...el.querySelectorAll('.dojo-saved-card')].map(c=>({width:c.getBoundingClientRect().width,overflow:c.scrollWidth>c.clientWidth})),buttons:[...el.querySelectorAll('button')].map(b=>b.scrollWidth>b.clientWidth)}));
  let measured=await geometry();expect(measured.overflow).toBe(false);expect(measured.cards.every(c=>!c.overflow)).toBe(true);expect(measured.buttons.some(Boolean)).toBe(false);
  await page.screenshot({path:`${output}/${width}-collapsed.png`,fullPage:true});
@@ -64,6 +65,7 @@ for(const rate of [20])test(`one chord moves one card (CPU ${rate}× slower)`,as
  test.setTimeout(120000);
  await openDojo(page);
  await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+ await selectDojoCategory(page, "jazz-form");
  const card=page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'ジャズブルース',exact:true})});
  await card.getByLabel('ジャズブルースのキー').selectOption(String(F));
  await card.getByRole('button', { name: / を練習する$/ }).click();

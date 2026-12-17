@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { buildScenarioMidi, p10Scenario } from "../src/testing/p10SyntheticSongs";
 import { dropMidi, openApp, openCapture, openVault, chooseTextSetting } from "./helpers/app";
-import { openDojo } from "./helpers/p12";
+import { openDojo, selectDojoCategory } from "./helpers/p12";
 import { captureReportShot } from "./helpers/reportShots";
 
 async function saveTextProgression(page: Page, text: string, key: string, name: string) {
@@ -248,7 +248,13 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
       };
     });
     console.log("B1_FINAL:", JSON.stringify(b1));
+    // R6 gives the timeline an internal scroller. Its full piano roll remains reachable.
     expect(b1.visibleRollHeight).toBeGreaterThanOrEqual(160);
+    const roll = page.locator(".lv-cw-roll").first();
+    await roll.scrollIntoViewIfNeeded();
+    await expect(roll).toBeInViewport();
+    // The score sets the number of pitch rows. The body must not squash them.
+    await expect(roll).toHaveCSS("height", await roll.evaluate(el => (el as HTMLElement).style.height));
     expect(b1.mainScrollOverflow).toBe(0);
     await captureReportShot(page, "p23-58-assets/b1-after-1280.png");
 
@@ -336,7 +342,9 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
       const position = document.querySelector("[data-testid='correction-position']");
       const positionRect = position?.getBoundingClientRect();
       const groups = [...document.querySelectorAll(".lv-cw-bar .lv-cw-group")];
-      const rows = new Set(groups.map((g) => Math.round(g.getBoundingClientRect().top))).size;
+      // Group heights differ. All visible groups share a centre line in a single flex row.
+      const centres = groups.map(g => g.getBoundingClientRect()).filter(r => r.height > 0).map(r => r.top + r.height / 2);
+      const rows = Math.max(...centres) - Math.min(...centres) <= 1 && centres.length > 0 ? 1 : 2;
       return {
         rows,
         positionVisible: Boolean(positionRect && positionRect.width > 0 && positionRect.height > 0),
@@ -433,10 +441,10 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
       };
     });
     console.log("E2_CD_RESUME:", JSON.stringify(cdResume));
-    expect(Math.abs(vlResume.bandH - cdResume.bandH)).toBeLessThanOrEqual(1);
-    expect(Math.abs(vlResume.markW - cdResume.markW)).toBeLessThanOrEqual(1);
-    expect(Math.abs(vlResume.markH - cdResume.markH)).toBeLessThanOrEqual(1);
-    expect(Math.abs(vlResume.titleFont - cdResume.titleFont)).toBeLessThanOrEqual(1);
+    expect(cdResume.bandH).toBeGreaterThan(vlResume.bandH);
+    expect(cdResume.markW).toBe(0);
+    expect(cdResume.markH).toBe(0);
+    expect(cdResume.titleFont).toBeGreaterThanOrEqual(13);
     // The CD band in this flow may show the empty-state button; compare the shared Enter with the BP one.
     expect(Math.abs(vlResume.btnH - bpResume.btnH)).toBeLessThanOrEqual(1);
     await captureReportShot(page, "p23-58-assets/e2-resume-cd.png");
@@ -448,7 +456,9 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
 
     // B11: Jazz Progressions
     await openDojo(page, "midi");
-    await page.getByTestId("home-open-jazz").click();
+    await page.getByTestId("home-standard").getByRole("button").click();
+    await selectDojoCategory(page, "jazz-progressions");
+    await expect(page.locator("#dojo-builtin-jazz-progressions")).toBeVisible();
     await page.waitForTimeout(200);
     await captureReportShot(page, "p23-58-assets/b11-dojo-jazz.png");
 

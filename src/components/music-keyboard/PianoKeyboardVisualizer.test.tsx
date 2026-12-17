@@ -2,7 +2,7 @@
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PianoKeyboardVisualizer, type PianoKeyboardVisualizerProps } from ".";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
@@ -251,5 +251,101 @@ describe("Dojo appearance: the height of the keys", () => {
     expect(container.querySelector("svg")!.getAttribute("viewBox")!.split(" ")[3]).toBe("208");
     expect(container.querySelector("[data-key-kind='white'] rect")!.getAttribute("height")).toBe("208");
     expect(container.querySelector("[data-key-kind='black'] rect")!.getAttribute("height")).toBe("130");
+  });
+});
+
+it("fills only idle revealed guides in studio, without replacing held or concealed states", () => {
+  const shown = renderKeyboard({ appearance: "dojo", studioGuideFill: true, guideNotes: [60, 61, 64],
+    leftHandGuideNotes: [60], rightHandGuideNotes: [61, 64], heldNotes: [64] });
+  expect(shown.querySelector('[data-midi-note="60"]')?.getAttribute("data-studio-guide")).toBe("left");
+  expect(shown.querySelector('[data-midi-note="61"]')?.getAttribute("data-studio-guide")).toBe("right");
+  expect(shown.querySelector('[data-midi-note="64"]')?.hasAttribute("data-studio-guide")).toBe(false);
+  expect(shown.querySelector('[data-midi-note="64"]')?.getAttribute("data-visual-state")).toBe("guide-and-held");
+  const hidden = renderKeyboard({ appearance: "dojo", studioGuideFill: true, showGuide: false, guideNotes: [60],
+    leftHandGuideNotes: [60] });
+  expect(hidden.querySelector("[data-studio-guide]")).toBeNull();
+});
+
+it("sizes opted-in Voicing fingers in physical pixels, preserving both hands and all 88 real keys", () => {
+  const measured=vi.spyOn(SVGSVGElement.prototype,"getBoundingClientRect").mockReturnValue(new DOMRect(30,515,708,74));
+  try {
+    const common:Partial<PianoKeyboardVisualizerProps>={
+      minMidiNote:21,maxMidiNote:108,layout:"wide-88",fillHeight:true,readableFingerLabels:true,
+      guideNotes:[48,49],leftHandGuideNotes:[48,49],rightHandGuideNotes:[48],
+      fingerLabels:new Map([[48,"L5/R1"],[49,"L4"]]),heldNotes:[48],sustainedNotes:[],
+      playAlongMarks:new Map([[48,"ok"]]),
+    };
+    const shown=renderKeyboard(common);
+    expect(shown.querySelectorAll("[data-midi-note]")).toHaveLength(88);
+    const dual=shown.querySelector('[data-midi-note="48"] [data-readable-finger="L5/R1"]')!;
+    const black=shown.querySelector('[data-midi-note="49"] [data-readable-finger="L4"]')!;
+    expect([...dual.querySelectorAll("tspan")].map(n=>n.textContent)).toEqual(["L5","R1"]);
+    expect(black.querySelector("text")!.getAttribute("font-size")).toBe("12");
+    expect(Number(black.querySelector("tspan")!.getAttribute("textLength"))).toBeLessThan(15*708/(52*24));
+    expect(shown.querySelector('[data-midi-note="48"] [data-play-along="ok"]')?.textContent).toBe("●");
+    expect(shown.querySelector('[data-midi-note="48"] title')?.textContent).toContain("L5/R1");
+    expect(renderKeyboard({...common,showGuide:false,concealNoteNames:true}).querySelector("[data-readable-finger], [data-finger-label], svg title")).toBeNull();
+    expect(renderKeyboard({...common,readableFingerLabels:false}).querySelector("[data-readable-finger]")).toBeNull();
+  } finally {
+    measured.mockRestore();
+  }
+});
+
+describe("black-key finger ink follows the studio guide face", () => {
+  const guide: Partial<PianoKeyboardVisualizerProps> = {
+    appearance: "dojo", studioGuideFill: true,
+    guideNotes: [60, 61, 62, 63, 66, 68],
+    leftHandGuideNotes: [60, 61, 66], rightHandGuideNotes: [62, 63, 68],
+    fingerLabels: new Map([[60, "L5"], [61, "L2"], [62, "R1"], [63, "R3"], [66, "L1"], [68, "R5"]]),
+    heldNotes: [], sustainedNotes: [],
+  };
+  const read = (view: HTMLElement, note: number) => {
+    const key = view.querySelector(`[data-midi-note="${note}"]`)!;
+    const finger = key.querySelector("[data-finger-label]");
+    return {
+      state: key.getAttribute("data-visual-state"), face: key.querySelector("rect")?.getAttribute("fill"),
+      fill: finger?.getAttribute("fill"), label: finger?.textContent, studio: key.getAttribute("data-studio-guide"),
+    };
+  };
+  function contrast(a: string, b: string) {
+    const luminance = (rgb: string) => {
+      const v = rgb.slice(1).match(/../g)!.map(c => parseInt(c, 16) / 255)
+        .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4);
+      return v[0] * .2126 + v[1] * .7152 + v[2] * .0722;
+    };
+    const values = [luminance(a), luminance(b)].sort((n, m) => n - m);
+    return (values[1] + .05) / (values[0] + .05);
+  }
+  it("makes both revealed black-key fingers readable while retaining pitch, hand and white-key ink", () => {
+    const view = renderKeyboard(guide);
+    for (const [note, hand, face, ink, label] of [
+      [61, "left", "#f59e0b", "#451a03", "L2"],
+      [63, "right", "#22d3ee", "#083344", "R3"],
+      [60, "left", "#f59e0b", "#451a03", "L5"],
+      [62, "right", "#22d3ee", "#083344", "R1"],
+    ] as const) {
+      expect(read(view, note)).toEqual({ state: "guide", studio: hand, face, fill: ink, label });
+      expect(contrast(face, ink)).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(read(view, 65)).toEqual({ state: "idle", studio: null, face: "#f4f2ed", fill: undefined, label: undefined });
+    expect(read(view, 70)).toEqual({ state: "idle", studio: null, face: "#202127", fill: undefined, label: undefined });
+  });
+
+  it("leaves unfilled guides, live input and sustain ink untouched and keeps hidden answers hidden", () => {
+    const ordinary = renderKeyboard({ ...guide, studioGuideFill: false });
+    expect(read(ordinary, 61)).toEqual({ state: "guide", studio: null, face: "#1a2230", fill: "#fef3c7", label: "L2" });
+    expect(read(ordinary, 63)).toEqual({ state: "guide", studio: null, face: "#1a2230", fill: "#cffafe", label: "R3" });
+    expect(read(ordinary, 60).fill).toBe("#451a03");
+    expect(read(ordinary, 62).fill).toBe("#083344");
+    const tinted = renderKeyboard({ ...guide, guideTint: true });
+    expect(read(tinted, 61)).toMatchObject({ studio: null, fill: "#fef3c7", face: "#202127" });
+    expect(read(tinted, 63)).toMatchObject({ studio: null, fill: "#cffafe", face: "#202127" });
+    const live = renderKeyboard({ ...guide, heldNotes: [66], sustainedNotes: [68], allowedPitchClasses: [6] });
+    expect(read(live, 66)).toEqual({ state: "guide-and-held", studio: null, face: "#4f7fd6", fill: "#fef3c7", label: "L1" });
+    expect(read(live, 68)).toEqual({ state: "guide-and-sustained", studio: null, face: "#202127", fill: "#cffafe", label: "R5" });
+    expect(live.querySelector('[data-midi-note="68"] line[stroke="#8bd7ff"]')).not.toBeNull();
+    const hidden = renderKeyboard({ ...guide, showGuide: false, concealNoteNames: true, heldNotes: [66], allowedPitchClasses: [6] });
+    expect(hidden.querySelectorAll("[data-finger-label], [data-answer-marker], [data-studio-guide], svg title")).toHaveLength(0);
+    expect(read(hidden, 66)).toMatchObject({ state: "held-correct", face: "#4f7fd6" });
   });
 });

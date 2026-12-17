@@ -31,7 +31,7 @@ async function homeWithTwoFiveOne(page: Page, text = "| Dm7 | G7 | Cmaj7 |") {
 
 const roll = (page: Page) => page.getByTestId("home-loop-roll");
 const play = (page: Page) => page.getByTestId("home-today-loop").getByRole("button", { name: "今日のループを再生" });
-const stop = (page: Page) => page.getByTestId("home-today-loop").getByRole("button", { name: "停止" }).first();
+const stop = (page: Page) => page.getByTestId("home-today-loop").getByRole("button", { name: "停止", exact: true });
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -45,7 +45,8 @@ test("Q1/Q6: the band sits right under the chord boxes, as wide as them, decorat
   expect(Math.abs(band.width - chips.width)).toBeLessThanOrEqual(1);
   expect(band.y - (chips.y + chips.height)).toBeGreaterThanOrEqual(0);
   expect(band.y - (chips.y + chips.height)).toBeLessThanOrEqual(12);
-  expect(band.height).toBeGreaterThanOrEqual(44);
+  // The adopted R6 desktop reference uses a 43px band, beneath the tall chord typography.
+  expect(band.height).toBeGreaterThanOrEqual(43);
   expect(band.height).toBeLessThanOrEqual(66);
   await expect(roll(page)).toHaveAttribute("aria-hidden", "true");
   expect(await roll(page).locator("button, a, input, [tabindex]").count()).toBe(0);
@@ -81,7 +82,7 @@ test("C3: the highest note is the top bar and the lowest note is the bottom bar"
   for (const note of notes.filter((item) => item.pitch === low)) expect(note.top).toBeCloseTo(Math.max(...tops), 0);
 });
 
-test("C4: ▶ shows a white line that moves left to right; stopping removes it", async ({ page }) => {
+test("C4: ▶ shows a playhead that moves left to right; stopping removes it", async ({ page }) => {
   await homeWithTwoFiveOne(page);
   const head = page.getByTestId("home-loop-roll-head");
   await expect(head).toHaveCount(0);
@@ -106,7 +107,7 @@ test("C4: with reduced motion there is no line; the notes of the sounding chord 
 });
 
 test("C6: four sizes, no sideways overflow, no serious or critical axe findings", async ({ page }) => {
-  // Eight chords, so the narrow widths hide some boxes (and the same cells).
+  // Two four-bar pages; the visible chord boxes and roll cells stay paired at every size.
   await homeWithTwoFiveOne(page, "| Dm7 | G7 | Cmaj7 | Am7 | Dm7 | G7 | Em7 | A7 |");
   for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [768, 640]] as const) {
     await page.setViewportSize({ width, height });
@@ -125,4 +126,46 @@ test("C6: four sizes, no sideways overflow, no serious or critical axe findings"
     const blocking = result.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
     expect(blocking.map((violation) => violation.id), `${width}x${height}`).toEqual([]);
   }
+});
+
+test("v5 record keeps a twelve-bar idea navigable in fixed four-bar pages", async ({ page }) => {
+  await homeWithTwoFiveOne(page, "| Dm7 | G7 | Cmaj7 | Am7 | Dm7 | G7 | Em7 | A7 | Dm7 | G7 | Cmaj7 | Cmaj7 |");
+  const today = page.getByTestId("home-today-loop");
+  await expect(today.getByTestId("home-loop-window")).toHaveText("1〜4小節");
+  await expect(today.locator(".lv-home-vinyl-face")).toHaveAttribute("aria-hidden", "true");
+  await expect(play(page).locator(".lv-tip")).toHaveCount(0);
+  const next = today.getByRole("button", { name: "次の4小節" });
+  await next.click();
+  await expect(today.getByTestId("home-loop-window")).toHaveText("5〜8小節");
+  await expect(roll(page).locator('[data-roll-chord="4"]')).toBeVisible();
+  await next.click();
+  await expect(today.getByTestId("home-loop-window")).toHaveText("9〜12小節");
+  await expect(today.locator("[data-home-loop-chord]")).toHaveCount(4);
+  await expect(today.locator('[data-home-loop-chord="11"]')).toBeVisible();
+  await expect(next).toBeDisabled();
+  await today.getByRole("button", { name: "前の4小節" }).click();
+  await expect(today.getByTestId("home-loop-window")).toHaveText("5〜8小節");
+  await page.setViewportSize({ width: 768, height: 640 });
+  await assertNoHorizontalOverflow(page);
+});
+
+test("v5 Home uses the common BPM and does not go back to the first chord on a tempo change", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await homeWithTwoFiveOne(page, "| Dm7 | G7 | Cmaj7 | Am7 |");
+  const common = page.getByTestId("global-bpm-value");
+  await expect(common).toHaveCount(1);
+  await common.click();
+  await page.getByTestId("global-bpm-popover").getByRole("button", { name: /^140/ }).click();
+  await expect(common).toHaveAttribute("aria-valuenow", "140");
+  await play(page).click();
+  const at = (index: number) => roll(page).locator(`[data-roll-chord="${index}"][data-current="true"]`);
+  await expect(at(1)).toBeVisible();
+  await common.focus();
+  await common.press("ArrowDown");
+  await expect(common).toHaveAttribute("aria-valuenow", "139");
+  await expect(stop(page)).toBeVisible();
+  await expect(at(1)).toBeVisible();
+  await expect(at(0)).toHaveCount(0);
+  await expect(at(2)).toBeVisible();
+  await stop(page).click();
 });

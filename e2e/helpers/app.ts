@@ -190,18 +190,14 @@ export async function capturePageErrors(page: Page): Promise<string[]> {
   return errors;
 }
 
-/**
- * P8.9-09b: the sidebar width animates after a toggle or a resize across 1200px; measure only
- * once it has settled. Two frames first so a pending media change has started the animation.
- */
-export async function waitForSidebarSettled(page: Page): Promise<void> {
+/** The top navigation stays in place while its underline or the work area animates. */
+export async function waitForNavigationSettled(page: Page): Promise<void> {
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await expect(page.locator("[data-sidebar-animating]")).toHaveCount(0);
-  await expect.poll(() => page.locator("[data-sidebar]").evaluate((aside) => {
-    const target = aside.getAttribute("data-sidebar") === "collapsed" ? 64 : 232;
-    return Math.round(aside.getBoundingClientRect().width) === target;
-  })).toBe(true);
+  await expect(page.getByRole("navigation", { name: "メインメニュー" })).toBeVisible();
 }
+
+/** Compatibility name used by older route-geometry checks. */
+export const waitForSidebarSettled = waitForNavigationSettled;
 
 /** P23-25: the five practices are opened from the home's cards (the 5-button bar is gone). */
 /** P23-62: the screen names are Japanese now; the old English names stay here so older specs still find a card. */
@@ -243,7 +239,7 @@ export async function dialogButtons(dialog: Locator): Promise<{ text: string; bo
     const style = getComputedStyle(button);
     const clear = (colour: string) => colour === "transparent" || /^rgba\(.*,\s*0\)$/.test(colour);
     const hasBorder = parseFloat(style.borderTopWidth) > 0 && style.borderTopStyle !== "none" && !clear(style.borderTopColor);
-    return { text: button.textContent ?? "", border: style.borderTopColor, background: style.backgroundColor, weight: style.fontWeight, visible: hasBorder || !clear(style.backgroundColor) };
+    return { text: button.textContent ?? "", border: style.borderTopColor, background: style.backgroundColor, weight: style.fontWeight, visible: hasBorder || style.boxShadow.includes("inset") || !clear(style.backgroundColor) };
   }));
 }
 
@@ -253,8 +249,11 @@ export async function dialogButtons(dialog: Locator): Promise<{ text: string; bo
  */
 export async function openSavedProgressionInVoicingLoop(page: Page, name: string): Promise<Locator> {
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row", { hasText: name }).first().click();
-  await page.getByRole("button", { name: /Voicing Loop\s*で弾く/ }).click();
+  const row = page.locator(".lv-vault-row", { hasText: name }).first();
+  // A second click on the selected progression opens its editor.
+  if (await row.getAttribute("data-selected") !== "true") await row.locator(".lv-vault-progression").click();
+  await expect(row).toHaveAttribute("data-selected", "true");
+  await page.getByTestId("vault-preview").getByRole("button", { name: /Voicing Loop\s*で弾く/ }).click();
   const workspace = page.getByTestId("voicing-loop-workspace");
   await expect(workspace).toBeVisible();
   return workspace;

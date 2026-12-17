@@ -5,7 +5,7 @@ import type { AppCopy } from "../i18n";
 import type { defaultVaultStore } from "../store/defaultVaultStore";
 import { readableBackupDate } from "../views/SettingsView";
 import { ProblemBackupRow, ProblemPanel } from "./ProblemPanel";
-import { LoadingState } from "./ui";
+import { Button } from "./ui";
 
 /** P23-30 P4: the rotating automatic backup (`data-20261111-0930.json`) or a name somebody chose. */
 const AUTOMATIC_BACKUP_NAME = /^data-\d{8}-\d{4}\.json$/;
@@ -29,6 +29,8 @@ export function StartupState({
   readonly,
   error,
   requestRestoreBackup,
+  openDataSettings,
+  retryLoad,
   copy,
 }: {
   loadStatus: string;
@@ -36,14 +38,28 @@ export function StartupState({
   readonly: ReturnType<typeof defaultVaultStore.getState>["readonly"];
   error?: string;
   requestRestoreBackup: (backupName: string) => void;
+  openDataSettings?: () => void;
+  retryLoad?: () => void;
   copy: AppCopy;
 }) {
   if (loadStatus === "loading" || loadStatus === "idle") {
     return (
-      <div className="lv-startup" data-testid="startup-loading">
-        <img src="/loop-vault-icon.svg" alt="" width="56" height="56" className="lv-startup-logo" />
-        <LoadingState label={copy.startup.loadingTitle} description={copy.startup.loadingBody} />
-        <span className="lv-startup-loading-bar" aria-hidden="true"><i /></span>
+      <div className="lv-startup lv-startup-loading" data-testid="startup-loading">
+        <svg viewBox="0 0 160 160" className="lv-startup-record" aria-hidden="true" focusable="false">
+          <rect width="160" height="160" fill="var(--lv-surface-raised)" />
+          <circle cx="80" cy="80" r="73" fill="#121614" />
+          {Array.from({ length: 15 }, (_, i) => (
+            <circle cx="80" cy="80" r={27 + i * 3} key={i} stroke={i % 4 === 0 ? "currentColor" : "#586b60"}
+              strokeWidth="1" fill="none" opacity={i % 4 === 0 ? 1 : .5} strokeDasharray="124 72" transform={`rotate(${i * 4} 80 80)`} />
+          ))}
+          <circle cx="80" cy="80" r="24" fill="currentColor" />
+          <circle cx="80" cy="80" r="4" fill="var(--lv-bg)" />
+        </svg>
+        <div className="lv-startup-loading-copy" role="status" aria-live="polite" aria-atomic="true">
+          <h2>{copy.startup.loadingTitle}</h2>
+          <p>{copy.startup.loadingBody}</p>
+          <span className="lv-startup-loading-bar" aria-hidden="true"><i /></span>
+        </div>
       </div>
     );
   }
@@ -51,7 +67,7 @@ export function StartupState({
     <div className="lv-startup" data-testid="startup-state">
       <div className="w-full max-w-2xl">
         {loadStatus === "recovery" && recovery ? (
-          <RecoveryPanel recovery={recovery} copy={copy} requestRestoreBackup={requestRestoreBackup} />
+          <RecoveryPanel recovery={recovery} copy={copy} requestRestoreBackup={requestRestoreBackup} openDataSettings={openDataSettings} />
         ) : null}
         {loadStatus === "readonly" && readonly ? (
           <ProblemPanel
@@ -72,7 +88,9 @@ export function StartupState({
             data={copy.startup.errorData}
             next={copy.startup.errorNext}
             details={error ?? copy.startup.unknownError}
-          />
+          >
+            {retryLoad ? <Button variant="primary" data-testid="startup-retry-load" onClick={retryLoad}>{copy.startup.retryLoad}</Button> : null}
+          </ProblemPanel>
         ) : null}
       </div>
     </div>
@@ -83,19 +101,22 @@ function RecoveryPanel({
   recovery,
   copy,
   requestRestoreBackup,
+  openDataSettings,
 }: {
   recovery: NonNullable<ReturnType<typeof defaultVaultStore.getState>["recovery"]>;
   copy: AppCopy;
   requestRestoreBackup: (backupName: string) => void;
+  openDataSettings?: () => void;
 }) {
   const backups = newestFirst(recovery.backups);
+  const migrationRecovery = recovery.kind === "migration-recovery";
   return (
     <ProblemPanel
       tone="warning"
       title={copy.startup.recoveryTitle}
-      description={copy.startup.recoveryDesc}
-      what={recovery.kind === "migration-recovery" ? recovery.message : copy.startup.recoveryWhat}
-      data={copy.startup.recoveryData}
+      description={backups.length > 0 ? copy.startup.recoveryDesc : ""}
+      what={migrationRecovery ? recovery.message : copy.startup.recoveryWhat}
+      data={migrationRecovery ? copy.startup.recoveryMigrationData : copy.startup.recoveryData}
       next={backups.length > 0
         ? copy.startup.recoveryNextWithBackups
         : `${copy.startup.recoveryNextNoBackups}${copy.startup.recoveryNextFallback}`}
@@ -118,17 +139,21 @@ function RecoveryPanel({
           })}
         </ul>
       ) : (
-        <p className="text-sm text-[var(--lv-text-muted)]">{copy.startup.noBackups}</p>
+        openDataSettings ? <div className="grid justify-items-start"><OpenDataSettings onOpen={openDataSettings} /></div> : null
       )}
     </ProblemPanel>
   );
 }
 
+function OpenDataSettings({ onOpen }: { onOpen: () => void }) {
+  return <Button type="button" variant="primary" size="sm" onClick={onOpen}>設定のデータを開く</Button>;
+}
+
 /** What happened, that nothing was deleted, and what to do next. The recovery itself is unchanged. */
-export function QuarantineNotice({ count, copy }: { count: number; copy: AppCopy }) {
+export function QuarantineNotice({ count, copy, openDataSettings }: { count: number; copy: AppCopy; openDataSettings?: () => void }) {
   if (count === 0) return null;
   return (
-    <div className="mb-4">
+    <div className="lv-quarantine-notice mb-4">
       <ProblemPanel
         tone="warning"
         title="読み込めない記録を隔離しました"
@@ -137,7 +162,9 @@ export function QuarantineNotice({ count, copy }: { count: number; copy: AppCopy
         data={copy.startup.quarantineData}
         next={copy.startup.quarantineNext}
         compact
-      />
+      >
+        {openDataSettings ? <OpenDataSettings onOpen={openDataSettings} /> : null}
+      </ProblemPanel>
     </div>
   );
 }

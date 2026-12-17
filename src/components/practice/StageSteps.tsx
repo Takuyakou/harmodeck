@@ -20,13 +20,15 @@ export interface StageStep {
 
 const MARK_DONE = "✓";
 
-export function StageSteps({ steps, label, disabled = false, testId }: {
+export function StageSteps({ steps, label, disabled = false, testId, selectedStep }: {
   readonly steps: readonly StageStep[];
   readonly label: string;
   readonly disabled?: boolean;
   readonly testId?: string;
+  /** Optional active step independent of completion; a completed step still gets its checkmark. */
+  readonly selectedStep?: number;
 }) {
-  const current = steps.find((step) => step.state === "current");
+  const current = selectedStep ?? steps.find((step) => step.state === "current")?.n;
   const options: SegmentOption<string>[] = steps.map((step) => ({
     value: String(step.n),
     label: (
@@ -44,7 +46,7 @@ export function StageSteps({ steps, label, disabled = false, testId }: {
     <SegmentedControl
       className="lv-stage-steps"
       label={label}
-      value={current === undefined ? undefined : String(current.n)}
+      value={current === undefined ? undefined : String(current)}
       options={options}
       onChange={(value) => {
         const chosen = steps.find((step) => String(step.n) === value);

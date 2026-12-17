@@ -7,8 +7,8 @@ import { openSyntheticBass } from "./helpers/bass-ui";
  * V430-FIX1b §3-2/§3-3: the Bass practice stage keeps its shape while お手本 plays, and the result head says
  * plainly whether everything matched.
  *
- * §3-2: the round button and the lane keep their top through 押す前 / 鳴っている間 / 鳴り終わった後 (both the
- * automatic stop and 「■ で止める」). While it plays, the button is the rose stop shape at 68×68.
+ * §3-2: the outlined play button and the lane keep their top through 押す前 / 鳴っている間 / 鳴り終わった後 (both the
+ * automatic stop and 「■ で止める」). While it plays, the stop button keeps the same 42px height with a rose outline.
  * §3-3: 度数 shows the 全部合いました band for a perfect take, よく合っています at 3/4, and no band at 1/4;
  * ルートの動き shows the green 正解 band for a right first answer and the rose ちがいます band for a wrong one.
  *
@@ -51,11 +51,11 @@ interface Tops { readonly button: number; readonly lane: number; }
 async function tops(page: Page, mode: Mode): Promise<Tops> {
   const button = await playButton(page, mode).boundingBox();
   const lane = await laneOf(page, mode).boundingBox();
-  if (!button || !lane) throw new Error(`${mode}: the round button and the lane are both on screen`);
+  if (!button || !lane) throw new Error(`${mode}: the outlined play button and the lane are both on screen`);
   return { button: round(button.y), lane: round(lane.y) };
 }
 
-/** The playing shape: the pressed state, the rose background and the unchanged 68×68. */
+/** The playing shape: the pressed state, the rose background and the unchanged control height. */
 interface PlayingShape {
   readonly pressed: string | null;
   readonly background: string;
@@ -77,7 +77,7 @@ async function playingShape(page: Page, mode: Mode): Promise<PlayingShape> {
 }
 
 for (const mode of MODES) {
-  test(`§3-2 ${PRACTICE[mode].name}: the round button and the lane keep their place while お手本 plays`, async ({ page }) => {
+  test(`§3-2 ${PRACTICE[mode].name}: the outlined play button and the lane keep their place while お手本 plays`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openMode(page, mode);
@@ -112,7 +112,7 @@ for (const mode of MODES) {
       ["自動で止まった後", autoStopped],
       ["■ で止めた後", manuallyStopped],
     ] as const).flatMap(([label, point]) => [
-      ...(Math.abs(point.button - before.button) > 0.5 ? [`${label}: the round button moved ${round(point.button - before.button)}px`] : []),
+      ...(Math.abs(point.button - before.button) > 0.5 ? [`${label}: the outlined play button moved ${round(point.button - before.button)}px`] : []),
       ...(Math.abs(point.lane - before.lane) > 0.5 ? [`${label}: the lane moved ${round(point.lane - before.lane)}px`] : []),
     ]);
     expect(moved, `${mode}: measured ${JSON.stringify(measured)}`).toEqual([]);
@@ -120,7 +120,7 @@ for (const mode of MODES) {
     const wrongShape = [
       ...(shape.pressed !== "true" ? [`aria-pressed is ${String(shape.pressed)}, not "true"`] : []),
       ...(shape.background !== "rgb(43, 29, 40)" ? [`the background is ${shape.background}, not #2b1d28`] : []),
-      ...(shape.width !== 68 || shape.height !== 68 ? [`the button is ${shape.width}×${shape.height}, not 68×68`] : []),
+      ...(shape.width < 146 || shape.height !== 42 ? [`the button is ${shape.width}×${shape.height}, expected at least 146×42`] : []),
     ];
     expect(wrongShape, `${mode}: the playing shape is ${JSON.stringify(shape)}`).toEqual([]);
   });
@@ -172,7 +172,9 @@ async function expectVerdict(page: Page, verdict: "perfect" | "good", words: str
   // Above the numbers.
   const bandBox = (await band.boundingBox())!;
   const bigBox = (await page.getByTestId("bp-result-big").boundingBox())!;
-  expect(bandBox.y + bandBox.height, `the ${verdict} band sits above the numbers`).toBeLessThanOrEqual(bigBox.y + 0.5);
+  const above = bandBox.y + bandBox.height <= bigBox.y + 0.5;
+  const beside = bandBox.x + bandBox.width <= bigBox.x + 0.5;
+  expect(above || beside, verdict + " verdict precedes the score without overlap").toBe(true);
   expect(await verdictBand(page).locator("svg").count(), "the band carries its mark").toBe(1);
 }
 

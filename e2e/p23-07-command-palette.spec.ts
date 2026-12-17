@@ -75,6 +75,10 @@ test("E4 typing a name lists the progression and Enter opens its page", async ({
   await page.keyboard.press("Control+k");
   await searchInput(page).fill("夜");
   await expect(page.locator('[data-palette-section="progression"]')).toContainText("夜のループ");
+  await expect(chosen(page)).toHaveCSS("display", "grid");
+  await expect(chosen(page)).not.toHaveCSS("box-shadow", "none");
+  await expect(chosen(page).locator(".lv-palette-item-detail")).toHaveCSS("text-align", "end");
+  await expect(searchInput(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(palette(page)).toHaveCount(0);
   await expect(page.locator("[data-progression-detail-view]")).toContainText("夜のループ");
@@ -138,8 +142,8 @@ test("E9 Ctrl+K does nothing while a confirmation is open", async ({ page }) => 
   await openApp(page);
   await saveProgression(page, "夜のループ", "Dm7 | G7 | Cmaj7 | A7");
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row").first().click();
-  await page.getByTestId("vault-preview-delete").click();
+  await page.locator(".lv-vault-row").first().click({ button: "right" });
+  await page.getByText("進行を削除", { exact: true }).last().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Control+k");
   await expect(palette(page)).toHaveCount(0);

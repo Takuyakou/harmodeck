@@ -1,3 +1,5 @@
+import { X } from "lucide-react";
+import { IconButton } from "../../../components/ui";
 import { Chip, Popover, Select } from "../../../components/ui/controls";
 import { SegmentedControl } from "../../../components/ui/controls";
 import { useClaimMidiMonitor } from "../../../audio/midiMonitorClaims";
@@ -5,7 +7,7 @@ import { MidiBassLibraryView } from "../midi/LibraryView";
 import "./bassPractice.css";
 import "./bassPracticeHome.css";
 import { EchoPracticeFrame } from "./EchoPracticeFrame";
-import { StageToolsSlot } from "../stage/Stage";
+import { StageFretboard, StageIdentification, StageToolsSlot } from "../stage/Stage";
 import { useRecordChannel } from "../recording/application/recordChannelStore";
 import { RetainedTakesPanel } from "../recording/ui/RetainedTakesPanel";
 import { useEffect, useRef, useState, type ComponentProps } from "react";
@@ -20,7 +22,8 @@ import {
 import type { ChordContextHistoryEntry, RootMotionHistoryEntry, RootMotionNoteCount, RhythmPracticeAttempt, SourceBasslineHistoryEntry, SourceBasslineWindowBars, VaultChordContextSnapshot } from "../domain";
 import type { VaultPickerCandidateView, VaultSourceBasslineCandidateView } from "../application/vaultPickerCandidates";
 import { BassPracticeView, type DegreeUiSettings } from "./BassPracticeView";
-import { BassPracticeHome, BASS_HOME_MODE_NAMES, type BassHomeMode } from "./BassPracticeHome";
+import { BassKeyboardHelp } from "./BassKeyboardHelp";
+import { BassPracticeHome, BassSleeve, BASS_HOME_MODE_NAMES, type BassHomeMode } from "./BassPracticeHome";
 import { bassHomeData } from "../application/bassHomeData";
 import { useMidiBassActivity } from "../midi/useActivity";
 import type { PracticeFileV2 } from "../infra/repository/practiceRepository";
@@ -63,18 +66,28 @@ const CHANNEL_LABELS = { auto: "自動", left: "左 / 入力1", right: "右 / �
 /** P23-62: 「入力 自動」 — which input channel the take records, and the takes kept with 「録音を残す」. */
 function InputChip() {
   const [channel, setChannel] = useRecordChannel();
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLSpanElement>(null);
+  const close = () => { setOpen(false); trigger.current?.querySelector("button")?.focus(); };
   return (
-    <Popover label="録音の入力" trigger={(props) => <Chip {...props} data-testid="bass-input-chip">入力 {CHANNEL_LABELS[channel]}</Chip>}>
-      <div className="bp-tools-panel">
-        <label>入力のチャンネル
+    <span ref={trigger}><Popover label="録音の入力" className="bass-input-popover" open={open} onOpenChange={setOpen}
+      trigger={(props) => <Chip {...props} data-testid="bass-input-chip">入力 {CHANNEL_LABELS[channel]}</Chip>}>
+      <div className="bass-input-menu">
+        <header className="bass-input-menu-head">
+          <h2>録音の入力</h2>
+          <IconButton size="sm" label="録音の入力を閉じる" onClick={close}><X size={15} /></IconButton>
+        </header>
+        <section className="bass-input-settings" aria-label="入力設定">
+        <label>入力チャンネル
           <Select aria-label="入力チャンネル" value={channel} onChange={(event) => setChannel(event.target.value as keyof typeof CHANNEL_LABELS)}>
             {(Object.keys(CHANNEL_LABELS) as (keyof typeof CHANNEL_LABELS)[]).map((value) => <option key={value} value={value}>{CHANNEL_LABELS[value]}</option>)}
           </Select>
         </label>
-        <p>ベースはオーディオインターフェースからつなぎます。伴奏やクリックが録音に入らないよう、ヘッドホンで聴いてください。録音は判定にだけ使い、「録音を残す」を押した時だけ保存します。</p>
-        <RetainedTakesPanel />
+        <p>オーディオインターフェースにつなぎ、伴奏やクリックはヘッドホンで聴いてください。録音は判定にだけ使い、「録音を残す」を押した時だけ保存します。</p>
+        </section>
+        <RetainedTakesPanel showWhenEmpty />
       </div>
-    </Popover>
+    </Popover></span>
   );
 }
 
@@ -89,18 +102,6 @@ const MODE_INFO: Record<Mode, { readonly badge: string; readonly description: st
 };
 
 /**
- * P23-62/P23-63: 「?」 in the band — each staged practice's own keys. 1–4 is a rating (度数・リズム・ルートの動き
- * only), T transfers to another key (度数 only), and コード進行のベース records and advances with N.
- */
-const STAGE_KEYS: Partial<Record<Mode, string>> = {
-  degree: "Space 聴く・止める · H ヒント · R 録って弾く・録り直す · Esc 止める · 1–4 評価を変える · N 次へ · T 別のキーで",
-  rhythm: "Space 聴く・止める · H ヒント · R 録って弾く・録り直す · Esc 止める · 1–4 評価を変える · N 次へ",
-  "root-motion": "Space 聴く・止める · H ヒント · R 録って弾く・録り直す · Esc 止める · 1–4 評価を変える · N 次へ",
-  bassline: "Space 聴く・お手本 · H ヒント · R 録って弾く・録り直す · Esc 止める · N 記録して次へ",
-  midi: "Space 聴く・止める · R 録って弾く・もう一度 · Esc 止める · N 次の区間",
-};
-
-/**
  * Keep enabled mode views mounted while switching tabs.  Degree Echo owns a
  * live Practice session, so unmounting it merely to reveal another mode would
  * incorrectly mark that session abandoned.
@@ -111,6 +112,7 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
   useClaimMidiMonitor();
   const [instrument, setInstrument] = useState<DegreeUiSettings>(() => ({ stringCount: degreeProps.initialSettings?.stringCount ?? 4, handedness: degreeProps.initialSettings?.handedness ?? "right", fretRange: degreeProps.initialSettings?.fretRange ?? { min: 0, max: 12 }, singEnabled: degreeProps.initialSettings?.singEnabled ?? true, singingReferenceMode: degreeProps.initialSettings?.singingReferenceMode ?? "auto" }));
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsTrigger = useRef<HTMLSpanElement>(null);
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const [settingsError, setSettingsError] = useState<string>();
   const sharedSettings = { ...degreeProps.initialSettings, ...instrument, version: 1 as const, sessionTargetCount: degreeProps.initialSettings?.sessionTargetCount ?? 8 };
@@ -156,6 +158,33 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
     homeRequestRef.current = homeRequest;
     setShowHome(true);
   }, [homeRequest]);
+  const instrumentSettings = <fieldset className="bass-instrument-options"><legend>楽器 <small>すべての練習で共通</small></legend>
+        <div className="bass-instrument-preview" data-testid="bass-instrument-preview">
+          <StageFretboard {...instrument} dots={[{ midiNote: 38, label: "D" }, { midiNote: 43, label: "G" }, { midiNote: 45, label: "A" }]} />
+        </div>
+        <div className="bass-instrument-option">弦数<SegmentedControl
+          label="共通の弦数"
+          value={String(instrument.stringCount)}
+          options={[{ value: "4", label: "4 弦" }, { value: "5", label: "5 弦" }]}
+          onChange={(value) => void changeSettings({ ...instrument, stringCount: Number(value) === 5 ? 5 : 4 })}
+        /></div>
+        <div className="bass-instrument-option">利き手<SegmentedControl<"right" | "left">
+          label="共通の利き手"
+          value={instrument.handedness}
+          options={[{ value: "right", label: "右利き" }, { value: "left", label: "左利き" }]}
+          onChange={(handedness) => void changeSettings({ ...instrument, handedness })}
+        /></div>
+        <div className="bass-instrument-option">フレット<SegmentedControl
+          label="共通のフレット範囲"
+          value={`${instrument.fretRange.min}-${instrument.fretRange.max}`}
+          options={[{ value: "0-7", label: "0〜7" }, { value: "0-12", label: "0〜12" }, { value: "5-17", label: "5〜17" }]}
+          onChange={(value) => {
+            const [min, max] = value.split("-").map(Number);
+            void changeSettings({ ...instrument, fretRange: { min: min ?? 0, max: max ?? 12 } });
+          }}
+        /></div>
+        <button type="button" onClick={() => { setSettingsOpen(false); settingsTrigger.current?.querySelector("button")?.focus(); }}>閉じる</button>
+      </fieldset>;
   if (!degreeEnabled && !rhythmEnabled && !basslineEnabled && !rootMotionEnabled && !midiEnabled) return null;
 
   return (
@@ -166,6 +195,7 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
           modes={enabledModes}
           info={homeData.info}
           {...(homeData.resume ? { resume: homeData.resume } : {})}
+          settingsError={settingsError}
           instrument={instrument}
           onInstrumentChange={(next) => void changeSettings({ ...sharedSettings, ...next })}
           week={homeData.week}
@@ -174,6 +204,7 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
         />
       </div>
       <StageToolsSlot value={toolsSlot}>
+      <StageIdentification value={mode === "midi" ? null : { title: BASS_HOME_MODE_NAMES[mode], art: <BassSleeve mode={mode} /> }}>
       <div className="bass-stage" hidden={showHome}>
         <header className="bass-modebar">
           <button type="button" className="bass-mode-back" onClick={() => setShowHome(true)}>‹ Bass Practice</button>
@@ -185,45 +216,21 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
             {/* P23-62: the open practice's own chips (条件) are drawn here by <StageTools>. */}
             <span ref={setToolsSlot} className="bass-mode-slot" />
             {STAGE_MODES.has(mode) ? <InputChip /> : null}
-            <Chip aria-expanded={settingsOpen} onClick={() => setSettingsOpen(!settingsOpen)}>{STAGE_MODES.has(mode) ? "" : "⚙ "}{instrument.stringCount}弦・{instrument.handedness === "right" ? "右利き" : "左利き"}・{instrument.fretRange.min}〜{instrument.fretRange.max}{STAGE_MODES.has(mode) ? "" : "フレット"}</Chip>
-            <Popover label="キー操作" trigger={props => <Chip {...props} aria-label="キー操作">?</Chip>}>
-              {STAGE_MODES.has(mode)
-                ? <p className="text-xs" data-stage-keys>{STAGE_KEYS[mode]}</p>
-                : <p className="text-xs">Space 聴く / 停止 · R 録音 · H ヒント · 1–4 自己評価 · N 次へ · Esc 停止（各練習の既存操作を優先）</p>}
-            </Popover>
+            <span ref={settingsTrigger}><Popover label="共通の設定" className="bass-instrument-popover" open={settingsOpen} onOpenChange={setSettingsOpen}
+              trigger={(props) => <Chip {...props} data-testid="bass-instrument-settings">{instrument.stringCount}弦・{instrument.handedness === "right" ? "右利き" : "左利き"}・{instrument.fretRange.min}〜{instrument.fretRange.max}</Chip>}>
+              {instrumentSettings}
+            </Popover></span>
+            <BassKeyboardHelp mode={mode} />
           </div>
         </header>
-      {settingsOpen ? <fieldset className="flex flex-wrap items-center gap-3 rounded border p-3"><legend>共通の設定</legend>
-        <div className="inline-flex items-center gap-2">弦数<SegmentedControl
-          label="共通の弦数"
-          value={String(instrument.stringCount)}
-          options={[{ value: "4", label: "4 弦" }, { value: "5", label: "5 弦" }]}
-          onChange={(value) => void changeSettings({ ...instrument, stringCount: Number(value) === 5 ? 5 : 4 })}
-        /></div>
-        <div className="inline-flex items-center gap-2">利き手<SegmentedControl<"right" | "left">
-          label="共通の利き手"
-          value={instrument.handedness}
-          options={[{ value: "right", label: "右利き" }, { value: "left", label: "左利き" }]}
-          onChange={(handedness) => void changeSettings({ ...instrument, handedness })}
-        /></div>
-        <div className="inline-flex items-center gap-2">フレット<SegmentedControl
-          label="共通のフレット範囲"
-          value={`${instrument.fretRange.min}-${instrument.fretRange.max}`}
-          options={[{ value: "0-7", label: "0〜7" }, { value: "0-12", label: "0〜12" }, { value: "5-17", label: "5〜17" }]}
-          onChange={(value) => {
-            const [min, max] = value.split("-").map(Number);
-            void changeSettings({ ...instrument, fretRange: { min: min ?? 0, max: max ?? 12 } });
-          }}
-        /></div>
-        <button type="button" onClick={() => setSettingsOpen(false)}>閉じる</button>
-      </fieldset> : null}
-      {settingsError ? <p role="alert">{settingsError}</p> : null}
+      {settingsError ? <p role="alert" className="bass-settings-error">{settingsError}</p> : null}
       {degreeEnabled ? <div className="bass-mode-panel" hidden={mode !== "degree"}><EchoPracticeFrame active={mode === "degree" && !showHome} rail={false}><BassPracticeView {...degreeProps} initialSettings={sharedSettings} onSettingsChange={changeSettings} /></EchoPracticeFrame></div> : null}
       {mode === "rhythm" && rhythmEnabled ? <div className="bass-mode-panel"><EchoPracticeFrame rail={false} active={!showHome}><RhythmPracticeView onAttemptCompleted={onRhythmAttemptCompleted} /></EchoPracticeFrame></div> : null}
       {mode === "root-motion" && rootMotionEnabled ? <div className="bass-mode-panel"><EchoPracticeFrame rail={false} active={!showHome}><RootMotionPracticeView initialSettings={sharedSettings} vaultSnapshots={chordContextEnabled ? (chordContextSnapshot ? [chordContextSnapshot, ...(chordContextSnapshots ?? []).filter((snapshot) => snapshot.signature !== chordContextSnapshot.signature)] : chordContextSnapshots) : undefined} onHistoryRecorded={onRootMotionHistoryRecorded} onNoteCountChange={onRootMotionNoteCountChange} /></EchoPracticeFrame></div> : null}
       {mode === "bassline" && basslineEnabled ? <div className="bass-mode-panel"><EchoPracticeFrame rail={false} active={!showHome}><BasslinePracticeView instrument={instrument} initialWindowBars={degreeProps.initialSettings?.sourceBasslineWindowBars} chordContextSnapshot={enabledChordContextSnapshot} resolveSavedChordNotes={resolveSavedChordNotes} chordContextSnapshots={chordContextEnabled ? chordContextSnapshots : undefined} vaultPickerCandidates={chordContextEnabled ? vaultPickerCandidates : undefined} vaultSourceBasslines={vaultSourceBasslines} chordContextEnabled={chordContextEnabled} onChordContextHistoryRecorded={onChordContextHistoryRecorded} sourceBasslineHistory={sourceBasslineHistory} onSourceBasslineHistoryRecorded={onSourceBasslineHistoryRecorded} onSourceBasslineWindowBarsChange={onSourceBasslineWindowBarsChange} /></EchoPracticeFrame></div> : null}
         {mode === "midi" && midiEnabled ? <div className="bass-mode-panel min-w-0"><MidiBassLibraryView instrument={instrument} /></div> : null}
       </div>
+      </StageIdentification>
       </StageToolsSlot>
     </div>
   );

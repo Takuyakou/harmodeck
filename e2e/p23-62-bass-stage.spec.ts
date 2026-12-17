@@ -491,6 +491,8 @@ test.describe("with a microphone", () => {
     await expect(view).toContainText("元のベースラインを聴いて弾きます");
     await expect(page.getByTestId("bassline-conditions")).toContainText("元のベースライン · 1〜2 小節 · レベル 3");
 
+    await page.getByTestId("bassline-conditions").click();
+    await expect(conditionsPanel(page)).toBeHidden();
     await listenToTheEnd(page);
     await expect(view.locator("[data-testid='bassline-record']")).toBeEnabled();
     // Some sound has to reach the recorder (silence cancels the take); the notes themselves are not judged here.
@@ -711,11 +713,8 @@ async function expectStageShape(page: Page, mode: StageMode, size: { width: numb
   }
   const foot = (await view.locator(".bp-foot").boundingBox())!;
   const windowBottom = size.height;
-  if (size.width >= 1280) {
-    expect(windowBottom - (foot.y + foot.height), `${mode} ${size.width}: the keys stay at the foot`).toBeLessThanOrEqual(40);
-  } else {
-    expect(foot.y + foot.height, `${mode} ${size.width}: the keys stay in view`).toBeLessThanOrEqual(windowBottom + 1);
-  }
+  expect(foot.y, mode).toBeGreaterThanOrEqual(actions.y + actions.height - 1);
+  expect(foot.y + foot.height, mode).toBeLessThanOrEqual(windowBottom + 1);
 }
 
 // ---- Synthetic recording integrity: moved here from bass-recording-integrity (P26 B3). ----

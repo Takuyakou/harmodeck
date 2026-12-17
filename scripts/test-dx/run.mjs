@@ -9,7 +9,7 @@ import { selectForFiles } from "./selection.mjs";
 import { buildMismatch, headCommit } from "../build-identity.mjs";
 import { cacheEnabled, cacheKey, fingerprint, readPass, writePass, sha256 } from "./cache.mjs";
 import { diagnostics, summaryCounts } from "./reporting.mjs";
-import { partitionE2eSpecs } from "./tiers.mjs";
+import { CORE_AUDIO_SPECS, partitionE2eSpecs } from "./tiers.mjs";
 import { visualTestEnvironment } from "../run-playwright-visual-tests.mjs";
 import { sharedPreviewEnvironmentKey } from "../playwright-web-server.js";
 
@@ -305,6 +305,7 @@ async function runFull({ includeExtended = false } = {}) {
     console.log(`E2E tier: core (${core.length} specs); extended (${extendedLight.length + extendedHeavy.length + extendedRealtimeAudio.length} specs) via npm run test:e2e:extended or npm run test:full:all`);
     passes.push(
       browserStep("Playwright full (core)", visualRunner, [...visualReporter, ...core], "browser", visualEnv),
+      browserStep("Playwright core audio", visualRunner, [...visualReporter, ...CORE_AUDIO_SPECS, "--workers=1"], "browser", { ...visualEnv, LV_DX_PREBUILT_FIXTURE: "1" }),
     );
   }
   // R-01 §3: navigation retries around a transiently unreachable preview server (state-based, URL-load driven) are

@@ -165,7 +165,7 @@ test("E6: at 1024×768 (narrow menu) nothing overflows and axe is clean", async 
   await openVoicingLoopFromPage(page);
   await page.setViewportSize({ width: 1024, height: 768 });
   await goHome(page);
-  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "collapsed");
+  await expect(page.getByRole("navigation", { name: "メインメニュー" })).toBeVisible();
   await expect(page.getByTestId("nav-today-dot")).toHaveCount(0);
   await assertNoHorizontalOverflow(page);
   await clearToasts(page);

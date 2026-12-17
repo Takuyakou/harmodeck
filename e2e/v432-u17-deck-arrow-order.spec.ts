@@ -80,7 +80,7 @@ test("U26: ↑↓ stop on the folder headers, Enter / → / ← open and close t
   await choose(page, "夜のスケッチ");
   await folderRow(page, "制作中の曲 A").click();
   await expect(folderRow(page, "制作中の曲 A")).toHaveAttribute("aria-expanded", "false");
-  await expect(vaultRow(page, "夜のスケッチ")).toHaveCount(0);
+  await expect(vaultRow(page, "夜のスケッチ")).toBeHidden();
   await expect(chosenFolder(page)).toContainText("制作中の曲 A");
   await expect(chosenRow(page)).toHaveCount(0);
   // Space opens it again, and the header stays chosen.

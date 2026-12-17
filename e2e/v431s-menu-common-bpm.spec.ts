@@ -635,7 +635,7 @@ async function recordChanges(page: Page, roll: string, button: string): Promise<
 
 /** The Vault: ▶ in the chosen progression's right column; its row must show the song's own BPM throughout. */
 async function measureVault(page: Page): Promise<void> {
-  const button = '[data-testid="vault-preview"] .lv-vault-preview-play-button';
+  const button = '[data-testid="vault-preview"] .lv-vault-preview-play-button[aria-pressed]';
   const roll = '[data-testid="vault-preview"] .lv-home-roll';
   await expect(page.locator(`${roll} [data-roll-chord]`)).toHaveCount(4);
   await expect(page.getByTestId("vault-preview")).toContainText(`${SONG_BPM} BPM`);

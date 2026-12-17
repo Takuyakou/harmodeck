@@ -216,6 +216,18 @@ function buildCapturedHarmony(
   };
 }
 
+/** Apply pitch-only edits to a copied, exact source range; the original MIDI and timing are untouched. */
+export function editedSourceBasslineSnapshot(
+  original: SourceBasslineSnapshotV1,
+  pitches: ReadonlyMap<number, number>,
+): SourceBasslineSnapshotV1 | undefined {
+  if (!pitches.size) return original;
+  const notes = original.notes.map((note, index) => ({ ...note, pitch: pitches.get(index) ?? note.pitch })).sort(compareNotes);
+  const next = { ...original, notes };
+  const checked = sourceBasslineSnapshotSchema.safeParse({ ...next, snapshotSignature: sourceBasslineSignature(next) });
+  return checked.success ? checked.data : undefined;
+}
+
 export function canonicalSourceBasslineJson(snapshot: SourceBasslineSnapshotV1): string {
   return JSON.stringify({
     schemaVersion: snapshot.schemaVersion,

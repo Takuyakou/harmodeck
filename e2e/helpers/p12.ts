@@ -13,3 +13,12 @@ export async function seed(page:Page,file:ReturnType<typeof emptyStore>){await p
 export async function waitForP104Fixture(page:Page,progressions=1){await expect(page.getByTestId('nav-vault-count')).toHaveText(String(progressions));}
 /** P23-24 M2 (form A): the practice is three radios now, not a select. The expectations are unchanged. */
 export async function chooseMasterPractice(page:Page,kind:'学習'|'復習'|'Mixed Test'){await page.getByRole('radiogroup',{name:'Masterの練習'}).getByRole('radio',{name:kind}).click();}
+
+export type DojoCatalogueCategory = "basics" | "jpop" | "minor" | "jazz" | "jazz-form" | "neosoul" | "original" | "jazz-progressions";
+export const dojoCategory = (page: Page, category: DojoCatalogueCategory) =>
+  page.getByTestId("dojo-catalogue-category-" + category);
+export async function selectDojoCategory(page: Page, category: DojoCatalogueCategory) {
+  const button = dojoCategory(page, category);
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+}

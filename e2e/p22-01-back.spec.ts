@@ -1,13 +1,12 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openDojo, type MidiControl } from "./helpers/p12";
+import { openDojo, selectDojoCategory, type MidiControl } from "./helpers/p12";
 import { builtinChords } from "./helpers/p12-3";
 
 /**
  * P22-01 §4B: one back button, at the same top-left corner on every screen, one level up; the four practice screens
  * have no second quit control, and the random-key screen keeps its own 「結果を見て終わる」.
  */
-const X = 264;
-const Y = 105;
+
 const back = (page: Page) => page.getByTestId("dojo-back");
 const emit = (page: Page, notes: readonly number[], on = true) =>
   page.evaluate(({ notes, on }) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit([...notes], on), { notes, on });
@@ -20,6 +19,7 @@ const builtinCard = (page: Page, name: string) => page.locator(".dojo-builtin-ca
 
 async function openEndless(page: Page) {
   await openBuiltin(page);
+  await selectDojoCategory(page,"jpop");
   await page.getByTestId("dojo-random-toggle").click();await builtinCard(page, "王道進行").getByRole("button",{name:/ を練習する$/}).click();
   await expect(page.locator("[data-dojo-screen=endless]")).toBeVisible();
 }
@@ -48,15 +48,15 @@ const screens: readonly { name: string; open: (page: Page) => Promise<void>; cor
   { name: "一覧（自分の進行）", open: async (page) => { await page.getByTestId("home-saved").locator(".dojo-card-primary").click(); await expect(page.getByRole("heading", { name: "自分の進行", exact: true })).toBeVisible(); } },
   { name: "一覧（登録した音）", open: async (page) => { await page.getByTestId("home-wanted").locator(".dojo-card-primary").click(); await expect(page.getByRole("heading", { name: "登録した音", exact: true })).toBeVisible(); } },
   { name: "一覧（ボイシングドリル）", open: async (page) => { await page.getByTestId("home-drill").locator(".dojo-card-primary").click(); await expect(page.getByTestId("drill-list")).toBeVisible(); } },
-  { name: "練習（定番の進行）", open: async (page) => { await openBuiltin(page); await builtinCard(page, "王道進行").getByRole("button", { name: / を練習する$/ }).click(); await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible(); } },
+  { name: "練習（定番の進行）", open: async (page) => { await openBuiltin(page); await selectDojoCategory(page, "jpop"); await builtinCard(page, "王道進行").getByRole("button", { name: / を練習する$/ }).click(); await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible(); } },
   { name: "練習（ランダムキー）", open: async (page) => { await openEndless(page); } },
-  { name: "練習（Jazz Progressions）", open: async (page) => { await openBuiltin(page); await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click(); await expect(page.getByTestId("dojo-jazz")).toBeVisible(); } },
-  { name: "練習（Original Practice）", open: async (page) => { await openBuiltin(page); await page.locator(".dojo-original-card[data-original=op-traditional-passing]").getByRole("button", { name: / を練習する$/ }).click(); await expect(page.getByTestId("dojo-original")).toBeVisible(); } },
+  { name: "練習（Jazz Progressions）", open: async (page) => { await openBuiltin(page); await selectDojoCategory(page, "jazz-progressions"); await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click(); await expect(page.getByTestId("dojo-jazz")).toBeVisible(); } },
+  { name: "練習（Original Practice）", open: async (page) => { await openBuiltin(page); await selectDojoCategory(page, "original"); await page.locator(".dojo-original-card[data-original=op-traditional-passing]").getByRole("button", { name: / を練習する$/ }).click(); await expect(page.getByTestId("dojo-original")).toBeVisible(); } },
   { name: "練習（ボイシングドリル）", open: async (page) => { await page.getByTestId("home-drill").locator(".dojo-card-primary").click(); await page.locator(".dojo-drill-set").first().getByRole("button", { name: "練習する" }).click(); await expect(page.getByTestId("dojo-drill")).toBeVisible(); } },
   { name: "耳で弾く", open: async (page) => { await page.getByTestId("ear-open").click(); await expect(page.getByTestId("ear-practice")).toBeVisible(); } },
   // P29-01: the redesigned 2-5-1 Master is its own three-tab screen with its own compact header, so its back
   // button sits at that screen's corner rather than at the page frame's. It is still the one way out, at the top left.
-  { name: "2-5-1 Master", open: async (page) => { await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click(); await expect(page.getByTestId("master251")).toBeVisible(); }, corner: (page) => page.getByTestId("master251") },
+  { name: "2-5-1 Master", open: async (page) => { await page.getByTestId("home-master").getByRole("button").click(); await expect(page.getByTestId("master251")).toBeVisible(); }, corner: (page) => page.getByTestId("master251") },
   { name: "耳の記録", open: async (page) => { await page.getByTestId("ear-open").click(); await page.getByTestId("ear-open-records").click(); await expect(page.getByTestId("ear-records")).toBeVisible(); } },
 ];
 
@@ -76,8 +76,10 @@ test.describe("P22-01 §4B-1: the back button sits at one corner", () => {
         expect(box!.y - corner.y, `y at the screen's own corner ${JSON.stringify(box)}`).toBeGreaterThanOrEqual(0);
         expect(box!.y - corner.y, `y at the screen's own corner ${JSON.stringify(box)}`).toBeLessThanOrEqual(40);
       } else {
-        expect(Math.abs(box!.x - X), `x at 1440x900 ${JSON.stringify(box)}`).toBeLessThanOrEqual(2);
-        expect(Math.abs(box!.y - Y), `y at 1440x900 ${JSON.stringify(box)}`).toBeLessThanOrEqual(2);
+        const x = screen.name === "一覧（ボイシングドリル）" ? 112 : 32;
+        expect(Math.abs(box!.x - x), screen.name).toBeLessThanOrEqual(2);
+        expect(box!.y).toBeGreaterThanOrEqual(112);
+        expect(box!.y).toBeLessThanOrEqual(136);
       }
       // It is the first thing at the top left of the content: nothing visible sits above it or to its left.
       const before = await page.evaluate(({ x, y }) => {

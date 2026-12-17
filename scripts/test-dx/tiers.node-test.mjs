@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { criticalUiSpecs } from "./selection.mjs";
-import { EXTENDED_ARCHIVE_SPECS, EXTENDED_HEAVY_SPECS, EXTENDED_REALTIME_AUDIO_SPECS, partitionE2eSpecs } from "./tiers.mjs";
+import { CORE_AUDIO_SPECS, EXTENDED_ARCHIVE_SPECS, EXTENDED_HEAVY_SPECS, EXTENDED_REALTIME_AUDIO_SPECS, partitionE2eSpecs } from "./tiers.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const allSpecs = readdirSync(join(root, "e2e"))
@@ -42,7 +42,7 @@ test("the real-time audio specs run one at a time after the heavy pass", () => {
   const { extendedRealtimeAudio, extendedHeavy } = partitionE2eSpecs(allSpecs);
   const realtimeSet = new Set(extendedRealtimeAudio);
   const heavySet = new Set(extendedHeavy);
-  for (const spec of ["e2e/dojo-display-judge.spec.ts", "e2e/phase13-bass-practice.spec.ts", "e2e/preview-fade.spec.ts"]) {
+  for (const spec of ["e2e/dojo-display-judge.spec.ts", "e2e/phase13-bass-practice.spec.ts", "e2e/preview-fade.spec.ts", ...CORE_AUDIO_SPECS]) {
     assert.ok(realtimeSet.has(spec), `real-time audio spec must be in extendedRealtimeAudio: ${spec}`);
     assert.ok(!heavySet.has(spec), `real-time audio spec must not stay in extendedHeavy: ${spec}`);
   }

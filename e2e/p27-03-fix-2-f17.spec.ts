@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { assertNoHorizontalOverflow } from "./helpers/app";
-import { openDojo } from "./helpers/p12";
+import { openDojo, selectDojoCategory } from "./helpers/p12";
 
 /**
  * P27-03-fix-2 F17: 和声ラボのマップ・定番の進行・ボイシングドリル keep their heading row on top of the screen while the
@@ -64,7 +64,8 @@ for (const size of SIZES) {
     await scrollToEnd(page);
     const map = await readBand(page, ".hl-map-head");
     expect(map.atBottom, "the map scrolled to its end").toBe(true);
-    expect(map.bandTopAboveMain, `map band top ${map.top} vs main ${map.mainTop}`).toBe(0);
+    // The R6 map has its own 9px top inset.
+    expect(map.bandTopAboveMain, `map band top ${map.top} vs main ${map.mainTop}`).toBe(9);
     expect(map.backHit, "the back button is the topmost element at its centre").toBe(true);
     expect(map.horizontal).toBe(0);
     await page.screenshot({ path: `${SHOTS}/F17-map-bottom-${size.width}x${size.height}.png` });
@@ -72,8 +73,9 @@ for (const size of SIZES) {
     await expect(page.getByTestId("dojo-home")).toBeVisible();
     rows.push({ screen: "map", ...map });
 
-    // 定番の進行: the heading and the jump buttons are one band; a jump lands with the group's heading under it.
+    // 定番の進行: the heading and the category buttons form one sticky band, even within a long category.
     await openStandardList(page);
+    await selectDojoCategory(page, "jazz-progressions");
     await scrollToEnd(page);
     const builtin = await readBand(page, ".dojo-builtin-sticky");
     expect(builtin.atBottom, "the list scrolled to its end").toBe(true);
@@ -81,16 +83,12 @@ for (const size of SIZES) {
     expect(builtin.backHit, "the back button is the topmost element at its centre").toBe(true);
     expect(builtin.horizontal).toBe(0);
     await page.screenshot({ path: `${SHOTS}/F17-builtin-bottom-${size.width}x${size.height}.png` });
-    const jump = await page.evaluate(async () => {
-      const buttons = [...document.querySelectorAll<HTMLButtonElement>(".dojo-builtin-jump button")];
-      buttons[buttons.length - 1]!.click();
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      const band = document.querySelector(".dojo-builtin-sticky")!.getBoundingClientRect();
-      const group = document.getElementById("dojo-builtin-jazz-progressions")!;
-      const heading = group.querySelector("h2")!.getBoundingClientRect();
-      return { bandBottom: band.bottom, headingTop: heading.top, headingText: group.querySelector("h2")!.textContent };
-    });
-    expect(jump.headingTop, `「${jump.headingText}」 starts under the band`).toBeGreaterThanOrEqual(jump.bandBottom - 1);
+    await selectDojoCategory(page, "jpop");
+    await expect(page.locator("#dojo-builtin-jazz-progressions")).toHaveCount(0);
+    const heading = page.locator("#dojo-builtin-jpop > h2");
+    await expect(heading).toBeInViewport();
+    const band = (await page.locator(".dojo-builtin-sticky").boundingBox())!;
+    expect((await heading.boundingBox())!.y, "the selected category starts under the band").toBeGreaterThanOrEqual(band.y + band.height - 1);
     await page.getByTestId("dojo-back").click();
     await expect(page.getByTestId("dojo-home")).toBeVisible();
     rows.push({ screen: "builtin", ...builtin });

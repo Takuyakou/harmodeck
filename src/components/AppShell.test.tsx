@@ -173,12 +173,12 @@ describe("AppShell (P8.9-02)", () => {
     await act(async () => root.unmount());
   });
 
-  it("lists the Japanese sidebar in the mock order with stable data-nav hooks", async () => {
+  it("lists the Japanese top navigation in the mock order with stable data-nav hooks", async () => {
     const openSettings = vi.fn();
     const { container, root } = await renderShell({ view: "detail", openSettings });
-    expect(navKeys(container)).toEqual(["home", "capture", "vault", "voicing-loop", "chord-dojo", "bass-practice", "custom-drill", "live-midi", "settings"]);
+    expect(navKeys(container)).toEqual(["home", "capture", "vault", "voicing-loop", "chord-dojo", "bass-practice", "custom-drill", "song-practice", "live-midi", "settings"]);
     expect([...container.querySelectorAll("[data-nav]")].map((item) => item.querySelector(".lv-nav-label")?.textContent)).toEqual([
-      "ホーム", "取り込む", "Deck", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "Live MIDI", "設定", // V432-2 U16: the screen word is Deck now (was Vault)
+      "ホーム", "取り込む", "Deck", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "Song Practice", "Live MIDI", "設定", // V432-2 U16: the screen word is Deck now (was Vault)
     ]);
     expect(container.textContent).not.toMatch(/WORKSPACE|SYSTEM/);
     expect(container.querySelector('[aria-current="page"]')?.getAttribute("data-nav")).toBe("vault");
@@ -221,23 +221,21 @@ describe("AppShell (P8.9-02)", () => {
     }
   });
 
-  it("starts icon-only below 1200px, keeps names as labels and tooltips, and remembers a manual toggle", async () => {
-    mockNarrow(true);
-    const narrow = await renderShell();
-    const sidebar = narrow.container.querySelector("[data-sidebar]");
-    expect(sidebar?.getAttribute("data-sidebar")).toBe("collapsed");
-    const capture = narrow.container.querySelector<HTMLButtonElement>('[data-nav="capture"]');
-    expect(capture?.getAttribute("aria-label")).toBe("取り込む");
-    expect(capture?.querySelector(".lv-tooltip")?.textContent).toBe("取り込む");
-    const toggle = narrow.container.querySelector<HTMLButtonElement>("[data-sidebar-toggle]");
-    expect(toggle?.getAttribute("aria-label")).toBe("サイドバーを広げる");
-    await act(async () => toggle?.click());
-    expect(sidebar?.getAttribute("data-sidebar")).toBe("expanded");
-    await act(async () => narrow.root.unmount());
-
-    const remembered = await renderShell();
-    expect(remembered.container.querySelector("[data-sidebar]")?.getAttribute("data-sidebar")).toBe("expanded");
-    await act(async () => remembered.root.unmount());
+  it("exposes one labelled horizontal landmark and ignores stale rail preferences", async () => {
+    window.localStorage.setItem("loop-vault:sidebar-collapsed:v1", JSON.stringify({ version: 1, value: true }));
+    const { container, root } = await renderShell();
+    const nav = container.querySelector('nav[aria-label="メインメニュー"]');
+    expect(nav).not.toBeNull();
+    expect(nav?.querySelector('[data-nav="capture"]')?.getAttribute("aria-label")).toBe("取り込む");
+    expect(container.querySelector("[data-sidebar-toggle]")).toBeNull();
+    expect(container.querySelectorAll("[data-titlebar-search]")).toHaveLength(1);
+    const home = nav?.querySelector<HTMLButtonElement>('[data-nav="home"]');
+    const capture = nav?.querySelector<HTMLButtonElement>('[data-nav="capture"]');
+    home?.focus();
+    home?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(document.activeElement).toBe(capture);
+    expect(home?.getAttribute("aria-current")).toBe("page");
+    await act(async () => root.unmount());
   });
 
   it("V433 FIX1 §4: the piano icon is the MIDI keyboard's mute button and keeps the old stored switch", async () => {
@@ -435,10 +433,15 @@ describe("AppShell (P8.9-02)", () => {
     // V411-01 §2-1: the Live MIDI link is gone; the footer button opens the detailed settings.
     expect(container.querySelector(".lv-midi-panel-links")).toBeNull();
     const footer = container.querySelector<HTMLButtonElement>(".lv-midi-panel-footer button");
-    expect(footer?.textContent).toContain("詳しい設定を開く");
+    expect(footer?.textContent).toContain("詳しい設定");
     await act(async () => footer?.click());
+    expect(openMidiSettings).not.toHaveBeenCalled();
+    const allSettings = container.querySelector<HTMLButtonElement>(".lv-midi-panel-footer button");
+    expect(allSettings?.textContent).toBe("すべてのMIDI設定を開く");
+    await act(async () => allSettings?.click());
     expect(openMidiSettings).toHaveBeenCalledOnce();
-    expect(container.querySelector("[data-testid='midi-panel']")).toBeNull();
+    expect(chip?.getAttribute("aria-expanded")).toBe("false");
+    expect(container.querySelector("[data-testid='midi-panel']:not([inert])")).toBeNull();
     // Live MIDI is still reachable from the sidebar.
     await act(async () => container.querySelector<HTMLButtonElement>('[data-nav="live-midi"]')?.click());
     expect(openLiveMidi).toHaveBeenCalledOnce();
@@ -446,24 +449,27 @@ describe("AppShell (P8.9-02)", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps one bounded frame: title bar, then sidebar and a column that holds the header and content", async () => {
+  it("keeps one bounded frame: navigation in the title bar, then a column with transport and content", async () => {
     const { container, root } = await renderShell();
     const frame = container.firstElementChild as HTMLElement;
     expect(frame.className).toContain("lv-app-frame");
     expect(frame.children[0].hasAttribute("data-titlebar")).toBe(true);
     const body = frame.children[1] as HTMLElement;
     expect(body.className).toContain("lv-app-body");
-    expect(body.querySelector(":scope > .lv-sidebar")).not.toBeNull();
+    expect(frame.children[0].querySelector("nav.lv-top-nav")).not.toBeNull();
+    expect(body.querySelector("nav.lv-top-nav")).toBeNull();
     expect(body.querySelector(":scope > .lv-app-column > header.lv-app-header")).not.toBeNull();
     expect(body.querySelector(":scope > .lv-app-column > #test-content")).not.toBeNull();
     await act(async () => root.unmount());
 
     const standard = await renderShell({ standardTitleBar: true });
     expect(standard.container.querySelector("[data-titlebar]")).toBeNull();
+    expect(standard.container.querySelectorAll(".lv-native-navigation .lv-top-nav")).toHaveLength(1);
+    expect(standard.container.querySelectorAll("[data-titlebar-search]")).toHaveLength(1);
     await act(async () => standard.root.unmount());
   });
 
-  it("opens search from the title bar button and from Ctrl+K", async () => {
+  it("opens search from the navigation button and from Ctrl+K", async () => {
     const onSearch = vi.fn();
     const { container, root } = await renderShell({ onSearch });
     await act(async () => container.querySelector<HTMLButtonElement>("[data-titlebar-search]")?.click());

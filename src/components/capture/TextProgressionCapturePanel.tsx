@@ -1,5 +1,5 @@
 import { isBackgroundKeyBlocked } from "../ui/backgroundKeys";
-import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Presence } from "../motion/Presence";
 import { NextChordPalette } from "./NextChordPalette";
@@ -9,8 +9,8 @@ import { useNextChordSuggestions } from "./useNextChordSuggestions";
 import { useTextCardDock } from "./useTextCardDock";
 import { useTextKeyboardEntry } from "./useTextKeyboardEntry";
 import { useStore } from "zustand";
-import { Check } from "lucide-react";
-import { useSaveButtonState } from "../ui";
+import { Check, Heart } from "lucide-react";
+import { Select, useSaveButtonState } from "../ui";
 import { useOptionalNotify, useReserveBottomSpace } from "../notifications";
 import { playbackController, type PlaybackController } from "../../audio/playbackController";
 import { textPreviewNotes } from "../../domain/textVoicingAvailability";
@@ -62,7 +62,7 @@ import {
 import {
   buildShapeVoicing, type VoicingShapeOptions,
 } from "../../domain/voicingShapes";
-import { TextCardDockClosed, type TextCardDockProps } from "./TextCardDock";
+import { TextCardDockClosed } from "./TextCardDock";
 import { SHAPE_LABEL, usedShapeName } from "./textCardDockModel";
 import type { ChordVoicingMemory } from "../../domain/types";
 import type { ManualCandidateDraft } from "../../domain/midi/manualDraft";
@@ -93,7 +93,7 @@ import type { PlaybackRequest, PlayingSource } from "../../audio/playbackControl
 import type { ChordTimelineItem } from "../../domain/types";
 
 /** P25-03 C10: the card dots' colour and title by where the sound comes from. */
-const CARD_DOT_COLOR: Readonly<Record<CardSoundKind, string>> = { shape: "#42d8c6", hand: "#c9b7ff", live: "#8bd7ff" };
+const CARD_DOT_COLOR: Readonly<Record<CardSoundKind, string>> = { shape: "var(--lv-accent)", hand: "#c9b7ff", live: "#8bd7ff" };
 const CARD_DOT_TITLE: Readonly<Record<CardSoundKind, string>> = { shape: "おすすめの形", hand: "手で直した音", live: "鍵盤で弾いた音" };
 /** The input's hidden-line set is empty now (fix-1 removed 「読み飛ばした行を隠す」). */
 const HIDDEN_NONE: ReadonlySet<number> = new Set();
@@ -217,7 +217,10 @@ export function TextProgressionCapturePanel({
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [helpOpen]);
-  const lastDock = useRef<ReactElement<TextCardDockProps>>();
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const dockId = useId();
+  const keyboardEntryId = useId();
+  const [dockOpen, setDockOpen] = useState(false);
   const helpRef = useRef<HTMLDivElement>(null);
   const [saveTitle, setSaveTitle] = useState(seed?.title ?? TEXT_CAPTURE_DEFAULT_NAME);
   const [saved, setSaved] = useState(false);
@@ -610,12 +613,13 @@ export function TextProgressionCapturePanel({
 
   function selectEvent(event: TextProgressionEvent, beat?: number, cardStart?: number) {
     if (draftActive) return;
-    setSelectedPending(undefined);
+    if (!keyboardOn) setSelectedPending(undefined);
     const key = textProgressionEventKey(event);
     transport.seek((event.bar - 1) * 4 + event.startBeat - 1);
     setSelectedEventKey(key);
     setSelectedAttackBeat(beat);
     setSelectedCardStart(cardStart);
+    if (cardStart !== undefined) setDockOpen(true);
     if (getCardPreviewSoundEnabled() && transportState.status !== "playing") {
       if (transportState.status === "stopped") onStop();
       const memory = memoryForAttack(event, beat);
@@ -872,6 +876,9 @@ export function TextProgressionCapturePanel({
   const suggestionOpenRef = useRef(false);
   const dock = useTextCardDock({
     input, setInput, setReplacedFrom, unified, result, selectedCardStart, setSelectedCardStart,
+    dockOpen, setDockOpen, onReturnToCard: (start) => {
+      workspaceRef.current?.querySelector<HTMLButtonElement>(`button[data-card-start="${start}"]`)?.focus({ preventScroll: true });
+    },
     selectedEventKey, setSelectedEventKey, selectedAttackBeat, setSelectedAttackBeat, attackVoicing,
     setAttackVoicing, voicingOverrides, setVoicingOverrides, memoryForAttack, selectEvent, transportState, onStop, onPreview,
     playbackBpm, saveBtn, setSaved, setSaveFailed, notify, midiView, harmony,
@@ -910,7 +917,7 @@ export function TextProgressionCapturePanel({
     setKeyChoice({ kind: "auto" }); setBpmInput("");
     setKeyboardOn(false); setKeyboardStack([]); setKeyboardBase("");
     setSelectedPending(undefined); deleteUndoRef.current = undefined;
-    dock.setDockScope("one"); dock.setDockMidiOn(false); dock.closeDock(); resetDockHistory();
+    dock.setDockScope("one"); dock.setDockMidiOn(false); setDockOpen(false); resetDockHistory();
     setResetLayoutKey((value) => value + 1);
   }
 
@@ -965,11 +972,11 @@ export function TextProgressionCapturePanel({
   const normalizeBand = replacedFrom !== undefined ? (
     <div data-testid="text-normalize-band" data-state="replaced" style={{
       flex: "none", display: "flex", alignItems: "center", gap: 10, margin: "0 16px 8px",
-      padding: "7px 8px 7px 12px", border: "1px solid rgb(150 170 195 / 14%)", borderRadius: 10, background: "#0d1522",
+      padding: "7px 8px 7px 12px", border: "1px solid rgb(150 170 195 / 14%)", borderRadius: 10, background: "var(--lv-surface)",
     }}>
       <Check aria-hidden="true" size={16} style={{ flex: "none", color: "#36c990" }} />
-      <span style={{ fontSize: 13, color: "#f2f6fc" }}>{"整えたテキストに置き換えました。"}</span>
-      <span style={{ fontSize: 12, color: "#a5b2c6" }}>{`${replacedBeforeLines} 行 → ${cleanedLines} 行。音は変わっていません。`}</span>
+      <span style={{ fontSize: 13, color: "var(--lv-text)" }}>{"整えたテキストに置き換えました。"}</span>
+      <span style={{ fontSize: 12, color: "var(--lv-text-muted)" }}>{`${replacedBeforeLines} 行 → ${cleanedLines} 行。音は変わっていません。`}</span>
       <span style={{ flex: 1 }} />
       <button type="button" data-testid="text-normalize-undo" onClick={undoReplace} style={BAND_SECONDARY}>{"元に戻す"}</button>
     </div>
@@ -982,7 +989,7 @@ export function TextProgressionCapturePanel({
         strokeWidth="1.5" strokeLinecap="round" style={{ flex: "none" }}>
         <path d="M3 4h10M3 8h6M3 12h8" /><path d="M11.5 7.5l2 2-2 2" />
       </svg>
-      <span style={{ fontSize: 13, color: "#f2f6fc" }}>{"コード譜として読みました。"}</span>
+      <span style={{ fontSize: 13, color: "var(--lv-text)" }}>{"コード譜として読みました。"}</span>
       {skippedCount > 0 ? (
         <span style={{ fontSize: 12, color: "#c4d6e6" }}>
           {`歌詞らしい ${skippedCount} 行を読み飛ばし${changeCount ? `、表記を ${changeCount} か所そろえています` : "ています"}。`}
@@ -1001,7 +1008,7 @@ export function TextProgressionCapturePanel({
       <span style={{ flex: 1 }} />
       <button type="button" data-testid="text-normalize-replace" onClick={replaceWithCleaned} style={{
         flex: "none", height: 28, padding: "0 12px", border: "1px solid #78c8f5", borderRadius: 8,
-        background: "#17425c", color: "#f2f6fc", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
+        background: "#17425c", color: "var(--lv-text)", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
       }}>{"整えたテキストに置き換える"}</button>
     </div>
   ) : null;
@@ -1030,7 +1037,7 @@ export function TextProgressionCapturePanel({
     // P25-03 C10: the card's sounding notes as dots, coloured by where they come from.
     const memory = event === undefined ? undefined : memoryForAttack(event, beat);
     const kind = cardSoundKindOf(memory?.practiceVoicingOverride);
-    const inScope = beat !== undefined && dockTargets.some((card) => card.beat === beat && card !== dockCard);
+    const inScope = dockOpen && beat !== undefined && dockTargets.some((card) => card.beat === beat && card !== dockCard);
     // P25-16 review 3: a card whose shape had to fall back carries 「代わり」, with the band's notice words.
     let fallback: string | undefined;
     if (event !== undefined && kind === "shape") {
@@ -1048,28 +1055,20 @@ export function TextProgressionCapturePanel({
       ...(fallback ? { fallback } : {}),
     };
   };
-  /** P25-03 C1: the band under the two faces (or its one closed line). P25-16 N3: it rises in and sinks out; while
-   *  it sinks it keeps the last card it showed, and the closed line comes back once it has gone. Choosing another
-   *  card only changes what is inside. */
-  const shownDock = dockCard === undefined ? undefined : renderDock(dockCard) as ReactElement<TextCardDockProps>;
-  if (shownDock) lastDock.current = shownDock;
-  const dockBand = draftActive || dockCards.length === 0 ? null
-    // V14: while 「鍵盤で入れる」 is on the whole place folds away the same way, so the input does not jump first.
-    : <Presence show={!keyboardOn} exitMs={230}>{(place) => (
-      <div className="lv-text-rise-slot" data-presence={place.state} onTransitionEnd={place.onTransitionEnd} data-testid="text-card-dock-place">
-        {/* The wrappers let a row fold below the part's own fixed height and padding (text-intake.css). */}
-        {/* P26 R4: on close the content fades 90ms, then the place shrinks 140ms; the part goes when the place has. */}
-        <Presence show={shownDock !== undefined} exitMs={230} after={<div className="lv-text-rise-clip"><TextCardDockClosed /></div>}>
-          {(presence) => (
-            // V14: the row grows with the rise, so the faces above shrink at the same time (text-intake.css).
-            <div className="lv-text-rise-slot lv-text-rise-late" data-presence={presence.state} onTransitionEnd={presence.onTransitionEnd} data-testid="text-card-dock-slot">
-              <div className="lv-text-rise-floor" aria-hidden="true" />
-              {cloneElement((shownDock ?? lastDock.current)!, { presence })}
-            </div>
-          )}
-        </Presence>
+  const noteEditorOpen = dockOpen && dockCard !== undefined && !draftActive;
+  const dockBand = !draftActive && dockCards.length > 0 ? (
+    <>
+      {dockCard === undefined && !keyboardOn ? <TextCardDockClosed /> : null}
+      {/* Keep the same editor while it folds. Closing does not clear the score, selected card or MIDI entry on the left. */}
+      <div id={dockId} className="lv-text-note-dock" data-testid="text-card-dock-slot" data-note-dock
+        data-open={noteEditorOpen} aria-hidden={!noteEditorOpen || undefined}
+        {...(!noteEditorOpen ? { inert: "" } : {})}>
+        <div className="lv-text-note-dock-clip">
+          <div className="lv-text-note-dock-body">{dockCard === undefined ? null : renderDock(dockCard)}</div>
+        </div>
       </div>
-    )}</Presence>;
+    </>
+  ) : null;
   return (
     <TextCaptureShell dialect={dialect} draftActive={draftActive}>
       <Presence show={suggestionOpen} exitMs={120}>{(presence) => suggestionAnchor === undefined ? null : (
@@ -1079,8 +1078,44 @@ export function TextProgressionCapturePanel({
           onLength={(value) => { setSuggestionPinned(true); setSuggestionLength(value); }} canUndo={dockHistorySize > 0} onUndo={undoDock}
           onClose={() => closeSuggestions()} onPreview={previewSuggestion} onAdd={addSuggestion} rejected={suggestionRejected} />
       )}</Presence>
-      <div className="lv-text-intake-shell overflow-hidden bg-[var(--lv-surface)]" data-testid="standard-text-intake">
+      <div ref={workspaceRef} className="lv-text-intake-shell overflow-hidden bg-[var(--lv-surface)]" data-testid="standard-text-intake">
       <div className="lv-text-capture-toolbar lv-text-topbar" data-testid="text-capture-toolbar">
+        {batchMode ? (
+          <section className="lv-r6-batch-toolbar" aria-label="一括取り込みの条件">
+            <label className="lv-text-footer-name flex items-center gap-1.5">{"保存先"}
+              <select className="lv-field-control min-h-8 px-2" data-testid="text-batch-folder"
+                value={batchFolder ?? ""} disabled={disabled || batchSaving}
+                onChange={(event) => setBatchFolder(event.currentTarget.value === "" ? undefined : event.currentTarget.value)}>
+                <option value="">{"未分類"}</option>
+                {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
+              </select>
+            </label>
+            {batchHasLikes ? (
+              <div className="lv-text-batch-likes-filter" role="group" aria-label="いいね数で絞り込む"
+                data-filtered={likesMin > 0 || undefined}>
+                <Heart size={16} aria-hidden="true" />
+                <span>いいね数が</span>
+                <Select className="lv-field-control lv-text-batch-likes-choice" data-testid="text-batch-likes" aria-label="いいね数の条件"
+                  value={likesCustom ? "custom" : String(likesMin)} disabled={disabled || batchSaving}
+                  onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    setLikesCustom(value === "custom");
+                    if (value !== "custom") setLikesMin(Number(value));
+                  }}>
+                  {[0, 1, 3, 5, 10].map((value) => <option key={value} value={value}>{value}</option>)}
+                  <option value="custom">{"自分で入れる"}</option>
+                </Select>
+                {likesCustom ? (
+                  <input type="number" min={0} autoComplete="off" className="lv-field-control min-h-8 w-20 px-2"
+                    data-testid="text-batch-likes-custom" aria-label="いいね数の下限"
+                    value={likesMin} disabled={disabled || batchSaving}
+                    onChange={(event) => setLikesMin(Math.max(0, Math.floor(Number(event.currentTarget.value) || 0)))} />
+                ) : null}
+                <span>以上だけ</span>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
         <section className="lv-text-topgroup" aria-label="読み方の設定">
           <TextMeterSelect testId="text-progression-meter" value={meter} options={METER_OPTIONS} disabled={disabled}
             onChange={chooseMeter} />
@@ -1133,7 +1168,7 @@ export function TextProgressionCapturePanel({
       </div>
       {normalizeBand}
       {batchMode ? (
-        <TextBatchWorkspace input={input} disabled={disabled} entries={batchEntries} split={batch}
+        <TextBatchWorkspace input={input} disabled={disabled} entries={batchEntries} saveEntries={batchSaveEntries} split={batch}
           {...(batchProgress === undefined ? {} : { progress: batchProgress })}
           reading={batchReading} saving={batchSaving} {...(batchLimit === undefined ? {} : { limitMessage: batchLimit })}
           dropActive={dropActive}
@@ -1152,6 +1187,7 @@ export function TextProgressionCapturePanel({
         harmonyFor={harmonyFor}
         {...(dockCard?.event === undefined ? {} : { selectedSourceStart: dockCard.event.range.start })}
         selectedCardStart={dockCard?.start}
+        dockBand={dockBand} dockId={dockBand === null ? undefined : dockId} dockOpen={noteEditorOpen}
         onSelectCardStart={selectDockCardStart}
         hints={hints}
         {...(manualKey === undefined ? {} : { appliedKey: manualKey })}
@@ -1162,11 +1198,13 @@ export function TextProgressionCapturePanel({
         hiddenLines={HIDDEN_NONE}
         onMoveDiagnostic={moveToDiagnostic} onFixDiagnostic={fixDiagnostic}
         fixOf={diagnosticFixOf} locationOf={diagnosticLocationOf}
-        keyboardOn={keyboardOn} onToggleKeyboard={toggleKeyboard} followTick={followTick}
+        keyboardOn={keyboardOn} keyboardEntryId={keyboardEntryId} onToggleKeyboard={toggleKeyboard} followTick={followTick}
         onReset={() => setResetConfirmOpen(true)} resetLayoutKey={resetLayoutKey}
-        keyboardBand={<Presence show={keyboardOn} exitMs={230}>{(presence) => (
+        keyboardBand={<Presence show={keyboardOn} exitMs={190}>{(presence) => (
           // V20: it rises in like the card band, while the input above shrinks (text-intake.css).
-          <div className="lv-text-rise-slot" data-presence={presence.state} data-testid="keyboard-entry-slot">
+          <div id={keyboardEntryId} className="lv-text-rise-slot lv-text-keyboard-entry" data-presence={presence.state}
+            onTransitionEnd={presence.onTransitionEnd} data-testid="keyboard-entry-slot"
+            aria-hidden={!keyboardOn || undefined} {...(!keyboardOn ? { inert: "" } : {})}>
             <div className="lv-text-rise-clip"><KeyboardEntryBand connected={midiView.connected}
               {...(midiView.deviceName === undefined ? {} : { deviceName: midiView.deviceName })}
               onConnect={(anchor) => openMidiPanel(anchor ?? undefined)}
@@ -1179,7 +1217,10 @@ export function TextProgressionCapturePanel({
               onRepeat={repeatKeyboard} repeatEnabled={repeatSource !== undefined}
               onRest={() => commitKeyboardSlot({ kind: "rest", beats: keyboardLengthInBeats(keyboardLength, unified.beatsPerBar) })}
               onUndo={undoKeyboard} undoEnabled={keyboardUndoEnabled}
-              onClose={() => { if (keyboardOn) toggleKeyboard(); }} presence={presence} /></div>
+              onClose={() => {
+                workspaceRef.current?.querySelector<HTMLButtonElement>("[data-text-keyboard-toggle]")?.focus({ preventScroll: true });
+                if (keyboardOn) toggleKeyboard();
+              }} /></div>
           </div>
         )}</Presence>}
         {...(pendingText === undefined ? {} : { pendingText })}
@@ -1197,7 +1238,7 @@ export function TextProgressionCapturePanel({
               ...(slot.kind === "rest" ? { rest: true } : {}),
             })),
             onOpen: openSuggestions,
-            onContextMenu: (event) => { const rect = event.currentTarget.getBoundingClientRect(); openSuggestions(rect); },
+            onContextMenu: (event) => { const rect = event.currentTarget.getBoundingClientRect(); openSuggestions(rect, event.currentTarget instanceof HTMLElement ? event.currentTarget : undefined); },
           },
         } : {})}
         {...(keyboardOn && heldChord?.chord !== undefined ? { heldCard: {
@@ -1222,7 +1263,6 @@ export function TextProgressionCapturePanel({
         onCardMenu={(start, x, y) => setCardMenu({ start, x, y })}
         onSeekBar={bar => transport.seek((bar - 1) * unified.beatsPerBar)} />
       )}
-      {dockBand}
       {cardMenu === undefined ? null : (
         <TextCardMenu x={cardMenu.x} y={cardMenu.y} cardStart={cardMenu.start}
           onDelete={() => removeCard(cardMenu.start)} onClose={() => setCardMenu(undefined)} />
@@ -1238,43 +1278,12 @@ export function TextProgressionCapturePanel({
       </span>
 
       <footer ref={statusBarRef} className="lv-text-intake-savebar lv-text-status-bar flex flex-wrap items-center gap-3 border-t border-[var(--lv-border)] pl-2 pr-4 py-1 text-xs">
-        {batchMode ? (
-          <>
-            <label className="lv-text-footer-name flex items-center gap-1.5">{"保存先"}
-              <select className="lv-field-control min-h-8 px-2" data-testid="text-batch-folder"
-                value={batchFolder ?? ""} disabled={disabled || batchSaving}
-                onChange={(event) => setBatchFolder(event.currentTarget.value === "" ? undefined : event.currentTarget.value)}>
-                <option value="">{"未分類"}</option>
-                {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
-              </select>
-            </label>
-            {batchHasLikes ? (
-              <label className="lv-text-footer-name flex items-center gap-1.5">{"いいね数が"}
-                <select className="lv-field-control min-h-8 px-2" data-testid="text-batch-likes"
-                  value={likesCustom ? "custom" : String(likesMin)} disabled={disabled || batchSaving}
-                  onChange={(event) => {
-                    const value = event.currentTarget.value;
-                    setLikesCustom(value === "custom");
-                    if (value !== "custom") setLikesMin(Number(value));
-                  }}>
-                  {[0, 1, 3, 5, 10].map((value) => <option key={value} value={value}>{value}</option>)}
-                  <option value="custom">{"自分で入れる"}</option>
-                </select>
-                {likesCustom ? (
-                  <input type="number" min={0} autoComplete="off" className="lv-field-control min-h-8 w-20 px-2" data-testid="text-batch-likes-custom"
-                    value={likesMin} disabled={disabled || batchSaving}
-                    onChange={(event) => setLikesMin(Math.max(0, Math.floor(Number(event.currentTarget.value) || 0)))} />
-                ) : null}
-                <span>{"以上だけ"}</span>
-              </label>
-            ) : null}
-          </>
-        ) : (
+        {!batchMode ? (
           <label className="lv-text-footer-name flex items-center gap-1.5">{"名前"}
             <input className="lv-field-control min-h-8 w-80 max-w-[36vw] px-2" maxLength={80} data-testid="text-progression-name"
               value={saveTitle} onChange={event => { setSaveTitle(event.target.value); setSaved(false); saveBtn.reset(); setSaveFailed(false); }} autoComplete="off" />
           </label>
-        )}
+        ) : null}
         {batchMode ? null : practiceStatus?.ready === false && input.trim() !== "" ? (
           <span data-testid="text-practice-limit"  style={{ fontSize: 12, color: "var(--lv-warning)" }}>
             {"保存できますが、Voicing Loop ではこのタイミングを練習できません"}
@@ -1289,21 +1298,21 @@ export function TextProgressionCapturePanel({
           <span tabIndex={0} role="note"
             className="cursor-help text-[var(--lv-text-secondary)]" data-testid="text-save-blocked-hint">{"ⓘ"}</span>
         ) : null}
-        <div className="ml-auto flex min-w-0 items-center gap-2">
+        <div className={`ml-auto flex min-w-0 items-center gap-2${batchMode ? " lv-text-batch-save-actions" : ""}`}>
           {batchMode ? null : visibleDiagnostics.length > 0 ? (
-            <span data-testid="text-save-error-count" style={{ fontSize: 12, color: "#ffb3b8", whiteSpace: "nowrap" }}>
+            <span data-testid="text-save-error-count" style={{ fontSize: 12, color: "var(--lv-capture-preview-error-ink, #ffb3b8)", whiteSpace: "nowrap" }}>
               {`直す所が ${visibleDiagnostics.length} か所あります`}
             </span>
           ) : null}
           {batchMode ? null : restOnly ? (
-            <span data-testid="text-save-rest-only" style={{ fontSize: 12, color: "#a5b2c6", whiteSpace: "nowrap" }}>
+            <span data-testid="text-save-rest-only" style={{ fontSize: 12, color: "var(--lv-text-muted)", whiteSpace: "nowrap" }}>
               {"コードのない進行です(休符だけ)"}
             </span>
           ) : null}
           {batchMode ? (
             <>
               {likesMin > 0 ? (
-                <span data-testid="text-batch-filter-count" style={{ fontSize: 12, color: "#a5b2c6", whiteSpace: "nowrap" }}>
+                <span data-testid="text-batch-filter-count" style={{ fontSize: 12, color: "var(--lv-text-batch-count-ink, #a5b2c6)", whiteSpace: "nowrap" }}>
                   {`${batchEntries.length} 件中 ${batchSaveEntries.filter((entry) => entry.state === "ready").length} 件を保存します`}
                 </span>
               ) : null}
@@ -1318,14 +1327,14 @@ export function TextProgressionCapturePanel({
                 </span>
               ) : null}
               {batchReading ? (
-                <span data-testid="text-batch-reading-reason" style={{ fontSize: 12, color: "#a5b2c6", whiteSpace: "nowrap" }}>
+                <span data-testid="text-batch-reading-reason" style={{ fontSize: 12, color: "var(--lv-text-muted)", whiteSpace: "nowrap" }}>
                   {"読んでいます"}
                 </span>
               ) : null}
               {batchError === "読めた進行がありません。直す所を確かめてください。" ? (
-                <span style={{ fontSize: 12, color: "#ffb3b8", whiteSpace: "nowrap" }}>{"読めた進行がありません"}</span>
+                <span style={{ fontSize: 12, color: "var(--lv-capture-preview-error-ink, #ffb3b8)", whiteSpace: "nowrap" }}>{"読めた進行がありません"}</span>
               ) : null}
-              <span style={{ fontSize: 11, color: "#7f90aa", whiteSpace: "nowrap" }}>{"Ctrl+Enter"}</span>
+              <span data-testid="text-batch-save-shortcut" style={{ fontSize: 11, color: "var(--lv-text-batch-shortcut-ink, #7f90aa)", whiteSpace: "nowrap" }}>{"Ctrl+Enter"}</span>
               <button type="button" className="lv-button-primary min-h-9 whitespace-nowrap px-3 text-xs" data-testid="text-batch-save"
                 data-save-state={saveBtn.state}
                 disabled={disabled || batchSaving || batchReading || batchLimit !== undefined}
@@ -1333,7 +1342,7 @@ export function TextProgressionCapturePanel({
                 {batchSaving ? <><span className="lv-save-spin" aria-hidden="true" /><span>保存中…</span></>
                   : saveBtn.state === "done" ? <><Check aria-hidden="true" size={16} /><span>保存しました</span></>
                   : batchEntries.some((entry) => entry.state === "ready")
-                    ? `読めた ${batchSaveEntries.filter((entry) => entry.state === "ready").length} 件を Deck に保存`
+                    ? `${batchSaveEntries.filter((entry) => entry.state === "ready").length} 件を Deck に保存`
                     : "Deck に保存"}
               </button>
             </>

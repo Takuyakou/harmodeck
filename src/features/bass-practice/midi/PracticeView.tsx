@@ -1,10 +1,9 @@
 import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Tone from "tone";
 import { Button, Chip, IconButton, Popover, SegmentedControl, Select } from "../../../components/ui";
 import { useMetronome } from "../../../components/MetronomeProvider";
 import { STANDARD_BASS_TUNINGS } from "../domain/constants";
-import { fretboardPositions } from "../domain/mapping";
 import { EchoPracticeFrame, useEchoActive } from "../ui/EchoPracticeFrame";
 import {
   StageButton,
@@ -16,7 +15,9 @@ import {
   StagePlayButton,
   StageResultHead,
   StageTools,
+  recommendFretPositions,
   type LaneNote,
+  type PlacedFretDot,
   type ResultFact,
   type StageStep,
 } from "../stage/Stage";
@@ -27,6 +28,7 @@ import type { BassAnalysis } from "./analysis";
 import { midiBassWindow, bestMidiBassAttempt, type MidiBassSong, type MidiBassSettings } from "./model";
 import { noteName } from "./noteName";
 import type { DegreeUiSettings } from "../ui/BassPracticeView";
+import { BassSleeve } from "../ui/BassPracticeHome";
 import { TruncText } from "../../../components/ui/TruncText";
 
 export interface MidiBassPracticeProps {
@@ -39,6 +41,8 @@ export interface MidiBassPracticeProps {
 }
 
 const RUNNING_PHASES = new Set<JudgedTakePhase>(["preparing", "counting", "recording", "analyzing"]);
+const RECORDING_STOPPED_NOTICE = "途中で止めたため、判定・記録は行っていません。";
+const ATTEMPT_SAVE_ERROR = "記録を保存できませんでした。";
 const TOLERANCE_LABELS: Record<MidiBassSettings["timingToleranceMs"], string> = {
   50: "きびしい ±50ms",
   70: "ふつう ±70ms",
@@ -62,6 +66,7 @@ function fitLaneNote(note: LaneNote, lengthBeats: number, minBeatPx: number): La
 }
 
 export function MidiBassPractice({ song, settings, instrument, onBack, onSongChange, onSettingsChange }: MidiBassPracticeProps) {
+  const overviewScrollRef = useRef<HTMLDivElement>(null);
   const [startBar, setStartBar] = useState(1);
   const [bars, setBars] = useState(settings.defaultWindowBars);
   const [tempo, setTempo] = useState(settings.defaultTempoPercent);
@@ -127,7 +132,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     const prev = prevPhaseRef.current;
     prevPhaseRef.current = take.phase;
     if (RUNNING_PHASES.has(prev) && take.phase === "idle" && !take.result) {
-      setNotice("途中で止めたため、判定・記録は行っていません。");
+      setNotice(RECORDING_STOPPED_NOTICE);
     }
   }, [take.phase, take.result]);
 
@@ -159,7 +164,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
       ...songRef.current,
       lastPracticedAt: attempt.completedAt,
       attempts: [attempt, ...songRef.current.attempts].slice(0, 200),
-    }).catch(() => setNotice("記録を保存できませんでした。"));
+    }).catch(() => setNotice(ATTEMPT_SAVE_ERROR));
   }, [take.phase, take.result, window.startBar, window.bars, tempo, settings.timingToleranceMs]);
 
   const stopAll = useCallback(() => {
@@ -181,9 +186,10 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
       .catch(() => setNotice("設定を保存できませんでした。"));
   }, [bars, locked, onSettingsChange, settings, stopListen, take, tempo]);
 
+  const nextWindowStart = window.startBar + window.bars <= totalBars ? window.startBar + window.bars : 1;
   const nextWindow = useCallback(() => {
-    changeWindow(window.startBar + window.bars <= totalBars ? window.startBar + window.bars : 1);
-  }, [changeWindow, totalBars, window.bars, window.startBar]);
+    changeWindow(nextWindowStart);
+  }, [changeWindow, nextWindowStart]);
 
   const listen = useCallback(async () => {
     if (locked) return;
@@ -229,6 +235,8 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
 
   const step: StageStep = takeRunning || take.phase === "failed" ? 1 : take.phase === "done" && take.result ? 2 : 0;
   const result = step === 2 ? take.result : undefined;
+  const attemptSaveFailed = step === 2 && notice === ATTEMPT_SAVE_ERROR;
+  const normalResult = Boolean(result && !attemptSaveFailed);
   const practiceState = takeRunning
     ? (take.phase === "recording" ? "recording" : take.phase === "counting" ? "counting" : take.phase === "analyzing" ? "analyzing" : "preparing")
     : take.phase === "failed" ? "failed"
@@ -278,63 +286,62 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     }
   }, [activeBeat, minBeatPx]);
 
-  const refNotes: LaneNote[] = useMemo(() => window.bass.map((n) => {
+  // Both views use this section's exact target pitches, not a new hand position for the playing note.
+  const { stringCount, fretRange } = instrument;
+  const { min: fretMin, max: fretMax } = fretRange;
+  const guidePositions = useMemo(() => recommendFretPositions(window.bass.map((note) => note.pitch),
+    STANDARD_BASS_TUNINGS[stringCount], { min: fretMin, max: fretMax }), [fretMin, fretMax, stringCount, window.bass]);
+
+  const refNotes: LaneNote[] = useMemo(() => window.bass.map((n, index) => {
     const pitchName = noteName(n.pitch);
-    const pos = fretboardPositions(n.pitch, STANDARD_BASS_TUNINGS[instrument.stringCount], instrument.fretRange)[0];
-    const fretText = pos ? `${instrument.stringCount - pos.stringIndex}弦 ${pos.fret}` : undefined;
-    return fitLaneNote({
+    const pos = guidePositions[index];
+    const fretText = pos ? `${stringCount - pos.stringIndex}弦 ${pos.fret}` : undefined;
+    const note: LaneNote = {
       startBeat: n.startBeat,
       durationBeats: n.durationBeats,
       kind: "ref",
       text: pitchName,
       sub: showFret ? fretText : undefined,
       label: fretText ? `${pitchName} ${fretText}` : pitchName,
-    }, window.lengthBeats, minBeatPx);
-  }), [instrument.fretRange, instrument.stringCount, minBeatPx, showFret, window.bass, window.lengthBeats]);
+    };
+    if (normalResult) return showFret && pos
+      ? { ...note, sub: `${fretText}F`, compactPosition: `${stringCount - pos.stringIndex}–${pos.fret}` }
+      : note;
+    return fitLaneNote(note, window.lengthBeats, minBeatPx);
+  }), [guidePositions, minBeatPx, normalResult, showFret, stringCount, window.bass, window.lengthBeats]);
 
-  const takeLaneNotes: LaneNote[] = useMemo(() => {
-    if (!result) return [];
-    const notes = takeNotes(result, window.bpm, window.lengthBeats, window.bass);
-    return notes.map((note, index) => {
-      let annotated = note;
-      if (showFret) {
-        const mark = result.marks[index];
-        const pitch = mark?.played?.pitch ?? (index < window.bass.length ? window.bass[index]?.pitch : undefined);
-        const pos = pitch !== undefined ? fretboardPositions(pitch, STANDARD_BASS_TUNINGS[instrument.stringCount], instrument.fretRange)[0] : undefined;
-        if (pos) {
-          const fretText = `${instrument.stringCount - pos.stringIndex}弦 ${pos.fret}`;
-          annotated = { ...note, sub: fretText, label: `${note.label} ${fretText}` };
-        }
-      }
-      return fitLaneNote(annotated, window.lengthBeats, minBeatPx);
-    });
-  }, [instrument.fretRange, instrument.stringCount, minBeatPx, result, showFret, window.bass, window.bpm, window.lengthBeats]);
+  // Keep measured pitch/timing intact. The judged lane fits the actual cell, not an assumed view width.
+  const takeLaneNotes: LaneNote[] = useMemo(() => result
+    ? takeNotes(result, window.bpm, window.lengthBeats, window.bass)
+    : [], [result, window.bass, window.bpm, window.lengthBeats]);
 
   const windowAttempts = useMemo(
     () => song.attempts.filter((a) => a.window.startBar === window.startBar && a.window.bars === window.bars),
     [song.attempts, window.bars, window.startBar],
   );
 
-  const currentNote = activeBeat !== undefined
-    ? window.bass.find((n) => activeBeat >= n.startBeat && activeBeat < n.startBeat + n.durationBeats)
-    : undefined;
+  const currentNoteIndex = activeBeat !== undefined
+    ? window.bass.findIndex((n) => activeBeat >= n.startBeat && activeBeat < n.startBeat + n.durationBeats)
+    : -1;
 
   const fretboard = (marks?: BassAnalysis["marks"]) => {
-    const notes = currentNote ? [currentNote] : window.bass;
-    const dots = notes.map((n) => {
-      const idx = window.bass.indexOf(n);
-      const mark = marks && idx >= 0 ? marks[idx] : undefined;
-      return {
-        midiNote: n.pitch,
-        label: noteName(n.pitch),
+    const dotAt = (index: number): readonly PlacedFretDot[] => {
+      const position = guidePositions[index];
+      if (!position) return [];
+      const { pitch } = window.bass[index];
+      const mark = marks?.[index];
+      return [{
+        position,
+        midiNote: pitch,
+        label: noteName(pitch),
         ...(mark && mark.kind !== "ok" ? { tone: "warn" as const } : {}),
-      };
-    });
+      }];
+    };
     return (
       <StageFretboard
-        dots={dots}
-        stringCount={instrument.stringCount}
-        fretRange={instrument.fretRange}
+        placedDots={currentNoteIndex >= 0 ? dotAt(currentNoteIndex) : window.bass.flatMap((_, index) => dotAt(index))}
+        stringCount={stringCount}
+        fretRange={fretRange}
         handedness={instrument.handedness}
       />
     );
@@ -344,6 +351,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     <StageTools>
       <Popover
         label="判定の決まり"
+        className="bass-midi-judge-popover"
         trigger={(props) => (
           <Chip {...props} data-testid="midi-judge-conditions">
             {`判定 ${TOLERANCE_LABELS[settings.timingToleranceMs]}`}
@@ -401,7 +409,8 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
   const songBar = (
     <div className="bass-midi-bar">
       <div className="bass-midi-bar-song">
-        <TruncText as="h2" text={song.title} />
+        <BassSleeve mode="midi" songId={song.id} />
+        <TruncText as="h2" text={song.title} title={song.title} />
         <span>{totalBars} 小節 · {Math.round(window.bpm)} BPM</span>
       </div>
       <div className="bass-midi-bar-controls">
@@ -441,26 +450,55 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
   );
 
   const overviewBins = Math.min(128, totalBars);
+  const noteCounts = useMemo(() => {
+    const count = new Map<number, number>();
+    for (const note of song.bass) {
+      const bar = 1 + Math.floor(note.startBeat / 4);
+      count.set(bar, (count.get(bar) ?? 0) + 1);
+    }
+    return count;
+  }, [song.bass]);
+  const endBar = window.startBar + window.bars - 1;
+  // Keep the first selected cell visible when start is changed with Next/Previous or the select.
+  // Move only the overview's horizontal viewport, never focus or the practice page.
+  useEffect(() => {
+    const scroller = overviewScrollRef.current;
+    const cell = scroller?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
+    if (!scroller || !cell) return;
+    const viewport = scroller.getBoundingClientRect();
+    const current = cell.getBoundingClientRect();
+    if (current.left < viewport.left + 2 || current.right > viewport.right - 2) {
+      const scale = viewport.width / scroller.offsetWidth || 1;
+      scroller.scrollLeft += (current.left - viewport.left) / scale - 2;
+    }
+  }, [song.id, window.startBar]);
+  const bestEndBar = best ? best.window.startBar + best.window.bars - 1 : 0;
   const overview = (
-    <div className="bass-midi-overview" style={{ gridTemplateColumns: `repeat(${overviewBins},minmax(0,1fr))` }} role="group" aria-label="曲全体の帯">
-      {Array.from({ length: overviewBins }, (_, bin) => {
-        const i = Math.floor((bin * totalBars) / overviewBins);
-        return (
-          <button
-            type="button"
-            key={i}
-            data-best={Boolean(best && i + 1 >= best.window.startBar && i + 1 < best.window.startBar + best.window.bars)}
-            aria-label={`${i + 1}小節から練習`}
-            aria-pressed={i + 1 >= window.startBar && i + 1 < window.startBar + window.bars}
-            disabled={locked}
-            onClick={() => changeWindow(i + 1)}
-          >
-            {i + 1}
-            <span aria-hidden="true">{song.bass.some((n) => n.startBeat >= i * 4 && n.startBeat < (i + 1) * 4) ? "••" : "·"}</span>
-          </button>
-        );
-      })}
-    </div>
+    <section className="bass-midi-map" aria-labelledby="bass-midi-map-title">
+      <div className="bass-midi-map-caption">
+        <b id="bass-midi-map-title">曲全体 · {totalBars} 小節</b>
+        <span data-testid="midi-bass-window-summary">練習する区間 · {window.startBar === endBar ? `${endBar} 小節目` : `${window.startBar}〜${endBar} 小節`}</span>
+      </div>
+      <div className="bass-midi-map-scroll" ref={overviewScrollRef}>
+        <div className="bass-midi-overview" style={{ gridTemplateColumns: `repeat(${overviewBins},minmax(${totalBars > 32 ? 24 : 14}px,1fr))` }} role="group" aria-label="曲全体の帯">
+          {Array.from({ length: overviewBins }, (_, bin) => {
+            const first = 1 + Math.floor(bin * totalBars / overviewBins);
+            const last = Math.floor((bin + 1) * totalBars / overviewBins);
+            let notes = 0;
+            for (let bar = first; bar <= last; bar += 1) notes += noteCounts.get(bar) ?? 0;
+            const inWindow = first <= endBar && last >= window.startBar;
+            const inBest = Boolean(best && first <= bestEndBar && last >= best.window.startBar);
+            return (
+              <button type="button" key={first} data-best={inBest} data-bar={first}
+                aria-label={first === last ? `${first}小節から練習` : `${first}〜${last}小節の枠、${first}小節から練習`}
+                aria-pressed={inWindow} disabled={locked} onClick={() => changeWindow(first)}>
+                {first}<span aria-hidden="true" style={{ "--bass-overview-notes": Math.min(1, notes / (8 * (last - first + 1))) } as CSSProperties} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
   );
 
   const stageBody = (() => {
@@ -534,12 +572,19 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
       const recentTwo = windowAttempts.slice(0, 2)
         .map((a) => `${new Date(a.completedAt).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} ${a.counts.correct}/${a.counts.total}`)
         .join(" · ");
+      const history = recentTwo ? <p className="bp-note-line" data-testid="midi-window-attempts">この区間の記録：{recentTwo}</p> : undefined;
       return (
-        <StageFrame step={2} keys="Space お手本 · R もう一度 · N 次の区間" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} state={practiceState}>
+        <StageFrame step={2} keys="Space お手本 · R もう一度 · N 次の区間"
+          footerDetail={normalResult ? history : undefined} tone={!attemptSaveFailed ? verdict : undefined} state={practiceState}>
           {tools}{take.recorder}
           <div className="bass-midi-result-head" data-testid="midi-bass-result">
+            {attemptSaveFailed ? (
+              <p className="bp-note-line bass-midi-attempt-save-alert" role="alert" data-testid="midi-attempt-save-alert">
+                <strong>{ATTEMPT_SAVE_ERROR}</strong><span>この周の判定は確認できます。録音の試聴や録り直しもできます。</span>
+              </p>
+            ) : null}
             {qualified ? (
-              <StageResultHead big={`${result.counts.correct} / ${result.counts.total}`} label="音が合いました" facts={facts} verdict={verdict} />
+              <StageResultHead big={`${result.counts.correct} / ${result.counts.total}`} label="音が合いました" facts={facts} verdict={attemptSaveFailed ? undefined : verdict} />
             ) : (
               <StageResultHead big="完了" label="録音を取りました" facts={facts} />
             )}
@@ -550,7 +595,11 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
               beatsPerBar={4}
               wide
               minBeatPx={minBeatPx}
-              rows={[{ label: "お手本", notes: refNotes }, { label: "自分", notes: takeLaneNotes }]}
+              fitJudgmentLabels
+              rows={[
+                { label: "お手本", notes: refNotes, fitReference: normalResult, positionLegend: normalResult && showFret ? "弦–フレット" : undefined },
+                { label: "自分", notes: takeLaneNotes },
+              ]}
               {...(chordLabels.length > 0 ? { chords: chordLabels } : {})}
               {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})}
             />
@@ -565,14 +614,18 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
             <StageButton keyHint="R" disabled={Boolean(recordDisabledReason)} onClick={record} data-testid="midi-record-again">● もう一度</StageButton>
             <StageButton tone="primary" keyHint="N" onClick={nextWindow} data-testid="midi-next-window">次の区間</StageButton>
           </div>
-          {recentTwo ? <p className="bp-note-line" data-testid="midi-window-attempts">この区間の記録：{recentTwo}</p> : null}
-          {notice ? <p className="bp-note-line" role="alert">{notice}</p> : null}
+          {!normalResult ? history : null}
+          {notice && !attemptSaveFailed ? <p className="bp-note-line" role="alert">{notice}</p> : null}
         </StageFrame>
       );
     }
 
     return (
-      <StageFrame step={0} keys="Space 聴く · R 録って弾く · N 次の区間" state={practiceState}>
+      <StageFrame step={0} keys={[
+        "Space 聴く",
+        !recordDisabledReason ? "R 録って弾く" : null,
+        nextWindowStart !== window.startBar ? "N 次の区間" : null,
+      ].filter(Boolean).join(" · ")} state={practiceState}>
         {tools}{take.recorder}
         <p className="bp-say">お手本を聴いてから、伴奏に合わせて弾きます</p>
         <div ref={laneHostRef} className="w-full flex justify-center">
@@ -597,7 +650,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
         </div>
         <div className="bp-actions">
           <StageButton aria-label="弦とフレットを出す" aria-pressed={showFret} disabled={locked} onClick={() => setShowFret((v) => !v)}>弦とフレット</StageButton>
-          <StageButton tone="primary" keyHint="R" disabled={Boolean(recordDisabledReason)} onClick={record} data-testid="midi-record">● 録って弾く</StageButton>
+          <StageButton tone="primary" keyHint={recordDisabledReason ? undefined : "R"} disabled={Boolean(recordDisabledReason)} onClick={record} data-testid="midi-record">● 録って弾く</StageButton>
         </div>
         {recordDisabledReason ? <p className="bp-note-line" role="status">{recordDisabledReason}</p> : null}
         {notice ? <p className="bp-note-line" role="alert">{notice}</p> : null}
@@ -607,7 +660,9 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
 
   return (
     <EchoPracticeFrame rail={false}>
-      <div className="bass-midi-shell" data-testid="midi-bass-practice" data-practice-state={practiceState} data-stage-step={step}>
+      <div className="bass-midi-shell" data-testid="midi-bass-practice" data-practice-state={practiceState}
+        data-stage-step={step} data-record-blocked={Boolean(recordDisabledReason) || undefined} data-attempt-save-failed={attemptSaveFailed || undefined}
+        data-recording-stopped={notice === RECORDING_STOPPED_NOTICE || undefined} data-normal-result={normalResult || undefined}>
         {songBar}
         {overview}
         {stageBody}

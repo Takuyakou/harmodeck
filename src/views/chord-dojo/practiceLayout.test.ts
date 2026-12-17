@@ -34,3 +34,11 @@ describe("steadyRoom (V432-U1 U2: the practice layout does not go back and forth
     expect(kindOf(steadyRoom(hold, { width: 1400, height: 1000 }, KEYS, 40))).toBe("stacked");
   });
 });
+
+it("uses the side-by-side staff room for the wide studio keyboard without changing the compact frame", () => {
+  const wide = practiceLayout(1208, 808, 29, true);
+  expect(wide.kind).toBe("stacked");
+  expect(wide.keyHeight).toBeGreaterThanOrEqual(205);
+  expect(wide.keyHeight).toBeGreaterThan(practiceLayout(1208, 808, 29).keyHeight);
+  expect(practiceLayout(1048, 640, 29, true).keyHeight).toBe(128);
+});

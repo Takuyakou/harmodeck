@@ -25,7 +25,7 @@ async function audio(page: Page, ms: number): Promise<number> {
   }, ms);
 }
 
-test("V431p: the home today loop sounds every chord and stops at its end", async ({ page }) => {
+test("V431p: the home today loop sounds every chord and loops until Escape", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?p104=normal");
@@ -39,7 +39,12 @@ test("V431p: the home today loop sounds every chord and stops at its end", async
   }
   console.log(`V431P HOME ${JSON.stringify({ levels })}`);
   expect(levels.filter((level) => level > 0.004).length, "every chord is heard").toBeGreaterThanOrEqual(8);
-  await expect(play, "the row's ▶ comes back at the end").toBeVisible({ timeout: 5_000 });
+  const record = page.locator(".lv-home-loop-record");
+  await expect(record).toHaveAttribute("aria-pressed", "true");
+  await record.press("Escape");
+  await expect(play).toBeVisible();
+  await page.waitForTimeout(800);
+  expect(await audio(page, 400)).toBeLessThan(0.004);
 });
 
 test("V431p: the pre-analysis roll's line moves and its notes sound", async ({ page }) => {
@@ -65,6 +70,8 @@ test("V431p: a recent row's ▶ sounds its chords", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?p104=normal");
+  const fold = page.locator(".lv-home-recent-fold");
+  if ((await fold.getAttribute("open")) === null) await fold.locator("summary").click();
   const row = page.getByTestId("home-recent-row").first();
   await expect(row).toBeVisible({ timeout: 30_000 });
   await row.locator('button[aria-label$="を試聴"]').first().click();

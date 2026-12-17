@@ -1,5 +1,5 @@
-import {test,expect,type Page} from '@playwright/test';
-import {openDojo} from './helpers/p12';
+import {test,expect,type Locator,type Page} from '@playwright/test';
+import {dojoCategory,openDojo,selectDojoCategory,type DojoCatalogueCategory} from './helpers/p12';
 import {settlePaint} from './helpers/settle';
 
 /**
@@ -17,68 +17,84 @@ const scrollTopOf=(page:Page)=>page.evaluate(()=>{
  for(let p=start.parentElement;p;p=p.parentElement){const y=getComputedStyle(p).overflowY;if((y==='auto'||y==='scroll')&&p.scrollHeight>p.clientHeight)return p.scrollTop;}
  return document.scrollingElement!.scrollTop;
 });
-const scrollListBy=(page:Page,target:string,extra:number)=>page.evaluate(({target,extra})=>{
- const button=document.querySelector(target)!;button.scrollIntoView({block:'center'});
- for(let p=button.parentElement;p;p=p.parentElement){const y=getComputedStyle(p).overflowY;if((y==='auto'||y==='scroll')&&p.scrollHeight>p.clientHeight){p.scrollTop+=extra;return;}}
- document.scrollingElement!.scrollTop+=extra;
-},{target,extra});
+const centerButton=(button:Locator)=>button.evaluate(element=>element.scrollIntoView({block:'center'}));
 
-test('the titles of the cards are one colour and weight in every group (the earlier ones, Original, Jazz)',async({page})=>{
+test('the titles of the cards are one colour and weight across all separately mounted categories',async({page})=>{
  await openList(page);
- const titles=await page.evaluate(()=>[...document.querySelectorAll('.dojo-builtin-title>h2,.dojo-builtin-title>h3')].map(e=>{const s=getComputedStyle(e);return `${s.color}|${s.fontWeight}|${s.fontSize}`;}));
- expect(titles.length).toBeGreaterThan(20);
- expect(new Set(titles).size).toBe(1);
- expect(titles[0]).toBe('rgb(242, 246, 252)|700|15px');
+ const titles:string[]=[];
+ for(const [category,count] of [['basics',6],['jpop',8],['minor',6],['jazz',14],['jazz-form',3],['neosoul',10],['original',2],['jazz-progressions',12]] as const){
+  await selectDojoCategory(page,category);
+  const shown=page.locator('.dojo-builtin-title > h2,.dojo-builtin-title > h3');
+  await expect(shown).toHaveCount(count);
+  titles.push(...await shown.evaluateAll(elements=>elements.map(element=>{const s=getComputedStyle(element);return s.color+'|'+s.fontWeight+'|'+s.fontSize;})));
+ }
+ expect(new Set(titles)).toEqual(new Set([(await page.locator('.dojo-builtin-title > h2,.dojo-builtin-title > h3').first().evaluate(el=>getComputedStyle(el).color))+'|700|13px']));
 });
 
-// P22-01 §3-1 (rule B): a card is entered by its name (the primary); the random key is the list's 「ランダム」 switch, then the card.
-const ENTRANCES:[string,string,boolean][]=[
- ['an earlier group: the card','.dojo-builtin-card:not(.dojo-original-card) [data-focus-key^="practice:"]',false],
- ['an earlier group: ランダム, then the card','.dojo-builtin-card:not(.dojo-original-card):not([data-long]) [data-focus-key^="practice:"]',true],
- ['Original: the card','.dojo-original-card [data-focus-key^="original:"]',false],
- ['Original: ランダム, then the card','.dojo-original-card [data-focus-key^="original:"]',true],
- ['Jazz: the card','[data-testid=jazz-open]',false],
- ['Jazz: ランダム, then the card','[data-testid=jazz-open]',true],
+// Enter via the card primary, or enable the shared random-key switch first.
+const ENTRANCES:[string,DojoCatalogueCategory,string,boolean][]=[
+ ['a standard card','jazz','.dojo-builtin-card [data-focus-key^="practice:"]',false],
+ ['a standard card with random key','jazz','.dojo-builtin-card:not([data-long]) [data-focus-key^="practice:"]',true],
+ ['an Original card','original','.dojo-original-card [data-focus-key^="original:"]',false],
+ ['an Original card with random key','original','.dojo-original-card [data-focus-key^="original:"]',true],
+ ['a Jazz Progressions card','jazz-progressions','[data-testid=jazz-open]',false],
+ ['a Jazz Progressions card with random key','jazz-progressions','[data-testid=jazz-open]',true],
 ];
-for(const [name,selector,random] of ENTRANCES){
+for(const [name,category,selector,random] of ENTRANCES){
  for(const how of ['back button','Esc'] as const){
-  test(`coming back (${how}) from ${name}: the list is where it was scrolled to and the button has the focus`,async({page})=>{
+  test('coming back ('+how+') from '+name+' restores the selected category, scroll and focus',async({page})=>{
    test.setTimeout(60000);
-   await page.setViewportSize({width:1280,height:720});
+   // Use a single column so the selected category itself scrolls. Original has only two cards.
+   await page.setViewportSize({width:560,height:category==='original'?340:520});
    await openList(page);
+   await selectDojoCategory(page,category);
    if(random)await page.getByTestId('dojo-random-toggle').click();
-   const buttons=page.locator(selector),count=await buttons.count();
-   expect(count).toBeGreaterThan(0);
-   // P22-01 §3 (rule A): the cards lost their button row and are shorter, so an earlier group's 12th card is as far down as its 6th was.
-   const index=Math.min(count-1,name.startsWith('an earlier group')?11:5);
-   await buttons.nth(index).evaluate(e=>e.setAttribute('data-e2e-target','1'));
-   await scrollListBy(page,'[data-e2e-target="1"]',37);
+   const button=page.locator(selector).last();
+   await centerButton(button);
+   await button.click({trial:true});
    const before=await scrollTopOf(page);
-   expect(before).toBeGreaterThan(200);                       // it really is scrolled down the list
-   const key=await buttons.nth(index).getAttribute('data-focus-key');
-   await buttons.nth(index).click();
-   await expect(page.locator('.dojo-builtin-jump')).toBeHidden();
+   const originalBounds=(await button.boundingBox())!;
+   expect(before).toBeGreaterThan(0);
+   await button.click();
+   await expect(page.locator('.dojo-builtin-jump')).toHaveCount(0);
    if(how==='Esc')await page.keyboard.press('Escape');
    else await page.getByRole('button',{name:/定番の進行/}).first().click();
-   await expect(page.locator('.dojo-builtin-jump')).toBeVisible();
+   await expect(dojoCategory(page,category)).toHaveAttribute('aria-pressed','true');
    await settlePaint(page);
-   await expect.poll(()=>page.evaluate(()=>document.activeElement?.getAttribute('data-focus-key')??null)).toBe(key);
-   await expect.poll(async()=>Math.abs((await scrollTopOf(page))-before)).toBeLessThanOrEqual(4);
+   await expect(button).toBeFocused();
+   // A first practice can insert 最近やった before the list. Restore the original
+   // offset unless it would hide the link, then scroll just enough to reveal it.
+   await expect(button).toBeInViewport({ratio:1});
+   const current=await scrollTopOf(page);
+   const rect=(await button.boundingBox())!;
+   const main=(await page.locator('#main-content').boundingBox())!;
+   const unadjustedBottom=rect.y+rect.height+current-before;
+   const required=Math.max(0,unadjustedBottom-(main.y+main.height));
+   if(required>0){
+    await expect(page.getByTestId('dojo-recent-row')).toBeVisible();
+    expect(unadjustedBottom).toBeGreaterThan(originalBounds.y+originalBounds.height);
+   }
+   expect(Math.abs(current-before-required)).toBeLessThanOrEqual(4);
   });
  }
 }
 
-test('when the window changed size meanwhile and the same scroll cannot be had, the button that was pressed is in view',async({page})=>{
+test('if resizing makes the old scroll impossible, the same Jazz card is focused and in view',async({page})=>{
  test.setTimeout(60000);
- await page.setViewportSize({width:1280,height:720});
+ await page.setViewportSize({width:600,height:480});
  await openList(page);
- const button=page.locator('[data-testid=jazz-open]').nth(10);
- await button.evaluate(e=>e.setAttribute('data-e2e-target','1'));
- await scrollListBy(page,'[data-e2e-target="1"]',0);
+ await selectDojoCategory(page,'jazz-progressions');
+ const button=page.locator('[data-jazz-item=jazz-progressions-011]').getByTestId('jazz-open');
+ await centerButton(button);
+ await button.click({trial:true});
+ const previous=await scrollTopOf(page);
+ expect(previous).toBeGreaterThan(0);
  await button.click();
- await expect(page.locator('.dojo-builtin-jump')).toBeHidden();
- await page.setViewportSize({width:1000,height:640});
+ await expect(page.locator('.dojo-builtin-jump')).toHaveCount(0);
+ await page.setViewportSize({width:1440,height:900});
  await page.keyboard.press('Escape');
- await expect(page.locator('.dojo-builtin-jump')).toBeVisible();
- await expect.poll(()=>page.evaluate(()=>{const b=document.querySelector('[data-e2e-target="1"]')?.getBoundingClientRect()??null;const e=document.activeElement?.getBoundingClientRect();return e?e.top>=0&&e.bottom<=window.innerHeight&&document.activeElement?.getAttribute('data-focus-key')?.startsWith('jazz:'):b===null;})).toBe(true);
+ await expect(dojoCategory(page,'jazz-progressions')).toHaveAttribute('aria-pressed','true');
+ await expect(button).toBeFocused();
+ await expect(button).toBeInViewport({ratio:1});
+ await expect.poll(()=>scrollTopOf(page)).toBeLessThan(previous);
 });

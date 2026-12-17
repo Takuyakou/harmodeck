@@ -24,9 +24,9 @@
   }
 
   .lv-button-state[aria-pressed="true"] {
-    border-color: color-mix(in srgb, var(--lv-accent-secondary) 70%, var(--lv-border));
-    background: var(--lv-accent-secondary-soft);
-    color: #c4c0ff;
+    border-color: var(--lv-accent);
+    background: var(--lv-accent-soft);
+    color: var(--lv-accent);
   }
 
   .lv-button-neutral,
@@ -417,7 +417,7 @@
   .lv-segment[aria-checked="true"],
   .lv-segment[aria-pressed="true"] {
     background: var(--lv-segment-on-bg, var(--lv-accent-soft));
-    color: var(--lv-segment-on-text, #7fe8da);
+    color: var(--lv-segment-on-text, var(--lv-accent));
     font-weight: 600;
   }
 
@@ -425,7 +425,7 @@
   .lv-choice[aria-pressed="true"],
   .lv-choice[aria-selected="true"] {
     background: var(--lv-accent-soft);
-    color: #7fe8da;
+    color: var(--lv-accent);
     font-weight: 600;
   }
 
@@ -503,7 +503,7 @@
   .lv-chip[data-selected="true"] {
     border-color: color-mix(in srgb, var(--lv-accent) 60%, var(--lv-border));
     background: var(--lv-accent-soft);
-    color: #7fe8da;
+    color: var(--lv-accent);
   }
 
   .lv-chip:disabled {
@@ -561,7 +561,8 @@
     height: 24px;
     flex-shrink: 0;
     border-radius: var(--lv-radius-pill);
-    background: #1f2f42;
+    background: var(--lv-well);
+    box-shadow: inset 0 0 0 1px var(--lv-text-muted);
     transition: background-color var(--lv-motion-normal) var(--lv-ease-standard);
   }
 
@@ -572,7 +573,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #a9b9cb;
+    background: var(--lv-text-secondary);
     content: "";
     transition:
       background-color var(--lv-motion-normal) var(--lv-ease-standard),
@@ -580,11 +581,12 @@
   }
 
   .lv-switch[aria-checked="true"] {
-    background: #1b6a62;
+    background: var(--lv-accent);
+    box-shadow: none;
   }
 
   .lv-switch[aria-checked="true"]::after {
-    background: var(--lv-accent);
+    background: var(--lv-text-on-accent);
     transform: translateX(18px);
   }
 
@@ -945,18 +947,8 @@
 /* V430-FIX2 §2: the toast keeps the same air from the corner on every screen (24 px right and bottom, the
    bottom set by `--lv-toast-offset-bottom`); the workspace screens no longer need a rule of their own. */
 
-/* P23-59-fix-1: with the Vault's preview open the toast would sit over the practice entries on the right
-   (VL・CD・BP), so it goes to the centre of the list column instead. The preview column is 348px
-   with a 16px gap (it drops under the list under 1024px). */
-:root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 364px; }
-@media (max-width: 1023px) { :root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 0px; } }
-:root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 364px; }
-@media (max-width: 1011px) { :root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-insp: 0px; } }
-:root:has(.lv-vault-layout[data-preview="true"]) { --lv-toast-left: calc(var(--lv-sidebar-wide) + (100vw - var(--lv-sidebar-wide) - var(--lv-toast-insp, 0px)) / 2); }
-:root:has(.lv-sidebar[data-sidebar="collapsed"]):has(.lv-vault-layout[data-preview="true"]) { --lv-toast-left: calc(var(--lv-sidebar-narrow) + (100vw - var(--lv-sidebar-narrow) - var(--lv-toast-insp, 0px)) / 2); }
-
 /* V410-01-fix-2: reading/analysing a MIDI covers the main capture area with the app's startup screen
-   (sidebar, title bar and the capture tabs stay); the old floating card and its toast offsets are gone. */
+   (top navigation, title bar and the capture tabs stay); the old floating card and its toast offsets are gone. */
 .lv-capture-mode-content { position: relative; }
 .lv-capture-analysis-cover {
   position: absolute;
@@ -971,9 +963,6 @@
 .lv-capture-analysis-cover .lv-startup { min-height: 0; padding: 0; }
 .lv-cw-analysis-blocked { pointer-events: none; user-select: none; }
 
-/* P24-02 I-1: the single 「続ける Enter」 for the three homes. The two-step class beats the
-   .dojo button rule (0,1,1) without touching any other button, and the screens only set the two
-   variables below. */
 button.lv-resume-go.lv-resume-go {
   display: inline-flex;
   flex: none;
@@ -981,13 +970,13 @@ button.lv-resume-go.lv-resume-go {
   height: 36px;
   min-height: 36px;
   padding: 0 12px;
-  border: 1px solid var(--lv-resume-accent);
-  border-radius: 10px;
-  background: var(--lv-resume-accent);
-  color: var(--lv-resume-on-accent);
+  border: 1px solid var(--lv-accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--lv-accent);
   font-family: inherit;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
   gap: 0;
@@ -1023,10 +1012,10 @@ button.lv-resume-go.lv-resume-go .lv-resume-go-key {
   display: flex; align-items: center; min-height: 32px; padding: 0 8px; border-radius: 6px;
   font-size: 13px; color: var(--lv-text); cursor: pointer; white-space: nowrap;
 }
-.lv-select-menu-option[data-active="true"] { background: color-mix(in srgb, #42d8c6 12%, transparent); }
-.lv-select-menu-option[aria-selected="true"] { background: #123b3a; color: #42d8c6; }
+.lv-select-menu-option[data-active="true"] { background: color-mix(in srgb, var(--lv-accent) 12%, transparent); }
+.lv-select-menu-option[aria-selected="true"] { background: var(--lv-accent-soft); color: var(--lv-text); box-shadow: inset 2px 0 var(--lv-accent); }
 .lv-select-menu-option[aria-disabled="true"] { opacity: 0.45; cursor: default; }
-.lv-select-menu-group { padding: 6px 8px 2px; font-size: 10px; color: #7f90aa; }
+.lv-select-menu-group { padding: 6px 8px 2px; font-size: 10px; color: var(--lv-legacy-muted, #7f90aa); }
 
 /* P25 V35: the list slides 4px from its select and fades in (120ms), and fades out (100ms). */
 .lv-select-menu, .lv-text-setting-menu { transition: opacity 120ms var(--lv-ease-out), transform 120ms var(--lv-ease-out); }

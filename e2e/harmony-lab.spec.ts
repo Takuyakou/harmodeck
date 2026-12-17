@@ -1,3 +1,4 @@
+import { openHarmonyWarmupProgress } from "./helpers/harmonyLabProgress";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { assertNoHorizontalOverflow } from "./helpers/app";
@@ -89,7 +90,9 @@ async function ensureMap(page: Page): Promise<void> {
 /** The map's unit card opens the unit; its small tasks are the tabs inside the stage (P27-03 removed the map pills). */
 async function openUnit(page: Page, unitId: string): Promise<void> {
   await ensureMap(page);
-  await page.getByTestId(`harmony-lab-unit-${unitId}`).click();
+  const unit = page.getByTestId(`harmony-lab-unit-${unitId}`);
+  if (!await unit.isVisible()) await page.getByRole("radiogroup", { name: "トラックを表示" }).getByRole("radio", { name: "全体", exact: true }).click();
+  await unit.click();
   await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
 }
 
@@ -139,7 +142,8 @@ test.describe("P27-01 §5-1: the stage at 960/1024/1280 × MIDI / no MIDI", () =
         page.on("pageerror", (error) => pageErrors.push(error.message));
         await page.setViewportSize(size);
         await openDojo(page, mode);
-        await page.getByTestId("home-harmony-lab-resume").click();
+        await openHarmonyMap(page);
+        await page.getByTestId("harmony-lab-map-start").click();
         await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
         await assertNoHorizontalOverflow(page);
         for (const id of ["harmony-lab-card-0", "harmony-lab-feedback", "harmony-lab-keyboard"]) {
@@ -150,11 +154,13 @@ test.describe("P27-01 §5-1: the stage at 960/1024/1280 × MIDI / no MIDI", () =
           await expect(page.getByTestId("midi-required-notice")).toBeVisible();
           await expect(page.getByTestId("midi-required-notice")).toContainText("MIDI");
           // A/B listening is not blocked by the missing keyboard.
+          await page.getByTestId("harmony-lab-compare-open").click();
           await page.getByTestId("harmony-lab-example-A").click();
           await page.waitForTimeout(250);
           await page.getByTestId("harmony-lab-example-B").click();
           await page.waitForTimeout(250);
           await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
+          await page.keyboard.press("Escape");
           if (size.width === 960) await page.screenshot({ path: `${SHOTS}/03-unit2-guided-960x720-nomidi.png` });
         } else {
           await expect(page.getByTestId("midi-required-notice")).toHaveCount(0);
@@ -209,43 +215,38 @@ test("P27-01 §5-2: 続きから, the MIDI settings round trip and the fresh att
   await expect(page.getByTestId("harmony-lab-card-2")).toHaveAttribute("data-current", "true");
   await expect(page.getByTestId("harmony-lab-assisted")).toBeVisible();
 
-  // Home and map read the same resume target.
+  // A single Home entry leads to the resume band in the map.
   await page.getByTestId("dojo-back").click();
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
   await page.getByTestId("dojo-back").click();
   await expect(page.getByTestId("home-harmony-lab")).toBeVisible();
-  await expect(page.getByTestId("home-harmony-lab-resume-text")).toContainText("Unit 2");
-  await expect(page.getByTestId("home-harmony-lab-resume-text")).toContainText("キー C");
-  await expect(page.getByTestId("home-harmony-lab-resume-text")).toContainText("記憶で弾く");
-  await expect(page.getByTestId("home-harmony-lab-resume")).toHaveText("続きから");
-
-  // 続きから starts a fresh attempt at the head, with no assisted flag; no lap is recorded yet, so it is the guide.
-  await page.getByTestId("home-harmony-lab-resume").click();
+  await expect(page.getByTestId("home-harmony-lab").getByRole("button")).toHaveCount(1);
+  await openHarmonyMap(page);
+  const resume = page.getByTestId("harmony-lab-map-resume");
+  await expect(resume).toContainText("Unit 2");
+  await expect(resume).toContainText("C");
+  await expect(resume).toContainText("記憶で弾く");
+  await page.getByTestId("harmony-lab-map-resume-go").click();
   await expect(page.getByTestId("harmony-lab-card-0")).toHaveAttribute("data-current", "true");
   await expect(page.getByTestId("harmony-lab-assisted")).toHaveCount(0);
-  await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-guide");
-
-  // A self-completed no-model lap of C records that same-day key.
-  await page.getByTestId("harmony-lab-stage-2").click();
+  // The map restores a voluntary jump to recall at the first card.
   await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-recall");
   for (const step of steps) await playChord(page, step.expectedVoicing);
   await expect(page.getByTestId("harmony-lab-clear")).toBeVisible();
   const record = await recordOf(page);
   expect(record?.units["dominant-seventh"]?.drills["major-form1"]?.passes?.some((entry) => entry.kind === "same-day" && entry.key === 0)).toBe(true);
 
-  // The home card says the same thing.
   await page.getByTestId("dojo-back").click();
-  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
-  await page.getByTestId("dojo-back").click();
-  await expect(page.getByTestId("home-harmony-lab")).toContainText("Unit 2");
-  await expect(page.getByTestId("home-harmony-resume-keys")).toHaveText("当日 1/2 キー");
+  await expect(resume).toContainText("Unit 2");
+  await expect(resume).toContainText("当日 1/2 キー");
 });
 
 test("P27-01 §5-3: Recall hides every answer", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab-resume").click();
+  await openHarmonyMap(page);
+  await page.getByTestId("harmony-lab-map-start").click();
   await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
   const keyboard = page.getByTestId("harmony-lab-keyboard");
 
@@ -377,7 +378,7 @@ test("P27-01 §5-5: the home at 1440×900 keeps ガイド練習 and 和声ラボ
   const home = page.getByTestId("dojo-home");
   await expect(home.getByTestId("home-harmony-lab")).toBeVisible();
   await expect(home.locator('[data-testid^="home-drill-stage-"]')).toHaveCount(0);
-  await expect(home.getByTestId("home-ear-records")).toBeVisible();
+  await expect(home.getByTestId("home-ear")).toBeVisible();
   await expectOnScreen(page, "home-guide", 900);
   await expectOnScreen(page, "home-harmony-lab", 900);
   expect(await page.evaluate(() => document.getElementById("main-content")!.scrollTop)).toBe(0);
@@ -403,14 +404,13 @@ test("P27-01 §5-5: the home at 1440×900 keeps ガイド練習 and 和声ラボ
 // P27-02 Phase 1b: the compact home row, the 12-key line, the 5度圏 Step 1 row and Track 1's Units 1–4.
 // ---------------------------------------------------------------------------------------------------------------------
 
-test("P27-02 §5-2-1: the home at 1440×900 — equal compact rows, the mint CTA on the right, both wide cards on screen", async ({ page }) => {
+test("P27-02 §5-2-1: the home at 1440×900 — compact rows, one Lab entry, both wide cards on screen", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "no-midi");
   await expect(page.getByTestId("home-midi-banner")).toBeVisible();
 
-  // The first row is the same height as the second one, and the home card's next/range lines are gone.
-  // P27-03-fix-3 G6: at 1440 and up the two rows stretch to the right column's height (187 at 1440×900).
+  // The two cards share one row and Master has no next/range sub-actions.
   const standard = await boxOf(page, "home-standard");
   const master = await boxOf(page, "home-master");
   expect(Math.round(standard.height)).toBe(Math.round(master.height));
@@ -419,19 +419,13 @@ test("P27-02 §5-2-1: the home at 1440×900 — equal compact rows, the mint CTA
   await expect(page.getByTestId("home-master").getByTestId("master-range-label")).toHaveCount(0);
   await expect(page.getByTestId("home-master-count")).toHaveText("0 / 48");
 
-  // 和声ラボ: four track tiles (all open now), the Track 1 progress, and the mint CTA at the card's right edge.
+  // The four tracks share one entry to the Lab map.
   const harmony = page.getByTestId("home-harmony-lab");
   await expect(harmony.locator(".dojo-home-harmony-tracks > li")).toHaveCount(4);
   await expect(harmony.locator('.dojo-home-harmony-tracks > li[data-state="open"]')).toHaveCount(4);
   await expect(page.getByTestId("home-harmony-mastery")).toContainText("小課題 0/16");
-  await expect(page.getByTestId("home-harmony-lab-resume")).toHaveText("始める");
-  const go = page.getByTestId("home-harmony-lab-resume");
-  await expect(go).toHaveCSS("background-color", "rgb(66, 216, 198)");
-  expect(await go.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
-  await expect(go).not.toHaveAttribute("data-primary");
-  const card = await boxOf(page, "home-harmony-lab");
-  const button = await boxOf(page, "home-harmony-lab-resume");
-  expect(Math.abs(button.x + button.width - (card.x + card.width - 17)), "the CTA sits at the card's right edge").toBeLessThanOrEqual(2);
+  await expect(harmony.getByRole("button")).toHaveCount(1);
+  await expect(harmony.getByRole("button")).toHaveAccessibleName("和声ラボ");
   await expect(page.getByTestId("home-harmony-lab-map")).toBeVisible();
   await expect(page.getByTestId("home-harmony-lab-cof")).toHaveCount(0);
 
@@ -448,7 +442,8 @@ for (const width of [1280, 960]) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 720 });
     await openDojo(page, "midi");
-    await page.getByTestId("home-harmony-lab-resume").click();
+    await openHarmonyMap(page);
+    await page.getByTestId("harmony-lab-map-start").click();
     await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
     // V420: the 12 keys live on the 自由練習 screen only.
     await page.getByTestId("harmony-lab-free").click();
@@ -509,6 +504,10 @@ test("P27-02 §5-2-4a: Track 1's map opens Units 1–4; Unit 1's 3 small tasks p
   }
   // P27-03: all four tracks are open — the old 「順次追加予定」 line and the closed Track 2〜4 cards are gone.
   await expect(page.getByTestId("harmony-lab-map").getByText("順次追加予定")).toHaveCount(0);
+  // R6 starts on Track 1, and the real overview gives access to the other curricula.
+  const filter = page.getByRole("radiogroup", { name: "トラックを表示" });
+  await expect(page.getByTestId("harmony-lab-unit-triad-inversions")).not.toBeVisible();
+  await filter.getByRole("radio", { name: "全体", exact: true }).click();
   await expect(page.getByTestId("harmony-lab-unit-triad-inversions")).toBeVisible();
   await expect(page.getByTestId("harmony-lab-unit-dominant-tensions")).toBeVisible();
   await page.screenshot({ path: `${SHOTS_1B}/02-map-track1-1280x720.png` });
@@ -518,6 +517,7 @@ test("P27-02 §5-2-4a: Track 1's map opens Units 1–4; Unit 1's 3 small tasks p
   await expect(page.locator(".hl-head-main h1")).toContainText("I – IV – I");
   await expect(page.getByTestId("harmony-lab-stage-1")).toHaveAttribute("data-state", "current");
   // A/B: the pedal bass vs the moving bass, both drawn from the same upper three notes.
+  await page.getByTestId("harmony-lab-compare-open").click();
   await expect(page.getByTestId("harmony-lab-example-A")).toContainText("ペダルベース");
   await expect(page.getByTestId("harmony-lab-example-B")).toContainText("バス移動");
   await page.getByTestId("harmony-lab-example-A").click();
@@ -526,6 +526,7 @@ test("P27-02 §5-2-4a: Track 1's map opens Units 1–4; Unit 1's 3 small tasks p
   await page.waitForTimeout(250);
   await expect(page.getByTestId("harmony-lab-card-0")).toHaveAttribute("data-current", "true");
   await page.screenshot({ path: `${SHOTS_1B}/03-unit1-triads-1280x720.png` });
+  await page.keyboard.press("Escape");
 
   await playDrill(page, "triad-foundation", "i-iv-i", 0);
   const record = await recordOf(page);
@@ -604,14 +605,18 @@ test("P27-02 §5-2-4d: Unit 4's A/B/C minors, the fixed tonality, and the Recall
   await expect(page.getByTestId("harmony-lab-tonality-major")).toHaveCount(0);
   await expect(page.getByTestId("harmony-lab-tonality-minor")).toHaveCount(0);
   // A / B / C are the unit's three minors, all three on the band.
+  await page.getByTestId("harmony-lab-compare-open").click();
   await expect(page.getByTestId("harmony-lab-example-A")).toContainText("自然的短音階");
   await expect(page.getByTestId("harmony-lab-example-B")).toContainText("和声的短音階");
   await expect(page.getByTestId("harmony-lab-example-C")).toContainText("旋律的短音階");
   const examples = await page.locator('[data-testid^="harmony-lab-example-"]').evaluateAll((elements) => elements
     .filter((element) => !/-chord-\d+$/.test(element.getAttribute("data-testid") ?? ""))
     .map((element) => Math.round(element.getBoundingClientRect().top)));
-  expect(new Set(examples).size, "the three examples share one row").toBe(1);
+  expect(examples).toHaveLength(3);
+  expect(examples[0]!).toBeLessThan(examples[1]!);
+  expect(examples[1]!).toBeLessThan(examples[2]!);
   await page.screenshot({ path: `${SHOTS_1B}/06-unit4-minor-1280x720.png` });
+  await page.keyboard.press("Escape");
 
   // P27-03-fix-2 F13: the unit recommends Cm first; V420 removed the key picker, so the stage plays that key.
   await playDrill(page, "minor-scales-in-practice", "harmonic-minor", 0);
@@ -628,6 +633,7 @@ test("P27-02 §5-2-4d: Unit 4's A/B/C minors, the fixed tonality, and the Recall
   // Recall before the answer: all three examples (C included) hide their names, notes and the explanation.
   await page.getByTestId("harmony-lab-stage-2").click();
   await expect(page.getByTestId("harmony-lab-phase")).toHaveAttribute("data-phase", "same-day-recall");
+  await page.getByTestId("harmony-lab-compare-open").click();
   await expect(page.getByTestId("harmony-lab-example-A")).toContainText("例 A を聴く");
   await expect(page.getByTestId("harmony-lab-example-C")).toContainText("例 C を聴く");
   await expect(page.getByTestId("harmony-lab-compare")).not.toContainText("旋律的短音階");
@@ -658,10 +664,10 @@ test("P27-03 §5-1: the home at 1440×900 opens all four tracks and the unit-lis
   for (const track of ["T1", "T2", "T3", "T4"] as const) {
     await expect(page.getByTestId(`home-harmony-track-${track}`), `${track} has a real progress`).toContainText("ユニット 0/");
   }
-  // Control ⑥: only 全ユニット一覧 remains on the home card.
+  // Control ⑥: only 和声ラボ remains on the home card.
   const map = await boxOf(page, "home-harmony-lab-map");
   await expect(page.getByTestId("home-harmony-lab-map")).toBeVisible();
-  await expect(page.getByTestId("home-harmony-lab-map")).toHaveText("全ユニット一覧");
+  await expect(page.getByTestId("home-harmony-lab-map")).toHaveText("和声ラボ");
   expect(map.width).toBeGreaterThan(0);
   // The whole card still ends inside 900 with no scrolling.
   expect(await page.evaluate(() => document.getElementById("main-content")!.scrollTop)).toBe(0);
@@ -673,47 +679,28 @@ test("P27-03 §5-1: the home at 1440×900 opens all four tracks and the unit-lis
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
 });
 
-test("P27-03 §5-2: the map draws all 19 units in track grids", async ({ page }) => {
-  test.setTimeout(120_000);
+test("R6 Lab: Track 1 starts in view; the real overview exposes all 19 units", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "no-midi");
   await openHarmonyMap(page);
-
-  const units = getAllUnits();
-  for (const [index, unit] of units.entries()) {
-    const card = page.getByTestId(`harmony-lab-unit-${unit.unitId}`);
-    await expect(card, `${unit.unitId} is a card`).toHaveCount(1);
-    await expect(card).toBeVisible();
-    await expect(card).toContainText(`UNIT ${index + 1}`);
+  const filter = page.getByRole("radiogroup",{name:"トラックを表示"});
+  const cards = page.locator(".hl-unit-card");
+  await expect(cards).toHaveCount(4);
+  await expect(page.getByTestId("harmony-lab-unit-triad-foundation")).toContainText("ペダルベース vs バス移動");
+  await filter.getByRole("radio", {name:"全体",exact:true}).click();
+  await expect(cards).toHaveCount(19);
+  for (const [index,unit] of getAllUnits().entries()){
+    const card=page.getByTestId(`harmony-lab-unit-${unit.unitId}`);
+    await expect(card).toContainText(`UNIT ${index+1}`);
     await expect(card).toContainText(unit.title);
-    await expect(card).toContainText("A/B");
     await expect(card).toContainText(`${unit.drills.length} 小課題`);
     await expect(card).toContainText("未着手");
+    await expect(card).not.toContainText("A/B");
   }
   await expect(page.getByTestId("harmony-lab-map").getByText("順次追加予定")).toHaveCount(0);
-  // F15: at 1280 the cards are two columns, so Track 1's four cards sit on two rows of two; a row's cards share a height.
-  const track1 = page.locator('[data-testid="harmony-lab-track-grid-T1"] > li');
-  await expect(track1).toHaveCount(4);
-  const boxes = await track1.evaluateAll((elements) => elements.map((element) => {
-    const rect = element.getBoundingClientRect();
-    return { x: Math.round(rect.x), y: Math.round(rect.y), height: Math.round(rect.height), width: Math.round(rect.width) };
-  }));
-  expect(new Set(boxes.map((box) => box.y)).size, "two rows of two").toBe(2);
-  expect(new Set(boxes.map((box) => box.x)).size, "two columns").toBe(2);
-  expect(new Set(boxes.map((box) => box.height)).size, "one height per row").toBe(1);
-  expect(new Set(boxes.map((box) => box.width)).size, "one width").toBe(1);
-  await expect(page.getByTestId("harmony-lab-unit-triad-foundation")).toContainText("ペダルベース vs バス移動");
   await assertNoHorizontalOverflow(page);
-  await page.screenshot({ path: `${SHOTS_3}/02-map-all-17-1280x720.png` });
-
-  // The lower tracks (scroll to them; the map itself is taller than one screen).
-  await page.getByTestId("harmony-lab-unit-chromatic-tension-scales").scrollIntoViewIfNeeded();
-  // V431s E-5: wait for the scrolled-to unit to reach the viewport instead of a fixed 150ms.
-  await expect(page.getByTestId("harmony-lab-unit-chromatic-tension-scales")).toBeInViewport();
-  await expect(page.getByTestId("harmony-lab-unit-modal-triads-and-blending")).toBeVisible();
-  await expect(page.getByTestId("harmony-lab-unit-tritone-substitution")).toBeVisible();
-  await expect(page.getByTestId("harmony-lab-unit-chromatic-tension-scales")).toBeVisible();
-  await page.screenshot({ path: `${SHOTS_3}/03-map-track3-4-1280x720.png` });
+  await page.getByTestId("harmony-lab-unit-chromatic-tension-scales").click();
+  await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -724,84 +711,21 @@ test("P27-03 §5-2: the map draws all 19 units in track grids", async ({ page })
 const mapColumns = (page: Page) => page.locator('[data-testid="harmony-lab-track-grid-T1"]')
   .evaluate((element) => getComputedStyle(element).gridTemplateColumns.trim().split(/\s+/).length);
 
-test("P27-03-fix-2 F15: 4 · 4 · 4 · 2 card columns and the 15.5px card title at 1920 / 1680 / 1440 / 1280", async ({ page }) => {
-  test.setTimeout(240_000);
-  const rows: { size: string; columns: number; title: string }[] = [];
-  for (const size of [{ width: 1920, height: 1080 }, { width: 1680, height: 1050 }, { width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+test("R6 Lab: the three warmup entries precede the real track grid at compact and wide sizes", async ({ page }) => {
+  await openDojo(page,"no-midi"); await openHarmonyMap(page);
+  for (const size of [{width:1920,height:1080},{width:1440,height:900},{width:768,height:640}]) {
     await page.setViewportSize(size);
-    await openDojo(page, "no-midi");
-    await openHarmonyMap(page);
-    const columns = await mapColumns(page);
-    const title = await page.getByTestId("harmony-lab-unit-triad-foundation").locator(".hl-unit-card-title")
-      .evaluate((element) => getComputedStyle(element).fontSize);
-    expect(columns, `${size.width}×${size.height} card columns`).toBe(size.width >= 1440 ? 4 : 2);
-    expect(title, `${size.width}×${size.height} card title`).toBe("15.5px");
+    await expect(page.locator(".hl-warmup-card")).toHaveCount(3);
+    const rail=(await page.locator(".hl-map-rail").boundingBox())!;
+    const tracks=(await page.locator(".hl-map-tracks").boundingBox())!;
+    expect(rail.y+rail.height).toBeLessThanOrEqual(tracks.y+1);
+    expect(await mapColumns(page)).toBe(3);
+    await expect(page.getByTestId("harmony-lab-unit-triad-foundation")).toBeInViewport({ratio:1});
     await assertNoHorizontalOverflow(page);
-    const card = await page.getByTestId("harmony-lab-unit-triad-foundation").evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return { height: rect.height, minHeight: getComputedStyle(element).minHeight };
-    });
-    expect(card.minHeight).toBe("184px");
-    expect(card.height).toBeGreaterThanOrEqual(184);
-    rows.push({ size: `${size.width}×${size.height}`, columns, title });
-    await page.screenshot({ path: `${SHOTS_FIX2}/F15-map-${size.width}x${size.height}.png` });
   }
-  console.log(`F15 map: ${JSON.stringify(rows)}`);
-});
-
-test("P27-03-fix-2 F15: the 340px rail from 1680px, the band above the tracks below it", async ({ page }) => {
-  test.setTimeout(180_000);
-  const read = () => page.evaluate(() => {
-    const box = (selector: string) => {
-      const rect = document.querySelector(selector)!.getBoundingClientRect();
-      return { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) };
-    };
-    const progress = document.querySelector(".hl-map-progress") as HTMLElement;
-    const strip = document.querySelector(".hl-map-cof .hl-cof-strip") as HTMLElement;
-    return {
-      rail: box(".hl-map-rail"),
-      tracks: box(".hl-map-tracks"),
-      cof: box(".hl-map-cof"),
-      progress: getComputedStyle(progress).display,
-      stripColumns: getComputedStyle(strip).gridTemplateColumns.trim().split(/\s+/).length,
-      horizontal: document.documentElement.scrollWidth - window.innerWidth,
-    };
-  });
-  await page.setViewportSize({ width: 1680, height: 1050 });
-  await openDojo(page, "no-midi");
-  await openHarmonyMap(page);
-  const wide = await read();
-  expect(wide.progress, "the rail carries 進み具合").toBe("block");
-  expect(wide.rail.width, "the rail is 340px").toBe(340);
-  expect(wide.rail.x, "the rail is on the right").toBeGreaterThan(wide.tracks.x);
-  expect(wide.stripColumns, "the rail's warm-up keys are six columns").toBe(6);
-  expect(wide.horizontal).toBe(0);
-
-  await page.setViewportSize({ width: 1679, height: 1050 });
-  // V431s E-5: wait for the breakpoint's own layout instead of a fixed 150ms after the resize.
-  await expect.poll(async () => (await read()).progress, { message: "1679px puts 進み具合 in the band" }).toBe("none");
-  const band = await read();
-  expect(band.progress, "進み具合 is not in the band").toBe("none");
-  expect(band.rail.y, "the band is above the tracks").toBeLessThan(band.tracks.y);
-  expect(band.rail.width).toBeGreaterThan(wide.rail.width);
-  expect(band.stripColumns, "the band's warm-up keys are six columns of two").toBe(6);
-  expect(band.horizontal).toBe(0);
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(async () => {
-    const value = await read();
-    return value.rail.y < value.tracks.y;
-  }, { message: "1440px keeps the band above the tracks" }).toBe(true);
-  const band1440 = await read();
-  expect(band1440.rail.y).toBeLessThan(band1440.tracks.y);
-  expect(band1440.horizontal).toBe(0);
-
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await expect.poll(async () => (await read()).stripColumns, { message: "1280px gives the band six columns of two" }).toBe(6);
-  const narrow = await read();
-  expect(narrow.rail.y).toBeLessThan(narrow.tracks.y);
-  expect(narrow.stripColumns, "the narrow band's warm-up keys are six columns of two").toBe(6);
-  expect(narrow.horizontal).toBe(0);
+  await openHarmonyWarmupProgress(page,"cof");
+  await expect(page.getByTestId("harmony-lab-map-cof-card").locator(".hl-cof-strip button")).toHaveCount(12);
+  await expect(page.getByTestId("map-cof-key-5")).toBeVisible();
 });
 
 test("P27-03-fix-2 F15: the map's 続きから box and the warm-up's 12 keys open their targets", async ({ page }) => {
@@ -832,6 +756,7 @@ test("P27-03-fix-2 F15: the map's 続きから box and the warm-up's 12 keys ope
   await expect(page.getByTestId("harmony-lab-phase")).toContainText("C");
   await page.getByTestId("dojo-back").click();
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+  await openHarmonyWarmupProgress(page, "cof");
   await page.getByTestId("map-cof-key-5").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
   await expect(page.getByTestId("harmony-lab-cof")).toContainText("F メジャー");
@@ -841,116 +766,30 @@ test("P27-03-fix-2 F15: the map's 続きから box and the warm-up's 12 keys ope
 // P27-03-fix-2 F16: the home's two tiers.
 // ---------------------------------------------------------------------------------------------------------------------
 
-test("P27-03-fix-2 F16: the home at 1440×900 with the MIDI notice — one screen, and one line of head buttons", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openDojo(page, "no-midi");
-  await expect(page.getByTestId("home-midi-banner")).toBeVisible();
-  // V432-1 U11 (author's decision): the badge said nothing a player could use.
-  await expect(page.locator('[data-testid="home-harmony-lab"] .dojo-home-harmony-badge')).toHaveCount(0);
-  await expect(page.locator('[data-testid="home-harmony-lab"] .dojo-home-harmony-desc')).toHaveText("和声を、聴き比べて弾いて確かめる");
-  const measured = await page.evaluate(() => {
-    const main = document.getElementById("main-content")!;
-    const learn = document.querySelector(".dojo-home-learn")!.getBoundingClientRect();
-    const guide = document.querySelector('[data-testid="home-guide"]')!.getBoundingClientRect();
-    const harmony = document.querySelector('[data-testid="home-harmony-lab"]')!.getBoundingClientRect();
-    const head = document.querySelector('[data-testid="home-harmony-lab"] .dojo-home-guide-head') as HTMLElement;
-    const headBox = head.getBoundingClientRect();
-    const buttons = [...head.querySelectorAll(".dojo-home-harmony-actions button")].map((element) => {
-      const rect = element.getBoundingClientRect();
-      return { top: Math.round(rect.top), bottom: Math.round(rect.bottom), text: (element.textContent ?? "").trim() };
-    });
-    const line = document.querySelector('[data-testid="home-harmony-lab"] .dojo-home-harmony-line') as HTMLElement;
-    const rail = document.querySelector('[data-testid="home-guide"] .dojo-home-guide-rail') as HTMLElement;
-    const tracks = document.querySelector('[data-testid="home-harmony-lab"] .dojo-home-harmony-tracks') as HTMLElement;
-    return {
-      scrollHeight: main.scrollHeight, clientHeight: main.clientHeight, scrollTop: main.scrollTop,
-      viewport: window.innerHeight, learnBottom: learn.bottom,
-      sideBySide: Math.abs(guide.y - harmony.y) <= 1 && harmony.x > guide.x + 20,
-      headHeight: Math.round(headBox.height), buttons,
-      lineHeight: Math.round(line.getBoundingClientRect().height),
-      railColumns: getComputedStyle(rail).gridTemplateColumns.trim().split(/\s+/).length,
-      trackColumns: getComputedStyle(tracks).gridTemplateColumns.trim().split(/\s+/).length,
-      horizontal: document.documentElement.scrollWidth - window.innerWidth,
-    };
-  });
-  expect(measured.scrollHeight, "no vertical scroll").toBe(measured.clientHeight);
-  expect(measured.scrollTop).toBe(0);
-  expect(measured.viewport - measured.learnBottom, "24px or more below 順番に学ぶ").toBeGreaterThanOrEqual(24);
-  expect(measured.sideBySide, "ガイド練習 and 和声ラボ side by side").toBe(true);
-  expect(measured.railColumns, "the guide's stops are five by two").toBe(5);
-  expect(measured.trackColumns, "the tracks are two by two").toBe(2);
-  expect(measured.headHeight, "the harmony head is one row").toBeLessThanOrEqual(40);
-  expect(measured.buttons.map((button) => button.text)).toEqual(["全ユニット一覧", "始める"]);
-  expect(Math.max(...measured.buttons.map((button) => button.top)) - Math.min(...measured.buttons.map((button) => button.top))).toBeLessThanOrEqual(4);
-  expect(measured.lineHeight, "the badge, the description and the resume are one line").toBeLessThanOrEqual(22);
-  expect(measured.horizontal).toBe(0);
-  await assertNoHorizontalOverflow(page);
-  await page.screenshot({ path: `${SHOTS_FIX2}/F16-home-1440x900.png` });
-});
-
-for (const size of [{ width: 1280, height: 720 }, { width: 1024, height: 720 }]) {
-  test(`P27-03-fix-2 F16: ガイド練習 and 和声ラボ stack at ${size.width}×${size.height}`, async ({ page }) => {
-    test.setTimeout(120_000);
+// R6 replaced the old fixed side rail dimensions. Keep the true route/content,
+// initial geometry and no-overlap contract rather than pinning legacy card padding.
+for (const size of [{width:1440,height:900},{width:1280,height:720},{width:1024,height:720},{width:1680,height:1050}]) {
+  test(`R6 Dojo Home: both learning entries and every track remain usable at ${size.width}×${size.height}`, async ({page}) => {
     await page.setViewportSize(size);
-    await openDojo(page, "no-midi");
-    const measured = await page.evaluate(() => {
-      const guide = document.querySelector('[data-testid="home-guide"]')!.getBoundingClientRect();
-      const harmony = document.querySelector('[data-testid="home-harmony-lab"]')!.getBoundingClientRect();
-      const rail = document.querySelector('[data-testid="home-guide"] .dojo-home-guide-rail') as HTMLElement;
-      const tracks = document.querySelector('[data-testid="home-harmony-lab"] .dojo-home-harmony-tracks') as HTMLElement;
-      return {
-        guide: { x: Math.round(guide.x), y: Math.round(guide.y), width: Math.round(guide.width), bottom: Math.round(guide.bottom) },
-        harmony: { x: Math.round(harmony.x), y: Math.round(harmony.y), width: Math.round(harmony.width) },
-        railColumns: getComputedStyle(rail).gridTemplateColumns.trim().split(/\s+/).length,
-        trackColumns: getComputedStyle(tracks).gridTemplateColumns.trim().split(/\s+/).length,
-        horizontal: document.documentElement.scrollWidth - window.innerWidth,
-      };
-    });
-    expect(measured.harmony.y, "和声ラボ is under ガイド練習").toBeGreaterThanOrEqual(measured.guide.bottom);
-    expect(measured.harmony.x).toBe(measured.guide.x);
-    expect(measured.harmony.width).toBe(measured.guide.width);
-    expect(measured.railColumns, "nine stops on one row").toBe(9);
-    expect(measured.trackColumns, "four tracks on one row").toBe(4);
-    expect(measured.horizontal).toBe(0);
+    await openDojo(page,"no-midi");
+    const guide=page.getByTestId("home-guide");
+    const lab=page.getByTestId("home-harmony-lab");
+    await expect(page.getByTestId("home-midi-banner")).toBeVisible();
+    await expect(guide.getByRole("list",{name:"ガイド練習の段"}).locator("li")).toHaveCount(9);
+    await expect(lab.getByRole("list",{name:"和声ラボの4トラック"}).locator("li")).toHaveCount(4);
+    const g=(await guide.boundingBox())!,l=(await lab.boundingBox())!;
+    expect(Math.min(g.x+g.width,l.x+l.width)-Math.max(g.x,l.x)<=.5 ||
+      Math.min(g.y+g.height,l.y+l.height)-Math.max(g.y,l.y)<=.5).toBe(true);
+    expect(await page.locator("#main-content").evaluate(e=>e.scrollTop)).toBe(0);
+    if (size.height>=900) {
+      await expect(guide).toBeInViewport({ratio:1});
+      await expect(lab).toBeInViewport({ratio:1});
+    }
     await assertNoHorizontalOverflow(page);
-    await page.screenshot({ path: `${SHOTS_FIX2}/F16-home-${size.width}x${size.height}.png` });
+    await lab.getByRole("button",{name:"和声ラボ",exact:true}).click();
+    await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
   });
 }
-
-test("P27-03-fix-2 F16: 1680×1050 gives the right column 380px and the cards 18px gaps", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1680, height: 1050 });
-  await openDojo(page, "no-midi");
-  const measured = await page.evaluate(() => {
-    const sub = document.querySelector(".dojo-home-p20-sub")!.getBoundingClientRect();
-    const standard = document.querySelector('[data-testid="home-standard"]')!.getBoundingClientRect();
-    const master = document.querySelector('[data-testid="home-master"]')!.getBoundingClientRect();
-    const ear = document.querySelector('[data-testid="home-ear"]')!.getBoundingClientRect();
-    const learn = document.querySelector(".dojo-home-learn-pair")!.getBoundingClientRect();
-    const guide = document.querySelector('[data-testid="home-guide"]')!.getBoundingClientRect();
-    const harmony = document.querySelector('[data-testid="home-harmony-lab"]')!.getBoundingClientRect();
-    const card = document.querySelector('[data-testid="home-standard"]') as HTMLElement;
-    return {
-      subWidth: Math.round(sub.width),
-      cardGap: Math.round(master.x - (standard.x + standard.width)),
-      rowGap: Math.round(ear.y - (standard.y + standard.height)),
-      learnGap: Math.round(harmony.x - (guide.x + guide.width)),
-      learnGapVertical: Math.round(learn.width),
-      cardPadding: getComputedStyle(card).paddingTop,
-      cardHeight: Math.round(card.getBoundingClientRect().height),
-      minHeight: getComputedStyle(card).minHeight,
-    };
-  });
-  expect(measured.subWidth, "the right column is 380px").toBe(380);
-  expect(measured.cardGap, "18px between the cards").toBe(18);
-  expect(measured.rowGap, "18px between the rows").toBe(18);
-  expect(measured.learnGap, "18px between ガイド練習 and 和声ラボ").toBe(18);
-  expect(measured.cardPadding).toBe("20px");
-  expect(measured.cardHeight).toBeGreaterThanOrEqual(214);
-  expect(measured.minHeight).toBe("214px");
-  await page.screenshot({ path: `${SHOTS_FIX2}/F16-home-1680x1050.png` });
-});
 
 test("P27-03-fix-2 F16: a 3-digit count and the link cards' two lines never overlap", async ({ page }) => {
   test.setTimeout(120_000);
@@ -991,92 +830,68 @@ test("P27-03-fix-2 F16: a 3-digit count and the link cards' two lines never over
 // P27-03-fix-3 G1〜G6: the map's heading, the values `.dojo h2` / `.dojo button` used to win, and the home's row height.
 // ---------------------------------------------------------------------------------------------------------------------
 
-test("P27-03-fix-3 G1〜G5: the map's heading is 20px bold with two pills, and the type keeps its sizes", async ({ page }) => {
-  test.setTimeout(300_000);
-  for (const size of [{ width: 1920, height: 1080 }, { width: 1680, height: 1050 }, { width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 1024, height: 720 }]) {
-    await page.setViewportSize(size);
-    await openDojo(page, "no-midi");
+for (const [width,height] of [[1440,900],[768,640]] as const) {
+  test(`R6 Lab Paper at ${width} shows all 4 track columns and all 19 real overview entries initially`, async ({page})=>{
+    await page.setViewportSize({width,height});
+    await page.addInitScript(()=>localStorage.setItem("loop-vault:app-skin:v1","paper"));
+    await openDojo(page,"no-midi");
     await openHarmonyMap(page);
-    const measured = await page.evaluate(() => {
-      const style = (selector: string) => {
-        const element = document.querySelector(selector) as HTMLElement | null;
-        return element ? getComputedStyle(element) : null;
-      };
-      const rail = document.querySelector(".hl-map-rail") as HTMLElement;
-      const progress = document.querySelector(".hl-map-progress") as HTMLElement;
-      const head = document.querySelector(".hl-map-head") as HTMLElement;
-      return {
-        titleSize: style(".hl-map-title h1")?.fontSize,
-        titleWeight: style(".hl-map-title h1")?.fontWeight,
-        trackSize: style(".hl-track-name")?.fontSize,
-        cofSize: style(".hl-warmup-card h2")?.fontSize,
-        stripBorder: style(".hl-map-cof .hl-cof-strip button")?.borderTopWidth,
-        stripPadding: style(".hl-map-cof .hl-cof-strip button")?.padding,
-        pills: [...document.querySelectorAll(".hl-map-pills .hl-pill")].map((pill) => (pill.textContent ?? "").trim()),
-        headHeight: Math.round(head.getBoundingClientRect().height),
-        railBoxes: [...rail.children].filter((child) => getComputedStyle(child).display !== "none")
-          .map((child) => Math.round(child.getBoundingClientRect().width)),
-        progressDisplay: getComputedStyle(progress).display,
-        horizontal: document.documentElement.scrollWidth - window.innerWidth,
-      };
-    });
-    expect(measured.titleSize, `${size.width}: the map title`).toBe("20px");
-    expect(measured.titleWeight, `${size.width}: bold`).toBe("700");
-    expect(measured.trackSize, `${size.width}: the track name`).toBe("17px");
-    expect(measured.cofSize, `${size.width}: the warm-up title`).toBe("15px");
-    expect(measured.stripBorder, `${size.width}: the cell line is the li's only`).toBe("0px");
-    expect(measured.stripPadding, `${size.width}: no button padding in a cell`).toBe("0px");
-    expect(measured.pills, `${size.width}: the four progress pills and the check button`).toEqual([
-      expect.stringMatching(/^習得 \d+ \/ 19( ユニット)?$/),
-      expect.stringMatching(/^5度圏 \d+ \/ 12( キー)?$/),
-      expect.stringMatching(/^10トライアド \d+ \/ 12( キー)?$/),
-      expect.stringMatching(/^24調 \d+ \/ 24$/),
-      expect.stringMatching(/^腕試し/),
-    ]);
-    expect(measured.headHeight, `${size.width}: the heading band`).toBe(size.width <= 1024 ? 99 : 59);
-    expect(measured.horizontal, `${size.width}: no sideways spill`).toBe(0);
-    if (size.width >= 1680) {
-      expect(measured.progressDisplay, `${size.width}: 進み具合 in the rail`).toBe("block");
-      expect(measured.railBoxes, `${size.width}: the rail boxes are 340px`).toEqual([340, 340, 340, 340]);
+    const view=page.getByTestId("harmony-lab-map");
+    await view.getByRole("radiogroup",{name:"トラックを表示"}).getByRole("radio",{name:"全体",exact:true}).click();
+    const tracks=view.locator(".hl-map-track");
+    await expect(tracks).toHaveCount(4);
+    const rows=view.locator(".hl-unit-card");
+    await expect(rows).toHaveCount(19);
+    expect(await tracks.evaluateAll(nodes=>new Set(nodes.map(node=>Math.round(node.getBoundingClientRect().x))).size)).toBe(4);
+    for (const row of await rows.all())await expect(row).toBeInViewport({ratio:1});
+    for (const title of await view.locator(".hl-unit-card-title").all())await expect(title).toBeInViewport({ratio:1});
+    expect(await page.locator("#main-content").evaluate(el=>el.scrollTop)).toBe(0);
+    expect(await page.locator("#main-content").evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+    await assertNoHorizontalOverflow(page);
+  });
+}
+
+test("R6 Lab: heading, real mastery count and actions are initially available", async ({ page }) => {
+  await page.setViewportSize({width:768,height:640});
+  await openDojo(page,"no-midi");await openHarmonyMap(page);
+  await expect(page.getByRole("heading",{name:"和声ラボ",exact:true})).toBeInViewport({ratio:1});
+  const progress=page.getByTestId("harmony-lab-map-progress");
+  await expect(progress).toContainText("習得 0 / 19");
+  await expect(progress.getByRole("button",{name:"今日の確認 0"})).toBeDisabled();
+  await expect(page.getByTestId("harmony-lab-map-check")).toBeDisabled();
+  await expect(page.getByTestId("harmony-lab-map-start")).toBeInViewport({ratio:1});
+  await page.getByTestId("harmony-lab-map-start").click();
+  await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
+});
+
+test("R6 Lab map: all four Track 1 units fit above the main boundary at 1440×900 and 768×640", async ({page})=>{
+  for (const [width,height] of [[1440,900],[768,640]]) {
+    await page.setViewportSize({width,height});
+    await openDojo(page,"no-midi");
+    await openHarmonyMap(page);
+    for (const id of ["triad-foundation","dominant-seventh","voice-leading-principles","minor-scales-in-practice"]) {
+      await expect(page.getByTestId(`harmony-lab-unit-${id}`)).toBeInViewport({ratio:1});
     }
-    if (size.width === 1920 || size.width === 1280) {
-      await page.screenshot({ path: `${SHOTS_FIX3}/F3-map-${size.width}x${size.height}.png` });
-    }
-    if (size.width === 1920) {
-      await page.evaluate(() => { document.getElementById("main-content")!.scrollTop = 900; });
-      // V431s E-5: wait for the scroll offset to apply instead of a fixed 150ms before the shot.
-      await expect.poll(() => page.evaluate(() => {
-        const main = document.getElementById("main-content")!;
-        return main.scrollTop === Math.min(900, main.scrollHeight - main.clientHeight);
-      })).toBe(true);
-      await page.screenshot({ path: `${SHOTS_FIX3}/F3-map-1920-scrolled.png` });
-      await page.evaluate(() => { document.getElementById("main-content")!.scrollTop = 0; });
-    }
+    await expect(page.getByTestId("harmony-lab-map-start")).toBeInViewport({ratio:1});
+    expect(await page.locator("#main-content").evaluate(e=>e.scrollTop)).toBe(0);
+    await assertNoHorizontalOverflow(page);
   }
 });
 
-test("P27-03-fix-3 G6: at 1440 the cards' second row ends with the right column", async ({ page }) => {
-  test.setTimeout(120_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openDojo(page, "no-midi");
-  const measured = await page.evaluate(() => {
-    const bottom = (selector: string) => Math.round(document.querySelector(selector)!.getBoundingClientRect().bottom);
-    const main = document.getElementById("main-content")!;
-    return {
-      ear: bottom('[data-testid="home-ear"]'),
-      drill: bottom('[data-testid="home-drill"]'),
-      sub: bottom(".dojo-home-p20-sub"),
-      learn: Math.round(document.querySelector(".dojo-home-learn")!.getBoundingClientRect().bottom),
-      scrollHeight: main.scrollHeight,
-      clientHeight: main.clientHeight,
-      viewport: window.innerHeight,
-    };
-  });
-  expect(Math.abs(measured.ear - measured.sub), `left row 2 ${measured.ear} vs right ${measured.sub}`).toBeLessThanOrEqual(1);
-  expect(Math.abs(measured.drill - measured.sub)).toBeLessThanOrEqual(1);
-  expect(measured.scrollHeight, "no vertical scroll").toBe(measured.clientHeight);
-  expect(measured.viewport - measured.learn, "24px or more below 順番に学ぶ").toBeGreaterThanOrEqual(24);
-  await page.screenshot({ path: `${SHOTS_FIX3}/F3-home-1440x900.png` });
+test("R6 Lab Unit at 768 keeps the right staff, real covered notes and the whole keyboard", async ({page})=>{
+  await page.setViewportSize({width:768,height:640});
+  await openDojo(page,"midi");
+  await openUnit(page,"triad-foundation");
+  const staff=page.getByTestId("harmony-lab-staff");
+  await expect(staff).toBeInViewport({ratio:1});
+  await expect(staff.locator("[data-score-midi]")).toHaveCount(4);
+  const card=page.getByTestId("harmony-lab-card-0");
+  expect((await staff.boundingBox())!.x).toBeGreaterThan((await card.boundingBox())!.x+(await card.boundingBox())!.width-1);
+  await expect(page.getByTestId("harmony-lab-keyboard").locator("svg").last()).toBeInViewport({ratio:1});
+  await page.getByTestId("harmony-lab-stage-2").click();
+  await expect(page.getByTestId("harmony-lab-view")).toHaveAttribute("data-mode", "recall");
+  await expect(staff).toBeInViewport({ratio:1});
+  await expect(staff.locator("[data-score-midi]")).toHaveCount(0);
 });
 
 test("P27-03 §5-3: the stage's mockup controls — staff, principle, example labels and motion badges", async ({ page }) => {
@@ -1086,6 +901,7 @@ test("P27-03 §5-3: the stage's mockup controls — staff, principle, example la
 
   // Unit 4's three A/B/C labels are drawn whole (never cut with `…`).
   await openDrill(page, "minor-scales-in-practice", "harmonic-minor");
+  await page.getByTestId("harmony-lab-compare-open").click();
   for (const id of ["A", "B", "C"] as const) {
     const label = page.getByTestId(`harmony-lab-example-${id}`);
     await expect(label).toBeVisible();
@@ -1101,9 +917,10 @@ test("P27-03 §5-3: the stage's mockup controls — staff, principle, example la
   const twoColumns = await page.locator(".hl-stage").evaluate((element) => getComputedStyle(element).gridTemplateColumns);
   expect(twoColumns.trim().split(/\s+/)).toHaveLength(2);
 
-  // Control ④-b (UI-01): the explanation is always shown; there is no switch to fold it away.
+  // R6: the explanation is visible inside A/B. Escape returns to the open button.
   await expect(page.getByTestId("harmony-lab-principle")).toBeVisible();
-  await expect(page.getByTestId("harmony-lab-compare-toggle")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("harmony-lab-compare-open")).toBeFocused();
 
   // Control ⑤: Unit 2's Guided cards advertise the voice moves and the staff shows the current one.
   await openUnit(page, "dominant-seventh");
@@ -1152,7 +969,7 @@ test("P27-03 §5-4: the 5度圏 wheel rings, the signature bar and the 1-2-3 ste
   await expectOnScreen(page, "harmony-lab-cof-keyboard", 720);
   await assertNoHorizontalOverflow(page);
   // Control ①: Step 1 is one colour; Step 2's chords colour the two hands.
-  expect(await markerFills(page, "harmony-lab-cof-keyboard")).toEqual(["#42d8c6"]);
+  expect(await markerFills(page, "harmony-lab-cof-keyboard")).toEqual(["#22d3ee"]);
   await page.screenshot({ path: `${SHOTS_3}/09-cof-wheel-rings-1280x720.png` });
 
   // Selecting D updates the badge/rule to ♯2 and marks Step 1 as the running step.
@@ -1367,12 +1184,21 @@ test("P27-03-fix-2 F7: the map and the stage show the words in Japanese", async 
   await page.setViewportSize({ width: 1280, height: 720 });
   await openDojo(page, "no-midi");
   await openHarmonyMap(page);
+  const showDetails = async (unitId: string) => {
+    const trackId = getAllUnits().find((unit) => unit.unitId === unitId)!.trackId;
+    await page.getByRole("radiogroup", { name: "トラックを表示" }).getByRole("radio").nth(Number(trackId.slice(1))).click();
+  };
+  await showDetails("minor-scales-in-practice");
   await expect(page.getByTestId("harmony-lab-unit-minor-scales-in-practice")).toContainText("自然的 vs 和声的・旋律的");
+  await showDetails("diatonic-7th-cycle");
   await expect(page.getByTestId("harmony-lab-unit-diatonic-7th-cycle")).toContainText("完全形⇄省略形");
+  await showDetails("seven-modes");
   await expect(page.getByTestId("harmony-lab-unit-seven-modes")).toContainText("イオニアン");
+  await showDetails("minor-scales-in-practice");
   await page.getByTestId("harmony-lab-unit-minor-scales-in-practice").click();
   await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
   await expect(page.locator(".hl-head-main h1")).toContainText("1. 自然的短音階");
+  await page.getByTestId("harmony-lab-compare-open").click();
   for (const [id, word] of [["A", "自然的短音階"], ["B", "和声的短音階"], ["C", "旋律的短音階"]] as const) {
     await expect(page.getByTestId(`harmony-lab-example-${id}`)).toContainText(word);
   }
@@ -1389,7 +1215,14 @@ test("P27-03-fix-2 F7: the map and the stage show the words in Japanese", async 
 async function forEveryDrill(page: Page, visit: (unitId: string, drillId: string) => Promise<void>): Promise<void> {
   await ensureMap(page);
   for (const unit of getAllUnits()) {
-    await page.getByTestId(`harmony-lab-unit-${unit.unitId}`).click();
+    // Returning from exercise resets or restores the real selected track. Never silently
+    // wait 600s for a different track's card in the default Track 1 catalogue.
+    const unitCard = page.getByTestId(`harmony-lab-unit-${unit.unitId}`);
+    if (!await unitCard.isVisible()) {
+      await page.getByRole("radiogroup", {name: "トラックを表示"}).getByRole("radio", {name: "全体", exact: true}).click();
+    }
+    await expect(unitCard).toBeVisible({timeout: 5000});
+    await unitCard.click({timeout: 5000});
     await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
     for (const [index, drill] of unit.drills.entries()) {
       if (unit.unitId === "dominant-seventh") {

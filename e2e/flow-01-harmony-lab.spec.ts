@@ -79,7 +79,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }])
     await phase(page, "same-day-recall");
     await expect(page.getByTestId("harmony-lab-phase")).toContainText("C");
     await expect(page.getByTestId("harmony-lab-card-0")).toContainText("?");
-    await expect(page.getByTestId("harmony-lab-compare-locked")).toBeVisible();
+    await expect(page.getByTestId("harmony-lab-compare-lock-note")).toBeVisible();
     // The recalled chord turns its card over; the ones ahead stay hidden.
     await playChord(page, steps(FIRST_KEY)[0]!.expectedVoicing);
     await expect(page.getByTestId("harmony-lab-card-0")).toHaveAttribute("data-turned", "true");

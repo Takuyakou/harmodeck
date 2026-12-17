@@ -14,7 +14,7 @@ import {
 import { HoverTip } from "./HoverTip";
 
 /**
- * P8.9 button levels: `primary` (teal fill, one per screen), `neutral` (outline,
+ * P8.9 button levels: `primary` (accent outline, one per screen), `neutral` (outline,
  * everything else), `ghost` (no fill), `state` (purple only while
  * `aria-pressed` is true). `secondary` is the legacy name of `neutral`.
  * `danger` is for the confirm dialog's destructive action only.

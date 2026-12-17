@@ -51,6 +51,12 @@ async function openLv7Practice(page: Page): Promise<void> {
   await expect(page.getByTestId("advanced-practice-panel")).toBeVisible();
 }
 
+async function expectMaskedEarQuestion(page: Page, count: number) {
+  await expect(page.getByTestId("advanced-detail")).toHaveCount(0);
+  await expect(page.getByTestId("advanced-ear-guidance").getByTestId("advanced-instruction")).toHaveText("聴いた順番のまま、1枚目から弾いてください");
+  await expect(page.getByTestId("advanced-cards").locator(".gc-r6-ear-card-mask")).toHaveCount(count);
+}
+
 test("Lv7 practice opens with the two-chord functions and the bass lines", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -65,7 +71,7 @@ test("Lv7 practice opens with the two-chord functions and the bass lines", async
   await page.getByTestId("advanced-practice-run").click();
   await expect(page.getByTestId("advanced-progress")).toHaveText("1 / 7");
   await expect(page.getByTestId("advanced-prompt-name")).toHaveText("耳から再現");
-  await expect(page.getByTestId("advanced-detail")).toHaveText("2コード・キー C のカデンツを聴いてから");
+  await expectMaskedEarQuestion(page, 2);
   await captureReportShot(page, `${ASSETS}/func-question-1440.png`);
 });
 
@@ -79,7 +85,7 @@ test("the bass line comes first, then the same progression in chords", async ({ 
   await captureReportShot(page, `${ASSETS}/bass-hub-1440.png`);
   await page.getByTestId("advanced-practice-run").click();
   await expect(page.getByTestId("advanced-progress")).toHaveText("1 / 2");
-  await expect(page.getByTestId("advanced-detail")).toHaveText("ベースだけ。各和音の根音を一番下で弾く（上の音は弾かなくてよい）");
+  await expectMaskedEarQuestion(page, 3);
   await captureReportShot(page, `${ASSETS}/bass-question-1440.png`);
   for (const [width, height, name] of [[1280, 720, "bass-question-1280"], [768, 640, "bass-question-768"]] as const) {
     await page.setViewportSize({ width, height });
@@ -109,7 +115,7 @@ test("P23-57: Lv7 practice lists 12 runs including reordered and outside-key ear
   await page.getByTestId("advanced-practice-run").click();
   await expect(page.getByTestId("advanced-progress")).toHaveText("1 / 5");
   await expect(page.getByTestId("advanced-prompt-name")).toHaveText("耳から再現");
-  await expect(page.getByTestId("advanced-detail")).toHaveText("4コード・キー C のカデンツを聴いてから");
+  await expectMaskedEarQuestion(page, 4);
   await captureReportShot(page, `${WIDE_ASSETS}/wide-question-1440.png`);
   await page.setViewportSize({ width: 768, height: 640 });
   await page.waitForTimeout(350);

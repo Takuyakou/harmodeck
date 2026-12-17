@@ -40,8 +40,8 @@ test("the guide card stays on the home and opens the course (no second entry, no
   await expect(page.locator(".dojo-home-p20-main [data-testid=home-guide]")).toHaveCount(0);
   await expect(page.getByTestId("home-guide")).toHaveAttribute("data-wide", "true");
   await expect(page.getByTestId("home-guide")).toContainText("ガイド練習");
-  // V432-1 U10 (author's decision): simpler descriptions.
-  await expect(page.getByTestId("home-guide")).toContainText("コードを名前・耳・進行の中で弾けるようにします");
+  await expect(page.locator(".dojo-home-guide-group")).toContainText("コードと和声を、基礎から順を追って学びます");
+  await expect(page.getByTestId("home-guide").getByRole("button")).toHaveAccessibleName("ガイド練習");
   await expect(page.getByTestId("home-guide-hint")).toContainText("最初の響き C");
   await expect(page.getByTestId("home-guide-change")).toHaveCount(0);
   await expect(page.getByTestId("guided-entry")).toHaveCount(0);

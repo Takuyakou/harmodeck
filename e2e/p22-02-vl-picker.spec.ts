@@ -85,17 +85,23 @@ test("P22-02: the star never opens the practice (click, Enter and Space)", async
   }
 });
 
-test("P22-02: with progressions, the picker has no text entry; the search takes the row", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("R6: a populated picker can reset search and open the real text intake", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 640 });
+  await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
   await seedRecent(page);
   await openFixturePicker(page);
-  // P23-61 §3: adding a progression is 「取り込む」's job, not this screen's.
-  await expect(page.getByRole("button", { name: /テキストで新しい進行/ })).toHaveCount(0);
-  const search = (await page.locator("#voicing-loop-progression-search").boundingBox())!;
-  // The search's own row (the tool row above the two columns) is the row it takes.
-  const row = (await page.getByTestId("voicing-loop-picker-tools").boundingBox())!;
-  expect(Math.abs(row.x + row.width - (search.x + search.width)), "the search takes the row").toBeLessThanOrEqual(24);
+  const search = page.locator("#voicing-loop-progression-search");
+  const entry = page.getByTestId("voicing-loop-quick-text");
+  await expect(entry).toBeVisible();
+  await search.fill("no matching progression");
+  await expect(page.getByTestId(ROW)).toHaveCount(0);
+  await page.getByTestId("voicing-loop-filter-reset").click();
+  await expect(search).toHaveValue("");
+  await expect(page.getByTestId(ROW).first()).toBeVisible();
+  await entry.click();
+  await expect(page.getByTestId("text-progression-input")).toBeVisible();
 });
+
 
 test("P22-02: an unavailable row cannot be pressed", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -167,10 +173,10 @@ test("P22-02: the section names are small with the count beside them, and the se
   });
   expect(measured.fontSize, "the section name is small").toBe("14px");
   expect(measured.fontWeight).toBe("700");
-  expect(measured.colour, "the section name is secondary").toBe("rgb(165, 178, 198)");
+  expect(measured.colour, "the section name is secondary").toBe("rgb(184, 195, 186)");
   expect(measured.countGap, "the count sits beside the name").toBeLessThanOrEqual(12);
   expect(measured.height, "the search matches the other fields").toBe("40px");
-  expect(measured.outline, "the normal focus ring").toBe("rgb(139, 215, 255)");
+  expect(measured.outline, "the normal focus ring").toBe("rgb(230, 239, 216)");
   // P23-29 L5: the facts are one line of words ({キー} ・ {BPM} ・ {n} 小節) and the chords are role-coloured chips.
   expect(measured.facts).toContain("F♯メジャー");
   expect(measured.facts).toContain("120 BPM");
@@ -193,3 +199,28 @@ test("P22-02: the empty picker says まだ進行がありません and offers MI
   await page.getByRole("button", { name: "テキストで入力", exact: true }).click();
   await expect(page.locator("[data-capture-stage='text']")).toBeVisible();
 });
+
+for (const [width, height] of [[1440, 900], [768, 640]] as const) {
+  test(`R6 empty Voicing can use the three existing Deck samples only after pressing the explicit button (${width})`, async ({ page }) => {
+    await page.setViewportSize({width, height});
+    await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
+    await page.goto("/?p528Direct=1&p104=none");
+    const voicing = page.locator('[data-nav="voicing-loop"]');
+    await voicing.click();
+    const workspace = page.getByTestId("voicing-loop-workspace");
+    const samples = workspace.getByTestId("voicing-loop-use-samples");
+    await expect(samples).toBeInViewport({ratio: 1});
+    await expect(workspace.getByTestId(ROW)).toHaveCount(0);
+    await page.locator('[data-nav="vault"]').click();
+    await expect(page.getByTestId("first-capture-guide")).toBeVisible();
+    await voicing.click();
+    await samples.focus();
+    await page.keyboard.press("Enter");
+    const rows = workspace.getByTestId(ROW);
+    await expect(rows).toHaveCount(3);
+    for (const chart of ["循環進行", "王道進行", "丸サ進行"]) await expect(rows.filter({hasText: chart})).toHaveCount(1);
+    await expect(samples).toHaveCount(0);
+    await page.locator('[data-nav="vault"]').click();
+    await expect(page.locator(".lv-vault-row")).toHaveCount(3);
+  });
+}

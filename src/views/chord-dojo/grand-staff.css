@@ -22,7 +22,29 @@
 .dojo-score-scroll:focus-visible {outline:2px solid #8bd7ff;outline-offset:1px;}
 
 /* P16: tones for the ear practice (held keys, the sounded chord, the answer). The default colours are unchanged. */
-.dojo-score-note[data-tone="held"] {color:#42d8c6;}
+.dojo-score-note[data-tone="held"] {color:var(--lv-legacy-accent-ink, #42d8c6);}
 .dojo-score-note[data-tone="sounded"] {color:#eef0f4;}
 .dojo-score-note[data-tone="answer"] {color:#f2b84b;}
 .dojo-score-key .dojo-score-accidental {font-size:21px;fill:#c8d4df;}
+
+/* Paper shares the same ink for the staff, clef dots and key signature. */
+:root[data-app-skin="paper"] .dojo-score :is([data-score-clef="bass"] circle, .dojo-score-key .dojo-score-accidental) {
+  fill: var(--lv-text-secondary);
+}
+
+/* Staff numbers share the hand names, not the brighter mark paint, on Paper. */
+:root[data-app-skin="paper"] .dojo-score-note[data-score-hand="left"]:not([data-tone]) > .dojo-score-finger { fill:#7a4b0a; }
+:root[data-app-skin="paper"] .dojo-score-note[data-score-hand="right"]:not([data-tone]) > .dojo-score-finger { fill:#176775; }
+
+/* Width-limited Shape/Jazz desks. Widen only the fingering lane, not the notes, clefs, or staff. */
+@media (min-width: 700px) and (max-width: 940px) and (max-height: 720px) {
+  :root[data-app-skin="paper"] .dojo:is([data-r6-local-stage="shape"], [data-held-kind="jazz"]) .dojo-score-note[data-paper-compact-finger] > .dojo-score-finger {
+    font-size: 27px;
+    font-weight: 800;
+    dominant-baseline: central;
+    transform: translateY(var(--dojo-compact-finger-shift));
+  }
+  :root[data-app-skin="paper"] .dojo:is([data-r6-local-stage="shape"], [data-held-kind="jazz"]) .dojo-score-note[data-paper-compact-finger] > .dojo-score-leader {
+    d: var(--dojo-compact-finger-leader);
+  }
+}

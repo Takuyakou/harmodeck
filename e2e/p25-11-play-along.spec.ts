@@ -120,7 +120,7 @@ test("I2: the progress row keeps one line at 768x640", async ({ page }) => {
   if (await toggle.getAttribute("aria-pressed") === "true") await toggle.click();
   const off = await row();
   expect(off.spread).toBeLessThan(8);
-  expect(off.meter).toBeLessThanOrEqual(1);
+  expect(off.meter).toBeGreaterThan(1);
   await toggle.click();
   await expect(page.getByTestId("voicing-loop-play-along-count")).toBeVisible();
   const on = await row();

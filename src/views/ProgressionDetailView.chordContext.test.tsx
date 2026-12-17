@@ -50,7 +50,7 @@ describe("Progression Detail Chord Context handoff", () => {
         <ProgressionDetailView
           idea={idea}
           block={block}
-          updateProgressionBlock={vi.fn(() => true)}
+          updateProgressionBlock={vi.fn(() => true)} commitProgressionOverwrite={vi.fn(async (_idea,_block,base,changes)=>({ok:true as const,block:{...base,...changes}}))}
           duplicateProgressionBlock={vi.fn()}
           openProgression={vi.fn()}
           openIdea={vi.fn()}

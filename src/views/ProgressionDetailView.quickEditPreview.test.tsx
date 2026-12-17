@@ -47,7 +47,7 @@ async function openEditor() {
   roots.push(root);
   await act(async () => root.render(<PreviewSoundProvider><ProgressionDetailView
     idea={makeIdea({ id: "idea", title: "夜", progressionBlocks: [block] })} block={block}
-    updateProgressionBlock={vi.fn(() => true)} duplicateProgressionBlock={vi.fn(() => "copy")}
+    updateProgressionBlock={vi.fn(() => true)} commitProgressionOverwrite={vi.fn(async (_idea,_block,base,changes)=>({ok:true as const,block:{...base,...changes}}))} duplicateProgressionBlock={vi.fn(() => "copy")}
     openProgression={vi.fn()} openIdea={vi.fn()} openVault={vi.fn()} requestDelete={vi.fn()} openPractice={vi.fn()}
     openVoicingPractice={vi.fn()} openChordDojo={vi.fn()} setToast={vi.fn()} copy={appCopy.ja} /></PreviewSoundProvider>));
   const card = container.querySelector<HTMLElement>(".lv-cw-card[data-card-id]")!;

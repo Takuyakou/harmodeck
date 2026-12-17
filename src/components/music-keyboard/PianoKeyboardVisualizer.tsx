@@ -34,6 +34,8 @@ export interface PianoKeyboardVisualizerProps {
   interactionMode?: "practice" | "neutral-monitor";
   centerWhenFitted?: boolean;
   fingerLabels?: ReadonlyMap<number, string>;
+  /** Keep Voicing Loop's finger labels readable while its 88 keys fill a short pane. */
+  readableFingerLabels?: boolean;
   fingerBadges?: boolean;
   layout?: "default" | "wide-61" | "wide-88";
   hideLegend?: boolean;
@@ -43,6 +45,8 @@ export interface PianoKeyboardVisualizerProps {
   colorGuideHands?: boolean;
   /** V440: tint the keys themselves with the hand colour; `frameNotes` are the light octave frame. */
   guideTint?: boolean;
+  /** R6: use the hand colour as the key face only for an unplayed, revealed guide. */
+  studioGuideFill?: boolean;
   /** V440-U1-FIX: suppress the round answer dot (the 10-triad warm-up uses only the frame, fill and next border). */
   showGuideDots?: boolean;
   frameNotes?: readonly number[];
@@ -104,6 +108,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   interactionMode = "practice",
   centerWhenFitted = false,
   fingerLabels,
+  readableFingerLabels = false,
   fingerBadges = false,
   layout = "default",
   hideLegend = false,
@@ -111,6 +116,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   appearance = "default",
   colorGuideHands = false,
   guideTint = false,
+  studioGuideFill = false,
   showGuideDots = true,
   frameNotes = [],
   nextGuideNotes = [],
@@ -164,6 +170,26 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   );
   const dojoHost = useRef<HTMLDivElement>(null);
   const [dojoWidth, setDojoWidth] = useState(0);
+  const keyboardSvg = useRef<SVGSVGElement>(null);
+  const [labelViewport, setLabelViewport] = useState<{width:number;height:number}>();
+  const usePhysicalLabels = readableFingerLabels && layout === "wide-88" && appearance === "default";
+  useEffect(() => {
+    if (!usePhysicalLabels || !keyboardSvg.current) return;
+    const element = keyboardSvg.current;
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect();
+      if (width > 0 && height > 0) setLabelViewport(previous =>
+        previous?.width === width && previous.height === height ? previous : { width, height });
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [usePhysicalLabels]);
+  const fingerLabelScale = useMemo(() => usePhysicalLabels && labelViewport
+    ? { x: labelViewport.width / geometry.width, y: labelViewport.height / KEYBOARD_HEIGHT }
+    : undefined, [usePhysicalLabels, labelViewport, geometry.width]);
   useEffect(() => {
     if (appearance !== "dojo" || !dojoHost.current) return;
     const host = dojoHost.current;
@@ -245,6 +271,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
           ref={dojoHost}
         >
           <svg
+            ref={usePhysicalLabels ? keyboardSvg : undefined}
             role="img"
             aria-label={ariaLabel}
             viewBox={`0 0 ${renderedGeometry.width} ${appearance === "dojo" ? dojoHeight : KEYBOARD_HEIGHT}`}
@@ -284,12 +311,14 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                       : undefined
                   : undefined}
                 fingerLabel={showGuide ? fingerLabels?.get(key.note) : undefined}
+                fingerLabelScale={showGuide && fingerLabels?.has(key.note) ? fingerLabelScale : undefined}
                 fingerBadges={fingerBadges}
                 accidentalStyle={accidentalStyle}
                 concealNoteName={concealNoteNames}
                 appearance={appearance}
                 colorGuideHands={colorGuideHands}
                 guideTint={guideTint}
+                studioGuideFill={studioGuideFill}
                 showGuideDots={showGuideDots}
                 guideFrame={frameGuide.has(key.note)}
                 guideBoth={leftGuide.has(key.note) && rightGuide.has(key.note)}
@@ -327,12 +356,14 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                       : undefined
                   : undefined}
                 fingerLabel={showGuide ? fingerLabels?.get(key.note) : undefined}
+                fingerLabelScale={showGuide && fingerLabels?.has(key.note) ? fingerLabelScale : undefined}
                 fingerBadges={fingerBadges}
                 accidentalStyle={accidentalStyle}
                 concealNoteName={concealNoteNames}
                 appearance={appearance}
                 colorGuideHands={colorGuideHands}
                 guideTint={guideTint}
+                studioGuideFill={studioGuideFill}
                 showGuideDots={showGuideDots}
                 guideFrame={frameGuide.has(key.note)}
                 guideBoth={leftGuide.has(key.note) && rightGuide.has(key.note)}

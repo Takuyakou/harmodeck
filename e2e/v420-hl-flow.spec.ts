@@ -61,8 +61,11 @@ test.describe("V420 the forced flow", () => {
     await expect(degree).toBeVisible();
     await expect(degree).not.toHaveText(/\?/);
     await expect(degree).not.toHaveText("");
+    await expect(page.getByTestId("harmony-lab-compare-lock-note")).toBeVisible();
+    await page.getByTestId("harmony-lab-compare-open").click();
     await expect(page.getByTestId("harmony-lab-example-A")).toBeDisabled();
     await expect(page.getByTestId("harmony-lab-compare-locked")).toBeVisible();
+    await page.keyboard.press("Escape");
 
     await playLap(page, UNIT1.unitId, DRILL1.drillId, DAY_KEYS1[0]);
     await expect(page.getByTestId("harmony-lab-clear")).toContainText("合格");

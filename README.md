@@ -14,6 +14,8 @@
 **「いいな」で終わるコード進行を、自分の引き出しに変える Windows アプリ。**
 
 HarmoDeck は、コード進行を **貯める（Deck）**・**弾き回す（Voicing Loop）**・**鍛える（Chord Dojo・和声ラボ・耳・ベース）** の 3 つを 1 つにまとめた作曲・練習用の Windows デスクトップアプリです。データは手元の PC に保存し、外部へ送りません。
+**Song Practice** では、MIDI を読み込み、実際の鍵盤で一節ずつ練習できます。五線譜・縦ロール・鍵盤には指番号の候補を表示できます。[v5.0.0 の変更点](docs/release/v5.0.0/release-notes.md)
+
 
 ※ 旧称：**Loop Vault**（v3.3.0 までのデータはそのまま引き継げます）
 
@@ -231,4 +233,4 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 
 - **Salamander Grand Piano V3**（ピアノ音色、Alexander Holm）：CC BY 3.0（`src/audio/assets/salamander-piano/`）
 - **エレピ・ベースの音**：作者が作った物理モデリング音源で書き出した音
-- **同梱書体**（Inter・Noto Sans JP・Noto Sans Symbols 切り出し・IBM Plex Mono）：SIL Open Font License 1.1（`src/assets/fonts/`）
+- **同梱書体**（HarmoDeck Sans・HarmoDeck Sans JP〔IBM Plex Sans・IBM Plex Sans JP の切り出し。予約名のため名前を付け替え〕・Anton・Fraunces・Inter・Noto Sans JP・Noto Sans Symbols 切り出し・IBM Plex Mono）：SIL Open Font License 1.1（`src/assets/fonts/`、IBM Plex Sans のライセンスは `public/OFL-IBM-Plex-Sans.txt`）

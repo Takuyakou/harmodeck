@@ -1,3 +1,4 @@
+import { openHarmonyWarmupProgress } from "./helpers/harmonyLabProgress";
 import { expect, test, type Page } from "@playwright/test";
 import { openDojo, type MidiControl } from "./helpers/p12";
 import { emptyHarmonyLabFile } from "../src/domain/harmonyLab/types";
@@ -60,6 +61,7 @@ test("resume, aligned strips and keyboard focus", async ({ page }) => {
   const resume = page.getByTestId("harmony-lab-map-resume");
   expect((await resume.boundingBox())!.height).toBe(56);
   await expect(resume.getByRole("button")).toHaveText(/続ける\s*Enter/);
+  for (const kind of ["cof", "tt", "lp"] as const) await openHarmonyWarmupProgress(page, kind);
   for (const width of [1280, 1920]) {
     await page.setViewportSize({ width, height: width === 1280 ? 800 : 1080 });
     for (const selector of [".hl-warmup-card .hl-cof-strip", ".hl-warmup-card .hl-legend"]) {
@@ -84,6 +86,7 @@ test("resume, aligned strips and keyboard focus", async ({ page }) => {
       }
     }
   }
+  await openHarmonyWarmupProgress(page, "tt");
   await page.getByTestId("map-tt-key-0").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".tt-warmup")).toBeVisible();
@@ -95,6 +98,7 @@ test("resume, aligned strips and keyboard focus", async ({ page }) => {
 
 for (const kind of ["tt", "lp"]) test(kind + " keyboard and card entrance", async ({ page }) => {
   await map(page);
+  await openHarmonyWarmupProgress(page, kind === "tt" ? "tt" : "lp");
   await page.getByTestId(kind === "tt" ? "map-tt-key-2" : "map-lp-pair-1").click();
   const cards = page.locator("." + kind + "-cards");
   const keys = page.locator("." + kind + "-keyboard [role=region] svg").last();

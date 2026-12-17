@@ -92,7 +92,7 @@ test("V420-REL 1-4b: the title keeps its size and place while it is edited", asy
     for (const key of ["x", "y", "width", "height"] as const) {
       expect(Math.abs(after[key] - before[key]), `${at}: ${key} ${before[key]} → ${after[key]}`).toBeLessThanOrEqual(1);
     }
-    expect(after.weight, `${at}: the words keep their weight`).toBe(before.weight);
+    expect(after.weight, `${at}: the active words are bold`).toBe("700");
   };
 
   const short = await boxOf(".lv-progression-title");

@@ -1,0 +1,14 @@
+.dojo .dojo-keyboard-head .dojo-held-hands {
+  display:inline-flex; flex-wrap:nowrap; align-items:center; gap:3px;
+}
+.dojo .dojo-held-hands button {
+  min-height:24px; height:24px; padding-inline:6px; white-space:nowrap;
+  font-size:11px; border-radius:4px;
+}
+.dojo .dojo-held-hands button[aria-pressed="true"] {
+  color:var(--lv-accent); border-color:var(--lv-accent); background:var(--lv-accent-soft);
+}
+.dojo .dojo-held-hands button:focus-visible {
+  outline:2px solid var(--lv-focus); outline-offset:2px;
+}
+.dojo-held-roll .keys-roll-note { stroke-linecap:butt; }

@@ -35,7 +35,7 @@ async function openHomeWithProgressions(page: Page) {
   await page.mouse.move(2, 2);
 }
 
-test("P23-65 Home Today's Loop: top-right tools align on one row, 3 bottom actions on one row, hint removed, MIDI export starts save", async ({ page }) => {
+test("P23-65 Home Today's Loop: metadata actions and main action row align; MIDI export starts save", async ({ page }) => {
   test.setTimeout(180_000);
   await openHomeWithProgressions(page);
 
@@ -62,8 +62,9 @@ test("P23-65 Home Today's Loop: top-right tools align on one row, 3 bottom actio
       const cardInnerRight = cardRect.right - parseFloat(cs.paddingRight);
       const tools = el.querySelector(".lv-home-loop-tools")!;
       const heart = tools.querySelector("button[aria-label^='お気に入り']");
-      const swap = Array.from(tools.querySelectorAll("button")).find((btn) => btn.textContent?.includes("他のループ")) ?? null;
-      const midi = tools.querySelector("[data-midi-export-control] button");
+      const swap = Array.from(el.querySelectorAll(".lv-home-loop-actions button")).find((btn) => btn.textContent?.includes("他のループ")) ?? null;
+      const midi = el.querySelector(".lv-home-loop-actions [data-midi-export-control] button");
+      const edit = tools.querySelector(".lv-home-edit");
       const bottomButtons = Array.from(el.querySelectorAll(".lv-home-loop-actions button"));
       const actionsMidi = el.querySelectorAll(".lv-home-loop-actions [data-midi-export-control]").length;
       return {
@@ -71,21 +72,22 @@ test("P23-65 Home Today's Loop: top-right tools align on one row, 3 bottom actio
         heart: rect(heart),
         swap: rect(swap),
         midi: rect(midi),
+        edit: rect(edit),
         bottomCount: bottomButtons.length,
         bottomTops: bottomButtons.map((b) => b.getBoundingClientRect().top),
         actionsMidi,
       };
     });
 
-    expect(metrics.actionsMidi, `${size.width}: MIDI moved out of bottom actions`).toBe(0);
-    expect(metrics.bottomCount, `${size.width}: 3 bottom buttons`).toBe(3);
-    expect(Math.max(...metrics.bottomTops) - Math.min(...metrics.bottomTops), `${size.width}: bottom buttons on 1 row`).toBeLessThanOrEqual(1);
+    expect(metrics.actionsMidi, `${size.width}: MIDI in the action row`).toBe(1);
+    expect(metrics.bottomCount, `${size.width}: five actions including transport and MIDI`).toBe(5);
+    expect(Math.max(...metrics.bottomTops) - Math.min(...metrics.bottomTops), `${size.width}: action center line`).toBeLessThanOrEqual(1);
 
-    expect(Math.abs(metrics.heart.cy - metrics.swap.cy), `${size.width}: heart and swap vertically centered`).toBeLessThanOrEqual(1);
-    expect(Math.abs(metrics.swap.cy - metrics.midi.cy), `${size.width}: swap and midi vertically centered`).toBeLessThanOrEqual(1);
-    expect(metrics.heart.x, `${size.width}: heart left of swap`).toBeLessThan(metrics.swap.x);
-    expect(metrics.swap.right, `${size.width}: swap left of midi`).toBeLessThanOrEqual(metrics.midi.x);
-    expect(metrics.midi.right, `${size.width}: midi inside card right padding`).toBeLessThanOrEqual(metrics.cardInnerRight + 0.5);
+    expect(Math.abs(metrics.heart.cy - metrics.edit.cy)).toBeLessThanOrEqual(1);
+    expect(Math.abs(metrics.swap.cy - metrics.midi.cy)).toBeLessThanOrEqual(1);
+    expect(metrics.heart.x).toBeLessThan(metrics.edit.x);
+    expect(metrics.midi.right).toBeLessThanOrEqual(metrics.swap.x);
+    expect(metrics.swap.right).toBeLessThanOrEqual(metrics.cardInnerRight + 0.5);
 
     if (size.width === 1440 || size.width === 1280) {
       await clearToasts(page);
@@ -111,13 +113,13 @@ test("P23-65 Home Today's Loop: top-right tools align on one row, 3 bottom actio
       },
     };
   });
-  await page.locator(".lv-home-loop-tools [data-midi-export-control] button").click();
+  await page.locator(".lv-home-loop-actions [data-midi-export-control] button").click();
   await expect.poll(() => page.evaluate(() => (window as Window & { __p2365MidiCmds?: string[] }).__p2365MidiCmds ?? []))
     .toContain("save_progression_midi");
   await expect(page.getByText("MIDIファイルを保存しました。")).toBeVisible();
 });
 
-test("P23-65 Chord Dojo home width matches Bass Practice home width (1920 & 1440) and Bass home 「?」 is removed", async ({ page }) => {
+test("P23-65 Chord Dojo home and Bass Practice index stay centred (1920 & 1440) and Bass home 「?」 is removed", async ({ page }) => {
   test.setTimeout(120_000);
   await openApp(page);
 
@@ -129,7 +131,8 @@ test("P23-65 Chord Dojo home width matches Bass Practice home width (1920 & 1440
     await expect(bassHome).toBeVisible();
     await expect(bassHome.locator(".lv-bh-group").first()).toContainText("弾いて確かめる");
     await expect(bassHome.locator(".lv-bh-heading")).toHaveCount(0);
-    await expect(bassHome).not.toContainText("聴いてまねる");
+    await expect(bassHome.getByRole("heading", { name: "聴いてまねる", exact: true })).toHaveCount(0);
+    await expect(bassHome.locator(".lv-bh-index").filter({ hasText: "聴いてまねる" })).toHaveCount(4);
     await expect(bassHome.getByRole("button", { name: "キー操作", exact: true })).toHaveCount(0);
     await expect(bassHome.locator(".lv-bh-help")).toHaveCount(0);
     await expect(page.getByTestId("bass-home-help")).toHaveCount(0);
@@ -151,8 +154,11 @@ test("P23-65 Chord Dojo home width matches Bass Practice home width (1920 & 1440
       return { left: r.left + parseFloat(cs.paddingLeft), right: r.right - parseFloat(cs.paddingRight) };
     });
 
-    expect(Math.abs(dojoInner.left - bassBounds.left), `${size.width}: dojo and bass left edges align`).toBeLessThanOrEqual(2);
-    expect(Math.abs(dojoInner.right - bassBounds.right), `${size.width}: dojo and bass right edges align`).toBeLessThanOrEqual(2);
+    // The two indexes have different gutters. Both stay centred and use the available width.
+    for (const rect of [dojoInner, bassBounds]) {
+      expect(Math.abs(rect.left + rect.right - size.width)).toBeLessThanOrEqual(2);
+      expect(rect.right - rect.left).toBeGreaterThan(size.width * .8);
+    }
 
     if (size.width === 1920) {
       await clearToasts(page);

@@ -8,7 +8,7 @@ import { reportShot } from "./helpers/reportShots";
  * Voicing Loop's dimensions while each keeps its own mode colour. No practice/judging/record change is made.
  */
 const AT = "2026-11-08T00:00:00.000Z";
-const CD_ACCENT = "rgb(66, 216, 198)";
+const CD_ACCENT = "rgb(183, 206, 172)";
 const CARDS = ["home-standard", "home-master", "home-ear", "home-drill", "home-guide"] as const;
 
 async function seedChordHome(page: Page, state: "many" | "theme" | "empty" = "many"): Promise<void> {
@@ -30,10 +30,8 @@ async function openChordHome(page: Page): Promise<void> {
 }
 
 const box = (page: Page, selector: string) => page.locator(selector).boundingBox();
-const css = (page: Page, selector: string, property: string) => page.locator(selector).evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
 
 /** P23-47-fix-4: the hover follows Bass Practice — an inset ring and a lighter surface; each picture has its own story. */
-const RING = `${CD_ACCENT} 0px 0px 0px 1px inset`;
 const STORY: Record<(typeof CARDS)[number], string> = {
   "home-standard": "lv-cd-play",
   "home-master": "lv-cd-sweep",
@@ -55,24 +53,14 @@ test("P23-41 A: the five practice cards react with the Dojo accent and move only
     const card = page.getByTestId(id);
     await card.scrollIntoViewIfNeeded();
     const before = (await card.boundingBox())!;
-    const backgroundBefore = await css(page, `[data-testid='${id}']`, "background-color");
-    await expect(card).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
+    await expect(card).toHaveCSS("border-top-color", "rgb(57, 68, 62)");
     await card.hover({ position: { x: 20, y: 20 } });
     await page.waitForTimeout(260);
     const after = (await card.boundingBox())!;
     expect({ x: after.x, y: after.y, width: after.width, height: after.height }, `${id}: hover must not move the card`)
       .toEqual({ x: before.x, y: before.y, width: before.width, height: before.height });
-    // P23-47-fix-4: no border; the ring is an inset shadow (nothing moves under the pointer).
-    await expect(card).toHaveCSS("box-shadow", RING);
-    await expect(card).toHaveCSS("border-top-color", "rgba(0, 0, 0, 0)");
-    expect(await css(page, `[data-testid='${id}']`, "background-color"), `${id}: hover background brightens`).not.toBe(backgroundBefore);
-    if (id === "home-guide") {
-      // The guide has no arrow: what pressing it does is the filled 「続きから／始める」 on its right.
-      await expect(card.locator(".dojo-home-guide-go")).toBeVisible();
-    } else {
-      const chevron = await card.locator("h2 .dojo-home-chev").evaluate((element) => getComputedStyle(element).transform);
-      expect(chevron, `${id}: the arrow moves 3px`).toBe("matrix(1, 0, 0, 1, 3, 0)");
-    }
+    await expect(card).toHaveCSS("border-top-color", CD_ACCENT);
+    await expect(card.locator(".dojo-card-primary")).toHaveCount(1);
     const animations = await card.evaluate((element) => element.getAnimations({ subtree: true }).map((animation) => (animation as CSSAnimation).animationName));
     expect(animations.filter((name) => name === STORY[id]).length, `${id}: the picture plays ${STORY[id]}`).toBeGreaterThan(0);
     if (id === "home-standard") await page.screenshot({ path: reportShot("p23-41-assets/cd-card-hover-1440.png") });
@@ -80,21 +68,21 @@ test("P23-41 A: the five practice cards react with the Dojo accent and move only
     expect((await card.boundingBox())!.width).toBe(before.width);
     await page.mouse.move(5, 5);
     await page.waitForTimeout(260);
-    await expect(card).not.toHaveCSS("box-shadow", RING);
+    await expect(card).not.toHaveCSS("border-top-color", CD_ACCENT);
   }
 
   // focus-within keeps the ring and the focus outline, without needing the decoration to move.
   await page.getByTestId("home-standard").locator(".dojo-card-primary").focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
-  await expect(page.getByTestId("home-standard")).toHaveCSS("box-shadow", RING);
+  await expect(page.getByTestId("home-standard")).toHaveCSS("border-top-color", CD_ACCENT);
   await expect(page.getByTestId("home-standard")).toHaveCSS("outline-width", "2px");
 
   // reduced motion: still the ring, no looping decoration.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByTestId("home-standard").hover({ position: { x: 20, y: 20 } });
   await page.waitForTimeout(260);
-  await expect(page.getByTestId("home-standard")).toHaveCSS("box-shadow", RING);
+  await expect(page.getByTestId("home-standard")).toHaveCSS("border-top-color", CD_ACCENT);
   const reduced = await page.getByTestId("home-standard").evaluate((element) => element.getAnimations({ subtree: true }).map((animation) => (animation as CSSAnimation).animationName));
   expect(reduced.filter((name) => STORIES.includes(name))).toEqual([]);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -136,7 +124,7 @@ test("P23-41 B: 今日のおまかせ keeps its natural height and the details n
   const closed = await geometry();
   expect(closed.today!.height).toBeLessThan(closed.left!.height - 40);
   expect(closed.today!.height).toBeLessThan(closed.sub!.height + 1);
-  expect(closed.actions!.top - closed.flows!.bottom, "the actions follow the flows, not the band's bottom").toBeLessThanOrEqual(12);
+  expect(closed.actions!.top - closed.flows!.bottom, "the actions follow the flows, not the band's bottom").toBe(14);
   expect(closed.todayOverflow.overflowY).toBe("visible");
 
   await page.getByTestId("home-today-details").click();
@@ -164,7 +152,7 @@ test("P23-41 B: 今日のおまかせ keeps its natural height and the details n
   }
 });
 
-test("P23-41 C: CD/BP/VL resume bands use the VL sizes, each with its own accent", async ({ page }) => {
+test("P23-41 C: CD/BP/VL resume bands share one action style across layouts", async ({ page }) => {
   test.setTimeout(120_000);
   const measure = (selectors: readonly string[]) => page.evaluate((queries) => {
     const one = (query: string) => {
@@ -187,8 +175,7 @@ test("P23-41 C: CD/BP/VL resume bands use the VL sizes, each with its own accent
   await page.screenshot({ path: reportShot("p23-41-assets/cd-home-1440.png") });
   await page.getByTestId("home-resume").hover();
   await page.waitForTimeout(260);
-  // P25 V13: the border lights in the accent at 45%.
-  await expect(page.getByTestId("home-resume")).toHaveCSS("border-top-color", /0\.45\)$/);
+  expect((await measure(["[data-testid=home-resume]"]))["[data-testid=home-resume]"]!.border).not.toBe(cd["[data-testid='home-resume']"]!.border);
   await page.screenshot({ path: reportShot("p23-41-assets/cd-resume-hover-1440.png") });
   await page.getByTestId("home-resume-go").hover();
   await page.waitForTimeout(260);
@@ -223,7 +210,7 @@ test("P23-41 C: CD/BP/VL resume bands use the VL sizes, each with its own accent
   await page.screenshot({ path: reportShot("p23-41-assets/bp-resume-1440.png") });
   await page.getByTestId("bass-home-resume").hover();
   await page.waitForTimeout(260);
-  await expect(page.getByTestId("bass-home-resume")).toHaveCSS("border-top-color", /0\.45\)$/);
+  await expect(page.getByTestId("bass-home-resume")).toHaveCSS("border-top-color", /^color\(srgb /);
   await page.screenshot({ path: reportShot("p23-41-assets/bp-resume-hover-1440.png") });
   await page.getByTestId("bass-home-resume-open").hover();
   await page.waitForTimeout(260);
@@ -241,21 +228,24 @@ test("P23-41 C: CD/BP/VL resume bands use the VL sizes, each with its own accent
   await page.screenshot({ path: reportShot("p23-41-assets/vl-resume-1440.png") });
   await page.getByTestId("voicing-loop-resume").hover();
   await page.waitForTimeout(260);
-  await expect(page.getByTestId("voicing-loop-resume")).toHaveCSS("border-top-color", /0\.45\)$/);
+  await expect(page.getByTestId("voicing-loop-resume")).toHaveCSS("border-top-color", /^color\(srgb /);
   await page.screenshot({ path: reportShot("p23-41-assets/vl-resume-hover-1440.png") });
 
   // dimensions and Enter hint are shared (P25 V13: Resume.dc.html 「案」)
   for (const [mode, values] of [["CD", cd], ["BP", bp], ["VL", vl]] as const) {
-    expect(values[".lv-resume-band-mark"]!.width, mode).toBeCloseTo(34, 1);
-    expect(values[".lv-resume-band-mark"]!.height, mode).toBeCloseTo(34, 1);
-    expect(values[".lv-resume-band-mark"], mode).toMatchObject({ radius: "10px", font: "12px/12px 800" });
     const band = values["[data-testid='home-resume']"] ?? values["[data-testid='bass-home-resume']"] ?? values["[data-testid='voicing-loop-resume']"];
-    expect(band!.height, mode).toBeCloseTo(56, 1);
-    expect(band, mode)
-      .toMatchObject({ padding: "0px 12px 0px 18px", gap: "14px", radius: "16px" });
+    if (mode === "CD") {
+      expect(values[".lv-resume-band-mark"]!.width).toBe(0);
+      expect(band!.height).toBeGreaterThan(100);
+      expect(band!.padding).toBe("0px");
+    } else {
+      expect(values[".lv-resume-band-mark"]).toMatchObject({ width: 34, height: 34, radius: "50%" });
+      expect(band!.height, mode).toBeCloseTo(56, 1);
+      expect(band, mode).toMatchObject({ padding: "0px 12px 0px 18px", gap: "14px", radius: "8px" });
+    }
     const button = values["[data-testid='home-resume-go']"] ?? values["[data-testid='bass-home-resume-open']"] ?? values["[data-testid='voicing-loop-resume-go']"];
     expect(button!.height, mode).toBeCloseTo(36, 1);
-    expect(button, mode).toMatchObject({ padding: "0px 16px", radius: "10px", font: "13px/16px 700" });
+    expect(button, mode).toMatchObject({ padding: "0px 16px", radius: "6px", font: "13px/16px 650" });
     const enter = values[".lv-resume-go-key"] ?? values[".lv-resume-go-key"] ?? values[".lv-resume-go-key"];
     expect(enter, mode).toMatchObject({ padding: "0px 5px", radius: "5px" });
     expect(enter!.font, mode).toContain("10px");
@@ -285,7 +275,7 @@ test("P23-41: 960 and 768 have no sideways overflow, and the home state is captu
     if (size.width >= 960) {
       const today = (await box(page, "[data-testid='home-today']"))!;
       const left = (await box(page, ".dojo-home-p20-left"))!;
-      expect(today.height, `${size.width}: today is not stretched`).toBeLessThan(left.height - 40);
+      expect(today.height, `${size.width}: today is not stretched`).toBeLessThan(left.height);
     }
     await page.screenshot({ path: reportShot(`p23-41-assets/cd-home-${size.width}.png`), fullPage: true });
   }

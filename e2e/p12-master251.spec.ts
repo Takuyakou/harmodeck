@@ -110,9 +110,9 @@ test('251 a 鍵盤あり lap that misses a chord is practice only: it writes not
  await emit(page, target.chords[0].notes);
  await expect(page.getByTestId('master251-chord-0')).toHaveAttribute('data-hit', 'true');
  await expect(root(page)).toHaveAttribute('data-cell', 'A:0');
- // Let the lap finish (the play button's label comes back to ループ開始 when the loop is still running is not
- // observable, so the status line says what the lap decided).
- await expect(page.getByTestId('master251-status')).toContainText('揃ったコードだけ記録しました', { timeout: 20_000 });
+ // ① with an incomplete answer is practice only; never claim a saved partial record.
+ await expect(page.getByTestId('master251-status')).toHaveAttribute('data-lap-save', 'skipped', { timeout: 20_000 });
+ await expect(page.getByTestId('master251-status')).toContainText('一部のコードが揃いました（記録しません）');
  expect((await storedCell(page, 'A:0')).attempts).toBe(before);
  await stopTurn(page);
  await emit(page, target.chords[0].notes, false);
@@ -214,9 +214,10 @@ test('251 the turn settings (tab, Form, range, route, BPM, guide, staff) survive
  await page.getByTestId('master251-route-white').click();
  await expect(page.locator('.p29-route-trigger')).toContainText('白鍵中心');
  // The BPM is the shared scrub field now: type the number and confirm it.
- await page.getByTestId('master251-bpm').fill('120');
- await page.getByTestId('master251-bpm').press('Enter');
- await expect(page.getByTestId('master251-bpm')).toHaveValue('120');
+ await page.getByTestId('master251-bpm-value').dblclick();
+ await page.getByTestId('master251-bpm-input').fill('120');
+ await page.getByTestId('master251-bpm-input').press('Enter');
+ await expect(page.getByTestId('master251-bpm-value')).toHaveAttribute('aria-valuenow','120');
  await page.getByTestId('master251-guide-key').click();
  await page.getByTestId('master251-staffVisible').click();
  // Form and range are the header's own settings, so they are changed from another tab.
@@ -230,7 +231,7 @@ test('251 the turn settings (tab, Form, range, route, BPM, guide, staff) survive
  await page.reload();
  await page.locator('[data-nav="chord-dojo"]').click();
  await page.evaluate(async () => { await (window as typeof window & { __p12Midi: { connect: () => Promise<void> } }).__p12Midi.connect(); });
- await page.getByRole('button', { name: '2-5-1 Master 続きから' }).click();
+ await page.getByRole('button', { name: '2-5-1 Master' }).click();
  const after = root(page);
  await expect(after).toHaveAttribute('data-tab', 'grab');
  await expect(after).toHaveAttribute('data-form', 'C');
@@ -239,7 +240,7 @@ test('251 the turn settings (tab, Form, range, route, BPM, guide, staff) survive
  // Back on まわす the route, the BPM, the guide and the staff toggle are the ones that were set.
  await page.getByTestId('master251-tab-turn').click();
  await expect(page.locator('.p29-route-trigger')).toContainText('白鍵中心');
- await expect(page.getByTestId('master251-bpm')).toHaveValue('120');
+ await expect(page.getByTestId('master251-bpm-value')).toHaveAttribute('aria-valuenow','120');
  await expect(page.getByTestId('master251-guide-key')).toHaveAttribute('data-on');
  await expect(page.getByTestId('master251-staffVisible')).toHaveAttribute('data-on');
  expect(DEFAULT_MASTER251_PREFS.routeId).toBe('fourth');
@@ -252,4 +253,73 @@ test('251 accessibility: no serious or critical violations on the loop screen', 
  const result = await new AxeBuilder({ page: page as unknown as ConstructorParameters<typeof AxeBuilder>[0]['page'] }).include('.master251').analyze();
  expect(result.violations.filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')).toEqual([]);
  await stopTurn(page);
+});
+
+test('251 the practice BPM popover does not steal the field or stop a loop at a BPM bound', async ({ page }) => {
+ await openMaster(page, { prefs: { routeId: 'single', bpm: 140 } });
+ const field = page.getByTestId('master251-bpm-value'), panel = page.getByTestId('master251-bpm-popover');
+ await startTurn(page);
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ await field.click();
+ await expect(panel).toBeVisible();
+ const fieldBox = (await field.boundingBox())!, panelBox = (await panel.boundingBox())!;
+ expect(Math.abs(panelBox.x - fieldBox.x)).toBeLessThan(2);
+ await field.hover();
+ await page.mouse.wheel(0, -80);
+ await expect(field).toHaveAttribute('aria-valuenow', '140');
+ await expect(panel).toBeVisible();
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ await field.press('Tab');
+ await expect(panel.getByRole('button', { name: '40', exact: true })).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(panel).toHaveCount(0);
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ await field.click();
+ await field.dblclick();
+ await page.getByTestId('master251-bpm-input').fill('100');
+ await page.getByTestId('master251-bpm-input').press('Enter');
+ await expect(field).toHaveAttribute('aria-valuenow', '100');
+ await expect(root(page)).toHaveAttribute('data-phase', 'playing');
+ await stopTurn(page);
+});
+
+test('R6 Master BPM 80 has one intact horizontal field at 768×640', async ({ page }) => {
+ await page.setViewportSize({width:768,height:640});
+ await openMaster(page, { prefs: { routeId:'single', bpm:80 } });
+ const field=page.getByTestId('master251-bpm-value');
+ await expect(field).toHaveAttribute('aria-valuenow','80');
+ const placement=await field.evaluate(element=>{
+  const bounds=(candidate: Element|null)=>candidate?.getBoundingClientRect()?.toJSON();
+  return {field:bounds(element), label:bounds(element.querySelector('.lv-global-bpm-label')),
+   number:bounds(element.querySelector('.lv-global-bpm-number')),
+   down:bounds(element.parentElement!.querySelector('[data-testid=master251-bpm-down]')),
+   up:bounds(element.parentElement!.querySelector('[data-testid=master251-bpm-up]')),
+   viewport:document.documentElement.clientWidth, scroll:document.documentElement.scrollWidth};
+ });
+ expect(placement.number.right).toBeLessThanOrEqual(placement.label.left);
+ expect(placement.down.right).toBeLessThanOrEqual(placement.field.left);
+ expect(placement.field.right).toBeLessThanOrEqual(placement.up.left);
+ for(const button of [placement.down,placement.up]){
+  expect(Math.abs((button.top+button.bottom-placement.field.top-placement.field.bottom)/2)).toBeLessThan(2);
+ }
+ for(const key of ['label','number'] as const){
+  const item=placement[key];
+  expect(item.top).toBeGreaterThanOrEqual(placement.field.top);
+  expect(item.bottom).toBeLessThanOrEqual(placement.field.bottom);
+  expect(Math.abs((item.top+item.bottom-placement.field.top-placement.field.bottom)/2)).toBeLessThan(2);
+ }
+ expect(placement.scroll).toBe(placement.viewport);
+ const menu=page.getByTestId('master251-bpm-popover');
+ await field.press('Enter');
+ await expect(menu).toBeVisible();
+ const box=(await menu.boundingBox())!;
+ expect(box.x).toBeGreaterThanOrEqual(0);
+ expect(box.x+box.width).toBeLessThanOrEqual(768);
+ expect(box.y).toBeGreaterThanOrEqual(0);
+ expect(box.y+box.height).toBeLessThanOrEqual(640);
+ await field.press('ArrowUp');
+ await expect(field).toHaveAttribute('aria-valuenow','81');
+ await field.press('Escape');
+ await expect(menu).toHaveCount(0);
+ await expect(field).toBeFocused();
 });

@@ -7,6 +7,8 @@ import { makeChordSymbol } from "../domain/chords";
 import type { LiveChordHistoryEntry } from "../domain/liveMidi";
 import { appCopy } from "../i18n";
 import { LiveMidiImportDialog, liveMidiImportTitle, type LiveMidiImportRequest } from "./LiveMidiImportDialog";
+import type { LiveMidiImportAttempt } from "../liveMidi/liveMidiImportDraft";
+import type { CaptureIdeaCommitResult } from "../store/vaultStore";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,12 +39,15 @@ function controller() {
   return { play: vi.fn(async () => undefined), toggle: vi.fn(async () => undefined), stop: vi.fn() };
 }
 
+const committed = { ok: true, ideaId: "saved", blockId: "block" } as const;
+const successfulSave = () => vi.fn(async (_request: LiveMidiImportRequest, _attempt: LiveMidiImportAttempt) => committed);
+
 async function mount(options: {
   items?: readonly LiveChordHistoryEntry[];
   onCancel?: () => void;
   onContinue?: () => void;
   onClose?: () => void;
-  onSave?: (request: LiveMidiImportRequest) => void;
+  onSave?: (request: LiveMidiImportRequest, attempt: LiveMidiImportAttempt) => Promise<CaptureIdeaCommitResult>;
 } = {}) {
   const playback = controller();
   host = document.createElement("div");
@@ -55,7 +60,7 @@ async function mount(options: {
       onCancel={options.onCancel ?? vi.fn()}
       onContinue={options.onContinue ?? vi.fn()}
       onClose={options.onClose ?? vi.fn()}
-      onSave={options.onSave ?? vi.fn()}
+      onSave={options.onSave ?? successfulSave()}
       controller={playback}
     />,
   ));
@@ -92,7 +97,7 @@ describe("the Live MIDI save dialog (P23-19)", () => {
     // V410-01: one name field only, and the × in the header.
     expect(document.querySelector("input[name='live-midi-import-target']")).toBeNull();
     expect(document.querySelector("[data-testid='live-midi-import-idea']")).toBeNull();
-    expect(document.querySelector("button[aria-label='閉じる']")).not.toBeNull();
+    expect(document.querySelector("button[aria-label='履歴を破棄して閉じる']")).not.toBeNull();
     expect(document.querySelector(".lv-live-import-hint")?.textContent)
       .toBe("始まりのコードを押し、次に終わりのコードを押します。");
   });
@@ -161,18 +166,18 @@ describe("the Live MIDI save dialog (P23-19)", () => {
   });
 
   it("D8 saves the chosen range under the trimmed name", async () => {
-    const onSave = vi.fn();
+    const onSave = successfulSave();
     await mount({ onSave });
     await press(2);
     await press(6);
     await editTitle("  夜  ");
     await act(async () => saveButton().click());
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(onSave).toHaveBeenCalledWith({ startIndex: 2, endIndex: 7, newIdeaTitle: "夜" });
+    expect(onSave).toHaveBeenCalledWith({ startIndex: 2, endIndex: 7, newIdeaTitle: "夜" }, expect.any(Object));
   });
 
   it("D9 always saves as a new song, with no 今ある曲に足す choice", async () => {
-    const onSave = vi.fn();
+    const onSave = successfulSave();
     await mount({ onSave });
     expect(document.querySelector("[data-testid='live-midi-import-idea']")).toBeNull();
     await act(async () => saveButton().click());
@@ -180,13 +185,82 @@ describe("the Live MIDI save dialog (P23-19)", () => {
       startIndex: 0,
       endIndex: 10,
       newIdeaTitle: "C1 - C2 - C3 - C4",
-    });
+    }, expect.any(Object));
   });
 
-  it("D10 refuses a blank name", async () => {
-    await mount();
+  it("D10 explains a blank name without submitting or changing the selected range", async () => {
+    const onSave = successfulSave();
+    await mount({ onSave });
+    await click("live-midi-import-last-4");
     await editTitle("   ");
+    expect(titleInput().value).toBe("   ");
     expect(saveButton().disabled).toBe(true);
+    expect(titleInput().getAttribute("aria-invalid")).toBe("true");
+    const guidance = document.getElementById(titleInput().getAttribute("aria-describedby") ?? "");
+    expect(guidance?.textContent?.trim()).toBe("進行名を入力してください。");
+    expect(guidance?.getAttribute("role")).toBe("alert");
+    await act(async () => saveButton().click());
+    expect(onSave).not.toHaveBeenCalled();
+    expect(summary()).toBe("7〜10 番 ・ 4 小節");
+
+    await editTitle("  夜  ");
+    expect(titleInput().value).toBe("  夜  ");
+    expect(titleInput().hasAttribute("aria-invalid")).toBe(false);
+    expect(titleInput().hasAttribute("aria-describedby")).toBe(false);
+    expect(document.querySelector("[data-testid='live-midi-import-title-error']")).toBeNull();
+    expect(saveButton().disabled).toBe(false);
+    await act(async () => saveButton().click());
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(onSave).toHaveBeenCalledWith({ startIndex: 6, endIndex: 10, newIdeaTitle: "夜" }, expect.any(Object));
+  });
+
+  it("shows only waiting during the write, retains the exact draft and retries with the same identities", async () => {
+    let settle!: (result: CaptureIdeaCommitResult) => void;
+    const first = new Promise<CaptureIdeaCommitResult>((resolve) => { settle = resolve; });
+    const onSave = vi.fn<(request: LiveMidiImportRequest, attempt: LiveMidiImportAttempt) => Promise<CaptureIdeaCommitResult>>()
+      .mockReturnValueOnce(first).mockResolvedValueOnce(committed);
+    const onClose = vi.fn(), onCancel = vi.fn(), onContinue = vi.fn();
+    await mount({ onSave, onClose, onCancel, onContinue });
+    await click("live-midi-import-last-4");
+    await editTitle("自分の下書き");
+    const form = document.querySelector("[data-testid='live-midi-import']")!;
+    await act(async () => {
+      saveButton().click();
+      form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      document.querySelector("[role='dialog']")?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Escape" }),
+      );
+    });
+    expect(onSave).toHaveBeenCalledOnce();
+    expect(form.getAttribute("aria-busy")).toBe("true");
+    expect(saveButton().disabled).toBe(true);
+    expect(saveButton().textContent).toContain("保存中");
+    expect(saveButton().textContent).not.toContain("保存しました");
+    expect(titleInput().disabled).toBe(true);
+    expect(chords().every((button) => button.disabled)).toBe(true);
+    await click("live-midi-import-discard");
+    await click("live-midi-import-continue");
+    for (const blocked of [onClose, onCancel, onContinue]) expect(blocked).not.toHaveBeenCalled();
+
+    await act(async () => settle({ ok: false, reason: "persistence", message: "Private file location" }));
+    expect(titleInput().value).toBe("自分の下書き");
+    expect(summary()).toBe("7〜10 番 ・ 4 小節");
+    expect(chords().filter((button) => button.getAttribute("aria-pressed") === "true")).toHaveLength(4);
+    const error = form.querySelector("[data-testid='live-midi-import-save-error']");
+    expect(error?.textContent?.trim()).toBe("コード履歴を保存できませんでした。 再度保存してください。");
+    expect(form.querySelectorAll("[role='alert']")).toHaveLength(1);
+    expect(titleInput().getAttribute("aria-invalid")).toBeNull();
+    expect(document.activeElement).toBe(saveButton());
+
+    await editTitle("   ");
+    expect(form.querySelectorAll("[role='alert']")).toHaveLength(1);
+    expect(form.querySelector("[data-testid='live-midi-import-save-error']")).toBeNull();
+    await editTitle("  再試行する名前  ");
+    await act(async () => saveButton().click());
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSave.mock.calls[1]?.[0]).toEqual({ startIndex: 6, endIndex: 10, newIdeaTitle: "再試行する名前" });
+    expect(onSave.mock.calls[1]?.[1]).toBe(onSave.mock.calls[0]?.[1]);
+    expect(form.querySelector("[role='alert']")).toBeNull();
   });
 
   it("D11 plays the chosen range at the app-wide BPM", async () => {
@@ -200,7 +274,7 @@ describe("the Live MIDI save dialog (P23-19)", () => {
     expect(typeof options.bpm).toBe("number");
   });
 
-  it("D12 閉じる/Esc closes only the dialog, 続けて弾く returns to Live MIDI, the discard throws the chords away", async () => {
+  it("D12 the X and Esc request close, 続けて弾く requests continue, and the discard requests cancel", async () => {
     const onCancel = vi.fn();
     const onContinue = vi.fn();
     const onClose = vi.fn();
@@ -211,7 +285,7 @@ describe("the Live MIDI save dialog (P23-19)", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
     await click("live-midi-import-continue");
     expect(onContinue).toHaveBeenCalledTimes(1);
-    await act(async () => document.querySelector<HTMLButtonElement>("button[aria-label='閉じる']")?.click());
+    await act(async () => document.querySelector<HTMLButtonElement>("button[aria-label='履歴を破棄して閉じる']")?.click());
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(onContinue).toHaveBeenCalledTimes(1);
     await act(async () => document.querySelector("[role='dialog']")?.dispatchEvent(

@@ -14,7 +14,7 @@ async function chooseVoicingLoop(page: Page) {
   const sidebar = page.locator('[data-nav="voicing-loop"]');
   if (await sidebar.isVisible()) { await sidebar.click(); return; }
   await page.locator('[data-nav="chord-dojo"]').click();
-  await page.getByRole("tab", { name: "Voicing Loop" }).click();
+  await page.locator('[data-nav="voicing-loop"]').click();
 }
 
 test("P5.32 shows the resolved two-hand plan, edits personal fingering, and preserves playback", async ({ page }) => {
@@ -71,6 +71,11 @@ test("P5.32 shows the resolved two-hand plan, edits personal fingering, and pres
     .getByTestId("fingering-reset").click();
   await page.getByRole("dialog", { name: "運指を編集" })
     .getByRole("button", { name: "キャンセル", exact: true }).click();
+  await expect(workspace.getByTestId("voicing-loop-right-hand")).toContainText("自分の運指");
+  await workspace.getByRole("button", { name: "運指を編集", exact: true }).click();
+  await editor.getByTestId("fingering-reset").click();
+  await expect(editor).toBeVisible();
+  await editor.getByTestId("fingering-save").click();
   await expect(workspace.getByTestId("voicing-loop-right-hand")).toContainText("おすすめ");
 
   // P26 C12f: 「運指」 is a named button now (aria-pressed, not a checkbox).
@@ -171,3 +176,48 @@ test("P5.32 compact practice surface fits a 1920x1080 desktop without page scrol
   expect(widths.every((width) => width > 0)).toBe(true);
   await assertNoHorizontalOverflow(page);
 });
+
+for (const [width, height] of [[768, 640], [1440, 900]] as const) {
+  test(`R6 fingering editor stacks the hands and mirrors drafts on its own read-only keyboard at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const workspace = await openPopulatedVoicingLoop(page);
+    const edit = workspace.getByRole("button", { name: "運指を編集", exact: true });
+    await edit.click();
+    const modal = page.getByRole("dialog", { name: "運指を編集" });
+    const keyboard = modal.getByTestId("fingering-keyboard-preview");
+    await expect(keyboard).toBeVisible();
+    await expect(modal).toBeInViewport({ ratio: 1 });
+    const leftCard = (await modal.locator(".lv-vl-fe-card[data-hand='left']").boundingBox())!;
+    const rightCard = (await modal.locator(".lv-vl-fe-card[data-hand='right']").boundingBox())!;
+    const piano = (await keyboard.getByTestId("fingering-keyboard-range").first().boundingBox())!;
+    expect(rightCard.y).toBeGreaterThan(leftCard.y + leftCard.height);
+    expect(rightCard.x).toBe(leftCard.x);
+    expect(leftCard.width).toBe(rightCard.width);
+    expect(piano.height).toBeGreaterThanOrEqual(width === 768 ? 88 : 116);
+    await expect(modal.getByTestId("fingering-save")).toBeInViewport({ ratio: 1 });
+    await expect(keyboard).toHaveAttribute("aria-label", /左手：.*L[1-5].*右手：.*R[1-5]/);
+    await expect(keyboard.locator("button,input,[tabindex]")).toHaveCount(0);
+    const key = "loop-vault:voicing-loop-fingering-preferences:v1";
+    const store = () => page.evaluate(k => localStorage.getItem(k), key);
+    const before = await store();
+    const label = await keyboard.getAttribute("aria-label");
+    const candidate = modal.getByTestId("fingering-row-right-0").locator("button[aria-pressed='false']").first();
+    const optionId = await candidate.getAttribute("data-testid");
+    expect(optionId).toMatch(/^fingering-pill-right-0-/);
+    const option = modal.getByTestId(optionId!);
+    await option.click();
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await expect(keyboard).not.toHaveAttribute("aria-label", label!);
+    expect(await store()).toBe(before);
+    await assertNoHorizontalOverflow(page);
+    await modal.getByRole("button", { name: "キャンセル", exact: true }).click();
+    await expect(modal).toHaveCount(0);
+    await expect(edit).toBeFocused();
+    await edit.click();
+    await expect(keyboard).toHaveAttribute("aria-label", label!);
+    expect(await store()).toBe(before);
+    await page.keyboard.press("Escape");
+    await expect(modal).toHaveCount(0);
+    await expect(edit).toBeFocused();
+  });
+}

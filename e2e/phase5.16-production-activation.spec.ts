@@ -63,6 +63,7 @@ test("production defaults expose and start every shipped Bass Practice mode with
   await expect(bassline).toHaveAttribute("data-stage-step", "2");
   await expect(bassline.getByTestId("bassline-next")).toBeVisible();
   await page.getByTestId("bassline-conditions").click();
+  await page.getByTestId("bassline-sound-fold").click();
   await expect(page.getByTestId("chord-context-play-mode")).toBeVisible();
   await page.getByTestId("bassline-conditions").click();
 

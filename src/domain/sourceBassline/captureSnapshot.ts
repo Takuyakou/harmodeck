@@ -95,7 +95,7 @@ export function assessManualSourceBasslineCapture(
   if (beatsPerBar !== 4 || range.startBeat !== 1 || range.endBeat !== 4) {
     return {
       ...assessSourceBasslineCapture(session, candidate, "", analysisFingerprint),
-      reason: "range-ineligible",
+      reason: beatsPerBar !== 4 ? "meter-ineligible" : "range-ineligible",
     };
   }
   return assessSourceBasslineCapture(

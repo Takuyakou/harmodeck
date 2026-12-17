@@ -94,7 +94,9 @@ test("V431l: the home roll line runs through the gaps and reaches each next cell
     requestAnimationFrame(tick);
   }));
   console.log(`V431L ${JSON.stringify(measured)}`);
-  await page.locator('[data-testid="home-today-loop"] button[aria-label="停止"]').first().click();
+  // Natural completion also clears the stop button; cleanup must not wait for it to reappear.
+  await page.getByTestId("home-today-loop").evaluate(element =>
+    element.querySelector<HTMLButtonElement>('button[aria-label="停止"]')?.click());
 
   expect(measured.firstVisibleAt, "the line appears").not.toBeNull();
   expect(measured.visibleFrames, "the line is drawn every frame").toBeGreaterThan(300);

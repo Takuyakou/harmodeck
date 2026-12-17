@@ -18,7 +18,7 @@ export function GlobalMetronomeButton() {
     >
       <MetronomeIcon size={17} />
       {/* V410-01: the shared hover chip, in the header's own line. */}
-      <HoverTip>{`練習中メトロノーム音を再生します ${enabled ? "ON" : "OFF"}`}</HoverTip>
+      <HoverTip>{`今日のループ・練習中にクリック音を再生します ${enabled ? "ON" : "OFF"}`}</HoverTip>
     </IconButton>
   );
 }

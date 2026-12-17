@@ -5,6 +5,7 @@ import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { readBoundedMidiPath } from "./storage/boundedMidiReader";
 import {
+  lazy, Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -64,10 +65,12 @@ import { LiveMidiMiniMode } from "./components/LiveMidiMiniMode";
 import { PreviewSoundProvider } from "./components/PreviewSoundProvider";
 import { MetronomeProvider } from "./components/MetronomeProvider";
 import { GlobalBpmProvider } from "./components/GlobalBpmProvider";
-import { LiveMidiImportDialog, type LiveMidiImportRequest } from "./components/LiveMidiImportDialog";
+import { LiveMidiImportDialog } from "./components/LiveMidiImportDialog";
+import { prepareLiveMidiImportDraft, type LiveMidiImportAttempt, type LiveMidiImportRequest } from "./liveMidi/liveMidiImportDraft";
 import { createNotificationStore, NotificationProvider, useReserveBottomSpace, type NotificationTone } from "./components/notifications";
 import { SelectMenuHost } from "./components/ui/SelectMenuHost";
 import { useAppNavigation } from "./hooks/useAppNavigation";
+import { useCaptureLeaveCommit } from "./views/capture/useCaptureLeaveCommit";
 import { useAudioVolumes } from "./hooks/useAudioVolumes";
 import { loadUseStandardTitleBar } from "./components/shell/shellPreferences";
 import { prepareMainWindowFrame } from "./components/shell/windowControls";
@@ -95,6 +98,7 @@ import {
 } from "./i18n";
 import { registerCloseGuards } from "./store/closeGuard";
 import { defaultVaultStore } from "./store/defaultVaultStore";
+import { SIZE_RECOVERY_SAVE_FAILURE_MESSAGE, VAULT_AUTOSAVE_FAILURE_MESSAGE, type CaptureIdeaCommitResult } from "./store/vaultStore";
 import { CaptureView, type SavedTextProgressionTarget } from "./views/CaptureView";
 import { clearCaptureSession } from "./views/capture/captureSessionStore";
 import { useUndoQueue } from "./hooks/useUndoQueue";
@@ -106,7 +110,7 @@ import { connectionController } from "./liveMidi/connectionController";
 import { createTauriMiniWindowAdapter, MiniWindowController, showMainThenCloseMini } from "./liveMidi/miniWindowController";
 import { recoverMainWindowIfOffscreen } from "./voicingPractice/mainWindowWorkArea";
 import { loadLiveMidiPreferences, saveLiveMidiPreferences, type WindowBounds } from "./liveMidi/preferences";
-import { historyToSavedProgressionBlock, liveHistoryKey, type LiveChordHistoryEntry } from "./domain/liveMidi";
+import type { LiveChordHistoryEntry } from "./domain/liveMidi";
 import {
   loadRecentVoicingLoopProgressions,
   recordRecentVoicingLoopProgression,
@@ -123,6 +127,8 @@ import {
   sendLiveMidiSnapshot,
   type LiveMidiWindowCommand,
 } from "./liveMidi/windowProtocol";
+
+const SongPractice = lazy(() => import("./features/song-practice/SongPractice"));
 
 type View = AppView;
 const DISABLED_PRACTICE_DATA: PracticeDataSnapshot = { status: "disabled", quarantine: [] };
@@ -218,6 +224,12 @@ function App() {
   const vaultEpoch = useStore(defaultVaultStore, (state) => state.vaultEpoch);
   const analysis = useStore(defaultVaultStore, (state) => state.analysis);
   const initialize = useStore(defaultVaultStore, (state) => state.initialize);
+  const startupRetrying = useRef(false);
+  const retryStartupLoad = useCallback(() => {
+    if (startupRetrying.current || defaultVaultStore.getState().loadStatus !== "error") return;
+    startupRetrying.current = true;
+    void initialize().finally(() => { startupRetrying.current = false; });
+  }, [initialize]);
   const restoreBackup = useStore(defaultVaultStore, (state) => state.restoreBackup);
   const backups = useStore(defaultVaultStore, (state) => state.backups);
   const setShowRomanNumerals = useStore(defaultVaultStore, (state) => state.setShowRomanNumerals);
@@ -225,6 +237,8 @@ function App() {
   const exportVault = useStore(defaultVaultStore, (state) => state.exportVault);
   const importVault = useStore(defaultVaultStore, (state) => state.importVault);
   const createIdeaFromDraft = useStore(defaultVaultStore, (state) => state.createIdeaFromDraft);
+  const commitCaptureIdea = useStore(defaultVaultStore, (state) => state.commitCaptureIdea);
+  const captureLeave = useCaptureLeaveCommit(commitCaptureIdea);
   const createIdeaFromTextProgression = useStore(defaultVaultStore, (state) => state.createIdeaFromTextProgression);
   // V433 U20: the text batch's one-change save, its undo and its 16 MiB estimate.
   const createIdeasFromTextProgressions = useStore(defaultVaultStore, (state) => state.createIdeasFromTextProgressions);
@@ -233,6 +247,10 @@ function App() {
   /** V433 U20: the batch toast's 「開く」 — the Deck opens this folder's row set. */
   const [vaultFolderRequest, setVaultFolderRequest] = useState<{ readonly id: string }>();
   const updateIdea = useStore(defaultVaultStore, (state) => state.updateIdea);
+  const commitProgressionOverwrite = useStore(defaultVaultStore, (state) => state.commitProgressionOverwrite);
+  const [deckLeaveBusy,setDeckLeaveBusy]=useState(false);
+  const deckLeaveLock=useRef(false);
+  const [deckLeaveFailure,setDeckLeaveFailure]=useState(false);
   const deleteIdea = useStore(defaultVaultStore, (state) => state.deleteIdea);
   const appendBlockToIdea = useStore(defaultVaultStore, (state) => state.appendBlockToIdea);
   const appendTextProgressionToIdea = useStore(defaultVaultStore, (state) => state.appendTextProgressionToIdea);
@@ -267,12 +285,19 @@ function App() {
     setProgressionSave,
     pendingProgressionLeave,
     setPendingProgressionLeave,
+    progressionLeaveInvoker,
     requestProgressionLeave,
     navigateTo,
     openVaultFromNav,
     vaultRowRef,
     openProgression,
   } = useAppNavigation({
+    beforeCaptureNavigation: () => {
+      if (captureLeave.blocksNavigation()) return false;
+      // A newly requested destination must be explicitly chosen again; the previous draft remains.
+      captureLeave.cancel(false);
+      return true;
+    },
     onNavigate: (nextView, previousView) => {
       setChordContextSnapshot((snapshot) => clearTransientChordContextSnapshotForNavigation(snapshot, previousView, nextView));
       if (nextView === "capture") setCaptureInitialInputMode("midi");
@@ -313,10 +338,13 @@ function App() {
   const { masterVolume, changeMasterVolume, midiKeyboardVolume, changeMidiKeyboardVolume } = useAudioVolumes();
   const [pendingLiveMidiHistory, setPendingLiveMidiHistory] = useState<LiveChordHistoryEntry[]>();
   const [startupRestoreName, setStartupRestoreName] = useState<string>();
+  const [openSettingsAtData, setOpenSettingsAtData] = useState(false);
+  const onDataSectionOpened = useCallback(() => setOpenSettingsAtData(false), []);
   const undoFallbackFocusRef = useRef<HTMLHeadingElement>(null);
   const webLiveMidiPreviewRef = useRef<HTMLDivElement>(null);
   useReserveBottomSpace(webLiveMidiPreviewRef, webLiveMidiPreviewOpen);
   const mainContentRef = useRef<HTMLElement>(null);
+  const focusCaptureSaveOnExit = useRef(false);
   /** P26 C12h: Vault/Capture/... and each of the practice's three screens is its own fade. */
   const [textCaptureFromVoicingLoop, setTextCaptureFromVoicingLoop] = useState(false);
   // P26 C12y-fix: leaving the capture screen forgets where the text input was opened from.
@@ -484,10 +512,32 @@ function App() {
   );
   const copy = appCopy.ja;
 
-  // P8.9-02: a failed save is announced once as a sticky error toast (the header also marks it).
+  // These errors already have an owning inline announcement.
+  const inlineSizeRecoveryFailure = sizeRecovery === true && error === SIZE_RECOVERY_SAVE_FAILURE_MESSAGE;
+  const inlineImportFailure = error === copy.settingsUi.importFailed;
+  // Ordinary ready-state failures still use the sticky notification.
   useEffect(() => {
-    if (error && loadStatus === "ready") notifications.notify({ tone: "error", message: error });
-  }, [error, loadStatus, notifications]);
+    if (!error || loadStatus !== "ready" || inlineSizeRecoveryFailure || inlineImportFailure) return;
+    if (error !== VAULT_AUTOSAVE_FAILURE_MESSAGE) {
+      notifications.notify({ tone: "error", message: error });
+      return;
+    }
+    const show = (): number => notifications.notify({
+      tone: "error",
+      message: VAULT_AUTOSAVE_FAILURE_MESSAGE,
+      action: { label: "保存を再試行", onClick: () => {
+        const state = defaultVaultStore.getState();
+        if (!state.unsaved || state.saving || state.error !== VAULT_AUTOSAVE_FAILURE_MESSAGE) return;
+        // Use the same flush that close/export already use; never replace the pending in-memory edit.
+        void state.flush().then(() => {
+          const current = defaultVaultStore.getState();
+          if (current.unsaved && current.error === VAULT_AUTOSAVE_FAILURE_MESSAGE) show();
+        });
+      } },
+    });
+    const id = show();
+    return () => notifications.dismiss(id);
+  }, [error, inlineImportFailure, inlineSizeRecoveryFailure, loadStatus, notifications]);
 
   // P26 C12h: load Bass Practice's part in the background a second after the app opens, so its first visit
   // does not show a loading frame.
@@ -692,6 +742,13 @@ function App() {
     void refreshBackups();
   }
 
+  function openRecoveryDataSettings() {
+    navigateTo("settings", () => {
+      setOpenSettingsAtData(true);
+      void refreshBackups();
+    });
+  }
+
   const p104Seeded=useRef(false);
   useEffect(()=>{
     if(import.meta.env.VITE_P527_E2E_FIXTURE!=="1" || loadStatus!=="ready" || p104Seeded.current || !new URLSearchParams(window.location.search).has("p104"))return;
@@ -869,27 +926,15 @@ function App() {
     defaultLiveMidiStore.getState().clearSession();
   }
 
-  function importLiveMidiHistory(request: LiveMidiImportRequest) {
-    if (!pendingLiveMidiHistory) return;
-    const ideaId = request.ideaId ?? (request.newIdeaTitle
-      ? createIdeaFromDraft({ title: request.newIdeaTitle, status: "idea" })
-      : undefined);
-    const block = historyToSavedProgressionBlock(
-      pendingLiveMidiHistory,
-      request.startIndex,
-      request.endIndex,
-      { id: crypto.randomUUID(), capturedAt: new Date().toISOString() },
-    );
-    // V434-RUN E: the saved progression gets the key the mini window showed, from the same chords and 4-beat lengths.
-    const key = liveHistoryKey(pendingLiveMidiHistory, request.startIndex, request.endIndex);
-    const savedBlock = block && key !== undefined ? { ...block, detectedKey: key } : block;
-    if (!ideaId || !savedBlock || appendBlockToIdea(ideaId, savedBlock, undefined, { userVerified: false }) !== true) {
-      setToast(copy.liveMidi.importFailed, "error");
-      return;
-    }
+  async function importLiveMidiHistory(request: LiveMidiImportRequest, attempt: LiveMidiImportAttempt): Promise<CaptureIdeaCommitResult> {
+    const draft = pendingLiveMidiHistory && prepareLiveMidiImportDraft(pendingLiveMidiHistory, request, attempt);
+    if (!draft) return { ok: false, reason: "invalid", message: copy.liveMidi.importFailed };
+    const result = await commitCaptureIdea(draft, attempt.ideaId);
+    if (!result.ok) return result;
     discardLiveMidiHistory();
     setToast(copy.liveMidi.imported, "success");
-    openDetail(ideaId);
+    openProgression(result.ideaId, result.blockId);
+    return result;
   }
 
   function requestDelete(idea: SongIdea) {
@@ -968,6 +1013,7 @@ function App() {
       : []),
     { id: "custom-drill", group: "screen", title: "Custom Drill", keywords: "カスタム ドリル 練習 llm ai dr", run: () => openCustomDrill() },
     { id: "settings", group: "screen", title: "設定", keywords: "settings せってい", run: () => openSettings() },
+    { id: "song-practice", group: "screen", title: "Song Practice", keywords: "SP 曲 MIDI ピアノ 区間 練習", run: () => navigateTo("song-practice") },
     { id: "import-midi", group: "action", title: "MIDI を取り込む", keywords: "midi import 取り込み ファイル", frequent: true, run: () => navigateTo("capture") },
     { id: "import-text", group: "action", title: "コード譜のテキストを貼り付け", keywords: "text テキスト 取り込み 貼る", frequent: true, run: () => openTextProgressionInput() },
     { id: "live-midi", group: "action", title: "Live MIDI を開く", keywords: "live midi ライブ 鍵盤 弾いて拾う", run: () => requestProgressionLeave(() => { void enterLiveMidiMode(); }) },
@@ -1040,12 +1086,17 @@ function App() {
           ref={mainContentRef}
           tabIndex={-1}
           aria-label={shellTitle(view, practiceMode)}
-          className={`min-h-0 min-w-0 flex-1 outline-none ${view === "practice" && (practiceMode === "chord-dojo" || practiceMode === "custom-drill") ? "" : "px-4 lg:px-6"} ${
+          className={view === "song-practice" ? "min-h-0 flex-1 overflow-hidden outline-none" : `min-h-0 min-w-0 flex-1 outline-none ${view === "practice" && (practiceMode === "chord-dojo" || practiceMode === "custom-drill") ? "" : "px-4 lg:px-6"} ${
             view === "practice" && (practiceMode === "chord-dojo" || practiceMode === "custom-drill") ? "overflow-y-auto" : view === "practice" && (practiceMode === "voicing-loop" || practiceMode === "bass-practice")
               ? "overflow-x-hidden overflow-y-auto py-2"
               : "overflow-y-auto py-5"
           }`}
         >
+        {view === "song-practice" ? (
+          <Suspense fallback={<p role="status">楽譜を準備中…</p>}>
+            <SongPractice liveMidiOpen={webLiveMidiPreviewOpen || liveMidiSettingsOpen} />
+          </Suspense>
+        ) : (
         <div className={`mx-auto flex w-full min-w-0 flex-col ${view === "practice" && (practiceMode === "chord-dojo" || practiceMode === "custom-drill") ? "max-w-none" : "max-w-[1680px]"} ${view === "library" ? "h-full min-h-0" : ""} ${
           view === "practice" ? "h-full min-h-0" : "min-h-full"
         }`}>
@@ -1058,8 +1109,9 @@ function App() {
             setShowRomanNumerals={setShowRomanNumerals ?? (() => undefined)}
             refreshBackups={refreshBackups}
             restoreBackup={async (name) => {
-              undoQueue.clearAll();
-              await restoreBackup(name);
+              const restored=await restoreBackup(name, { failureOwner: "settings-dialog" });
+              if(restored)undoQueue.clearAll();
+              return restored;
             }}
             exportVault={exportVault}
             importVault={async (path, mode) => {
@@ -1068,10 +1120,12 @@ function App() {
             }}
             setToast={setToast}
             copy={copy}
+            openAtData={openSettingsAtData}
+            onDataSectionOpened={onDataSectionOpened}
           />
         ) : loadStatus === "ready" ? (
           <>
-            <QuarantineNotice count={quarantine.length} copy={copy} />
+            <QuarantineNotice count={quarantine.length} copy={copy} openDataSettings={openRecoveryDataSettings} />
             {sizeRecovery ? (
               <SizeRecoveryNotice
                 saving={saving}
@@ -1081,6 +1135,7 @@ function App() {
             ) : null}
             {view === "home" ? (
               <HomeView
+                openSongPractice={() => navigateTo("song-practice")}
                 ideas={visibleIdeas}
                 storedIdeas={ideas}
                 practiceFile={practiceData.file}
@@ -1088,7 +1143,7 @@ function App() {
                 showRomanNumerals={settings.showRomanNumerals ?? true}
                 openProgression={openProgression}
                 openCapture={(mode) => (mode === "text" ? openTextProgressionInput() : navigateTo("capture"))}
-                openVault={(keyCell) => { setVaultKeyRequest(keyCell); setView("library"); }}
+                openVault={(keyCell) => { setVaultKeyRequest(keyCell); navigateTo("library"); }}
                 openChordDojo={openChordDojo}
                 openBassPractice={openBassPractice}
                 openVoicingLoop={openProgressionVoicingPractice}
@@ -1157,6 +1212,11 @@ function App() {
                     return id;
                   }}
                   onWorkspaceDirtyChange={setCaptureWorkspaceDirty}
+                  {...(captureLeave.reviewing ? { leaveSave: {
+                    commit: captureLeave.commit,
+                    cancel: captureLeave.cancel,
+                    acknowledge: captureLeave.acknowledge,
+                  } } : {})}
                   createIdeaFromTextProgression={(draft) => {
                     const id = createIdeaFromTextProgression(draft);
                     if (!id) return undefined;
@@ -1208,6 +1268,7 @@ function App() {
                 updateProgressionBlock={updateProgressionBlock}
                 duplicateProgressionBlock={duplicateProgressionBlock}
                 openProgression={openProgression}
+                commitProgressionOverwrite={commitProgressionOverwrite}
                 onSaveReady={setProgressionSave}
                 updateIdea={updateIdea}
                 requestIdeaDelete={requestDelete}
@@ -1309,12 +1370,13 @@ function App() {
                           onRetry={() => practiceControllerRef.current?.retryLoad() ?? Promise.reject(new Error("Practice recovery is not ready."))}
                           onStartFresh={() => practiceControllerRef.current?.startFresh() ?? Promise.reject(new Error("Practice recovery is not ready."))}
                         />
-                      ) : practiceData.status === "future-version" ? (
+                      ) : practiceData.status === "future-version" || practiceData.status === "reloading" ? (
                         <PracticeRecoveryPanel
                           backups={[]}
-                          error={practiceData.error}
+                          error={practiceData.error ?? ""}
                           onRetry={() => practiceControllerRef.current?.retryLoad() ?? Promise.reject(new Error("Practice read-only reload is not ready."))}
-                          readOnly
+                          readOnly={practiceData.status === "future-version"}
+                          reloading={practiceData.status === "reloading"}
                         />
                       ) : practiceData.status === "error" ? (
                         <PracticeRecoveryPanel
@@ -1328,6 +1390,7 @@ function App() {
                   chordDojo={(
                     <ChordDojoView
                       ideas={chordDojoIdeas}
+                      onOpenDeck={() => navigateTo("library")}
                       initialTarget={practiceTarget}
                       {...(dojoRecentResume ? { initialRecent: dojoRecentResume } : {})}
                     />
@@ -1351,8 +1414,18 @@ function App() {
                       }}
                       onEnterText={() => openTextProgressionInput(true)}
                       onImportMidi={() => navigateTo("capture")}
+                      onUseSamples={readonly ? undefined : addSampleProgressions}
                       showDegrees={settings.showRomanNumerals ?? true}
                       onOpenInVault={(reference) => openProgression(reference.ideaId, reference.blockId)}
+                      onManageInDeck={(reference) => {
+                        const block = defaultVaultStore.getState().ideas.find(idea => idea.id === reference.ideaId)
+                          ?.progressionBlocks?.find(row => row.id === reference.blockId);
+                        if (!block) return;
+                        playbackController.stop();
+                        vaultRowRef.current = block.id;
+                        setVaultFolderRequest(block.folderId ? { id: block.folderId } : undefined);
+                        setView("library");
+                      }}
                       onBackToPicker={() => setVoicingPracticeHandoff(undefined)}
                       setToast={setToast}
                     />
@@ -1370,10 +1443,13 @@ function App() {
             readonly={readonly}
             error={error}
             requestRestoreBackup={setStartupRestoreName}
+            openDataSettings={openRecoveryDataSettings}
+            retryLoad={retryStartupLoad}
             copy={copy}
           />
         )}
         </div>
+        )}
         </main>
       {liveMidiSettingsOpen ? (
         <LiveMidiSettingsDialog copy={copy.settingsUi} onClose={() => setLiveMidiSettingsOpen(false)} />
@@ -1404,21 +1480,62 @@ function App() {
         title={view === "capture" ? UNSAVED_TITLE : "変更を保存しますか？"}
         description={view === "capture"
           ? unsavedMessage(captureWorkspaceDirty, "移る")
+          : deckLeaveFailure ? "Deckに保存できませんでした。編集内容は残っています。もう一度保存するか、戻って続けられます。"
           : "この進行には、まだ保存していない変更があります。保存しないで移ると、その変更は消えます。"}
-        confirmLabel={view === "capture" ? "保存しない" : "保存して移る"}
-        secondaryLabel={view === "progression-detail" ? "保存しない" : undefined}
-        onSecondary={view === "progression-detail" ? () => { const action=pendingProgressionLeave;setPendingProgressionLeave(undefined);setProgressionDetailDirty(false);action?.(); } : undefined}
-        secondaryTone="danger"
-        cancelLabel="戻る"
-        {...(view === "capture" ? { changeCount: captureWorkspaceDirty } : {})}
-        onCancel={() => setPendingProgressionLeave(undefined)}
-        onConfirm={() => {
-          if(view === "progression-detail" && !saveProgression())return;
+        confirmLabel="保存して移る"
+        busy={view === "progression-detail" && deckLeaveBusy}
+        secondaryHint={view === "capture" ? "先に保存欄で範囲と名前を確認します。選んだ範囲だけを保存した場合は、この画面に残ります。" : undefined}
+        secondaryLabel={view === "capture" || view === "progression-detail" ? "保存しない" : undefined}
+        onSecondary={view === "capture" || view === "progression-detail" ? () => {
+          setDeckLeaveFailure(false);
           const action = pendingProgressionLeave;
           setPendingProgressionLeave(undefined);
           setProgressionDetailDirty(false);
-          setCaptureWorkspaceDirty(0);
+          if (view === "capture") setCaptureWorkspaceDirty(0);
           action?.();
+        } : undefined}
+        secondaryTone="danger"
+        cancelLabel="戻る"
+        {...(view === "capture" ? { changeCount: captureWorkspaceDirty } : {})}
+        restoreFocusTarget={() => {
+          if (!focusCaptureSaveOnExit.current) return undefined;
+          focusCaptureSaveOnExit.current = false;
+          return mainContentRef.current?.querySelector<HTMLInputElement>(
+            '[data-capture-stage="result"] input[name="workspace-save-name"]',
+          );
+        }}
+        onCancel={() => {
+          focusCaptureSaveOnExit.current = false;
+          setDeckLeaveFailure(false);
+          setPendingProgressionLeave(undefined);
+        }}
+        onConfirm={() => {
+          if (view === "capture") {
+            if (!pendingProgressionLeave || !captureLeave.open(pendingProgressionLeave, progressionLeaveInvoker.current)) return;
+            focusCaptureSaveOnExit.current = true;
+            setPendingProgressionLeave(undefined);
+            return;
+          }
+          const action = pendingProgressionLeave;
+          if(!action||deckLeaveLock.current)return;
+          const proceed = () => {
+            setDeckLeaveFailure(false);
+            setPendingProgressionLeave(undefined);
+            setProgressionDetailDirty(false);
+            setCaptureWorkspaceDirty(0);
+            action();
+          };
+          if(view!=="progression-detail"){proceed();return;}
+          deckLeaveLock.current=true;
+          setDeckLeaveBusy(true);
+          setDeckLeaveFailure(false);
+          void Promise.resolve(saveProgression()).then((saved)=>{
+            if(saved)proceed();
+            else setDeckLeaveFailure(true);
+          },()=>setDeckLeaveFailure(true)).finally(()=>{
+            deckLeaveLock.current=false;
+            setDeckLeaveBusy(false);
+          });
         }}
         tone={view === "capture" ? "danger" : "default"}
       />
@@ -1435,8 +1552,7 @@ function App() {
           if (!startupRestoreName) return;
           const name = startupRestoreName;
           setStartupRestoreName(undefined);
-          undoQueue.clearAll();
-          void restoreBackup(name);
+          void restoreBackup(name).then(restored=>{if(restored)undoQueue.clearAll();});
         }}
         tone="danger"
       />
@@ -1516,6 +1632,7 @@ export function deleteIdeaForUndo({
 
 /** P8.9-02: header screen names follow the Japanese sidebar (proper names stay as they are). */
 function shellTitle(view: View, practiceMode: PracticeWorkspaceMode): string {
+  if (view === "song-practice") return "Song Practice";
   if (view === "capture") return "取り込む";
   if (view === "settings") return "設定";
   if (view === "library" || view === "detail" || view === "progression-detail") return "Deck";
@@ -1527,6 +1644,7 @@ function shellTitle(view: View, practiceMode: PracticeWorkspaceMode): string {
 
 // V432-1 U5 (author's decision): each screen names what it is for, in a small line above its title. Home keeps its date beside the title.
 function shellKicker(view: View, practiceMode: PracticeWorkspaceMode): string | undefined {
+  if (view === "song-practice") return "一節ずつ、好きな曲を自分の手で";
   if (view === "capture") return "コード進行を取り出す";
   if (view === "settings") return "アプリを自分に合わせる";
   if (view === "library" || view === "detail" || view === "progression-detail") return "コード進行をためる";

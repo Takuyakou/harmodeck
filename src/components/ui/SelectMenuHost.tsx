@@ -92,6 +92,9 @@ function place(rect: DOMRect, wantedHeight: number): { left: number; top: number
 }
 
 function labelOf(select: HTMLSelectElement): string | undefined {
+  const related = (select.getAttribute("aria-labelledby") ?? "").split(/\s+/).filter(Boolean)
+    .map(id => select.ownerDocument.getElementById(id)?.textContent?.trim()).filter(Boolean).join(" ");
+  if (related) return related;
   const own = select.getAttribute("aria-label");
   if (own !== null && own.trim() !== "") return own;
   const fromLabel = select.labels?.[0]?.textContent?.trim();

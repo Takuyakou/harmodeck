@@ -162,7 +162,7 @@ test("1: a played card keeps its mark when the other cards are the default", asy
   // sound came from, the typed card keeps the recommendation's colour.
   const cards = capture.getByTestId("text-preview-band");
   await expect(cards.nth(1).getByTestId("text-card-dot").first()).toHaveCSS("background-color", "rgb(139, 215, 255)");
-  await expect(cards.nth(0).getByTestId("text-card-dot").first()).toHaveCSS("background-color", "rgb(66, 216, 198)");
+  await expect(cards.nth(0).getByTestId("text-card-dot").first()).toHaveCSS("background-color", "rgb(183, 206, 172)");
 });
 
 test("4: the Lv4 slash-bass tip holds the bass with the left pinky", async ({ page }) => {

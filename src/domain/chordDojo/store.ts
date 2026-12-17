@@ -1,5 +1,7 @@
 import {lessonSchema,lessonPolicySchema,lessonTargetSchema} from './lessonModel';
-import {masterSchema} from '../master251/model';
+import {masterSchema,withCells,type Attempt,type CellKey,type MasterRange} from '../master251/model';
+import {DEFAULT_POLICY,recordAttempt} from '../master251/policy';
+import {masterProgressForRange,selectedMasterRange,withMasterRangeProgress} from '../master251/register';
 import {z} from 'zod';
 import type {PracticeStorage,PracticeStoredDocument} from '../../features/bass-practice/infra/repository/practiceRepository';
 import {createRuntimePracticeStorage} from './storage';
@@ -20,9 +22,23 @@ export type Task=z.infer<typeof taskSchema>;
 export type Occurrence=z.infer<typeof occurrence>;
 export const emptyItem=():ItemRecord=>({state:'new',keys:{},recent:[]});
 export function emptyStore(now=new Date()):DojoStore{return {app:'loopvault-chord-dojo',fileVersion:4,version:1,revision:1,startedAt:now.toISOString(),knownQualities:{},shapes:{},voicings:{},progressions:{},settings:{reviewDays:[14,30],progBpm:70,settleMs:60,hintSec:5,degrees:false}};}
+export type MasterRecordWrite =
+ | {readonly kind:'range';readonly range:MasterRange}
+ | {readonly kind:'attempt';readonly range:MasterRange;readonly cell:CellKey;readonly attempt:Attempt;readonly mode:'learn'|'recall'|'tempo';readonly reviewDays:number};
+
+export class MasterRecordConflict extends Error {
+ constructor(message:string,readonly authoritative?:DojoStore){super(message);}
+}
+export class StaleDojoSnapshot extends Error {
+ constructor(readonly restartRequired:boolean){super('練習記録が別の画面で更新されました。');}
+}
+
 export class DojoRepository {
  private current?:PracticeStoredDocument;
  private recoveryPending=false;
+ // When Master safely reads through an external update, the next old Dojo
+ // snapshot may not borrow the new CAS token to replace the rest of the file.
+ private minimumDojoRevision=0;
  constructor(private readonly storage:PracticeStorage & {readLegacy?:()=>Promise<PracticeStoredDocument|undefined>},private readonly prepare?:(contents:string)=>Promise<string>){}
  async load():Promise<{file:DojoStore;recovered:boolean}>{
   const raw=await this.storage.readCommitted();this.current=raw;
@@ -54,7 +70,74 @@ export class DojoRepository {
  }
  async save(file:DojoStore):Promise<DojoStore>{
   if(this.recoveryPending)throw new Error('練習記録の復旧が完了していません。読み込みをもう一度お試しください。');
+  if(file.revision<this.minimumDojoRevision)throw new StaleDojoSnapshot(!Number.isFinite(this.minimumDojoRevision));
   return this.persist(file);
+ }
+ /** Read authoritative bytes before the targeted transaction. A failed post-commit read can be retried with the
+  * same attempt: the committed signature is recognized without appending a second one. Other cells and settings
+  * come from the latest valid file, and commit still checks that file's revision/content token. */
+ async writeMaster(change:MasterRecordWrite):Promise<{file:DojoStore;reloaded:boolean}>{
+  if(this.recoveryPending)throw new Error('練習記録の復旧が完了していません。');
+  const anchor=this.current,committed=await this.storage.readCommitted();
+  if(!committed&&anchor)throw new MasterRecordConflict('保存済みの記録が見つかりません。');
+  const file=committed?parseDojoStore(committed.contents):emptyStore();
+  const master=withCells(file.master251);
+  const external=committed?.token!==anchor?.token;
+  const accept=(latest:DojoStore,document:PracticeStoredDocument|undefined,reloaded:boolean)=>{
+   this.current=document;
+   if(reloaded){
+    // Ordinary peer commits use increasing revisions. Unexpected same-or-lower
+    // revisions need a reload, since the revision alone no longer proves a fresh snapshot.
+    const floor=latest.revision<=(anchor?.revision??0)?Number.POSITIVE_INFINITY:latest.revision;
+    this.minimumDojoRevision=Math.max(this.minimumDojoRevision,floor);
+   }
+   return {file:latest,reloaded};
+  };
+  const conflict=(message:string)=>{
+   // Adopt these known bytes only alongside the write floor and updated UI snapshot.
+   if(external)accept(file,committed,true);
+   throw new MasterRecordConflict(message,external?file:undefined);
+  };
+  const write=async(next:DojoStore, verify?:(latest:DojoStore)=>boolean)=>{
+   try {
+    this.current=committed;
+    const saved=await this.persist(next);
+    const document=this.current;
+    if(!document)throw new Error('保存後の練習記録を読み込めません。');
+    const latest=parseDojoStore(document.contents);
+    if(verify&&!verify(latest))throw new Error('保存した回を確認できません。');
+    return accept(latest,document,external||latest.revision!==saved.revision);
+   } catch (error) {
+    // If actual commit/readback was ambiguous, the previous CAS anchor must
+    // remain in place. A targeted retry can inspect the canonical signature;
+    // a stale ordinary save must not be allowed to use the optimistic new token.
+    this.current=anchor;
+    throw error;
+   }
+  };
+  if(change.kind==='range'){
+   return selectedMasterRange(master)===change.range?accept(file,committed,external)
+    :write({...file,master251:{...master,selectedRange:change.range}},latest=>selectedMasterRange(latest.master251)===change.range);
+  }
+  const progress=masterProgressForRange(master,change.range);
+  const cell=progress.cells[change.cell];
+  if(!cell)return conflict('練習したキーが見つかりません。');
+  const {attempt,mode,reviewDays}=change;
+  const usedHint=attempt.usedHint||mode==='learn';
+  const matches=(entry:Attempt)=>entry.at===attempt.at&&entry.ok===attempt.ok&&entry.usedHint===usedHint&&entry.bpm===attempt.bpm&&entry.recallSec===attempt.recallSec;
+  const prior=cell.recent.find(entry=>entry.at===attempt.at);
+  if(prior){
+   if(matches(prior))return accept(file,committed,external);
+   return conflict('別の記録と重なりました。');
+  }
+  // An old retry may outlive the bounded history; do not risk adding it after this cell advances.
+  if(cell.lastAt&&Date.parse(cell.lastAt)>=Date.parse(attempt.at))return conflict('このキーの記録が更新されました。');
+  const next=recordAttempt(cell,attempt,mode,{...DEFAULT_POLICY,reviewDays});
+  const updated=withMasterRangeProgress(master,change.range,{...progress,cells:{...progress.cells,[change.cell]:next},lastSessionAt:attempt.at});
+  return write({...file,master251:{...updated,selectedRange:selectedMasterRange(master)}},latest=>{
+   const latestCell=masterProgressForRange(withCells(latest.master251),change.range).cells[change.cell];
+   return latestCell?.recent.some(matches)===true;
+  });
  }
  private async persist(file:DojoStore):Promise<DojoStore>{
   const next=storeSchema.parse({...file,revision:(this.current?.revision??0)+1});const contents=JSON.stringify(next,null,2)+'\n';

@@ -1,0 +1,194 @@
+/* The line, rather than the surface, distinguishes a primary action.
+   Keep status lights, transport stop colours and destructive confirms independent. */
+:root {
+  --press-out: cubic-bezier(.19,.82,.22,1);
+  --press-rule: color-mix(in srgb,var(--lv-accent) 76%,var(--lv-border));
+  --press-hover: color-mix(in srgb,var(--lv-accent) 11%,transparent);
+}
+:root[data-app-skin] :is(
+  button.lv-button-primary, button.lv-dlg-primary, button.lv-save-submit, button.lv-cw-btn[data-kind=primary],
+  button.lv-midi-notice-primary, button.lv-transport-primary:not([data-stopping=true]), .dojo button.dojo-primary,
+  .dojo-home-p20-primary, button.dojo-home-today-start, .hl button.hl-primary, .cd button.cd-new,
+  button.lv-resume-go, button.bp-play:not([aria-pressed=true]), button.bp-btn[data-tone=primary],
+  .guided-course button.gc-btn-pri, .hl button.hl-continue, .hl button.hl-map-start,
+  button.lv-home-feature-play, button.lv-home-first-primary, button.lv-pa-go, button.lv-capture-zone-button
+):not(.lv-button-danger,.lv-button-danger-solid,[data-tone=danger],[data-kind=danger],[data-state=error]) {
+  --press-ring: var(--press-rule);
+  --press-ink: var(--lv-accent);
+  --press-face: transparent;
+  /* Some workspaces already draw a border and others allocate no border width. */
+  background: var(--press-face) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 0 0 1px var(--press-ring) !important;
+  color: var(--press-ink) !important;
+  text-shadow: none;
+  font-weight: 650;
+  transition: color 145ms var(--press-out), background-color 145ms var(--press-out),
+    box-shadow 150ms var(--press-out), transform 125ms var(--press-out);
+  &:disabled, &[aria-disabled=true] {
+    --press-ring: var(--lv-border);
+    --press-ink: var(--lv-text-muted);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--lv-accent);
+    outline-offset: 2px;
+  }
+  @media (hover:hover) {
+    &:hover:not(:disabled,[aria-disabled=true]) {
+      --press-face: var(--press-hover);
+      --press-ring: var(--lv-accent);
+      --press-ink: var(--lv-text);
+    }
+  }
+  &:active:not(:disabled,[aria-disabled=true]) {
+    --press-face: var(--lv-accent-soft);
+    transform: scale(.983);
+  }
+}
+:root .lv-capture-story .hd-catalogue {
+  display: inline-block;
+  font: 650 11px/1.25 var(--font-sans);
+  letter-spacing: .095em;
+  color: var(--lv-accent);
+  white-space: nowrap;
+}
+/* Keep catalogue references visible without shifting the title up or down. */
+@media(max-width:1179px) {
+  :root .lv-app-header-leading[data-edition] .lv-app-header-name {
+    display:grid; grid-template-columns:minmax(0,1fr); align-items:center; gap:0; max-width:100%;
+  }
+  :root .lv-app-header-leading[data-edition] .lv-app-header-title,
+  :root .lv-app-header-leading[data-edition] .lv-app-header-kicker { grid-area:1 / 1; }
+  :root .lv-app-header-leading[data-edition] .lv-app-header-kicker {
+    display:block; font-size:10px; line-height:11px; transform:translateY(16px);
+  }
+}
+@media(max-width:950px) {
+  :root .lv-app-header-leading[data-edition] .lv-app-header-kicker { font-size:9px; }
+}
+
+/* The capture panel is replaced when switching input. The host survives both
+   views, so its indicator can reverse direction during a second click. */
+#capture-mode-tabs-host { position: relative; isolation:isolate; }
+#capture-mode-tabs-host:has(.lv-capture-mode)::after {
+  content:""; position:absolute; inset:3px auto 3px 3px;
+  pointer-events:none; width:calc(50% - 3px);
+  background:var(--lv-accent-soft); box-shadow:inset 0 0 0 1px var(--lv-border-strong);
+  border-radius:4px; transform:translateX(0);
+  transition:transform 220ms var(--press-out);
+}
+#capture-mode-tabs-host:has([data-value=text])::after { transform:translateX(100%); }
+#capture-mode-tabs-host .lv-capture-mode-thumb { visibility:hidden; }
+#capture-mode-tabs-host .lv-capture-mode-button { position:relative; z-index:1; }
+:root .lv-segmented .lv-segment-pill {
+  transition: transform 215ms var(--press-out), width 215ms var(--press-out);
+}
+@media(prefers-reduced-motion:reduce) {
+  #capture-mode-tabs-host:has(.lv-capture-mode)::after, :root .lv-segmented .lv-segment-pill,
+  :root[data-app-skin] button { transition-duration:0s !important; }
+}
+/* Header and sleeve typography follows the printed labels on the reference. */
+.lv-home-feature .hd-side {
+  display:flex; align-items:center; gap:10px; color:var(--lv-accent);
+  font:700 clamp(10px,.82vw,13px)/1.4 var(--font-sans); letter-spacing:.15em;
+}
+.lv-home-feature .hd-side::before {
+  content:""; width:9px; height:9px; border:1px solid; border-radius:50%;
+}
+.lv-home-feature:has(.lv-home-feature-play[aria-pressed=true]) .hd-side::before { background:currentColor; }
+.lv-home-feature .lv-home-preview-tempo button {
+  display:inline-flex; align-items:center; gap:4px; background:transparent; color:inherit;
+  border:0; padding:3px; font:inherit; cursor:pointer;
+}
+.lv-home-feature .lv-home-preview-tempo button:hover { color:var(--lv-text); }
+.lv-home-feature .lv-home-loop-heading .lv-home-loop-title {
+  font-family:var(--lv-font-display); text-wrap:balance; letter-spacing:-.026em;
+}
+.lv-home-feature .lv-home-loop-tools { gap:12px; }
+.lv-home-feature .lv-home-loop-tools button { gap:5px; }
+.lv-home-feature .lv-home-chip[data-current=true] .lv-home-chip-index::before,
+.lv-home-feature:not(:has(.lv-home-chip[data-current=true])) .lv-home-chip:first-child .lv-home-chip-index::before {
+  content:"◆"; font-size:.8em; color:var(--lv-accent); margin-inline-end:.38em;
+}
+.lv-home-feature:not(:has(.lv-home-chip[data-current=true])) .lv-home-chip:first-child::before { width:100%; }
+:root[data-app-skin=moss] .lv-home-feature {
+  --lv-fn-t:#99bfee; --lv-fn-sd:#f1d18b; --lv-fn-sdm:#ecb29a; --lv-fn-d:#f49c8a;
+}
+.lv-home-feature .lv-home-loop-actions { gap:clamp(5px,.65vw,11px); }
+.lv-home-feature .lv-home-loop-actions .lv-home-go { border-radius:3px; gap:5px; }
+.lv-home-feature .lv-home-loop-actions .lv-home-go:not(.lv-home-feature-play) {
+  border-color:var(--lv-border); color:var(--lv-text-secondary); background:transparent;
+}
+.lv-home-feature .lv-home-loop-actions .lv-home-go:not(.lv-home-feature-play):hover {
+  border-color:var(--lv-border-strong); color:var(--lv-text); background:var(--press-hover);
+}
+.lv-home-liner .lv-home-practice-icon span { font:550 12px/1 var(--font-sans); letter-spacing:.04em; }
+.lv-home-liner .lv-home-sessions > i:last-child { box-shadow:0 0 0 2px var(--lv-bg),0 0 0 3px var(--lv-border-strong); }
+.lv-home-liner .lv-home-shelf-records .lv-home-shelf-add {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+  border:1px dashed var(--lv-border-strong); border-radius:1px; color:var(--lv-text-secondary);
+}
+.lv-home-shelf-add > span:last-child { writing-mode:vertical-rl; white-space:nowrap; }
+.lv-home-liner .lv-home-shelf-head .lv-home-all { border-radius:3px; gap:5px; }
+.lv-home-liner .lv-home-resume-actions > button {
+  border:0; box-shadow:inset 0 -1px var(--lv-border-strong); border-radius:0; background:transparent;
+}
+.lv-home-liner .lv-home-resume-actions > button[data-home-resume] { box-shadow:inset 0 -2px var(--lv-accent); }
+.lv-home-liner .lv-home-resume-actions > button:hover { background:var(--press-hover); }
+@media(min-width:1050px) {
+  .lv-home-liner .lv-home-shelf-head .lv-home-kicker { white-space:nowrap; }
+  .lv-home-liner .lv-home-shelf-records > button[data-side] .lv-home-sleeve-index { display:none; }
+  .lv-home-liner .lv-home-shelf-records > button[data-side] {
+    display:grid; grid-template-rows:22px minmax(0,1fr); justify-items:center; gap:4px; padding:7px 2px 5px;
+  }
+  .lv-home-liner .lv-home-shelf-records > button[data-side] > .lv-home-sleeve-key {
+    writing-mode:vertical-rl; font-size:14px;
+  }
+  .lv-home-liner .lv-home-shelf-records > button[data-side] > .lv-home-sleeve-name { font-size:11px; }
+}
+@media(max-width:1049px) {
+  .lv-home-liner .lv-home-shelf-head .lv-home-kicker { font-size:10px; }
+  .lv-home-liner .lv-home-shelf-head .lv-home-liner-code { display:inline-flex; font-size:9px; white-space:nowrap; }
+  .lv-home-liner .lv-home-shelf-head .lv-home-all { padding:2px 5px; font-size:11px; }
+  .lv-home-liner .lv-home-shelf-records .lv-home-shelf-add { gap:0; font-size:10px; }
+}
+.lv-home-feature .lv-home-vinyl-groove {
+  transition:opacity 450ms var(--press-out),stroke 450ms var(--press-out);
+}
+.lv-home-feature .lv-home-vinyl-groove[data-current] {
+  stroke:var(--lv-home-vinyl-groove-tint); opacity:.95;
+  transition-duration:190ms;
+}
+.lv-home-vinyl-trace {
+  fill:none; stroke:#fff8df; stroke-width:.89; stroke-linecap:round;
+  opacity:.96;
+}
+.lv-home-feature .lv-home-vinyl-playhead { opacity:.34; }
+@media(prefers-reduced-motion:reduce) {
+  .lv-home-vinyl-trace { display:none; }
+  .lv-home-feature .lv-home-vinyl-groove { transition:none; }
+}
+
+:root .dojo.hl .hl-hand button[aria-pressed=true],
+:root .dojo.hl .hl-wheel-key[aria-pressed=true] {
+  background:var(--lv-accent-soft); color:var(--lv-accent); box-shadow:inset 0 -2px var(--lv-accent);
+}
+:root .dojo.hl .hl-wheel-key[aria-pressed=true] .hl-wheel-mark { color:inherit; }
+
+/* The tonearm uses a non-scaling stroke. Its weight is in screen pixels. */
+.lv-home-feature .lv-home-vinyl-arm :is(path,circle) { stroke-width:clamp(1.45px,.18vw,3px); }
+.lv-home-feature .lv-home-loop-actions .lv-home-feature-play { font-size:clamp(12px,1.17vw,17px); }
+@media(min-width:1150px) and (min-height:800px) {
+  .lv-home-feature .lv-home-loop-actions { gap:10px; }
+  .lv-home-feature .lv-home-loop-actions .lv-home-go, .lv-home-feature .lv-home-loop-actions .lv-midi-export-button { height:37px; }
+  .lv-home-feature .lv-home-loop-actions .lv-home-feature-play { min-height:37px; }
+}
+
+@media(max-width:950px) {
+  .lv-home-feature .lv-home-loop-actions .lv-home-feature-play { font-size:11px; gap:1px; padding-inline:1px; }
+  .lv-home-feature .lv-home-loop-actions { gap:3px; }
+  /* Leave the right edge of the input tabs clear of the independent MIDI control. */
+  :root .lv-app-header-leading:has(#capture-mode-tabs-host) { gap:5px; }
+  :root .lv-app-header-leading #capture-mode-tabs-host .lv-capture-mode-button { padding-inline:4px; font-size:11px; }
+  :root .lv-app-header-leading[data-edition]:has(#capture-mode-tabs-host) .lv-app-header-kicker { letter-spacing:-.035em; }
+}

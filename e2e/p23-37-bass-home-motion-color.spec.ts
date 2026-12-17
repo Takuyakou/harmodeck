@@ -9,10 +9,10 @@ import { assertNoHorizontalOverflow, openApp } from "./helpers/app";
  * the MIDI card's reading-line motion.
  */
 const HOME = "[data-testid='bass-practice-home']";
-const PURPLE = "rgb(167, 156, 255)";
-/** V430-FIX1c §2: the chosen ground is the shared pill; only its colour is the Bass purple (--bp-accent-soft). */
-const SEGMENT_BG = "rgb(42, 37, 80)";
-const SEGMENT_TEXT = "rgb(232, 227, 255)";
+const MOSS = "rgb(183, 206, 172)";
+/** V430-FIX1c §2: the chosen ground is the shared pill; only its colour is the Moss accent (--bp-accent-soft). */
+const SEGMENT_BG = "rgb(41, 57, 45)";
+const SEGMENT_TEXT = "rgb(183, 206, 172)";
 const PRACTICE_FILE = "loop-vault:practice-v1:data";
 
 async function openHome(page: Page) {
@@ -25,7 +25,7 @@ const segment = (page: Page, label: string) => page.locator(`[aria-label='${labe
 const card = (page: Page, mode: string) => page.locator(`[data-testid='bass-home-card'][data-mode='${mode}']`);
 const modebar = (page: Page) => page.locator(".bass-modebar");
 
-test("the instrument settings choose with the Bass purple and stay usable", async ({ page }) => {
+test("the instrument settings choose with the Moss accent and stay usable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openHome(page);
 
@@ -103,7 +103,7 @@ test("the 3-step stage replaces the practice badges across all five practices (P
     expect(await view.locator(".bp-step").evaluateAll((steps) => steps.map((step) => step.textContent?.trim())))
       .toEqual(["1聴く", "2弾く", "3結果"]);
     await expect(view.locator(".bp-step").first()).toHaveAttribute("data-state", "current");
-    await expect(view.locator(".bp-foot")).toHaveText("Space 聴く · H ヒント · R 録って弾く");
+    await expect(view.locator(".bp-foot")).toHaveText("Space 聴く · H ヒント");
     await modebar(page).getByRole("button", { name: /Bass Practice/ }).click();
     await expect(page.locator(HOME)).toBeVisible();
   }
@@ -184,5 +184,5 @@ test("the MIDI card's reading line moves on hover only and touches nothing", asy
       ring: getComputedStyle(element).boxShadow,
     };
   });
-  expect(reduced).toEqual({ scanAnimations: 0, noteAnimations: 0, scanOpacity: "0", ring: expect.stringContaining(PURPLE) });
+  expect(reduced).toEqual({ scanAnimations: 0, noteAnimations: 0, scanOpacity: "0", ring: expect.stringContaining(MOSS) });
 });

@@ -5,15 +5,19 @@
 .cd-chart-scroll { max-height: calc(var(--cd-card-h) * 4 + 6px * 3); overflow-y: auto; scrollbar-gutter: stable; }
 /* V430-FIX1b 2-2: one card's height for every stage — the tallest ① / ② card (65.05px with its 1px borders) fits. */
 .dojo.cd.cd-stage { height: 100%; --cd-card-h: 66px; }
-.cd .cd-new { background: var(--dojo-accent); border-color: var(--dojo-accent); color: #06221f; font-weight: 700; padding: 0 18px; min-height: 34px; }
+.cd .cd-new { background: var(--dojo-accent); border-color: var(--dojo-accent); color: var(--lv-legacy-on-accent, #06221f); font-weight: 700; padding: 0 18px; min-height: 34px; }
 .cd .cd-new:disabled { opacity: 0.4; cursor: default; }
-.cd .cd-back { min-height: 34px; padding: 0 14px; font-size: 14px; font-weight: 600; color: #f2f6fc; white-space: nowrap; flex: none; }
+.cd .cd-back { min-height: 34px; padding: 0 14px; font-size: 14px; font-weight: 600; color: var(--lv-legacy-ink, #f2f6fc); white-space: nowrap; flex: none; }
 .cd .hl-head-main { min-width: 0; }
 .cd .hl-head-main h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cd .cd-pill-button { cursor: pointer; padding: 4px 12px; font-size: 12px; background: transparent; gap: 8px; min-height: 30px; }
-.cd-pill-sub { color: var(--dojo-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cd-stage .hl-head { min-height: 46px; }
+.cd-stage .hl-head-main { display: grid; gap: 1px; }
+.cd-stage .hl-head-main h1 { font-family: var(--lv-font-display, inherit); }
+.cd-stage .hl-head-main .hl-kicker { overflow: hidden; text-overflow: ellipsis; }
+.cd .cd-pill-button { cursor: pointer; display: inline-flex; align-items: baseline; padding: 4px 12px; font-size: 12px; line-height: 1.4; background: transparent; gap: 8px; min-height: 30px; }
+.cd-pill-sub { border-inline-start: 1px solid var(--dojo-border-strong); padding-inline-start: 8px; color: var(--dojo-muted); font: inherit; font-weight: 500; font-variant-numeric: tabular-nums; }
 .cd-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.dojo .cd-card { display: grid; align-content: start; justify-items: stretch; gap: 8px; width: 100%; height: 100%; min-height: 0; padding: 14px 16px 12px; text-align: left; border: 1px solid var(--dojo-border); border-radius: 12px; background: var(--dojo-surface); color: #f2f6fc; transition: background-color 0.15s, box-shadow 0.15s, border-color 0.15s; }
+.dojo .cd-card { display: grid; align-content: start; justify-items: stretch; gap: 8px; width: 100%; height: 100%; min-height: 0; padding: 14px 16px 12px; text-align: left; border: 1px solid var(--dojo-border); border-radius: 12px; background: var(--dojo-surface); color: var(--lv-legacy-ink, #f2f6fc); transition: background-color 0.15s, box-shadow 0.15s, border-color 0.15s; }
 /* V432-1 U3: hover / focus is the Chord Dojo home card's look: the well face and an inner accent ring in place of the outer one. */
 .dojo .cd-card:hover, .dojo .cd-card:focus-visible, .cd-cell[data-hover] .cd-card { border-color: transparent; background: var(--lv-well-hover); box-shadow: inset 0 0 0 1px var(--dojo-accent); }
 .dojo .cd-card[data-state="active"] { border-color: rgb(66 216 198 / 55%); }
@@ -23,7 +27,7 @@
 .cd-kind[data-kind="sequence"] { background: rgba(167, 156, 255, 0.16); color: #c4bcff; }
 .cd-state { padding: 2px 8px; border: 1px solid var(--dojo-border-strong); border-radius: 999px; font-size: 11px; color: var(--dojo-muted); white-space: nowrap; }
 .cd-state-active { border-color: rgb(66 216 198 / 55%); background: var(--dojo-accent-soft); color: var(--dojo-accent); font-weight: 700; }
-.cd-state-clear { border-color: var(--dojo-accent); background: var(--dojo-accent); color: #06221f; font-weight: 700; }
+.cd-state-clear { border-color: var(--dojo-accent); background: var(--dojo-accent); color: var(--lv-legacy-on-accent, #06221f); font-weight: 700; }
 .cd-state-tomorrow { border-color: rgba(242, 193, 78, 0.55); background: rgba(242, 193, 78, 0.14); color: var(--cd-amber); font-weight: 700; }
 .cd-card-title { font-size: 16px; font-weight: 700; line-height: 1.35; }
 .cd-card-goal { font-size: 12.5px; color: var(--dojo-secondary); line-height: 1.55; min-height: 39px; }
@@ -35,7 +39,7 @@
   .cd-card:hover .cd-kind { filter: brightness(1.3); }
 }
 .cd-card-rung { margin-left: auto; }
-.cd-card-rung { color: #dfe7f2; font-weight: 600; white-space: nowrap; }
+.cd-card-rung { color: var(--lv-legacy-ink, #dfe7f2); font-weight: 600; white-space: nowrap; }
 .cd-mini { display: grid; gap: 3px; padding: 8px 10px; border-radius: 8px; background: var(--dojo-bg-2); }
 .cd-mini-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; height: 10px; }
 .cd-mini-row i { border-radius: 2px; background: rgb(150 170 195 / 9%); }
@@ -50,6 +54,18 @@
 /* V433 U21: the line runs across the four bars at the drill's BPM; the copy it has passed is clipped to the line. */
 @property --cd-mini-p { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
 .cd-mini-wrap { position: relative; display: block; }
+.cd-card .cd-mini-wrap { isolation: isolate; overflow: hidden; }
+.cd-card .cd-mini-wrap::before {
+  position: absolute; z-index: -1; inset: 2px 4px 2px auto; aspect-ratio: 1; border-radius: 50%; opacity: 0;
+  content: ""; background: radial-gradient(circle, var(--dojo-accent) 0 13%, transparent 14%), repeating-radial-gradient(#111a25 0 2px, #45536a 3px 3.5px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cd-card .cd-mini-wrap::before { transition: opacity 180ms, transform 240ms cubic-bezier(.2,.75,.2,1); }
+  .cd-card .cd-mini-wrap { transition: padding-inline-end 240ms cubic-bezier(.2,.75,.2,1); }
+  .cd-card:is(:hover, :focus-visible) .cd-mini-wrap { padding-inline-end: 15px; }
+  .cd-card:is(:hover, :focus-visible) .cd-mini-wrap::before { opacity: 1; transform: translateX(10%) rotate(30deg); }
+  .cd-card:is(:hover, :focus-visible) .cd-mini-lit { right: 15px; }
+}
 .cd-mini-base, .cd-mini-lit { display: block; }
 .cd-mini-base { opacity: 1; }
 .cd-mini-lit { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--cd-mini-p, 0%)) 0 0); opacity: 0; pointer-events: none; }
@@ -95,7 +111,7 @@
 .cd-create-left { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cd-step, .cd-result { border: 1px solid var(--dojo-border); border-radius: 12px; background: var(--dojo-surface); padding: 12px 16px 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
 .cd-step-grow { flex: 1 1 auto; grid-template-rows: auto minmax(0, 1fr); }
-.dojo .cd-step h2, .dojo .cd-result h2 { justify-content: flex-start; gap: 10px; margin: 0; font-size: 14px; font-weight: 700; color: #f2f6fc; }
+.dojo .cd-step h2, .dojo .cd-result h2 { justify-content: flex-start; gap: 10px; margin: 0; font-size: 14px; font-weight: 700; color: var(--lv-legacy-ink, #f2f6fc); }
 .cd-step h2 b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; background: var(--dojo-accent-soft); color: var(--dojo-accent); font-size: 12px; }
 .dojo .cd-step h2 small, .dojo .cd-result h2 small { margin-left: auto; }
 .cd-input { min-height: 38px; display: flex; align-items: center; padding: 0 12px; border: 1px solid var(--dojo-border-strong); border-radius: 8px; background: var(--dojo-bg-2); font-size: 13.5px; }
@@ -113,7 +129,7 @@
 .cd-result[data-ok="true"] { border-color: rgb(66 216 198 / 45%); }
 .cd-result[data-ok="false"] { border-color: rgba(251, 113, 133, 0.55); }
 .cd-result-mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; font-size: 13px; font-weight: 700; }
-.cd-result-mark[data-ok="true"] { background: var(--dojo-accent); color: #06221f; }
+.cd-result-mark[data-ok="true"] { background: var(--dojo-accent); color: var(--lv-legacy-on-accent, #06221f); }
 .cd-result-mark[data-ok="false"] { background: #fb7185; color: #2a0b12; }
 .cd-preview-title { font-size: 19px; font-weight: 700; }
 .cd-preview-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 0; font-size: 13px; }
@@ -125,9 +141,25 @@
 .cd-right-note { font-size: 11.5px; text-align: right; }
 .cd-errors { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .cd-errors li { display: grid; gap: 3px; padding: 10px 12px; border-radius: 8px; background: color-mix(in srgb, #fb7185 8%, var(--dojo-bg-2)); border-left: 3px solid #fb7185; font-size: 13px; }
-.cd-errors code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: #fecdd3; }
-.cd-errors b { color: #fecdd3; }
+.cd-errors code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; color: var(--lv-legacy-danger-ink, #fecdd3); }
+.cd-errors b { color: var(--lv-legacy-danger-ink, #fecdd3); }
 
+/* Keep the pasted answer editable and the lesson's next action within reach. */
+.cd-create .cd-bars { flex-wrap: wrap; gap: 4px 8px; }
+.cd-create .cd-paste { min-height: 104px; max-height: 270px; overflow: auto; resize: vertical; color: var(--lv-text); }
+.cd-create-action { position: sticky; z-index: 1; bottom: 0; display: grid; gap: 6px; padding-block: 7px 2px; border-top: 1px solid var(--dojo-border); background: var(--dojo-surface); }
+.cd-create-action .cd-right-note { margin: 0; }
+.cd-create-screen .cd-result > .cd-lane { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 200px; overflow: auto; }
+.cd-create-screen .cd-chart-scroll:focus-within { outline: 1px solid var(--lv-focus); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .cd-create { grid-template-columns: minmax(0, 1fr); }
+  .cd-create-screen .cd-result > .cd-lane { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-height: 800px) {
+  .cd-create { gap: 10px; min-height: 0; }
+  .cd-create-left { gap: 7px; }
+  .cd-create .cd-step, .cd-create .cd-result { gap: 7px; padding: 9px 12px; }
+}
 /* chart + lane */
 .cd-chart { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .dojo .cd-chart-card { min-height: 64px; height: auto; }
@@ -139,7 +171,7 @@
 .cd-lane:not([data-big]) .cd-lane-bar { opacity: 1; }
 .cd-lane-barname { font-size: 10.5px; color: var(--dojo-muted); }
 .cd-lane-names { display: grid; grid-template-columns: repeat(16, 1fr); margin-left: 34px; font-size: 10px; color: rgb(127 144 170 / 70%); text-align: center; }
-.cd-lane-names span[data-beat] { color: #dfe7f2; font-weight: 700; font-size: 11.5px; }
+.cd-lane-names span[data-beat] { color: var(--lv-legacy-ink, #dfe7f2); font-weight: 700; font-size: 11.5px; }
 .cd-lane-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; }
 .cd-lane-hand { font-size: 10.5px; color: var(--dojo-muted); }
 .cd-lane-cells { position: relative; display: grid; grid-template-columns: repeat(16, 1fr); gap: 2px; height: 22px; }
@@ -188,11 +220,16 @@
 .cd-now .cd-chart { grid-auto-rows: var(--cd-card-h); height: calc(var(--cd-card-h) * 2 + 6px); align-content: start; overflow: hidden; }
 .dojo .cd-now .cd-chart-card { height: var(--cd-card-h); min-height: var(--cd-card-h); }
 .cd-transport { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
-/* V420-REL 1-2e: the words that change while a lap runs keep their box, so the legend never moves. */
-.cd-transport-main { display: flex; width: 320px; flex: none; align-items: center; gap: 8px; white-space: nowrap; min-height: 36px; }
-.dojo .cd-stop { min-height: 36px; padding: 0 18px; border-color: #fb7185; color: #fecdd3; font-weight: 700; }
-/* V420-REL 1-2e: 始める and 止める take one height, so the button's own corner does not move either. */
-.cd-transport-main .cd-new, .cd-transport-main .hl-quiet { min-height: 36px; }
+/* Keep playback's outline action at the same end of the header when it becomes Stop. */
+.cd-transport-main { display: flex; flex: none; align-items: center; gap: 8px; }
+.cd-transport { min-height: 44px; }
+.dojo .cd-stop { min-height: 36px; padding: 0 18px; border-color: #fb7185; color: var(--lv-legacy-danger-ink, #fecdd3); font-weight: 700; }
+.cd-play-action { flex: none; }
+.dojo .cd-play-action button { display: flex; align-items: center; justify-content: center; gap: 6px; width: 105px; min-height: 36px; padding: 0 10px; white-space: nowrap; background: transparent; font-weight: 700; }
+.dojo .cd-play-action .cd-start { border-color: var(--dojo-accent); color: var(--dojo-accent); }
+.dojo .cd-play-action .cd-start:hover:not(:disabled) { background: var(--dojo-accent-soft); }
+.dojo .cd-play-action button:disabled { opacity: .45; cursor: default; }
+.dojo .cd-play-action button:focus-visible { outline: 2px solid var(--lv-focus); outline-offset: 2px; }
 .cd-transport-space { flex: 1 1 auto; }
 /* V430-FIX1b 2-1: the lap's band takes the transport's free space (the space stays when there is no band), one line. */
 .cd-transport .cd-lap-band { flex: 1 1 auto; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 6px 0 12px; gap: 10px; white-space: nowrap; }
@@ -210,20 +247,30 @@
 .cd-legend i[data-kind="late"] { background: #fb923c; }
 .cd-legend i[data-kind="miss"] { background: #fb7185; }
 .cd-keyboard { margin-top: auto; }
+.cd-stage[data-sequence] .cd-now .cd-chart { height: auto; min-height: var(--cd-card-h); }
+.cd-stage[data-sequence] .cd-keyboard { margin-top: 4px; }
+.cd-stage[data-sequence] .hl-keyboard-head { flex-wrap: wrap; gap: 4px 10px; }
+.cd-seq-next, .cd-seq-key-legend { display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.cd-seq-next strong { font-size: 1.15em; }
+.cd-seq-next strong, .cd-seq-hand-mark { color: color-mix(in srgb, var(--lv-text) 74%, var(--cd-seq-hand)); }
+.cd-seq-key-legend { margin-inline-start: auto; }
+.cd-seq-hand-mark, .cd-stage[data-sequence] .cd-lane-hand { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.cd-seq-hand-mark::before, .cd-stage[data-sequence] .cd-lane-hand::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--cd-seq-hand); }
+.cd-stage[data-sequence] .cd-keyboard [data-next-guide] { fill: none; stroke: var(--cd-seq-hand); }
 
 /* result */
 .cd-result-band .hl-quiet { min-height: 34px; padding: 0 12px; font-size: 13px; }
 .cd-result-band { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid rgba(251, 113, 133, 0.55); border-radius: 10px; background: color-mix(in srgb, #fb7185 9%, var(--dojo-surface)); font-size: 13px; }
-.cd-result-band > b { color: #fecdd3; font-size: 15px; }
+.cd-result-band > b { color: var(--lv-legacy-danger-ink, #fecdd3); font-size: 15px; }
 .dojo .cd-weak { min-height: 34px; border-color: rgba(242, 193, 78, 0.6); color: var(--cd-amber); font-weight: 700; background: rgba(242, 193, 78, 0.1); }
 .cd-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 .cd-stats > div { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--dojo-border); border-radius: 10px; background: var(--dojo-surface); }
 .cd-stats small { font-size: 11px; color: var(--dojo-muted); }
 .cd-stats b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.cd-stats b[data-bad] { color: #fecdd3; }
+.cd-stats b[data-bad] { color: var(--lv-legacy-danger-ink, #fecdd3); }
 .cd-stats i { font-style: normal; font-size: 11px; color: var(--dojo-muted); }
 .cd-bias { display: grid; gap: 8px; padding: 12px 16px 14px; border: 1px solid var(--dojo-border); border-radius: 12px; background: var(--dojo-surface); }
-.dojo .cd-bias h2 { justify-content: flex-start; gap: 12px; margin: 0; font-size: 14px; color: #f2f6fc; }
+.dojo .cd-bias h2 { justify-content: flex-start; gap: 12px; margin: 0; font-size: 14px; color: var(--lv-legacy-ink, #f2f6fc); }
 .cd-bias-chart { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; height: 150px; padding: 0 8px; }
 .cd-bias-zero { position: absolute; left: 0; right: 0; top: 62px; height: 1px; background: rgb(150 170 195 / 40%); }
 .cd-bias-band { position: absolute; left: 0; right: 0; top: 27px; height: 70px; background: rgb(54 201 144 / 7%); border-block: 1px dashed rgb(54 201 144 / 35%); }
@@ -233,11 +280,11 @@
 .cd-bias-bar[data-dir="early"] { top: 62px; background: #36c990; }
 .cd-bias-bar[data-out][data-dir="late"] { background: #fb923c; }
 .cd-bias-bar[data-out][data-dir="early"] { background: #60a5fa; }
-.cd-bias-bar em { position: absolute; left: 0; right: 0; font-style: normal; font-size: 11.5px; text-align: center; color: #dfe7f2; font-variant-numeric: tabular-nums; }
+.cd-bias-bar em { position: absolute; left: 0; right: 0; font-style: normal; font-size: 11.5px; text-align: center; color: var(--lv-legacy-ink, #dfe7f2); font-variant-numeric: tabular-nums; }
 .cd-bias-bar[data-dir="late"] em { top: -17px; }
 .cd-bias-bar[data-dir="early"] em { bottom: -17px; }
 .cd-bias-name { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 12.5px; font-weight: 700; }
-.cd-bias-miss { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 11px; color: #fecdd3; }
+.cd-bias-miss { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 11px; color: var(--lv-legacy-danger-ink, #fecdd3); }
 
 /* logo */
 .cd-logos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
@@ -245,7 +292,7 @@
 .cd-logo-card > b { font-size: 13px; color: var(--dojo-secondary); }
 .cd-logo-card small { font-size: 11.5px; color: var(--dojo-muted); }
 .cd-logo-row { display: flex; align-items: center; gap: 14px; padding: 8px 10px; border-radius: 10px; font-size: 17px; font-weight: 600; color: var(--dojo-secondary); }
-.cd-logo-row[data-active] { background: var(--dojo-raised); color: #f2f6fc; }
+.cd-logo-row[data-active] { background: var(--dojo-raised); color: var(--lv-legacy-ink, #f2f6fc); }
 .cd-logo-text { font-family: var(--font-sans); font-size: 10px; font-weight: 700; letter-spacing: 0.02em; }
 rect.cd-logo-amber { fill: #3b2b11; } text.cd-logo-amber { fill: #f2c14e; }
 rect.cd-logo-amber[data-active] { fill: #f2c14e; } text.cd-logo-amber[data-active] { fill: #2a1d05; }
@@ -278,15 +325,15 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
 .cd-filter button[aria-checked="true"] small { color: var(--dojo-accent); }
 .cd-sort select { height: 36px; min-height: 36px; font-size: 12px; }
 .cd-cell { position: relative; }
-.dojo .cd-more { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; min-height: 28px; padding: 0; display: grid; place-items: center; border-radius: 7px; border: 1px solid var(--dojo-border-strong); background: var(--dojo-raised); color: #dfe7f2; font-size: 15px; line-height: 1; opacity: 0; }
+.dojo .cd-more { position: absolute; top: 10px; right: 10px; width: 28px; height: 28px; min-height: 28px; padding: 0; display: grid; place-items: center; border-radius: 7px; border: 1px solid var(--dojo-border-strong); background: var(--dojo-raised); color: var(--lv-legacy-ink, #dfe7f2); font-size: 15px; line-height: 1; opacity: 0; }
 .cd-cell:hover .cd-more, .cd-cell[data-hover] .cd-more, .dojo .cd-more:focus-visible { opacity: 1; }
 .cd-cell:hover .cd-state, .cd-cell[data-hover] .cd-state { visibility: hidden; }
 .cd-menu { position: absolute; top: 42px; right: 10px; z-index: 5; display: grid; min-width: 210px; padding: 5px; border: 1px solid rgba(150, 170, 195, 0.25); border-radius: 10px; background: #0f1828; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58); transform-origin: top right; }
-.dojo .cd-menu button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: #e2eaf4; font-size: 13px; text-align: left; }
+.dojo .cd-menu button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--lv-legacy-ink, #e2eaf4); font-size: 13px; text-align: left; }
 .dojo .cd-menu button:hover, .dojo .cd-menu button:focus-visible { background: rgba(66, 216, 198, 0.14); color: #ffffff; outline: none; }
 .dojo .cd-menu button[data-danger] { color: #ff99a4; }
 .dojo .cd-menu button[data-danger]:hover, .dojo .cd-menu button[data-danger]:focus-visible { background: rgba(240, 106, 122, 0.16); color: #ffc2c9; }
-.cd-menu small { color: #94a3b8; font-size: 11px; }
+.cd-menu small { color: var(--lv-legacy-secondary, #94a3b8); font-size: 11px; }
 .cd-menu-sep { height: 1px; margin: 4px 6px; background: rgba(150, 170, 195, 0.14); }
 .dojo .cd-more[aria-expanded="true"] { opacity: 1; border-color: var(--dojo-accent); color: var(--dojo-accent); }
 .cd-foot-row { display: flex; align-items: center; gap: 16px; }
@@ -299,16 +346,16 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
 .cd-stages > span { margin-right: 4px; }
 .dojo .cd-stages button { width: 26px; height: 26px; min-height: 26px; padding: 0; display: grid; place-items: center; border-radius: 7px; font-size: 12px; font-weight: 700; color: var(--dojo-secondary); }
 .dojo .cd-stages button[data-state="passed"] { border-color: rgb(66 216 198 / 45%); color: var(--dojo-accent); }
-.dojo .cd-stages button[aria-pressed="true"] { border-color: var(--dojo-accent); background: var(--dojo-accent); color: #06221f; }
+.dojo .cd-stages button[aria-pressed="true"] { border-color: var(--dojo-accent); background: var(--dojo-accent); color: var(--lv-legacy-on-accent, #06221f); }
 .dojo .cd-stages button:disabled { opacity: 0.35; cursor: default; }
 /* calibration */
 .cd-calib { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 14px; align-items: start; }
-.cd-calib-why { margin: 0 0 2px; font-size: 13px; line-height: 1.65; color: #f2f6fc; }
+.cd-calib-why { margin: 0 0 2px; font-size: 13px; line-height: 1.65; color: var(--lv-legacy-ink, #f2f6fc); }
 .cd-calib-steps { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 9px 10px; margin: 0; align-items: baseline; }
 .cd-calib-steps dt { margin: 0; }
-.cd-calib-steps dd { margin: 0; font-size: 13px; line-height: 1.65; color: #dfe7f2; }
-.cd-calib-steps strong { color: #f2f6fc; font-weight: 700; }
-.cd-calib-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.65; white-space: nowrap; background: rgb(150 170 195 / 12%); color: #dfe7f2; }
+.cd-calib-steps dd { margin: 0; font-size: 13px; line-height: 1.65; color: var(--lv-legacy-ink, #dfe7f2); }
+.cd-calib-steps strong { color: var(--lv-legacy-ink, #f2f6fc); font-weight: 700; }
+.cd-calib-tag { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.65; white-space: nowrap; background: rgb(150 170 195 / 12%); color: var(--lv-legacy-ink, #dfe7f2); }
 .cd-calib-tag[data-tone="accent"] { background: var(--dojo-accent-soft); color: var(--dojo-accent); }
 .cd-calib-tag[data-tone="warn"] { background: rgb(242 193 78 / 12%); color: var(--dojo-warn); }
 .cd-calib-sub { display: block; margin-top: 2px; font-size: 12px; line-height: 1.6; color: #8b9bb4; }
@@ -322,14 +369,14 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
 .cd-calib-result dl { display: grid; grid-template-columns: repeat(3, auto 1fr); gap: 4px 12px; margin: 0; align-items: baseline; }
 .cd-calib-result dt { font-size: 12px; color: var(--dojo-muted); }
 .cd-calib-result dd { margin: 0; font-size: 13px; color: var(--dojo-secondary); }
-.cd-calib-result dd b { font-size: 26px; color: #f2f6fc; font-variant-numeric: tabular-nums; }
+.cd-calib-result dd b { font-size: 26px; color: var(--lv-legacy-ink, #f2f6fc); font-variant-numeric: tabular-nums; }
 .cd-calib-done { gap: 12px; }
 .cd-calib-done-head { display: flex; align-items: center; gap: 10px; }
 .cd-calib-done-mark { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; border: 1.5px solid var(--lv-accent); border-radius: 999px; background: var(--lv-accent-soft); color: var(--lv-accent); font-size: 11px; font-weight: 700; }
 .cd-calib-done-head b { font-size: 16px; color: var(--dojo-accent); }
 .cd-calib-done p, .cd-calib-fail p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--dojo-secondary); }
 .cd-calib-fail { gap: 8px; }
-.cd-calib-fail > b { font-size: 16px; color: #fecdd3; }
+.cd-calib-fail > b { font-size: 16px; color: var(--lv-legacy-danger-ink, #fecdd3); }
 .cd-paste { overflow: auto; }
 /* the create screen never scrolls: the pasted text scrolls inside its box */
 .dojo.cd.cd-create-screen { min-height: 0; }
@@ -345,13 +392,13 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
 .cd-lane-cells em[data-kind="extra"] { background: transparent; border: 2px solid #fb7185; }
 .cd-legend i[data-kind="extra"] { background: transparent; border: 2px solid #fb7185; }
 .cd-lap-band { display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 1px solid rgba(251, 113, 133, 0.55); border-radius: 10px; background: color-mix(in srgb, #fb7185 9%, var(--dojo-surface)); font-size: 13px; }
-.cd-lap-band > b { color: #fecdd3; font-size: 14px; }
+.cd-lap-band > b { color: var(--lv-legacy-danger-ink, #fecdd3); font-size: 14px; }
 .cd-lap-band[data-passed="true"] { border-color: rgb(66 216 198 / 55%); background: var(--dojo-accent-soft); }
 .cd-lap-band[data-passed="true"] > b { color: var(--dojo-accent); }
 .cd-lap-band .cd-new { margin-left: auto; }
 .cd-tempo { display: inline-flex; align-items: center; gap: 6px; }
 .dojo .cd-tempo button { width: 26px; height: 26px; min-height: 26px; padding: 0; border-radius: 7px; font-size: 14px; }
-.cd-tempo b { font-size: 16px; color: #f2f6fc; font-variant-numeric: tabular-nums; }
+.cd-tempo b { font-size: 16px; color: var(--lv-legacy-ink, #f2f6fc); font-variant-numeric: tabular-nums; }
 
 /* V420-UI-1: the chart's cards take the function colors (the 4px line and the degree), as in 和声ラボ. */
 .cd-chart > button { position: relative; display: grid; align-content: center; justify-items: center; gap: 1px; padding: 8px 8px 6px; line-height: 1.25; text-align: center; white-space: normal; }
@@ -364,30 +411,85 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
 .cd-chart > button[data-fn] .dojo-card-degree-row { color: var(--card-fn); }
 
 /* V420-CD-3: the result screen, the swap and the Vault menu. */
-.cd-result-screen { display: grid; gap: 12px; }
+.cd-result-screen { display: grid; min-width: 0; gap: 12px; }
+.cd-result-screen .cd-result-band { flex-wrap: wrap; }
+/* Seven measured results stay in the same row on desktop; the existing compact
+   grid auto-sizes all columns, and the small-screen wrap remains unchanged. */
+@media (min-width: 1001px) {
+  .cd-result-screen .cd-stats[data-stat-count="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+.cd-result-detail { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 12px; align-items: start; }
+.cd-result-detail > .cd-bias { min-width: 0; }
+.cd-result-detail .cd-where .cd-lane { grid-template-columns: minmax(0, 1fr); max-height: 360px; overflow: auto; padding-inline-end: 3px; }
+@media (max-width: 1000px) {
+  .cd-result-detail { grid-template-columns: minmax(0, 1fr); }
+  .cd-result-screen .cd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .cd-result-band[data-passed="true"] { border-color: rgb(66 216 198 / 45%); background: color-mix(in srgb, var(--dojo-accent) 8%, var(--dojo-surface)); }
 .cd-result-band[data-passed="true"] > b { color: var(--dojo-accent); }
 .cd-bias-chart { overflow-x: auto; }
-.cd-where .cd-lane:has(> .cd-lane-bar:nth-child(3)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cd-result-detail .cd-where .cd-lane:has(> .cd-lane-bar:nth-child(3)) { gap: 8px; }
 .cd-swapped { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px dashed rgba(242, 193, 78, 0.55); border-radius: 8px; font-size: 12.5px; color: var(--cd-amber); }
 .cd-swap-wrap { position: relative; }
 .cd-vault-pick { display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .cd-vault-chip { display: inline-flex; align-items: center; gap: 8px; padding: 3px 6px 3px 10px; border: 1px solid rgba(66, 216, 198, 0.45); border-radius: 8px; background: rgba(66, 216, 198, 0.1); font-size: 12px; color: var(--dojo-accent); }
 .cd-vault-chip button { min-height: 22px; padding: 0 6px; border: 0; border-radius: 5px; background: transparent; color: inherit; font-size: 13px; line-height: 1; }
 .cd-vault-chip button:hover { background: rgba(66, 216, 198, 0.2); }
-.cd-vault-menu { position: absolute; top: 36px; left: 0; z-index: 7; display: grid; gap: 2px; width: 360px; max-height: 320px; overflow: auto; padding: 6px; border: 1px solid rgba(150, 170, 195, 0.25); border-radius: 10px; background: #0f1828; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58); transform-origin: top left; }
-.dojo .cd-vault-menu button { display: grid; justify-items: start; gap: 1px; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: #e2eaf4; font-size: 13px; text-align: left; }
+.cd-vault-menu { position: fixed; z-index: var(--lv-z-popover, 40); display: flex; flex-direction: column; gap: 2px; width: min(360px, calc(100vw - 16px)); max-height: 320px; overflow: hidden; padding: 6px; border: 1px solid rgba(150, 170, 195, 0.25); border-radius: 10px; background: #0f1828; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58); isolation: isolate; }
+/* The fixed header must paint and hit-test above the independently scrolling choices. */
+.cd-vault-menu-items { position: relative; z-index: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cd-vault-menu-head { display: none; }
+:root[data-app-skin="paper"] .cd-vault-menu-head {
+  position: relative; z-index: 1; display: flex; flex: none; align-items: center; justify-content: space-between;
+  gap: 6px; padding: 0 4px 4px; border-bottom: 1px solid var(--lv-line);
+  color: var(--lv-text); font-size: 13px; font-weight: 700;
+}
+:root[data-app-skin="paper"] .dojo .cd-vault-menu .cd-vault-menu-close {
+  position: relative; z-index: 1; display: grid; place-items: center; flex: none; width: 28px; min-height: 28px; padding: 0;
+  color: var(--lv-text); font-size: 16px;
+}
+:root[data-app-skin="paper"] .dojo .cd-vault-menu .cd-vault-menu-close:focus-visible {
+  outline: 2px solid var(--lv-focus); outline-offset: -2px;
+}
+:root[data-app-skin="paper"] .cd-vault-title { white-space: normal; overflow-wrap: anywhere; }
+.dojo .cd-vault-menu button { display: grid; justify-items: start; gap: 1px; min-height: 34px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--lv-legacy-ink, #e2eaf4); font-size: 13px; text-align: left; }
 .dojo .cd-vault-menu button:hover, .dojo .cd-vault-menu button:focus-visible { background: rgba(66, 216, 198, 0.14); color: #ffffff; outline: none; }
 .cd-vault-title { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cd-vault-menu small { font-size: 11px; color: #94a3b8; }
+.cd-vault-menu small { font-size: 11px; color: var(--lv-legacy-secondary, #94a3b8); }
 .cd-vault-empty { margin: 4px 6px; font-size: 12px; }
+/* The Deck palette applies only to the shared Paper Custom Drill picker. */
+:root[data-app-skin="paper"] .dojo .cd-vault-menu {
+  background:var(--lv-surface-overlay);
+  color:var(--lv-text);
+  border-color:var(--lv-border-strong);
+  box-shadow:var(--lv-float-shadow);
+}
+:root[data-app-skin="paper"] .dojo .cd-vault-menu button { color:inherit; }
+:root[data-app-skin="paper"] .dojo .cd-vault-menu :is(small,.cd-vault-empty) { color:var(--lv-text-secondary); }
+:root[data-app-skin="paper"] .dojo .cd-vault-menu button:is(:hover,:focus-visible) {
+  background:var(--lv-accent-soft);
+  color:var(--lv-accent);
+}
+:root[data-app-skin="paper"] .dojo .cd-vault-menu button:focus-visible {
+  outline:2px solid var(--lv-focus);
+  outline-offset:-2px;
+}
 
 /* V420-CD-4: the single line's lane. */
 .cd-lane-cells i:has(> .cd-seq-name) { display: flex; align-items: center; justify-content: center; }
-.cd-seq-name { font-size: 12px; font-weight: 700; color: #f2f6fc; font-variant-numeric: tabular-nums; }
+.cd-seq-name { font-size: 12px; font-weight: 700; color: var(--lv-legacy-ink, #f2f6fc); font-variant-numeric: tabular-nums; }
 /* V420-UI-3: the slot just played fades; the next one to press is the bright one. */
 .cd-lane-cells i[data-done] { opacity: 0.35; }
 .cd-lane-cells i[data-active] { outline: 2px solid #f2f6fc; outline-offset: -2px; background: var(--dojo-accent); }
+/* The hand hue is a cue, never a fill or a judgement. Use the real keyboard token for the underline and ring. */
+/* The shared lane dims idle and upcoming bars. Keep the hand markers true to the keyboard;
+   the current border, played notes and held notes still have their own emphasis. */
+.cd-stage[data-sequence] > .cd-lane[data-big] .cd-lane-bar { opacity: 1; }
+.cd-stage[data-sequence] .cd-lane-row .cd-lane-cells > i:is([data-on], [data-hold]) { background: var(--lv-well); }
+.cd-stage[data-sequence] .cd-lane-cells > i:is([data-on], [data-hold])::after { content: ""; position: absolute; inset: auto 2px 1px; border-bottom: 2px solid var(--cd-seq-hand); pointer-events: none; }
+.cd-stage[data-sequence] .cd-lane-cells > i[data-hold]::after { border-bottom-style: dashed; opacity: .65; }
+.cd-stage[data-sequence] .cd-lane-cells > i[data-active] { outline-color: var(--cd-seq-hand); }
+.cd-stage[data-sequence] .cd-seq-name { color: var(--lv-text); }
 
 /* V420-CD-4: the create screen's warnings. */
 .cd-warns { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid rgba(242, 193, 78, 0.5); border-radius: 10px; background: rgba(242, 193, 78, 0.07); }
@@ -405,4 +507,340 @@ rect.cd-logo-rose[data-active] { fill: #fb7185; } text.cd-logo-rose[data-active]
   .cd-lane[data-big] .cd-lane-row + .cd-lane-row { margin-top: 6px; }
   .cd-lane[data-big] .cd-lane-bar { padding: 6px 10px 8px; }
   .cd-focus { padding: 4px 10px; }
+}
+
+/* Pocket record sleeves and the step's compact real controls. */
+.cd-card-identity { display:inline-flex; min-width:0; align-items:center; gap:8px; }
+.cd-sleeve { position:relative; isolation:isolate; display:inline-grid; place-items:center; flex:none; width:34px; height:30px; }
+.cd-sleeve[data-kind="comping"] { --cd-cover-ink:var(--cd-rh); }
+.cd-sleeve[data-kind="sequence"] { --cd-cover-ink:var(--cd-lh); }
+.cd-sleeve::before { content:""; position:absolute; z-index:-1; height:27px; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle,var(--cd-cover-ink) 0 17%,transparent 18%),repeating-radial-gradient(#111924 0 2px,#46536a 3px 3.5px); }
+.cd-sleeve > i { display:block; width:30px; height:30px; border:1px solid var(--dojo-border-strong); border-radius:4px; background:repeating-linear-gradient(125deg,transparent 0 4px,color-mix(in srgb,var(--cd-cover-ink) 35%,transparent) 5px 6px),var(--dojo-bg-2); }
+.cd-sort-field { display:inline-flex; align-items:center; gap:6px; margin-inline-start:auto; }
+.cd-sort-field > small, .cd-create-destination, .cd-calib-caption, .cd-retry-note { color:var(--lv-text-secondary); font-size:12px; margin:0; }
+.cd-toolbar { flex-wrap:wrap; }
+.cd-calib-dots { padding-block:8px 3px; }
+.cd-calib-dots i { display:grid; place-items:center; color:var(--lv-text); font-size:10px; font-style:normal; font-variant-numeric:tabular-nums; }
+.cd-calib-dots i[data-state="hit"] { color:#10251d; }
+@media (max-width:760px) { .cd-calib { grid-template-columns:minmax(0,1fr); } }
+
+/* R6 stage: jacket/title, shared five-step row, inline now/next, full-width chart and keyboard. */
+.cd-stage .cd-stage-return { display:flex; align-items:center; gap:12px; }
+.cd-stage-return > span { font-size:11px; color:var(--lv-accent); letter-spacing:.09em; }
+.cd-stage .cd-stage-title { border:0; min-height:52px; padding:0; }
+.cd-stage-title > .cd-sleeve { width:55px; height:45px; }
+.cd-stage .cd-stage-title h1 { font-size:clamp(18px,2.2vw,28px); color:var(--lv-text); line-height:1.15; }
+.cd-stage .cd-stage-title .hl-kicker { color:var(--lv-text-secondary); font-size:12px; }
+.cd-stage .cd-stage-steps { min-height:39px; height:39px; border-bottom:1px solid var(--lv-border); }
+.cd-stage-steps > .lv-stage-steps { max-width:100%; }
+.cd-stage-steps[data-model-playing] { width:100%; }
+.cd-stage-steps .cd-model-now { flex:1; min-width:0; }
+.cd-stage .cd-now { grid-template-columns:minmax(0,max-content) auto minmax(0,max-content) minmax(0,1fr); align-items:center; column-gap:clamp(4px,1vw,14px); row-gap:4px; padding:3px 0; }
+.cd-stage .cd-now-chord { display:flex; align-items:baseline; gap:6px; overflow:visible; }
+.cd-stage .cd-now-chord b { font:720 clamp(21px,3.05vw,39px)/1.1 var(--lv-font-display,Georgia,serif); }
+.cd-stage .cd-now-chord[data-next] b { font-size:clamp(17px,2.3vw,29px); }
+.cd-stage .cd-now-chord[data-long] b { font-size:clamp(16px,2.4vw,30px); white-space:normal; overflow-wrap:anywhere; }
+.cd-stage .cd-now-chord[data-next][data-long] b { font-size:clamp(14px,1.9vw,23px); }
+.cd-stage .cd-now-page { justify-self:end; inline-size:220px; display:flex; gap:4px 8px; flex-wrap:wrap; justify-content:end; }
+.cd-stage .cd-now .cd-chart { grid-column:1/-1; width:100%; justify-self:stretch; height:var(--cd-card-h); }
+.cd-stage .cd-now[data-two-card-rows] .cd-chart { height:calc(2 * var(--cd-card-h) + 6px); }
+.cd-stage .cd-now .cd-chart-card { border-radius:3px; }
+.cd-stage .cd-focus { padding:1px 0; background:transparent; border:none; color:var(--lv-text-secondary); }
+.cd-stage .cd-focus span { color:var(--lv-text); background:transparent; border-radius:0; padding:0; }
+.cd-stage .cd-lane[data-big] .cd-lane-cells { height:clamp(25px,4vh,42px); }
+.cd-stage .cd-lane[data-big] .cd-lane-row + .cd-lane-row { margin-top:6px; }
+.cd-stage .cd-lane[data-big] .cd-lane-bar { padding:5px 8px 11px; border-radius:3px; }
+.cd-stage .cd-transport { padding-top:2px; min-height:38px; }
+.cd-stage .cd-keyboard { margin-top:0; }
+.dojo.cd.cd-stage:has(.cd-now[data-two-card-rows]) { gap:6px; }
+.cd-stage:has(.cd-now[data-two-card-rows]) .cd-keyboard svg { height:var(--cd-key-height, 124px); }
+@media (max-height:800px) {
+  .cd-stage .cd-stage-title { min-height:42px; }
+  .cd-stage-title > .cd-sleeve { width:50px; height:41px; }
+  .cd-stage .cd-now .cd-chart { --cd-card-h:62px; }
+  .dojo.cd.cd-stage:has(.cd-now[data-two-card-rows]) { gap:4px; }
+  .cd-stage:has(.cd-now[data-two-card-rows]) .cd-stage-return .cd-back { min-height:30px; }
+}
+@media (max-width:860px) {
+  .cd-stage .cd-stage-steps { overflow:auto; }
+  .cd-stage .cd-now-chord i { display:none; }
+  .cd-stage .cd-now-page { inline-size:auto; }
+}
+
+/* Use every skin's panel/ink on the Drill surfaces; preserve the two instrument guide colors. */
+.dojo.cd { --dojo-bg:var(--lv-bg); --dojo-bg-2:var(--lv-bg-subtle); --dojo-surface:var(--lv-surface); --dojo-raised:var(--lv-surface-raised); --dojo-border:var(--lv-border); --dojo-border-strong:var(--lv-border-strong); --dojo-muted:var(--lv-text-muted); --dojo-secondary:var(--lv-text-secondary); --dojo-accent:var(--lv-accent); --dojo-accent-soft:var(--lv-accent-soft); }
+.cd .hl-map-title h1 { font-family:var(--lv-font-display,Georgia,serif); font-size:clamp(20px,3vw,36px); color:var(--lv-text); letter-spacing:-.02em; }
+.cd .cd-list-sub { color:var(--lv-text-secondary); }
+.cd .cd-new { background:transparent; color:var(--lv-text); border-color:var(--lv-accent); border-radius:4px; }
+.cd .cd-new:hover:not(:disabled) { background:var(--lv-accent-soft); color:var(--lv-text); }
+.cd .cd-grid .cd-card { background:transparent; border-width:1px 0; border-radius:0; padding-block:12px; }
+.cd .cd-grid .cd-card:is(:hover,:focus-visible) { background:var(--lv-well-hover); }
+.cd-grid { --cd-list-sleeve-height:clamp(42px,6vw,82px); }
+.cd-grid .cd-sleeve { width:clamp(54px,7vw,97px); height:var(--cd-list-sleeve-height); justify-items:start; }
+/* Warnings from a real imported lesson retain their warning role on Paper. */
+:root[data-app-skin="paper"] .cd-stage .cd-swapped { color: var(--lv-warning); border-color: var(--lv-warning); }
+:root[data-app-skin="paper"] .cd-create-screen :is(.cd-warn, .cd-swapped, .cd-warns h3) { color: var(--lv-warning); }
+:root[data-app-skin="paper"] .cd-create-screen :is(.cd-swapped, .cd-warns) { border-color: var(--lv-warning); }
+:root[data-app-skin="paper"] .cd-create-screen .cd-warns { background: var(--lv-warning-soft); }
+
+/* The status belongs to the lesson; keeping it separate from the action
+   means pointer, focus, and menu-open do not conceal any progress state. */
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-grid .cd-card-head { padding-inline-end: 30px; }
+/* A real menu trigger and status are discoverable at rest, just like the R6 list.
+   Keep the existing reserved slot so the trigger never covers a state badge. */
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-grid .cd-more { opacity:1; color:var(--lv-text-secondary); }
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-grid .cd-more[aria-expanded="true"] { color:var(--lv-accent); }
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-grid .cd-state { visibility: visible; }
+.cd-card-title-unit { white-space: nowrap; }
+@media (min-width:700px) and (max-width:950px) {
+  :root[data-app-skin="paper"] [data-testid="cd-list"] .cd-grid .cd-card-head { padding-block-start:24px; }
+  :root[data-app-skin="paper"] [data-testid="cd-list"] .cd-grid .cd-card-head .cd-state {
+    inset-inline-end:28px;
+  }
+}
+/* Narrow Paper jackets keep progress and the actual next stage on separate rows, as on the list sheet. */
+@media (max-width:1120px) {
+  :root[data-app-skin="paper"] [data-testid="cd-list"] .cd-grid .cd-card {
+    align-content:stretch;
+    grid-template-rows:auto auto minmax(min-content,1fr) auto auto auto;
+  }
+  :root[data-app-skin="paper"] [data-testid="cd-list"] .cd-card-foot {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:6px;
+  }
+  :root[data-app-skin="paper"] [data-testid="cd-list"] .cd-card-foot .hl-bar { width:100%; min-width:0; }
+  :root[data-app-skin="paper"] [data-testid="cd-list"] .cd-card-rung {
+    margin:0;
+    min-block-size:2.7em;
+    line-height:1.35;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+}
+.cd .cd-sleeve::before { height:86%; right:1%; background:radial-gradient(circle,var(--cd-cover-ink,var(--lv-accent)) 0 15%,transparent 16%),repeating-radial-gradient(#20191e 0 2px,#625361 3px 3.5px); }
+.cd .cd-sleeve > i { width:81%; height:100%; border-radius:0; background:repeating-linear-gradient(128deg,transparent 0 4px,#30263675 4px 5px,transparent 6px 10px),var(--cd-sleeve-color,#d4a4b4); }
+.cd .cd-sleeve[data-kind="sequence"] { --cd-sleeve-color:#d99a88; }
+.cd .cd-sleeve[data-kind="progression"] { --cd-sleeve-color:#aaa1c4; }
+.cd-create-screen .hl-map-head > .cd-sleeve { width:54px; height:42px; }
+.cd-create .cd-step,.cd-create .cd-result,.cd-calib .cd-step { background:transparent; border-width:1px 0 0; border-radius:0; }
+.cd-create .cd-result { padding-inline-start:18px; border-inline-start:1px solid var(--lv-border); }
+.cd-calib .cd-calib-lead { color:var(--lv-text); font-size:14px; line-height:1.5; }
+.cd-calib-dots { grid-template-columns:repeat(8,minmax(0,1fr)); max-width:630px; }
+.cd-calib-dots i { justify-self:center; width:min(34px,100%); height:auto; aspect-ratio:1; border-radius:50%; }
+.cd .cd-result-screen .cd-stats > div,.cd .cd-result-detail .cd-bias { background:transparent; border-radius:0; border-width:1px 0 0; }
+/* At short desktop heights, keep eight cards and the full keyboard in view without vertical scrolling. */
+@media (min-width:1080px) and (max-height:820px) {
+  .cd-stage .cd-now[data-two-card-rows] .cd-chart { grid-template-columns:repeat(8,minmax(0,1fr)); height:var(--cd-card-h); }
+}
+
+/* Paper restores readable ink for legacy dark-theme tags without recolouring the hand guides. */
+:root[data-app-skin="paper"] .cd-kind[data-kind="comping"] { color:var(--lv-info); background:var(--lv-info-soft); }
+:root[data-app-skin="paper"] .cd-kind[data-kind="sequence"] { color:var(--lv-practice-bass); background:var(--lv-practice-bass-soft); }
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-state-tomorrow { color:var(--lv-warning); background:var(--lv-warning-soft); border-color:var(--lv-warning); }
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu {
+  background:var(--lv-surface-overlay); border-color:var(--lv-border-strong); box-shadow:var(--lv-float-shadow);
+  transition-property:transform;
+}
+/* In a narrow Paper list the kind badge aligns with the sleeve's bottom.
+   Leave both it and the status visible while the operation menu is open. */
+@media (min-width:700px) and (max-width:950px) {
+  :root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu {
+    top:calc(42px + clamp(55px,9vw,78px));
+  }
+}
+/* Wide badges sit at the sleeve center; the action panel opens below their line. */
+@media (min-width:951px) {
+  :root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu {
+    top:calc(31px + var(--cd-list-sleeve-height) / 2);
+  }
+}
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu button { color:var(--lv-text); }
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu button:is(:hover,:focus-visible) {
+  background:var(--lv-accent-soft); color:var(--lv-accent);
+}
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu button:focus-visible {
+  box-shadow:inset 0 0 0 1px var(--lv-focus);
+}
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu small { color:var(--lv-text-secondary); }
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu-sep { background:var(--lv-border); }
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu button[data-danger] { color:var(--lv-danger); }
+:root[data-app-skin="paper"] [data-testid="cd-list"] .cd-menu button[data-danger]:is(:hover,:focus-visible) {
+  background:var(--lv-danger-soft); color:var(--lv-danger-strong);
+}
+:root[data-app-skin="paper"] .cd-calib-sub { color:var(--lv-text-secondary); }
+/* The active calibration beat needs the same dark-green ring as the Paper chart. */
+:root[data-app-skin="paper"] [data-testid="cd-calibrate"] .cd-calib-dots i[data-state="now"] {
+  background:var(--lv-bg);
+  border-color:var(--lv-accent);
+  outline:2px solid var(--lv-accent);
+  outline-offset:-2px;
+  box-shadow:none;
+}
+/* Parsed preview metadata shares the Paper sheet before, during and after playback. */
+:root[data-app-skin="paper"] .cd [data-testid="cd-read-ok"] .cd-preview-dl dd { color:var(--lv-text); }
+:root[data-app-skin="paper"] .dojo .cd-weak { color:var(--lv-warning); background:var(--lv-warning-soft); border-color:var(--lv-warning); }
+:root[data-app-skin="paper"] .cd-mini-line i:not([data-rest]) { background:var(--lv-practice-bass); }
+@media (min-width:700px) and (max-width:950px) {
+  .cd-create { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .cd-result-screen .cd-stats { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); }
+  .cd-result-screen .cd-stats > div { padding:7px 5px 5px; }
+  .cd-result-screen .cd-stats b { font-size:18px; }
+  .cd-result-screen .cd-stats small,.cd-result-screen .cd-stats i { font-size:10px; }
+  .cd-result-screen .cd-result-band { font-size:11px; gap:4px 6px; padding:5px 8px; }
+  .cd-result-screen .cd-result-band > b { font-size:13px; }
+  .cd-result-screen .cd-result-band button { font-size:11px; min-height:28px; padding-inline:6px; }
+  .cd-result-detail { grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr); gap:6px; }
+  .cd-result-detail .cd-where .cd-lane { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .cd-result-detail .cd-where .cd-lane-bar { padding:2px 4px 9px; }
+  .cd-result-detail .cd-where .cd-lane-cells { height:17px; }
+}
+@media (min-width:700px) and (max-width:950px) and (max-height:740px) {
+  .dojo.cd.cd-stage { gap:3px; --cd-key-height:96px; }
+  .cd-stage .cd-stage-return .cd-back { min-height:24px; font-size:12px; }
+  .cd-stage .cd-stage-title { min-height:36px; }
+  .cd-stage .cd-stage-title > .cd-sleeve { width:44px; height:33px; }
+  .cd-stage .cd-stage-title .cd-play-action button { min-height:30px; }
+  .cd-stage .cd-stage-steps { height:35px; min-height:35px; }
+  .cd-stage .cd-now .cd-chart { --cd-card-h:50px; }
+  .cd-stage .cd-focus { font-size:11px; }
+  .cd-stage .cd-lane[data-big] .cd-lane-bar { padding:3px 6px 7px; }
+  .cd-stage .cd-lane[data-big] .cd-lane-cells { height:20px; }
+  .cd-stage .cd-lane[data-big] .cd-lane-row + .cd-lane-row { margin-top:3px; }
+  .cd-stage .cd-transport { min-height:30px; padding-block-start:1px; }
+  .cd-stage .cd-transport .cd-lap-band { height:29px; }
+  .cd-stage .cd-keyboard { padding:3px 6px 4px; }
+  .cd-stage .cd-keyboard svg { height:var(--cd-key-height); }
+}
+@media (min-width:700px) and (max-width:950px) {
+  .cd-grid .cd-card-head { position:relative; }
+  .cd-grid .cd-card-identity { align-items:flex-end; }
+  .cd-grid .cd-card-head .cd-state { position:absolute; top:0; inset-inline-end:0; }
+  .cd-grid .cd-sleeve { width:clamp(68px,12vw,100px); height:clamp(55px,9vw,78px); }
+}
+@media (min-width:700px) and (max-width:950px) and (max-height:740px) {
+  .cd-create-screen .hl-map-head { padding-block-end:3px; }
+  .cd-create-left { gap:4px; }
+  .cd-create .cd-step,.cd-create .cd-result { gap:4px; padding:5px 4px 7px; }
+  .cd-create .cd-result { padding-inline-start:12px; }
+  .cd-create .cd-step .hl-muted { font-size:11px; line-height:1.4; }
+  .cd-create .cd-paste { min-height:88px; }
+  .cd-result-screen { gap:8px; }
+  .cd-stage .cd-now .cd-chart-card { gap:2px; padding-block:2px; grid-template-rows:auto auto auto; align-content:center; }
+  .cd-stage .cd-now .cd-chart-card .dojo-endless-chord { font-size:14px; line-height:1.1; }
+  .cd-stage .cd-now .cd-chart-card .dojo-original-notes { line-height:1.2; font-size:9.5px; }
+}
+
+/* R6 catalog covers differentiate the three real built-ins, not their progress or scoring. */
+@media (min-width:1100px) {
+  .cd-grid { --cd-list-sleeve-height:clamp(88px,9vw,138px); }
+  .cd-grid .cd-sleeve { width:clamp(115px,12vw,186px); }
+}
+.cd-grid .cd-sleeve[data-cover="sample-anticipation"] > i {
+  background:repeating-radial-gradient(ellipse at 19% 81%,transparent 0 5px,#2e292c77 6px 7px,transparent 8px 11px),#d9a5a4;
+}
+.cd-grid .cd-sleeve[data-cover="sample-shuffle"] > i {
+  background:
+    radial-gradient(ellipse at 91% 58%,#efd2b6 0 23%,transparent 24%),
+    radial-gradient(ellipse at 65% 67%,#a34d3a 0 27%,transparent 28%),
+    radial-gradient(ellipse at 34% 77%,#3a2827 0 30%,transparent 31%),#d98d72;
+}
+.cd-grid .cd-sleeve[data-cover="sample-thirds"] > i {
+  background:
+    radial-gradient(circle at 30% 60%,#29382d 0 19%,transparent 20%),
+    radial-gradient(circle at 46% 53%,#e1ddc8 0 25%,transparent 26%),
+    radial-gradient(circle at 71% 43%,#536a55 0 33%,transparent 34%),#b9bfa6;
+}
+
+/* Same real C2–C6 keyboard in both Drill stages; Paper uses the neutral R6 instrument sheet. */
+:root[data-app-skin="paper"] .cd-stage .cd-keyboard {
+  padding:4px 0 0; border:0; border-top:1px solid var(--lv-line); border-radius:0; background:transparent;
+}
+:root[data-app-skin="paper"] .cd-stage .cd-keyboard [role="region"] { padding:0; border:0; background:transparent; }
+:root[data-app-skin="paper"] .cd-stage .cd-keyboard .hl-keyboard-head b { color:var(--lv-text); }
+:root[data-app-skin="paper"] .cd-stage .cd-keyboard [data-key-kind]:not([data-visual-state*="held"]):not([data-result-mark]) > rect:first-of-type {
+  stroke:#5f584d; rx:2px;
+}
+:root[data-app-skin="paper"] .cd-stage .cd-keyboard [data-key-kind="white"]:not([data-visual-state*="held"]):not([data-result-mark]) > rect:first-of-type { fill:#e8e7e3; }
+:root[data-app-skin="paper"] .cd-stage .cd-keyboard [data-key-kind="black"]:not([data-visual-state*="held"]):not([data-result-mark]) > rect:first-of-type { fill:#262522; }
+:root[data-app-skin="paper"] .cd-stage .cd-keyboard [data-c-label] { fill:#51483e; }
+
+/* R6 backing depicts the real target chord as a hand-colored key fill, not a sequence dot.
+   Match only the guide state: live held, missed, and result colors take their existing path. */
+:root[data-app-skin="paper"] .cd-stage[data-comping] .cd-keyboard [data-guide-hand="left"] { --cd-key-guide:var(--cd-lh); }
+:root[data-app-skin="paper"] .cd-stage[data-comping] .cd-keyboard [data-guide-hand="right"] { --cd-key-guide:var(--cd-rh); }
+:root[data-app-skin="paper"] .cd-stage[data-comping] .cd-keyboard [data-key-kind][data-guide-hand][data-visual-state="guide"]:not([data-result-mark]) > rect:first-of-type {
+  fill:color-mix(in srgb,var(--cd-key-guide) 50%,#f5f0e8);
+}
+:root[data-app-skin="paper"] .cd-stage[data-comping] .cd-keyboard [data-guide-hand][data-visual-state="guide"] > [data-answer-marker] { display:none; }
+
+/* R6 Moss backing preview (① 聴く, idle): guides fill the key, unlike the single-note sequence.
+   Held/result keys and other stages keep their own rendering paths. */
+:root[data-app-skin="moss"] .cd-stage[data-comping]:not([data-sequence]):has([data-testid="cd-stage-1"][aria-checked="true"]):has([data-testid="cd-start"]) .cd-keyboard
+  [data-key-kind][data-guide-hand][data-visual-state="guide"]:not([data-result-mark]) {
+  &[data-guide-hand="left"] { --cd-key-guide:#f9cf89; }
+  &[data-guide-hand="right"] { --cd-key-guide:#97dfec; }
+  > rect:first-of-type { fill:var(--cd-key-guide); }
+  > [data-answer-marker] { display:none; }
+}
+
+/* Invalid imports keep the recovery action above the full keyboard-scrollable list. */
+.cd-create [data-testid="cd-read-errors"] .cd-repair-next { gap:4px 10px; }
+.cd-create [data-testid="cd-read-errors"] .cd-errors:focus-visible {
+  outline:2px solid var(--lv-focus); outline-offset:-2px;
+}
+@media (max-height:760px) {
+  .cd-create [data-testid="cd-read-errors"] .cd-errors {
+    max-block-size:clamp(140px,35dvh,260px); overflow:auto; padding-inline-end:4px;
+  }
+}
+
+/* Paper: readable chord cues and judgment marks, separate from the hand-colored guides. */
+:root[data-app-skin="paper"] .cd-stage .cd-now-chord:not([data-next]) > i { color:var(--lv-accent); }
+:root[data-app-skin="paper"] .cd-stage .cd-now-chord[data-next] > i { color:var(--lv-info); }
+:root[data-app-skin="paper"] .cd-stage .cd-lane-cells em:is([data-kind="miss"],[data-kind="wrong"])::before { color:var(--lv-danger); }
+:root[data-app-skin="paper"] .cd-stage .cd-legend i[data-kind="miss"] { background-color:var(--lv-danger); }
+:root[data-app-skin="paper"] .cd-stage :is(.cd-lane-cells em,.cd-legend i)[data-kind="extra"] { border-color:var(--lv-danger); }
+/* Keep off-beat symbols clearly legible but distinct from bold beat numbers. */
+:root[data-app-skin="paper"] :is(.cd-stage, .cd-create-screen) .cd-lane-names > span:not([data-beat]) { color:var(--lv-text-secondary); }
+
+/* The result overview uses the same two columns as the approved compact
+   layout, so four bars are present before scrolling at desktop width too.
+   Longer charts still scroll within their accessible result panel. */
+@media (min-width:900px) {
+  :root[data-app-skin="paper"] .cd-stage .cd-result-detail .cd-where .cd-lane:has(> .cd-lane-bar:nth-child(3)) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+
+/* A paged backing chart needs both 50px card rows and the full 96px keyboard at short Paper sizes.
+   Recover the space above the keyboard, without compressing key glyphs or interactive targets. */
+@media (min-width:700px) and (max-width:900px) and (max-height:680px) {
+  :root[data-app-skin="paper"] .dojo.cd.cd-stage[data-comping]:has(> .cd-now .cd-chart-pager:not([data-hidden])) {
+    gap:1px;
+  }
+  :root[data-app-skin="paper"] .cd-stage[data-comping] > .cd-now:has(.cd-chart-pager:not([data-hidden])) {
+    padding-block:1px;
+    row-gap:3px;
+  }
+  :root[data-app-skin="paper"] .cd-stage[data-comping]:has(> .cd-now .cd-chart-pager:not([data-hidden])) > .cd-focus {
+    line-height:1.2;
+  }
+  :root[data-app-skin="paper"] .cd-stage[data-comping]:has(> .cd-now .cd-chart-pager:not([data-hidden])) > .cd-lane[data-big] .cd-lane-bar {
+    padding-block:2px 4px;
+    gap:2px;
+  }
+  :root[data-app-skin="paper"] .cd-stage[data-comping]:has(> .cd-now .cd-chart-pager:not([data-hidden])) > .cd-lane[data-big] .cd-lane-cells {
+    height:17px;
+  }
+  :root[data-app-skin="paper"] .cd-stage[data-comping]:has(> .cd-now .cd-chart-pager:not([data-hidden])) > .cd-lane[data-big] .cd-lane-row + .cd-lane-row {
+    margin-top:1px;
+  }
+  :root[data-app-skin="paper"] .cd-stage[data-comping]:has(> .cd-now .cd-chart-pager:not([data-hidden])) > .cd-transport {
+    min-height:28px;
+  }
+  :root[data-app-skin="paper"] .cd-stage[data-comping]:has(> .cd-now .cd-chart-pager:not([data-hidden])) > .cd-keyboard {
+    padding-block-start:2px;
+    gap:2px;
+  }
 }

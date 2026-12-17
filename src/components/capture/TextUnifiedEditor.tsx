@@ -24,7 +24,7 @@ const GAP = 8;
 const TEXT_LEFT = GUTTER_WIDTH + GAP + BAR_WIDTH + GAP;
 
 /** The design's row colours: code, skipped (lyrics), heading, error, setting (V32). */
-const ROW_COLOR = { code: "#42d8c6", skipped: "#3a4a60", heading: "#4a4290", error: "#ee6b73", setting: "rgb(66 216 198 / 45%)" } as const;
+const ROW_COLOR = { code: "#42d8c6", skipped: "#3a4a60", heading: "#4a4290", error: "var(--lv-capture-preview-error-edge, #ee6b73)", setting: "rgb(66 216 198 / 45%)" } as const;
 
 interface Props {
   readonly input: string;
@@ -70,6 +70,9 @@ export function TextUnifiedEditor({
   const overInner = useRef<HTMLDivElement>(null);
   const [hoveredLine, setHoveredLine] = useState<number>();
   const lines = input.split("\n");
+  // Compact Paper can wrap a plain score while preserving the exact caret/mark layout.
+  // Labeled rows still use the original fixed gutter and horizontal scrolling.
+  const wrapPlainScore = normalized.lines.length > 0 && normalized.lines.every(({ kind }) => kind === "code" || kind === "blank");
   const lineStarts = normalized.lineRawStarts;
   const lineOf = (offset: number): number => {
     let found = 0;
@@ -127,24 +130,24 @@ export function TextUnifiedEditor({
     const kind = rowKindOf(lineNumber);
     const hidden = hiddenLines.has(lineNumber);
     const isError = errorLines.has(lineNumber);
-    const numberColor = isError ? "#ffb3b8" : "#7f90aa";
+    const numberColor = isError ? "var(--lv-capture-preview-error-ink, #ffb3b8)" : "#7f90aa";
     const bar = isError ? ROW_COLOR.error
       : kind === "skipped" ? ROW_COLOR.skipped
         : kind === "heading" ? ROW_COLOR.heading
           : kind === "setting" ? ROW_COLOR.setting
             : kind === "code" ? ROW_COLOR.code : "transparent";
-    const textColor = isError ? "#ffb3b8"
+    const textColor = isError ? "var(--lv-capture-preview-error-ink, #ffb3b8)"
       : kind === "heading" ? "#c9b7ff"
         : kind === "setting" ? "#a5b2c6"
           : kind === "skipped" ? "#7f90aa" : "#f2f6fc";
     const marks = marksOfLine(lineNumber, raw);
     return (
-      <div key={lineNumber} data-line={lineNumber} data-line-kind={kind}
+      <div key={lineNumber} data-line={lineNumber} data-line-kind={kind} data-line-error={isError || undefined}
         style={{
           display: "flex", alignItems: "center", gap: GAP, minHeight: TEXT_EDITOR_LINE_HEIGHT,
           // P26 C12s: only the under layer paints the red row; the over layer must stay transparent so the
           // textarea's caret and selection show through.
-          background: isError && layer === "under" ? "#1d1520" : undefined, marginRight: -PAD_RIGHT, paddingRight: PAD_RIGHT,
+          background: isError && layer === "under" ? "var(--lv-capture-preview-danger, #1d1520)" : undefined, marginRight: -PAD_RIGHT, paddingRight: PAD_RIGHT,
         }}>
         <span style={{
           flex: "none", width: GUTTER_WIDTH, textAlign: "right", fontSize: 11,
@@ -198,7 +201,7 @@ export function TextUnifiedEditor({
   }
 
   return (
-    <div className="lv-text-editor-frame lv-text-intake-editor relative min-h-0 flex-1" data-testid="text-intake-editor"
+    <div className="lv-text-editor-frame lv-text-intake-editor relative min-h-0 flex-1" data-testid="text-intake-editor" data-wrap-plain-score={wrapPlainScore || undefined}
       onMouseMove={(event) => {
         const editor = ref.current;
         if (!editor) return;
@@ -308,7 +311,7 @@ function OverMarks({ raw, marks, onRun }: {
       // A normalised chord keeps the card's click: the token wins, the dotted mark stays on it.
       const run = token ?? error ?? change!;
       const decorations = [
-        ...(error ? [`underline wavy #ee6b73`] : []),
+        ...(error ? [`underline wavy var(--lv-capture-preview-error-edge, #ee6b73)`] : []),
         ...(change ? [`underline dotted #78c8f5`] : []),
       ];
       return <span key={index} data-mark={run.kind} data-span-start={run.span.start}

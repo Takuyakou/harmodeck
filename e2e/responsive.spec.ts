@@ -68,57 +68,21 @@ test("P8.9-09b header volume knob is always visible and follows an up/down drag"
   await expect(knob).toHaveAttribute("aria-valuenow", "100");
 });
 
-test("P8.9-09b sidebar never scrolls sideways and keeps icons in place while it animates open and closed", async ({ page }) => {
-  const iconCenters = () => page.locator(".lv-sidebar .lv-nav-item svg").evaluateAll((icons) =>
-    icons.map((icon) => Math.round(icon.getBoundingClientRect().left + icon.getBoundingClientRect().width / 2)));
-  const overflow = () => page.locator(".lv-sidebar").evaluate((aside) => {
-    const nav = aside.querySelector<HTMLElement>(".lv-sidebar-nav")!;
-    return { aside: aside.scrollWidth - aside.clientWidth, nav: nav.scrollWidth - nav.clientWidth };
-  });
+test("the global navigation fits one line and keeps every destination visible at real desktop sizes", async ({ page }) => {
   for (const [width, height] of [[1920, 1080], [1440, 900], [960, 1032], [768, 640]] as const) {
     await page.setViewportSize({ width, height });
     await openApp(page);
-    const sidebar = page.locator("[data-sidebar]");
-    const startCollapsed = (await sidebar.getAttribute("data-sidebar")) === "collapsed";
-    const before = await iconCenters();
-    const startOverflow = await overflow();
-    expect(startOverflow.nav, `${width} start nav`).toBe(0);
-    // The rail is 64px and clips; Chromium can report a scrollbar/edge's 4px in its scrollWidth.
-    expect(startOverflow.aside, `${width} start aside`).toBeLessThanOrEqual(4);
-    await page.getByRole("button", { name: startCollapsed ? "サイドバーを広げる" : "サイドバーを狭める" }).click();
-    await expect(sidebar).toHaveAttribute("data-sidebar-animating", "true");
-    const near = (centers: number[]) => centers.every((center, index) => Math.abs(center - before[index]!) <= 1);
-    expect(near(await iconCenters()), `${width} icons while animating`).toBe(true);
     await waitForSidebarSettled(page);
-    await expect(sidebar).toHaveAttribute("data-sidebar", startCollapsed ? "expanded" : "collapsed");
-    const after = await iconCenters();
-    expect(near(after), `${width} icons after toggle`).toBe(true);
-    const endOverflow = await overflow();
-    expect(endOverflow.nav, `${width} toggled nav`).toBe(0);
-    expect(endOverflow.aside, `${width} toggled aside`).toBeLessThanOrEqual(4);
-    const logo = (await page.locator(".lv-titlebar-brand img").boundingBox())!;
-    expect(Math.abs(logo.x + logo.width / 2 - before[0]!), `${width} logo`).toBeLessThanOrEqual(1);
-    // Collapsed tooltips appear beside the icon without widening the nav.
-    const collapsedNow = !startCollapsed;
-    if (collapsedNow) {
-      await page.locator('[data-nav="vault"]').hover();
-      const tip = page.locator('[data-nav="vault"] .lv-tooltip');
-      await expect(tip).toHaveCSS("opacity", "1");
-      const tipBox = (await tip.boundingBox())!;
-      const item = (await page.locator('[data-nav="vault"]').boundingBox())!;
-      expect(tipBox.x).toBeGreaterThan(64);
-      expect(Math.abs(tipBox.y + tipBox.height / 2 - (item.y + item.height / 2))).toBeLessThanOrEqual(2);
-      expect(await overflow(), `${width} tooltip`).toEqual({ aside: 0, nav: 0 });
-    }
-    // Put the remembered state back for the next size.
-    await page.getByRole("button", { name: startCollapsed ? "サイドバーを狭める" : "サイドバーを広げる" }).click();
-    await waitForSidebarSettled(page);
-    await page.evaluate(() => localStorage.clear());
+    const nav = page.getByRole("navigation", { name: "メインメニュー" });
+    const fitted = await nav.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const buttons = [...node.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
+      return {
+        wraps: new Set(buttons.map((button) => button.top)).size !== 1,
+        clipped: buttons.some((button) => button.left < box.left - 1 || button.right > box.right + 1),
+        overflow: node.scrollWidth > node.clientWidth + 1,
+      };
+    });
+    expect(fitted, `${width} × ${height}`).toEqual({ wraps: false, clipped: false, overflow: false });
   }
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openApp(page);
-  await page.getByRole("button", { name: "サイドバーを狭める" }).click();
-  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "collapsed");
-  await expect(page.locator("[data-sidebar-animating]")).toHaveCount(0);
 });

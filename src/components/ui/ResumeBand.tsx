@@ -5,12 +5,6 @@ import "./resumeBand.css";
 /** P24-07 item 7: the one 「続きから」 band of the three homes (the badge, the words and the Enter). */
 export type ResumeBandScreen = "cd" | "bp" | "vl";
 
-const SCREEN: Record<ResumeBandScreen, { mark: string; accent: string; onAccent: string }> = {
-  cd: { mark: "CD", accent: "#42d8c6", onAccent: "#06221f" },
-  bp: { mark: "BP", accent: "#a79cff", onAccent: "#17123a" },
-  vl: { mark: "VL", accent: "#42d8c6", onAccent: "#06221f" },
-};
-
 const resumeAction = (band: HTMLElement) =>
   band.querySelector<HTMLButtonElement>(".lv-resume-band-action button");
 
@@ -32,7 +26,6 @@ export function ResumeBand({ screen, testId, label, title, tags, when, note, chi
   /** The 「続ける Enter」. */
   readonly children: ReactNode;
 }) {
-  const tone = SCREEN[screen];
   return <section className={`lv-resume-band lv-resume-band-${screen}`} data-testid={testId} aria-label={label}
     ref={band => {
       if (band) band.style.cursor = resumeAction(band)?.matches(":enabled") ? "pointer" : "default";
@@ -42,12 +35,8 @@ export function ResumeBand({ screen, testId, label, title, tags, when, note, chi
       if (event.target instanceof Element && event.target.closest("button,a,input,select,textarea,label,[contenteditable=true]")) return;
       const action = resumeAction(event.currentTarget);
       if (action && !action.disabled) action.click();
-    }}
-    style={{
-      ["--lv-resume-accent" as string]: tone.accent,
-      ["--lv-resume-on-accent" as string]: tone.onAccent,
     }}>
-    <span className="lv-resume-band-mark" aria-hidden="true">{tone.mark}</span>
+    <span className="lv-resume-band-mark" aria-hidden="true">{screen.toUpperCase()}</span>
     <div className="lv-resume-band-main">
       <span className="lv-resume-band-label">{label}</span>
       {/* V401-01: the 56px band clips a long title; the tooltip still gives the whole text. */}

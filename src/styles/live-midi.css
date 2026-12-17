@@ -8,25 +8,49 @@
     min-width: 280px;
     min-height: 10rem;
     flex-direction: column;
-    gap: 8px;
-    padding: 10px 12px;
     background: var(--lv-bg);
     color: var(--lv-text);
     font-size: var(--lv-text-13);
+  }
+
+  /* The large-mode boundary is the whole window, not its padded rows. */
+  .lv-live-mini[data-live-midi-frame] {
+    container: lv-live-mini-frame / size;
+  }
+
+  .lv-live-mini-layout {
+    display: flex;
+    min-height: 0;
+    height: 100%;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
     container: lv-live-mini / size;
   }
 
-  /* The browser preview is a box inside the main window: fill the box, not the window. */
+  /* Draw the preview border without taking two pixels away from the measured window. */
   .lv-live-mini-web {
     overflow: hidden;
-    border: 1px solid var(--lv-border-strong);
-    border-radius: var(--lv-radius-md);
+    border-radius: var(--lv-radius-sm);
     box-shadow: var(--lv-shadow-overlay);
+  }
+
+  .lv-live-mini-web::after {
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--lv-border-strong);
+    border-radius: inherit;
+    content: "";
+    pointer-events: none;
   }
 
   .lv-live-mini-web > .lv-live-mini {
     height: 100%;
     min-height: 0;
+  }
+
+  .lv-live-mini-web .lv-live-mini-layout {
+    padding: 11px 13px;
   }
 
   /* ---- The top row ---- */
@@ -46,14 +70,14 @@
     align-items: center;
     gap: 8px;
     padding: 0 4px 0 10px;
-    border-radius: 8px;
+    border: 1px solid var(--lv-border-strong);
+    border-radius: var(--lv-radius-sm);
     background: var(--lv-well);
-    box-shadow: inset 0 0 0 1px var(--lv-line);
   }
 
   .lv-live-mini-device:hover,
   .lv-live-mini-device:focus-within {
-    box-shadow: inset 0 0 0 1px var(--lv-accent);
+    border-color: var(--lv-accent);
   }
 
   /* P23-61 6: the field is a `Select` now (a `.lv-select` wrapper), so the outer box must draw the only frame. */
@@ -93,7 +117,7 @@
 
   .lv-live-mini-device[data-status="connected"] .lv-live-mini-dot {
     background: var(--lv-success);
-    box-shadow: 0 0 0 3px rgb(54 201 144 / 18%);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lv-success) 18%, transparent);
   }
 
   .lv-live-mini-device[data-status="connecting"] .lv-live-mini-dot {
@@ -120,14 +144,19 @@
   .lv-live-mini-badge {
     position: absolute;
     top: 0;
-    right: 0;
-    padding: 2px 9px;
-    border-radius: var(--lv-radius-pill);
-    background: var(--lv-well-hover);
+    left: 0;
+    padding: 1px 6px;
+    border: 1px solid var(--lv-border);
+    border-radius: var(--lv-radius-tag);
+    background: var(--lv-well);
     color: var(--lv-text-secondary);
     font-size: var(--lv-text-11);
     font-weight: 700;
     white-space: nowrap;
+  }
+
+  .lv-live-mini-badge[data-detection-state="確定"] {
+    color: var(--lv-accent);
   }
 
   .lv-live-mini-label-row {
@@ -157,8 +186,15 @@
     font-size: var(--lv-live-chord-size);
     font-weight: 600;
     line-height: 1.05;
+    letter-spacing: -0.035em;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .lv-live-mini-label .lv-chordname-kind {
+    font-size: 0.66em;
+    letter-spacing: -0.01em;
+    color: var(--lv-text-secondary);
   }
 
   .lv-live-mini-label[data-waiting] {
@@ -212,7 +248,7 @@
     flex: none;
     gap: 1px;
     border-radius: 4px;
-    background: #0d141d;
+    background: var(--hd-key-well);
   }
 
   .lv-live-mini-key {
@@ -381,8 +417,20 @@
     font-family: var(--font-mono);
   }
 
+  /* 320px minimum still has the history controls and 88-key strip within the panel. */
+  @container lv-live-mini (max-height: 220px) {
+    .lv-live-mini-chord:has(.lv-live-mini-badge) { padding-top: 14px; }
+    .lv-live-mini-label-row { --lv-live-chord-size: 36px; }
+    .lv-live-mini-notes { margin-top: 2px; font-size: 11px; }
+    .lv-live-mini-message { gap: 3px; }
+    .lv-live-mini-message-title { font-size: 12px; }
+    .lv-live-mini-message-text { font-size: 11px; line-height: 1.35; }
+    .lv-live-mini-message > button { min-height: 28px; }
+    .lv-live-mini-keys { height: 16px; }
+  }
+
   /* A narrow window: the back button keeps its arrow only. */
-  @container (max-width: 359px) {
+  @container lv-live-mini (max-width: 335px) {
     .lv-live-mini-back-text {
       display: none;
     }
@@ -390,7 +438,7 @@
 
   /* P23-47-fix-4: a large window (720 × 420 and up). The content keeps a 1280px column in the middle, the chord
      grows with the height, and the 88 keys are drawn as a piano (ivory keys, C labels) instead of the thin strip. */
-  @container lv-live-mini (min-width: 720px) and (min-height: 420px) {
+  @container lv-live-mini-frame (min-width: 720px) and (min-height: 420px) {
     .lv-live-mini-head,
     .lv-live-mini-chord,
     .lv-live-mini-keys,
@@ -459,7 +507,6 @@
     .lv-live-mini-trail-empty,
     .lv-live-mini-count { font-size: 13px; }
   }
-}
 
   /* V440-0: a narrow window keeps the count short and gives its width back to the cards. */
   .lv-live-mini-count-short { display: none; }
@@ -469,11 +516,106 @@
     .lv-live-mini-count-short { display: inline; }
     .lv-live-mini-foot { gap: 4px; }
     .lv-live-mini-trail { gap: 4px; }
-    [data-testid="live-midi-mini-delete-last"] { display: none; }
+    /* The established compact layout gives these pixels to the history. Each card keeps its own ×. */
+    .lv-live-mini-foot [data-testid="live-midi-mini-delete-last"] { display: none; }
+  }
+  /* R6: Paper's compact piano uses actual light and dark keys, with note and bass still distinct.
+     Settings' roomier input preview uses the same keys and shows the octave labels. */
+  :root[data-app-skin="paper"] :is(.lv-live-mini, .lv-settings-card, .lv-midi-details-dialog) .lv-live-mini-keys {
+    background: #7a7a70;
   }
 
-  @container lv-live-mini (max-width: 493px) {
-    .lv-live-mini-foot [data-testid="live-midi-mini-delete-last"] { display: none !important; }
+  :root[data-app-skin="paper"] :is(.lv-live-mini, .lv-settings-card, .lv-midi-details-dialog) .lv-live-mini-key:not([data-key-state]) {
+    background: #f2f3ed;
   }
 
-  /* The container measures the content box (window minus 24px padding), so 519px of content is a 543px window. */
+  :root[data-app-skin="paper"] :is(.lv-live-mini, .lv-settings-card, .lv-midi-details-dialog) .lv-live-mini-key[data-black]:not([data-key-state]) {
+    background: #171d19;
+  }
+
+  :root[data-app-skin="paper"] .lv-live-mini-key[data-key-state="on"] {
+    background: #a7c69a;
+  }
+
+  :root[data-app-skin="paper"] .lv-live-mini-key[data-key-state="bass"] {
+    background: #e2b85f;
+  }
+
+  :is(.lv-settings-card, .lv-midi-details-dialog) .lv-settings-keys .lv-live-mini-key[data-label] {
+    display: grid;
+    place-items: end center;
+    white-space: nowrap;
+  }
+
+  :is(.lv-settings-card, .lv-midi-details-dialog) .lv-settings-keys .lv-live-mini-key[data-label]::after {
+    color: var(--lv-text-secondary);
+    content: attr(data-label);
+    font: 600 8px/1.6 var(--font-mono);
+  }
+
+  :root:not([data-app-skin="paper"]) :is(.lv-settings-card, .lv-midi-details-dialog) .lv-settings-keys .lv-live-mini-key[data-label]:not([data-key-state])::after {
+    color: #c4d4e4;
+  }
+
+  /* Moss Settings only: keep the octave labels legible on idle white keys. */
+  :root[data-app-skin="moss"] .lv-settings-card .lv-settings-keys .lv-live-mini-key:not([data-key-state]) {
+    background: #f2f3ed;
+  }
+
+  :root[data-app-skin="moss"] .lv-settings-card .lv-settings-keys .lv-live-mini-key[data-black]:not([data-key-state]) {
+    background: #161a18;
+  }
+
+  :root[data-app-skin="moss"] .lv-settings-card .lv-settings-keys .lv-live-mini-key[data-label]:not([data-key-state])::after {
+    color: #161a18;
+  }
+
+  /* A held white bass needs its own signal on the light Moss Settings keyboard. */
+  :root[data-app-skin="moss"] .lv-settings-card .lv-settings-keys .lv-live-mini-key[data-key-state="bass"]:not([data-black]) {
+    position: relative;
+    background: #9aba8e;
+  }
+
+  :root[data-app-skin="moss"] .lv-settings-card .lv-settings-keys .lv-live-mini-key[data-key-state="bass"]:not([data-black])::before {
+    position: absolute;
+    inset-block-end: 33%;
+    inset-inline-start: 50%;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #161a18;
+    content: "";
+    transform: translateX(-50%);
+  }
+
+  :is(.lv-settings-card, .lv-midi-details-dialog) .lv-settings-keys .lv-live-mini-key[data-label][data-key-state]::after {
+    color: #141a16;
+  }
+
+  @container (width <= 580px) {
+    .lv-settings-card .lv-settings-keys .lv-live-mini-key[data-label]::after { font-size: 7px; }
+  }
+
+}
+
+/* The shared legacy chord face is unlayered; scope Paper contrast and role lines to this mini trail. */
+:root[data-app-skin="paper"] .lv-live-mini-card-face.lv-progression-chord {
+  border-color: var(--lv-border);
+  border-block-start-color: var(--lv-live-trail-role, var(--lv-border-strong));
+  background: var(--lv-bg);
+}
+
+:root[data-app-skin="paper"] .lv-live-mini-card-face.lv-progression-chord:is(:hover, [data-current]) {
+  border-color: var(--lv-accent);
+  border-block-start-color: var(--lv-live-trail-role, var(--lv-accent));
+  background: var(--lv-accent-soft);
+}
+
+:root[data-app-skin="paper"] .lv-live-mini-card-face.lv-progression-chord b {
+  color: var(--lv-text);
+}
+
+.lv-live-mini-card-face[data-fn="T"] { --lv-live-trail-role: var(--lv-fn-t); }
+.lv-live-mini-card-face[data-fn="SD"] { --lv-live-trail-role: var(--lv-fn-sd); }
+.lv-live-mini-card-face[data-fn="SDm"] { --lv-live-trail-role: var(--lv-fn-sdm); }
+.lv-live-mini-card-face[data-fn="D"] { --lv-live-trail-role: var(--lv-fn-d); }

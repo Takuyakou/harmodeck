@@ -1,16 +1,9 @@
-/* P23-25: the Bass Practice home (pick a practice, the instrument, the week). The accent of this screen is purple. */
-/* P23-28: the practice's frame uses the same purple; one value (--bp-accent on the shell) feeds both. */
 .lv-bh {
-  --bh-accent: var(--bp-accent, #a79cff);
-  --bh-accent-soft: var(--bp-accent-soft, #2a2550);
-  --bh-on-accent: var(--bp-on-accent, #17123a);
-  /* V430-FIX1c §2: the shared switch keeps its shape; only the chosen colour is the Bass purple. */
-  --lv-segment-on-bg: var(--bp-accent-soft, #2a2550);
-  --lv-segment-on-text: #e8e3ff;
-  /* P24-02 I-1: the shared 「続ける Enter」 reads only these two. */
-  --lv-resume-accent: var(--bh-accent);
-  --lv-resume-on-accent: var(--bh-on-accent);
-
+  --bh-accent: var(--lv-accent);
+  --bh-accent-soft: var(--lv-accent-soft);
+  --bh-on-accent: var(--lv-text-on-accent);
+  --lv-segment-on-bg: var(--bh-accent-soft);
+  --lv-segment-on-text: var(--bh-accent);
   display: grid;
   grid-template-columns: minmax(0, 1fr) 332px;
   /* P23-36: the resume band is row 1; the cards and the instrument panel share row 2, so the
@@ -96,16 +89,39 @@
 }
 
 .lv-bh-art {
+  position: relative;
   display: grid;
   overflow: hidden;
+  isolation: isolate;
   place-items: center;
   border-radius: 10px;
-  background: #0a121b;
+  background: var(--lv-well);
 }
 
 .lv-bh-art > svg {
   width: 100%;
   height: 100%;
+  background: var(--lv-well);
+}
+
+.lv-bh-art::before {
+  position: absolute;
+  z-index: -1;
+  inset: 11% 5% 11% auto;
+  aspect-ratio: 1;
+  max-width: 90%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--bh-accent) 0 11%, transparent 12%),
+    repeating-radial-gradient(#101820 0 2px, #45536a 3px 3.5px);
+  content: "";
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lv-bh-art::before { transition: opacity 180ms, transform 240ms cubic-bezier(.2,.75,.2,1); }
+  .lv-bh-art > svg { transition: transform 240ms cubic-bezier(.2,.75,.2,1); }
+  .lv-bh-card:is(:hover, :focus-visible) .lv-bh-art::before { opacity: 1; transform: translateX(17%) rotate(38deg); }
+  .lv-bh-card:is(:hover, :focus-visible) .lv-bh-art > svg { transform: translate(-13%, -2%) rotate(-2deg); }
 }
 
 .lv-bh-card-body {
@@ -128,7 +144,7 @@
 .lv-bh-chevron {
   flex: none;
   margin-left: auto;
-  color: #4a5d74;
+  color: var(--lv-text-muted);
   transition: transform 0.15s, color 0.15s;
 }
 
@@ -181,7 +197,7 @@
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: #1b2838;
+  background: var(--lv-surface-overlay);
 }
 
 .lv-bh-days > i[data-on] {
@@ -189,9 +205,9 @@
 }
 
 /* ---- The pictures move while the pointer is on the card ---- */
-.lv-bh-dot { fill: #22344a; }
-.lv-bh-cell { fill: #1b2838; }
-.lv-bh-cell.h { fill: #5a4fcf; }
+.lv-bh-dot { fill: var(--bh-accent-soft); }
+.lv-bh-cell { fill: var(--lv-surface-overlay); }
+.lv-bh-cell.h { fill: color-mix(in srgb, var(--bh-accent) 55%, var(--lv-bg)); }
 .lv-bh-cell.acc { fill: var(--bh-accent); }
 .lv-bh-head,
 .lv-bh-run,
@@ -218,8 +234,8 @@
 }
 
 @keyframes lv-bh-lit {
-  0%, 60%, 100% { fill: #22344a; }
-  15%, 40% { fill: #a79cff; }
+  0%, 60%, 100% { fill: var(--bh-accent-soft); }
+  15%, 40% { fill: color-mix(in srgb, var(--bh-accent) 40%, var(--lv-bg)); }
 }
 
 @keyframes lv-bh-sweep {
@@ -286,7 +302,7 @@
   margin: 10px 0 4px;
   padding: 8px 6px;
   border-radius: 10px;
-  background: #0a121b;
+  background: var(--lv-well);
 }
 
 .lv-bh-fretboard {
@@ -294,11 +310,11 @@
   width: 100%;
 }
 
-.lv-bh-fret-range { fill: rgb(167 156 255 / 22%); }
-.lv-bh-fret-line { stroke: #2b3c50; stroke-width: 1; }
-.lv-bh-fret-line[data-nut] { stroke: #8496aa; stroke-width: 2.5; }
-.lv-bh-string { stroke: #56687d; stroke-width: 1.2; }
-.lv-bh-fret-dot { fill: #56687d; }
+.lv-bh-fret-range { fill: var(--bh-accent-soft); }
+.lv-bh-fret-line { stroke: var(--lv-border-strong); stroke-width: 1; }
+.lv-bh-fret-line[data-nut] { stroke: var(--lv-text-secondary); stroke-width: 2.5; }
+.lv-bh-string { stroke: var(--lv-text-muted); stroke-width: 1.2; }
+.lv-bh-fret-dot { fill: var(--lv-text-muted); }
 .lv-bh-fret-number { fill: var(--bh-accent); font-family: var(--font-mono); font-size: 9px; }
 
 /* V430-FIX1c §2-1: one row per setting — the name on the left (56px), the shared switch on the right.
@@ -430,3 +446,111 @@
   .lv-bh[data-resume="false"] .lv-bh-main,
   .lv-bh[data-resume="false"] .lv-bh-aside { grid-column: 1; grid-row: auto; }
 }
+
+/* R6 compact index; all real practice entries remain separate buttons. */
+.lv-bh-index-head { display:flex; justify-content:space-between; flex-wrap:wrap; gap:5px 14px; align-items:end; margin-bottom:10px; padding-bottom:7px; border-bottom:1px solid var(--lv-border); }
+.lv-bh-index-head small, .lv-bh-index { color:var(--lv-text-secondary); font-size:10px; font-variant-numeric:tabular-nums; letter-spacing:.04em; }
+.lv-bh-index-head h1 { margin:0; color:var(--lv-text); font-family:var(--lv-font-display, inherit); font-size:clamp(19px,2vw,28px); font-weight:750; }
+.lv-bh-index-head p { display:flex; flex-wrap:wrap; gap:4px 9px; margin:0; color:var(--lv-text); font-size:12px; font-weight:650; }
+.lv-bh-index-head p > span { color:var(--lv-text-secondary); font-weight:400; }
+.lv-bh-grid { grid-template-columns:minmax(0,1fr); gap:6px; }
+.lv-bh-card, .lv-bh-card[data-wide] { grid-template-columns:minmax(45px,84px) minmax(0,1fr); gap:8px; min-height:88px; padding:7px 10px; }
+.lv-bh-card-body { padding:0; }
+.lv-bh-card-name { white-space:normal; }
+.lv-bh-card-text { margin-top:2px; }
+.lv-bh-tags { margin-top:3px; }
+.lv-bh-card-foot { padding-top:4px; }
+.lv-bh-card:not([data-wide]) .lv-bh-card-body { position:relative; }
+.lv-bh-card .lv-bh-art { height:100%; max-height:100px; }
+
+/* R6 index: distinct sleeve, description, miniature exercise and real activity in one unfilled row. */
+.bass-sleeve { display:inline-grid; position:relative; isolation:isolate; align-items:center; flex:none; width:clamp(52px, 6.6vw, 82px); aspect-ratio:1.23; }
+.bass-sleeve > svg { width:81%; height:100%; z-index:1; border:1px solid color-mix(in srgb,var(--lv-border) 55%,transparent); }
+.bass-sleeve::before { content:""; position:absolute; right:0; height:90%; aspect-ratio:1; border-radius:50%; background:radial-gradient(circle,var(--lv-accent) 0 12%,#201e20 13% 18%,transparent 20%),repeating-radial-gradient(#18161d 0 2px,#574d54 2.5px 3px); }
+.lv-bh-index-head h1 { font-family:var(--lv-font-display,Georgia,serif); font-size:clamp(28px, 3.2vw, 46px); letter-spacing:-.035em; }
+.lv-bh-index-head small { font-size:13px; }
+.lv-bh .lv-bh-card { grid-template-columns:auto minmax(0,1fr) minmax(70px,120px) minmax(60px,96px); border:none; border-bottom:1px solid var(--lv-border); border-radius:0; background:transparent; gap:10px; min-height:90px; }
+.lv-bh .lv-bh-card:hover { background:var(--lv-hover, var(--lv-surface)); }
+.lv-bh-card .lv-bh-art { grid-column:3; max-height:54px; border-radius:0; background:transparent; }
+.lv-bh-card .lv-bh-art > svg { background:transparent; }
+.lv-bh-card .lv-bh-art::before { display:none; }
+.lv-bh-card .lv-bh-art > svg { transform:none; }
+.lv-bh-card .lv-bh-card-foot { grid-column:4; align-self:center; align-items:start; flex-direction:column; gap:5px; }
+.lv-bh-card .lv-bh-last { white-space:normal; }
+.lv-bh .lv-bh-side { background:transparent; border-radius:0; border-bottom:1px solid var(--lv-border); }
+@media (max-width: 750px) {
+  .lv-bh .lv-bh-card { grid-template-columns:auto minmax(0,1fr) minmax(50px,80px); }
+  .lv-bh-card .lv-bh-art { display:none; }
+  .lv-bh-card .lv-bh-card-foot { grid-column:3; }
+}
+@media (max-width: 460px) {
+  .lv-bh .lv-bh-card { grid-template-columns:auto minmax(0,1fr); }
+  .lv-bh-card .lv-bh-card-foot { grid-column:2; flex-direction:row; flex-wrap:wrap; padding:0; }
+}
+
+/* R6 Paper: the instrument is a diagram on the same sheet as the weekly record. */
+:root[data-app-skin="paper"] .lv-bh-fretboard-box { background:transparent; }
+:root[data-app-skin="paper"] .lv-bh-fret-range { fill:var(--lv-accent-soft); }
+:root[data-app-skin="paper"] .lv-bh-fret-line { stroke:var(--lv-line); }
+:root[data-app-skin="paper"] .lv-bh-fret-line[data-nut], :root[data-app-skin="paper"] .lv-bh-string { stroke:var(--lv-border-strong); }
+:root[data-app-skin="paper"] .lv-bh-fret-dot, :root[data-app-skin="paper"] .lv-bh-fret-number { fill:var(--lv-accent); }
+:root[data-app-skin="paper"] .lv-bh-days > i { background:var(--lv-line); border-radius:50%; }
+:root[data-app-skin="paper"] .lv-bh-days > i[data-on], :root[data-app-skin="paper"] .lv-bh-week-day > i { background:var(--lv-accent); }
+.lv-bh-card .lv-bh-last { white-space:nowrap; }
+@media (min-width:700px) and (max-width:1199px) {
+  .lv-bh { grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); column-gap:12px; }
+  .lv-bh:not([data-resume="false"]) .lv-bh-main,.lv-bh:not([data-resume="false"]) .lv-bh-aside { grid-row:2; }
+  .lv-bh[data-resume="false"] .lv-bh-main { grid-column:1; grid-row:1; }
+  .lv-bh[data-resume="false"] .lv-bh-aside { grid-column:2; grid-row:1; }
+  .lv-bh-aside { grid-column:2; border-inline-start:1px solid var(--lv-border); }
+  .lv-bh .lv-bh-card { grid-template-columns:auto minmax(0,1fr) auto; min-height:62px; gap:8px; padding:6px 3px; }
+  .lv-bh-card .lv-bh-art,.lv-bh-card .lv-bh-tags,.lv-bh-main .lv-bh-group { display:none; }
+  .lv-bh-card .lv-bh-card-foot { grid-column:3; margin:0; padding:0; }
+  .lv-bh-card .lv-bh-days { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .lv-bh-card .lv-bh-index { display:none; }
+  .lv-bh-card .lv-bh-chevron { display:none; }
+  .lv-bh-main,.lv-bh-grid { gap:5px; }
+  .lv-bh-side { padding:8px 6px 8px 12px; }
+  .lv-bh-fretboard-box { padding:0; margin-block:7px; }
+  .lv-bh-week { height:74px; margin-block-start:6px; gap:5px; }
+  .lv-bh-option { grid-template-columns:auto minmax(0,1fr); gap:7px; }
+}
+
+/* The resume band leaves less height for the two-column Paper home. Recover
+   23px from the right column's gaps, keeping the chart scale, diagram and controls. */
+@media (min-width: 700px) and (max-width: 899px) and (max-height: 680px) {
+  :root[data-app-skin="paper"] .lv-bh[data-resume="true"] > .lv-bh-aside { gap:5px; }
+  :root[data-app-skin="paper"] .lv-bh[data-resume="true"] > .lv-bh-aside > .lv-bh-side { padding-block:5px; }
+  :root[data-app-skin="paper"] .lv-bh[data-resume="true"] .lv-bh-fretboard-box { margin-block:5px; }
+  :root[data-app-skin="paper"] .lv-bh[data-resume="true"] .lv-bh-week-sum { margin-block-start:8px; }
+}
+
+/* R6 instrument sheet: dependable physical tuning/range and quiet, underlined radio segments. */
+.lv-bh-open-label,.lv-bh-preview-note text { font-family:var(--lv-font-mono,monospace); font-size:10px; font-weight:700; }
+.lv-bh-open-label { fill:var(--lv-text-secondary); }
+.lv-bh-preview-note circle { fill:var(--bh-accent); }
+.lv-bh-preview-note text { fill:var(--bh-on-accent); }
+:root[data-app-skin="paper"] .lv-bh .lv-bh-option > .lv-segmented {
+  --lv-segment-on-bg:transparent;
+  --lv-segment-on-text:var(--lv-accent);
+  background:transparent;
+  padding:0;
+  gap:0;
+  border:none;
+  border-block:1px solid var(--lv-line);
+  border-radius:0;
+}
+:root[data-app-skin="paper"] .lv-bh .lv-bh-option .lv-segment-pill { background:var(--lv-accent-soft); box-shadow:inset 0 -2px var(--lv-accent); border-radius:0; }
+:root[data-app-skin="paper"] .lv-bh .lv-bh-option .lv-segment {
+  min-height:28px; padding-inline:3px; border-radius:0; color:var(--lv-text-secondary);
+}
+:root[data-app-skin="paper"] .lv-bh .lv-bh-option .lv-segment[aria-checked="true"] {
+  background:transparent; color:var(--lv-accent); box-shadow:none;
+}
+:root[data-app-skin="paper"] .lv-bh-fretboard { height:clamp(97px,14vh,140px); }
+:root[data-app-skin="paper"] .lv-bh-open-label { fill:var(--lv-text-secondary); }
+:root[data-app-skin="paper"] .lv-bh-preview-note circle { fill:var(--lv-accent); }
+:root[data-app-skin="paper"] .lv-bh-preview-note text { fill:var(--lv-surface-raised); }
+:root[data-app-skin="paper"] .lv-bh-fret-number { font-size:11px; font-weight:650; fill:var(--lv-text-secondary); }
+:root[data-app-skin="paper"] .lv-bh-fret-line[data-nut] { stroke:var(--lv-accent); stroke-width:1.4px; }
+.lv-bh-preview-note text { font-size:8.5px; }

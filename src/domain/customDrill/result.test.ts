@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { DrillLapResult, DrillSlotStat } from "./judge";
+import { judgeDrillLap, type DrillLapResult, type DrillSlotStat } from "./judge";
+import { SAMPLE_PACKS } from "./samples";
+import { buildDrillTimeline } from "./timeline";
+import { readPastedPack } from "./validate";
 import {
   biasColumns, failReason, resultCopyText, resultSentence, resultTiles, signedMs, slotLabel, slotPhrase,
 } from "./result";
@@ -103,11 +106,40 @@ describe("resultTiles", () => {
     expect(tiles[1]).toMatchObject({ value: "95%", note: "コードが合った割合" });
     expect(tiles[3]).toMatchObject({ value: "+14ms", note: "少し遅め", bad: false });
   });
-  it("swaps the last tile for the hands' gap when there is one", () => {
-    const tiles = resultTiles(lap({ handGapMs: 21 }), "comping");
+  it("shows both the measured hand gap and exact within-window count", () => {
+    const tiles = resultTiles(lap({ handGapMs: 21, just: 18 }), "comping");
+    expect(tiles).toHaveLength(7);
+    expect(tiles[6]).toEqual({ title: "ぴったり", value: "18 回", note: "±35 ms 以内", bad: false });
     expect(tiles[5]).toMatchObject({ title: "左右の差", value: "右 +21ms", note: "右手が左手より遅い", bad: false });
     expect(resultTiles(lap({ handGapMs: -40 }), "sequence")[5]).toMatchObject({ note: "右手が左手より早い", bad: true });
     expect(resultTiles(lap({ handGapMs: 4 }), "sequence")[5]).toMatchObject({ note: "ほぼ同時" });
+  });
+  it("keeps a measured zero gap and zero just hits distinguishable from no measurement", () => {
+    const measured = resultTiles(lap({ handGapMs: 0, just: 0, matched: 2 }), "comping");
+    expect(measured).toHaveLength(7);
+    expect(measured[5]).toMatchObject({ title: "左右の差", value: "右 0ms" });
+    expect(measured[6]).toMatchObject({ title: "ぴったり", value: "0 回", note: "±35 ms 以内" });
+    const noHits = resultTiles(lap({ just: 0, matched: 0, inWindow: 0 }), "comping");
+    expect(noHits).toHaveLength(6);
+    expect(noHits[5]).toMatchObject({ title: "ぴったり", value: "0", note: "±35ms 以内で打った数" });
+    expect(noHits.some(tile => tile.title === "左右の差")).toBe(false);
+  });
+  it("keeps the measured result from an actual two-hand timeline with a late hit and one miss", () => {
+    const sample = SAMPLE_PACKS[0]!.pack;
+    const loaded = readPastedPack(JSON.stringify(sample), sample.kind);
+    if (!loaded.ok || loaded.kind === "progression") throw new Error("Couldn't load fixture drill");
+    const timeline = buildDrillTimeline(sample, loaded.chart, { bpm: 67 });
+    expect(timeline.targets).toHaveLength(20);
+    const notes = timeline.targets.flatMap((target, i) => {
+      if (i === 1) return [];
+      const pitches = target.expect.kind === "chord" ? target.expect.model : [target.expect.kind === "pc" ? target.expect.model : target.expect.pitch];
+      return pitches.map(pitch => ({ pitch, atMs: target.atMs + (i === 18 ? 45 : 5), velocity: 85 }));
+    });
+    const actual = judgeDrillLap(timeline, notes, false);
+    expect(actual).toMatchObject({ passed: true, timingRatio: .95, pitchRatio: 1, just: 18, misses: 1 });
+    expect(actual.handGapMs).toBeDefined();
+    expect(actual.marks.filter(mark => mark.kind === "late")).toHaveLength(1);
+    expect(resultTiles(actual, "comping")[6]).toMatchObject({ title: "ぴったり", value: "18 回", note: "±35 ms 以内" });
   });
 });
 

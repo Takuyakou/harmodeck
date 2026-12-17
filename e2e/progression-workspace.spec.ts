@@ -88,7 +88,8 @@ test('P10.4 saved edited MIDI notes reach Bass Listen/Play and discard uses the 
  await expect.poll(async()=>(await played())?.notes[0]).toEqual([64,67]);
  if((await listen.getAttribute('aria-label'))==='止める')await listen.click();
  await expect(bassline.getByTestId('bassline-record')).toBeEnabled();
- await bassline.getByTestId('bassline-record').click();await expect.poll(async()=>(await played())?.mode).toBe('play');expect((await played())?.notes[0]).toEqual([64,67]);
+ await bassline.getByTestId('bassline-record').click();// The synthetic microphone opens before a full bar of count-in.
+ await expect.poll(async()=>(await played())?.mode,{timeout:10_000}).toBe('play');expect((await played())?.notes[0]).toEqual([64,67]);
  await bassline.getByTestId('bassline-stop').click();
  await page.locator('[data-nav="vault"]').click();await page.locator('.lv-vault-row').filter({hasText:'P10.4 合成曲'}).first().getByRole('button',{name:/開いて編集/}).click();await cards(page).first().click();await page.locator('[data-testid=correction-name-candidates] button:not([data-start])').nth(1).click();
  await backToVault(page);await page.getByRole('dialog',{name:'変更を保存しますか？'}).getByRole('button',{name:'保存しない',exact:true}).click();await bassPracticeFromVault(page,'P10.4 合成曲');await closeConditions();await expect(bassline).toBeVisible();

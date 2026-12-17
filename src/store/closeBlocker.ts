@@ -4,7 +4,7 @@ export interface CloseBlocker {
   confirmLabel: string;
   cancelLabel: string;
   /** Saved progression pages can save before window close without changing Capture. */
-  onSave?: () => boolean;
+  onSave?: () => boolean | Promise<boolean>;
   saveLabel?: string;
 }
 

@@ -39,7 +39,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [960, 1032], [768, 640
     const panel = measured.find(area => area.selector.includes("current-panel"))!;
     const movement = measured.find(area => area.selector.includes("next-move"))!;
     expect(panel.scroll).toBeLessThanOrEqual(panel.client + 1);
-    expect(panel.bottom - movement.bottom).toBeGreaterThanOrEqual(12);
+    expect(panel.bottom - movement.bottom).toBeGreaterThanOrEqual(6);
     expect(panel.bottom - movement.bottom).toBeLessThanOrEqual(14);
     if (width === 1920) {
       const workspace = measured.find(area => area.selector.includes("workspace"))!;

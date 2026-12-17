@@ -9,7 +9,7 @@ import { RootMotionPracticeView, type RootMotionPlayback } from "./RootMotionPra
 // microphone, which would otherwise open the practice on 弾く with 「うまく録れませんでした」).
 vi.mock("../recording/ui/RecordCompareSection", () => ({
   RecordCompareSection: ({ midiRecording }: { midiRecording?: { commands: { current: unknown } } }) => {
-    if (midiRecording) midiRecording.commands.current = { start: () => {}, stop: () => {}, playTake: () => {}, playOverlay: () => {}, keep: () => {} };
+    if (midiRecording) midiRecording.commands.current = { start: () => {}, stop: () => {}, playTake: () => {}, playOverlay: () => {}, stopPlayback: () => {}, keep: () => {} };
     return null;
   },
 }));
@@ -104,6 +104,12 @@ describe("Root Motion Practice view", () => {
     expect(stageStep(container)).toBe("1");
     await act(async () => button(container, "弾けた・答えを見る").click());
     expect(stageStep(container)).toBe("2");
+    expect(container.querySelector(".bp-foot")?.textContent).toBe("Space お手本 · 1–4 評価 · N 次の動き");
+    const retake = new KeyboardEvent("keydown", { key: "r", cancelable: true });
+    await act(async () => window.dispatchEvent(retake));
+    expect(retake.defaultPrevented).toBe(false);
+    expect(stageStep(container)).toBe("2");
+    expect(onHistoryRecorded).not.toHaveBeenCalled();
     expect(container.querySelector("[data-testid='bp-fretboard']")).not.toBeNull();
 
     // The rating is chosen on the stage and saved when the result is committed (「別の音から」 commits it).

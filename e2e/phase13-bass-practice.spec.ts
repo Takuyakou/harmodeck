@@ -90,3 +90,27 @@ test("record completion analyses locally, cancellation makes no attempt, Keep is
  expect((await readLibrary(page)).songs[0].attempts).toHaveLength(1);
  await page.locator('[data-nav="home"]').click();await expect(page.locator("body")).toContainText("Bass Practice");
 });
+
+test("v5 MIDI Bass import modal stays usable at 768×640 and cancels without a save", async ({ page }) => {
+ await page.setViewportSize({ width: 768, height: 640 });
+ await openBass(page);
+ await openBassPractice(page, "MIDI のベースライン");
+ const opener = page.getByRole("button", { name: "＋ MIDI を読み込む" });
+ const before = await readLibrary(page);
+ await opener.click();
+ const dialog = page.getByRole("dialog", { name: "MIDI を読み込む" });
+ await expect(dialog.getByRole("button", { name: "ファイルを選ぶ" })).toBeFocused();
+ await dialog.getByLabel("MIDIファイル", { exact: true }).setInputFiles({ name: "public-bass.mid", mimeType: "audio/midi", buffer: publicBassFixture() });
+ await expect(dialog.getByTestId("bass-import-range")).toContainText("4弦");
+ await expect(dialog.getByRole("button", { name: "保存して練習する" })).toBeInViewport();
+ await assertNoHorizontalOverflow(page);
+ await dialog.getByRole("button", { name: "保存して練習する" }).focus();
+ await page.keyboard.press("Tab");
+ await expect(dialog.getByRole("button", { name: "読み込みを閉じる" })).toBeFocused();
+ await page.keyboard.press("Tab");
+ await expect(dialog.getByRole("button", { name: "ファイルを選ぶ" })).toBeFocused();
+ await page.keyboard.press("Escape");
+ await expect(dialog).toHaveCount(0);
+ await expect(opener).toBeFocused();
+ expect(await readLibrary(page)).toEqual(before);
+});

@@ -47,6 +47,7 @@ async function mount(extra: Partial<Props> = {}, blocks?: SavedProgressionBlock[
     idea: makeIdea({ id: "idea", title: "夜のスケッチ", progressionBlocks: blocks ?? [b] }),
     block: b,
     updateProgressionBlock: vi.fn(() => true),
+    commitProgressionOverwrite:vi.fn(async (_idea,_block,base,changes)=>({ok:true as const,block:{...base,...changes}})),
     duplicateProgressionBlock: vi.fn(() => "copy"),
     openProgression: vi.fn(),
     openIdea: vi.fn(),
@@ -89,16 +90,18 @@ const key = (input: HTMLElement, name: string) => act(async () => {
 });
 
 describe("P23-15 progression page header", () => {
-  it("H1: row 1 is ‹ Vault, the title, ♥, copy, 「MIDI を DAW へ」 and ⋯ — and no breadcrumb", async () => {
+  it("H1 / R6: the editor has the Deck return and export controls, and the record identity keeps the title and heart", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     const m = await mount({ midiExportEnabled: true });
     const row = m.head().querySelector(".lv-progression-row")!;
     const labels = [...row.children].map((element) => element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "");
     expect(labels[0]).toBe("Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
-    expect(labels[1]).toBe("題名「夜のループ（1〜4小節）」を変える");
-    expect(labels[2]).toBe("お気に入りに入れる");
-    expect(labels[3]).toBe("コードをコピー");
+    expect(labels).toContain("進行の編集");
+    expect(labels).toContain("コードをコピー");
+    const identity = m.head().querySelector(".lv-r6-hero-identity")!;
+    expect(identity.querySelector("button[aria-label='題名「夜のループ（1〜4小節）」を変える']")).not.toBeNull();
+    expect(identity.querySelector("button[aria-label='お気に入りに入れる']")).not.toBeNull();
     expect(row.querySelector("[data-midi-export-control]")?.textContent).toContain("MIDI を DAW へ");
     expect(labels[labels.length - 1]).toBe("このコード進行を削除する");
     expect(m.container.querySelector("nav[aria-label='現在の場所']")).toBeNull();
@@ -121,7 +124,7 @@ describe("P23-15 progression page header", () => {
   it("H3/H8: row 2 has the key with ♭, time, bars, source, saved date, the tags (auto + own) and a named memo field", async () => {
     const m = await mount();
     const facts = [...m.head().querySelectorAll(".lv-progression-fact")].map((element) => element.textContent);
-    expect(facts).toEqual(["E♭メジャー", "4/4", "4 小節", "MIDI", "11/9 に保存"]);
+    expect(facts).toEqual(["E♭メジャー", "4/4", "4 小節", "4 コード", "MIDI", "11/9 に保存"]);
     const tags = [...m.head().querySelectorAll("[data-testid='progression-tags'] .lv-progression-tag:not([data-add])")];
     expect(tags.some((tag) => tag.hasAttribute("data-mine") && tag.textContent === "自分のタグ")).toBe(true);
     expect(tags.some((tag) => !tag.hasAttribute("data-mine"))).toBe(true);
@@ -192,25 +195,22 @@ describe("P23-15 progression page header", () => {
     await type(input, "朝のループ");
     await key(input, "Enter");
     expect(m.title()).toBe("朝のループ（1〜4小節）");
-    expect(m.props.updateProgressionBlock).not.toHaveBeenCalled();
+    expect(m.props.commitProgressionOverwrite).not.toHaveBeenCalled();
     await m.click("上書き保存");
-    expect(vi.mocked(m.props.updateProgressionBlock).mock.calls[0]![2].memo).toContain("朝のループ（1〜4小節）");
+    expect(vi.mocked(m.props.commitProgressionOverwrite).mock.calls[0]![3].memo).toContain("朝のループ（1〜4小節）");
   });
 
-  it("V411-02 §2-2: an overwrite stamps updatedAt; nothing changed means nothing is saved", async () => {
+  it("V411-02 §2-2: an overwrite delegates the edit to the acknowledged store; no change means no save", async () => {
     const m = await mount();
     expect(m.button("上書き保存")!.disabled).toBe(true);
     await m.click("上書き保存");
-    expect(m.props.updateProgressionBlock).not.toHaveBeenCalled();
+    expect(m.props.commitProgressionOverwrite).not.toHaveBeenCalled();
 
     await type(m.container.querySelector<HTMLInputElement>("input[aria-label='メモ']")!, "サビ前に");
     await m.click("上書き保存");
-    const changes = vi.mocked(m.props.updateProgressionBlock).mock.calls[0]![2];
-    const updatedAt = changes.updatedAt;
-    expect(typeof updatedAt).toBe("string");
-    expect(Number.isNaN(Date.parse(String(updatedAt)))).toBe(false);
-    expect(Math.abs(Date.parse(String(updatedAt)) - Date.now())).toBeLessThan(60_000);
-    // The date is not a change of its own: it travels with the file's own edits only.
+    const changes = vi.mocked(m.props.commitProgressionOverwrite).mock.calls[0]![3];
+    // The acknowledged store stamps updatedAt at its own transaction boundary.
+    expect(changes.updatedAt).toBeUndefined();
     expect(changes.memo).toContain("サビ前に");
   });
 
@@ -240,7 +240,7 @@ describe("P23-15 progression page header", () => {
     expect(tempo.value).toBe("94");
     await act(async () => { pointer("pointerup", 92); });
     await m.click("上書き保存");
-    expect(vi.mocked(m.props.updateProgressionBlock).mock.calls[0]![2].bpm).toBe(94);
+    expect(vi.mocked(m.props.commitProgressionOverwrite).mock.calls[0]![3].bpm).toBe(94);
   });
 
   it("H1: a progression without its own name shows the song's title with its bars; a new name keeps the bars", async () => {
@@ -264,7 +264,7 @@ describe("P23-15 progression page header", () => {
     expect(m.container.querySelector("[data-testid='progression-tags']")?.textContent).toContain("夜");
     await type(m.container.querySelector<HTMLInputElement>("input[aria-label='メモ']")!, "サビ前に");
     await m.click("上書き保存");
-    const changes = vi.mocked(m.props.updateProgressionBlock).mock.calls[0]![2];
+    const changes = vi.mocked(m.props.commitProgressionOverwrite).mock.calls[0]![3];
     expect(changes.tags).toEqual(["自分のタグ", "夜"]);
     expect(changes.memo).toContain("サビ前に");
     await act(async () => roots.pop()!.unmount());

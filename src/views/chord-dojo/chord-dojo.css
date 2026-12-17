@@ -1,18 +1,18 @@
 /* P12 mock: content adapts to the existing shell; home 360 / practice 320, flow 54, keyboard 190. */
-.dojo {--dojo-bg:#0a1019;--dojo-bg-2:#0d1522;--dojo-surface:#111b2a;--dojo-raised:#162338;--dojo-border:rgb(150 170 195 / 14%);--dojo-border-strong:rgb(150 170 195 / 28%);--dojo-accent:#42d8c6;--dojo-accent-soft:#123b3a;--dojo-warn:#f2c14e;--dojo-warn-soft:#3b2b11;--dojo-muted:#7f90aa;--dojo-secondary:#a5b2c6;min-width:0;min-height:100%;height:100%;background:var(--dojo-bg);color:#f2f6fc;font-size:13px;line-height:normal;}
+.dojo {--dojo-bg:#0a1019;--dojo-bg-2:#0d1522;--dojo-surface:#111b2a;--dojo-raised:#162338;--dojo-border:rgb(150 170 195 / 14%);--dojo-border-strong:rgb(150 170 195 / 28%);--dojo-accent:#42d8c6;--dojo-accent-soft:#123b3a;--dojo-warn:#f2c14e;--dojo-warn-soft:#3b2b11;--dojo-muted:#7f90aa;--dojo-secondary:#a5b2c6;min-width:0;min-height:100%;height:100%;background:var(--dojo-bg);color:var(--lv-legacy-ink, #f2f6fc);font-size:13px;line-height:normal;}
 .dojo * {box-sizing:border-box;}
 .dojo h1,.dojo h2,.dojo p {margin:0;}
 .dojo h2 {font-size:12px;font-weight:600;color:var(--dojo-secondary);display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;}
 .dojo h2 small {font-size:11px;font-weight:400;color:var(--dojo-muted);}
 .dojo button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 12px;border:1px solid var(--dojo-border-strong);border-radius:7px;background:transparent;color:var(--dojo-secondary);font-size:13px;cursor:pointer;}
-.dojo button:hover {background:var(--dojo-raised);color:#f2f6fc;}
+.dojo button:hover {background:var(--dojo-raised);color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo button:focus-visible {outline:2px solid #8bd7ff;outline-offset:2px;}
 .dojo button:disabled {opacity:.45;cursor:default;}
-.dojo .dojo-primary {background:var(--dojo-accent);border-color:var(--dojo-accent);color:#06110f;font-weight:600;}
+.dojo .dojo-primary {background:var(--dojo-accent);border-color:var(--dojo-accent);color:var(--lv-legacy-on-accent, #06110f);font-weight:600;}
 .dojo .dojo-big {height:48px;padding:0 28px;font-size:16px;border-radius:10px;}
 .dojo-muted {color:var(--dojo-muted);font-size:12px;line-height:1.7;}
 .dojo-card {border:1px solid var(--dojo-border);border-radius:10px;background:var(--dojo-surface);padding:14px 16px;min-width:0;}
-.dojo-chip {display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border:1px solid var(--dojo-border-strong);border-radius:12px;font-size:12px;color:#f2f6fc;max-width:100%;}
+.dojo-chip {display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border:1px solid var(--dojo-border-strong);border-radius:12px;font-size:12px;color:var(--lv-legacy-ink, #f2f6fc);max-width:100%;}
 .dojo-chip i {font-style:normal;font-size:11px;color:var(--dojo-muted);}
 .dojo-badge {display:inline-block;font-size:10.5px;padding:1px 6px;border-radius:4px;background:var(--dojo-raised);color:var(--dojo-secondary);}
 .dojo-badge[data-state=provisional] {background:var(--dojo-warn-soft);color:var(--dojo-warn);}
@@ -53,12 +53,12 @@
 .dojo-key-legend [data-state=slow] {background:var(--dojo-warn-soft);border:1px solid var(--dojo-warn);}
 .dojo-key-legend [data-state=pending] {border:1px solid var(--dojo-border-strong);}
 .dojo-practice {display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:54px minmax(0,1fr) 190px;height:100%;min-height:680px;}
-.dojo-flow {grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid var(--dojo-border);background:#0b121d;min-width:0;}
+.dojo-flow {grid-column:1/-1;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid var(--dojo-border);background:var(--lv-legacy-subtle, #0b121d);min-width:0;}
 .dojo-flow-part {display:inline-flex;align-items:center;gap:6px;}
 .dojo-flow-step {display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:1px solid var(--dojo-border);border-radius:15px;color:var(--dojo-muted);font-size:12.5px;white-space:nowrap;}
 .dojo-flow-step em {font-style:normal;font-size:11px;color:var(--dojo-muted);font-family:var(--font-mono);}
 .dojo-flow-step[data-done=true] {color:var(--dojo-accent);border-color:rgb(66 216 198 / 40%);}
-.dojo-flow-step[data-active=true] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:#f2f6fc;}
+.dojo-flow-step[data-active=true] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-flow-step[data-active=true] em {color:var(--dojo-secondary);}
 .dojo-arrow {color:var(--dojo-muted);font-size:11px;}
 .dojo-flow-summary {margin-left:auto;white-space:nowrap;color:var(--dojo-muted);font-size:11px;}
@@ -83,7 +83,7 @@
 .dojo-stage>button:not([data-active=true]):not([data-off=true]):hover {color:var(--dojo-secondary);}
 .dojo-timer {font-size:26px;line-height:1.2;min-height:31px;color:var(--dojo-secondary);font-family:var(--font-mono);font-variant-numeric:tabular-nums;}
 .dojo-result {min-height:46px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;padding:0 18px;border-radius:10px;color:var(--dojo-secondary);text-align:center;}
-.dojo-result[data-ok=true] {background:#12382c;color:#5fd39a;}
+.dojo-result[data-ok=true] {background:var(--lv-legacy-success-plane, #12382c);color:#5fd39a;}
 .dojo-result[data-ok=false] {background:#3a1820;color:#ffb3b8;}
 .dojo-composition {display:flex;flex-wrap:wrap;justify-content:center;gap:10px;}
 .dojo-tone {min-width:78px;padding:8px 10px;border:1px solid var(--dojo-border-strong);border-radius:9px;display:grid;justify-items:center;gap:2px;background:var(--dojo-surface);}
@@ -94,7 +94,7 @@
 .dojo-formline {font-size:13px;color:var(--dojo-secondary);font-family:var(--font-mono);}
 .dojo-keyboard {grid-column:1;border-top:1px solid var(--dojo-border);background:var(--dojo-bg-2);padding:12px 16px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-x:hidden;}
 .dojo-keyboard-head {display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:16px;font-size:11.5px;color:var(--dojo-muted);}
-.dojo-keyboard-head b {font-size:12px;color:#f2f6fc;}
+.dojo-keyboard-head b {font-size:12px;color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-held-swatch {background:#8fb7ff;}
 .dojo-answer-swatch {background:var(--dojo-accent);border-radius:50%!important;width:8px!important;height:8px!important;}
 .dojo-left-swatch,.dojo-right-swatch {border-radius:50%!important;width:8px!important;height:8px!important;}
@@ -139,15 +139,15 @@
 .dojo-list .dojo-card {display:grid;gap:10px;}
 .dojo-list.dojo-saved-list {grid-template-columns:repeat(auto-fit,minmax(min(100%,max(290px,calc((100% - 24px)/3))),1fr));align-items:start;}
 .dojo-saved-list .dojo-saved-card {gap:12px;align-content:start;}
-.dojo .dojo-saved-title {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:15px;font-weight:700;line-height:1.45;min-height:2.9em;margin:0;color:#f2f6fc;}
-.dojo-saved-size {font-size:15px;}.dojo-saved-size span,.dojo-saved-state {color:var(--dojo-muted);font-size:12px;}
+.dojo .dojo-saved-title {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:15px;font-weight:700;line-height:1.45;min-height:2.9em;margin:0;color:var(--lv-legacy-ink, #f2f6fc);}
+.dojo-saved-size {font-size:15px;overflow-wrap:anywhere;}.dojo-saved-size span,.dojo-saved-state {color:var(--dojo-muted);font-size:12px;}
 .dojo-saved-secondary {display:flex;align-items:start;gap:12px;flex-wrap:wrap;min-width:0;}
 .dojo-saved-details {flex:1;min-width:70px;font-size:12px;line-height:1.6;color:var(--dojo-secondary);}
 .dojo-saved-details summary {cursor:pointer;padding:6px 0;}.dojo-saved-details summary:focus-visible {outline:2px solid #8bd7ff;outline-offset:2px;}
 .dojo-saved-details>div {overflow-wrap:anywhere;display:grid;gap:8px;}
 .dojo-saved-list .dojo-section-picker {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr));gap:10px;}
 .dojo-saved-list .dojo-section-picker label {display:grid;gap:6px;min-width:0;}
-.dojo-saved-list .dojo-section-picker input {width:100%;min-width:0;padding:8px;border:1px solid var(--dojo-border-strong);border-radius:6px;background:var(--dojo-bg-2);color:#f2f6fc;font-size:15px;}
+.dojo-saved-list .dojo-section-picker input {width:100%;min-width:0;padding:8px;border:1px solid var(--dojo-border-strong);border-radius:6px;background:var(--dojo-bg-2);color:var(--lv-legacy-ink, #f2f6fc);font-size:15px;}
 .dojo-saved-list .dojo-section-picker>button,.dojo-saved-list .dojo-section-picker>p {grid-column:1/-1;white-space:normal;overflow-wrap:anywhere;}
 .dojo-saved-theme {border-top:1px solid var(--dojo-border);padding-top:10px;display:grid;gap:6px;}
 .dojo-saved-theme small {font-size:11px;color:var(--dojo-muted);line-height:1.5;}
@@ -251,7 +251,7 @@
 .dojo-today-head .dojo-start-row>.dojo-muted {font-size:12px;}
 .dojo-home-theme-preview {display:grid;gap:6px;padding:12px;border:1px solid var(--dojo-border-strong);border-radius:8px;background:var(--dojo-bg-2);}
 .dojo-home-theme-preview>p:first-child {display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--dojo-secondary);font-size:13px;line-height:20px;}
-.dojo-home-theme-preview b {color:#f2f6fc;}
+.dojo-home-theme-preview b {color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-home-theme-chords {font-size:18px;line-height:24px;overflow-wrap:anywhere;}
 .dojo-home-theme-chords small {margin-left:12px;font-size:12px;color:var(--dojo-secondary);white-space:nowrap;}
 .dojo-home-steps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
@@ -259,7 +259,7 @@
 .dojo-home-steps>div>span:last-child {color:var(--dojo-secondary);white-space:nowrap;}
 .dojo-home-steps [data-current=true] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);}
 .dojo-free-practice {display:grid;gap:8px;}
-.dojo-free-practice h2 {font-size:16px;margin:0;color:#f2f6fc;}
+.dojo-free-practice h2 {font-size:16px;margin:0;color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo[data-dojo-screen=home] .dojo-choose {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
 .dojo[data-dojo-screen=home] .dojo-choose button {min-height:44px;padding:8px;border:1px solid var(--dojo-border-strong);border-radius:8px;background:var(--dojo-bg-2);font-size:14px;text-decoration:none;}
 .dojo[data-dojo-screen=home] .master251-card {margin:0;}
@@ -383,7 +383,7 @@
 /* P25 V21: the name and its badge never fold; a name too long to share the row puts the badge on a second row. */
 .dojo-builtin-title .dojo-card-primary,.dojo-builtin-title>.dojo-badge {white-space:nowrap;}
 .dojo-builtin-title>.dojo-badge {margin-left:auto;}
-.dojo-builtin-title h2,.dojo-builtin-title h3 {margin:0;font-size:15px;font-weight:700;color:#f2f6fc;}
+.dojo-builtin-title h2,.dojo-builtin-title h3 {margin:0;font-size:15px;font-weight:700;color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-builtin-degrees {margin:0;font:13px/1.3 var(--font-mono);color:var(--dojo-secondary);}
 .dojo-builtin-chords {margin:0;font-size:12px;color:var(--dojo-muted);}
 .dojo-builtin-actions {display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px;}
@@ -391,13 +391,13 @@
 .dojo-builtin-actions .dojo-builtin-theme {border-color:transparent;background:transparent;color:var(--dojo-muted);text-decoration:underline;text-underline-offset:3px;padding-inline:4px;}
 /* P12.3 8–11: random-key endless practice (same four tiers and heights as the practice screen). */
 .dojo[data-dojo-screen=endless] .dojo-practice,.dojo[data-dojo-screen=original] .dojo-practice {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:42px minmax(192px,1fr) 226px 168px;min-height:628px;height:100%;position:relative;}
-.dojo-endless-head {grid-column:1;grid-row:1;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--dojo-border);background:#0b121d;font-size:12px;color:var(--dojo-secondary);min-width:0;}
+.dojo-endless-head {grid-column:1;grid-row:1;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--dojo-border);background:var(--lv-legacy-subtle, #0b121d);font-size:12px;color:var(--dojo-secondary);min-width:0;}
 .dojo-endless-name {display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden;white-space:nowrap;}
 .dojo-endless-name span {color:var(--dojo-muted);}
-.dojo-endless-name b {font-size:15px;color:#f2f6fc;}
+.dojo-endless-name b {font-size:15px;color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-endless-name i {font:normal 11px/1.3 var(--font-mono);color:var(--dojo-muted);overflow:hidden;text-overflow:ellipsis;}
 .dojo-endless-stats {margin-left:auto;display:flex;gap:14px;white-space:nowrap;}
-.dojo-endless-stats em {font-style:normal;font-family:var(--font-mono);color:#f2f6fc;}
+.dojo-endless-stats em {font-style:normal;font-family:var(--font-mono);color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-endless-center {grid-column:1;grid-row:2;display:grid;justify-items:center;align-content:safe center;gap:8px;padding:4px 16px;overflow-y:auto;min-height:0;min-width:0;}
 .dojo[data-dojo-screen=endless] .dojo-practice>.dojo-score,.dojo[data-dojo-screen=original] .dojo-practice>.dojo-score {grid-column:1;grid-row:3;align-self:stretch;}
 .dojo[data-dojo-screen=endless] .dojo-practice>.dojo-keyboard,.dojo[data-dojo-screen=original] .dojo-practice>.dojo-keyboard {grid-column:1;grid-row:4;padding:5px 16px 7px;gap:8px;}
@@ -408,14 +408,14 @@
 .dojo-endless-cards>button {position:relative;width:148px;height:84px;display:grid;align-content:center;justify-items:center;gap:2px;border:1px solid var(--dojo-border-strong);border-radius:10px;background:var(--dojo-surface);color:inherit;font:inherit;cursor:pointer;}
 .dojo-endless-cards>button:hover,.dojo-endless-cards>button:focus-visible {border-color:color-mix(in srgb,var(--dojo-accent) 60%,transparent);}
 .dojo-endless-cards .dojo-card-sound {top:7px;right:8px;}
-.dojo-card-degree-row {color:#f2f6fc;}
+.dojo-card-degree-row {color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-endless-degree {font-size:20px;font-weight:700;color:inherit;}
 .dojo-endless-chord {font-size:14px;color:var(--dojo-muted);}
 .dojo-endless-cards>button[data-state=current] {border:2px solid var(--dojo-accent);background:var(--dojo-accent-soft);}
 .dojo-endless-cards>button[data-state=current] .dojo-card-degree-row {color:var(--dojo-accent);}
 .dojo-endless-cards>button[data-state=current] .dojo-endless-chord {color:var(--dojo-secondary);}
 .dojo-endless-cards>button[data-state=done] {border-color:rgb(95 211 154 / 70%);}
-.dojo-endless-cards>button[data-state=done] .dojo-endless-chord {color:#5fd39a;}
+.dojo-endless-cards>button[data-state=done] .dojo-endless-chord {color:var(--lv-legacy-success-ink, #5fd39a);}
 .dojo-endless-cards>button[data-hint=true] {border-color:var(--dojo-warn);background:var(--dojo-warn-soft);}
 .dojo-endless-cards>button[data-hint=true] .dojo-endless-chord {color:var(--dojo-warn);}
 .dojo-endless-cards>button[data-playing=true] {border-color:var(--dojo-accent);box-shadow:0 0 0 3px rgb(66 216 198 / 30%);}
@@ -430,13 +430,6 @@
 .dojo-endless-chip[data-kind=skipped] {color:var(--dojo-muted);}
 .dojo-endless-clear {display:inline-flex;align-items:center;gap:12px;height:40px;padding:0 18px;border-radius:20px;background:#123b2c;color:#5fd39a;font-size:17px;font-weight:700;}
 .dojo-endless-clear small {font-size:13px;font-weight:400;color:var(--dojo-secondary);}
-.dojo-endless-summary-page {display:grid;place-items:center;min-height:100%;padding:24px;}
-.dojo-endless-summary {width:560px;max-width:100%;display:grid;gap:14px;padding:22px 26px;border:1px solid var(--dojo-border-strong);border-radius:12px;background:var(--dojo-surface);}
-.dojo-endless-summary h2 {margin:0;font-size:20px;}
-.dojo-endless-summary dl {display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0;}
-.dojo-endless-summary dl>div {display:grid;padding:8px 10px;border:1px solid var(--dojo-border);border-radius:8px;}
-.dojo-endless-summary dt {font-size:11px;color:var(--dojo-muted);}
-.dojo-endless-summary dd {margin:0;font:600 20px var(--font-mono);}
 .dojo-endless-slow {margin:0;font-size:12px;color:var(--dojo-secondary);}
 .dojo-endless-summary-actions {display:flex;gap:8px;flex-wrap:wrap;}
 @media(max-height:800px) {
@@ -449,7 +442,6 @@
  .dojo-endless-head {flex-wrap:wrap;padding:8px 12px;}
  .dojo-endless-center {overflow:visible;padding:16px 12px;}
  .dojo[data-dojo-screen=endless] .dojo-practice>.dojo-keyboard,.dojo[data-dojo-screen=original] .dojo-practice>.dojo-keyboard {min-height:168px;}
- .dojo-endless-summary dl {grid-template-columns:repeat(2,1fr);}
 }
 
 .dojo-page-head {display:flex;align-items:center;gap:10px;min-width:0;}
@@ -471,7 +463,7 @@
 /* P12.5-02: Original Practice (the cards also show the left and right hand notes). */
 .dojo-original-key {display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--dojo-muted);}
 .dojo-original-key label {display:flex;align-items:center;gap:6px;}
-.dojo-original-key select,.dojo-original-card .dojo-builtin-ownkey select {min-height:30px;padding:0 8px;border:1px solid var(--dojo-border-strong);border-radius:6px;background:var(--dojo-bg-2);color:#f2f6fc;font:inherit;}
+.dojo-original-key select,.dojo-original-card .dojo-builtin-ownkey select {min-height:30px;padding:0 8px;border:1px solid var(--dojo-border-strong);border-radius:6px;background:var(--dojo-bg-2);color:var(--lv-legacy-ink, #f2f6fc);font:inherit;}
 .dojo-original-cards>button {height:auto;min-height:104px;width:176px;padding:8px 6px;}
 .dojo-original-notes {font:normal 11px/1.45 var(--font-mono);color:var(--dojo-muted);text-align:center;}
 .dojo-original-notes i {font-style:normal;color:var(--dojo-secondary);}
@@ -483,8 +475,8 @@
 .dojo-jazz-octave {display:flex;align-items:center;gap:4px;}
 .dojo-jazz-octave>span {margin-right:0;}
 .dojo-jazz-octave button {padding-left:6px;padding-right:6px;}
-.dojo-jazz-bar [data-testid=jazz-random][aria-pressed=true],.dojo-jazz-versions button[aria-pressed=true],.dojo-jazz-octave button[aria-pressed=true] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:#f2f6fc;}
-.dojo-jazz-key b {margin-left:4px;font-size:15px;color:#f2f6fc;}
+.dojo-jazz-bar [data-testid=jazz-random][aria-pressed=true],.dojo-jazz-versions button[aria-pressed=true],.dojo-jazz-octave button[aria-pressed=true] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:var(--lv-legacy-ink, #f2f6fc);}
+.dojo-jazz-key b {margin-left:4px;font-size:15px;color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-jazz-note {font-size:12px;color:var(--dojo-muted);}
 .dojo-jazz-cards>button {width:216px;min-height:0;height:auto;padding:6px;gap:1px;}
 .dojo-jazz-cards .dojo-endless-degree {font-size:14px;}
@@ -513,7 +505,7 @@
 .dojo-dflat::after {content:"♭♭";font-size:12px;letter-spacing:-1px;}
 /* the key of the item (12 keys) and the keys that have been played through */
 .dojo-jazz-keyselect {display:flex;align-items:center;gap:6px;}
-.dojo-jazz-keyselect select {min-height:28px;padding:0 8px;border:1px solid var(--dojo-border-strong);border-radius:6px;background:var(--dojo-bg-2);color:#f2f6fc;font:inherit;}
+.dojo-jazz-keyselect select {min-height:28px;padding:0 8px;border:1px solid var(--dojo-border-strong);border-radius:6px;background:var(--dojo-bg-2);color:var(--lv-legacy-ink, #f2f6fc);font:inherit;}
 .dojo-jazz-keys {display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto;}
 .dojo-jazz-keys .dojo-endless-chip[data-current] {outline:2px solid var(--dojo-accent);}
 .dojo-jazz-status {display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;}
@@ -569,18 +561,18 @@
 .dojo-practice-set {display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;font-size:12px;color:var(--dojo-muted);}
 .dojo-practice-set button,.dojo-practice-set select {min-height:28px;}
 .dojo-practice-key {font-size:12px;color:var(--dojo-secondary);}
-.dojo-practice-key b {margin-left:4px;font-size:15px;color:#f2f6fc;}
+.dojo-practice-key b {margin-left:4px;font-size:15px;color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo-practice-key small {margin-left:4px;color:var(--dojo-muted);}
 .dojo-practice-pill {border:1px solid var(--dojo-border-strong);border-radius:999px;padding:3px 10px;font-size:11px;color:var(--dojo-secondary);}
-.dojo-practice-set [aria-pressed=true] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:#f2f6fc;}
+.dojo-practice-set [aria-pressed=true] {border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:var(--lv-legacy-ink, #f2f6fc);}
 /* 3 the cards: the same card for all four (degree above and small, the chord large, the notes of the two hands when there are any) */
 .dojo[data-practice-frame] .dojo-endless-cards {width:100%;max-width:calc((216px * var(--pf-scale,1) + 8px) * var(--pf-cards,4));flex-wrap:nowrap;gap:8px;}
 .dojo[data-practice-frame] .dojo-endless-cards>button {position:relative;flex:1 1 0;min-width:0;max-width:calc(216px * var(--pf-scale,1));width:auto;height:auto;min-height:0;display:grid;align-content:center;justify-items:center;gap:1px;padding:5px 8px;line-height:1.25;border-radius:9px;}
 .dojo[data-practice-frame] .dojo-endless-cards .dojo-card-degree-row {color:var(--dojo-secondary);}
 .dojo[data-practice-frame] .dojo-endless-cards .dojo-endless-degree {font-size:12px;font-weight:700;color:inherit;font-family:inherit;}
-.dojo[data-practice-frame] .dojo-endless-cards .dojo-endless-chord {font-size:17px;font-weight:700;color:#f2f6fc;}
+.dojo[data-practice-frame] .dojo-endless-cards .dojo-endless-chord {font-size:17px;font-weight:700;color:var(--lv-legacy-ink, #f2f6fc);}
 .dojo[data-practice-frame] .dojo-endless-cards>button[data-state=current] .dojo-card-degree-row {color:var(--dojo-accent);}
-.dojo[data-practice-frame] .dojo-endless-cards>button[data-state=done] .dojo-endless-chord {color:#5fd39a;}
+.dojo[data-practice-frame] .dojo-endless-cards>button[data-state=done] .dojo-endless-chord {color:var(--lv-legacy-success-ink, #5fd39a);}
 .dojo[data-practice-frame] .dojo-endless-cards>button[data-hint=true] .dojo-endless-chord {color:var(--dojo-warn);}
 .dojo[data-practice-frame] .dojo-endless-cards .dojo-original-notes {font-size:11px;line-height:1.35;}
 .dojo[data-practice-frame] .dojo-endless-cards .dojo-card-status {font-size:10.5px;color:var(--dojo-warn);}
@@ -660,7 +652,7 @@
 /* §3-1-2: the list's key and the random switch, one pair. */
 .dojo-builtin-keypick{display:inline-flex;align-items:center;gap:6px}
 .dojo .dojo-random-toggle{height:32px;min-height:32px}
-.dojo .dojo-random-toggle[aria-pressed=true]{border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:#f2f6fc}
+.dojo .dojo-random-toggle[aria-pressed=true]{border-color:var(--dojo-accent);background:var(--dojo-accent-soft);color:var(--lv-legacy-ink, #f2f6fc)}
 .dojo-builtin-head .dojo-fn-legend{margin-left:auto}
 /* §3-1-3: 「…」 and its one item. */
 .dojo-builtin-actions{justify-content:flex-end;margin-top:0}
@@ -670,7 +662,7 @@
 .dojo-card-menu-list{position:absolute;right:0;bottom:calc(100% + 4px);z-index:5;display:grid;min-width:170px;padding:4px;border:1px solid var(--dojo-border-strong);border-radius:8px;background:var(--dojo-surface);box-shadow:0 8px 20px rgb(0 0 0 / 45%)}
 .dojo .dojo-card-menu-list .dojo-builtin-theme{justify-content:flex-start;width:100%;height:32px;border:0;padding:0 10px;text-decoration:none;color:var(--dojo-secondary)}
 /* §3-1-7: the last standard progressions, one row on top. */
-.dojo .dojo-recent-card{display:grid;justify-content:stretch;justify-items:start;gap:4px;height:auto;min-height:0;padding:10px 14px;border-color:var(--dojo-border);border-radius:10px;background:var(--dojo-surface);color:#f2f6fc;text-align:left}
+.dojo .dojo-recent-card{display:grid;justify-content:stretch;justify-items:start;gap:4px;height:auto;min-height:0;padding:10px 14px;border-color:var(--dojo-border);border-radius:10px;background:var(--dojo-surface);color:var(--lv-legacy-ink, #f2f6fc);text-align:left}
 .dojo .dojo-recent-card:hover{border-color:var(--lv-accent);background:var(--dojo-surface)}
 .dojo-recent-card>b{font-size:15px}
 .dojo-recent-card>small{font-size:12px;color:var(--dojo-muted)}
@@ -699,7 +691,7 @@
 /* §4-5: the end of a lap. */
 .dojo-practice-lap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;width:min(100%,1100px);padding:10px 16px;border:1px dashed var(--dojo-border-strong);border-radius:12px;text-align:left}
 .dojo-practice-lap-summary{min-width:0;display:grid;gap:2px;font-size:14px;color:var(--dojo-secondary)}
-.dojo-practice-lap-summary b{color:#f2f6fc}
+.dojo-practice-lap-summary b{color:var(--lv-legacy-ink, #f2f6fc)}
 .dojo-practice-lap-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:900px){.dojo-practice-lap{grid-template-columns:minmax(0,1fr)}.dojo-practice-lap-actions{justify-content:flex-start}}
 /* §4-4: without its always-on notes the staff is one legend line shorter; the drawing keeps its size. */
@@ -759,3 +751,167 @@
 .dojo .dojo-drill-sticky { position: sticky; top: 0; z-index: 6; margin: -13px -32px 0; padding: 13px 32px 10px; background: var(--dojo-bg); border-bottom: 1px solid var(--dojo-border); }
 .dojo .dojo-drill-stage { scroll-margin-top: 72px; }
 .dojo .dojo-drill-page .dojo-card { scroll-margin-top: 72px; }
+
+
+.dojo-builtin-key-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dojo-builtin-key-grid legend { color: var(--dojo-muted); font-size: 12px; margin-bottom: 4px; }
+.dojo-builtin-key-grid label { display: inline-grid; }
+.dojo-builtin-key-grid input,
+.dojo-builtin-key-grid label > span { grid-area: 1 / 1; }
+.dojo-builtin-key-grid input { appearance: none; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.dojo-builtin-key-grid label > span {
+  padding: 4px 9px;
+  border: 1px solid var(--dojo-border-strong);
+  border-radius: var(--lv-radius-control);
+  text-align: center;
+  font-size: 12px;
+  pointer-events: none;
+}
+.dojo-builtin-key-grid input:checked + span { border-color: var(--dojo-accent); color: var(--dojo-primary-text); }
+.dojo-builtin-key-grid input:focus-visible + span { outline: 2px solid var(--dojo-accent); outline-offset: 2px; }
+.dojo-builtin-key-grid small { color: var(--dojo-muted); font-size: 12px; }
+
+.dojo-r6-choose-controls { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; margin-block: 10px; }
+.dojo-r6-registered-search { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dojo-r6-registered-search input { padding-inline: 8px; max-width: 100%; }
+@media (prefers-reduced-motion: no-preference) {
+  .dojo-r6-shapes[data-animate="true"] > .dojo-card { animation: dojo-r6-recipe-in 145ms var(--lv-ease-standard) both; }
+  .dojo-r6-shapes > .dojo-card:nth-child(2) { animation-delay: 15ms; }
+  .dojo-r6-shapes > .dojo-card:nth-child(3) { animation-delay: 30ms; }
+  .dojo-r6-shapes > .dojo-card:nth-child(4) { animation-delay: 45ms; }
+  .dojo-r6-shapes > .dojo-card:nth-child(n+5) { animation-delay: 60ms; }
+}
+@keyframes dojo-r6-recipe-in { from { opacity: .68; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Reserve the details area in both states so the headline, summary and exit controls don't jump. */
+.dojo-r6-result-details { block-size: clamp(94px, 16vh, 152px); min-width: 0; }
+.dojo-r6-result-details > summary { margin-bottom: 6px; }
+.dojo-r6-result-scroll { block-size: calc(100% - 28px); overflow: auto; overscroll-behavior: contain; min-width: 0; }
+
+/* R6 finish: the outcome and its optional detail occupy two stable ruled columns. */
+.dojo-finish.dojo-finish-r6 {
+  width: min(1324px, calc(100% - clamp(26px, 6vw, 88px)));
+  margin: 12px auto 22px;
+  gap: 14px;
+  text-align: start;
+}
+.dojo-finish-r6 .dojo-finish-heading { display: grid; gap: 7px; }
+.dojo-finish-r6 .dojo-finish-crumb { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; color: var(--dojo-muted); font-size: 12px; }
+.dojo-finish-r6 .dojo-finish-crumb > span { padding-inline-start: 9px; border-inline-start: 1px solid var(--dojo-border); }
+.dojo-finish-r6 .dojo-finish-record { display: grid; grid-template-columns: clamp(47px, 6vw, 80px) minmax(0, 1fr) max-content; align-items: center; gap: clamp(8px, 1.5vw, 20px); }
+.dojo-finish-r6 .dojo-finish-record > .keys-studio-cover { display: block; grid-column: 1; width: 100%; height: auto; }
+.dojo-finish-r6 .dojo-finish-record > div { grid-column: 2; min-width: 0; }
+.dojo-finish-r6 .dojo-finish-record > button { grid-column: 3; }
+.dojo-finish-r6 .dojo-finish-record h1 { font-size: clamp(17px, 2vw, 29px); line-height: 1.28; }
+.dojo-finish-r6 .dojo-finish-record p { color: var(--dojo-muted); font-size: 12px; }
+.dojo-finish-r6 .dojo-finish-record > button,
+.dojo-finish-r6 > .dojo-actions > button { min-height: 34px; border-color: var(--dojo-border-strong); background: transparent; color: var(--lv-text); }
+.dojo-finish-r6 > .dojo-actions > button:first-child { border-color: var(--dojo-accent); color: var(--dojo-accent); }
+.dojo-finish-r6 .dojo-finish-columns { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(15px, 2.8vw, 40px); }
+.dojo-finish-r6 .dojo-finish-column { min-width: 0; padding-top: 8px; border-top: 1px solid var(--dojo-border); }
+.dojo-finish-r6 .dojo-finish-column > h2 { margin: 0; font-size: clamp(16px, 1.8vw, 23px); }
+.dojo-finish-r6 .dojo-finish-column > p { margin-block: 3px; overflow-wrap: anywhere; }
+.dojo-finish-r6 .dojo-finish-amount { display: block; margin: 0; color: var(--lv-text); font: 750 clamp(22px,3vw,37px)/1.3 var(--lv-font-display, serif); }
+.dojo-finish-r6 .dojo-vocab { min-width: 0; max-block-size: min(168px,27vh); overflow: auto; }
+.dojo-finish-r6 .dojo-added { border: 0; border-bottom: 1px solid var(--dojo-border); border-radius: 0; background: transparent; padding: 5px 0; }
+.dojo-finish-r6 .dojo-added p { overflow-wrap: anywhere; }
+.dojo-finish-r6 .dojo-finish-summary { margin-top: 3px; font-size: 12px; overflow-wrap: anywhere; max-block-size: 6.2em; overflow: auto; }
+.dojo-finish-r6 .dojo-r6-result-details {
+  --dojo-finish-detail-height: clamp(115px, 23vh, 210px);
+  margin-top: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--dojo-border);
+  block-size: var(--dojo-finish-detail-height);
+  overflow: hidden;
+}
+.dojo-finish-r6 .dojo-r6-result-details > summary { min-block-size: 25px; margin: 0; padding: 3px 1px; }
+.dojo-finish-r6 .dojo-r6-result-scroll { block-size: calc(var(--dojo-finish-detail-height) - 33px); overflow: auto; }
+.dojo-finish-r6 > .dojo-actions { justify-content: flex-start; margin: 0; padding-bottom: 7px; border-bottom: 1px solid var(--dojo-border); }
+.dojo-finish-r6 .dojo-r6-result-scroll:focus-visible { outline: 2px solid var(--dojo-accent); outline-offset: -2px; }
+/* Standards result: compact record sleeve, quiet key rail, and a stable disclosure slot. */
+.dojo-finish-r6[data-dojo-standard-result] { width:min(1339px,calc(100% - clamp(34px,6.25vw,90px))); }
+.dojo-finish-r6[data-dojo-standard-result] .dojo-finish-record { grid-template-columns:clamp(56px,6.5vw,95px) minmax(0,1fr) max-content; }
+.dojo-finish-r6[data-dojo-standard-result] .dojo-finish-record > button { max-width:34vw; padding-inline:8px; }
+.dojo-finish-r6[data-dojo-standard-result] .dojo-finish-crumb .dojo-back { background:transparent; border-color:transparent; }
+.dojo-finish-r6[data-dojo-standard-result] .dojo-finish-crumb .dojo-back:focus-visible { border-color:var(--dojo-accent); }
+/* Match the adopted disclosure's fixed shell. Longer real records scroll inside it. */
+.dojo-finish-r6[data-dojo-standard-result] .dojo-r6-result-details {
+  --dojo-finish-detail-height: clamp(124px, 20vh, 170px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Older WebViews keep the native immediate disclosure if they lack this pseudo-element. */
+  .dojo-finish-r6[data-dojo-standard-result] .dojo-r6-result-details::details-content {
+    opacity: 0;
+    transform: translateY(-.2em);
+    transition: opacity .16s ease-out, transform .16s ease-out, content-visibility .16s allow-discrete;
+  }
+  .dojo-finish-r6[data-dojo-standard-result] .dojo-r6-result-details[open]::details-content {
+    opacity: 1;
+    transform: none;
+  }
+}
+.dojo-result-key-rail { display:grid; gap:3px; margin:0; padding:0; list-style:none; }
+.dojo-result-key-rail > .dojo-key-status {
+  height:auto; min-height:24px; border:0; border-bottom:2px solid var(--dojo-border-strong);
+  border-radius:0; background:transparent; color:var(--lv-text); box-shadow:none; font-size:clamp(10px,1vw,13px);
+}
+.dojo-result-key-rail > .dojo-key-status:not([data-state="pending"],[data-state="skipped"]) { color:var(--dojo-accent); border-color:var(--dojo-accent); }
+.dojo-result-key-rail > .dojo-key-status[data-state="skipped"] { border-bottom-style:dashed; }
+.dojo-result-key-rail > .dojo-key-status[data-current="true"] { font-weight:750; text-decoration:underline; text-underline-offset:2px; }
+.dojo-result-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px 12px; margin:0 0 5px; }
+.dojo-result-facts dt { color:var(--dojo-muted); }
+.dojo-result-facts dd { margin:0; }
+.dojo-finish-r6[data-dojo-standard-result] > .dojo-actions > button { border-radius:3px; }
+.dojo-finish-r6[data-dojo-standard-result] > .dojo-actions > button:first-child { min-height:40px; }
+@media (max-height:730px) {
+ .dojo-finish-r6[data-dojo-standard-result] { gap:9px; }
+ .dojo-finish-r6[data-dojo-standard-result] > .dojo-actions > button:first-child { min-height:34px; }
+}
+@media (max-width: 600px) {
+  .dojo-finish-r6 .dojo-finish-columns { grid-template-columns: minmax(0,1fr); }
+}
+
+/* Narrow Jazz shelf: all six rows (12 real lessons), the title and variant
+   controls fit without spending a second row on the subtitle. */
+@media (min-width:700px) and (max-height:735px) {
+ .dojo .dojo-builtin-page[data-r6-category="jazz-progressions"] .dojo-jazz-group { margin-top:4px; }
+ .dojo .dojo-builtin-page:is([data-r6-category="jazz-progressions"],[data-catalogue-group="jazz-progressions"]) .dojo-jazz-group > h2 {
+   display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 10px; margin-block:2px 3px; font-size:14px;
+ }
+ .dojo .dojo-builtin-page:is([data-r6-category="jazz-progressions"],[data-catalogue-group="jazz-progressions"]) .dojo-jazz-group > h2 small {
+   display:inline; margin:0; line-height:1.2;
+ }
+ .dojo .dojo-builtin-page:is([data-r6-category="jazz-progressions"],[data-catalogue-group="jazz-progressions"]) .dojo-jazz-group > .dojo-list {
+   row-gap:1px;
+ }
+ .dojo .dojo-builtin-page:is([data-r6-category="jazz-progressions"],[data-catalogue-group="jazz-progressions"]) .dojo-jazz-group > .dojo-list > .dojo-jazz-card {
+   padding-block:1px 2px; row-gap:1px;
+ }
+}
+
+/* R6 short, wide Today desk: keep the whole 128px keyboard and the unscaled
+   Grand Staff while sharing the vertical space under the adopted app header. */
+@media (min-width: 1051px) and (max-width: 1350px) and (max-height: 735px) {
+ .dojo[data-dojo-screen="practice"]:not([data-practice-frame]) > .dojo-practice:has(> .dojo-keyboard) {
+   min-height: 0;
+   grid-template-rows:42px minmax(174px,1fr) 226px 160px;
+ }
+ .dojo[data-dojo-screen="practice"]:not([data-practice-frame]) > .dojo-practice > .dojo-center {
+   gap:3px;
+   padding-block:1px;
+ }
+ .dojo[data-dojo-screen="practice"]:not([data-practice-frame]) > .dojo-practice > .dojo-keyboard {
+   gap:5px;
+   padding-block:4px 5px;
+ }
+}

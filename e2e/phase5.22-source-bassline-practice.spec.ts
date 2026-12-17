@@ -127,6 +127,7 @@ test("Source Bassline levels and reference-only History stay overflow-safe at 32
   // The save moves to the next window — or wraps back to the first one after the last (P23-63).
   await expect(panel.getByTestId("source-bassline-range")).toHaveText(/^(1〜2|5〜6)小節$/);
   await expect(panel.getByTestId("source-bassline-history")).toBeVisible();
+  await panel.getByTestId("bassline-history-fold").click();
   await expect(panel.getByTestId("source-bassline-history")).toContainText(/元ライン（単音化）/);
 
   // A wide window at a slow tempo: the phrase still plays, and a take with no microphone permission fails honestly
@@ -135,6 +136,7 @@ test("Source Bassline levels and reference-only History stay overflow-safe at 32
   await page.keyboard.press("Enter");
   await expect(eightBars).toHaveAttribute("aria-pressed", "true");
   await page.waitForTimeout(250);
+  await panel.getByTestId("bassline-sound-fold").click();
   await panel.getByTestId("chord-context-effective-bpm").fill("31");
   await page.getByTestId("bassline-conditions").click();
   await expect(panel).toBeHidden();
@@ -224,4 +226,23 @@ test("a MIDI without bass shows no source-bassline row, a MIDI with bass shows t
   await openFold(page, "correction-save-advanced-toggle");
   await expect(withBass.getByTestId("source-bassline-capture-panel")).toBeVisible();
   await expect(withBass.getByTestId("source-bassline-switch")).toBeVisible();
+  await withBass.getByTestId("source-bassline-open").click();
+  const sheet = page.getByRole("dialog", { name: "元のベースライン", exact: true });
+  await expect(sheet).toBeVisible();
+  const pitch = sheet.getByTestId("source-bassline-pitch").first();
+  await expect(pitch).toBeVisible();
+  const original = await pitch.getAttribute("aria-label");
+  await pitch.scrollIntoViewIfNeeded();
+  const pos = (await pitch.boundingBox())!;
+  await page.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2);
+  await page.mouse.down();
+  await expect(pitch).toHaveAttribute("aria-pressed", "true");
+  await page.mouse.move(pos.x + pos.width / 2, pos.y + pos.height / 2 - 12, { steps: 3 });
+  await page.mouse.up();
+  await expect(pitch).not.toHaveAttribute("aria-label", original!);
+  await sheet.getByRole("button", { name: "元の音に戻す" }).click();
+  await expect(pitch).toHaveAttribute("aria-label", original!);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(withBass.getByTestId("source-bassline-open")).toBeFocused();
 });

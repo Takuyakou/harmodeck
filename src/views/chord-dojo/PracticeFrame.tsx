@@ -1,10 +1,12 @@
 import {displayDegreeLabel, displayDegreeList} from '../../ui/chordText';
-import {Fragment,useId,useState,type CSSProperties,type ReactNode} from 'react';
+import {Children,Fragment,useId,useLayoutEffect,useRef,useState,type CSSProperties,type ReactNode} from 'react';
 import {degreeFunctionKinds} from '../../domain/earPractice/degreeFunction';
 import {Volume2} from 'lucide-react';
 import {openMidiPanel} from '../../liveMidi/midiPanel';
 import {DojoBackButton} from './DojoBackButton';
+import {KeysMiniRoll,KeysStudioCover} from './KeysStudioArt';
 import {ChordName} from '../../components/ChordName';
+import './dojoProgressionStageR6.css';
 
 /**
  * The parts the four practice screens of 定番の進行 share (the standard progressions, their random key, Original Practice, Jazz Progressions):
@@ -35,7 +37,10 @@ export function PracticeHead({backLabel,onBack,kind,title,degrees,degreesTestId,
 }){
  return <div className="dojo-endless-head dojo-practice-head">
   <DojoBackButton label={backLabel} onBack={onBack}/>
-  <div className="dojo-endless-name"><span>{kind}</span><b >{title}</b>{degrees?<i data-testid={degreesTestId}>{displayDegreeList(degrees)}</i>:null}</div>
+  <div className="keys-studio-title">
+   <KeysStudioCover family={kind.includes('ドリル')?'drill':kind.includes('ガイド')?'guide':'dojo'}/>
+   <div className="dojo-endless-name"><span>{kind}</span><b >{title}</b>{degrees?<i data-testid={degreesTestId}>{displayDegreeList(degrees)}</i>:null}</div>
+  </div>
   <StageIndicator stages={stages}/>
   <div className="dojo-endless-stats" aria-label={progressLabel}>{progress}</div>
   {extra}
@@ -44,23 +49,48 @@ export function PracticeHead({backLabel,onBack,kind,title,degrees,degreesTestId,
  </div>;
 }
 
+/** A horizontal strip on crowded desks. Moving the live card pans only this strip (never main or the keyboard). */
+export function PracticeCardStrip({children,currentIndex,sourceKey,className=''}:{children:ReactNode;currentIndex:number;sourceKey?:string;className?:string}){
+ const strip=useRef<HTMLDivElement>(null);
+ const count=Children.count(children);
+ useLayoutEffect(()=>{
+  const row=strip.current,card=row?.children.item(currentIndex);
+  if(!row||!card||row.scrollWidth<=row.clientWidth)return;
+  const bounds=row.getBoundingClientRect(),windowLeft=bounds.left+row.clientLeft,windowRight=windowLeft+row.clientWidth;
+  const target=card.getBoundingClientRect();
+  if(target.left<windowLeft)row.scrollLeft+=target.left-windowLeft;
+  else if(target.right>windowRight)row.scrollLeft+=target.right-windowRight;
+ },[currentIndex,sourceKey,count]);
+ return <div className={className} data-r6-card-strip="" ref={strip} role="group" aria-label="進行のコード">{children}</div>;
+}
+
+/** Standalone shape/registered prompts reuse the on-screen pitch marks, never the hidden target. */
+export function PracticePromptRoll({pitches}:{pitches:readonly number[]}){
+ return <span className="dojo-r6-prompt-roll"><KeysMiniRoll pitches={pitches}/></span>;
+}
+
 /** One card of the progression: the degree (small, above), the chord (large), the notes of the two hands when there are any. */
-export function PracticeCard({degree,name,notes,state,hint,playing,sound=true,mark,flags,status,label,onPress,disabled,extra,testId,degreeTestId,nameTestId,notesTestId,fn,fnBorrowed,className}:{
- degree?:ReactNode;name:ReactNode;notes?:ReactNode;state:'done'|'current'|'todo';hint?:boolean;playing?:boolean;sound?:boolean;mark?:ReactNode;flags?:ReactNode;
+export function PracticeCard({degree,name,notes,state,hint,playing,sound=true,mark,nameMark,flags,status,label,onPress,disabled,extra,testId,degreeTestId,nameTestId,notesTestId,fn,fnBorrowed,className,rollPitches,rollBeats,roll}:{
+ degree?:ReactNode;name:ReactNode;notes?:ReactNode;state:'done'|'current'|'todo';hint?:boolean;playing?:boolean;sound?:boolean;mark?:ReactNode;nameMark?:ReactNode;flags?:ReactNode;
  status?:ReactNode;label:string;onPress:()=>void;disabled?:boolean;extra?:Record<string,string|boolean|undefined>;testId?:string;degreeTestId?:string;nameTestId?:string;notesTestId?:string;
  fn?:'T'|'SD'|'SDm'|'D';fnBorrowed?:boolean;
  /** CARD-01: a screen's own class for its sizes (the Harmony Lab's `hl-card`); the look stays the shared card's. */
- className?:string;
+ className?:string;rollPitches?:readonly number[];rollBeats?:number;
+ /** Optional exact timing artwork from an answer-visible performance card. */
+ roll?:ReactNode;
 }){
  const fnName=fn==='T'?'トニック':fn==='SD'?'サブドミナント':fn==='SDm'?'サブドミナントマイナー':fn==='D'?'ドミナント':'';
- return <button type="button" className={className} onClick={onPress} disabled={disabled} aria-label={fnName?`${label} ${fnName}`:label} data-state={state} data-hint={hint||undefined} data-playing={playing||undefined} data-fn={fn||undefined} data-fn-borrowed={fnBorrowed||undefined} data-testid={testId} {...extra}>
+ const chordName=<strong className="dojo-endless-chord" data-testid={nameTestId}>{typeof name === "string" ? <ChordName label={name} /> : name}</strong>;
+ return <button type="button" className={className} onClick={onPress} disabled={disabled} aria-label={fnName?`${label} ${fnName}`:label} data-state={state} data-hint={hint||undefined} data-playing={playing||undefined} data-fn={fn||undefined} data-fn-borrowed={fnBorrowed||undefined} data-keys-roll={roll || rollPitches?.length ? "true" : undefined} data-testid={testId} {...extra}>
   {sound?<Volume2 className="dojo-card-sound" size={16} aria-hidden="true"/>:null}
   {mark}
   <span className="dojo-card-degree-row"><small className="dojo-endless-degree" data-testid={degreeTestId}>{typeof degree === "string" ? displayDegreeLabel(degree) : degree}</small>{fn?<span className="dojo-card-fn" aria-hidden="true">{fn}</span>:null}</span>
-  <strong className="dojo-endless-chord" data-testid={nameTestId}>{typeof name === "string" ? <ChordName label={name} /> : name}</strong>
+  {nameMark?<span className="dojo-card-name-row">{chordName}{nameMark}</span>:chordName}
   {status?<small className="dojo-card-status">{status}</small>:null}
   {notes?<span className="dojo-original-notes" data-testid={notesTestId}>{notes}</span>:null}
   {flags}
+  {roll??(rollPitches?.length?<KeysMiniRoll pitches={rollPitches} beats={rollBeats}/>:null)}
+  {rollBeats!==undefined&&Number.isFinite(rollBeats)&&rollBeats>0?<small className="dojo-r6-card-beats" aria-hidden="true">{Number(rollBeats.toFixed(2))}拍</small>:null}
  </button>;
 }
 

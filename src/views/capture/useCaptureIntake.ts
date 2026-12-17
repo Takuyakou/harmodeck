@@ -24,7 +24,8 @@ import {
   waitForNextPaint,
   type CaptureAnalysisProgressStage,
 } from "./captureRuntime";
-import { clearCaptureSession, useCaptureSession } from "./captureSessionStore";
+import { captureSessionStore, clearCaptureSession, useCaptureSession } from "./captureSessionStore";
+import { captureEntryErrorText } from "./captureReadError";
 
 /**
  * Capture intake: choosing, dropping and reading MIDI, the pre-analysis session,
@@ -103,6 +104,15 @@ export function useCaptureIntake({
   const onTextDropRef = useRef(onTextDrop);
   onTextDropRef.current = onTextDrop;
 
+  const reportReadError = useCallback((message: string) => {
+    const localized = captureEntryErrorText(message);
+    setIntakeError(localized);
+    // The empty MIDI entry has its own persistent alert and Retry action. Other workspaces still need a notice.
+    if (inputModeRef.current !== "midi" || !appendDropsRef.current || captureSessionStore.getState().preAnalysisSession) {
+      setToast(localized, "error");
+    }
+  }, [setToast]);
+
   const analyzeMidiBytesWithToast = useCallback(
     async (
       bytes: Uint8Array,
@@ -159,8 +169,7 @@ export function useCaptureIntake({
         setAnalysisProgress(undefined);
         const issue = intake.issues[0];
         const message = issue?.message ?? copy.toast.midiReadFailed;
-        setIntakeError(message);
-        setToast(message, "error");
+        reportReadError(message);
         return;
       }
       setIntakeError(undefined);
@@ -190,7 +199,7 @@ export function useCaptureIntake({
       onAnalysisResetRef.current();
       setAnalysisProgress(undefined);
       if (intake.issues.length) {
-        setToast(intake.issues[0].message);
+        setToast(captureEntryErrorText(intake.issues[0].message));
       }
     },
     [
@@ -199,6 +208,7 @@ export function useCaptureIntake({
       copy.toast.midiReadFailed,
       analyzeMidiBytesWithToast,
       preAnalysisSession,
+      reportReadError,
       setToast,
     ],
   );
@@ -232,11 +242,10 @@ export function useCaptureIntake({
         if (!live()) return;
         setAnalysisProgress(undefined);
         const message = error instanceof Error ? error.message : copy.toast.midiReadFailed;
-        setIntakeError(message);
-        setToast(message, "error");
+        reportReadError(message);
       }
     },
-    [copy.toast.midiDropInvalid, copy.toast.midiReadFailed, prepareMidiInputs, setToast],
+    [copy.toast.midiDropInvalid, copy.toast.midiReadFailed, prepareMidiInputs, reportReadError, setToast],
   );
 
   const analyzeDroppedFile = useCallback(
@@ -266,11 +275,10 @@ export function useCaptureIntake({
         if (!live()) return;
         setAnalysisProgress(undefined);
         const message = error instanceof Error ? error.message : copy.toast.midiReadFailed;
-        setIntakeError(message);
-        setToast(message, "error");
+        reportReadError(message);
       }
     },
-    [copy.toast.midiDropInvalid, copy.toast.midiReadFailed, prepareMidiInputs, setToast],
+    [copy.toast.midiDropInvalid, copy.toast.midiReadFailed, prepareMidiInputs, reportReadError, setToast],
   );
 
   function dropLabel(names: readonly string[]): string {
@@ -463,6 +471,17 @@ export function useCaptureIntake({
     void requestDrop({ kind: "files", files: midiFiles });
   }
 
+  // Cancel only while the initial MIDI input is awaiting bytes or its
+  // first parse frame. Late native and browser read completions are ignored.
+  function cancelInitialMidiRead() {
+    const session = captureSessionStore.getState();
+    if (analysisProgress !== "reading" || session.preAnalysisSession || session.completedAnalysisSummary || session.sourcePath) return false;
+    intakeRunRef.current += 1;
+    setIsDraggingMidi(false);
+    setAnalysisProgress(undefined);
+    return true;
+  }
+
   const dropHandlers = {
     onDragEnter: handleDragEnter,
     onDragOver: handleDragOver,
@@ -482,6 +501,7 @@ export function useCaptureIntake({
     setCompletedAnalysisSummary,
     intakeError,
     analysisProgress,
+    cancelInitialMidiRead,
     analysisRunGeneration,
     analyzeMidiBytesWithToast,
     chooseMidi,

@@ -144,6 +144,15 @@ test("C6: four widths stay inside the window, axe is clean and the keys still wo
       expect(entry.row.right).toBeLessThanOrEqual(box.view.right + 1);
     }
     expect(box.body.scroll).toBeLessThanOrEqual(box.body.client + 1);
+
+    const nav = page.getByRole("navigation", { name: "設定の欄" });
+    const navBox = (await nav.boundingBox())!;
+    const contentBox = (await page.locator(".lv-settings-content").boundingBox())!;
+    if (size.width === 768) {
+      expect(navBox.y + navBox.height).toBeLessThanOrEqual(contentBox.y + 1);
+    } else if (size.width === 1440) {
+      expect(navBox.x + navBox.width).toBeLessThanOrEqual(contentBox.x + 1);
+    }
     await page.screenshot({ path: `p89-generated/p23-26/settings-${size.width}x${size.height}.png`, fullPage: true });
   }
 
@@ -174,4 +183,93 @@ test("C6: four widths stay inside the window, axe is clean and the keys still wo
   await page.locator('nav[aria-label="設定の欄"]').getByRole("button", { name: "データ" }).focus();
   await page.keyboard.press("Enter");
   await expect(page.locator('nav[aria-label="設定の欄"]').getByRole("button", { name: "データ" })).toHaveAttribute("aria-current", "true");
+});
+
+test("Settings preserves the shared main menu and global search separately from its own section index", async ({ page }) => {
+  for (const [width, height] of [[1440, 900], [768, 640]] as const) {
+    await page.setViewportSize({ width, height });
+    await openApp(page);
+    await openSettings(page);
+    const view = page.getByTestId("settings-view");
+    const appNav = page.getByRole("navigation", { name: "メインメニュー" });
+    const sectionNav = view.getByRole("navigation", { name: "設定の欄" });
+    await expect(appNav.locator('[data-nav="home"]')).toBeVisible();
+    await expect(appNav.locator('[data-nav="settings"]')).toHaveAttribute("aria-current", "page");
+    await expect(sectionNav.getByRole("button")).toHaveCount(4);
+    await expect(view.locator('[data-titlebar-search]')).toHaveCount(0);
+    await page.locator('[data-titlebar-search]').click();
+    await expect(page.getByTestId("command-palette-input")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("command-palette-input")).toHaveCount(0);
+    await expect(view).toBeVisible();
+    const local = sectionNav.getByRole("button", { name: "MIDI 入力" });
+    await local.click();
+    await expect(local).toHaveAttribute("aria-current", "true");
+    await expect(appNav.locator('[data-nav="settings"]')).toHaveAttribute("aria-current", "page");
+  }
+});
+
+test("the local Settings index stays visible and brings each heading below it", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openApp(page);
+  await openSettings(page);
+
+  const nav = page.getByRole("navigation", { name: "設定の欄" });
+  for (const name of ["データ", "このアプリについて", "MIDI 入力", "表示"]) {
+    const item = nav.getByRole("button", { name, exact: true });
+    await item.click();
+    await expect(item).toHaveAttribute("aria-current", "true");
+    const navBox = (await nav.boundingBox())!;
+    const headingBox = (await page.getByRole("heading", { name, exact: true }).boundingBox())!;
+    expect(navBox.y).toBeGreaterThan(0);
+    expect(headingBox.y).toBeGreaterThanOrEqual(navBox.y + navBox.height - 1);
+    expect(headingBox.y).toBeLessThan(280);
+  }
+  await expect(page.locator('[data-nav="settings"]')).toHaveAttribute("aria-current", "page");
+});
+
+test("MIDI input reveals a clipped device name on focus without adding a separate visible control", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openApp(page, "?p12=midi&longMidiName");
+  await page.evaluate(async () => {
+    await (window as typeof window & { __p12Midi: { connect: () => Promise<void> } }).__p12Midi.connect();
+  });
+  await openSettings(page);
+  await page.getByRole("navigation", { name: "設定の欄" }).getByRole("button", { name: "MIDI 入力" }).click();
+  const caption = page.locator(".lv-settings-midi-device-caption");
+  const names = page.getByTestId("settings-midi-status");
+  await expect(names).toHaveAttribute("data-midi-kind", "connected");
+  await expect(caption).toHaveAttribute("tabindex", "0");
+  await expect(caption).toContainText("Long MIDI controller port");
+  await page.keyboard.press("Tab");
+  await caption.focus();
+  const tip = caption.locator(".lv-tip");
+  await expect(tip).toBeVisible();
+  await expect(tip).toHaveAttribute("data-tip", /Long MIDI controller port/);
+  await expect(page.getByTestId("settings-midi-keys").locator("[data-midi]")).toHaveCount(88);
+  await assertNoHorizontalOverflow(page);
+});
+
+test("the two recovery notices open Settings Data without performing an import or restore", async ({ page }) => {
+  for (const [kind, viewport] of [
+    ["no-backups", { width: 768, height: 640 }],
+    ["quarantine", { width: 1440, height: 900 }],
+  ] as const) {
+    await page.setViewportSize(viewport);
+    await openApp(page, "?p12=no-midi");
+    await expect(page.getByTestId("startup-loading")).toHaveCount(0);
+    await page.evaluate((mode) => {
+      (window as typeof window & { __startupDataCase: (value: typeof mode) => void }).__startupDataCase(mode);
+    }, kind);
+    await page.getByRole("button", { name: "設定のデータを開く" }).click();
+    const settings = page.getByTestId("settings-view");
+    await expect(settings).toBeVisible();
+    await expect(settings.getByRole("heading", { name: "データ", exact: true })).toBeFocused();
+    await expect(settings.getByRole("button", { name: "データ", exact: true })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(settings.getByRole("button", { name: "JSONを読み込む" })).toBeEnabled();
+    await expect(page.locator('#settings-import-mode')).toHaveValue("merge");
+  }
 });

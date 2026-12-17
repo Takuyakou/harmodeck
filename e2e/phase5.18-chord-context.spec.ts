@@ -44,8 +44,8 @@ test("P5.18 production default is keyboard-operable without 320px overflow", asy
   expect(scrollContract.outerOverflowY).toEqual(["clip", "clip", "clip"]);
   expect(scrollContract.rootHeight).toBe(scrollContract.viewportHeight);
   expect(scrollContract.mainOverflowY).toBe("auto");
-  expect(scrollContract.mainCanScroll).toBe(true);
-  expect(scrollContract.mainScrollTop).toBeGreaterThan(0);
+  if (scrollContract.mainCanScroll) expect(scrollContract.mainScrollTop).toBeGreaterThan(0);
+  else await expect(degree.getByTestId("bp-lane")).toBeInViewport({ ratio: 1 });
 
   await openBassPractice(page, "リズム");
   const rhythm = page.getByTestId("rhythm-echo-view");
@@ -71,6 +71,7 @@ test("P5.18 production default is keyboard-operable without 320px overflow", asy
   await conditions.click();
   const panel = page.getByRole("dialog", { name: "コード進行のベースの条件" });
   await expect(panel).toBeVisible();
+  await panel.getByTestId("bassline-sound-fold").click();
   const listenMode = panel.getByTestId("chord-context-listen-mode");
   await expect(listenMode).toHaveValue("bass-and-chords");
   await expect(listenMode).toContainText("ベースのみ");
@@ -130,6 +131,12 @@ test("P5.18 remains operable with reduced motion and an effective 200% scale", a
   await page.getByTestId("bassline-conditions").click();
   const panel = page.getByRole("dialog", { name: "コード進行のベースの条件" });
   await expect(panel).toBeVisible();
+  const soundFold = panel.getByTestId("bassline-sound-fold");
+  const tempo = panel.getByTestId("chord-context-tempo");
+  await expect(tempo).toBeHidden();
+  await expect(panel).toBeInViewport({ ratio: 0.98 });
+  await soundFold.press("Enter");
+  await expect(tempo).toBeVisible();
   await panel.getByTestId("chord-context-bpm-plus-four").click();
   await expect(panel.getByTestId("chord-context-effective-bpm")).toHaveValue("124");
   await page.getByTestId("bassline-conditions").click();

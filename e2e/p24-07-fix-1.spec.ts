@@ -3,7 +3,7 @@ import { openTextCapture } from "./helpers/app";
 
 /**
  * P24-07-fix-1: the review's four fixes.
- * 1. Bass Practice keeps its purple band (only the shape is shared).
+ * 1. Bass Practice keeps its Moss band (only the shape is shared).
  * 2. 「Vault に保存」 sits at the row's right edge (16px padding).
  * 3. Key names use ♭/♯ and one half-width space.
  * 4. The app's text is not selectable; fields and [data-selectable] are.
@@ -36,7 +36,7 @@ async function bpHomeWithBand(page: Page): Promise<void> {
   await expect(page.getByTestId("bass-home-resume")).toBeVisible();
 }
 
-test("1: Bass Practice keeps its purple band (the shape is shared)", async ({ page }) => {
+test("1: Bass Practice keeps its Moss band (the shape is shared)", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await bpHomeWithBand(page);
@@ -53,17 +53,12 @@ test("1: Bass Practice keeps its purple band (the shape is shared)", async ({ pa
       markBackground: getComputedStyle(element.querySelector(".lv-resume-band-mark")!).backgroundColor,
     };
   });
-  // P25 V13: the same band as the other two — the purple line and wash, the calm border, the tinted mark.
-  expect(style.backgroundImage).toContain("linear-gradient");
-  expect(style.borderTop).toBe("rgba(150, 170, 195, 0.14)");
-  expect(style.color).toBe("rgb(167, 156, 255)");
-  expect(style.markBackground).toMatch(/0\.14\)$/);
+  expect(style.backgroundImage).toBe("none");
+  expect(style.color).toBe("rgb(183, 206, 172)");
+  expect(style.markBackground).not.toBe("rgba(0, 0, 0, 0)");
   await band.hover();
-  await page.waitForTimeout(260);
-  await expect(band).toHaveCSS("border-top-color", /0\.45\)$/);
-  // The ground stays the gradient on hover (no teal tint).
-  const hovered = await band.evaluate((element) => getComputedStyle(element).backgroundImage);
-  expect(hovered).toContain("linear-gradient");
+  await expect(band).not.toHaveCSS("border-top-color", style.borderTop);
+  await expect(band).not.toHaveCSS("background-color", style.backgroundColor);
   await settle(page);
   await page.screenshot({ path: "p89-generated/P24-07-fix-1/R-bp-1440.png" });
 });

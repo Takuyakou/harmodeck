@@ -150,8 +150,8 @@ test("P23-47 Lv1 5/20: the title stays on one line and the restart dialog pauses
   await expect(page.getByTestId("level-restart-cancel")).toBeFocused();
   const dialog = await dialogGeometry(page);
   expect(dialog.background).not.toBe("rgba(0, 0, 0, 0)");
-  expect(dialog.background).toBe("rgb(17, 27, 42)");
-  expect(dialog.confirmBackground).toBe("rgb(17, 27, 42)");
+  expect(dialog.background).toBe("rgb(34, 43, 38)");
+  expect(dialog.confirmBackground).toBe("rgb(34, 43, 38)");
   expect(dialog.confirmBorder).toBe("rgb(138, 106, 52)");
   expect(dialog.confirmColor).toBe("rgb(230, 189, 116)");
   expect(dialog.continueBackground).toBe("rgba(0, 0, 0, 0)");
@@ -231,7 +231,7 @@ test("P23-47 768: the Lv1 title, controls and dialog do not overlap or scroll si
   await expect(page.getByTestId("level-restart-title")).toBeVisible();
   await expect(page.getByTestId("level-restart-body")).toContainText("5 / 20問目");
   const narrow = await dialogGeometry(page);
-  expect(narrow.background).toBe("rgb(17, 27, 42)");
+  expect(narrow.background).toBe("rgb(34, 43, 38)");
   expect(narrow.panelLeft).toBeGreaterThanOrEqual(16);
   expect(narrow.panelRight).toBeLessThanOrEqual(narrow.viewportWidth - 16);
   expect(narrow.continueHeight).toBeGreaterThanOrEqual(40);
@@ -265,8 +265,8 @@ test("P23-47 Lv8 free practice restart returns to the first material and keeps t
   await expect(page.getByTestId("level-restart-cancel")).toBeFocused();
   await expect(page.getByTestId("level-restart-confirm")).toHaveText("Lv8の自由練習を最初から");
   const practiceDialog = await dialogGeometry(page);
-  expect(practiceDialog.background).toBe("rgb(17, 27, 42)");
-  expect(practiceDialog.confirmBackground).toBe("rgb(17, 27, 42)");
+  expect(practiceDialog.background).toBe("rgb(34, 43, 38)");
+  expect(practiceDialog.confirmBackground).toBe("rgb(34, 43, 38)");
   expect(practiceDialog.confirmBorder).toBe("rgb(138, 106, 52)");
   await page.screenshot({ path: `${ASSETS}/lv8-restart-dialog-1440.png`, fullPage: true });
   await page.getByTestId("level-restart-confirm").click();

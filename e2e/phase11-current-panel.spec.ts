@@ -46,7 +46,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [960, 1032], [768, 640
     const boxes = await slots.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().y));
     expect(Math.max(...boxes) - Math.min(...boxes)).toBeLessThanOrEqual(1);
     const panelBox = (await panel.boundingBox())!;
-    expect(movementBox.y + movementBox.height).toBeLessThanOrEqual(panelBox.y + panelBox.height - 12);
+    expect(movementBox.y + movementBox.height).toBeLessThanOrEqual(panelBox.y + panelBox.height - (width === 768 ? 6 : 12));
     for (const hand of ["left", "right"]) {
       const card = panel.getByTestId(`voicing-loop-${hand}-hand`);
       // P23-20 L1: five slot cards (finger name, note, chord tone) and the 「おすすめ」 badge.
@@ -78,6 +78,11 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [960, 1032], [768, 640
     await page.getByTestId("voicing-loop-shape-button").click();
     await expect(details).toBeVisible();
     await page.screenshot({ path: join(output, `${width}-open.png`), fullPage: true });
+    if (width === 768) {
+      // The compact sheet covers the source switch.
+      await page.keyboard.press("Escape");
+      await expect(details).toHaveCount(0);
+    }
     await page.getByRole("radio", { name: "元MIDI", exact: true }).click();
     await expect(details).toHaveCount(0);
     await expect(movement).toBeVisible();

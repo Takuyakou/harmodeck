@@ -6,7 +6,7 @@ test("VL-12 Space shortcut respects native controls and keeps keyboard focus vis
   if (await nav.isVisible()) await nav.click();
   else {
     await page.locator('[data-nav="chord-dojo"]').click();
-    await page.getByRole("tab", { name: "Voicing Loop" }).click();
+    await page.locator('[data-nav="voicing-loop"]').click();
   }
   const workspace = page.getByTestId("voicing-loop-workspace");
   await workspace.locator("#voicing-loop-count-in").selectOption("0");
@@ -41,7 +41,7 @@ test("VL-12 the practice has no BPM field of its own; the header's 共通 BPM is
   if (await nav.isVisible()) await nav.click();
   else {
     await page.locator('[data-nav="chord-dojo"]').click();
-    await page.getByRole("tab", { name: "Voicing Loop" }).click();
+    await page.locator('[data-nav="voicing-loop"]').click();
   }
   // P23-32 K4: the scrub field left this screen; the header's 共通 BPM is the field that applies now.
   await expect(page.locator("#voicing-loop-bpm")).toHaveCount(0);
@@ -75,7 +75,7 @@ test("VL-12 transport rows fit vertically at desktop viewports and scaling", asy
     if (await nav.isVisible()) await nav.click();
     else {
       await page.locator('[data-nav="chord-dojo"]').click();
-      await page.getByRole("tab", { name: "Voicing Loop" }).click();
+      await page.locator('[data-nav="voicing-loop"]').click();
     }
     await page.evaluate((scale) => { document.documentElement.style.zoom = String(scale); }, zoom);
     // P23-32 K4: the bar is one row, so the row to check is the primary one.
@@ -106,7 +106,7 @@ test("P11 current hand cards keep fingering information with compact Next Move",
     if (await nav.isVisible()) await nav.click();
     else {
       await page.locator('[data-nav="chord-dojo"]').click();
-      await page.getByRole("tab", { name: "Voicing Loop" }).click();
+      await page.locator('[data-nav="voicing-loop"]').click();
     }
     await page.evaluate((scale) => { document.documentElement.style.zoom = String(scale); }, zoom);
     const strip = page.getByTestId("voicing-loop-next-move");

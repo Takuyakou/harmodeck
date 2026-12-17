@@ -1,0 +1,113 @@
+/* Chord Dojo's daily practice and personal library share the right rail.
+   Size by the rail itself, including when the detailed plan takes the full page. */
+.dojo-home-p20 .dojo-home-p20-sub { container: dojo-side / inline-size; }
+:root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-home-p20-mini {
+  gap:10px; padding:16px 4px;
+}
+.dojo .dojo-home-p20-sub .dojo-home-mini-head {
+  display:flex; align-items:center; gap:8px; flex-wrap:nowrap;
+}
+.dojo .dojo-home-p20-sub .dojo-home-mini-head small {
+  margin-left:auto; flex:0 1 auto; text-align:right; color:var(--lv-text-secondary);
+}
+.dojo .dojo-home-p20-sub .dojo-home-mini-head h3,
+.dojo .dojo-home-p20-sub .dojo-home-link-row h3 {
+  margin:0; font-size:15px; line-height:1.45;
+}
+.dojo .dojo-home-p20-sub .dojo-home-p20-today .dojo-home-mini-head {
+  --sleeve:52px;
+  display:grid; grid-template-columns:calc(var(--sleeve) * 1.34) 1fr;
+  gap:0 6px; align-items:center;
+}
+.dojo .dojo-home-p20-sub .dojo-home-p20-today .dojo-home-mini-head h3 {
+  font-size:17px; align-self:end;
+}
+.dojo .dojo-home-p20-sub .dojo-home-mini-head:has(.dojo-card-primary) small { flex:none; }
+.dojo .dojo-home-p20-sub .dojo-home-p20-today .dojo-home-mini-head small {
+  display:inline-flex; align-self:start; align-items:center; gap:5px; margin:3px 0 0;
+  font-size:12px; line-height:1.4; white-space:nowrap;
+}
+.dojo .dojo-home-p20-sub .dojo-home-mini-head .dojo-r6-sleeve-button {
+  grid-row:span 2; width:100%; height:var(--sleeve); padding:0; border:0; justify-items:start;
+}
+.dojo .dojo-home-p20-sub .dojo-r6-sleeve-button :is(.dojo-r6-sleeve,.dojo-r6-sleeve-face,.dojo-r6-sleeve-disc) {
+  width:var(--sleeve); height:var(--sleeve); inset:0; border:0;
+}
+.dojo .dojo-home-p20-sub .dojo-r6-sleeve-button .dojo-r6-sleeve-disc { left:16%; }
+.dojo .dojo-home-p20-sub .dojo-home-p20-today .dojo-daily-chords {
+  display:flex; flex-wrap:wrap; gap:4px 14px; margin:4px 0 0; align-items:baseline;
+  font:400 clamp(19px,9cqi,30px)/1.25 var(--hd-chord);
+  color:var(--lv-accent); letter-spacing:0;
+}
+.dojo-daily-chords > span:not(.sr-only) { white-space:nowrap; }
+.dojo .dojo-home-p20-sub .dojo-home-today-flows {
+  display:flex; align-items:center; flex-wrap:wrap; gap:4px 16px;
+}
+.dojo .dojo-home-p20-sub .dojo-home-today-flows > div {
+  display:inline-flex; align-items:baseline; gap:5px; white-space:nowrap;
+}
+.dojo .dojo-home-p20-sub .dojo-home-today-flows > div[data-empty],
+.dojo .dojo-home-p20-sub .dojo-home-mini-legend > span[data-empty] { display:none; }
+.dojo .dojo-home-p20-sub :is(.dojo-home-today-flows,.dojo-home-mini-legend) :is(b,span) {
+  font:500 12px/1.5 var(--font-sans); color:var(--lv-text-secondary);
+}
+.dojo .dojo-home-p20-sub :is(.dojo-home-today-flows,.dojo-home-mini-legend) b {
+  font-weight:700; color:var(--lv-text); font-variant-numeric:tabular-nums;
+}
+.dojo .dojo-home-p20-sub .dojo-home-mini-actions {
+  margin:4px 0 0; justify-content:start; gap:10px;
+}
+.dojo .dojo-home-p20-sub .dojo-home-mini-actions button {
+  display:inline-flex; justify-content:center; align-items:center; gap:6px; min-height:34px;
+  white-space:nowrap; font-size:13px; text-decoration:none;
+}
+.dojo .dojo-home-p20-sub .dojo-home-mini-actions .dojo-home-today-start { min-width:44%; padding:0 10px; }
+.dojo .dojo-home-p20-sub .dojo-home-mini-actions .dojo-home-p20-link { color:var(--lv-text-secondary); }
+.dojo .dojo-home-p20-sub .dojo-home-mini-actions .dojo-home-p20-link:is(:hover,:focus-visible) { color:var(--lv-accent); }
+.dojo .dojo-home-mini-actions [aria-expanded=true] svg { transform:rotate(180deg); }
+.dojo .dojo-home-p20-sub .dojo-home-p20-today:has(.dojo-home-p20-today-details) .dojo-home-mini-actions .dojo-home-today-start { min-width:120px; }
+
+/* A single line per key shows practice status. Times appear only for measured keys. */
+:root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-key-status {
+  color:var(--lv-text-secondary); box-shadow:none; border:0; min-width:0; height:auto;
+  gap:4px; padding:0; background:transparent; align-content:start;
+}
+.dojo .dojo-home-p20-sub .dojo-keys { gap:4px; }
+.dojo .dojo-home-p20-sub .dojo-key-status span { order:-1; font:600 12px/1.4 var(--font-sans); }
+.dojo .dojo-home-p20-sub .dojo-key-status small { font:500 10px/1.1 var(--font-sans); }
+.dojo .dojo-home-p20-sub .dojo-key-status[data-state=pending] small { display:none; }
+.dojo .dojo-home-p20-sub .dojo-key-status::before {
+  content:""; width:100%; height:4px; order:0; background:var(--lv-border-strong);
+}
+.dojo .dojo-home-p20-sub .dojo-key-status[data-state=fast]::before { background:var(--lv-accent); }
+.dojo .dojo-home-p20-sub .dojo-key-status[data-state=slow]::before { background:var(--lv-warn, var(--dojo-warn)); }
+.dojo .dojo-home-p20-sub .dojo-key-status[data-state=self]::before { background:var(--lv-text); }
+.dojo .dojo-home-p20-sub .dojo-home-mini-legend { gap:3px 12px; }
+.dojo .dojo-home-p20-sub .dojo-home-mini-legend i { width:6px; height:6px; border-radius:50%; }
+.dojo .dojo-home-p20-sub .dojo-home-mini-legend [data-state=pending] i { background:var(--lv-border-strong); }
+.dojo .dojo-home-p20-sub .dojo-home-mini-legend [data-state=self] i { background:var(--lv-text); }
+
+.dojo .dojo-home-p20-sub .dojo-home-links-pair { gap:0; }
+:root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-home-links-pair .dojo-home-p20-mini { gap:4px; padding-block:13px; }
+.dojo .dojo-home-p20-sub .dojo-home-link-row { display:grid; grid-template-columns:24px 1fr auto auto; align-items:center; gap:8px; }
+.dojo .dojo-home-p20-sub .dojo-home-link-what { padding-left:32px; color:var(--lv-text-secondary); font-size:12px; }
+.dojo .dojo-home-p20-sub .dojo-collection-icon { color:var(--lv-accent); stroke-width:1.5; }
+.dojo .dojo-home-p20-sub .dojo-home-link-count b { font:700 18px/1 var(--lv-font-display); color:var(--lv-text); }
+.dojo .dojo-home-p20-sub .dojo-home-link-count b[data-zero] { color:var(--lv-text-secondary); }
+.dojo .dojo-home-p20-sub .dojo-home-p20-mini:is(:hover,:focus-within) h3 { color:var(--lv-accent); }
+@container dojo-side (max-width:270px) {
+  :root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-home-p20-mini { padding:10px 3px; gap:7px; }
+  :root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-home-links-pair .dojo-home-p20-mini { padding-block:10px; }
+  .dojo .dojo-home-p20-sub .dojo-home-p20-today .dojo-home-mini-head { --sleeve:38px; gap:0 4px; }
+  .dojo .dojo-home-p20-sub .dojo-home-p20-today .dojo-home-mini-head h3 { font-size:13px; }
+  .dojo .dojo-home-p20-sub .dojo-home-p20-today .dojo-home-mini-head small { font-size:11px; margin:0; }
+  .dojo .dojo-home-p20-sub .dojo-home-mini-head,.dojo .dojo-home-p20-sub .dojo-home-link-row { gap:4px; }
+  .dojo .dojo-home-p20-sub .dojo-home-link-what { padding-left:28px; font-size:11px; }
+  .dojo .dojo-home-p20-sub .dojo-home-mini-head h3,.dojo .dojo-home-p20-sub .dojo-home-link-row h3 { font-size:13px; }
+  .dojo .dojo-home-p20-sub .dojo-home-mini-head small { font-size:10px; }
+  .dojo .dojo-home-p20-sub .dojo-home-p20-today .dojo-daily-chords { gap:4px 9px; }
+  .dojo .dojo-home-p20-sub .dojo-home-mini-actions { gap:6px; }
+  .dojo .dojo-home-p20-sub .dojo-home-mini-actions button { font-size:12px; padding-inline:3px; gap:3px; }
+  .dojo .dojo-home-p20-sub .dojo-keys { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
+  .dojo .dojo-home-p20-sub .dojo-home-today-flows { column-gap:10px; }
+}

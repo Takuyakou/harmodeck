@@ -3,13 +3,13 @@ import { expect, type Page } from "@playwright/test";
 import { openApp, openBassPractice } from "./app";
 
 /** Public synthetic notes only; no private MIDI or production library access. */
-export async function openSyntheticBass(page: Page, accompaniment = true, songs = 1) {
-  await page.addInitScript(({ accompaniment, songs }) => {
+export async function openSyntheticBass(page: Page, accompaniment = true, songs = 1, bars = 8) {
+  await page.addInitScript(({ accompaniment, songs, bars }) => {
     const makeSong = (i: number) => ({
       id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
       title: i ? "合成ベース B" : "合成ベース A", favorite: false,
       createdAt: "2026-10-09T00:00:00.000Z", bpm: 120,
-      meter: { numerator: 4, denominator: 4 }, lengthBeats: 32, transposeOctaves: 0,
+      meter: { numerator: 4, denominator: 4 }, lengthBeats: bars * 4, transposeOctaves: 0,
       bass: [28, 33, 38, 28].map((pitch, startBeat) => ({ pitch, startBeat, durationBeats: .5, velocity: .7 }))
         .concat(Array.from({ length: 24 }, (_, j) => ({ pitch: 34, startBeat: 8 + j, durationBeats: .5, velocity: .7 }))),
       accompaniment: accompaniment ? [{ trackLabel: "合成伴奏", notes: [{ pitch: 60, startBeat: 0, durationBeats: 32, velocity: .5 }] }] : [],
@@ -21,7 +21,7 @@ export async function openSyntheticBass(page: Page, accompaniment = true, songs 
       songs: Array.from({ length: songs }, (_, i) => makeSong(i)),
       settings: { timingToleranceMs: 70, octaveCountsAsCorrect: true, autoLatencyCorrection: true, defaultWindowBars: 2, defaultTempoPercent: 100 },
     }));
-  }, { accompaniment, songs });
+  }, { accompaniment, songs, bars });
   await openApp(page);
   await page.locator('[data-nav="bass-practice"]').click();
   await openBassPractice(page, "MIDI のベースライン");
@@ -40,6 +40,10 @@ export async function syntheticMicrophone(page: Page, mistakes = false, failFirs
     localStorage.setItem("loop-vault:bass-practice-record-channel:v1", "left");
     let attack = () => {};
     const NativeContext = AudioContext;
+    // Capture validates available inputs before starting the synthetic stream.
+    Object.defineProperty(navigator.mediaDevices, "enumerateDevices", {
+      value: async () => [{ kind: "audioinput", deviceId: "public-synthetic-bass", label: "合成録音入力", groupId: "" }],
+    });
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", { value: async (constraints?: MediaStreamConstraints) => {
       diagnostic.bassSyntheticRequests++;
       if(failFirst && diagnostic.bassSyntheticRequests === 1) throw new DOMException("Synthetic permission refusal", "NotAllowedError");
@@ -106,7 +110,7 @@ export async function recordSyntheticBass(page: Page) {
 }
 
 /** Multi-track public fixture for import controls, including a drum negative control. */
-export function syntheticBassMidi() {
+export function syntheticBassMidi(bassPitch = 28) {
   const track = (label: string, pitches: number[], channel: number, program: number): MidiEvent[] => [
     { deltaTime: 0, type: "trackName", text: label }, { deltaTime: 0, type: "programChange", channel, programNumber: program },
     ...pitches.map(noteNumber => ({ deltaTime: 0, type: "noteOn" as const, channel, noteNumber, velocity: 90 })),
@@ -115,6 +119,6 @@ export function syntheticBassMidi() {
   ];
   return Buffer.from(writeMidi({ header: { format: 1, numTracks: 4, ticksPerBeat: 480 }, tracks: [
     [{ deltaTime: 0, type: "setTempo", microsecondsPerBeat: 500000 }, { deltaTime: 0, type: "timeSignature", numerator: 4, denominator: 4, metronome: 24, thirtyseconds: 8 }, { deltaTime: 0, type: "endOfTrack" }],
-    track("Synthetic Bass", [28], 0, 32), track("Synthetic Harmony", [60,64,67], 1, 0), track("Synthetic Drums", [36], 9, 0),
+    track("Synthetic Bass", [bassPitch], 0, 32), track("Synthetic Harmony", [60,64,67], 1, 0), track("Synthetic Drums", [36], 9, 0),
   ] }));
 }

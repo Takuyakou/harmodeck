@@ -1,5 +1,6 @@
 /** V420-CD: the list of packs (CD 01 · CD 07 · CD 08), driven by custom-drill-v1.json. */
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { usePanelChange } from "../../components/motion/usePanelChange";
+import { useCallback, useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ContextMenu } from "../../components/ContextMenu";
 import { Presence } from "../../components/motion/Presence";
@@ -115,14 +116,10 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
     };
   }, [menuId]);
 
-  // The first item takes the focus once the menu is drawn.
-  useEffect(() => {
-    if (!menuId) return undefined;
-    const frame = requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('.cd-menu [role="menuitem"]')?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [menuId]);
+  // Presence mounts asynchronously; focus only the active menu's first item when it is shown.
+  const focusFirstMoreItem = useCallback((element: HTMLButtonElement | null) => {
+    element?.focus({ preventScroll: true });
+  }, []);
 
   const onMenuKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'));
@@ -155,6 +152,7 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
     .filter((entry) => kind === "all" || entry.pack.kind === kind);
   const atCap = counts.all >= DRILL_RULES.maxPacks;
   const deleted = deletedSampleIds(file).length;
+  const gridRef = usePanelChange<HTMLUListElement>(filter + ":" + kind);
   const countText = counts.all >= DRILL_RULES.showCapFrom ? `${counts.all} / ${DRILL_RULES.maxPacks}` : String(counts.all);
   const confirming = confirmId ? file.entries[confirmId] : undefined;
   const cardMenuEntry = cardMenu ? file.entries[cardMenu.id] : undefined;
@@ -172,11 +170,12 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
   return <><section className="dojo hl cd" data-testid="cd-list">
     <header className="hl-map-head">
       <div className="hl-map-title">
-        <h1>ドリルの一覧<small className="cd-count" data-testid="cd-count">{countText}</small></h1>
+        <h1>ドリルの一覧</h1>
+        <span className="cd-list-sub"><small className="cd-count" data-testid="cd-count">{countText}</small></span>
       </div>
       <div className="hl-map-pills">
         <button type="button" className="hl-pill cd-pill-button" data-testid="cd-calibration-pill" onClick={onCalibrate}>
-          タイミング合わせ<span className="cd-pill-sub">{calibrationText(file.calibration)}</span>
+          <span>タイミング合わせ</span><span className="cd-pill-sub">{calibrationText(file.calibration)}</span>
         </button>
         <button type="button" className="cd-new" data-testid="cd-new" onClick={onNew} disabled={atCap}>＋ 新しく作る</button>
       </div>
@@ -204,22 +203,29 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
           { value: "sequence", label: <>単音ライン<small>{kindCounts.sequence}</small></>, testId: "cd-kind-sequence" },
         ]}
       />
-      <Select className="lv-input" wrapperClassName="cd-sort" aria-label="並び順" data-testid="cd-sort" value={sort} onChange={(event) => chooseSort(event.target.value as DrillSort)}>
-        {SORT_ORDER.map((value) => <option key={value} value={value}>{SORT_LABELS[value]}</option>)}
-      </Select>
+      <span className="cd-sort-field">
+        <small aria-hidden="true">並び順</small>
+        <Select className="lv-input" wrapperClassName="cd-sort" aria-label="並び順" data-testid="cd-sort" value={sort} onChange={(event) => chooseSort(event.target.value as DrillSort)}>
+          {SORT_ORDER.map((value) => <option key={value} value={value}>{SORT_LABELS[value]}</option>)}
+        </Select>
+      </span>
     </div>
     {shown.length === 0 ? <p className="hl-muted">この絞り込みに入るドリルはありません</p> : (
-      <ul className="cd-grid">
+      <ul ref={gridRef} className="cd-grid">
         {shown.map((entry) => {
           const state = drillListState(entry.progress, now);
           return <li key={entry.id} className="cd-cell">
             <button type="button" className="cd-card" data-state={state} data-testid={`cd-card-${entry.id}`} onClick={() => onOpen(entry.id)}
               onContextMenu={onCardContextMenu(entry.id)} onKeyDown={onCardKeyDown(entry.id)}>
               <span className="cd-card-head">
-                <span className="cd-kind" data-kind={entry.pack.kind}>{kindLabel(entry.pack.kind)}</span>
+                <span className="cd-card-identity">
+                  <span className="cd-sleeve" data-cover={entry.sampleId} data-kind={entry.pack.kind} aria-hidden="true"><i /></span>
+                  <span className="cd-kind" data-kind={entry.pack.kind}>{kindLabel(entry.pack.kind)}</span>
+                </span>
                 <span className={`cd-state cd-state-${state}`}>{stateLabel(state)}</span>
               </span>
-              <span className="cd-card-title">{entry.pack.title}</span>
+              <span className="cd-card-title">{entry.pack.title.split(/([0-9０-９]+(?:度|小節|拍|音|キー))/u).map((part, index) =>
+                index % 2 ? <span key={index} className="cd-card-title-unit">{part}</span> : part)}</span>
               <span className="cd-card-goal">{entry.pack.goal}</span>
               <DrillMini pack={entry.pack} />
               <span className="cd-card-meta">{cardMeta(entry.pack)}</span>
@@ -238,7 +244,8 @@ export function DrillListScreen({ file, now, filter, onFilter, onNew, onOpen, on
             <Presence show={menuId === entry.id} exitMs={120}>{(presence) => (
               <div className="cd-menu lv-motion-pop" role="menu" aria-label={`${entry.pack.title} の操作`}
                 data-presence={presence.state} onTransitionEnd={presence.onTransitionEnd} onKeyDown={onMenuKey}>
-                <button type="button" role="menuitem" onClick={() => void copyJson(entry)}>JSON をコピー<small>AI に直させる時に</small></button>
+                <button type="button" role="menuitem" ref={menuId === entry.id && presence.state === "shown" ? focusFirstMoreItem : undefined}
+                  onClick={() => void copyJson(entry)}>JSON をコピー<small>AI に直させる時に</small></button>
                 <div className="cd-menu-sep" role="separator" />
                 <button type="button" role="menuitem" data-danger="true" data-testid={`cd-delete-${entry.id}`} onClick={() => { setMenuId(undefined); setConfirmId(entry.id); }}>消す</button>
               </div>

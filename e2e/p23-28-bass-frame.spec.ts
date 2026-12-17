@@ -31,16 +31,16 @@ const STAGE_SAY: Record<"degree" | "rhythm" | "root-motion" | "bassline", string
 };
 
 const GENERIC_KEYS = "Space 聴く / 停止 · R 録音 · H ヒント · 1–4 自己評価 · N 次へ · Esc 停止（各練習の既存操作を優先）";
-/** P23-62/P23-63/P23-64: the staged practices' own line in 「?」 (度数 appends 「T 別のキーで」; ベース records and advances). */
-const STAGE_KEYS: Record<"degree" | "rhythm" | "root-motion" | "bassline" | "midi", string> = {
-  degree: "Space 聴く・止める · H ヒント · R 録って弾く・録り直す · Esc 止める · 1–4 評価を変える · N 次へ · T 別のキーで",
-  rhythm: "Space 聴く・止める · H ヒント · R 録って弾く・録り直す · Esc 止める · 1–4 評価を変える · N 次へ",
-  "root-motion": "Space 聴く・止める · H ヒント · R 録って弾く・録り直す · Esc 止める · 1–4 評価を変える · N 次へ",
-  bassline: "Space 聴く・お手本 · H ヒント · R 録って弾く・録り直す · Esc 止める · N 記録して次へ",
-  midi: "Space 聴く・止める · R 録って弾く・もう一度 · Esc 止める · N 次の区間",
+/** The help has one key/action pair on each row, limited to that practice. */
+const STAGE_KEYS = {
+  degree: ["Space|聴く・止める", "R|録って弾く・録り直す", "Esc|止める", "N|次のフレーズ", "H|ヒント", "1–4|評価を変える", "T|別のキーで"],
+  rhythm: ["Space|聴く・止める", "R|録って弾く・録り直す", "Esc|止める", "N|次のリズム", "H|ヒント", "1–4|評価を変える"],
+  "root-motion": ["Space|聴く・止める", "R|録って弾く・録り直す", "Esc|止める", "N|次の動き", "H|ヒント", "1–4|評価を変える"],
+  bassline: ["Space|聴く・お手本", "R|録って弾く・録り直す", "Esc|止める", "N|記録して次へ", "H|ヒント"],
+  midi: ["Space|聴く・止める", "R|録って弾く・もう一度", "Esc|止める", "N|次の区間"],
 };
 /** The stage's foot at 段 1 (1 聴く), where every staged practice opens. */
-const STAGE_FOOT_KEYS = "Space 聴く · H ヒント · R 録って弾く";
+const STAGE_FOOT_KEYS = "Space 聴く · H ヒント";
 
 const card = (page: Page, mode: string) => page.locator(`[data-testid='bass-home-card'][data-mode='${mode}']`);
 const modebar = (page: Page) => page.locator(".bass-modebar");
@@ -48,8 +48,8 @@ const back = (page: Page) => modebar(page).getByRole("button", { name: "‹ Bass
 
 /** The copies of `name` printed as their whole text inside the stage on screen (P23-28 F2: no second header). */
 const printedNames = (page: Page, name: string) => page.locator(".bass-stage:not([hidden])").evaluate((root, text) => (
-  [...root.querySelectorAll("h1,h2,h3,h4,h5,h6,div,span,p")]
-    .filter((element) => element.textContent?.trim() === text)
+  [...root.querySelectorAll("h1,h2,h3,h4,h5,h6,.bass-mode-name")]
+    .filter((element) => element.getBoundingClientRect().width > 0 && element.textContent?.trim() === text)
     .map((element) => element.className)
 ), name);
 
@@ -116,17 +116,24 @@ test("C1 (F1-F7): the frame of all five practices", async ({ page }) => {
     const settings = modebar(page).locator(".bass-mode-tools").getByRole("button", { name: /4弦・右利き・0〜12$/ });
     await expect(settings).toBeVisible();
 
-    // F5: the keys live in 「?」 — each staged practice carries its own `data-stage-keys` line.
-    await modebar(page).locator(".bass-mode-tools").getByRole("button", { name: "キー操作" }).click();
+    // F5: the keys live in 「?」 with practice-specific rows and two normal ways to close.
+    const keyHelp = modebar(page).locator(".bass-mode-tools").getByRole("button", { name: "キー操作" });
+    await keyHelp.click();
     const keys = page.getByRole("dialog", { name: "キー操作" });
-    await expect(keys).toBeVisible();
-    const stageKeys = keys.locator("[data-stage-keys]");
-    await expect(stageKeys).toHaveText(STAGE_KEYS[entry.mode]);
-    if (entry.mode === "degree") await expect(stageKeys).toContainText("T 別のキーで");
-    else await expect(stageKeys).not.toContainText("T 別のキーで");
+    await expect(keys.getByRole("heading", { name: "キー操作" })).toBeVisible();
+    const rows = keys.locator("[data-stage-keys] > div");
+    await expect(rows).toHaveCount(STAGE_KEYS[entry.mode].length);
+    expect(await rows.evaluateAll((items) => items.map((item) => [
+      item.querySelector("kbd")?.textContent, item.querySelector("dd")?.textContent,
+    ].join("|")))).toEqual(STAGE_KEYS[entry.mode]);
     await expect(keys).not.toContainText(GENERIC_KEYS);
     await page.keyboard.press("Escape");
     await expect(keys).toHaveCount(0);
+    await expect(keyHelp).toBeFocused();
+    await keyHelp.click();
+    await keys.getByRole("button", { name: "キー操作を閉じる" }).click();
+    await expect(keys).toHaveCount(0);
+    await expect(keyHelp).toBeFocused();
     // F5: the old box in 度数's right column is gone.
     await expect(page.getByText("キーボード操作", { exact: true })).toHaveCount(0);
 
@@ -146,7 +153,7 @@ test("C1 (F1-F7): the frame of all five practices", async ({ page }) => {
       const backgrounds = await steps.locator(".bp-step").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).backgroundColor));
       expect(currentIndex).toBe(0);
       // The current step's colour comes from the stage CSS (`--bp-accent-soft`), and only the current one carries it.
-      expect(backgrounds[currentIndex]).toBe("rgb(42, 37, 80)");
+      expect(backgrounds[currentIndex]).toBe("color(srgb 0.717647 0.807843 0.67451 / 0.1)");
       for (let index = 0; index < backgrounds.length; index += 1) {
         if (index !== currentIndex) expect(backgrounds[index]).not.toBe(backgrounds[currentIndex]);
       }
@@ -206,7 +213,7 @@ test("C2: the top band stays on one line at 1440 and 1280 and never leaves the w
   }
 });
 
-test("C3: the practice's name is printed once — the top band's, not a second header", async ({ page }) => {
+test("C3: the breadcrumb and jacket identify the same practice", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openPicker(page);
@@ -214,7 +221,8 @@ test("C3: the practice's name is printed once — the top band's, not a second h
     await card(page, entry.mode).click();
     await expect(page.getByTestId(entry.view)).toBeVisible();
     const printed = await printedNames(page, entry.name);
-    expect(printed, `${entry.mode}`).toHaveLength(1);
+    expect(printed).toHaveLength(2);
+    await expect(page.getByTestId(entry.view).locator(".bp-identity h2")).toHaveText(entry.name);
     expect(printed[0]).toContain("bass-mode-name");
     await back(page).click();
     await expect(page.locator(HOME)).toBeVisible();
@@ -234,7 +242,7 @@ test("C4: the home card's 7 days and 最後 follow a finished practice", async (
   // No record yet: every card is empty and says so.
   for (const entry of MODES) {
     await expect(card(page, entry.mode).getByTestId("bass-home-card-week").locator("i[data-on='true']")).toHaveCount(0);
-    await expect(card(page, entry.mode).locator(".lv-bh-last")).toHaveText("まだ弾いていません");
+    await expect(card(page, entry.mode).locator(".lv-bh-last")).toHaveText("未演奏");
   }
   await expect(page.getByTestId("bass-home-week-sum")).toHaveText("この 7 日は、まだ弾いていません");
 
@@ -259,7 +267,7 @@ test("C4: the home card's 7 days and 最後 follow a finished practice", async (
   // The other four practices were not touched: their cards stay empty.
   for (const entry of MODES.filter((candidate) => candidate.mode !== "degree")) {
     await expect(card(page, entry.mode).getByTestId("bass-home-card-week").locator("i[data-on='true']")).toHaveCount(0);
-    await expect(card(page, entry.mode).locator(".lv-bh-last")).toHaveText("まだ弾いていません");
+    await expect(card(page, entry.mode).locator(".lv-bh-last")).toHaveText("未演奏");
   }
 });
 

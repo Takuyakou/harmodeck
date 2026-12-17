@@ -1,0 +1,33 @@
+/* A shape entry remains a real action and twelve real key states. On the
+   shelf each entry is a small index row rather than a full-size piano card. */
+.dojo .dojo-r6-shapes { --shape-track-ink:var(--dojo-secondary); }
+.dojo .dojo-list.dojo-r6-shapes > .dojo-card {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:1px;
+  min-width:0; min-height:0; padding:3px 2px 4px;
+  border:0; border-bottom:1px solid var(--dojo-border-strong);
+  border-radius:0; background:transparent;
+}
+.dojo-shape-row-head { display:grid; grid-template-columns:21px minmax(0,1fr) max-content max-content; align-items:center; gap:4px; min-width:0; }
+.dojo .dojo-r6-shapes .dojo-shape-row-head > h2 { margin:0; min-width:0; font-size:12px; color:var(--lv-text); line-height:1.2; overflow-wrap:anywhere; }
+.dojo-shape-row-head .dojo-badge { padding:0 3px; min-height:0; white-space:nowrap; font-size:10px; }
+.dojo .dojo-r6-shapes .dojo-shape-row-head > button { min-height:24px; padding:1px 5px; font-size:11px; }
+.dojo-shape-track-no { font:650 10px/1 var(--font-mono); color:var(--shape-track-ink); }
+.dojo-r6-shapes .dojo-keys[data-key-layout="catalog"] {
+  grid-template-columns:repeat(12,minmax(0,1fr)); gap:2px; align-items:stretch;
+  min-width:0; margin-left:21px;
+}
+.dojo-r6-shapes .dojo-key-status {
+  height:auto; min-height:21px; padding:2px 0 1px; gap:0; min-width:0;
+  border:0; border-bottom:2px solid var(--dojo-border);
+  border-radius:0; background:transparent; line-height:1.12; font-size:10px; color:var(--lv-text);
+}
+.dojo-r6-shapes .dojo-key-status small { font-size:9px; color:var(--dojo-secondary); }
+.dojo-r6-shapes .dojo-key-status[data-state="fast"] { color:var(--lv-accent); border-bottom-color:var(--lv-accent); }
+.dojo-r6-shapes .dojo-key-status:is([data-state="slow"],[data-state="self"]) { color:var(--dojo-warn); border-bottom-color:var(--dojo-warn); }
+.dojo-r6-shapes .dojo-key-status[data-state="self"] { border-bottom-style:dotted; }
+:root[data-app-skin="paper"] .dojo-r6-shapes .dojo-key-status:is([data-state="slow"],[data-state="self"]) { color:#725011; border-bottom-color:#725011; }
+.dojo-shape-catalog-legend { margin-top:7px; color:var(--shape-track-ink,var(--dojo-secondary)); }
+.dojo-shape-catalog-legend [data-state="self"] { border-color:var(--dojo-warn); border-style:dotted; }
+@container (max-width:360px) {
+  .dojo-r6-shapes .dojo-keys[data-key-layout="catalog"] { grid-template-columns:repeat(6,minmax(0,1fr)); }
+}

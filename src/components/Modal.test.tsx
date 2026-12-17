@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, useState } from "react";
+import { act, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -63,6 +63,35 @@ describe("Modal", () => {
     mountedRoot = undefined;
     expect(document.body.style.overflow).toBe("");
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("hands off focus to the confirmed workflow only when releasing the dialog lock", async () => {
+    const name = document.createElement("input");
+    const trigger = document.createElement("button");
+    document.body.append(name, trigger);
+    trigger.focus();
+    function ConfirmOnce() {
+      const [open, setOpen] = useState(true);
+      const handoff = useRef(false);
+      return <ConfirmDialog open={open} title="Save review" description="Check your name"
+        confirmLabel="Review" cancelLabel="Back"
+        onConfirm={() => { handoff.current = true; setOpen(false); }}
+        onCancel={() => setOpen(false)}
+        restoreFocusTarget={() => {
+          if (!handoff.current) return undefined;
+          handoff.current = false;
+          return name;
+        }} />;
+    }
+    await mount(<ConfirmOnce />);
+    const review = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+      .find((button) => button.textContent === "Review")!;
+    expect(document.activeElement).not.toBe(name);
+    await act(async () => review.click());
+    expect(document.body.style.overflow).toBe("");
+    expect(document.activeElement).toBe(name);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 220)); });
+    expect(document.activeElement).toBe(name);
   });
 
   it("closes on Escape except while composing with IME", async () => {
@@ -174,7 +203,7 @@ describe("ConfirmDialog", () => {
     expect(onCancel).not.toHaveBeenCalled();
   });
 
-  it("puts the second choice before the main action, so the main action is last (P23-03 M1)", async () => {
+  it("pairs back with the main action and keeps the alternative separate", async () => {
     const onConfirm = vi.fn();
     const onSecondary = vi.fn();
     await mount(
@@ -193,11 +222,14 @@ describe("ConfirmDialog", () => {
 
     const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')];
     // P23-30 D3: the cancel button carries the Esc badge inside it.
-    expect(buttons.map((button) => button.textContent)).toEqual(["戻るEsc", "保存しない", "保存して移る"]);
+    expect(buttons.map((button) => button.textContent)).toEqual(["保存しない", "戻るEsc", "保存して移る"]);
+    expect(document.activeElement).toBe(buttons[1]);
+    expect(buttons[1]?.parentElement).toBe(buttons[2]?.parentElement);
+    expect(buttons[0]?.parentElement).not.toBe(buttons[1]?.parentElement);
     await act(async () => buttons[2]?.click());
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(onSecondary).not.toHaveBeenCalled();
-    await act(async () => buttons[1]?.click());
+    await act(async () => buttons[0]?.click());
     expect(onSecondary).toHaveBeenCalledTimes(1);
   });
 
@@ -241,7 +273,7 @@ describe("ConfirmDialog", () => {
         {...(secondaryTone ? { secondaryTone } : {})}
       />
     );
-    const second = () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')][1]!;
+    const second = () => document.querySelector<HTMLButtonElement>(".lv-confirm-alternative")!;
     await mount(dialog("danger"));
     expect(second().className).toContain("lv-button-danger");
     await act(async () => mountedRoot?.render(dialog()));

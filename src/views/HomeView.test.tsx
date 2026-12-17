@@ -36,33 +36,56 @@ afterEach(async () => {
 });
 
 describe("HomeView", () => {
-  it("shows the mock's cards in order with one primary button", async () => {
+  it("follows the Needle Drop section order with separate outlined play and resume", async () => {
     const { container } = await renderHome(homeIdeas());
     const sections = Array.from(container.querySelectorAll("section"), (section) => section.getAttribute("aria-label"));
-    expect(sections).toEqual(["今日のループ", "続きから", "最近入れた進行", "取り込む", "練習", "自分の引き出し"]);
-    const primary = container.querySelectorAll(".lv-button-primary");
-    expect(primary).toHaveLength(1);
-    expect(primary[0].textContent).toBe("続きをやる");
+    expect(sections).toEqual(["今日のループ", "続きから", "練習", "最近入れた進行", "自分の引き出し", "取り込む"]);
+    const play = container.querySelector('[data-testid="home-feature-play"]');
+    const resume = container.querySelector("[data-home-resume]");
+    expect(play?.classList.contains("lv-button-neutral")).toBe(true);
+    expect(resume?.classList.contains("lv-button-neutral")).toBe(true);
+    expect(resume?.textContent).toBe("続けるEnter");
     expect(container.textContent).not.toContain("月間ゴール");
     expect(container.textContent).not.toContain("次の一手");
     expect(container.textContent).not.toContain("コードを押すと、その音が鳴ります");
     const tools = container.querySelector(".lv-home-loop-tools")!;
     expect(tools).not.toBeNull();
     expect(tools.querySelector("[aria-label='お気に入りに追加']")).not.toBeNull();
-    expect(tools.textContent).toContain("他のループ");
-    expect(tools.querySelector("[data-midi-export-control]")).not.toBeNull();
-    expect(container.querySelector(".lv-home-loop-actions")?.querySelectorAll("button")).toHaveLength(3);
+    expect(tools.textContent).toContain("開いて編集");
+    const actions = container.querySelector(".lv-home-loop-actions");
+    expect(actions?.textContent).toContain("他のループ");
+    expect(actions?.querySelector("[data-midi-export-control]")).not.toBeNull();
+    expect(actions?.querySelectorAll("button")).toHaveLength(5);
   });
 
   it("shows only the first-capture guide when the Vault has no progression", async () => {
     const openCapture = vi.fn();
     const { container } = await renderHome([makeIdea({ id: "empty", progressionBlocks: [] })], { openCapture });
     expect(container.querySelectorAll("section[aria-label]")).toHaveLength(0);
-    expect(container.textContent).toContain("最初の進行を取り込む");
+    expect(container.textContent).toContain("最初の進行を、棚に一枚。");
     await act(async () => findButton(container, "MIDI から取り込む").click());
     expect(openCapture).toHaveBeenCalledWith("midi");
     await act(async () => findButton(container, "コード譜のテキストを貼り付け").click());
     expect(openCapture).toHaveBeenCalledWith("text");
+  });
+
+  it("auditions each real built-in from the empty shelf without calling either save action", async () => {
+    const toggle = vi.spyOn(playbackController, "toggle").mockResolvedValue();
+    const onAddSamples = vi.fn();
+    const updateProgressionBlock = vi.fn(() => true as const);
+    const { container } = await renderHome([], { onAddSamples, updateProgressionBlock });
+    const samples = [...container.querySelectorAll<HTMLButtonElement>("[data-testid='first-record-sample']")];
+    expect(samples.map(sample => sample.getAttribute("aria-label"))).toEqual(["試聴：循環進行", "試聴：丸サ進行", "試聴：王道進行"]);
+    for (const sample of samples) await act(async () => sample.click());
+    expect(toggle.mock.calls.map(([source]) => source.id)).toEqual(["first-record-sample:circle", "first-record-sample:marusa", "first-record-sample:ouudou"]);
+    for (const [, request] of toggle.mock.calls) {
+      expect(request).toMatchObject({ type: "timeline", sound: "piano", beatsPerBar: 4 });
+      if (request.type !== "timeline") throw Error("Missing timeline preview");
+      expect(request.timeline.length).toBeGreaterThanOrEqual(4);
+      expect(Object.keys(request.explicitMidiNotesByEventId ?? {})).toHaveLength(request.timeline.length);
+    }
+    expect(onAddSamples).not.toHaveBeenCalled();
+    expect(updateProgressionBlock).not.toHaveBeenCalled();
   });
 
   it("continues the latest Chord Dojo practice, else the latest edited progression", async () => {
@@ -74,7 +97,7 @@ describe("HomeView", () => {
     const card = container.querySelector("[data-testid='home-continue']")!;
     expect(card.textContent).toContain("Chord Dojo · 昨日 22:40");
     expect(card.textContent).toContain("Idea · 2");
-    await act(async () => findButton(card, "続きをやる").click());
+    await act(async () => findButton(card, "続けるEnter").click());
     expect(openChordDojo).toHaveBeenCalledWith({ ideaId: "idea", blockId: "block-2" });
 
     const openProgression = vi.fn();
@@ -82,7 +105,7 @@ describe("HomeView", () => {
     const plain = await renderHome(homeIdeas(), { openProgression });
     const plainCard = plain.container.querySelectorAll("[data-testid='home-continue']")[0]!;
     expect(plainCard.textContent).toContain("最後に更新");
-    await act(async () => findButton(plainCard, "続きをやる").click());
+    await act(async () => findButton(plainCard, "続けるEnter").click());
     expect(openProgression).toHaveBeenCalledWith("idea", "block-4");
   });
 
@@ -161,7 +184,7 @@ describe("HomeView", () => {
     expect(card.textContent).toContain("Bass Practice");
     // P23-62: the practice names are Japanese now.
     expect(card.textContent).toContain("リズム");
-    await act(async () => findButton(card, "続きをやる").click());
+    await act(async () => findButton(card, "続けるEnter").click());
     expect(openBassPractice).toHaveBeenCalledWith("rhythm");
   });
 
@@ -169,12 +192,12 @@ describe("HomeView", () => {
     const openVoicingLoopHome = vi.fn();
     const { container } = await renderHome(homeIdeas(), { bassPracticeAvailable: true, openVoicingLoopHome });
     const rows = [...container.querySelectorAll("[data-testid='home-practice-row']")];
-    expect(rows.map((row) => row.getAttribute("data-practice-kind"))).toEqual(["voicing-loop", "chord-dojo", "bass-practice"]);
-    expect(rows[0]!.querySelector("[role='img']")).toBeNull();
-    expect(rows[0]!.textContent).toContain("Voicing Loop");
-    expect(rows[1]!.textContent).toContain("今日はまだ");
+    expect(rows.map((row) => row.getAttribute("data-practice-kind"))).toEqual(["chord-dojo", "voicing-loop", "bass-practice"]);
+    expect(rows[1]!.querySelector("[role='img']")).toBeNull();
+    expect(rows[1]!.textContent).toContain("Voicing Loop");
+    expect(rows[0]!.textContent).toContain("今日はまだ");
     expect(rows[2]!.textContent).toContain("今日はまだ");
-    await act(async () => (rows[0] as HTMLButtonElement).click());
+    await act(async () => (rows[1] as HTMLButtonElement).click());
     expect(openVoicingLoopHome).toHaveBeenCalledOnce();
   });
 

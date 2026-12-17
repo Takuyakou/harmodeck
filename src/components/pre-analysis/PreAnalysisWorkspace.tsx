@@ -76,6 +76,7 @@ import { applyPreAnalysisMemory } from "../../domain/preAnalysisParts/applyMemor
 import { isUnusualMeter } from "../../domain/preAnalysisParts/meterReading";
 import { Button, HoverTip, IconButton, Kbd, SegmentedControl } from "../ui";
 import { PlayFilledIcon, StopFilledIcon } from "../icons";
+import { Presence } from "../motion/Presence";
 
 interface PreAnalysisWorkspaceProps {
   session: AnalysisSession;
@@ -697,8 +698,7 @@ export function PreAnalysisWorkspace({
       aria-label="取り込み前の確認"
     >
       <header className="lv-pa-head">
-        {/* A1: the three steps take the place of the heading; the heading stays for screen readers. */}
-        <h2 className="sr-only">取り込み前の確認</h2>
+        <h2 className="lv-r6-pre-title">取り込み前の確認</h2>
         <ol className="lv-pa-steps" aria-label="取り込みの流れ">
           <li data-state="done">
             <span className="lv-pa-step-n" aria-hidden="true">✓</span>
@@ -1058,6 +1058,7 @@ export function PreAnalysisWorkspace({
               data-active={playbackActive || undefined}
               data-role={playbackActive ? "stop" : "play"}
               aria-label={playbackActive ? "停止" : "再生"}
+              aria-pressed={playbackActive}
               onClick={togglePlayback}
             >
               {playbackActive
@@ -1188,8 +1189,15 @@ export function PreAnalysisWorkspace({
             詳しい設定
             {advancedOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
           </Button>
-          {advancedOpen ? (
-            <div id="pre-analysis-advanced" className="lv-pa-popover lv-pa-adv" data-testid="pre-analysis-advanced" ref={advPanelRef}>
+          <Presence show={advancedOpen} exitMs={180}>{(presence) => (
+            <div id="pre-analysis-advanced" className="lv-pa-popover lv-pa-adv lv-pa-adv-fold"
+                data-testid="pre-analysis-advanced" ref={advPanelRef} data-presence={presence.state}
+                aria-hidden={!advancedOpen || undefined} {...(!advancedOpen ? { inert: "" } : {})}
+                onTransitionEnd={(event) => {
+                  if (event.propertyName === "grid-template-rows") presence.onTransitionEnd(event);
+                }}>
+              <div className="lv-pa-adv-clip">
+                <div className="lv-pa-adv-content">
               <div className="lv-pa-adv-head">
                 <h4 id="pre-analysis-bulk-title">まとめて役割を決める</h4>
                 {session.preset === "custom" ? <span className="lv-pa-adv-manual" data-testid="pre-analysis-manual-pill">● 手動設定中</span> : null}
@@ -1222,8 +1230,10 @@ export function PreAnalysisWorkspace({
               <p className="lv-pa-adv-note" data-reserve="true">
                 {memoryApplied?.changed ? null : <span data-testid="pre-analysis-memory-empty">適用できる前回の設定がありません。</span>}
               </p>
+                </div>
+              </div>
             </div>
-          ) : null}
+          )}</Presence>
         </div>
         {/* P23-31 P7 / V420-UI-3: 「詳しい設定」, 「キャンセル」, 「解析する」 in this order at the right; the warnings stay on the left. */}
         <Button variant="secondary" className="lv-pa-cancel" data-testid="pre-analysis-cancel" disabled={busy} onClick={onCancel}>キャンセル</Button>

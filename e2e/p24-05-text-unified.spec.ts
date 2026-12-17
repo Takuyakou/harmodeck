@@ -175,7 +175,7 @@ test("C12s: the red row's background stays on the under layer, so the selection 
     };
   });
   expect(colours.over).toBe("rgba(0, 0, 0, 0)");
-  expect(colours.under).toBe("rgb(29, 21, 32)");
+  expect(colours.under).toBe("rgb(66, 27, 34)");
   await page.screenshot({ path: "p89-generated/P26-C12/text-red-row-selection-1440x900.png" });
   // A click in the line puts the caret there (the over layer must not cover it).
   const line = page.locator('[data-layer="over"] [data-line="1"]');
@@ -608,7 +608,7 @@ test("V31 text cards lift on hover, keep the ring when selected, and do not lift
   await bands.first().hover();
   await page.waitForTimeout(250);
   const selectedShadow = await bands.first().evaluate((element) => getComputedStyle(element).boxShadow);
-  expect(selectedShadow).toContain("rgb(66, 216, 198)");
+  expect(selectedShadow).toContain("rgb(183, 206, 172)");
   expect(selectedShadow).toContain("rgba(0, 0, 0, 0.35)");
 
   await page.emulateMedia({ reducedMotion: "reduce" });

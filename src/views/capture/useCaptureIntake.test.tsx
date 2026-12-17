@@ -55,6 +55,44 @@ function drop(handlers: { onDrop: (event: never) => void }, file: File) {
 }
 
 describe("useCaptureIntake", () => {
+  it("R6: canceling initial MIDI reading discards the late read without affecting the next file", async () => {
+    captureSessionStore.getState().setPreAnalysisSession(undefined);
+    captureSessionStore.getState().setSourcePath(undefined);
+    captureSessionStore.getState().setCompletedAnalysisSummary(undefined);
+    const analyze = vi.fn();
+    const notify = vi.fn();
+    let current: ReturnType<typeof useCaptureIntake> | undefined;
+    const mountedRef = { current: true };
+    function Harness() {
+      current=useCaptureIntake({
+        controller: {} as PlaybackController,
+        analyzeMidiBytes:analyze, clearAnalysis: vi.fn(), setToast:notify,
+        copy: { toast: { midiFailed: "", midiReadFailed: "", midiDropInvalid: "", desktopMidiOnly: "" } } as unknown as AppCopy,
+        mountedRef, onAnalysisReset:vi.fn(),
+      });
+      return null;
+    }
+    host=document.createElement("div");
+    document.body.append(host);
+    root=createRoot(host);
+    await act(async () => root!.render(<Harness />));
+    const old=deferredFile("cancelled.mid");
+    const next=deferredFile("keep.mid");
+    await act(async () => drop(current!.dropHandlers as never,old.file));
+    expect(current?.analysisProgress).toBe("reading");
+    await act(async () => expect(current!.cancelInitialMidiRead()).toBe(true));
+    expect(current?.analysisProgress).toBeUndefined();
+    await act(async () => drop(current!.dropHandlers as never,next.file));
+    await act(async () => { next.release(); await new Promise(resolve=>setTimeout(resolve,0)); });
+    const selected=captureSessionStore.getState().preAnalysisSession;
+    expect(selected?.sources.map(s=>s.displayName)).toEqual(["keep.mid"]);
+    await act(async () => { old.release(); await new Promise(resolve=>setTimeout(resolve,0)); });
+    expect(captureSessionStore.getState().preAnalysisSession).toBe(selected);
+    expect(analyze).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+    captureSessionStore.getState().setPreAnalysisSession(undefined);
+  });
+
   it("review #39: when a second file is chosen while the first is still reading, the first one's late read is dropped", async () => {
     const analyzed: string[] = [];
     const analyzeMidiBytes = vi.fn((_bytes: Uint8Array, options?: { fileName?: string }) => {

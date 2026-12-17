@@ -82,7 +82,7 @@ describe("V433 U20 the batch list on the one text screen", () => {
       expect(keys[0]).toBe("Cメジャー");
       expect(keys[1]).toBe("Aマイナー");
 
-      expect(harness.save().textContent).toContain("読めた 2 件を Deck に保存");
+      expect(harness.save().textContent).toBe("2 件を Deck に保存");
       await act(async () => harness.save().click());
       expect(harness.onSaveBatch).toHaveBeenCalledOnce();
       const [drafts] = harness.onSaveBatch.mock.calls[0]! as unknown as [readonly { title: string; bpm?: number; confirmedKey?: string }[]];
@@ -94,6 +94,56 @@ describe("V433 U20 the batch list on the one text screen", () => {
       expect(left).toContain("# 壊れたやつ");
       expect(left).not.toContain("# 夜の 2-5-1");
       expect(left).not.toContain("---\n# 壊れたやつ");
+    } finally {
+      await harness.unmount();
+    }
+  });
+
+  it("marks the real likes exclusions for fixed and custom thresholds without hiding rows or changing the save payload", async () => {
+    const harness = mount();
+    await harness.render();
+    try {
+      const names = ["循環進行", "境界の進行", "雨のボサ", "夜の散歩", "いいねなし", "壊れた進行"];
+      const likes = [83, 30, 24, 1, undefined, 0];
+      const markdown = ["# 検証用コード譜", ...names.flatMap((name, index) => [
+        `## No.${101 + index} ${name}`,
+        ...(likes[index] === undefined ? [] : [`- 閲覧数: 20 / いいね数: ${likes[index]}`]),
+        "```", index === 5 ? "| Qqqz | G7 |" : "| Cmaj7 | G7 |", "```",
+      ])].join("\n");
+      const node = (id: string) => harness.container.querySelector(`[data-testid="${id}"]`);
+      const excluded = () => Array.from(harness.rows()).filter((row) => row.hasAttribute("data-save-excluded"))
+        .map((row) => [row.querySelector('[data-testid="text-batch-name"]')?.textContent,
+          row.querySelector('[data-testid="text-batch-excluded"]')?.textContent]);
+      const select = async (value: string) => act(async () => {
+        const choice = node("text-batch-likes") as HTMLSelectElement;
+        choice.value = value;
+        choice.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      await write(harness.input(), markdown);
+      await settle(harness.container);
+      expect(harness.rows()).toHaveLength(6);
+      expect(excluded()).toEqual([]);
+      expect(node("text-batch-error")?.textContent).toContain("Qqqz");
+      expect(node("text-batch-go-to")).not.toBeNull();
+      await select("5");
+      expect(node("text-batch-filter-count")?.textContent).toContain("6 件中 3 件");
+      expect(excluded()).toEqual([[names[3], "保存対象外"], [names[4], "保存対象外"]]);
+      await select("custom");
+      await act(async () => {
+        const cutoff = node("text-batch-likes-custom") as HTMLInputElement;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(cutoff, "30");
+        cutoff.dispatchEvent(new InputEvent("input", { bubbles: true, data: "30" }));
+      });
+      expect(node("text-batch-filter-count")?.textContent).toContain("6 件中 2 件");
+      expect(excluded()).toEqual(names.slice(2, 5).map((name) => [name, "保存対象外"]));
+      expect(harness.rows()).toHaveLength(6);
+      expect(harness.input().value).toBe(markdown);
+      expect(harness.save().textContent).toBe("2 件を Deck に保存");
+      await act(async () => harness.save().click());
+      expect(harness.onSaveBatch).toHaveBeenCalledOnce();
+      const [drafts] = harness.onSaveBatch.mock.calls[0]! as unknown as [readonly { title: string }[]];
+      expect(drafts.map(({ title }) => title)).toEqual(names.slice(0, 2));
+      expect(names.slice(2).every((name) => harness.input().value.includes(name))).toBe(true);
     } finally {
       await harness.unmount();
     }

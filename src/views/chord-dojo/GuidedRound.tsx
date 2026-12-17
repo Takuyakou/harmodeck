@@ -66,11 +66,12 @@ export function RoundBreak(props: {
   const answerSet = new Set(compare?.answerNotes.map((note) => note % 12) ?? []);
   const playedSet = new Set(compare?.playedNotes.map((note) => note % 12) ?? []);
   return <section className="gc-break" data-testid="course-break" aria-labelledby="gc-break-title">
+    <div className="gc-r6-break-reading">
     <p className="gc-break-lead">区切り {score.round} / {score.rounds}</p>
     <h2 id="gc-break-title" data-testid="course-break-score">{score.count}問中 {score.correct}問 正解<small>ここまで {score.totalCount}問中 {score.totalCorrect}問</small></h2>
     <div className="gc-tip" data-has-compare={compare === undefined ? undefined : "true"}>
       <div>
-        <h3>ひとこと</h3>
+        <h3>次に意識すること</h3>
         <p data-testid="course-break-tip">{tipParts(props.tip).map((part, index) => part.key ? <b key={index} className="gc-marker">{part.text}</b> : <span key={index}>{part.text}</span>)}</p>
         {compare === undefined ? null : <div className="gc-tip-listen">
           <button type="button" className="gc-chip" data-testid="course-break-play-answer" onClick={() => compare.onPlay(compare.answerNotes)}>{compare.answerLabel}</button>
@@ -83,9 +84,11 @@ export function RoundBreak(props: {
         <div><b>弾いた音</b><MiniKeys notes={compare.playedNotes} diff={compare.playedNotes.filter((note) => !answerSet.has(note % 12))} label="弾いた音" /></div>
       </div>}
     </div>
+    </div>
     <div className="gc-break-acts">
+      <h3>次はこれ</h3>
       <button type="button" ref={nextRef} className="dojo-primary" data-testid="course-break-next" onClick={props.onNext}>次の {props.nextCount}問へ</button>
-      <button type="button" data-testid="course-break-stop" onClick={props.onStop}>ここでやめる</button>
+      <button type="button" className="gc-break-stop" data-testid="course-break-stop" onClick={props.onStop}>今日はここまで</button>
       <span className="gc-note">やめても、次は区切り {score.round + 1} から始まります</span>
     </div>
   </section>;

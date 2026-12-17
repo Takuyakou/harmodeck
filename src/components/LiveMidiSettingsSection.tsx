@@ -1,5 +1,5 @@
 import { Plug, RefreshCw } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import type { StoreApi } from "zustand/vanilla";
 import type { AppCopy } from "../i18n";
@@ -12,10 +12,32 @@ import { useMidiConnection } from "../liveMidi/useMidiConnection";
 import type { LiveMidiStoreState } from "../liveMidi/liveMidiStore";
 import { LiveMidiKeyStrip } from "./LiveMidiKeyStrip";
 import { SettingsRow } from "./SettingsRow";
-import { Button, Select, StatusMessage, Switch } from "./ui";
+import { Button, HoverTip, Select, StatusMessage, Switch } from "./ui";
 
 /** The note with its octave, as the small window writes it (「E♭2」). */
 const noteLabel = (pitch: number) => `${noteNameFromPitchClass(pitch)}${Math.floor(pitch / 12) - 1}`;
+
+/** Only a clipped name gets a keyboard stop; the caption keeps its natural size when focused. */
+function MidiDeviceName({ name }: { name: string }) {
+  const labelRef = useRef<HTMLElement>(null);
+  const [truncated, setTruncated] = useState(false);
+  useLayoutEffect(() => {
+    const label = labelRef.current;
+    if (!label) return;
+    const measure = () => setTruncated(label.scrollWidth > label.clientWidth + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [name]);
+  return (
+    <div className="lv-settings-midi-device-caption lv-tip-host" tabIndex={truncated ? 0 : undefined}>
+      <b ref={labelRef} className="lv-settings-midi-device-text">{name}</b>
+      {truncated ? <HoverTip start className="lv-tip-wrap">{name}</HoverTip> : null}
+    </div>
+  );
+}
 
 /**
  * P23-26 S1/S5: the whole 「MIDI 入力」 section. The old 「音と MIDI」 and 「Live MIDI」 sections are one:
@@ -76,6 +98,7 @@ export function LiveMidiSettingsSection({
   );
   const selectedBackendId = selected?.backendId ?? "";
   const noDevice = view.kind === "no-device" || view.kind === "missing" || view.kind === "choose";
+  const testError = testResult && !testResult.ok ? testResult.error ?? copy.liveMidiTestFailed : undefined;
 
   async function runConnectionTest() {
     if (!selectedBackendId || testing) return;
@@ -93,13 +116,11 @@ export function LiveMidiSettingsSection({
         <div className="lv-settings-midi-line">
           <span className="lv-midi-dot lv-settings-midi-dot" data-midi-kind={view.kind} aria-hidden="true" />
           <div className="lv-settings-midi-name">
-            <b>
-              {view.kind === "error"
-                ? "MIDI 機器につなげませんでした"
-                : noDevice
-                  ? "MIDI 機器がつながっていません"
-                  : view.deviceName ?? view.label}
-            </b>
+            <MidiDeviceName name={view.kind === "error"
+              ? "MIDI 機器につなげませんでした"
+              : noDevice
+                ? "MIDI 機器がつながっていません"
+                : view.deviceName ?? view.label} />
             <span aria-live="polite" data-testid="settings-midi-status" data-midi-kind={view.kind}>
               {view.kind === "error"
                 ? `${MIDI_PANEL_HEADING.error}${view.error ? `：${view.error}` : ""}`
@@ -113,6 +134,15 @@ export function LiveMidiSettingsSection({
             再検出
           </Button>
         </div>
+        {testError ? (
+          <div className="lv-settings-midi-test-feedback" data-testid="settings-midi-test-feedback">
+            <p role="alert"><strong>{copy.liveMidiTestFailed}</strong>{testError === copy.liveMidiTestFailed ? null : <span>{testError}</span>}</p>
+            <Button type="button" variant="neutral" size="sm" disabled={!selectedBackendId || testing} aria-busy={testing}
+              data-testid="settings-midi-test-retry" onClick={() => void runConnectionTest()}>
+              {testing ? copy.liveMidiTesting : "テストをやり直す"}
+            </Button>
+          </div>
+        ) : null}
         <LiveMidiKeyStrip pressed={instant.notes} className="lv-live-mini-keys lv-settings-keys" testId="settings-midi-keys" />
         <p className="lv-settings-midi-last" data-testid="settings-midi-last-note">
           {noDevice
@@ -179,7 +209,7 @@ export function LiveMidiSettingsSection({
         {/* S7: the new setting (the record is already there; the small window reads it when it opens). */}
         <SettingsRow
           title="Live MIDI（ミニ表示）を常に最前面に表示"
-          badge="足す"
+          badge="次回表示"
           description="DAW や他のアプリを開いていても隠れなくなります（次回開いたときから反映）"
           control={(
             <Switch
@@ -195,9 +225,6 @@ export function LiveMidiSettingsSection({
 
       {preferences.preferredInput && !selected ? (
         <StatusMessage className="mt-3" tone="warning" title={copy.liveMidiMissing(preferences.preferredInput.name)} />
-      ) : null}
-      {testResult && !testResult.ok && testResult.error ? (
-        <StatusMessage className="mt-3" tone="error" title={testResult.error} />
       ) : null}
     </div>
   );

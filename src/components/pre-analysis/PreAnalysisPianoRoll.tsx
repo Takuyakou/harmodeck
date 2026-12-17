@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, MutableRefObject, PointerEvent } from "react";
 import type {
   AnalysisSession,
@@ -10,6 +10,7 @@ import { ROLE_COLOR, voiceRoleView } from "./sessionView";
 /** Pixels per beat at zoom 1. Notes are never stretched sideways to fill a wide window. */
 export const BASE_PIXELS_PER_BEAT = 26;
 export const MIN_ROW_HEIGHT = 6;
+const MIN_COMPACT_ROW_HEIGHT = 3;
 export const MAX_ROW_HEIGHT = 16;
 export const PIANO_ROLL_GUTTER = 38;
 export const PIANO_ROLL_RULER = 22;
@@ -32,10 +33,16 @@ export interface PianoRollLayout {
   contentHeight: number;
 }
 
+/** Multiple-source notices use some of the plot's space, but cannot make the bass register disappear. */
+export function usesCompactPreAnalysisPitchFit(skin: string | undefined, width: number, height: number, sourceCount: number): boolean {
+  return (skin === "paper" || skin === "moss") && width < 620 && (height >= 220 || sourceCount > 1);
+}
+
 /**
  * Rows are sized from the room there is: the range of pitches in use ±2 semitones is fitted to
  * `height` with 6〜16 px per semitone. A shorter range is widened so the roll leaves no empty
- * space below; one that does not fit even at 6 px scrolls.
+ * space below; one that does not fit even at 6 px scrolls. The narrow R6 Paper and Moss layouts
+ * can keep the playing register in view at 3〜5 px per row when the measured roll is shorter.
  *
  * V411-02 §5-1: the range comes from every part of the song (drums left out; a drum-only song uses
  * them all), not from the parts the 👁 leaves visible — hiding a part never moves the other rows.
@@ -45,6 +52,7 @@ export function pianoRollLayout(
   session: AnalysisSession,
   height: number,
   rowScale = 1,
+  compactPitchFit = false,
 ): PianoRollLayout {
   const pitches = pitchRangeNotes(session).map((note) => note.pitch);
   let minPitch = (pitches.length ? Math.min(...pitches) : 60) - 2;
@@ -53,11 +61,12 @@ export function pianoRollLayout(
   maxPitch = Math.min(127, maxPitch);
   const avail = Math.max(1, height - PIANO_ROLL_RULER);
   const count = maxPitch - minPitch + 1;
+  const minRowHeight = compactPitchFit ? MIN_COMPACT_ROW_HEIGHT : MIN_ROW_HEIGHT;
   const baseRowHeight = Math.max(
-    MIN_ROW_HEIGHT,
+    minRowHeight,
     Math.min(MAX_ROW_HEIGHT, Math.floor(avail / count)),
   );
-  const rowHeight = Math.max(MIN_ROW_HEIGHT, Math.min(32, Math.floor(baseRowHeight * rowScale)));
+  const rowHeight = Math.max(minRowHeight, Math.min(32, Math.floor(baseRowHeight * rowScale)));
   if (rowScale <= 1) {
     const extra = Math.floor((avail - count * rowHeight) / rowHeight);
     if (extra > 0) {
@@ -144,9 +153,23 @@ export function PreAnalysisPianoRoll({
   const hitAreasRef = useRef<NoteHitArea[]>([]);
   const pointerRef = useRef<number>();
   const lineDragRef = useRef<{ pointerId: number; voiceId: string }>();
+  const [skin, setSkin] = useState(() => typeof document === "undefined" ? undefined : document.documentElement.dataset.appSkin);
+  const paper = skin === "paper";
+  useEffect(() => {
+    const root = canvasRef.current?.ownerDocument.documentElement;
+    if (!root) return undefined;
+    const readSkin = () => setSkin(root.dataset.appSkin);
+    readSkin();
+    if (typeof MutationObserver === "undefined") return undefined;
+    const observer = new MutationObserver(readSkin);
+    observer.observe(root, { attributes: true, attributeFilter: ["data-app-skin"] });
+    return () => observer.disconnect();
+  }, []);
+  // This is the actual plot's width/height, not the surrounding page or a fixture's range.
+  const compactPitchFit = usesCompactPreAnalysisPitchFit(skin, width, height, session.sources.length);
   const layout = useMemo(
-    () => pianoRollLayout(session, height, rowScale),
-    [session, height, rowScale],
+    () => pianoRollLayout(session, height, rowScale, compactPitchFit),
+    [session, height, rowScale, compactPitchFit],
   );
   const visibleBeats = Math.max(1, (width - PIANO_ROLL_GUTTER) / pixelsPerBeat);
   const voiceById = useMemo(() => new Map(session.voices.map((voice) => [voice.id, voice])), [session.voices]);
@@ -230,9 +253,13 @@ export function PreAnalysisPianoRoll({
       viewportStartBeat,
       multipliers,
       splits,
+      paper,
+      moss: skin === "moss",
     }, hitAreasRef);
   }, [
     layout,
+    paper,
+    skin,
     multipliers,
     splits,
     pixelsPerBeat,
@@ -280,13 +307,22 @@ export function PreAnalysisPianoRoll({
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLCanvasElement>) {
-    const maxStart = Math.max(0, totalBeats() - visibleBeats);
-    if (event.key === "ArrowLeft") {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const total = totalBeats();
+    const maxStart = Math.max(0, total - visibleBeats);
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
-      onViewportStartChange(Math.max(0, viewportStartBeat - visibleBeats / 16));
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      onViewportStartChange(Math.min(maxStart, viewportStartBeat + visibleBeats / 16));
+      const direction = event.key === "ArrowLeft" ? -1 : 1;
+      if (event.shiftKey) {
+        onViewportStartChange(clamp(viewportStartBeat + direction * visibleBeats / 16, 0, maxStart));
+        return;
+      }
+      const beat = Math.round(overlayState.current.beat) + direction;
+      const next = clamp(beat, 0, total);
+      if (next < viewportStartBeat || next >= viewportStartBeat + visibleBeats) {
+        onViewportStartChange(clamp(next - visibleBeats / 2, 0, maxStart));
+      }
+      onPlayheadBeatChange(next);
     } else if (event.key === "Home") {
       event.preventDefault();
       onViewportStartChange(0);
@@ -312,7 +348,7 @@ export function PreAnalysisPianoRoll({
         className="lv-pa-roll"
         role="img"
         tabIndex={0}
-        aria-label="パートを役割の色で表したピアノロール。クリックした位置から再生できます。左右キーで表示範囲を動かせます。"
+        aria-label="パートを役割の色で表したピアノロール。クリックした位置から再生できます。左右キーで再生位置を1拍ずつ変更。Shift＋左右で表示範囲を動かせます。"
         data-testid="pre-analysis-piano-roll"
         data-pixels-per-beat={pixelsPerBeat}
         data-row-height={layout.rowHeight}
@@ -384,6 +420,8 @@ export interface PianoRollDrawOptions {
   pixelsPerBeat: number;
   viewportStartBeat: number;
   multipliers?: ReadonlyMap<PreAnalysisNote, number>;
+  paper?: boolean;
+  moss?: boolean;
   splits?: Readonly<Record<string, { melodyFrom: number }>>;
 }
 
@@ -416,7 +454,7 @@ export function drawPianoRoll(
   options: PianoRollDrawOptions,
   hitAreasRef: { current: NoteHitArea[] },
 ) {
-  const { session, selectedVoiceId, highlightVoiceId, pixelsPerBeat, viewportStartBeat, multipliers, splits } = options;
+  const { session, selectedVoiceId, highlightVoiceId, pixelsPerBeat, viewportStartBeat, multipliers, splits, paper = false } = options;
   const { minPitch, maxPitch, rowHeight, contentHeight } = layout;
   const gutter = PIANO_ROLL_GUTTER;
   const ruler = PIANO_ROLL_RULER;
@@ -429,10 +467,18 @@ export function drawPianoRoll(
   const voiceById = new Map(session.voices.map((voice) => [voice.id, voice]));
   const anySolo = session.voices.some((voice) => voice.solo);
 
+  // Only the plot surface follows Moss; note roles, selection and the playhead remain data colours.
+  const plot = paper
+    ? { base: "#efebe2", keys: "#e5dfd4", black: "#eee8dc", white: "#faf7ef", bar: "#a29887", beat: "#d5cdbf", label: "#655c51", number: "#655c51", split: "#faf7ef" }
+    : options.moss
+      ? { base: "#1c2320", keys: "#1a201d", black: "#1c2320", white: "#222926", bar: "#68776e", beat: "#39443e", label: "#b8c3ba", number: "#b8c3ba", split: "#1a201d" }
+      : { base: "#0a111b", keys: "#111a27", black: "#0d1521", white: "#101b29", bar: "#50627a", beat: "#26364a", label: "#8da2bd", number: "#a8b8cc", split: "#0b1118" };
+  const melodyColor = paper ? "#20576d" : ROLE_COLOR.melody;
+  const paperRole = { chord: "#76531c", bass: "#524290", melody: melodyColor, off: "#776f64" };
   context.clearRect(0, 0, width, contentHeight);
-  context.fillStyle = "#0a111b";
+  context.fillStyle = plot.base;
   context.fillRect(0, 0, width, contentHeight);
-  context.fillStyle = "#111a27";
+  context.fillStyle = plot.keys;
   context.fillRect(0, ruler, gutter, contentHeight - ruler);
   context.font = "10px system-ui";
   context.textAlign = "right";
@@ -441,10 +487,10 @@ export function drawPianoRoll(
   for (let pitch = minPitch; pitch <= maxPitch; pitch += 1) {
     const y = ruler + (maxPitch - pitch) * rowHeight;
     const pitchClass = pitch % 12;
-    context.fillStyle = [1, 3, 6, 8, 10].includes(pitchClass) ? "#0d1521" : "#101b29";
+    context.fillStyle = [1, 3, 6, 8, 10].includes(pitchClass) ? plot.black : plot.white;
     context.fillRect(gutter, y, noteWidth, rowHeight);
     if (pitchClass === 0) {
-      context.fillStyle = "#8da2bd";
+      context.fillStyle = plot.label;
       context.fillText(`C${Math.floor(pitch / 12) - 1}`, gutter - 5, y + rowHeight / 2);
     }
   }
@@ -455,14 +501,14 @@ export function drawPianoRoll(
     const x = gutter + (beat - viewportStartBeat) * pixelsPerBeat;
     if (x < gutter) continue;
     const isBar = Math.abs(beat / beatsPerBar - Math.round(beat / beatsPerBar)) < 1e-6;
-    context.strokeStyle = isBar ? "#50627a" : "#26364a";
+    context.strokeStyle = isBar ? plot.bar : plot.beat;
     context.lineWidth = isBar ? 1.2 : 0.5;
     context.beginPath();
     context.moveTo(x, ruler);
     context.lineTo(x, contentHeight);
     context.stroke();
     if (isBar) {
-      context.fillStyle = "#a8b8cc";
+      context.fillStyle = plot.number;
       context.fillText(String(Math.round(beat / beatsPerBar) + 1), x + 4, ruler / 2);
     }
   }
@@ -487,14 +533,14 @@ export function drawPianoRoll(
     context.globalAlpha = (aboveLine
       ? (selected ? 0.95 : 0.8)
       : noteAlpha(voice, anySolo, selected, multipliers?.get(note))) * (faded ? 0.25 : 1);
-    context.fillStyle = aboveLine ? ROLE_COLOR.melody : noteColor(voice);
+    context.fillStyle = aboveLine ? melodyColor : paper ? paperRole[voiceRoleView(voice)] : noteColor(voice);
     context.fillRect(clippedX, y, rectWidth, rectHeight);
     if (selected) selectedNotes.push({ x: clippedX, y, w: rectWidth, h: rectHeight });
     hitAreas.push({ voiceId: note.voiceId, x: clippedX, y, width: rectWidth, height: rectHeight });
   }
   // The selected part is outlined, so it can be found without dimming the others.
   context.globalAlpha = 1;
-  context.strokeStyle = "#ffffff";
+  context.strokeStyle = paper ? "#544430" : "#ffffff";
   context.lineWidth = 1;
   for (const rect of selectedNotes) context.strokeRect(rect.x, rect.y, rect.w, rect.h);
 
@@ -503,7 +549,7 @@ export function drawPianoRoll(
     if (split.melodyFrom < minPitch || split.melodyFrom > maxPitch + 1) continue;
     const y = lineY(layout, split.melodyFrom);
     const isSelected = partId === selectedVoiceId;
-    context.strokeStyle = ROLE_COLOR.melody;
+    context.strokeStyle = melodyColor;
     context.lineWidth = isSelected ? 1.8 : 1;
     context.setLineDash?.([6, 5]);
     context.beginPath();
@@ -513,12 +559,12 @@ export function drawPianoRoll(
     context.setLineDash?.([]);
     if (isSelected) {
       const label = `⇕ メロディとの境目 ${pitchName(split.melodyFrom)}`;
-      context.fillStyle = "#0b1118";
+      context.fillStyle = plot.split;
       context.fillRect(gutter + 6, y - 20, 150, 18);
-      context.strokeStyle = ROLE_COLOR.melody;
+      context.strokeStyle = melodyColor;
       context.lineWidth = 1;
       context.strokeRect(gutter + 6, y - 20, 150, 18);
-      context.fillStyle = ROLE_COLOR.melody;
+      context.fillStyle = melodyColor;
       context.textAlign = "left";
       context.fillText(label, gutter + 12, y - 11);
     }

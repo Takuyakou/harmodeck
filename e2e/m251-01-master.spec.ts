@@ -1,10 +1,10 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { openMaster, root, startTurn, stopTurn } from "./helpers/master251Loop";
+import { openMaster, root, startTurn, stopTurn, totalAttempts } from "./helpers/master251Loop";
 
 /**
  * M251-01 (2026-12-01, the lead): the 2-5-1 Master's page set like the Harmony Lab's practice screen.
- * - The page has margins; the keyboard is a framed panel that carries the playing notes and takes the spare height.
+ * - The page has margins; the keyboard is a framed panel that takes the spare height.
  * - まわす: the sound controls and the staff switch are one row at 1280; the guide stands in the banner.
  * - The beats share one line; ためす shows the 48 cells with how many carry each mark.
  * - Nothing scrolls the page from 1280×720 up.
@@ -34,11 +34,10 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
     expect(margins.left, "a margin on the left").toBeGreaterThanOrEqual(14);
     expect(margins.right, "a margin on the right").toBeGreaterThanOrEqual(14);
 
-    // The keyboard is a framed panel and the playing notes are its last line.
+    // The turn keyboard keeps its frame; the judging notes belong to the test tab.
     const keyboard = page.getByTestId("master251-turn-keyboard");
     expect(await keyboard.evaluate((element) => getComputedStyle(element).borderTopStyle)).toBe("solid");
-    await expect(keyboard.getByTestId("master251-help")).toContainText("共通音は押したままで構いません");
-    await expect(page.getByTestId("master251-help")).toHaveCount(1);
+    await expect(page.getByTestId("master251-help")).toHaveCount(0);
 
     // まわす: the transport is one row; the guide stands in the banner beside the recording rule.
     const rows = await page.locator(".p29-transport").evaluate((element) => new Set([...element.querySelectorAll<HTMLElement>("button, label, .p29-route")].map((child) => Math.round(child.getBoundingClientRect().top + child.getBoundingClientRect().height / 2))).size);
@@ -67,7 +66,7 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
 
     // つかむ: the same panel; the staff is on by default.
     await page.getByTestId("master251-tab-grab").click();
-    await expect(page.getByTestId("master251-grab-keyboard").getByTestId("master251-help")).toBeVisible();
+    await expect(page.getByTestId("master251-grab-keyboard").getByTestId("master251-help")).toHaveCount(0);
     expect(await pageOverflow(page)).toEqual({ down: 0, sideways: 0 });
     await page.screenshot({ path: `${SHOTS}/grab-${size.width}x${size.height}.png` });
 
@@ -128,3 +127,17 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }, 
     expect(await pageOverflow(page)).toEqual({ down: 0, sideways: 0 });
   });
 }
+
+test("M251-01: a completed one-round test with no correct chord never claims a record", async ({ page }) => {
+  await openMaster(page, { link: "test", prefs: { bpm: 140, routeId: "single" } });
+  await page.getByTestId("master251-matrix-A:0").click();
+  await expect(page.getByTestId("master251-test-beats")).toBeVisible();
+  await expect(page.getByTestId("master251-test-keyboard").getByTestId("master251-help")).toContainText("共通音は押したままで構いません");
+  await page.getByTestId("master251-test-start").click();
+  const result = page.getByTestId("master251-test-result");
+  await expect(result).toContainText("揃いませんでした（記録しません）", { timeout: 12_000 });
+  await expect(result.getByText(/回として記録/)).toHaveCount(0);
+  expect(await totalAttempts(page)).toBe(0);
+  await result.getByRole("button", { name: "マップに戻る" }).click();
+  await expect(page.getByTestId("master251-matrix")).toBeVisible();
+});

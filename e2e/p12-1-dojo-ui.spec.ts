@@ -82,7 +82,7 @@ async function startMaster(page:Page,options:{readonly learned?:boolean}&Partial
  await seed(page,f);
  await page.addInitScript(p=>{if(!localStorage.getItem('loop-vault:master251-prefs:v1'))localStorage.setItem('loop-vault:master251-prefs:v1',JSON.stringify(p));},prefs);
  await openDojo(page);
- await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();
+ await page.getByRole('button',{name:'2-5-1 Master'}).click();
  await expect(page.getByTestId('master251')).toBeVisible();
 }
 const keyboardTop=async(page:Page)=>Math.round((await page.locator('.master251-keyboard').boundingBox())!.y);
@@ -185,7 +185,7 @@ for(const [width,height] of [[1280,720],[1920,1080]])test('P12.1 §9 Master keep
  expect(m.scrollTop).toBe(0);
 });
 
-test('P12.1 §12 Master at the 768x640 minimum scrolls natively instead of drawing rows over each other',async({page})=>{
+test('P12.1 §12 Master at the 768x640 minimum fits without scrolling or drawing rows over each other',async({page})=>{
  await page.setViewportSize({width:768,height:640});
  await startMaster(page);
  const m=await page.evaluate(()=>{const box=(s:string)=>{const r=document.querySelector(s)!.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height};};const main=document.getElementById('main-content')!;return {banner:box('.p29-banner'),keyboard:box('.master251-keyboard'),scrollTop:main.scrollTop,scrollHeight:main.scrollHeight,clientHeight:main.clientHeight,horizontal:main.scrollWidth-main.clientWidth,overflow:getComputedStyle(main).overflowY};});
@@ -193,7 +193,8 @@ test('P12.1 §12 Master at the 768x640 minimum scrolls natively instead of drawi
  expect(m.horizontal).toBe(0);
  expect(m.scrollTop).toBe(0);
  expect(m.overflow).toMatch(/auto|scroll/);
- expect(m.scrollHeight).toBeGreaterThan(m.clientHeight);
+ expect(m.scrollHeight).toBe(m.clientHeight);
+ expect(m.keyboard.bottom).toBeLessThanOrEqual(640);
  // The rows keep their own height: the key bed is never drawn on top of the chord banner.
  expect(m.keyboard.height).toBeGreaterThanOrEqual(160);
  expect(m.keyboard.top).toBeGreaterThanOrEqual(m.banner.bottom-1);

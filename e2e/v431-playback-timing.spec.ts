@@ -128,10 +128,10 @@ test("V431h §1: the home today-loop line starts with the sound", async ({ page 
   // Warm the audio context first: a cold context starts its clock only when the device's first buffer runs,
   // which would be read as the note being late. The second start is the one the author presses.
   const play = page.locator('[data-testid="home-today-loop"] button[aria-label="今日のループを再生"]');
-  const stop = page.locator('[data-testid="home-today-loop"] button[aria-label="停止"]').first();
+
   await play.click();
   await page.waitForTimeout(900);
-  await stop.click();
+  await page.locator(".lv-home-loop-record").press("Escape");
   await page.waitForTimeout(700);
 
   const measured = await page.evaluate(() => {
@@ -188,7 +188,7 @@ test("V431h §1: the home today-loop line starts with the sound", async ({ page 
     });
   });
   console.log(`HOME LINE ${JSON.stringify(measured)}`);
-  await page.locator('[data-testid="home-today-loop"] button[aria-label="停止"]').first().click();
+  await page.locator('[data-testid="home-today-loop"] button[aria-label="一時停止"]').first().click();
   expect(measured.heardAt, "a note is heard").not.toBeNull();
   expect(measured.lineAt, "the line moves").not.toBeNull();
   // The same ±15 ms target as the progression editor; the measurement ticks at 16 ms, so one tick is allowed.

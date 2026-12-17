@@ -1,0 +1,36 @@
+.lv-r6-art {
+  --lv-r6-art-edge: 66px;
+  position: relative;
+  display: block;
+  flex: none;
+  inline-size: calc(var(--lv-r6-art-edge) * 1.39);
+  block-size: var(--lv-r6-art-edge);
+  pointer-events: none;
+}
+.lv-r6-art-disc, .lv-r6-art-sleeve {
+  position: absolute;
+  inset-block: 0;
+  inline-size: var(--lv-r6-art-edge);
+}
+.lv-r6-art-disc {
+  inset-inline-end: 0;
+  border: 1px solid color-mix(in srgb, var(--lv-text) 28%, var(--lv-well));
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--lv-accent) 0 5%, var(--lv-surface-raised) 6% 23%, transparent 24%),
+    repeating-radial-gradient(circle, #28282c 0 2px, #46464c 2.5px 3px);
+}
+.lv-r6-art-sleeve {
+  inset-inline-start: 0;
+  display: grid;
+  place-items: end start;
+  border: 1px solid var(--lv-border-strong);
+  border-radius: 2px;
+  color: var(--lv-text-on-accent);
+  background: var(--lv-accent);
+}
+.lv-r6-art-sleeve > svg {
+  inline-size: 100%;
+  fill: currentColor;
+  opacity: .85;
+}

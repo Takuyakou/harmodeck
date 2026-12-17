@@ -70,6 +70,14 @@ export interface MidiPreviewNote {
   velocity: number;
 }
 
+/** Optional click riding this note audition's own beat clock. No Tone Transport is acquired. */
+export interface DynamicPreviewClick {
+  enabled(): boolean;
+  beatsPerBar: number;
+  /** Absolute score beat at note-clock origin, including a seek/pause offset. */
+  originBeat: number;
+}
+
 export interface PreviewAudioClock {
   now(): number;
   /** The context's own time, without Tone's scheduling lookahead: the first note can start at once. */
@@ -316,12 +324,17 @@ const fadingInstruments: Array<{ instrument: PreviewInstrument; timer: ReturnTyp
 let scheduledTimers: ReturnType<typeof globalThis.setTimeout>[] = [];
 let previewGeneration = 0;
 let activeSession: PreviewSession | undefined;
-let activeDynamicTempo: { session: PreviewSession; setBpm: (bpm: number) => void } | undefined;
+let activeDynamicTempo: {
+  session: PreviewSession;
+  setBpm: (bpm: number) => void;
+  beatAt: (contextTime: number) => number;
+} | undefined;
 
 interface PreviewSession {
   id: number;
   callbacks: PreviewLifecycleCallbacks;
   ended: boolean;
+  disposeClick?: () => void;
 }
 
 export async function previewChord(
@@ -420,7 +433,7 @@ export async function previewMidiNotes(
   sound: MidiPreviewSound = "electric-piano",
   callbacks: PreviewLifecycleCallbacks = {},
   audioClock: PreviewAudioClock = toneAudioClock,
-  options: { readonly dynamicTempo?: boolean } = {},
+  options: { readonly dynamicTempo?: boolean; readonly click?: DynamicPreviewClick } = {},
 ): Promise<void> {
   // V432 review #19: a BPM that is not a finite number cannot be made playable; nothing is played (its window
   // timer never reached the notes and ran for ever).
@@ -441,7 +454,7 @@ export async function previewMidiNotes(
   const target = await preparePreviewAudio(sound, session);
   if (!target || !isActive(session)) return;
   if (options.dynamicTempo) {
-    scheduleDynamicMidiNotes(ordered, bpm, target, session, callbacks, audioClock);
+    scheduleDynamicMidiNotes(ordered, bpm, target, session, callbacks, audioClock, options.click);
     return;
   }
 
@@ -495,7 +508,7 @@ export async function previewMidiNotes(
   scheduleWindow();
 }
 
-/** Text-only live BPM changes preserve the current instrument and sounding notes. */
+/** Live BPM changes preserve the current instrument and sounding notes. */
 export function setPreviewMidiNotesBpm(bpm: number): boolean {
   if (!Number.isFinite(bpm) || bpm <= 0 || !activeDynamicTempo
     || !isActive(activeDynamicTempo.session)) return false;
@@ -503,9 +516,16 @@ export function setPreviewMidiNotesBpm(bpm: number): boolean {
   return true;
 }
 
+/** Read the active scheduler with the output device's clock, which can lag behind a recent BPM edit. */
+export function getPreviewMidiNotesBeatAt(contextTime: number): number | undefined {
+  if (!Number.isFinite(contextTime) || !activeDynamicTempo || !isActive(activeDynamicTempo.session)) return undefined;
+  return activeDynamicTempo.beatAt(contextTime);
+}
+
 function scheduleDynamicMidiNotes(
   ordered: readonly MidiPreviewNote[], initialBpm: number, target: PreviewInstrument,
   session: PreviewSession, callbacks: PreviewLifecycleCallbacks, audioClock: PreviewAudioClock,
+  click?: DynamicPreviewClick,
 ): void {
   let bpm = Math.max(1, initialBpm);
   // The dynamic tempo re-anchors on every change; its tests keep the scheduler clock.
@@ -526,15 +546,36 @@ function scheduleDynamicMidiNotes(
   const lastEndBeat = ordered.reduce((latest, note) => Math.max(latest,
     note.startBeat + note.durationBeats), 0);
   const beatAt = (seconds: number) => anchorBeat + Math.max(0, seconds - anchorSeconds) * bpm / 60;
+  // Playback schedules ahead of the device. Historical anchors keep the display on the
+  // audible side of a change until the output timestamp crosses it.
+  const anchors = [{ seconds: anchorSeconds, beat: anchorBeat, bpm }];
   activeDynamicTempo = {
     session,
+    beatAt(seconds) {
+      let low = 0;
+      let high = anchors.length;
+      while (low + 1 < high) {
+        const middle = (low + high) >>> 1;
+        if (anchors[middle]!.seconds <= seconds) low = middle;
+        else high = middle;
+      }
+      const anchor = anchors[low]!;
+      return anchor.beat + Math.max(0, seconds - anchor.seconds) * anchor.bpm / 60;
+    },
     setBpm(next) {
-      const seconds = audioClock.now();
+      if (next === bpm) return;
+      const seconds = Math.max(anchorSeconds, audioClock.now());
       anchorBeat = beatAt(seconds);
       anchorSeconds = seconds;
       bpm = Math.max(1, next);
+      const anchor = { seconds, beat: anchorBeat, bpm };
+      if (anchors[anchors.length - 1]!.seconds === seconds) anchors[anchors.length - 1] = anchor;
+      else anchors.push(anchor);
     },
   };
+  let clickInstrument: Tone.Synth | undefined;
+  let nextClick = click ? Math.ceil(click.originBeat - 1e-8) - click.originBeat : 0;
+  if (click) session.disposeClick = () => clickInstrument?.dispose();
   announceStart(callbacks, anchorSeconds);
   const scheduleWindow = () => {
     if (!isActive(session)) return;
@@ -555,6 +596,22 @@ function scheduleDynamicMidiNotes(
           Math.max(0.05, event.note.durationBeats * 60 / bpm), scheduledSeconds,
           normalizeMidiVelocity(event.note.velocity));
         instrumentHasScheduledAudioEvents = true;
+      }
+    }
+    if (click) {
+      while (nextClick < lastEndBeat && nextClick <= horizonBeat) {
+        const at = nextClick++;
+        if (!click.enabled() || at < currentBeat - 0.12) continue;
+        if (!clickInstrument) {
+          clickInstrument = new Tone.Synth({
+            oscillator: { type: "sine" },
+            envelope: { attack: 0.001, decay: 0.035, sustain: 0, release: 0.015 },
+          }).connect(getAppBus());
+          clickInstrument.volume.value = -18;
+        }
+        const inBar = (click.originBeat + at) % click.beatsPerBar;
+        const time = anchorSeconds + (at - anchorBeat) * 60 / bpm;
+        clickInstrument.triggerAttackRelease(Math.abs(inBar) < 1e-7 ? "C6" : "C5", 0.04, time);
       }
     }
     if (currentBeat >= lastEndBeat) {
@@ -608,6 +665,7 @@ function finishPreview(
     return;
   }
   if (activeDynamicTempo?.session === session) activeDynamicTempo = undefined;
+  session.disposeClick?.();
   if (reason === "completed") {
     clearScheduledTimers();
     disposePreviewInstrument();
@@ -897,6 +955,9 @@ async function waitForPianoLoadRetirement(settled: Promise<void>): Promise<void>
 // 128 MiB: an idle set is kept at the normal rate and an oversized one is not retained.
 const ELECTRIC_PIANO_CACHE_MAX_BYTES = 128 * 1024 * 1024;
 const ELECTRIC_PIANO_LOAD_TIMEOUT_MS = 15_000;
+// Each task owns one fetch through one complete decode. The 100-sample set must
+// not compete with itself for browser requests or native decode resources.
+const ELECTRIC_PIANO_CONCURRENT_SAMPLES = 6;
 type ElectricPianoBuffers = Record<string, AudioBuffer>;
 type ElectricPianoContext = ReturnType<typeof Tone.getContext>;
 let electricPianoCache: { context: ElectricPianoContext; key: string; buffers: ElectricPianoBuffers } | undefined;
@@ -961,19 +1022,35 @@ async function getElectricPianoBuffers(context: ElectricPianoContext): Promise<E
     }, ELECTRIC_PIANO_LOAD_TIMEOUT_MS);
   });
   const work = (async () => {
-    // allSettled prevents a failed sample from releasing the single-flight slot
-    // while other decodes are still in progress.
-    const results = await Promise.allSettled(Object.entries(urls).map(async ([sample, url]) => {
-      const response = await fetch(url, { signal: controller.signal });
-      if (!response.ok) throw new Error("Bundled electric piano sample could not be loaded.");
-      const bytes = await response.arrayBuffer();
-      if (controller.signal.aborted) throw new Error("Electric piano sample loading cancelled.");
-      return [sample, await decodeSample(context, bytes)] as const;
-    }));
+    const entries = Object.entries(urls);
+    const decoded: Array<AudioBuffer | undefined> = new Array(entries.length);
+    const failures = new Map<number, unknown>();
+    let nextIndex = 0;
+    async function loadSamples(): Promise<void> {
+      while (!controller.signal.aborted && nextIndex < entries.length) {
+        const index = nextIndex++;
+        const [, url] = entries[index]!;
+        try {
+          const response = await fetch(url, { signal: controller.signal });
+          if (!response.ok) throw new Error("Bundled electric piano sample could not be loaded.");
+          const bytes = await response.arrayBuffer();
+          if (controller.signal.aborted) break;
+          decoded[index] = await decodeSample(context, bytes);
+        } catch (error) {
+          failures.set(index, error);
+        }
+      }
+    }
+    // Wait for live decodes even after one fails; the existing cache/single-flight
+    // policy must never publish an incomplete or stale sample set.
+    await Promise.all(Array.from({ length: Math.min(entries.length, ELECTRIC_PIANO_CONCURRENT_SAMPLES) }, loadSamples));
+    if (controller.signal.aborted) throw new Error("Electric piano sample loading cancelled.");
     const buffers: ElectricPianoBuffers = {};
-    for (const result of results) {
-      if (result.status === "rejected") throw result.reason;
-      buffers[result.value[0]] = result.value[1];
+    for (const [index, [sample]] of entries.entries()) {
+      if (failures.has(index)) throw failures.get(index);
+      const buffer = decoded[index];
+      if (!buffer) throw new Error("Bundled electric piano sample could not be decoded.");
+      buffers[sample] = buffer;
     }
     if (expired || !isCurrent()) throw new Error("Electric piano audio context changed during loading.");
     const bytes = Object.values(buffers).reduce((sum, buffer) =>

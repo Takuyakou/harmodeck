@@ -337,15 +337,33 @@ describe("P23-45 advanced course screen", () => {
     const view = mountAdvanced({ initialLevel: 7 });
     await settle(view.container, ['[data-testid="advanced-prompt-name"]']);
     // The first ear question starts with a standard presentation and no self-confirm yet.
-    expect(view.container.querySelector('[data-testid="advanced-feedback-text"]')!.textContent).toContain("再生中・終わったら弾いてください");
+    const title = view.container.querySelector('[data-testid="advanced-prompt-name"]');
+    const cards = view.container.querySelector('[data-testid="advanced-cards"]');
+    const response = view.container.querySelector('[data-testid="advanced-ear-guidance"]');
+    const feedback = view.container.querySelector('[data-testid="advanced-feedback-text"]')!;
+    const assertConcealed = () => {
+      expect(title?.textContent).toBe("耳から再現");
+      expect(cards?.getAttribute("aria-label")).toBe("再現するカード");
+      expect([...cards!.querySelectorAll("li > b")].map((label) => label.textContent)).toEqual(["1", "2", "3", "4"]);
+      expect([...cards!.querySelectorAll(".gc-r6-ear-card-mask[aria-hidden=true]")].map((face) => face.textContent)).toEqual(["?", "?", "?", "?"]);
+      expect(view.container.querySelector('[data-testid="advanced-detail"],[data-score-midi],[data-answer-marker],[data-studio-guide],.keys-roll-note,[data-testid="advanced-example-notes"]')).toBeNull();
+      expect(view.container.querySelector(".gc-keyboard svg")).not.toBeNull();
+      expect(response?.querySelector('[data-testid="advanced-instruction"]')?.textContent).toBe("聴いた順番のまま、1枚目から弾いてください");
+      expect(response?.contains(feedback)).toBe(true);
+    };
+    assertConcealed();
+    expect(feedback.textContent).toContain("再生中・終わったら弾いてください");
     expect(view.container.querySelector('[data-testid="advanced-self-choices"]')).toBeNull();
     await settle(view.container, ['[data-testid="advanced-self-choices"]']);
-    expect(view.container.querySelector('[data-testid="advanced-feedback-text"]')!.textContent).toBe("1枚目を弾いてください");
-    expect(view.container.querySelector('[data-testid="advanced-card-0"] b')!.textContent).toBe("1");
-    expect(view.container.querySelector('[data-testid="advanced-card-0"] b')!.textContent).not.toContain("C");
+    assertConcealed();
+    expect(feedback.textContent).toBe("1枚目を弾いてください");
+    expect(view.container.querySelector('[data-testid="advanced-self-ok"]')?.textContent).toBe("弾けた");
+    expect(view.container.querySelector('[data-testid="advanced-self-miss"]')?.textContent).toBe("まだ難しい");
     await act(async () => { (view.container.querySelector('[data-testid="advanced-self-miss"]') as HTMLButtonElement).click(); });
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    // After the answer the cards and the keyboard open.
+    // After grading the same live region remains, and only now do the cards and keyboard open.
+    expect(view.container.querySelector('[data-testid="advanced-ear-guidance"]')).toBeNull();
+    expect(view.container.querySelector('[data-testid="advanced-feedback-text"]')).toBe(feedback);
     expect(view.container.querySelector('[data-testid="advanced-card-0"] b')!.textContent).toContain("C");
     expect(view.container.querySelector(".gc-keyboard-head")!.textContent).toContain("見本の音名");
     expect(view.container.querySelector('[data-testid="advanced-hidden-note"]')!.textContent).toContain("答えは表示していません");
@@ -604,6 +622,18 @@ describe("P23-45 advanced course screen", () => {
     const view = mountAdvanced({ initialLevel: "capstone" });
     await settle(view.container, ['[data-testid="advanced-sight-chart"]']);
     expect(view.container.querySelectorAll('[data-testid="advanced-sight-chart"] li')).toHaveLength(8);
+    const readout = view.container.querySelector('[data-testid="advanced-sight-reading-cards"]')!;
+    expect(readout.querySelectorAll("li")).toHaveLength(4);
+    expect(readout.querySelectorAll(".gc-r6-sight-beat-strip i")).toHaveLength(16);
+    expect(readout.querySelector('[data-score-midi], [data-studio-guide], [data-testid="keys-mini-roll"]')).toBeNull();
+    const keyboard = view.container.querySelector(".gc-keyboard")!;
+    expect(keyboard.querySelectorAll("[data-midi-note]")).toHaveLength(61);
+    expect(keyboard.querySelector('[data-midi-note="96"]')).not.toBeNull();
+    expect(keyboard.querySelector("[data-studio-guide]")).toBeNull();
+    const score = view.container.querySelector('[data-testid="advanced-sight-score"]')!;
+    expect(score.querySelectorAll('[data-score-staff]')).toHaveLength(2);
+    expect(score.querySelectorAll("ol i")).toHaveLength(32);
+    expect(score.querySelector('[data-score-midi], [data-testid="keys-mini-roll"]')).toBeNull();
     expect(view.container.querySelector('[data-testid="advanced-sight-start"]')!.textContent).toContain("拍の練習を始める");
     expect(view.container.querySelector('[data-testid="advanced-sight-connection"]')!.textContent).toContain("MIDI 未接続");
     // P25 V1: one small line, like the other notes (it was a large warning panel).

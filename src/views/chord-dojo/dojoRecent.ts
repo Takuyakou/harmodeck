@@ -169,11 +169,11 @@ export function createDojoRecentStore(storage: DojoRecentStorage | undefined = d
 export const DOJO_STAGE_LABEL: Record<"see" | "recall", string> = { see: "① 見て弾く", recall: "② 覚えて弾く" };
 const DOJO_MODE_LABEL: Record<DojoMasterChoiceOld["kind"], string> = { learning: "学習", review: "復習", mixed: "Mixed Test" };
 const MASTER_TAB_LABEL: Record<DojoMasterChoiceNew["tab"], string> = { turn: "まわす", grab: "つかむ", test: "ためす" };
-/** P29-01: `まわす · Form B · 4度1周` (the route is only shown for まわす). */
+/** P29-01: `まわす · Side B · 4度1周` (the route is only shown for まわす). */
 export function masterChoiceLabel(choice: DojoMasterChoice): string {
-  if (!("tab" in choice)) return `Form ${choice.form}・${DOJO_MODE_LABEL[choice.kind]}`;
+  if (!("tab" in choice)) return `Side ${choice.form}・${DOJO_MODE_LABEL[choice.kind]}`;
   const route = choice.tab === "turn" ? ` · ${MASTER251_ROUTE_LABELS[choice.routeId]}` : "";
-  return `${MASTER_TAB_LABEL[choice.tab]} · Form ${choice.form}${route}`;
+  return `${MASTER_TAB_LABEL[choice.tab]} · Side ${choice.form}${route}`;
 }
 
 /** 今日 / 昨日 / N日前 */

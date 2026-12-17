@@ -14,6 +14,8 @@
 **A Windows app that turns chord progressions you love into your own vocabulary.**
 
 HarmoDeck is a Windows desktop songwriting and practice companion built around three pillars: **Store (Deck)**, **Loop (Voicing Loop)**, and **Train (Chord Dojo, Harmony Lab, Ear & Bass)**. All data stays on your PC and is never sent outside.
+**Song Practice** lets you load a MIDI file and practise a passage on your keyboard. Follow the score and piano roll, or open the sheet music on its own. Suggested finger numbers are optional.
+
 
 *Formerly Loop Vault (existing data through v3.3.0 opens as-is).*
 

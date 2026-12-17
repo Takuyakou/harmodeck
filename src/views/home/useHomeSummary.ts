@@ -17,6 +17,7 @@ import { dojoRecentLabels, dojoRecentSubtitle, dojoRecentTitle, type DojoRecentE
 import type { LastVoicingPractice } from "../../voicingPractice/lastPractice";
 import { loadPracticeOpens, topOpenedProgressions, type PracticeOpen } from "./practiceOpens";
 import { practiceWeek, type PracticeWeek } from "./practiceWeek";
+import type { MasterStore } from "../../domain/master251/model";
 
 export interface HomeProgression {
   id: string;
@@ -55,6 +56,7 @@ export interface HomeSummary {
   practiceWeek: PracticeWeek;
   /** P23-09 P2: the newest dated record of each counted practice (for 「前回 …」). */
   lastPractised: Partial<Record<PracticeKind, number>>;
+  masterProgress?: MasterStore;
 }
 
 /** P23-09 N1: how many 最近入れた進行 rows the standard screen (1440×900, and jsdom) shows. */
@@ -139,6 +141,7 @@ export function deriveHomeSummary(
     topOpened,
     practiceWeek: practiceWeek(records, opens, now),
     lastPractised,
+    ...(dojo?.master251 ? { masterProgress: dojo.master251 } : {}),
   };
 }
 

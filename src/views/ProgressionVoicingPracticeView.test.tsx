@@ -73,6 +73,26 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(onBulkSourceApply).toHaveBeenCalledOnce();
   });
 
+  it("uses the themed reset dialog and cancellation preserves the progression and trigger focus", async () => {
+    const onBulkSourceApply = vi.fn(() => true);
+    const container = await renderView(new FakeTransport(), { "source-midi": snapshot("source-midi") }, "source-midi", false, {
+      onSelectProgression: vi.fn(() => true),
+      onEnterText: vi.fn(),
+      bulkSourcePreview: { changed: 2, keptCustom: 1 },
+      onBulkSourceApply,
+    });
+    const trigger = button(container, "この進行を元の音に");
+    trigger.focus();
+    await act(async () => trigger.click());
+    const modal = document.body.querySelector<HTMLElement>('[role="dialog"]')!;
+    expect(modal.classList.contains("lv-vl-reference-dialog")).toBe(true);
+    expect(document.getElementById(modal.getAttribute("aria-describedby")!)?.textContent).toContain("取り込んだ時の音");
+    await act(async () => button(modal, "やめる").click());
+    expect(document.body.querySelector('[data-testid="voicing-loop-source-reset"]')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(onBulkSourceApply).not.toHaveBeenCalled();
+  });
+
   it("P25 V33: cannot open the 元の音 confirmation when no card would change", async () => {
     const onBulkSourceApply = vi.fn(() => true);
     const container = await renderView(new FakeTransport(), { "source-midi": snapshot("source-midi") }, "source-midi", false, {
@@ -174,7 +194,7 @@ describe("ProgressionVoicingPracticeView", () => {
     }
   });
 
-  it("shows the persisted playback choice and low SourceSnapshot confidence separately in Current metadata", async () => {
+  it("shows the resolved playback source and saved low SourceSnapshot confidence separately in Current metadata", async () => {
     const base = snapshot("source-midi");
     const source = { ...base, events: base.events.map((event, index) => index === 0
       ? { ...event, playbackChoice: "SOURCE" as const, sourceNeedsReview: true }
@@ -247,9 +267,9 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(onSelectProgression).not.toHaveBeenCalled();
   });
 
-  it("shows unspecific legacy playback as automatic without changing stored intent", async () => {
+  it("shows actual generated notes for unspecified legacy playback without changing stored intent", async () => {
     const container = await renderView(new FakeTransport(), { "basic-full": snapshot("basic-full") }, "basic-full");
-    expect(container.querySelector("[data-testid='voicing-loop-playback-choice']")?.textContent).toBe("未設定（自動）");
+    expect(container.querySelector("[data-testid='voicing-loop-playback-choice']")?.textContent).toBe("自動生成");
     // V411-01 §4-1: the words moved from the Windows title to the shared hover chip.
     expect(container.querySelector("[data-testid='voicing-loop-playback-choice'] .lv-tip")?.getAttribute("data-tip"))
       .toContain("保存時に再生方法");
@@ -1189,6 +1209,7 @@ describe("ProgressionVoicingPracticeView", () => {
     const runtime = new FakeTransport();
     const container = await renderView(runtime, { custom: snapshot("custom") }, "custom");
     expect(button(container, "元MIDI").disabled).toBe(true);
+    expect(container.querySelector("[data-testid='voicing-loop-playback-choice']")?.textContent).toBe("カスタム");
     expect(container.querySelector("[data-testid='voicing-loop-source-info']")).toBeNull();
     await act(async () => button(container, "元MIDI").click());
     expect(button(container, "元MIDI").disabled).toBe(true);
@@ -1213,6 +1234,12 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(container.querySelector("[data-testid='voicing-loop-source-midi-availability']")?.textContent).toContain("1/2");
     await act(async () => button(container, "元MIDI").click());
     expect(container.querySelectorAll("[data-testid='voicing-loop-auto-fallback']")).toHaveLength(1);
+    const cards = container.querySelectorAll<HTMLButtonElement>("[data-testid='voicing-loop-event']");
+    const sourceLabel = () => container.querySelector("[data-testid='voicing-loop-playback-choice']")?.textContent;
+    expect(sourceLabel()).toBe("元MIDI");
+    await act(async () => cards[1]!.click());
+    expect(sourceLabel()).toBe("自動生成");
+    expect(button(container, "元MIDI").getAttribute("aria-checked")).toBe("true");
     expect(button(container, "開始").disabled).toBe(false);
     await act(async () => button(container, "開始").click());
     const started = runtime.start.mock.calls[0]![0].plan;
@@ -1535,9 +1562,15 @@ describe("ProgressionVoicingPracticeView", () => {
 
     await act(async () => button(container, "運指を編集").click());
     await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-reset']")!.click());
+    expect(usedCells(container, "voicing-loop-right-hand", "finger")).toEqual(["R2", "R5"]);
+    expect(document.body.querySelector("[data-testid='fingering-pill-right-0-1']")?.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => button(document.body, "キャンセル").click());
+    expect(usedCells(container, "voicing-loop-right-hand", "finger")).toEqual(["R2", "R5"]);
+    await act(async () => button(container, "運指を編集").click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-reset']")!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>("[data-testid='fingering-save']")!.click());
     expect(usedCells(container, "voicing-loop-right-hand", "finger")).toEqual(["R1", "R5"]);
     expect(container.querySelector("[data-testid='voicing-loop-right-hand']")?.textContent).toContain("おすすめ");
-    await act(async () => button(document.body, "キャンセル").click());
 
     const toggle = controlButton(container, "運指");
     expect(toggle.getAttribute("aria-pressed")).toBe("true");
@@ -2232,6 +2265,52 @@ describe("P25 V9: a card plays what the loop plays now", () => {
     }
   });
 
+  it("keeps the current source badge, guides and audible pitches in sync without editing saved intent", async () => {
+    const runtime = new FakeTransport();
+    const withStoredCustom = (source: ProgressionVoicingPracticeSnapshot) => ({
+      ...source,
+      events: source.events.map(event => Object.freeze({
+        ...event, playbackChoice: "CUSTOM" as const, sourceNeedsReview: true,
+      })),
+    });
+    const custom = snapshot("custom");
+    const snapshots = {
+      saved: withStoredCustom(savedSnapshot()),
+      "source-midi": withStoredCustom(snapshot("source-midi")),
+      custom: withStoredCustom({ ...custom, events: custom.events.map(event => ({
+        ...event, voicing: { kind: "custom" as const, midiNotes: [38, 53, 60, 69] },
+      })) }),
+      "basic-full": withStoredCustom(snapshot("basic-full")),
+    };
+    const before = JSON.stringify(snapshots);
+    const onBulkSourceApply = vi.fn(() => true);
+    const container = await renderView(runtime, snapshots, "custom", false, {
+      onSelectProgression: vi.fn(() => true), onEnterText: vi.fn(),
+      bulkSourcePreview: { changed: 0, keptCustom: 2 }, onBulkSourceApply,
+    });
+    for (const [label, exactNotes] of [
+      ["元MIDI", [50, 57, 60]], ["カスタム", [38, 53, 60, 69]],
+      ["保存した音", [38, 53, 57, 60]], ["自動生成", undefined],
+      ["カスタム", [38, 53, 60, 69]], ["元MIDI", [50, 57, 60]],
+    ] as const) {
+      await act(async () => button(container, label).click());
+      // Generated applies the active lesson options and shapes. Use that same actual loop
+      // start for the reference; a standalone resolver call would use different defaults.
+      if (!exactNotes) await act(async () => button(container, "開始").click());
+      const notes = exactNotes ?? playedNotes(runtime, 1);
+      if (!exactNotes) expect(notes).not.toEqual([50, 57, 60]);
+      await clickCard(container, 1);
+      expect(container.querySelector("[data-testid='voicing-loop-playback-choice']")?.textContent).toBe(label);
+      expect(runtime.audition).toHaveBeenLastCalledWith(notes, "piano");
+      const guide = container.querySelectorAll("[data-testid='voicing-loop-detail'] [data-keyboard-layout='wide-88'] svg [data-midi-note][data-guide-hand]");
+      const actual = [...new Set(Array.from(guide, node => Number(node.getAttribute("data-midi-note"))))].sort((a, b) => a - b);
+      expect(actual).toEqual([...notes].sort((a, b) => a - b));
+      expect(container.querySelector("[data-testid='voicing-loop-review-badge']")?.textContent).toBe("要確認");
+    }
+    expect(onBulkSourceApply).not.toHaveBeenCalled();
+    expect(JSON.stringify(snapshots)).toBe(before);
+  });
+
   it("plays the saved notes while 保存した音 is chosen", async () => {
     const runtime = new FakeTransport();
     const container = await renderView(runtime, {
@@ -2607,16 +2686,16 @@ describe("P23-06 the app-wide BPM", () => {
     expect(radios.map((radio) => radio.textContent)).toEqual(["すべて3", "お気に入り1", "最近使った1"]);
     const search = tools.querySelector<HTMLInputElement>("#voicing-loop-progression-search")!;
     expect(search.getAttribute("placeholder")).toBe("タイトル、コード、Keyで検索");
-    // P23-61 §3: with progressions the picker has no text entry; the search keeps the row's width.
-    expect(Array.from(tools.querySelectorAll("button"))
-      .some((button) => (button.getAttribute("aria-label") ?? "").includes("テキストで新しい進行"))).toBe(false);
-    expect(tools.lastElementChild).toBe(search.closest("div"));
+    // Adopted R6: the real text intake remains available with saved progressions.
+    expect(tools.querySelector("[data-testid='voicing-loop-quick-text']")?.textContent).toBe("テキストで入力");
     expect(search.closest("div")?.className).toContain("flex-1");
 
     // L5: the row — the star, the title with one line of facts, the role-coloured chord chips, the day.
     expect(rows()).toHaveLength(3);
     const first = rows()[0]!;
-    expect(first.firstElementChild?.getAttribute("data-testid")).toBe("voicing-loop-favorite");
+    expect(first.querySelector("[data-testid='voicing-loop-favorite']")).not.toBeNull();
+    expect(first.querySelector("[data-testid='voicing-loop-row-play']")).not.toBeNull();
+    expect(first.querySelector("[data-testid='voicing-loop-row-more']")).not.toBeNull();
     expect(first.lastElementChild?.getAttribute("data-testid")).toBe("voicing-loop-progression-day");
     expect(first.querySelector("[data-testid='voicing-loop-progression-day']")?.textContent).toBe("きょう");
     expect(rows()[1]!.querySelector("[data-testid='voicing-loop-progression-day']")?.textContent).toBe("—");
@@ -2629,6 +2708,7 @@ describe("P23-06 the app-wide BPM", () => {
     const chips = Array.from(first.querySelectorAll<HTMLElement>(".lv-vl-row-chord"));
     expect(chips.map((chip) => chip.dataset.fn)).toEqual(["T", "D"]);
     expect(chips.map((chip) => chip.textContent)).toEqual(["Ⅰmaj7Cmaj7", "Ⅴ7G7"]);
+    expect(first.querySelector("[data-compact-chord-summary],.lv-vl-row-more-compact")).toBeNull();
     const unavailable = rows()[2]!;
     expect(unavailable.getAttribute("data-unavailable")).toBe("true");
     expect(unavailable.getAttribute("aria-disabled")).toBe("true");
@@ -2660,6 +2740,63 @@ describe("P23-06 the app-wide BPM", () => {
     expect(rows()).toHaveLength(1);
     await typeSearch(container, "");
     expect(sectionIds()).toHaveLength(3);
+  });
+
+  it("adopted R6: searches within the selected shelf and keeps live Favorites in place", async () => {
+    const recent = vaultCandidate(0), newlyPinned = vaultCandidate(1);
+    saveRecentVoicingLoopProgressions([recent.sourceReference]);
+    const onToggleFavorite = vi.fn(() => true);
+    const onSelectProgression = vi.fn(() => true);
+    const container = await renderView(new FakeTransport(), undefined, "source-midi", false, {
+      onSelectProgression, onToggleFavorite, onEnterText: vi.fn(),
+    }, [newlyPinned, recent]);
+    const pick = (id: string) => container.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+    const rowsIn = (kind: string) => [...container.querySelectorAll(
+      `[data-testid="voicing-loop-section-${kind}"] [data-testid="voicing-loop-progression-row"]`,
+    )];
+    const favorites = pick("voicing-loop-filter-favorites");
+    const rowStar = rowsIn("others")[0]!.querySelector<HTMLButtonElement>('[data-testid="voicing-loop-favorite"]')!;
+    await act(async () => rowStar.click());
+    expect(rowsIn("others")[0]!.contains(rowStar)).toBe(true);
+    expect(favorites.textContent).toBe("お気に入り1");
+    await act(async () => pick("voicing-loop-filter-recent").click());
+    expect(rowsIn("recent").map(row => row.textContent)).toEqual([expect.stringContaining(recent.title)]);
+    await act(async () => favorites.click());
+    expect(rowsIn("favorites").map(row => row.textContent)).toEqual([expect.stringContaining(newlyPinned.title)]);
+    expect(pick("voicing-loop-preview-title").textContent).toBe(newlyPinned.title);
+    await act(async () => pick("voicing-loop-preview-practice").click());
+    expect(onSelectProgression).toHaveBeenCalledWith(newlyPinned.sourceReference);
+
+    const search = await typeSearch(container, recent.title);
+    expect(rowsIn("results")).toHaveLength(0);
+    expect(pick("voicing-loop-preview-practice")).toBeNull();
+    expect(container.textContent).toContain("条件に合う進行はありません。");
+    await act(async () => pick("voicing-loop-filter-recent").click());
+    expect(search.value).toBe(recent.title);
+    expect(rowsIn("results").map(row => row.textContent)).toEqual([expect.stringContaining(recent.title)]);
+    expect(pick("voicing-loop-preview-last").textContent).toBe("最近使った（日付不明）");
+    await typeSearch(container, newlyPinned.title);
+    expect(rowsIn("results")).toHaveLength(0);
+    await act(async () => pick("voicing-loop-filter-all").click());
+    expect(rowsIn("results").map(row => row.textContent)).toEqual([expect.stringContaining(newlyPinned.title)]);
+    await act(async () => favorites.click());
+    expect(rowsIn("results")).toHaveLength(1);
+    await act(async () => pick("voicing-loop-preview-favorite").click());
+    expect(favorites.getAttribute("aria-checked")).toBe("true");
+    expect(favorites.textContent).toBe("お気に入り0");
+    expect(document.activeElement).toBe(favorites);
+    expect(rowsIn("results")).toHaveLength(0);
+    expect(pick("voicing-loop-preview-title")).toBeNull();
+    expect(container.textContent).toContain("条件に合う進行はありません。");
+    await typeSearch(container, "");
+    expect(container.textContent).toContain("お気に入りの進行はまだありません");
+    expect(container.textContent).toContain("進行にハートを付ける");
+    expect(container.textContent).not.toContain("まだ進行がありません");
+    expect(rowsIn("favorites")).toHaveLength(0);
+    expect(pick("voicing-loop-preview-title")).toBeNull();
+    expect(onToggleFavorite.mock.calls).toEqual([
+      [newlyPinned.sourceReference, true], [newlyPinned.sourceReference, false],
+    ]);
   });
 
   it("P23-29 C1: L7-L9 — the chosen column, the first pick and the search box", async () => {
@@ -2702,8 +2839,10 @@ describe("P23-06 the app-wide BPM", () => {
     expect(audition.className).toContain("lv-vault-preview-play-button");
     expect(audition.textContent).toBe("再生");
     const facts = preview.querySelector("[data-testid='voicing-loop-preview-facts']")!;
-    expect(facts.textContent).toContain("最後に練習");
-    expect(facts.textContent).toContain("まだ");
+    const practiceStamp = preview.querySelector("[data-testid='voicing-loop-preview-last']")!;
+    expect(practiceStamp.textContent).toBe("まだ");
+    expect(practiceStamp.parentElement?.textContent).toContain("最後に練習");
+    expect(practiceStamp.parentElement!.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(facts.textContent).toContain("使える音");
     expect(facts.querySelector("[data-testid='voicing-loop-preview-usable']")?.textContent)
       .toBe("元の MIDI ・ 保存した音 0/2 ・ 自動生成");
@@ -2747,8 +2886,8 @@ describe("P23-06 the app-wide BPM", () => {
     expect(empty.textContent).toContain("まだ進行がありません");
   });
 
-  it("C9n: every chord is drawn (no 8-card limit) through the Vault's shared card part", async () => {
-    const labels = ["Cmaj7", "Am7", "Dm7", "G7", "Em7", "A7", "Fmaj7", "Bb7", "Cmaj7", "G7", "C6"];
+  it("R6: four chords are always visible and the rest use the same shared card part", async () => {
+    const labels = ["Cmaj7", "Am7", "Dm7", "G7(b9,#11)", "Em7", "A7", "Fmaj7", "Bb7", "Cmaj7", "G7", "C6"];
     const candidate = {
       ...vaultCandidate(0), chordLabels: labels, chordCount: labels.length,
       chordRoles: labels.map(() => "T"), chordDegrees: labels.map(() => "Ⅰ"),
@@ -2757,8 +2896,19 @@ describe("P23-06 the app-wide BPM", () => {
     const container = await renderView(new FakeTransport(), undefined, "source-midi", false,
       { onSelectProgression: vi.fn(() => true), onEnterText: vi.fn() }, [candidate]);
     const cards = Array.from(container.querySelectorAll<HTMLButtonElement>("[data-testid='voicing-loop-preview-chord']"));
-    expect(cards).toHaveLength(labels.length);
-    expect(cards.every((card) => card.classList.contains("lv-progression-chord"))).toBe(true);
+    expect(cards).toHaveLength(4);
+    const additional = Array.from(container.querySelectorAll<HTMLButtonElement>("[data-testid='voicing-loop-preview-more-chord']"));
+    expect(additional).toHaveLength(labels.length - 4);
+    expect(additional[0]!.closest("details")?.open).toBe(false);
+    const shelf = container.querySelector("[data-testid='voicing-loop-progression-chords']")!;
+    expect(shelf.getAttribute("aria-label")).toBe("Cmaj7 → Am7 → Dm7 → G7(♭9,♯11) → Em7 → A7 → Fmaj7 → B♭7 → Cmaj7 → G7 → C6");
+    expect(shelf.getAttribute("data-compact-chord-summary")).toBe("true");
+    expect(shelf.querySelectorAll(".lv-vl-row-chord")).toHaveLength(8);
+    expect(shelf.querySelectorAll("[data-beyond-compact]")).toHaveLength(4);
+    expect(shelf.querySelector(".lv-vl-row-chord:nth-child(4) > span")?.textContent).toBe("G7(♭9,♯11)");
+    expect(shelf.querySelector(".lv-vl-row-more-compact")?.textContent).toBe("ほか7");
+    expect(shelf.querySelector("[data-wide-remainder]")?.textContent).toBe("…");
+    expect([...cards, ...additional].every((card) => card.classList.contains("lv-progression-chord"))).toBe(true);
     expect(cards[0]!.querySelector("small")?.textContent).toBe("Ⅰ");
   });
 });

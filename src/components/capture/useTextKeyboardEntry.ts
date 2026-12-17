@@ -260,6 +260,7 @@ function useKeyboardShortcut(deps: {
     const onKey = (event: KeyboardEvent) => {
       // P25-05 D: the keys work only while the caret is not in a field the person is typing in.
       if (inTypingField(event.target) || inTypingField(document.activeElement) || isBackgroundKeyBlocked(event)) return;
+      if (event.target instanceof Element && event.target.closest("[data-note-dock]")) return;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === "z") {
         event.preventDefault();
         undoKeyboard();
@@ -270,6 +271,10 @@ function useKeyboardShortcut(deps: {
         // 「?」 closes first (its own handler), then the entry stops.
         if (helpOpen) return;
         event.preventDefault();
+        if (event.target instanceof Element) {
+          event.target.closest(".lv-text-intake-pane")?.querySelector<HTMLButtonElement>("[data-text-keyboard-toggle]")
+            ?.focus({ preventScroll: true });
+        }
         toggleKeyboard();
         return;
       }

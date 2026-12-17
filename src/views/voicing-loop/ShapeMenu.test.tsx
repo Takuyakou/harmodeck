@@ -42,12 +42,12 @@ const trackOf = (menu: HTMLElement, id: string) => {
 const dotsOf = (menu: HTMLElement, id: string) => [...trackOf(menu, id).querySelectorAll<HTMLElement>("span")];
 
 describe("V411-01 §4-2: the shape menu's preview dots", () => {
-  it("基本 draws a dashed track with quiet slate dots (no shape is decided)", async () => {
+  it("基本 draws a dashed track with muted skin dots (no shape is decided)", async () => {
     const { menu } = await openMenu();
     expect(styleOf(trackOf(menu, "basic"))).toMatch(/dashed/);
     const dots = dotsOf(menu, "basic");
     expect(dots.length).toBeGreaterThan(0);
-    for (const dot of dots) expect(styleOf(dot)).toMatch(/7f90aa|127, 144, 170/);
+    for (const dot of dots) expect(styleOf(dot)).toContain("var(--lv-text-muted)");
   });
 
   it("トップライン keeps the chord dots in soft teal and marks only the highest note in 8px gold", async () => {
@@ -61,11 +61,11 @@ describe("V411-01 §4-2: the shape menu's preview dots", () => {
     for (const dot of dots.filter((entry) => entry !== gold[0])) expect(styleOf(dot)).toMatch(/66, 216, 198|42d8c6/);
   });
 
-  it("the four forms keep the crisp 6px teal dots", async () => {
+  it("the four forms keep the crisp 6px accent dots", async () => {
     const { menu } = await openMenu();
     for (const id of ["shell", "rootless", "triad", "quartal"]) {
       for (const dot of dotsOf(menu, id)) {
-        expect(styleOf(dot), id).toMatch(/42d8c6|66, 216, 198/);
+        expect(styleOf(dot), id).toContain("var(--lv-accent)");
         expect(styleOf(dot), id).toMatch(/width: 6px/);
       }
     }

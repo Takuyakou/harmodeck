@@ -33,7 +33,7 @@ async function playThreeAndClose(page: Page) {
 
 test("U8-1 closing the save dialog with × throws the played chords away", async ({ page }) => {
   await playThreeAndClose(page);
-  await dialog(page).getByRole("button", { name: "閉じる" }).click();
+  await dialog(page).getByRole("button", { name: "履歴を破棄して閉じる", exact: true }).click();
   await expect(dialog(page)).toBeHidden();
   await expect(preview(page)).toBeHidden();
   await openLiveMidi(page);
@@ -133,4 +133,62 @@ test("U9-4 a new chord or the reset stops the play", async ({ page }) => {
   await expect(playButton(page)).toHaveAttribute("aria-pressed", "true");
   await preview(page).getByTestId("live-midi-mini-reset").click();
   await expect(playButton(page)).toHaveAttribute("aria-pressed", "false");
+});
+
+test("the 320×200, 420×260 and 720×420 mini panels keep history controls and keys usable", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await playThree(page);
+
+  const panel = preview(page);
+  const mini = panel.locator(".lv-live-mini");
+  const keys = panel.getByTestId("live-midi-mini-keys");
+  const trail = panel.getByTestId("live-midi-mini-trail");
+  const latestDelete = panel.getByTestId("live-midi-mini-delete-last");
+  for (const { width, height, large } of [
+    { width: 320, height: 200, large: false },
+    { width: 420, height: 260, large: false },
+    { width: 719, height: 420, large: false },
+    { width: 720, height: 420, large: true },
+  ]) {
+    // The desktop controller owns the real window bounds. Resize the actual in-browser preview box here
+    // rather than a mock; the large-size rule measures the window before inner padding.
+    await panel.evaluate((element, dimensions) => {
+      element.style.width = `${dimensions.width}px`;
+      element.style.height = `${dimensions.height}px`;
+    }, { width, height });
+    const bounds = (await mini.boundingBox())!;
+    for (const item of [keys, trail, panel.getByTestId("live-midi-mini-reset"), panel.getByTestId("live-midi-mini-save")]) {
+      const inside = (await item.boundingBox())!;
+      expect(inside.x).toBeGreaterThanOrEqual(bounds.x - 1);
+      expect(inside.x + inside.width).toBeLessThanOrEqual(bounds.x + bounds.width + 1);
+      expect(inside.y).toBeGreaterThanOrEqual(bounds.y - 1);
+      expect(inside.y + inside.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1);
+    }
+    expect((await keys.boundingBox())!.height >= 72).toBe(large);
+    if (width < 520) await expect(latestDelete).toBeHidden();
+    else await expect(latestDelete).toBeVisible();
+  }
+  await latestDelete.click();
+  await expect(panel.getByTestId("live-midi-mini-card")).toHaveCount(2);
+});
+
+test("the live chord uses a smaller tension without changing the heard chord or keys", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/?p12=midi");
+  await page.evaluate(async () => { await (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.connect(); });
+  await openLiveMidi(page);
+  const held = [60, 64, 67, 71];
+  // The live label intentionally returns to waiting after release. Sample the
+  // root/suffix and piano while the same notes are still physically held.
+  await page.evaluate((notes) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit(notes, true, 0), held);
+  await expect(count(page)).toContainText("1 個");
+  const label = preview(page).locator(".lv-live-mini-label");
+  await expect(label).toHaveText("Cmaj7");
+  await expect(label.locator(".lv-chordname-root")).toHaveText("C");
+  const relativeSize = await label.locator(".lv-chordname-kind").evaluate((element) =>
+    parseFloat(getComputedStyle(element).fontSize) / parseFloat(getComputedStyle(element.parentElement!).fontSize));
+  expect(relativeSize).toBeLessThan(0.8);
+  await expect(preview(page).getByTestId("live-midi-mini-keys").locator("[data-midi]")).toHaveCount(88);
+  await page.evaluate((notes) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit(notes, false), held);
+  await expect(preview(page).getByRole("button", { name: "Cmaj7 を鳴らす" })).toBeVisible();
 });

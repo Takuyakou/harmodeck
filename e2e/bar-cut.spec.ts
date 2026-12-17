@@ -69,7 +69,7 @@ test("P17-02 bar row: the last bar cannot be removed", async ({ page }) => {
 test("P17-02 card menu: a two-bar card removes both of its bars and closes the gap", async ({ page }) => {
   await importScenario(page, "stabs-8");
   await expect(cards(page)).toHaveCount(4);
-  await cards(page).nth(0).click({ button: "right" });
+  await cards(page).nth(0).click({ button: "right", modifiers: ["Alt"] });
   const item = page.getByRole("menuitem", { name: /1〜2小節を消して詰める/ });
   await expect(item).toBeVisible();
   await item.click();

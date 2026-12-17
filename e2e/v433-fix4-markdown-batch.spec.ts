@@ -89,7 +89,7 @@ test("V433 FIX4: a Markdown export becomes a batch list with names, memos and a 
   // いいね 5 以上: 7 and 5 only (9 has no code and is not in the list at all).
   await page.getByTestId("text-batch-likes").selectOption("5");
   await expect(page.getByTestId("text-batch-filter-count")).toContainText("4 件中 2 件");
-  await expect(page.getByTestId("text-batch-save")).toContainText("読めた 2 件");
+  await expect(page.getByTestId("text-batch-save")).toHaveText("2 件を Deck に保存");
 
   await page.getByTestId("text-batch-save").click();
   await expect(page.getByText("未分類に 2 件を保存しました", { exact: false })).toBeVisible({ timeout: 30_000 });
@@ -107,7 +107,27 @@ test("V433 FIX4: without a likes filter the whole list is saved, and a heading-o
   await page.getByTestId("text-progression-input").fill(MARKDOWN);
   await settlePaint(page);
   await expect(page.locator("[data-batch-row]")).toHaveCount(4);
-  await expect(page.getByTestId("text-batch-save")).toContainText("読めた 4 件");
+  await expect(page.getByTestId("text-batch-save")).toHaveText("4 件を Deck に保存");
   await page.getByTestId("text-batch-save").click();
   await expect(page.getByText("未分類に 4 件を保存しました", { exact: false })).toBeVisible({ timeout: 30_000 });
+});
+
+test("R6 threshold uses the anchored choice menu and keeps source text at 768px", async ({ page }) => {
+  await openTextCapture(page);
+  await page.setViewportSize({ width: 768, height: 640 });
+  const input = page.getByTestId("text-progression-input");
+  await input.fill(MARKDOWN);
+  const filter = page.getByTestId("text-capture-toolbar").getByRole("group", { name: "いいね数で絞り込む" });
+  const cutoff = filter.getByTestId("text-batch-likes");
+  await expect(cutoff).toBeVisible();
+  expect(await cutoff.evaluate(node => node.closest(".lv-select") !== null)).toBe(true);
+  await cutoff.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("listbox", { name: "いいね数の条件" });
+  await expect(menu).toBeVisible();
+  await menu.getByRole("option", { name: "5", exact: true }).click();
+  await expect(cutoff).toBeFocused();
+  await expect(filter).toHaveAttribute("data-filtered", "true");
+  await expect(page.getByTestId("text-batch-filter-count")).toContainText("4 件中 2 件");
+  await expect(input).toHaveValue(MARKDOWN);
 });

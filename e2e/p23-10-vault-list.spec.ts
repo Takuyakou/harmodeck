@@ -100,14 +100,16 @@ test("V1/C3: the key band counts each key, chooses one key at a time, and leaves
   await expect(menu.getByRole("button", { name: /^MIDI/ })).toBeDisabled();
 });
 
-test("V2/V3/C3: 58px rows, one click shows the contents, a second click opens; role colours only with a key; ♥ and 開く only", async ({ page }) => {
+test("V2/V3/R6: 58px rows select then open, use role colours only with a key, and keep row actions", async ({ page }) => {
   test.setTimeout(120_000);
   await vaultWithFive(page);
   const heights = await rows(page).evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)));
   expect(new Set(heights)).toEqual(new Set([58]));
   for (const row of await rows(page).all()) {
-    await expect(row.locator(".lv-vault-actions button")).toHaveCount(2);
+    await expect(row.locator(".lv-vault-actions button")).toHaveCount(3);
     await expect(row.locator(".lv-vault-actions").getByRole("button", { name: "開いて編集" })).toBeVisible();
+    await expect(row.locator(".lv-vault-actions button[aria-pressed]")).toHaveCount(1);
+    await expect(row.getByTestId("vault-row-menu")).toBeVisible();
     await expect(row.getByRole("button", { name: /コピー/ })).toHaveCount(0);
   }
   const keyed = rows(page).filter({ hasText: "C の 2-5-1" });
@@ -126,22 +128,20 @@ test("V2/V3/C3: 58px rows, one click shows the contents, a second click opens; r
   await expect(page.getByTestId("progression-title")).toBeVisible();
 });
 
-test("V411-02 §2-2: 開いて編集 → ♥ on the row; the date is whole in the preview", async ({ page }) => {
+test("R6: edit, favorite and overflow remain visible; dates are omitted in Deck preview", async ({ page }) => {
   test.setTimeout(120_000);
   await vaultWithFive(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   const row = rows(page).first();
   const buttons = row.locator(".lv-vault-actions button");
-  // The date left the row for the preview, so the row's right edge is the pencil and ♥.
-  await expect(buttons).toHaveCount(2);
+  await expect(buttons).toHaveCount(3);
+  await expect(row.getByTestId("vault-row-menu")).toBeVisible();
   const labels = await buttons.evaluateAll((elements) => elements.map((element) => element.getAttribute("aria-label")));
   expect(labels[0]).toBe("開いて編集");
   expect(await buttons.nth(1).getAttribute("aria-pressed")).not.toBeNull();
   await expect(row.locator(".lv-vault-date")).toHaveCount(0);
   await expect(row.locator(".lv-vault-progression")).not.toHaveAttribute("title");
-  const dates = page.getByTestId("vault-preview-dates");
-  await expect(dates).toContainText("保存 ");
-  expect(await dates.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await expect(page.getByTestId("vault-preview-dates")).toHaveCount(0);
   // V411-02 §2-2: neither the name nor the row's name carries a native title any more.
   expect(await preview(page).locator(".lv-vault-preview-title").getAttribute("title")).toBeNull();
   await row.locator(".lv-vault-edit").click();
@@ -215,7 +215,7 @@ test("V12: the Home's 「ほか n 件を Vault で見る」 opens the Vault on t
   await saveText(page, "F1", "| Gm7 | C7 | Fmaj7 |", "F major");
   await page.locator('[data-nav="home"]').click();
   await closeToasts(page);
-  await page.getByRole("radio", { name: "キーで聴く" }).click();
+  await page.getByRole("button", { name: "キーで聴く", exact: true }).click();
   await page.getByRole("button", { name: /ほか 1 件を Deck で見る/ }).click(); // V432-2 U16: the screen word is Deck now (was Vault)
   await expect(page.getByTestId("vault-key-band").getByRole("button", { name: "C メジャー 4件" })).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page)).toHaveCount(4);
@@ -232,7 +232,7 @@ test("C2: an empty Vault guides to capture; one progression shows its contents",
   await expect(preview(page).getByRole("heading", { name: "ひとつ" })).toBeVisible();
 });
 
-test("C4/C5: four widths without sideways overflow; the contents under the list below 900px; axe with the contents open", async ({ page }) => {
+test("C4/C5: four widths without sideways overflow; the contents beside the list even below 900px; axe with the contents open", async ({ page }) => {
   test.setTimeout(150_000);
   await vaultWithFive(page);
   for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [768, 640]] as const) {
@@ -241,8 +241,7 @@ test("C4/C5: four widths without sideways overflow; the contents under the list 
     await assertNoHorizontalOverflow(page);
     const list = (await page.locator(".lv-vault-list").boundingBox())!;
     const contents = (await preview(page).boundingBox())!;
-    if (width === 768) expect(contents.y, `${width}`).toBeGreaterThan(list.y + list.height - 1);
-    else expect(contents.x, `${width}`).toBeGreaterThan(list.x + list.width - 1);
+    expect(contents.x, `${width}`).toBeGreaterThan(list.x + list.width - 1);
     const result = await new AxeBuilder({ page: page as never }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     const blocking = result.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical");
     expect(blocking.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).slice(0, 3).join(", ")}`), `${width}x${height}`).toEqual([]);
@@ -260,12 +259,12 @@ const TITLES = ["サンプル：王道進行", "サンプル：丸サ進行", "�
 test("P24-03: one press adds the three samples and Voicing Loop can open one", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openApp(page);
+  await openApp(page, "?p528Direct=1");
 
   const guide = page.getByTestId("first-capture-guide");
   await expect(guide).toBeVisible();
   const button = page.getByTestId("first-capture-samples");
-  await expect(button).toHaveText("サンプル進行を 3 件入れて試す");
+  await expect(button).toHaveAccessibleName(/サンプル.*3/);
   await button.click();
   // The Vault is no longer empty, so the guide is gone and the screen stays put.
   await expect(guide).toHaveCount(0);
@@ -276,8 +275,10 @@ test("P24-03: one press adds the three samples and Voicing Loop can open one", a
     await expect(page.getByText(title, { exact: true }).first()).toBeVisible();
   }
   await expect(page.getByText("サンプル", { exact: true }).first()).toBeVisible();
-  // The Voicing Loop picker lists the fixture progressions instead of the Vault in the fixture build
-  // (`P527_E2E_FIXTURE`), so opening a sample there is checked by the unit test of the same handoff.
+  const sample = rows(page).filter({ hasText: "サンプル：循環進行" });
+  await choose(sample);
+  await preview(page).getByRole("button", { name: /Voicing Loop で弾く/ }).click();
+  await expect(page.getByTestId("voicing-loop-current-panel")).toBeVisible();
 });
 
 test("P24-03: pressing the button twice still leaves three", async ({ page }) => {
@@ -439,7 +440,8 @@ test("R18: a filter opens only matching folders, hides the others, and 条件を
 
   await page.getByRole("button", { name: "条件をリセット" }).click();
   await expect(page.locator(".lv-folder-row")).toHaveCount(2);
-  await expect(page.locator(".lv-vault-row")).toHaveCount(2);
+  // Closed fold drawers can keep inert children mounted for their exit animation.
+  await expect(page.locator('.lv-vault-row:not([inert] *):not([aria-hidden="true"] *)')).toHaveCount(2);
   // V401-01-fix-1: the filter's open folders go back to the saved state (both closed, as on entry).
   await expect(folderRow(page, "制作中の曲 A")).toHaveAttribute("aria-expanded", "false");
   await expect(folderRow(page, "練習用 B")).toHaveAttribute("aria-expanded", "false");
@@ -470,7 +472,7 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   const folderBChosen = page.locator('.lv-folder-row[data-selected="true"]').filter({ hasText: "練習用 B" });
   await folderB.click();
   await expect(folderB).toHaveAttribute("aria-expanded", "false");
-  await expect(vaultRow(page, "転調の練習")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^転調の練習/ })).toHaveCount(0);
   await expect(folderBChosen).toHaveCount(1);
   await expect(title).toHaveText("転調の練習");
 
@@ -479,7 +481,7 @@ test("C7b/C9e: a row chosen in a folder is kept on coming back, and the folder s
   await expect(page.locator("[data-progression-detail-view]")).toBeVisible();
   await backToVault(page);
   await expect(folderB).toHaveAttribute("aria-expanded", "false");
-  await expect(vaultRow(page, "転調の練習")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^転調の練習/ })).toHaveCount(0);
   await expect(title).toHaveText("転調の練習"); // V433-REL: U26, was コード迷子
   expect(await openFolders()).not.toContain("10400000-0000-4000-8000-0000000000b2");
 
@@ -523,7 +525,7 @@ async function choose(row: Locator) {
   await expect(row).toHaveAttribute("data-selected", "true");
 }
 
-test("C8: in 自分で並べた順 a ⠿ drag places a row between rows of its folder or 未分類, with a 2px #42d8c6 line", async ({ page }) => {
+test("C8: in 自分で並べた順 a ⠿ drag places a row between rows of its folder or 未分類, with a 2px accent line", async ({ page }) => {
   test.setTimeout(120_000);
   await openVaultFixture(page);
   // V401-01-fix-1: folders stay closed on entry, so the test opens A as a player would.
@@ -544,7 +546,7 @@ test("C8: in 自分で並べた順 a ⠿ drag places a row between rows of its f
     const style = getComputedStyle(row, "::after");
     return { height: style.height, color: style.backgroundColor };
   });
-  expect(line).toEqual({ height: "2px", color: "rgb(66, 216, 198)" });
+  expect(line).toEqual({ height: "2px", color: "rgb(183, 206, 172)" });
   await page.mouse.up();
   await expect(dropLine(page)).toHaveCount(0);
   await expect.poll(() => groupNames(unclassifiedRows(page))).toEqual(["朝のスケッチ", "コード迷子"]);
@@ -696,12 +698,12 @@ test("C12b: a long progression name stays on one line and the right pane keeps i
   expect(await longTitle.getAttribute("title")).toBeNull();
   const long = await longTitle.evaluate((element) => {
     const style = getComputedStyle(element);
-    return { whiteSpace: style.whiteSpace, overflow: style.overflow, textOverflow: style.textOverflow, height: element.getBoundingClientRect().height };
+    return { line: parseFloat(style.lineHeight), whiteSpace: style.whiteSpace, overflow: style.overflow, textOverflow: style.textOverflow, height: element.getBoundingClientRect().height };
   });
   expect(long.whiteSpace).toBe("nowrap");
   expect(long.textOverflow).toBe("ellipsis");
   expect(long.overflow).toBe("hidden");
-  expect(long.height).toBeLessThan(24);
+  expect(long.height).toBeCloseTo(long.line, 1);
   const longPane = (await preview(page).boundingBox())!;
 
   await vaultRow(page, "テキスト進行").locator(".lv-vault-progression").click();
@@ -774,6 +776,10 @@ async function openMeasuredVault(page: Page, variant: string, width: number, hei
   const folder = page.locator(".lv-folder-row").first();
   if (await folder.getAttribute("aria-expanded") !== "true") await folder.click();
   await settle(page);
+  await expect(folder).toHaveAttribute("aria-expanded", "true");
+  await page.locator(".lv-folder-drawer").evaluateAll(async (drawers) => {
+    await Promise.all(drawers.flatMap((drawer) => drawer.getAnimations().map((animation) => animation.finished.catch(() => undefined))));
+  });
 }
 
 test("C12m: the Vault is one screen at 1440×900, 1280×720 and 1024×720 (14 and 60 rows)", async ({ page }) => {
@@ -817,6 +823,7 @@ test("C12m: the Vault is one screen at 1440×900, 1280×720 and 1024×720 (14 an
         return scroller.scrollTop;
       });
       expect(after, `${variant} ${width}: list scrolls`).toBeGreaterThan(0);
+      if (!before.virtual) await expect(page.locator(".lv-vault-row").last()).toBeInViewport();
       await page.waitForTimeout(100);
       const searchTop = await page.evaluate(() => Math.round(document.querySelector<HTMLElement>("#vault-search")!.getBoundingClientRect().top));
       expect(searchTop, `${variant} ${width}: the search stays put`).toBe(before.searchTop);
@@ -846,10 +853,10 @@ test("C12m: the Vault is one screen at 1440×900, 1280×720 and 1024×720 (14 an
   }
 });
 
-test("C12m: 960×720 keeps the page scroll and no sideways overflow", async ({ page }) => {
+test("C12n: at 960×720 the list scrolls inside the page", async ({ page }) => {
   await openMeasuredVault(page, "vault14", 960, 720);
   const scroll = await page.evaluate(() => {
-    const element = document.getElementById("main-content")!;
+    const element = document.querySelector<HTMLElement>('[data-testid="vault-list-zone"]')!;
     return { scroll: element.scrollHeight, client: element.clientHeight, overflow: getComputedStyle(element).overflowY };
   });
   expect(scroll.scroll).toBeGreaterThan(scroll.client);

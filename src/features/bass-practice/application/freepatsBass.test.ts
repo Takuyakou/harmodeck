@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface SamplerCall {
   readonly notes: unknown;
@@ -12,13 +12,34 @@ interface SamplerEntry {
   readonly calls: SamplerCall[];
 }
 
-const audio = vi.hoisted(() => ({
-  loaded: () => Promise.resolve(),
-  disposed: 0,
-  released: 0,
-  destination: {} as object,
-  samplers: [] as SamplerEntry[],
-}));
+type FetchSample = (url: string, signal?: AbortSignal) => Promise<{ ok: boolean; arrayBuffer(): Promise<ArrayBuffer> }>;
+type DecodedSample = { readonly length: number; readonly url: string };
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((complete) => { resolve = complete; });
+  return { promise, resolve };
+}
+const audio = vi.hoisted(() => {
+  const urls = new WeakMap<ArrayBuffer, string>();
+  const fetchSample: FetchSample = async (url) => {
+    const bytes = new ArrayBuffer(1);
+    urls.set(bytes, url);
+    return { ok: true, arrayBuffer: async () => bytes };
+  };
+  const decodeSample = async (bytes: ArrayBuffer): Promise<DecodedSample> => ({ length: 1, url: urls.get(bytes)! });
+  return {
+    loaded: () => Promise.resolve(),
+    disposed: 0,
+    released: 0,
+    destination: {} as object,
+    samplers: [] as SamplerEntry[],
+    fetch: fetchSample,
+    decode: decodeSample,
+    fetchSample,
+    decodeSample,
+  };
+});
 
 vi.mock("tone", () => {
   class Node {
@@ -29,9 +50,13 @@ vi.mock("tone", () => {
   class Sampler extends Node {
     readonly volume = { value: 0 };
     readonly entry: SamplerEntry;
-    constructor(options: { urls: Record<string, string>; release?: number }) {
+    readonly loaded: boolean;
+    constructor(options: { urls: Record<string, string | DecodedSample>; release?: number }) {
       super();
-      this.entry = { urls: options.urls, release: options.release ?? 0.1, volume: this.volume, calls: [] };
+      this.loaded = Object.values(options.urls).every((sample) => typeof sample !== "string" && sample.length > 0);
+      const urls = Object.fromEntries(Object.entries(options.urls).map(([key, sample]) =>
+        [key, typeof sample === "string" ? sample : sample.url]));
+      this.entry = { urls, release: options.release ?? 0.1, volume: this.volume, calls: [] };
       audio.samplers.push(this.entry);
     }
     triggerAttackRelease(notes: unknown, _duration: unknown, _time: unknown, velocity: unknown) {
@@ -44,7 +69,9 @@ vi.mock("tone", () => {
   /** V433 FIX1 §4: the instrument's fallback output joins the app bus. */
   class Gain extends Node { gain = { value: 1 }; }
   class PolySynth extends Node { volume = { value: 0 }; triggerAttackRelease() {} releaseAll() { audio.released += 1; } }
-  return { Sampler, Filter, Compressor, Gain, PolySynth, FMSynth: class {}, getDestination: () => audio.destination, loaded: () => audio.loaded() };
+  const context = { state: "running", decodeAudioData: (bytes: ArrayBuffer) => audio.decode(bytes) };
+  return { Sampler, Filter, Compressor, Gain, PolySynth, FMSynth: class {}, getDestination: () => audio.destination,
+    getContext: () => context, loaded: () => audio.loaded() };
 });
 
 import {
@@ -59,11 +86,19 @@ beforeEach(() => {
   audio.disposed = 0;
   audio.released = 0;
   audio.samplers = [];
+  audio.fetch = audio.fetchSample;
+  audio.decode = audio.decodeSample;
+  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => audio.fetch(url, init?.signal ?? undefined));
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("Electric bass sample engine", () => {
   it("uses the synth fallback when sample decoding/preload fails", async () => {
     audio.loaded = () => Promise.reject(new Error("decode failed"));
+    audio.decode = async () => { throw new Error("decode failed"); };
     const instrument = await createFreepatsBassInstrument("finger");
     expect(instrument.source).toBe("synth-fallback");
     instrument.triggerAttackRelease("E1", .2); instrument.releaseAll(); instrument.dispose();
@@ -125,5 +160,88 @@ describe("Electric bass sample engine", () => {
     audio.samplers = [];
     await createFreepatsBassInstrument("finger", { volumeDb: -5 });
     expect(audio.samplers.every((sampler) => sampler.volume.value === -5)).toBe(true);
+  });
+  it("does not publish a partial sampler when a later sample fails before an older one", async () => {
+    const early = deferred();
+    // The Tone global queue can report success for earlier work after the later
+    // rejection was removed. The owning preload must still observe that rejection.
+    audio.loaded = () => early.promise;
+    let requests = 0;
+    const signals: AbortSignal[] = [];
+    audio.fetch = async (url, signal) => {
+      if (signal) signals.push(signal);
+      const request = ++requests;
+      if (request === 1) {
+        await early.promise;
+        if (signal?.aborted) throw new Error("aborted earlier sample");
+      }
+      if (request === 2) throw new Error("later sample failed first");
+      return audio.fetchSample(url);
+    };
+    const pending = createFreepatsBassInstrument("finger");
+    await new Promise((resolve) => globalThis.setTimeout(resolve, 0));
+    early.resolve();
+    const voice = await pending;
+    expect(voice.source).toBe("synth-fallback");
+    expect(audio.samplers).toHaveLength(0);
+    expect(signals.length).toBeGreaterThan(1);
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    voice.dispose();
+
+    // A fully loaded retry again uses every original sampled layer.
+    audio.fetch = audio.fetchSample;
+    const retry = await createFreepatsBassInstrument("finger");
+    expect(retry.source).toBe("freepats");
+    expect(audio.samplers).toHaveLength(4);
+    expect(audio.samplers.flatMap((sampler) => Object.values(sampler.urls))).toHaveLength(64);
+    retry.dispose();
+  });
+
+  it("owns at most six fetch-plus-decode tasks across simultaneous voices and publishes after decoding", async () => {
+    const decodeGate = deferred();
+    let active = 0;
+    let peak = 0;
+    let decoded = 0;
+    audio.fetch = async (url) => {
+      active += 1;
+      peak = Math.max(peak, active);
+      return audio.fetchSample(url);
+    };
+    audio.decode = async (bytes) => {
+      await decodeGate.promise;
+      try { return await audio.decodeSample(bytes); }
+      finally { active -= 1; decoded += 1; }
+    };
+    const voices = Promise.all([createFreepatsBassInstrument("finger"), createFreepatsBassInstrument("pick")]);
+    try {
+      await vi.waitFor(() => expect(active).toBe(6));
+      expect(audio.samplers).toHaveLength(0);
+      expect(peak).toBe(6);
+    } finally {
+      decodeGate.resolve();
+    }
+    const prepared = await voices;
+    expect(peak).toBe(6);
+    expect(decoded).toBe(128);
+    expect(active).toBe(0);
+    expect(prepared.map((voice) => voice.source)).toEqual(["freepats", "freepats"]);
+    prepared.forEach((voice) => voice.dispose());
+  });
+
+  it("aborts only its own stalled fetches at the existing deadline", async () => {
+    vi.useFakeTimers();
+    const seen: AbortSignal[] = [];
+    audio.fetch = (_url, signal) => new Promise((_, reject) => {
+      seen.push(signal!);
+      signal!.addEventListener("abort", () => reject(new Error("load aborted")), { once: true });
+    });
+    const pending = createFreepatsBassInstrument("finger");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(seen).toHaveLength(6);
+    expect(seen.every((signal) => signal.aborted)).toBe(true);
+    const fallback = await pending;
+    expect(fallback.source).toBe("synth-fallback");
+    expect(audio.samplers).toHaveLength(0);
+    fallback.dispose();
   });
 });

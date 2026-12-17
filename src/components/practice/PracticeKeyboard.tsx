@@ -7,7 +7,7 @@ import {
   type KeyboardOctaveConvention,
   type NoteAccidentalStyle,
 } from "../music-keyboard";
-import { heldNotes, sustainedNotes } from "../../domain/liveMidi";
+import { createLiveNoteState, heldNotes, sustainedNotes } from "../../domain/liveMidi";
 import type {
   PracticeMatchState,
   PracticeSessionLevel,
@@ -30,10 +30,13 @@ interface PracticeKeyboardProps {
   interactionMode?: "practice" | "neutral-monitor";
   centerWhenFitted?: boolean;
   fingerLabels?: ReadonlyMap<number, string>;
+  readableFingerLabels?: boolean;
   fingerBadges?: boolean;
   keyboardLayout?: "default" | "wide-61" | "wide-88";
   compactSummary?: boolean;
   hideLegend?: boolean;
+  /** A frozen result backdrop still shows the allowed guide but never reflects new live presses. */
+  monitorLiveInput?: boolean;
   /** P23-32 K1: fill the box's remaining height (only the wide 88-key layout). */
   fillHeight?: boolean;
   appearance?: "default" | "dojo";
@@ -53,6 +56,8 @@ interface PracticeKeyboardProps {
    */
   /** V440: tint the keys with the hand colours (the 10-triad warm-up) and mark the frame/next key. */
   guideTint?: boolean;
+  /** R6: use the hand colour as the key face only for an unplayed, revealed guide. */
+  studioGuideFill?: boolean;
   /** V440-U1-FIX: draw the round answer dot on each guide key (off for the 10-triad warm-up). */
   showGuideDots?: boolean;
   frameNotes?: readonly number[];
@@ -70,6 +75,7 @@ const copy = {
     notes: (count: number) => `${count}音`,
   },
 } as const;
+const NO_LIVE_INPUT = createLiveNoteState();
 const ALL_PITCH_CLASSES = Object.freeze(Array.from({ length: 12 }, (_, index) => index));
 
 export const PracticeKeyboard = memo(function PracticeKeyboard({
@@ -88,10 +94,12 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
   interactionMode = "practice",
   centerWhenFitted = false,
   fingerLabels,
+  readableFingerLabels = false,
   fingerBadges = false,
   keyboardLayout = "default",
   compactSummary = false,
   hideLegend = false,
+  monitorLiveInput = true,
   fillHeight = false,
   appearance = "default",
   colorGuideHands = false,
@@ -103,11 +111,12 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
   carryNotes,
   commonGuideNotes,
   guideTint = false,
+  studioGuideFill = false,
   showGuideDots = true,
   frameNotes = [],
   nextGuideNotes = [],
 }: PracticeKeyboardProps) {
-  const liveNoteState = useStore(defaultLiveMidiStore, (state) => state.notes);
+  const liveNoteState = useStore(defaultLiveMidiStore, (state) => monitorLiveInput ? state.notes : NO_LIVE_INPUT);
   const currentHeldNotes = useMemo(() => heldNotes(liveNoteState), [liveNoteState]);
   const currentSustainedNotes = useMemo(
     () => sustainedNotes(liveNoteState),
@@ -159,6 +168,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
         interactionMode={interactionMode}
         centerWhenFitted={centerWhenFitted}
         fingerLabels={fingerLabels}
+        readableFingerLabels={readableFingerLabels}
         fingerBadges={fingerBadges}
         layout={keyboardLayout}
         hideLegend={hideLegend}
@@ -166,6 +176,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
         appearance={appearance}
         colorGuideHands={colorGuideHands}
         guideTint={guideTint}
+        studioGuideFill={studioGuideFill}
         showGuideDots={showGuideDots}
         frameNotes={frameNotes}
         nextGuideNotes={nextGuideNotes}

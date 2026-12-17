@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import "./earRecordsShelf.css";
+import { KeysStudioCover } from "../chord-dojo/KeysStudioArt";
+import { useId, useMemo, useState } from "react";
 import {
   EAR_KINDS, LEVEL_GUIDE, benchmarkRuns, degreeFiguresOf, levelGuide, soundedFiguresOf, thisAndLastWeek, weakKinds, weakMoves, weeklySeries,
   type EarChordRecord, type EarFigures, type EarKind, type EarLevel, type EarLevelGuide, type EarWeakSpot,
@@ -87,6 +89,9 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
   onPractice: (kind: EarKind, level: EarLevel) => void;
 }) {
   const [level, setLevel] = useState<EarLevel | "all">("all");
+  const [metric, setMetric] = useState<"rate" | "seconds" | "replay">("rate");
+  const [levelDetails, setLevelDetails] = useState(false);
+  const levelRowsId = useId();
   const { thisWeek, lastWeek } = useMemo(() => thisAndLastWeek(records, now), [records, now]);
   const series = useMemo(() => weeklySeries(records, now, level), [records, now, level]);
   const weeks = useMemo(() => weeklySeries(records, now, "all"), [records, now]);
@@ -139,7 +144,7 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
       <div className="ear-records">
         <div className="dojo-page-head ear-records-head">
           <DojoBackButton label="耳で弾く" onBack={onBack} />
-          <h1>耳の記録</h1>
+          <h1><KeysStudioCover family="ear" /> 耳の記録</h1>
           <span className="ear-records-week-note">週は月曜はじまり</span>
         </div>
         {notice ? <p className="ear-notice" role="status" data-testid="ear-records-notice">{notice}</p> : null}
@@ -165,7 +170,7 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
               <div key={card.id} className="ear-week-card" data-testid={`ear-week-${card.id}`} data-few={card.faint || undefined} >
                 <span className="ear-week-name">{card.label}</span>
                 <span className="ear-week-value" data-faint={card.faint || undefined}>
-                  {card.value}{card.unit && card.value !== "—" ? <small>{card.unit}</small> : null}
+                  <strong className="ear-week-number">{card.value}</strong>{card.unit && card.value !== "—" ? <small>{card.unit}</small> : null}
                   <DiffText diff={card.diff} />
                 </span>
                 <span className="ear-week-before">先週 {card.before}</span>
@@ -181,65 +186,45 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
           ) : null}
         </div>
 
-        {/* R6-R9: the level guide, one card per level. */}
-        <div className="dojo-card" data-testid="ear-guide-card">
-          <h2>レベルの目安 <small>測ったコード{LEVEL_GUIDE.chords}以上・違う進行{LEVEL_GUIDE.progressions}つ以上で出ます。レベルは閉じません</small></h2>
-          <p className="ear-help">一発と秒数は直近{LEVEL_GUIDE.window}コードで見ます。目安は一発 {Math.round(LEVEL_GUIDE.rate * 100)}% 以上・秒数の中央値 {LEVEL_GUIDE.seconds}秒以下です。</p>
-          <div className="ear-guide">
-            {guides.map((guide) => (
-              <div key={guide.level} className="ear-guide-card" data-testid={`ear-guide-${guide.level}`} data-state={guide.state}>
-                <div className="ear-guide-top">
-                  <b className="ear-guide-no">{guide.level}</b>
-                  <span className="ear-guide-name">レベル {guide.level}</span>
-                  <span className="ear-guide-state">{guide.state === "stable" ? "安定" : guide.state === "on-track" ? "順調" : ""}</span>
-                </div>
-                <p className="ear-guide-text">{LEVEL_TEXT[guide.level]}</p>
-                <div className="ear-guide-figures">
-                  <span className="ear-guide-figure">
-                    <span className="ear-guide-figure-label">一発</span>
-                    <GuideBar kind="rate" value={guide.firstTryRate} />
-                    <b>{pct(guide.firstTryRate)}</b>
-                  </span>
-                  <span className="ear-guide-figure">
-                    <span className="ear-guide-figure-label">秒数</span>
-                    <GuideBar kind="sec" value={guide.medianSec} />
-                    <b>{secText(guide.medianSec)}</b>
-                  </span>
-                </div>
-                <p className="ear-guide-counts">{guide.chords}コード ・ 進行 {guide.progressions} つ</p>
-                <p className="ear-guide-say">{guideNote(guide)}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
         {/* R10: the week-by-week charts, with the level switch. */}
         <div className="dojo-card" data-testid="ear-weeks-card">
           <div className="ear-weeks-head">
             <h2>週ごとの変化 <small>直近12週・白抜きの点は「まだ少ない」(10コード未満)</small></h2>
-            <SegmentedControl
-              label="レベル"
-              value={String(level)}
-              options={(["all", ...LEVELS] as const).map((value) => ({
-                value: String(value),
-                label: value === "all" ? "すべて" : `レベル${value}`,
-                testId: `ear-records-level-${value}`,
-              }))}
-              onChange={(value) => setLevel(value === "all" ? "all" : Number(value) as EarLevel)}
-            />
+            <div className="ear-weeks-controls">
+              <SegmentedControl
+                label="レベル"
+                value={String(level)}
+                options={(["all", ...LEVELS] as const).map((value) => ({
+                  value: String(value),
+                  label: value === "all" ? "すべて" : "レベル" + value,
+                  testId: "ear-records-level-" + value,
+                }))}
+                onChange={(value) => setLevel(value === "all" ? "all" : Number(value) as EarLevel)}
+              />
+              <SegmentedControl label="週の指標" size="compact" value={metric}
+                options={[
+                  {value:"rate" as const,label:"一発の割合",testId:"ear-week-view-rate"},
+                  {value:"seconds" as const,label:"秒数の中央値",testId:"ear-week-view-seconds"},
+                  {value:"replay" as const,label:"聴き直し",testId:"ear-week-view-replay"},
+                ]} onChange={setMetric}/>
+            </div>
           </div>
-          <div className="ear-charts">
-            <EarChart testId="ear-chart-rate" title="一発の割合" max={rateMax} format={(value) => pct(value)}
-              points={series.map((week) => ({ label: dayLabel(week.weekStart), ...(week.figures.firstTryRate !== undefined ? { value: week.figures.firstTryRate } : {}), few: week.figures.few }))} />
-            <EarChart testId="ear-chart-seconds" title="秒数の中央値" max={secondsMax} format={(value) => `${Number.isInteger(value) ? value : value.toFixed(1)}s`} extraLabel="聴き直し"
+          <div className="ear-charts ear-r6-week-plot">
+            {metric === "rate" ? <EarChart bars fillPanel testId="ear-chart-rate" title="一発の割合" max={rateMax} format={(value) => pct(value)}
+              points={series.map((week) => ({ label: dayLabel(week.weekStart), ...(week.figures.firstTryRate !== undefined ? { value: week.figures.firstTryRate } : {}), few: week.figures.few }))} /> : null}
+            {metric === "seconds" ? <EarChart bars fillPanel testId="ear-chart-seconds" title="秒数の中央値" max={secondsMax} format={(value) => `${Number.isInteger(value) ? value : value.toFixed(1)}s`} extraLabel="聴き直し"
               points={series.map((week) => ({
                 label: dayLabel(week.weekStart),
                 ...(week.figures.medianSec !== undefined ? { value: week.figures.medianSec } : {}),
                 few: week.figures.few,
                 extra: week.figures.replayAvg === undefined ? "—" : week.figures.replayAvg.toFixed(1),
-              }))} />
+              }))} /> : null}
+            {metric === "replay" ? <EarChart bars fillPanel testId="ear-chart-replay" title="聴き直し(1コードあたり)"
+              max={Math.max(2,Math.ceil(Math.max(0,...series.map((week)=>week.figures.replayAvg??0))))}
+              format={(value)=>`${value.toFixed(1)}回`}
+              points={series.map((week)=>({label:dayLabel(week.weekStart),value:week.figures.replayAvg,few:week.figures.few}))} /> : null}
           </div>
-          <p className="ear-help">秒数の下の「聴き直し」は、1コードあたりの平均です。聴き直しが減ったのに秒数が伸びたときは、弾くのに迷っているのかもしれません。</p>
+          {metric !== "rate" ? <p className="ear-help">「聴き直し」は1コードあたりの平均です。</p> : null}
         </div>
 
         <div className="ear-two">
@@ -260,8 +245,53 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
             <p className="ear-help">種類のまとまり: {EAR_KINDS.join("・")}</p>
           </div>
 
-          <div className="dojo-card" data-testid="ear-moves-card">
-            <h2>コードの動き <small>前のコードからのルートの動き(出題用の進行)</small></h2>
+          {/* R6: the level guide stands beside the weak points. */}
+        <div className="dojo-card ear-level-guide" data-testid="ear-guide-card" data-level-details={levelDetails || undefined}>
+          <div className="ear-level-head">
+            <h2>レベルの目安 <small>測ったコード{LEVEL_GUIDE.chords}以上・違う進行{LEVEL_GUIDE.progressions}つ以上で出ます。レベルは閉じません</small></h2>
+            <button type="button" className="ear-level-toggle" data-testid="ear-level-details" aria-controls={levelRowsId}
+              aria-expanded={levelDetails} onClick={() => setLevelDetails(open => !open)}>{levelDetails ? "詳細を閉じる" : "レベルの詳細"}</button>
+          </div>
+          <div id={levelRowsId}>
+          <p className="ear-help ear-level-help">一発と秒数は直近{LEVEL_GUIDE.window}コードで見ます。目安は一発 {Math.round(LEVEL_GUIDE.rate * 100)}% 以上・秒数の中央値 {LEVEL_GUIDE.seconds}秒以下です。</p>
+          <div className="ear-guide">
+            {guides.map((guide) => (
+              <div key={guide.level} className="ear-guide-card" data-testid={`ear-guide-${guide.level}`} data-state={guide.state}>
+                <div className="ear-guide-identity">
+                  <div className="ear-guide-top">
+                    <b className="ear-guide-no">{guide.level}</b>
+                    <span className="ear-guide-name">レベル {guide.level}</span>
+                    <span className="ear-guide-state">{guide.state === "stable" ? "安定" : guide.state === "on-track" ? "順調" : ""}</span>
+                  </div>
+                  <p className="ear-guide-text">{LEVEL_TEXT[guide.level]}</p>
+                </div>
+                <div className="ear-guide-figures">
+                  <span className="ear-guide-figure">
+                    <span className="ear-guide-figure-label">一発</span>
+                    <GuideBar kind="rate" value={guide.firstTryRate} />
+                    <b>{pct(guide.firstTryRate)}</b>
+                  </span>
+                  <span className="ear-guide-figure">
+                    <span className="ear-guide-figure-label">秒数</span>
+                    <GuideBar kind="sec" value={guide.medianSec} />
+                    <b>{secText(guide.medianSec)}</b>
+                  </span>
+                </div>
+                <div className="ear-guide-meta">
+                  <p className="ear-guide-counts">{guide.chords}コード ・ 進行 {guide.progressions} つ</p>
+                  <p className="ear-guide-say">{guideNote(guide)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          </div>
+        </div>
+
+        </div>
+
+          <details className="dojo-card ear-r6-record-extra" data-testid="ear-moves-card">
+            <summary>コードの動き</summary>
+            <p className="ear-help">前のコードからのルートの動き(出題用の進行)</p>
             {moves.length ? (
               <ol className="ear-weak">
                 {moves.map((spot) => (
@@ -269,11 +299,11 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
                 ))}
               </ol>
             ) : <p className="dojo-muted" data-testid="ear-moves-none">まだ出せません(1つの動きが8コードに届くと出ます)。</p>}
-          </div>
-        </div>
+          </details>
 
-        <div className="dojo-card" data-testid="ear-bench-card">
-          <h2>腕試しの記録 <small>同じ問題・同じキー・同じ条件</small></h2>
+        <details className="dojo-card ear-r6-record-extra" data-testid="ear-bench-card">
+          <summary>腕試しの記録</summary>
+          <p className="ear-help">同じ問題・同じキー・同じ条件</p>
           {runs.length === 0 ? <p className="dojo-muted" data-testid="ear-bench-none">まだ腕試しをしていません。選ぶ画面から始められます。</p> : null}
           {LEVELS.map((value) => {
             const own = runs.filter((run) => run.level === value);
@@ -288,7 +318,7 @@ export function EarRecordsView({ records, notice, now, onBack, onPractice }: {
               </div>
             );
           })}
-        </div>
+        </details>
       </div>
     </section>
   );

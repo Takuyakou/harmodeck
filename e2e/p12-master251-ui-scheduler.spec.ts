@@ -122,7 +122,7 @@ test('Master UI keeps one keyboard position while まわす plays, stops and the
  for (const form of ['B', 'C', 'D', 'A'] as const) {
   await page.getByTestId(`master251-form-${form}`).click();
   expect((await geometry(page)).keyboard.top).toBe(before.keyboard.top);
-  expectFits(`1280x720 turn Form ${form}`, await geometry(page));
+  expectFits(`1280x720 turn Side ${form}`, await geometry(page));
  }
 });
 
@@ -146,7 +146,7 @@ test('Master UI: まわす shows the twelve keys but only つかむ and ため�
  await expect(page.getByTestId('master251-matrix')).toBeVisible();
  await page.getByTestId('master251-matrix-C:6').click();
  await expect(root(page)).toHaveAttribute('data-cell', 'C:6');
- await expect(page.getByTestId('master251-test-title')).toContainText('Form C');
+ await expect(page.getByTestId('master251-test-title')).toContainText('Side C');
 });
 
 test('Master UI: a tab change stops the loop and keeps the matrices state of the records', async ({page}) => {

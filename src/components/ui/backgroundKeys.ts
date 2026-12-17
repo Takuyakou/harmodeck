@@ -12,3 +12,13 @@ const OPEN_DIALOG = "[role='dialog']:not(.lv-popover), [role='alertdialog'], [ar
 export function isBackgroundKeyBlocked(event: KeyboardEvent): boolean {
   return event.isComposing || event.keyCode === 229 || document.querySelector(OPEN_DIALOG) !== null;
 }
+
+/** For the focused, already authorized continuation form only: a released
+ * visual exit may not swallow Escape. Other dialogs and IME still lock it. */
+export function canCancelAfterModalHandoff(event: KeyboardEvent, form: HTMLElement | null): boolean {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229) return false;
+  if (!isBackgroundKeyBlocked(event)) return true;
+  if (!(event.target instanceof Node) || !form?.contains(event.target) || !form.contains(document.activeElement)) return false;
+  const open = [...document.querySelectorAll<HTMLElement>(OPEN_DIALOG)];
+  return open.length === 1 && open[0]?.dataset.presence === "exit" && open[0]?.dataset.exitFocusHandoff === "true";
+}

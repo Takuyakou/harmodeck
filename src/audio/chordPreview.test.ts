@@ -162,6 +162,7 @@ import {
   previewIsSounding,
   previewMidiNotes,
   setPreviewMidiNotesBpm,
+  getPreviewMidiNotesBeatAt,
   stopPreview,
   toneGainFor,
   toneLayerFor,
@@ -384,6 +385,62 @@ describe("chord preview instruments", () => {
     instruments.forEach((instrument) => instrument.dispose());
     (await createPreviewInstrument("electric-piano")).dispose();
     expect(fetch).toHaveBeenCalledTimes(100);
+  });
+
+  it("loads the complete electric piano through a bounded fetch and decode queue", async () => {
+    const inFlightLimit = 6;
+    let pending = 0, peak = 0, completed = 0;
+    vi.mocked(fetch).mockImplementation(async () => {
+      pending += 1;
+      peak = Math.max(peak, pending);
+      if (pending > inFlightLimit) {
+        pending -= 1;
+        throw new TypeError("Synthetic browser transport exhausted its in-flight requests");
+      }
+      return { ok: true, arrayBuffer: async () => new ArrayBuffer(4) } as Response;
+    });
+    tone.getContext().decodeAudioData.mockImplementation(async () => {
+      await Promise.resolve();
+      pending -= 1;
+      completed += 1;
+      return { length: 100, numberOfChannels: 2 };
+    });
+    const instrument = await createPreviewInstrument("electric-piano");
+    expect(peak).toBe(inFlightLimit);
+    expect(completed).toBe(100);
+    expect(pending).toBe(0);
+    expect(fetch).toHaveBeenCalledTimes(100);
+    instrument.dispose();
+  });
+
+  it("retries the electric piano after one failed asset without caching a partial bank", async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new TypeError("Sample temporarily unavailable"));
+    await expect(createPreviewInstrument("electric-piano")).rejects.toThrow("Sample temporarily unavailable");
+    expect(fetch).toHaveBeenCalledTimes(100);
+    expect(tone.getContext().decodeAudioData).toHaveBeenCalledTimes(99);
+    const instrument = await createPreviewInstrument("electric-piano");
+    expect(fetch).toHaveBeenCalledTimes(200);
+    expect(tone.getContext().decodeAudioData).toHaveBeenCalledTimes(199);
+    instrument.dispose();
+  });
+
+  it("does not queue new electric-piano requests after a load times out", async () => {
+    const inflight: AbortSignal[] = [];
+    vi.mocked(fetch).mockImplementation((_url, init) => {
+      const signal = init?.signal;
+      if (signal == null) throw new Error("Expected a cancellable sample request");
+      inflight.push(signal);
+      return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), { once: true }));
+    });
+    const load = createPreviewInstrument("electric-piano");
+    const timedOut = expect(load).rejects.toThrow("before timeout");
+    await vi.advanceTimersByTimeAsync(15_000);
+    await timedOut;
+    expect(inflight).toHaveLength(6);
+    expect(inflight.every(signal => signal.aborted)).toBe(true);
+    vi.mocked(fetch).mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(4) } as Response);
+    (await createPreviewInstrument("electric-piano")).dispose();
+    expect(fetch).toHaveBeenCalledTimes(106);
   });
 
   it("does not retain an electric piano sample set over the cache budget", async () => {
@@ -731,6 +788,29 @@ describe("chord preview instruments", () => {
     expect(electric.triggerAttack).toHaveBeenCalledTimes(2);
     stopPreview();
     expect(setPreviewMidiNotesBpm(90)).toBe(false);
+  });
+
+  it("uses the old tempo for output that has not yet reached newer tempo anchors", async () => {
+    tone.setAudioNow(0);
+    const start = vi.fn();
+    await previewMidiNotes([
+      { pitch: 60, startBeat: 0, durationBeats: 8, velocity: 90 },
+      { pitch: 64, startBeat: 4, durationBeats: 3, velocity: 90 },
+    ], 120, "electric-piano", { onStarted: start }, undefined, { dynamicTempo: true });
+    expect(getPreviewMidiNotesBeatAt(0.75)).toBeCloseTo(1.5);
+    tone.setAudioNow(1);
+    expect(setPreviewMidiNotesBpm(60)).toBe(true);
+    expect(getPreviewMidiNotesBeatAt(0.75)).toBeCloseTo(1.5);
+    expect(getPreviewMidiNotesBeatAt(1.5)).toBeCloseTo(2.5);
+    tone.setAudioNow(2);
+    expect(setPreviewMidiNotesBpm(180)).toBe(true);
+    expect(getPreviewMidiNotesBeatAt(1.5)).toBeCloseTo(2.5);
+    expect(getPreviewMidiNotesBeatAt(2)).toBeCloseTo(3);
+    expect(getPreviewMidiNotesBeatAt(2.5)).toBeCloseTo(4.5);
+    expect(getPreviewMidiNotesBeatAt(Infinity)).toBeUndefined();
+    expect(start).toHaveBeenCalledOnce();
+    stopPreview();
+    expect(getPreviewMidiNotesBeatAt(2.5)).toBeUndefined();
   });
 
   it("V432 review #19: a BPM that is not a finite number plays nothing and ends (its window timer never stopped)", async () => {

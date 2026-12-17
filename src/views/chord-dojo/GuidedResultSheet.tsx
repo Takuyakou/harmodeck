@@ -73,6 +73,8 @@ export function GuidedResultSheet(props: GuidedResultSheetProps) {
     {...(props.formal === undefined ? {} : { "data-formal": props.formal })}
   >
     <div className="gc-sheet-inner">
+      <div className="gc-r6-grade-panel">
+      <h3>今回の確認</h3>
       <p className="gc-sheet-lead">{props.lead}</p>
       <h2>
         {props.ok ? `${props.total}問中 ${props.correct}問で合格` : `${props.total}問中 ${props.correct}問`}
@@ -99,6 +101,10 @@ export function GuidedResultSheet(props: GuidedResultSheetProps) {
         正解でも 2.5 秒より長くかかった問題が {props.slowCount} 問あります（合格には数えます）
       </p> : null}
 
+      {props.notes ? <div className="gc-sheet-notes">{props.notes}</div> : null}
+      </div>
+      <div className="gc-r6-next-panel">
+      <h3>次はこれ</h3>
       <div className="gc-nexts" data-testid={`${props.testId}-boxes`}>
         {props.boxes.map((box, index) => <div key={index} className="gc-nx" data-cur={box.current === true ? "true" : undefined}>
           <span className="gc-tag" data-kind={box.tagKind}>{box.tag}</span>
@@ -106,8 +112,6 @@ export function GuidedResultSheet(props: GuidedResultSheetProps) {
           <span>{box.sub}</span>
         </div>)}
       </div>
-
-      {props.notes ? <div className="gc-sheet-notes">{props.notes}</div> : null}
 
       <div className="gc-acts">
         {primary === undefined ? null : <button
@@ -137,6 +141,7 @@ export function GuidedResultSheet(props: GuidedResultSheetProps) {
         >
           {props.tertiary.label}
         </button>
+      </div>
       </div>
     </div>
   </section>;

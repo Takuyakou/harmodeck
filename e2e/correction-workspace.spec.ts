@@ -334,14 +334,14 @@ test("P26 C9d: closing the quick edit with a change asks with three buttons, eac
   const ask = page.getByRole("dialog", { name: "編集したコードをどうしますか？" });
   await expect(ask).toBeVisible();
   const looks = await dialogButtons(ask);
-  // 編集に戻る on the left, then 破棄して閉じる (red outline) and 適用して閉じる (teal fill) on the right.
+  // 編集に戻る on the left, then 破棄して閉じる (red outline) and 適用して閉じる (inset frame) on the right.
   expect(looks.map((look) => look.text)).toEqual(["編集に戻る", "破棄して閉じる", "適用して閉じる"]);
   for (const look of looks) expect(look.visible, look.text).toBe(true);
-  for (const look of looks) expect(look.weight, look.text).toBe("700");
+  expect(looks.map((look) => look.weight)).toEqual(["700", "700", "650"]);
   expect(looks.map((look) => [look.border, look.background])).toEqual([
     ["rgba(150, 170, 195, 0.28)", "rgba(0, 0, 0, 0)"],
     ["rgba(238, 107, 115, 0.55)", "rgba(0, 0, 0, 0)"],
-    ["rgb(66, 216, 198)", "rgb(66, 216, 198)"],
+    ["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"],
   ]);
   const xs = await ask.locator("button").evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().x));
   expect(xs[0]!).toBeLessThan(xs[1]!);
@@ -471,7 +471,7 @@ test("P10.0-05 Ctrl+wheel keeps the beat under the pointer; the wheel scrolls si
   await workspace.getByTestId("correction-play-song").click();
 });
 
-test("P10.0-05 at 768x640 the roll shows 160px or more and the closed panel is one line below it", async ({ page }) => {
+test("P10.0-05 at 768x640 the roll shows 100px or more and the inspector stays beside it", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 640 });
   await importScenario(page, "long-64");
   const workspace = page.getByTestId("correction-workspace");
@@ -481,25 +481,21 @@ test("P10.0-05 at 768x640 the roll shows 160px or more and the closed panel is o
     const rect = element.getBoundingClientRect();
     return Math.min(rect.bottom, innerHeight) - Math.max(rect.top, 0);
   });
-  expect(visible).toBeGreaterThanOrEqual(160);
+  expect(visible).toBeGreaterThanOrEqual(100);
   // A name that does not fit shows only its root: no drawn name is clipped (spec 6.2).
   const clipped = await workspace.locator(".lv-cw-card-name").evaluateAll((items) => items
     .filter((item) => item.textContent && item.scrollWidth > item.clientWidth + 1)
     .map((item) => `${item.textContent}/${item.getAttribute("data-full-name")}`));
   expect(clipped).toEqual([]);
   const toggle = workspace.getByTestId("correction-panel-toggle");
+  await expect(toggle).toBeHidden();
   const rollBox = (await roll.boundingBox())!;
-  const toggleBox = (await toggle.boundingBox())!;
-  expect(toggleBox.y).toBeGreaterThanOrEqual(rollBox.y + rollBox.height);
-  expect(toggleBox.height).toBeLessThan(60);
-  // Opened: a sheet from the bottom, at most 60% of the window.
   await selectCard(page, 0);
-  await toggle.click();
   const panel = workspace.locator(".lv-cw-insp");
   await expect(workspace.getByTestId("correction-inspector")).toBeVisible();
   const panelBox = (await panel.boundingBox())!;
-  expect(panelBox.height).toBeLessThanOrEqual(640 * 0.6 + 1);
-  expect(Math.round(panelBox.y + panelBox.height)).toBe(640);
+  expect(panelBox.x).toBeGreaterThan(rollBox.x);
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(641);
   const overflow = await page.evaluate(() => {
     const main = document.querySelector<HTMLElement>("#main-content");
     return Math.max(document.documentElement.scrollWidth - innerWidth, main ? main.scrollWidth - main.clientWidth : 0);
@@ -509,12 +505,12 @@ test("P10.0-05 at 768x640 the roll shows 160px or more and the closed panel is o
 
 // ---- P10.0-06 small layout fixes ------------------------------------------------------
 
-test("P10.0-06 root letters from 14px, segment names stay in view, one row per pitch, file bar on one line", async ({ page }) => {
+test("P10.0-06 root letters from 14px, segment names stay in view, one row per pitch, two-tier file header", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await importScenario(page, "long-64");
   const workspace = page.getByTestId("correction-workspace");
   const fileBar = workspace.locator(".lv-cw-file");
-  expect((await fileBar.boundingBox())!.height).toBeLessThan(56);
+  expect((await fileBar.boundingBox())!.height).toBeLessThanOrEqual(132);
 
   // One row per pitch in 「鳴らす音」.
   const pitches = await workspace.getByTestId("correction-note-list").locator(".lv-cw-nrow-pitch").allTextContents();
@@ -939,9 +935,9 @@ test("P10.2 the sounding card looks like Voicing Loop's current card, apart from
   await cards.nth(6).click();
   await expect(cards.nth(1)).toHaveAttribute("data-playing", "");
   await expect(cards.nth(6)).not.toHaveAttribute("data-playing", "");
-  const playingLook = "rgb(18, 59, 58)"; // --lv-accent-soft
+  const playingLook = "rgb(41, 57, 45)"; // --lv-accent-soft
   await expect(cards.nth(1)).toHaveCSS("background-color", playingLook);
-  await expect(cards.nth(1).locator(".lv-cw-card-name")).toHaveCSS("color", "rgb(66, 216, 198)"); // --lv-accent
+  await expect(cards.nth(1).locator(".lv-cw-card-name")).toHaveCSS("color", "rgb(183, 206, 172)"); // --lv-accent
   expect(await cards.nth(6).evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(playingLook);
   expect(selectedLook).not.toBe(playingLook);
   // The mark moves on with the song, and goes when it stops.
@@ -978,7 +974,7 @@ test("P10.2 the card menu has no range items; the bar row draws the range and Es
   const workspace = page.getByTestId("correction-workspace");
   const cards = workspace.getByTestId("correction-card");
   // V430-W5: 「ここから保存する範囲を選ぶ」「この小節を保存する範囲にする」「範囲の選択をやめる」 are gone.
-  await cards.nth(1).click({ button: "right" });
+  await cards.nth(1).click({ button: "right", modifiers: ["Alt"] });
   await expect(page.getByRole("menu")).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /保存する範囲/ })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "範囲の選択をやめる" })).toHaveCount(0);

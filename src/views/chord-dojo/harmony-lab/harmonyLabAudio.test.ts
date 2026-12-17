@@ -13,6 +13,7 @@ class MockController implements PlaybackController {
   async play(source: PlayingSource, request: PlaybackRequest, lifecycle?: PlaybackLifecycleCallbacks) {
     this.calls.push({ source, request, lifecycle });
     this.state = { status: "playing", source, request };
+    lifecycle?.onStarted?.();
   }
   getState() { return this.state; }
   async toggle() { /* replaced by the screen's own calls */ }
@@ -58,12 +59,15 @@ describe("P27-01 Harmony Lab playback ownership", () => {
     expect(seen).toEqual([0, 1, 2]);
     expect(controller.calls).toHaveLength(3);
     expect(controller.calls.every((call) => call.source.id === `${HARMONY_LAB_SOURCE_PREFIX}seq`)).toBe(true);
+    expect(player.playingId).toBe("seq:2");
+    controller.calls[2]!.lifecycle?.onEnded?.("completed");
     expect(player.playingId).toBeUndefined();
   });
 
-  it("stop() takes a new run and stops the shared controller", () => {
+  it("stop() takes a new run and stops the Lab-owned playback", async () => {
     const controller = new MockController();
     const player = new HarmonyLabPlayback(controller, async () => {});
+    await player.play("a", [60], sound);
     player.stop();
     expect(controller.stop).toHaveBeenCalledTimes(1);
     expect(player.playingId).toBeUndefined();

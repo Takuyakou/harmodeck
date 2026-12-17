@@ -13,7 +13,7 @@
 .bp-step-no { display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; border:1px solid var(--lv-border-strong); font-size:11px; font-variant-numeric:tabular-nums; }
 .bp-step[data-state="done"] { color:var(--lv-text-secondary); }
 .bp-step[data-state="done"] .bp-step-no { border-color:var(--bp-accent); color:var(--bp-accent); }
-.bp-step[data-state="current"] { background:var(--bp-accent-soft); color:#fff; }
+.bp-step[data-state="current"] { background:var(--bp-accent-soft); color:var(--lv-text); }
 .bp-step[data-state="current"] .bp-step-no { border-color:var(--bp-accent); background:var(--bp-accent); color:var(--bp-on-accent); }
 .bp-step-line { width:56px; height:1px; background:var(--lv-border); }
 
@@ -24,7 +24,7 @@
 .bp-meta { margin:0; color:var(--lv-text-muted); font-size:12px; font-family:var(--font-mono, ui-monospace, monospace); }
 .bp-say { margin:0; font-size:20px; font-weight:700; letter-spacing:.01em; color:var(--lv-text); text-align:center; }
 .bp-sub { margin:-10px 0 0; color:var(--lv-text-secondary); font-size:13px; text-align:center; }
-.bp-banner { display:inline-flex; align-items:center; gap:8px; height:28px; padding:0 12px; border-radius:999px; background:var(--bp-accent-soft); color:#e8e3ff; font-size:12.5px; font-weight:600; }
+.bp-banner { display:inline-flex; align-items:center; gap:8px; height:28px; padding:0 12px; border-radius:999px; background:var(--bp-accent-soft); color:var(--lv-text); font-size:12.5px; font-weight:600; }
 
 /* お手本 / 自分 lane */
 .bp-lane { position:relative; width:min(820px,100%); border-radius:14px; border:1px solid rgb(150 170 195 / 10%); background:rgb(17 27 42 / 55%); }
@@ -46,29 +46,86 @@
 .bp-note[data-kind="pitch"], .bp-note[data-kind="extra"] { background:rgb(238 107 115 / 16%); border:1px solid #ee6b73; color:#ffd9dc; }
 .bp-note[data-kind="early"], .bp-note[data-kind="late"] { background:rgb(242 193 78 / 14%); border:1px solid #f2c14e; color:#ffe9b8; }
 .bp-note[data-kind="miss"] { background:transparent; border:1px dashed var(--lv-text-muted); color:var(--lv-text-muted); }
-.bp-note[data-narrow="true"] { padding:0; justify-content:center; }
-.bp-note[data-narrow="true"] > * { display:none; }
+/* The lane can scroll horizontally. Its percentage is for beat geometry, not readability:
+   measure each note's actual text space, including the current skin's padding and border. */
+.bp-note { container:bp-note / inline-size; }
+.bp-note > :is(span,small) { min-inline-size:0; overflow:hidden; text-overflow:ellipsis; }
+.bp-note > span { flex-shrink:0; max-inline-size:100%; }
+@container bp-note (max-width:17px) {
+  .bp-note:not([data-fit-judgment]) > :is(span,small) { display:none; }
+}
+/* Only the opted-in judged take. Keep note boxes at the real start and length; adapt their ink instead. */
+.bp-note[data-fit-judgment] { padding-inline:1px; justify-content:center; }
+.bp-note[data-fit-judgment] > .bp-judgment-label {
+  display:flex; align-items:center; gap:3px; overflow:hidden; text-overflow:clip;
+  line-height:1; min-inline-size:0; max-inline-size:100%;
+}
+.bp-judgment-compact-mark { display:none; }
+.bp-judgment-detail { font-family:var(--font-mono,ui-monospace,monospace); font-size:10.5px; }
+@container bp-note (max-width:40px) {
+  .bp-judgment-label { flex-direction:column; justify-content:center; }
+  .bp-note[data-fit-judgment] > .bp-judgment-label { gap:1px; }
+}
+@container bp-note (max-width:66px) {
+  .bp-judgment-label[data-word-mark] { flex-direction:column; justify-content:center; }
+  .bp-note[data-fit-judgment] > .bp-judgment-label[data-word-mark] { gap:1px; }
+  .bp-judgment-label[data-word-mark] > .bp-judgment-wide-mark { display:none; }
+  .bp-judgment-label[data-word-mark] > .bp-judgment-compact-mark { display:inline; }
+}
+/* Leave whole details, not partial ellipses. In truly tiny boxes the accessible name and tooltip stay intact. */
+@container bp-note (max-width:34px) {
+  .bp-judgment-detail[data-detail-size="timing"] { display:none; }
+}
+@container bp-note (max-width:27px) {
+  .bp-judgment-detail[data-detail-size="long"] { display:none; }
+}
+@container bp-note (max-width:20px) {
+  /* Two bundled monospace glyphs are 12.6px at this detail size; flats still need their own budget. */
+  .bp-judgment-detail:not([data-detail-size="short"]) { display:none; }
+}
+/* Rhythm only: stack the mark above the signed offset, as in the timing exercise.
+   ASCII sign, digits and ms use 6.3px/glyph in bundled Plex Mono at 10.5px. Hide a whole value if it will not fit. */
+.bp-note[data-fit-judgment] > .bp-judgment-label[data-signed-timing] { flex-direction:column; justify-content:center; gap:1px; }
+.bp-judgment-detail[data-detail-size="signed-timing"]:not(:is([data-timing-length="3"],[data-timing-length="4"],[data-timing-length="5"],[data-timing-length="6"],[data-timing-length="7"])) { display:none; }
+@container bp-note (max-width:20px) {
+  .bp-judgment-detail[data-timing-length="3"] { display:none; }
+}
+@container bp-note (max-width:26px) {
+  .bp-judgment-detail[data-timing-length="4"] { display:none; }
+}
+@container bp-note (max-width:32px) {
+  .bp-judgment-detail[data-timing-length="5"] { display:none; }
+}
+@container bp-note (max-width:39px) {
+  .bp-judgment-detail[data-timing-length="6"] { display:none; }
+}
+@container bp-note (max-width:45px) {
+  .bp-judgment-detail[data-timing-length="7"] { display:none; }
+}
+@container bp-note (max-width:13px) {
+  .bp-note[data-fit-judgment] > .bp-judgment-label { display:none; }
+}
 .bp-lane-row[data-row="chords"] { height:28px; }
 .bp-lane-chord { position:absolute; top:5px; font-size:12.5px; font-weight:700; color:var(--lv-text-secondary); white-space:nowrap; }
 .bp-playhead { position:absolute; top:0; bottom:0; width:2px; background:#ee6b73; pointer-events:none; }
 
 /* The round play button and its neighbours */
 .bp-playrow { display:flex; align-items:center; gap:18px; }
-.bp-play { display:grid; place-items:center; width:68px; height:68px; border:0; border-radius:50%; background:var(--lv-accent); color:#062a27; box-shadow:0 8px 28px rgb(66 216 198 / 22%); cursor:pointer; }
+.bp-play { display:grid; place-items:center; width:68px; height:68px; border:0; border-radius:50%; background:var(--lv-accent); color:var(--lv-text-on-accent); box-shadow:none; cursor:pointer; }
 /* V430-FIX1b §3-1: while it plays, the round button is the rose stop shape the home uses. The border must not
    change the 68px size (that alone would shake the stage). */
 .bp-play { box-sizing: border-box; transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease; }
-.bp-play[aria-pressed="true"] { border: 1.5px solid rgba(251, 113, 133, 0.68); background: #2b1d28; color: #fecdd3; box-shadow: none; }
-.bp-play[aria-pressed="true"]:hover { background: #382433; }
+.bp-play[aria-pressed="true"] { border: 1.5px solid var(--lv-stop-border); background: var(--lv-stop-bg); color: var(--lv-stop-ink); box-shadow: none; }
+.bp-play[aria-pressed="true"]:hover { background: var(--lv-stop-hover); }
 .bp-play:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
-.bp-play:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.bp-play:focus-visible { outline:2px solid var(--lv-focus); outline-offset:3px; }
 
 /* Buttons: a quiet one and the main one. The main one is red while it stops a take. */
 .bp-actions { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; }
 .bp-actions-gap { width:22px; }
-.bp-btn { display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 14px; border:1px solid var(--lv-border); border-radius:10px; background:transparent; color:#dbe4f0; font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
+.bp-btn { display:inline-flex; align-items:center; gap:8px; height:34px; padding:0 14px; border:1px solid var(--lv-border); border-radius:10px; background:transparent; color:var(--lv-legacy-ink, #dbe4f0); font-size:13px; font-weight:600; white-space:nowrap; cursor:pointer; }
 .bp-btn:hover:not(:disabled) { border-color:var(--lv-border-strong); background:rgb(255 255 255 / 4%); }
-.bp-btn[aria-pressed="true"] { border-color:rgb(167 156 255 / 55%); background:var(--bp-accent-soft); color:#fff; }
+.bp-btn[aria-pressed="true"] { border-color:var(--bp-accent); background:var(--bp-accent-soft); color:var(--lv-text); }
 .bp-btn:disabled { opacity:.45; cursor:not-allowed; }
 .bp-btn[data-tone="primary"] { height:44px; padding:0 22px; border:0; border-radius:12px; background:var(--lv-accent); color:#062a27; font-size:15px; font-weight:700; }
 .bp-btn[data-tone="record"] { height:44px; padding:0 22px; border:0; border-radius:12px; background:#ee6b73; color:#fff; font-size:15px; font-weight:700; }
@@ -79,7 +136,7 @@
 /* Hints: one chip per step, opened in order. */
 .bp-hints { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; color:var(--lv-text-muted); font-size:12px; }
 .bp-hint { display:inline-flex; align-items:center; height:28px; padding:0 10px; border:1px solid var(--lv-border); border-radius:8px; background:transparent; color:var(--lv-text-secondary); font-size:12px; cursor:pointer; }
-.bp-hint[data-state="open"] { border-color:rgb(167 156 255 / 55%); background:var(--bp-accent-soft); color:#fff; cursor:default; }
+.bp-hint[data-state="open"] { border-color:var(--bp-accent); background:var(--bp-accent-soft); color:var(--lv-text); cursor:default; }
 .bp-hint:disabled:not([data-state="open"]) { opacity:.5; cursor:not-allowed; }
 .bp-hint:focus-visible { outline:2px solid var(--lv-accent); outline-offset:2px; }
 
@@ -169,3 +226,376 @@
    お手本を聴きます」, the answer choices, …) cannot move the round button and the lane above it. The top padding
    stays after the short-window rules on purpose: the clamp already shrinks with the window. */
 .bp-stage { justify-content:flex-start; padding-top:clamp(16px, 5vh, 48px); }
+
+
+/* R6: a shared, readable three-step rail; the exercise and all beat coordinates stay the same. */
+.bp-steps { width:min(820px,100%); align-self:center; gap:4px; border-bottom:1px solid var(--lv-border); }
+.bp-steps .bp-step { flex:1 1 0; justify-content:center; border-radius:4px 4px 0 0; border-bottom:2px solid transparent; }
+.bp-steps .bp-step-line { display:none; }
+.bp-steps .bp-step[data-state="current"] { color:var(--lv-text); border-bottom-color:var(--bp-accent); background:color-mix(in srgb,var(--bp-accent) 12%,transparent); }
+.bp-steps .bp-step[data-state="current"] .bp-step-no { background:transparent; color:var(--bp-accent); }
+.bp-lane { border-color:var(--lv-border); background:var(--lv-well); }
+.bp-lane-row { border-top-color:var(--lv-border); }
+.bp-lane-grid { background:color-mix(in srgb,var(--lv-border) 50%,transparent); }
+.bp-lane-grid[data-bar="true"] { background:var(--lv-border); }
+.bp-stage .bp-btn[data-tone="primary"] { border:1px solid var(--bp-accent); background:transparent; color:var(--lv-text); }
+.bp-stage .bp-btn[data-tone="primary"]:hover:not(:disabled) { box-shadow:inset 0 0 0 1px var(--bp-accent); background:var(--bp-accent-soft); }
+
+/* Frozen R6 hierarchy: sleeve and exercise name, full-width steps, flat staff, outlined labelled transport. */
+.bp-identity { display:flex; align-items:center; gap:12px; padding:8px 0 12px; }
+.bp-identity .bass-sleeve { width:72px; }
+.bp-identity h2 { margin:0; color:var(--lv-text); font-size:clamp(21px,2.4vw,30px); font-weight:720; line-height:1.18; }
+.bp-identity .bp-meta { margin-top:4px; font:500 13px/1.4 var(--lv-font-ui,system-ui,sans-serif); }
+.bp-steps { width:100%; }
+.bp-steps .bp-step { height:100%; border-radius:0; font-size:13px; }
+.bp-steps .bp-step-no { border:0; }
+.bp-steps .bp-step[data-state="current"] { border-bottom:3px solid var(--lv-accent); background:color-mix(in srgb,var(--lv-accent) 10%,transparent); }
+.bp-steps .bp-step[data-state="current"] .bp-step-no { color:var(--lv-accent); }
+.bp-stage { flex:0 0 auto; padding-block:clamp(14px,2.4vh,26px); }
+.bp-stage::before { display:none; }
+.bp-say { font-size:clamp(20px,2.4vw,28px); }
+.bp-lane,.bp-lane[data-wide="true"] { width:min(1200px,100%); border:0; border-radius:0; background:transparent; }
+.bp-lane-row { border-top:0; }
+.bp-lane-track { background:var(--lv-well); }
+.bp-note { inset-block:1px; height:auto; padding-inline:5px; border-radius:0; }
+.bp-note[data-kind="hide"] { justify-content:center; background:color-mix(in srgb,var(--lv-accent) 7%,transparent); border-color:var(--lv-border-strong); color:var(--lv-text-secondary); }
+.bp-play { display:inline-flex; justify-content:center; gap:7px; width:auto; min-width:146px; height:42px; padding-inline:14px; border:1px solid var(--lv-accent); border-radius:4px; background:transparent; color:var(--lv-text); box-shadow:none; font-size:14px; font-weight:700; }
+.bp-play:not([aria-pressed="true"]):is(:hover:not(:disabled),:focus-visible) { background:var(--lv-accent-soft); }
+.bp-play > svg { width:17px; height:17px; flex:none; }
+.bp-playrow { flex-wrap:wrap; justify-content:center; }
+.bp-foot { align-self:center; width:min(1200px,100%); border-block:1px solid var(--lv-border); }
+@media (max-height: 800px) {
+  .bp-identity { padding-block:3px 7px; }
+  .bp-identity .bass-sleeve { width:54px; }
+  .bp-stage { padding-block:12px; }
+}
+
+/* Paper R6: an outlined, quiet green selection and semantic ink on the practice sheet.
+   The note kind, beat geometry and accessible labels still come from the real stage. */
+:root[data-app-skin="paper"] .bass-midi-bar-controls {
+  --lv-segment-on-bg:var(--lv-accent-soft);
+  --lv-segment-on-text:var(--lv-accent);
+}
+:root[data-app-skin="paper"] .bass-midi-bar-controls .lv-segment[aria-checked="true"] {
+  box-shadow:inset 0 -2px var(--lv-accent);
+}
+:root[data-app-skin="paper"] .bp-stage .bp-btn[aria-pressed="true"] {
+  background:var(--lv-accent-soft); border-color:var(--lv-border-strong); color:var(--lv-accent);
+}
+:root[data-app-skin="paper"] .bp-play:focus-visible { outline-color:var(--lv-focus); }
+/* The recording stop action and its shortcut stay readable against a Paper danger fill. */
+:root[data-app-skin="paper"] .bp-btn[data-tone="record"] {
+  background:var(--lv-danger); color:var(--lv-text-on-accent);
+}
+:root[data-app-skin="paper"] .bp-btn[data-tone="record"]:hover:not(:disabled) {
+  background:var(--lv-danger-strong); filter:none;
+}
+:root[data-app-skin="paper"] .bp-btn[data-tone="record"] kbd { opacity:1; }
+:root[data-app-skin="paper"] .bp-btn[data-tone="record"]:focus-visible { outline-color:var(--lv-focus); }
+:root[data-app-skin="paper"] .bp-note[data-kind="ref"] {
+  background:var(--lv-accent-soft); border-color:transparent; border-inline-start-color:var(--lv-border-strong);
+  color:var(--lv-accent);
+}
+:root[data-app-skin="paper"] .bp-note:is([data-kind="ok"],[data-kind="pitch"],[data-kind="extra"],[data-kind="early"],[data-kind="late"]) {
+  background:var(--lv-accent-soft); border-color:transparent; border-inline-start-color:currentColor;
+}
+:root[data-app-skin="paper"] .bp-note[data-kind="ok"] { color:var(--lv-success); }
+:root[data-app-skin="paper"] .bp-note:is([data-kind="pitch"],[data-kind="extra"]) { color:var(--lv-danger); }
+:root[data-app-skin="paper"] .bp-note:is([data-kind="early"],[data-kind="late"],[data-kind="miss"]) { color:var(--lv-warning); }
+:root[data-app-skin="paper"] .bp-note[data-kind="miss"] { border-color:currentColor; }
+:root[data-app-skin="paper"] .bp-note small { opacity:1; }
+:root[data-app-skin="paper"] :is(.bp-big b,.bp-count b) { color:var(--lv-text); }
+:root[data-app-skin="paper"] .bp-big[data-verdict="perfect"] b { color:var(--lv-success); }
+:root[data-app-skin="paper"] .bp-verdict {
+  color:var(--lv-success); background:var(--lv-success-soft); border-color:var(--lv-success);
+}
+:root[data-app-skin="paper"] .bp-verdict .bp-verdict-mark {
+  color:var(--lv-success-soft); background:var(--lv-success);
+}
+:root[data-app-skin="paper"] .bp-verdict[data-verdict="good"] { background:transparent; }
+:root[data-app-skin="paper"] .bp-verdict[data-verdict="good"] .bp-verdict-mark {
+  color:var(--lv-success); background:transparent;
+}
+:root[data-app-skin="paper"] .bp-verdict[data-tone="wrong"] {
+  color:var(--lv-danger); background:var(--lv-danger-soft); border-color:var(--lv-danger);
+}
+:root[data-app-skin="paper"] .bp-verdict[data-tone="wrong"] .bp-verdict-mark {
+  color:var(--lv-danger); background:transparent;
+}
+:root[data-app-skin="paper"] .bp-verdict[data-kind="answer"] small { color:inherit; }
+:root[data-app-skin="paper"] .bp-facts i[data-tone="ok"] { background:var(--lv-success); }
+:root[data-app-skin="paper"] .bp-facts i[data-tone="ng"] { background:var(--lv-danger); }
+:root[data-app-skin="paper"] .bp-facts i[data-tone="warn"] { background:var(--lv-warning); }
+
+/* Paper fret dots: keep the two cues, with ink that contrasts against each fill. */
+:root[data-app-skin="paper"] .bp-fret-dot { color:var(--lv-text-on-accent); }
+:root[data-app-skin="paper"] .bp-fret-dot[data-tone="warn"] { color:var(--lv-text); }
+
+/* On Paper, keep the strings stronger than the fret wires without using the low-contrast dark-skin strokes. */
+:root[data-app-skin="paper"] .bp-fret {
+  --bp-fret-string-ink:var(--lv-text-secondary);
+  --bp-fret-wire-ink:color-mix(in srgb,var(--lv-text-secondary) 76%,var(--lv-bg));
+  background:var(--lv-bg);
+  border-color:var(--lv-line);
+}
+:root[data-app-skin="paper"] .bp-fret-string { border-bottom-color:var(--bp-fret-string-ink); }
+:root[data-app-skin="paper"] .bp-fret-wire { background:var(--bp-fret-wire-ink); }
+:root[data-app-skin="paper"] .bp-fret-wire[data-nut="true"] { background:var(--bp-fret-string-ink); }
+@media (max-height:760px) {
+  /* 16px strings: a 15px marker leaves a gap without moving its center off the played position. */
+  :root[data-app-skin="paper"] .bp-fret-dot { top:.5px; height:15px; line-height:1; }
+}
+
+/* Keep the revealed guide, both play choices, and the shortcut footer in the initial short viewport.
+   No compression before the complete guide is open, or in recording/results or other skins. */
+@media (max-width:900px) and (max-height:720px) {
+  :root[data-app-skin="paper"] .bp-frame:is([data-testid="degree-echo-view"],[data-testid="bassline-echo-view"])[data-stage-step="0"]:has(.bp-stage > .bp-fret) {
+    --bp-guide-gap:7px;
+    --bp-guide-padding:8px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="0"]:has(.bp-stage > .bp-fret) {
+    --bp-guide-gap:4px;
+    --bp-guide-padding:4px;
+  }
+  :root[data-app-skin="paper"] .bp-frame:is([data-testid="degree-echo-view"],[data-testid="bassline-echo-view"])[data-stage-step="0"] .bp-stage:has(> .bp-fret) {
+    gap:var(--bp-guide-gap);
+    padding-block:var(--bp-guide-padding);
+  }
+  /* Bassline also has a chord row and a second play control. Compact their whitespace, not the notes/actions. */
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="0"]:has(.bp-stage > .bp-fret) .bp-identity { padding-block:2px 4px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="0"] .bp-stage:has(> .bp-fret) .bp-say { line-height:1.25; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="0"] .bp-stage:has(> .bp-fret) .bp-lane-scroll { padding-block:3px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="0"] .bp-stage:has(> .bp-fret) .bp-lane-row[data-row="chords"] { height:22px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="0"] .bp-stage:has(> .bp-fret) .bp-lane-chord { top:2px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="0"] .bp-stage:has(> .bp-fret) .bp-play { height:34px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="0"] .bp-stage > .bp-fret { padding-block:3px; }
+}
+
+/* Root Motion's identification, verdict and fret hint share one initial screen in short Paper windows.
+   The exercise identity below already gives the title. Leave all breadcrumb and setup commands in the rail. */
+@media (min-width:700px) and (max-width:900px) and (max-height:720px) {
+  :root[data-app-skin="paper"] .bass-stage:has([data-testid="root-motion-echo-view"]) > .bass-modebar
+    > :is(.bass-mode-kicker,.bass-mode-name,.bass-mode-desc) { display:none; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="0"] .bp-stage {
+    gap:4px;
+    padding-block:4px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="0"] .bp-say { line-height:1.25; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="0"] .bp-lane-scroll { padding-block:4px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="0"] .bp-play { height:36px; }
+  /* Keep the result's shortcut strip below the full action targets in short windows. */
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"] .bp-stage {
+    gap:7px;
+    padding-block:4px;
+  }
+  /* The unrecorded Bassline review also needs the saving explanation and shortcut strip below its buttons. */
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:not(:has([data-testid="bassline-record-again"])) {
+    --bp-manual-review-gap:4px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:not(:has([data-testid="bassline-record-again"])) .bp-stage {
+    gap:var(--bp-manual-review-gap);
+    padding-block:3px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:not(:has([data-testid="bassline-record-again"])) .bp-identity { padding-block:2px 4px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:not(:has([data-testid="bassline-record-again"])) .bp-lane-scroll { padding-block:2px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:not(:has([data-testid="bassline-record-again"])) .bp-foot { height:24px; }
+  /* Keep the real progress and shortcuts on the manual Degree review, without
+     borrowing the independently sized audio-result layout or moving the rating controls. */
+  :root[data-app-skin="paper"] .bp-frame[data-testid="degree-echo-view"][data-stage-step="2"]:not(:has([data-testid="degree-retake"])) .bp-stage {
+    gap:4px;
+    padding-block:3px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="degree-echo-view"][data-stage-step="2"]:not(:has([data-testid="degree-retake"])) .bp-foot { height:24px; }
+}
+
+/* Degree's recorded results follow the review sheet in reading and Tab order.
+   Only padding and presentation change: note coordinates, PCM and rating stay real. */
+.bp-stage:has(> .bp-degree-record-result) { gap:5px; padding-block:8px; }
+.bp-degree-record-result, .bp-degree-result-controls {
+  display:grid; justify-items:center; width:100%; min-width:0; gap:6px;
+}
+.bp-degree-result-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px 12px; }
+.bp-degree-result-head .bp-big, .bp-degree-result-head .bp-verdict { margin:0; }
+.bp-degree-result-head .bp-big b { font-size:clamp(21px,3vw,34px); }
+.bp-degree-record-result .bp-facts { margin:0; gap:2px 9px; }
+.bp-degree-record-result .bp-facts > li { height:22px; padding-inline:2px; }
+.bp-degree-record-result .bp-lane-scroll { padding-block:2px; }
+.bp-degree-result-controls .bp-actions { gap:5px; }
+:root[data-app-skin="paper"] .bp-degree-result-controls .bp-rating {
+  --lv-segment-on-bg:var(--lv-accent-soft);
+  --lv-segment-on-text:var(--lv-accent);
+}
+@media (min-width:700px) and (max-width:910px) and (max-height:740px) {
+  .bp-frame:has(.bp-degree-record-result) .bp-identity { padding-block:2px 3px; }
+  .bp-frame:has(.bp-degree-record-result) .bp-identity .bass-sleeve { width:44px; }
+  .bp-frame:has(.bp-degree-record-result) .bp-steps { height:29px; }
+  .bp-frame:has(.bp-degree-record-result) .bp-foot { height:24px; }
+  .bp-stage:has(> .bp-degree-record-result) { padding-block:1px; }
+  .bp-degree-record-result,.bp-degree-result-controls { gap:3px; }
+  .bp-degree-result-head .bp-verdict { box-sizing:border-box; height:24px; font-size:11.5px; }
+  .bp-degree-result-head .bp-verdict-mark { width:18px; height:18px; }
+  .bp-degree-result-head .bp-verdict-mark > svg { width:16px; height:16px; }
+  .bp-degree-result-head .bp-big span { font-size:13px; }
+  .bp-degree-record-result .bp-lane-row { height:32px; }
+  .bp-degree-record-result .bp-fret { padding-block:3px; }
+  .bp-degree-record-result .bp-fret-string { height:15px; }
+  .bp-degree-record-result .bp-fret-dot { height:14px; }
+  .bp-degree-result-controls .bp-btn { min-height:31px; padding-block:3px; }
+  /* The real recorded-review save alert adds a row. Reclaim whitespace only; keep the
+     warning, eleven controls, full fretboard and shortcut strip at their usual size. */
+  :root[data-app-skin="paper"] .bp-frame[data-testid="degree-echo-view"][data-stage-step="2"] .bp-stage:has(> [data-degree-save-refused]) {
+    gap:2px;
+    padding-block:0;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="degree-echo-view"][data-stage-step="2"] .bp-stage:has(> [data-degree-save-refused]) > .bp-degree-record-result {
+    row-gap:1px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="degree-echo-view"][data-stage-step="2"] .bp-stage:has(> [data-degree-save-refused]) .bp-lane-scroll {
+    padding-block:0;
+  }
+}
+
+/* In a shorter wide window, the recorded verdict adds a row before the
+   board. Recover that space from gaps and padding, not the controls or strings. */
+@media (min-width:911px) and (max-height:960px) {
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-stage:has(> .bp-verdict) {
+    gap:12px;
+    padding-block:12px;
+  }
+  /* A true save refusal needs the existing, tighter spacing even with a verdict. */
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-stage:has(> [data-testid="bassline-history-error"]) {
+    gap:8px;
+    padding-block:10px;
+  }
+}
+
+/* Short recorded Bassline review: keep the full fretboard and action targets,
+   gathering the verdict and score into one row and using less empty space. */
+@media (min-width:700px) and (max-width:910px) and (max-height:740px) {
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-stage {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);
+    justify-items:center;
+    justify-content:normal;
+    align-items:center;
+    gap:3px 8px;
+    padding-block:2px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-stage > * {
+    grid-column:1 / -1;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-stage:has(> .bp-verdict) > .bp-verdict {
+    grid-column:2;
+    margin:0;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-stage:has(> .bp-verdict) > .bp-big {
+    grid-column:3;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-big b {
+    font-size:28px;
+    line-height:1.2;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-facts {
+    margin:0;
+  }
+  /* The chapter title is already visible in the sleeve header. Leave the
+     distinct breadcrumb and every existing tool in one quiet control row. */
+  :root[data-app-skin="paper"] .bass-stage:has(.bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"] [data-testid="bassline-keep-take"]) {
+    gap:8px;
+  }
+  :root[data-app-skin="paper"] .bass-stage:has(.bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"] [data-testid="bassline-keep-take"]) > .bass-modebar {
+    display:grid;
+    grid-template-columns:auto auto minmax(0,1fr);
+    column-gap:4px;
+  }
+  :root[data-app-skin="paper"] .bass-stage:has(.bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"] [data-testid="bassline-keep-take"]) > .bass-modebar > .bass-mode-name {
+    display:none;
+  }
+  :root[data-app-skin="paper"] .bass-stage:has(.bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"] [data-testid="bassline-keep-take"]) > .bass-modebar > .bass-mode-tools {
+    min-width:0;
+    margin-inline-start:0;
+    justify-content:flex-end;
+    gap:4px;
+  }
+  :root[data-app-skin="paper"] .bass-stage:has(.bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"] [data-testid="bassline-keep-take"]) > .bass-modebar .bass-mode-slot {
+    flex:0 1 auto;
+    min-width:0;
+  }
+  :root[data-app-skin="paper"] .bass-stage:has(.bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"] [data-testid="bassline-keep-take"]) > .bass-modebar .bass-mode-slot > .lv-popover-anchor {
+    display:block;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-identity {
+    padding-block:2px 3px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-identity .bass-sleeve {
+    width:44px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-steps { height:29px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-facts { gap:2px 8px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-facts li {
+    height:21px;
+    padding-inline:4px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-lane-scroll { padding-block:3px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-foot { height:24px; }
+  /* The real save-refusal line adds one row. Give it room using only
+     spacing so the complete board, actions, and shortcut strip stay the same size. */
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-stage:has(> [data-testid="bassline-history-error"]) {
+    row-gap:1px;
+    padding-block:0;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="bassline-echo-view"][data-stage-step="2"]:has([data-testid="bassline-keep-take"]) .bp-stage:has(> [data-testid="bassline-history-error"]) .bp-lane-scroll {
+    padding-block:1px;
+  }
+}
+
+/* Root Motion's recorded review uses the same result pieces as Degree. Scope
+   the compact rhythm to this real two-lane result, not a manual review. */
+@media (min-width:911px) and (max-height:960px) {
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"] .bp-stage:has(> [data-root-recorded]) {
+    gap:12px;
+    padding-block:11px;
+  }
+}
+@media (min-width:700px) and (max-width:910px) and (max-height:740px) {
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"]:has([data-root-recorded]) .bp-identity {
+    padding-block:2px 3px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"]:has([data-root-recorded]) .bp-identity .bass-sleeve {
+    width:44px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"]:has([data-root-recorded]) .bp-steps { height:29px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"]:has([data-root-recorded]) .bp-foot { height:24px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"] .bp-stage:has(> [data-root-recorded]) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto auto minmax(0,1fr);
+    justify-items:center;
+    align-items:center;
+    gap:3px 8px;
+    padding-block:2px;
+  }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"] .bp-stage:has(> [data-root-recorded]) > * { grid-column:1 / -1; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"] .bp-stage:has(> [data-root-recorded]) > .bp-verdict { grid-column:2; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"] .bp-stage:has(> [data-root-recorded]):has(> .bp-verdict) > .bp-big { grid-column:3; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"]:has([data-root-recorded]) .bp-big b { font-size:28px; line-height:1.2; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"]:has([data-root-recorded]) .bp-facts { margin:0; gap:2px 8px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"]:has([data-root-recorded]) .bp-facts li { height:22px; padding-inline:5px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"]:has([data-root-recorded]) .bp-lane-scroll { padding-block:3px; }
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"] [data-root-recorded] { gap:6px; }
+  /* The decorative gap was taking a full line away from the Next button. */
+  :root[data-app-skin="paper"] .bp-frame[data-testid="root-motion-echo-view"][data-stage-step="2"] [data-root-recorded] > .bp-actions-gap { display:none; }
+}
+
+/* Short Paper Rhythm review: recover space around the real judged lane, not from its notes,
+   the result buttons or the shortcut strip. Manual reviews have no judged take lane. */
+@media (min-width:700px) and (max-width:910px) and (max-height:740px) {
+  :root[data-app-skin="paper"] .bp-frame[data-testid="rhythm-echo-view"][data-stage-step="2"] .bp-stage:has(> .bp-lane [data-fit-judgment]) {
+    gap:5px;
+    padding-block:4px;
+  }
+}
+
+/* Root Motion's durable result has just enough height for all seven actions.
+   Keep save feedback alongside the rating rather than below the shortcuts. */
+.bp-root-rating { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:0 12px; max-width:100%; }
+.bp-root-rating [data-testid="root-motion-history-error"] { color:var(--lv-danger); }

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { act, useEffect } from "react";
+import { act, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { GlobalBpmField } from "./GlobalBpmField";
+import { GlobalBpmField, PracticeBpmField } from "./GlobalBpmField";
 import { GlobalBpmProvider, useAnnounceSongBpm, useGlobalBpm } from "./GlobalBpmProvider";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -176,11 +176,16 @@ it("typing: blur sets the number, text that is not a number keeps the old value,
   await nextFrame();
   expect(shown()).toBe(88);
 
+  expect(value().querySelector(".lv-tip")).not.toBeNull();
   await doubleClick();
   await typeInto(input()!, "abc");
   await key(input()!, "Enter");
   await nextFrame();
   expect(shown()).toBe(88);
+  expect(value().querySelector(".lv-tip")).toBeNull();
+  const error = q<HTMLParagraphElement>("[data-testid='global-bpm-field-error']")!;
+  expect(error.textContent).toContain("BPM は 30〜240 の数値");
+  expect(value().getAttribute("aria-describedby")).toBe(error.id);
 
   await doubleClick();
   await typeInto(input()!, "150");
@@ -189,6 +194,8 @@ it("typing: blur sets the number, text that is not a number keeps the old value,
   expect(shown()).toBe(88);
   expect(input()).toBeNull();
   expect(document.activeElement).toBe(value());
+  expect(q("[data-testid='global-bpm-field-error']")).toBeNull();
+  expect(value().querySelector(".lv-tip")).not.toBeNull();
 });
 
 it("while typing, the wheel, a drag and ↑↓ do not change the value", async () => {
@@ -303,4 +310,167 @@ it("「曲 100」 sets the value to the song's and goes away", async () => {
   await click(song);
   expect(shown()).toBe(100);
   expect(q("[data-testid='global-bpm-song']")).toBeNull();
+});
+
+it("practice: the open non-modal popover leaves wheel, drag, steps and direct entry usable without changing this run at a bound", async () => {
+  const changes = vi.fn();
+  function Practice() {
+    const [bpm, setBpm] = useState(140);
+    return <PracticeBpmField testId="practice-bpm" bpm={bpm} min={40} max={140}
+      onChange={next => { changes(next); setBpm(next); }} />;
+  }
+  await act(async () => { root.render(<Practice />); });
+  const field = () => q<HTMLDivElement>("[data-testid='practice-bpm-value']")!;
+  const panel = () => q<HTMLDivElement>("[data-testid='practice-bpm-popover']");
+  await key(field(), "Enter");
+  expect(panel()?.classList.contains("lv-popover")).toBe(true);
+  expect(panel()?.hasAttribute("aria-modal")).toBe(false);
+  const edge = new WheelEvent("wheel", { deltaY: -10, bubbles: true, cancelable: true });
+  await act(async () => { field().dispatchEvent(edge); });
+  expect(edge.defaultPrevented).toBe(true);
+  expect(changes).not.toHaveBeenCalled();
+  await click(panel()!.querySelector("[aria-label='5 下げる']")!);
+  expect(changes).toHaveBeenLastCalledWith(135);
+  expect(panel()).not.toBeNull();
+  await act(async () => {
+    pointer("pointerdown", 100, field());
+    pointer("pointermove", 108, field());
+    pointer("pointerup", 108, field());
+  });
+  expect(changes).toHaveBeenLastCalledWith(133);
+  expect(panel()).not.toBeNull();
+  const seen = vi.fn();
+  window.addEventListener("keydown", seen);
+  try {
+    await key(panel()!.querySelector("button")!, "Escape");
+    expect(seen).not.toHaveBeenCalled();
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(field());
+  } finally { window.removeEventListener("keydown", seen); }
+  await key(field(), " ");
+  await act(async () => { field().dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+  const editor = q<HTMLInputElement>("[data-testid='practice-bpm-input']")!;
+  expect(editor.value).toBe("133");
+  await typeInto(editor, "5");
+  await key(editor, "Enter");
+  expect(changes).toHaveBeenLastCalledWith(40);
+  expect(field().getAttribute("aria-valuenow")).toBe("40");
+  await key(field(), "Home");
+  expect(changes.mock.calls).toEqual([[135], [133], [40]]);
+});
+
+it("practice: the preset window aligns to the field and flips above it when there is not enough space below", async () => {
+  await act(async () => { root.render(<PracticeBpmField testId="practice-bpm" bpm={80} onChange={() => {}} />); });
+  const field = q<HTMLDivElement>("[data-testid='practice-bpm-value']")!;
+  const anchor = vi.spyOn(field, "getBoundingClientRect").mockReturnValue(new DOMRect(48, 8, 80, 30));
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(155);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(290);
+  await key(field, "Enter");
+  const panel = q<HTMLDivElement>("[data-testid='practice-bpm-popover']")!;
+  expect(panel.style.top).toBe("46px");
+  expect(panel.style.left).toBe("48px");
+  anchor.mockReturnValue(new DOMRect(48, window.innerHeight - 90, 80, 30));
+  await act(async () => { window.dispatchEvent(new Event("resize")); });
+  expect(panel.style.top).toBe("auto");
+  expect(panel.style.bottom).toBe("98px");
+});
+
+it("measures a detached error slot within actual shell space, never on the local practice field", async () => {
+  await act(async () => root.render(
+    <GlobalBpmProvider>
+      <header className="lv-app-header">
+        <div className="lv-app-header-leading"><span data-testid="sample-header-title">Chord Dojo</span></div>
+        <GlobalBpmField />
+      </header>
+      <PracticeBpmField testId="local-bpm" bpm={80} min={40} max={140} onChange={vi.fn()} />
+    </GlobalBpmProvider>,
+  ));
+  vi.spyOn(q(".lv-app-header")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 43, 768, 49));
+  const lead = vi.spyOn(q(".lv-app-header-leading")!, "getBoundingClientRect").mockReturnValue(new DOMRect(24, 53, 230, 28));
+  vi.spyOn(q("[data-testid='sample-header-title']")!, "getBoundingClientRect").mockReturnValue(new DOMRect(24, 53, 90, 28));
+  vi.spyOn(q("[data-testid='global-bpm']")!, "getBoundingClientRect").mockReturnValue(new DOMRect(404, 54, 108, 28));
+  await doubleClick();
+  await typeInto(input()!, "abc");
+  await key(input()!, "Enter");
+  await nextFrame();
+  const warning = q<HTMLParagraphElement>("[data-testid='global-bpm-field-error']")!;
+  expect(warning.hasAttribute("data-header-gap")).toBe(true);
+  expect(warning.style.getPropertyValue("--lv-tempo-error-header-width")).toBe("128px");
+  expect(warning.style.getPropertyValue("--lv-tempo-error-header-x")).toBe("-284px");
+  expect(warning.style.getPropertyValue("--lv-tempo-error-header-y")).toBe("13.5px");
+  expect(warning.textContent).toBe("BPM は 30〜240 の数値を入力してください。");
+
+  // A window with a crowded header still has the original field-local alert.
+  lead.mockReturnValue(new DOMRect(24, 53, 140, 28));
+  await act(async () => { window.dispatchEvent(new Event("resize")); });
+  expect(warning.hasAttribute("data-header-gap")).toBe(false);
+  expect(warning.style.getPropertyValue("--lv-tempo-error-y")).toBe("34px");
+
+  const local = q("[data-testid='local-bpm-value']")!;
+  await act(async () => { local.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+  await nextFrame();
+  const localInput = q<HTMLInputElement>("[data-testid='local-bpm-input']")!;
+  await typeInto(localInput, "abc");
+  await key(localInput, "Enter");
+  const localWarning = q("[data-testid='local-bpm-field-error']")!;
+  expect(localWarning.hasAttribute("data-header-gap")).toBe(false);
+  expect(localWarning.textContent).toBe("BPM は 40〜140 の数値を入力してください。");
+});
+
+
+it("fits the full warning into the measured compact Master gutter without choosing it when too tall", async () => {
+  const html = document.documentElement;
+  html.dataset.appSkin = "paper";
+  let leadingRight = 248.1875;
+  let compactHeight = 42;
+  // Mock just the DOM layout seam. The actual input, warning, ARIA and invalid submission remain real.
+  const rect = (left: number, top: number, width: number, height: number) => new DOMRect(left, top, width, height);
+  const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    if (this.matches(".lv-app-header")) return rect(0, 44, 768, 48);
+    if (this.matches(".lv-app-header-leading")) return rect(24, 52.8, leadingRight - 24, 29.4);
+    if (this.matches(".lv-app-header-leading > button")) return rect(20, 52.8, 133, 29.4);
+    if (this.matches("[data-global-actions]")) return rect(leadingRight + 12, 53, 490, 30);
+    if (this.matches(".lv-tempo-field-error")) {
+      const width = Number.parseFloat(this.style.getPropertyValue("--lv-tempo-error-header-width"));
+      return this.hasAttribute("data-header-compact") ? rect(leadingRight - 3 - width, 68 - compactHeight / 2, width, compactHeight)
+        : rect(403.1875, 88.5, 270, 45.6);
+    }
+    return rect(403.1875, 53, 109, 29.5);
+  });
+  try {
+    await act(async () => root.render(<GlobalBpmProvider>
+      <header className="lv-app-header">
+        <div className="lv-app-header-leading"><button type="button">Chord Dojo</button></div>
+        <div data-global-actions><GlobalBpmField /></div>
+      </header>
+      <main><div className="p29-master" /></main>
+    </GlobalBpmProvider>));
+    await doubleClick();
+    await typeInto(input()!, "invalid");
+    await key(input()!, "Enter");
+    const error = q<HTMLElement>("[data-testid='global-bpm-field-error']")!;
+    expect(error.textContent).toBe("BPM は 30〜240 の数値を入力してください。");
+    expect([...error.querySelectorAll(":scope > span")].map(node => node.textContent))
+      .toEqual(["BPM は 30〜240", " の数値を入力", "してください。"]);
+    expect([...error.querySelectorAll("[data-bpm-error-gap]")].map(node => node.textContent)).toEqual([" ", " "]);
+    expect(error.getAttribute("role")).toBe("alert");
+    expect(value().getAttribute("aria-describedby")).toBe(error.id);
+    expect(error.hasAttribute("data-header-gap")).toBe(true);
+    expect(error.hasAttribute("data-header-compact")).toBe(true);
+    expect(error.style.getPropertyValue("--lv-tempo-error-header-width")).toBe("89px");
+
+    compactHeight = 52;
+    await act(async () => window.dispatchEvent(new Event("resize")));
+    expect(error.hasAttribute("data-header-gap")).toBe(false);
+
+    leadingRight = 740;
+    await act(async () => window.dispatchEvent(new Event("resize")));
+    expect(error.hasAttribute("data-header-gap")).toBe(true);
+    expect(error.hasAttribute("data-header-compact")).toBe(false);
+    expect(error.style.getPropertyValue("--lv-tempo-error-header-width")).toBe("326px");
+    expect(value().getAttribute("aria-valuenow")).toBe("120");
+  } finally {
+    bounds.mockRestore();
+    delete html.dataset.appSkin;
+  }
 });

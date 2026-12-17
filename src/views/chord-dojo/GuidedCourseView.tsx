@@ -1,3 +1,5 @@
+import { KeysMiniRoll, KeysStudioCover } from "./KeysStudioArt";
+import { advancedDemoItems } from "../../domain/chordDojo/guidedCourse/advanced/bank";
 import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -17,6 +19,8 @@ import { GuidedCourseMap, buildStationProgress, stationLabel } from "./GuidedCou
 import { GuidedResultSheet, type ResultAction, type ResultBar, type ResultBox } from "./GuidedResultSheet";
 import { useGuidedAutoAdvance } from "./useGuidedAutoAdvance";
 import { GuideChordCard } from "./GuideChordCard";
+import { GrandStaff } from "./GrandStaff";
+import { targetSnapshot } from "../../domain/chordDojo/targetSnapshot";
 import type { AdvancedCourseLevel } from "../../domain/chordDojo/guidedCourse/advanced/levels";
 import { AdvancedRepository, createAdvancedStorage } from "../../domain/chordDojo/guidedCourse/advanced/store";
 import { ADVANCED_BANK_VERSION, ADVANCED_STORE_SCHEMA, ADVANCED_STORE_VERSION, type AdvancedStore } from "../../domain/chordDojo/guidedCourse/advanced/types";
@@ -69,6 +73,7 @@ import type { ActiveAttempt, CourseStore, CourseTrial, CourseTrialResult } from 
 export interface GuidedCourseViewProps {
   readonly onExit: () => void;
   readonly settleMs: number;
+  readonly openExample?: boolean;
 }
 
 interface Feedback {
@@ -155,6 +160,7 @@ function CourseHeader(props: {
   return <header className="gc-head">
     <div className="gc-head-row">
       <DojoBackButton label="コース" onBack={props.onExit} />
+      <KeysStudioCover family="guide" />
       <div className="gc-head-main">
         <p className="gc-kicker">ガイド練習 · <span data-testid="course-level">{props.level === undefined ? "基礎コース" : `Lv${props.level}`}</span></p>
         <h1>{props.title}</h1>
@@ -985,9 +991,15 @@ function BasicCourseView({ onExit, settleMs, targetLevel, targetBlock, demoOnly,
           connected={connected}
         />
         <div className="gc-card" data-testid="course-demo">
-          <section className="gc-card-top">
+          <section className="gc-card-top gc-r6-demo-reading">
             {/* P23-51 (mock ②): the four examples side by side; the note that changed from the card before is yellow. */}
             <p className="gc-instruction" data-testid="course-demo-instruction">{demo.instruction}</p>
+            <div className="gc-r6-demo-feature" aria-hidden="true" data-playing={demoPlaying || undefined}>
+              <span>見本 {demoPosition + 1} / {demoIds.length}</span>
+              <strong>{itemLabel(demoItem)}</strong>
+              <KeysMiniRoll pitches={demoItem.referenceNotes}
+                range={[Math.min(...demoItem.referenceNotes) - 2, Math.max(...demoItem.referenceNotes) + 2]} />
+            </div>
             <div className="gc-compare" data-testid="course-compare">
               {demoIds.map((id, index) => {
                 const entry = courseItemById(id);
@@ -1016,6 +1028,11 @@ function BasicCourseView({ onExit, settleMs, targetLevel, targetBlock, demoOnly,
             <p className="gc-demo-notes" data-testid="course-demo-notes" data-playing={demoPlaying ? "true" : undefined}>
               {demoItem.referenceNotes.map((note, index) => <span key={note}>{index > 0 ? <i> · </i> : null}<span className="gc-read-note">{noteNames([note])}</span></span>)}
             </p>
+            <aside className="gc-r6-demo-score" aria-label="見本の構成音">
+              <b>見本の構成音</b>
+              <GrandStaff quiet compact showFingering={false} cropX={{x:0,width:466}}
+                snapshot={targetSnapshot(`guided-demo:${demoItem.id}`, {...symbol(demoItem.root, demoItem.quality), label:itemLabel(demoItem)}, demoItem.referenceNotes)} />
+            </aside>
           </section>
           <div className="gc-card-mid gc-keyboard">
             <div className="gc-keyboard-head"><b>鍵盤</b><span>見本の音名</span></div>
@@ -1108,7 +1125,7 @@ function BasicCourseView({ onExit, settleMs, targetLevel, targetBlock, demoOnly,
 
     let primary: ResultAction | undefined;
     let nextBoxTitle = "コースに戻る";
-    let nextBoxSub = "地図から次を選べます";
+    let nextBoxSub = "レベル一覧で次の練習を選べます";
 
     if (!passed && retryable) {
       nextBoxTitle = "もう一度確認する";
@@ -1197,6 +1214,7 @@ function BasicCourseView({ onExit, settleMs, targetLevel, targetBlock, demoOnly,
         : undefined;
 
     const notes = <>
+      <p><b>次に意識すること：</b>根音を先に見つけて、残りの音を組み立てましょう。</p>
       {evaluation.blocks.ear !== undefined && plan.block === "sameDay"
         ? <p>耳から弾く {evaluation.blocks.ear.correct} / {evaluation.blocks.ear.required}（合格の線 {policy.ear?.pass ?? evaluation.blocks.ear.required}問）</p>
         : null}
@@ -1225,7 +1243,7 @@ function BasicCourseView({ onExit, settleMs, targetLevel, targetBlock, demoOnly,
         primary={primary}
         secondary={secondary}
         tertiary={{
-          label: "今日はここまで",
+          label: "レベル一覧に戻る",
           testId: "course-back",
           onClick: () => void finishCourse().then(() => onExit()),
         }}
@@ -1325,7 +1343,11 @@ function BasicCourseView({ onExit, settleMs, targetLevel, targetBlock, demoOnly,
       connected={connected}
     />
     <div className="gc-card">
-      <section className="gc-card-top" data-testid="course-prompt">
+      <section className="gc-card-top gc-r6-prompt" data-testid="course-prompt">
+        <aside className="gc-r6-answer-mask" aria-label="答えの表示">
+          <b>{exampleShown ? "弾き方の例" : "答えは表示していません"}</b>
+          <span>{exampleShown ? "下の鍵盤で実際の音を確認できます。" : "弾く前は、答えの音を表示しません。"}</span>
+        </aside>
         {/* P23-47-fix-4: an ear question hides the chord name until it is answered; then the heading becomes the same
             audition card as a name question (pressing it plays the correct example). */}
         {item.prompt === "name" || answered ? <GuideChordCard
@@ -1416,7 +1438,7 @@ type GuidedScreen =
  * while a delayed check waits, capped at two pending), and enters either basic or advanced views
  * from the map. An unreadable basic store goes straight to its quarantine screen.
  */
-export function GuidedCourseView({ onExit, settleMs }: GuidedCourseViewProps) {
+export function GuidedCourseView({ onExit, settleMs, openExample }: GuidedCourseViewProps) {
   const basicRepo = useMemo(() => new CourseRepository(createCourseStorage()), []);
   const advRepo = useMemo(() => new AdvancedRepository(createAdvancedStorage()), []);
   const [basicStore, setBasicStore] = useState<CourseStore | undefined>();
@@ -1464,6 +1486,22 @@ export function GuidedCourseView({ onExit, settleMs }: GuidedCourseViewProps) {
     setScreen({ kind: "advanced", level: station as AdvancedCourseLevel, mode, ...(block === undefined ? {} : { block }) });
   }, []);
 
+  const openedExample = useRef(false);
+  useEffect(() => {
+    if (!openExample || openedExample.current || !basicStore || !advancedStore || !frontier) return;
+    openedExample.current = true;
+    // Pick the same level as the level list. Opening a model never overwrites a saved run.
+    const advancedActive = advancedStore.attempts.find(entry => entry.attemptId === advancedStore.active && !entry.practice);
+    const station = basicStore.active?.level ?? advancedActive?.level ?? frontier.current ?? frontier.due;
+    if (station === undefined) { setScreen({ kind: "map" }); return; }
+    const hasDemo = station === 1 || station === 2 || (station !== 3 && advancedDemoItems(station).length > 0);
+    if (hasDemo) openStation(station, "demo");
+    else if (basicStore.active || advancedActive) openStation(station, "official", basicStore.active?.block ?? advancedActive?.block);
+    else if (station === frontier.current || station === frontier.due) {
+      openStation(station, "official", station === frontier.due ? "delay" : "sameDay");
+    }
+  }, [advancedStore, basicStore, frontier, openExample, openStation]);
+
   const openWeakPractice = useCallback((station: StationId, itemIds: readonly string[]) => {
     if (itemIds.length === 0) return;
     if (typeof station === "number" && station <= 3) {
@@ -1482,7 +1520,7 @@ export function GuidedCourseView({ onExit, settleMs }: GuidedCourseViewProps) {
     return <BasicCourseView onExit={onExit} settleMs={settleMs} />;
   }
 
-  if (basicStore === undefined || advancedStore === undefined || frontier === undefined) {
+  if (basicStore === undefined || advancedStore === undefined || frontier === undefined || (openExample && !openedExample.current)) {
     return <div className="guided-course" data-testid="guided-course" aria-busy="true"><p className="gc-note" data-testid="course-loading">読み込み中</p></div>;
   }
 

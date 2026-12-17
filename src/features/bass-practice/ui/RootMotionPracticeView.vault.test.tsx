@@ -16,7 +16,7 @@ vi.mock("../../../audio/chordPreview", () => ({
 // microphone, which would otherwise open the practice on 弾く with 「うまく録れませんでした」).
 vi.mock("../recording/ui/RecordCompareSection", () => ({
   RecordCompareSection: ({ midiRecording }: { midiRecording?: { commands: { current: unknown } } }) => {
-    if (midiRecording) midiRecording.commands.current = { start: () => {}, stop: () => {}, playTake: () => {}, playOverlay: () => {}, keep: () => {} };
+    if (midiRecording) midiRecording.commands.current = { start: () => {}, stop: () => {}, playTake: () => {}, playOverlay: () => {}, stopPlayback: () => {}, keep: () => {} };
     return null;
   },
 }));
@@ -80,10 +80,10 @@ async function ensureConditionsOpen(container: HTMLElement): Promise<void> {
 function practiceState(container: HTMLElement): string | undefined {
   return container.querySelector<HTMLElement>("[data-testid='root-motion-echo-view']")?.dataset.practiceState;
 }
-function safeSnapshot() {
+function safeSnapshot(bpm = 96, roots: readonly number[] = [0, 7, 6, 2]) {
   const block: SavedProgressionBlock = {
-    id: "block-safe", capturedAt: "2026-08-09T10:00:00.000Z", detectedKey: "C major", bpm: 96, timeSignature: "4/4", summaryText: "safe", tags: [], analyzerVersion: "test",
-    chords: [0, 7, 6, 2].map((root, index) => ({ bar: 1, beat: index + 1, durationBeats: 1, confidence: 1, alternatives: [], warnings: [], chord: { root, quality: "maj", tensions: [], label: "C" } })),
+    id: "block-safe", capturedAt: "2026-08-09T10:00:00.000Z", detectedKey: "C major", bpm, timeSignature: "4/4", summaryText: "safe", tags: [], analyzerVersion: "test",
+    chords: roots.map((root, index) => ({ bar: 1, beat: index * (4 / roots.length) + 1, durationBeats: 4 / roots.length, confidence: 1, alternatives: [], warnings: [], chord: { root, quality: "maj", tensions: [], label: "C" } })),
   };
   const result = buildVaultChordContextSnapshot({ sourceReference: { ideaId: "idea-safe", blockId: "block-safe" }, block, sectionId: "bars:1-1" });
   if (!result.ok) throw new Error(result.error.message);
@@ -127,18 +127,42 @@ test("releases a listening preview when its Vault source is switched or removed"
 });
 test("keeps the source and note-count controls available when a Vault path is too short", async () => {
   const initialSettings = { version: 1 as const, singEnabled: true, singingReferenceMode: "auto" as const, stringCount: 4 as const, handedness: "right" as const, fretRange: { min: 0, max: 12 }, sessionTargetCount: 8, rootMotionNoteCount: 8 as const };
-  const { container } = await mountView(<RootMotionPracticeView initialSettings={initialSettings} vaultSnapshots={[safeSnapshot()]} playback={async (_notes, _bpm, callbacks) => { callbacks.onEnded("completed"); }} />);
+  const onSettings = vi.fn(async () => undefined);
+  const onHistory = vi.fn(async () => undefined);
+  const { container } = await mountView(<RootMotionPracticeView initialSettings={initialSettings} vaultSnapshots={[safeSnapshot()]}
+    onNoteCountChange={onSettings} onHistoryRecorded={onHistory} playback={async (_notes, _bpm, callbacks) => { callbacks.onEnded("completed"); }} />);
   await openConditions(container);
   const source = select(container, "root-motion-source");
   await act(async () => changeSelect(source, "vault-root-path"));
-  expect(container.textContent).toContain("does not have enough chord roots");
+  expect(container.querySelector('[role="alert"]')?.textContent)
+    .toContain("選んだ区間には和音が 4 個しかないため、8 音の問題は作れません。");
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("条件の「音の数」を 4 以下に");
+  expect(container.querySelector(".bp-meta")?.textContent).toBe("96 BPM · 8 音");
+  expect(container.querySelector('[data-testid="root-motion-listen"]')).toBeNull();
+  expect(onSettings).not.toHaveBeenCalled();
+  expect(onHistory).not.toHaveBeenCalled();
   const noteCount = select(container, "root-motion-note-count");
   expect(noteCount.value).toBe("8");
-  expect((noteCount.querySelector("option[value='8']") as HTMLOptionElement).disabled).toBe(true);
+  expect(noteCount.querySelector<HTMLOptionElement>("option[value='8']")?.disabled).toBe(true);
+  expect(noteCount.querySelector<HTMLOptionElement>("option[value='4']")?.disabled).toBe(false);
 
-  await act(async () => changeSelect(noteCount, "2"));
-  expect(noteCount.value).toBe("2");
-  expect(playButton(container)).toBeInstanceOf(HTMLButtonElement);
+  await act(async () => changeSelect(noteCount, "4"));
+  expect(select(container, "root-motion-note-count").value).toBe("4");
+  expect(select(container, "root-motion-source").value).toBe("vault-root-path");
+  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(playButton(container).disabled).toBe(false);
+  expect(container.querySelector(".bp-meta")?.textContent).toBe("96 BPM · 4 音");
+  expect(onSettings).toHaveBeenCalledExactlyOnceWith(4);
+  expect(onHistory).not.toHaveBeenCalled();
+});
+test("keeps the chosen Deck's saved tempo and requested count when only one root is available", async () => {
+  const { container } = await mountView(<RootMotionPracticeView vaultSnapshots={[safeSnapshot(88, [0])]} />);
+  await openConditions(container);
+  await act(async () => changeSelect(select(container, "root-motion-source"), "vault-root-path"));
+  expect(container.querySelector(".bp-meta")?.textContent).toBe("88 BPM · 2 音");
+  expect(container.querySelector('[role="alert"]')?.textContent).toContain("和音が 1 個しかない");
+  expect(select(container, "root-motion-note-count").value).toBe("2");
+  expect(container.querySelector('[data-testid="root-motion-listen"]')).toBeNull();
 });
 test("releases active playback before applying a different note count", async () => {
   const { container } = await mountView(<RootMotionPracticeView playback={async () => new Promise<void>(() => undefined)} />);

@@ -76,12 +76,18 @@ test("P8.8.2 renders 70/150/200 public bars and keeps both panes usable across b
   await assertNoHorizontalOverflow(page);
   await page.setViewportSize({ width: 1024, height: 720 });
   await assertNoHorizontalOverflow(page);
-  await page.setViewportSize({ width: 899, height: 720 });
+  for (const width of [899, 853, 768, 720]) {
+    await page.setViewportSize({ width, height: 720 });
+    await expect(intake.getByTestId("standard-text-preview")).toBeVisible();
+    await expect(intake.getByTestId("text-intake-editor")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
+  }
+  await page.setViewportSize({ width: 719, height: 720 });
   await expect(intake.getByRole("tab", { name: /入力/ })).toBeVisible();
   await intake.getByRole("tab", { name: /プレビュー/ }).click();
   await expect(intake.getByTestId("standard-text-preview")).toBeVisible();
   await expect(intake.getByTestId("text-intake-editor")).toBeHidden();
-  for (const width of [853, 768, 640]) {
+  for (const width of [719, 640]) {
     await page.setViewportSize({ width, height: 720 });
     await assertNoHorizontalOverflow(page);
   }

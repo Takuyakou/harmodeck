@@ -1,11 +1,10 @@
-import { useHarmonyLabFile } from "./harmonyLabFileStore";
+import { KeysStudioCover } from "../KeysStudioArt";
+import { harmonyLabSnapshot, refreshHarmonyLabFile, useHarmonyLabFile } from "./harmonyLabFileStore";
 /**
- * P27-01/P27-02/P27-03: the Harmony Lab map. All four tracks (19 units, 64 small tasks) are open from the first visit.
- * Each track is a four-column grid of unit cards — the unit number and its state, the title, the one-line summary, the
- * A/B comparison, and a divider carrying the key progress and the drill count — with the track's own progress beside its
- * name. The resume band spans both columns above 1680px.
+ * The R6 Harmony Lab map opens the first track; the overview exposes all four and all material remains unlocked.
+ * Warmup summaries still launch the recommended key; their separate disclosure keeps all real per-key actions and progress.
  */
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { COF_FRESHNESS_MARK, COF_ORDER, cofKeyFreshness, recommendedCofKey } from "../../../domain/harmonyLab/circleOfFifths";
 import {
   TEN_TRIAD_KEYS, recommendedTenTriadKey, tenTriadClearCount, tenTriadOrder,
@@ -23,12 +22,13 @@ import {
   checkQueue, drillState, drillStateText, sameDayKeys, todayQueue, unitState, type HarmonyDrillState,
 } from "../../../domain/harmonyLab/progress";
 import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
-import { HoverTip, ResumeBand, ResumeGoButton } from "../../../components/ui";
+import { HoverTip, ResumeBand, ResumeGoButton, SegmentedControl } from "../../../components/ui";
 import { DojoBackButton } from "../DojoBackButton";
 import {
   enterUnitFresh, harmonyModeLabel, harmonyResumeEntry, type HarmonyLabEntry,
 } from "./harmonyLabSession";
 import "./harmonyLab.css";
+import "./harmonyLabMapR6.css";
 
 export interface HarmonyLabMapProps {
   readonly onBack: () => void;
@@ -54,10 +54,36 @@ interface WarmupCardProps {
   readonly children: ReactNode;
 }
 
+/** Three sleeve prints: a circle of twelve keys, stacked thirds and a four-note loop. */
+function WarmupPrint({ tone }: Pick<WarmupCardProps, "tone">) {
+  return <svg className="hl-print" viewBox="0 0 80 64" aria-hidden="true">
+    <g className="hl-print-disc" transform="translate(46 32)">
+      <circle r="29" fill="var(--lv-bg)" stroke="var(--lv-border-strong)" />
+      {[25,21,17,13].map(r=><circle key={r} r={r} fill="none" stroke="currentColor" opacity=".3" />)}
+      <circle r="9" fill="currentColor"/><circle r="2" fill="var(--lv-bg)"/>
+    </g>
+    <svg x="1" y="2" width="60" height="60" viewBox="0 0 60 60" overflow="hidden">
+      <rect width="60" height="60" fill="currentColor"/>
+      {tone==="cof" ? <g className="hl-print-wheel" fill="var(--print-ink)">
+        <circle cx="30" cy="30" r="17" stroke="var(--print-ink)" fill="none" strokeWidth="1.5"/>
+        {Array.from({length:12},(_,i)=><circle key={i} cx="30" cy="12" r={i%3?2.4:4} transform={`rotate(${i*30} 30 30)`} />)}
+        <path d="M30 30V12A18 18 0 0 1 45.59 21Z" /><circle cx="30" cy="30" r="3"/>
+      </g> : tone==="tt" ? <g fill="var(--print-ink)">
+        {[0,1,2].map(i=><path key={i} className="hl-print-bar" opacity={1-i*.2} d={`M${6+i*16} 60V${31-i*10}a8 8 0 0 1 16 0V60Z`} />)}
+        <circle cx="14" cy="13" r="4"/>
+      </g> : <g fill="none" stroke="var(--print-ink)" strokeWidth="4" strokeLinecap="round">
+        {[0,1,2].map(i=><path key={i} className="hl-print-loop" d={`M-5 ${27+i*9} Q9 ${45+i*9} 29 ${19+i*9} T65 ${16+i*9}`} />)}
+        <circle cx="11" cy="14" r="5" fill="var(--print-ink)" stroke="none"/>
+      </g>}
+    </svg>
+  </svg>;
+}
+
 function WarmupCard(props: WarmupCardProps) {
   return <section className="hl-map-cof hl-daily-card hl-warmup-card" data-tone={props.tone} data-testid={`${props.testId}-card`}>
     <button type="button" className="hl-card-hit" data-testid={props.testId} aria-label={props.ariaLabel} onClick={props.onOpen} />
     <div className="hl-warmup-inner">
+      <WarmupPrint tone={props.tone} />
       <div className="hl-warmup-head">
         <div className="hl-warmup-kicker">
           <b>{props.role}</b>
@@ -71,7 +97,10 @@ function WarmupCard(props: WarmupCardProps) {
       </div>
       <h2>{props.title}</h2>
       <p>{props.description}</p>
-      {props.children}
+      <details className="hl-map-warmup-details">
+        <summary data-testid={`${props.testId}-progress`} aria-label={`${props.title}の進み具合`}>進み具合</summary>
+        <div className="hl-map-warmup-keys">{props.children}</div>
+      </details>
     </div>
   </section>;
 }
@@ -86,6 +115,9 @@ const freshnessText = (freshness: "fresh" | "stale" | "none"): string =>
 
 export function HarmonyLabMap(props: HarmonyLabMapProps) {
   const { file, error } = useHarmonyLabFile();
+  const [retryingRead, setRetryingRead] = useState(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [track, setTrack] = useState<"all" | (typeof HARMONY_TRACK_IDS)[number]>(HARMONY_TRACK_IDS[0]!);
 
   const records = file?.circleOfFifthsKeys ?? {};
   const recommended = useMemo(() => recommendedCofKey(records), [records]);
@@ -157,25 +189,44 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
     props.onOpenUnit(enterUnitFresh({ ...first, mode: "recall", phase: kind === "today" ? "delay" : "check", queue: { kind, items, index: 0, results: [] } }));
   };
 
-  return <section className="dojo hl hl-map" data-testid="harmony-lab-map">
+  return <section className="dojo hl hl-map hl-map-r6" data-testid="harmony-lab-map">
     <header className="hl-map-head">
       <DojoBackButton label="Chord Dojo" onBack={props.onBack} />
       <div className="hl-map-title">
-        <span className="hl-kicker">和声ラボ · 全4トラック / {units.length}ユニット / {drillCount} 小課題</span>
-        <h1>和声ラボ — 和声のしくみを、聴き比べて弾く</h1>
+        <KeysStudioCover family="lab" />
+        <div>
+          <h1 ref={headingRef} tabIndex={-1}>和声ラボ</h1>
+          <p>全4トラック · {units.length}ユニット · {drillCount}小課題</p>
+        </div>
       </div>
       {file && <div className="hl-map-pills" data-testid="harmony-lab-map-progress">
         <span className="hl-pill">習得 {mastered} / {units.length} <span className="hl-pill-unit">ユニット</span></span>
-        <span className="hl-pill"><i className="hl-pill-dot" data-tone="cof" />5度圏 {doneKeys} / 12 <span className="hl-pill-key">キー</span></span>
-        <span className="hl-pill"><i className="hl-pill-dot" data-tone="tt" />10トライアド {tenDone} / 12 <span className="hl-pill-key">キー</span></span>
-        <span className="hl-pill"><i className="hl-pill-dot" data-tone="lp" />24調 {loopDone} / 24</span>
+        <span className="hl-map-r6-warmup-total" aria-label={`5度圏 ${doneKeys} / 12、10トライアド ${tenDone} / 12、24調 ${loopDone} / 24`}>
+          <span aria-hidden="true">準備練習 {doneKeys + tenDone + loopDone} / 48</span>
+        </span>
         <button type="button" className="hl-pill hl-pill-button lv-tip-host" data-testid="harmony-lab-map-check" disabled={masteredDrills === 0} onClick={() => startQueue("check")}>
           腕試し{staleDrills > 0 ? ` · 復習どき ${staleDrills}` : ""}
           <HoverTip placement="bottom" end>習得済みの小課題から 5 問。見本なし・1 回勝負です</HoverTip>
         </button>
+        {today.length === 0 ? <button type="button" className="hl-pill" disabled>今日の確認 0</button> : null}
+        {!resume ? <button type="button" className="hl-pill hl-map-start" data-testid="harmony-lab-map-start" onClick={()=>{
+          const unit=track === "all" ? units[0] : trackRows.find(row=>row.trackId===track)?.trackUnits[0];
+          if(unit?.drills[0])openDrill(unit,unit.drills[0]);
+        }}>始める</button> : null}
       </div>}
     </header>
-    {error ? <p className="hl-error" role="status">{error}</p> : null}
+    {error ? <div className="hl-map-recovery" data-testid="harmony-lab-map-read-error">
+      <div role="status" aria-atomic="true">
+        <h2>練習記録を読めませんでした</h2>
+        <p>元の練習記録はそのまま残しています。</p>
+      </div>
+      <button type="button" data-testid="harmony-lab-map-retry" disabled={retryingRead} onClick={() => {
+        setRetryingRead(true);
+        void refreshHarmonyLabFile().then(() => {
+          if (!harmonyLabSnapshot().error) headingRef.current?.focus({ preventScroll: true });
+        }).finally(() => setRetryingRead(false));
+      }}>{retryingRead ? "読み込み中…" : "読み込みを再試行"}</button>
+    </div> : null}
     {resume && resumeMeta && <ResumeBand
       screen="cd" testId="harmony-lab-map-resume" label="続きから"
       title={`Unit ${unitNumber(resume.unitId)} · ${resumeMeta.title}`}
@@ -193,7 +244,10 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
 
     {file && <div className="hl-map-body">
       <section className="hl-map-tracks" aria-label="トラック">
-        {trackRows.map(({ trackId, trackUnits, drillTotal, drillDone, range }) => <section className="hl-map-track" key={trackId} data-state="open" data-track={trackId}>
+        <SegmentedControl label="トラックを表示" size="compact" value={track} onChange={setTrack}
+          options={[{ value: "all", label: "全体" }, ...HARMONY_TRACK_IDS.map((id) => ({ value: id, label: TRACK_LABELS[id] }))]} />
+        <div className="hl-map-track-list" key={track} data-overview={track === "all" || undefined}>
+        {trackRows.filter(({ trackId }) => track === "all" || trackId === track).map(({ trackId, trackUnits, drillTotal, drillDone, range }) => <section className="hl-map-track" key={trackId} data-state="open" data-track={trackId}>
           <header className="hl-map-track-head">
             <span className="hl-track-tag">Track {trackId.slice(1)}</span>
             <h2 className="hl-track-name">{TRACK_LABELS[trackId]}</h2>
@@ -222,11 +276,13 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
                     <span className={`hl-unit-state hl-unit-state-${state.id}`}>{state.label}</span>
                   </span>
                   <span className="hl-unit-card-title" >{unit.title}</span>
-                  <span className="hl-unit-card-summary">{unit.summary}</span>
-                  <span className="hl-unit-card-ab" >
-                    <span className="hl-unit-card-ab-tag">A/B</span>
-                    <span className="hl-unit-card-ab-text">{unit.abSummary}</span>
-                  </span>
+                  {track !== "all" ? <>
+                    <span className="hl-unit-card-summary">{unit.summary}</span>
+                    <span className="hl-unit-card-ab">
+                      <span className="hl-unit-card-ab-tag">A/B</span>
+                      <span className="hl-unit-card-ab-text">{unit.abSummary}</span>
+                    </span>
+                  </> : null}
                   <span className="hl-unit-card-foot">
                     <span className="hl-bar" aria-hidden="true"><i style={{ width: `${unit.drills.length ? Math.round(done / unit.drills.length * 100) : 0}%` }} /></span>
                     <span className="hl-unit-card-keys">習得 {done} / {unit.drills.length}</span>
@@ -237,12 +293,13 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
             })}
           </ul>
         </section>)}
+        </div>
       </section>
 
       <aside className="hl-map-rail" aria-label="日課・進み具合">
         <WarmupCard
           tone="cof"
-          role="①並べる"
+          role="01"
           minutes="1日3〜8分"
           clearCount={cofCleared}
           title="5度圏ウォームアップ"
@@ -280,7 +337,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
 
         <WarmupCard
           tone="tt"
-          role="②広げる"
+          role="02"
           minutes="1日3〜8分"
           clearCount={tenCleared}
           title="10トライアドウォームアップ"
@@ -318,7 +375,7 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
 
         <WarmupCard
           tone="lp"
-          role="③閉じる"
+          role="03"
           minutes="1日3〜10分"
           clearCount={loopCleared}
           title="24調ループ"
@@ -370,6 +427,6 @@ export function HarmonyLabMap(props: HarmonyLabMapProps) {
       </aside>
     </div>}
 
-    <p className="hl-muted hl-map-foot">記録は和声ラボ専用のファイルに保存され、Deck には書き込みません。小課題は各ユニットの画面で切り替えます。</p>
+    <p className="hl-muted hl-map-foot">記録は和声ラボ専用。Deck には書き込みません。</p>
   </section>;
 }

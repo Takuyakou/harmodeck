@@ -151,7 +151,7 @@ const SCREENS: Record<string, (page: Page) => Promise<void>> = {
     file.master251.session = { cell: "A:0", seed: 123, paused: false, mode: "learn" };
     await page.addInitScript((data) => localStorage.setItem("loop-vault:chord-dojo-txt-jazz-v1:data", JSON.stringify(data)), file);
     await openDojo(page, "midi");
-    await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click();
+    await page.getByTestId("home-master").getByRole("button").click();
     await expect(page.getByTestId("master251")).toBeVisible();
   },
   "bass-home": async (page) => {

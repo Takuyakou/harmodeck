@@ -48,22 +48,21 @@ async function renderShell(narrow: boolean) {
 
 const label = (container: HTMLElement, nav: string) => container.querySelector(`[data-nav="${nav}"]`)!.getAttribute("aria-label");
 
-// P23-61 §7: the side menu's 今日弾きました dot is gone (the Home's records say it); the narrow rows are named by
-// their label alone.
-describe("P23-61 §7: the side menu has no 今日弾きました mark", () => {
-  it("the narrow rows read their label, and nothing in the menu says 今日弾きました", async () => {
-    const container = await renderShell(true);
-    expect(label(container, "voicing-loop")).toBe("Voicing Loop");
-    expect(label(container, "bass-practice")).toBe("Bass Practice");
-    expect(label(container, "chord-dojo")).toBe("Chord Dojo");
+// R6 keeps an explicit accessible name at both widths, even where the compact
+// navigation can only show a short mark. The name and visible label must agree.
+describe("P23-61 §7: the top navigation has no 今日弾きました mark", () => {
+  it.each([true, false])("uses the same accessible and visible names (narrow=%s)", async narrow => {
+    const container = await renderShell(narrow);
+    for (const [nav, name] of [
+      ["voicing-loop", "Voicing Loop"],
+      ["bass-practice", "Bass Practice"],
+      ["chord-dojo", "Chord Dojo"],
+    ] as const) {
+      const visibleName = container.querySelector(`[data-nav="${nav}"] .lv-nav-label`)?.textContent;
+      expect(visibleName).toBe(name);
+      expect(label(container, nav)).toBe(visibleName);
+    }
     expect(container.querySelectorAll('[data-testid="nav-today-dot"]')).toHaveLength(0);
-    expect(container.textContent).not.toContain("今日弾きました");
-  });
-
-  it("the wide menu keeps no aria-label (the visible name is read)", async () => {
-    const container = await renderShell(false);
-    expect(label(container, "voicing-loop")).toBeNull();
-    expect(container.querySelector('[data-nav="voicing-loop"]')!.textContent).toContain("Voicing Loop");
     expect(container.textContent).not.toContain("今日弾きました");
   });
 });

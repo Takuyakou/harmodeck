@@ -32,6 +32,8 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, 
   test(`P16: 鍵盤が縦長にならない ${size.width}×${size.height}: 白鍵の縦横比が 1:3.5〜1:4.5、絵は引き伸ばされない、スクロールしない`, async ({ page }) => {
     await start(page, size);
     await expect(page.getByTestId("ear-keyboard")).toHaveAttribute("data-key-height", /\d+/);
+    // ResizeObserver updates the SVG viewBox after the listen-to-play resize.
+    await expect.poll(async () => Math.abs((await measure(page)).scaleX - 1)).toBeLessThan(0.02);
     const m = await measure(page);
     console.log("KEYS", size.width, size.height, JSON.stringify({ ...m, ratio: +(m.whiteH / m.whiteW).toFixed(2), black: +(m.blackH / m.whiteH).toFixed(3) }));
     const ratio = m.whiteH / m.whiteW;

@@ -132,3 +132,12 @@ describe("P26 C6: the MIDI intake's opening scale", () => {
     expect(bestInitialCardZoom(narrow, 320, 4, 320 / 128, 320 / 8, measure)).toBe("4");
   });
 });
+
+
+it("qualifies tiny saved-card omissions without changing the old Capture shorthand", () => {
+  const measure = (value: string) => value.length * 5;
+  expect(cardLabel("Dm7b5", 31, measure, 6).text).toBe("D");
+  expect(cardLabel("Dm7b5", 31, measure, 6, true).text).toBe("D…");
+  expect(cardLabel("F#m7b5", 22, measure, 6, true).text).toBe("…");
+  expect(cardLabel("D7", 31, measure, 6, true).text).toBe("D7");
+});

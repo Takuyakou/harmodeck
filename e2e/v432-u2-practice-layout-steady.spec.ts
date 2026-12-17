@@ -1,5 +1,5 @@
 import { test as base, expect, chromium, type Browser, type Page } from "@playwright/test";
-import { openDojo, type MidiControl } from "./helpers/p12";
+import { openDojo, selectDojoCategory, type MidiControl } from "./helpers/p12";
 
 /**
  * V432-U1 U2: opening a section that grows (the drill's 判定の様子, Jazz's 続き) must not make the practice screen
@@ -94,6 +94,7 @@ for (const size of SIZES) {
     await page.setViewportSize(size);
     await openDojo(page, "midi");
     await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+    await selectDojoCategory(page, "jazz-progressions");
     await page.locator("[data-jazz-item=jazz-progressions-009]").getByTestId("jazz-open").click();
     await expect(page.getByTestId("dojo-jazz")).toBeVisible();
     if (await page.locator("[data-practice-layout]").getAttribute("data-practice-layout") === "compact") {

@@ -13,6 +13,7 @@ export function MidiRequiredNotice({
   description,
   as: Heading = "b",
   compact = false,
+  settingsInHeader = false,
   children,
 }: {
   view: MidiConnectionView;
@@ -22,6 +23,7 @@ export function MidiRequiredNotice({
   as?: "b" | "h2";
   /** One flowing line (the Dojo start screen has no room for a card). */
   compact?: boolean;
+  settingsInHeader?: boolean;
   /** Extra buttons, after 「MIDI 設定」. */
   children?: ReactNode;
 }) {
@@ -43,7 +45,7 @@ export function MidiRequiredNotice({
       {description ? <p>{description}</p> : null}
       <div className="lv-midi-notice-buttons">
         {kind === "off" ? <button type="button" className="lv-midi-notice-primary" onClick={() => void connectionController.connect()}>MIDI に接続</button> : null}
-        <button type="button" onClick={(event) => openMidiPanel(event.currentTarget)}>MIDI 設定</button>
+        {!settingsInHeader && <button type="button" onClick={(event) => openMidiPanel(event.currentTarget)}>MIDI 設定</button>}
         {children}
       </div>
     </div>

@@ -1,5 +1,16 @@
-/* P23-01: Inter (Latin) + Noto Sans JP (Japanese) + LV Symbols (♭ ♮ ♯ cut from Noto Sans Symbols; Ⅰ–Ⅻ composed from Inter's I, V, X).
-   IBM Plex Mono stays for the monospaced text. Local files only; see src/assets/fonts/SOURCE.md. */
+/* R6 UI subsets. Keep the wider Japanese fallback for user-entered titles. */
+@font-face {
+  font-family: 'HarmoDeck Sans'; font-style: normal; font-weight: 100 700; font-display: swap;
+  src: url('../assets/fonts/harmodeck-sans-r6.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'HarmoDeck Sans JP'; font-style: normal; font-weight: 100 549; font-display: swap;
+  src: url('../assets/fonts/harmodeck-sans-jp-r6-regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'HarmoDeck Sans JP'; font-style: normal; font-weight: 550 900; font-display: swap;
+  src: url('../assets/fonts/harmodeck-sans-jp-r6-bold.woff2') format('woff2');
+}
 
 /* ---- Inter: Latin ---- */
 @font-face {

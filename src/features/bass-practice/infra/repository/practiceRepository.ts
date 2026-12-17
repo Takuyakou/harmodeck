@@ -305,9 +305,16 @@ export function addSourceBasslineHistoryEntry(file: PracticeFileV2, entry: Sourc
   });
 }
 export function addRootMotionHistoryEntry(file: PracticeFileV2, entry: RootMotionHistoryEntry): PracticeFileV2 {
-  if (file.rootMotionHistory.some(({ id }) => id === entry.id)) throw new PracticeRepositoryError("invalid-data", "Root Motion History entry " + entry.id + " has already been saved.");
+  const existing = file.rootMotionHistory.find(({ id }) => id === entry.id);
+  if (existing) {
+    // Retrying an unacknowledged write is safe only for that exact record.
+    const candidate = rootMotionHistoryEntrySchema.safeParse(entry);
+    if (candidate.success && JSON.stringify(candidate.data) === JSON.stringify(rootMotionHistoryEntrySchema.parse(existing))) return file;
+    throw new PracticeRepositoryError("invalid-data", "Root Motion History ID already belongs to a different entry.");
+  }
   return validatePracticeFile({ ...file, rootMotionHistory: [...file.rootMotionHistory, entry], updatedAt: entry.completedAt });
-}export function addCompletedAttempt(file: PracticeFileV2, attempt: PracticeAttempt): PracticeFileV2 {
+}
+export function addCompletedAttempt(file: PracticeFileV2, attempt: PracticeAttempt): PracticeFileV2 {
   if (!attempt.completedAt || !attempt.rating) throw new PracticeRepositoryError("invalid-data", "Only completed, self-rated attempts can be saved.");
   if (file.attempts.some(({ id }) => id === attempt.id)) throw new PracticeRepositoryError("invalid-data", `Attempt ${attempt.id} has already been saved.`);
   if (attempt.independentSuccess !== deriveIndependentSuccess(attempt)) throw new PracticeRepositoryError("invalid-data", "Attempt independentSuccess is not canonical.");

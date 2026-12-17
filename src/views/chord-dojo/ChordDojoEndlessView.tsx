@@ -1,11 +1,15 @@
+import "./dojoEndlessReadingR6.css";
 import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
+import { HoverTip } from "../../components/ui/HoverTip";
 import {ChordCardMark,cardResult} from '../../components/practice/ChordCardResult';
 import {DojoBackButton} from './DojoBackButton';
+import {DojoResultKeyRail} from './DojoKeyGrid';
+import {displayChordLabel} from '../../ui/chordText';
 import {whiteKeysIn} from '../ear-practice/earKeyboardHeight';
 import {usePracticeLayout} from './practiceLayout';
 import {PracticeActions,PracticeCard,PracticeConditions,PracticeGuide,PracticeHead,PracticeResult,PracticeSafeArea,STAFF_HELP,keyed,type StageItem} from './PracticeFrame';
 import {degreeFunctionKinds} from '../../domain/earPractice/degreeFunction';
-import {CHOICE_NAMES} from './dojoNav';
+import {CHOICE_NAMES,HOME_BACK_LABEL} from './dojoNav';
 import {useCallback,useEffect,useMemo,useRef,useState,type CSSProperties} from 'react';
 import {useStore} from 'zustand';
 import {MidiRequiredNotice} from '../../components/MidiRequiredNotice';
@@ -13,6 +17,9 @@ import {usePreviewSound} from '../../components/PreviewSoundProvider';
 import {PracticeKeyboard} from '../../components/practice/PracticeKeyboard';
 import {playbackController} from '../../audio/playbackController';
 import {usePlaybackState} from '../../hooks/usePlaybackState';
+import {PracticeBpmField} from '../../components/GlobalBpmField';
+import {builtinAuditionPlan} from './dojoAuditionNotes';
+import {useDojoProgressionAudition} from './useDojoProgressionAudition';
 import {BUILTINS,buildBuiltin,builtinDisplayName,keyLabel} from '../../domain/chordDojo/builtins';
 import {activate,finish,matchChord,nextKey,pause,resumeSameKey,revealChord,selfJudge,skipKey,startEndless,summarize,switchToSelf,type EndlessResult,type EndlessState} from '../../domain/chordDojo/endless';
 import {judgeChord,requiredCount} from '../../domain/chordDojo/judging';
@@ -23,6 +30,7 @@ import {heldNotes} from '../../domain/liveMidi';
 import {rememberRecent} from './dojoRecent';
 import {defaultLiveMidiStore} from '../../liveMidi/defaultLiveMidiStore';
 import {GrandStaff} from './GrandStaff';
+import {KeysStudioCover} from './KeysStudioArt';
 import {answerKeyboardRange} from './keyboardRange';
 import {useDojoFingering} from './useDojoFingering';
 import {useDojoMidi} from './useDojoMidi';
@@ -36,10 +44,14 @@ const STAGES:readonly StageItem[]=[{num:'①',name:'見て弾く',state:'off',ti
 const NEXT_KEY_WAIT_MS=600;
 const SELF_NOTICE='答えを見て、自分で「弾けた／まだ」を押す形で進みます。';
 const DROPPED_NOTICE='MIDI が外れました。つなぎ直すと、この課題から続けます。';
-const chipText=(r:EndlessResult,mode:'major'|'minor')=>`${keyLabel(r.key,mode)} ${r.skipped?'とばした':r.self?'自分で':r.hint?'ヒント':`${(r.sec??0).toFixed(1)}s`}`;
+const chipStatus=(r:EndlessResult)=>r.skipped?'とばした':r.self?'自分で':r.hint?'ヒント':`${(r.sec??0).toFixed(1)}s`;
+const chipText=(r:EndlessResult,mode:'major'|'minor')=>`${keyLabel(r.key,mode)} ${chipStatus(r)}`;
+// A summary can stop during the clear delay or after the new key has opened.
+// In the second case the next key is already queued; advancing again would lose it.
+const canContinue=(s:EndlessState)=>s.clearedAt!==undefined||(!s.chordIndex&&!s.revealed.length&&!s.hinted);
 const chipKind=(r:EndlessResult)=>r.skipped?'skipped':r.self?'self':r.hint?'hint':'ok';
 
-export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack:()=>void}){
+export function ChordDojoEndlessView({builtinId,onBack,onFinish}:{builtinId:string;onBack:()=>void;onFinish:()=>void}){
  const builtin=BUILTINS.find(b=>b.id===builtinId)!;
  const fnKinds=degreeFunctionKinds(builtin.fullDegrees,builtin.mode);
  const settleMs=useStore(dojoStore,s=>s.file.settings.settleMs);
@@ -59,10 +71,18 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
  const key=state.key,mode=builtin.mode;
  const built=useMemo(()=>buildBuiltin(builtinId,key),[builtinId,key]);
  const chords=built.chords;
+ const auditionPlan=useMemo(()=>builtinAuditionPlan(chords),[chords]);
+ const audition=useDojoProgressionAudition(`endless:progression:${builtinId}:${state.round}:${key}`,auditionPlan,sound,prepareAudio);
+ const canListen=state.phase==='ready'||state.phase==='active';
+ const stopAudition=audition.stop;
+ useEffect(()=>{if(!canListen)stopAudition();},[canListen,stopAudition]);
  const plans=useDojoFingering(chords,80);
  const keyName=keyLabel(key,mode);
  const done=state.phase==='clear'?chords.length:state.chordIndex;
  const summary=summarize(state.results);
+ // A round ends after twelve actual results. Show visited keys without
+ // displaying the upcoming shuffled order or exposing any chord answers.
+ const roundResults=new Map(state.results.slice((state.round-1)*12).map(result=>[result.key,result]));
 
  // The message belongs to the card it was made for.
  useEffect(()=>{setMessage(undefined);setSelfNo(false);},[state.key,state.chordIndex,state.phase,state.round]);
@@ -139,6 +159,10 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
  },[builtinId,sound,prepareAudio]);
  const showCard=useCallback((index:number)=>{if(!stateRef.current.revealed.includes(index))apply(s=>revealChord(s,index));},[apply]);
  const pressCard=useCallback((index:number)=>{showCard(index);void playChord(index);},[showCard,playChord]);
+ const hearProgression=()=>audition.start(()=>{
+  const latest=stateRef.current;
+  if(latest.phase==='ready'||latest.phase==='active')showCard(latest.chordIndex);
+ });
  const showAnswer=useCallback(()=>{const s=stateRef.current;if(s.phase==='active'||s.phase==='ready')showCard(s.chordIndex);},[showCard]);
  const hear=useCallback(()=>{const s=stateRef.current;if(s.phase!=='active'&&s.phase!=='ready')return;showCard(s.chordIndex);void playChord(s.chordIndex);},[showCard,playChord]);
  const skip=useCallback(()=>{if(stateRef.current.phase==='summary')return;playbackController.stop();apply(s=>skipKey(s));},[apply]);
@@ -149,6 +173,11 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
  const yes=useCallback(()=>{if(stateRef.current.phase==='active'&&stateRef.current.manual)apply(s=>selfJudge(s,true,performance.now()));},[apply]);
  const no=useCallback(()=>{if(stateRef.current.phase==='active'&&stateRef.current.manual)setSelfNo(true);},[]);
  const again=useCallback(()=>{playbackController.stop();apply(()=>startEndless(builtinId,Date.now(),!(connectedRef.current)));},[apply,builtinId]);
+ const continueNext=()=>{
+  const current=stateRef.current;if(current.phase!=='summary'||!canContinue(current))return;
+  const manual=!connectedRef.current;
+  apply(s=>s.clearedAt!==undefined?nextKey(s,manual):resumeSameKey({...s,manual}));
+ };
 
  // Keys (this screen has its own: the Dojo's are off while it is open).
  useEffect(()=>{
@@ -168,7 +197,8 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
 
  // What the score and the keyboard show: the card that is sounding, else the last chord of a clear, else the current card once it is shown.
  const currentShown=state.phase!=='clear'&&state.revealed.includes(state.chordIndex);
- const displayIndex=playingIndex??(state.phase==='clear'?chords.length-1:currentShown?state.chordIndex:undefined);
+ const exampleIndex=audition.index??playingIndex;
+ const displayIndex=exampleIndex??(state.phase==='clear'?chords.length-1:currentShown?state.chordIndex:undefined);
  const snapshot=useMemo(()=>displayIndex===undefined||!chords[displayIndex]?undefined:targetSnapshot(`endless:${builtinId}:${key}:${displayIndex}`,chords[displayIndex].chord,chords[displayIndex].notes,plans[displayIndex],keyName,false),[displayIndex,chords,plans,builtinId,key,keyName]);
  const fingerLabels=useMemo(()=>snapshotFingerLabels(snapshot),[snapshot]);
  const keyboardRange=answerKeyboardRange(snapshot?.midiNotes??[],Boolean(snapshot));
@@ -188,20 +218,64 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
  const line=<p className="dojo-endless-result" role="status" data-error={message?.startsWith('✗')||undefined}>{hintLine}</p>;
  const shownResults=state.results.slice(-12),hiddenResults=state.results.length-shownResults.length;
 
- if(state.phase==='summary')return <section className="dojo" data-testid="dojo-endless" data-dojo-screen="endless" data-endless-phase="summary" data-midi-kind={view.kind}>
-  <div className="dojo-endless-summary-page"><DojoBackButton label={CHOICE_NAMES['builtin-progressions']} onBack={onBack}/><article className="dojo-endless-summary" aria-label="今回のランダムキー">
-   <h2>今回のランダムキー</h2>
-   <dl>
-    <div><dt>クリアしたキー</dt><dd>{summary.cleared}</dd></div>
-    <div><dt>ヒントなし</dt><dd>{summary.noHint}</dd></div>
-    <div><dt>平均（ヒントなし）</dt><dd>{summary.avgSec===undefined?'—':`${summary.avgSec.toFixed(1)}s`}</dd></div>
-    <div><dt>巡目</dt><dd>{state.round} · {state.pos}/12</dd></div>
-   </dl>
-   {summary.slow.length?<p className="dojo-endless-slow">時間がかかったキー：{summary.slow.map(r=>chipText(r,mode)).join('・')}</p>:null}
-   <div className="dojo-endless-history">{state.results.map((r,i)=><span className="dojo-endless-chip" data-kind={chipKind(r)} key={i}>{chipText(r,mode)}</span>)}</div>
-   <div className="dojo-endless-summary-actions"><button type="button" className="dojo-primary" autoFocus onClick={again}>もう一度（新しい順番）</button></div>
-  </article></div>
- </section>;
+ if(state.phase==='summary'){
+  // Use the last round that actually has results, even when the next round has just opened.
+  const shownRound=Math.ceil(state.results.length/12);
+  const rows=state.results.slice((shownRound-1)*12,shownRound*12);
+  const byKey=new Map(rows.map(r=>[r.key,r]));
+  const cleared=rows.filter(r=>!r.skipped);
+  const noHint=cleared.filter(r=>!r.self&&!r.hint).length;
+  const self=cleared.filter(r=>r.self).length;
+  const timed=cleared.flatMap(r=>r.sec===undefined||r.self||r.hint?[]:[{key:r.key,sec:r.sec}])
+   .sort((a,b)=>b.sec-a.sec).slice(0,2);
+  const modeText=state.results.some(r=>!r.skipped&&!r.self)
+   ?state.results.some(r=>!r.skipped&&r.self)?'MIDI 判定と自己確認':'MIDI 判定'
+   :state.results.some(r=>!r.skipped&&r.self)?'自己確認':'今回の判定記録なし';
+  return <section className="dojo" data-testid="dojo-endless" data-dojo-screen="endless" data-endless-phase="summary" data-midi-kind={view.kind}>
+   <article className="dojo-finish dojo-finish-r6 dojo-endless-summary" data-dojo-standard-result aria-label="今回のランダムキー">
+    <header className="dojo-finish-heading">
+     <div className="dojo-finish-crumb"><DojoBackButton label={HOME_BACK_LABEL} onBack={onFinish}/><span>{'HD–02　/　定番の進行'}</span></div>
+     <div className="dojo-finish-record">
+      <KeysStudioCover family="dojo"/>
+      <div><h1 className="dojo-r6-endless-summary-title">このセッションの集計</h1><p>{modeText} · {builtinDisplayName(builtin)}</p></div>
+      <button type="button" onClick={onBack}>定番の進行を選ぶ</button>
+     </div>
+    </header>
+    <div className="dojo-finish-columns">
+     <section className="dojo-finish-column">
+      <h2>クリアしたキー</h2>
+      <p className="dojo-muted" data-testid="endless-round-counts">{`${shownRound} 巡目\u3000/\u3000ヒントなし ${noHint}\u3000・\u3000自分で判定 ${self}`}</p>
+      <output className="dojo-finish-amount" aria-label="この巡目にクリアしたキーの数">{cleared.length} / 12</output>
+      <DojoResultKeyRail status={root=>{
+       const row=byKey.get(root);
+       return row?{kind:chipKind(row),label:chipStatus(row)}:{kind:'pending',label:'まだ'};
+      }}/>
+     </section>
+     <section className="dojo-finish-column dojo-finish-next">
+      <h2>時間がかかったキー</h2>
+      <p className="dojo-muted" data-testid="endless-timed-keys">{timed.length?timed.map(r=>displayChordLabel(keyLabel(r.key,mode))).join('　・　'):'計測なし'}</p>
+      <details className="dojo-finish-log dojo-r6-result-details"><summary>今回の練習の詳しい記録</summary>
+       <div className="dojo-r6-result-scroll" tabIndex={0} role="region" aria-label="ランダムキーの練習記録">
+        <dl className="dojo-result-facts">
+         <div><dt>クリアしたキー（全巡）</dt><dd>{summary.cleared}</dd></div>
+         <div><dt>ヒントなし（全巡）</dt><dd>{summary.noHint}</dd></div>
+         <div><dt>平均（ヒントなし）</dt><dd>{summary.avgSec===undefined?'—':`${summary.avgSec.toFixed(1)}s`}</dd></div>
+         <div><dt>巡目</dt><dd>{state.round} · {state.pos}/12</dd></div>
+        </dl>
+        {summary.slow.length?<p className="dojo-endless-slow">見直したいキー：{summary.slow.map(r=>chipText(r,mode)).join('・')}</p>:null}
+        <div className="dojo-endless-history">{state.results.map((r,i)=><span className="dojo-endless-chip" data-kind={chipKind(r)} key={i}>{chipText(r,mode)}</span>)}</div>
+       </div>
+      </details>
+     </section>
+    </div>
+    <div className="dojo-actions dojo-endless-summary-actions">
+     <button type="button" className="dojo-primary" autoFocus onClick={again}>もう一度（新しい順番）</button>
+     {canContinue(state)?<button type="button" onClick={continueNext}>次のキー（おまかせ）</button>:null}
+     <button type="button" onClick={onFinish}>終わる</button>
+    </div>
+   </article>
+  </section>;
+ }
 
  return <section className="dojo" data-testid="dojo-endless" data-dojo-screen="endless" data-practice-frame="b" data-endless-phase={state.phase} data-midi-kind={view.kind}>
   <div className="dojo-practice dojo-endless" ref={practice} data-practice-layout={layout.kind} style={layoutStyle}>
@@ -219,14 +293,25 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
     <PracticeConditions className="dojo-jazz-bar" help={STAFF_HELP}>
      <span className="dojo-practice-key" data-endless-key={key}>キー<b>{keyName}</b><small>（ランダム）</small></span>
      <span className="dojo-practice-pill">構成とベースが合えばよい（転回は自由）</span>
+     <PracticeBpmField testId="endless-bpm" bpm={audition.bpm} onChange={audition.setBpm}/>
+     <ol className="dojo-endless-key-rail" data-testid="endless-key-rail" aria-label={`${state.round}巡目、12キーの進行状況`}>
+      {Array.from({length:12},(_,tonic)=>{
+       const result=roundResults.get(tonic),current=tonic===key,kind=result&&chipKind(result);
+       const name=keyLabel(tonic,mode), status=result?chipStatus(result):current?'練習中':'まだ';
+       return <li key={tonic} data-key={tonic} data-kind={kind} aria-current={current?'step':undefined} className="lv-tip-host">
+        {name}{kind?<span aria-hidden="true">{kind==='skipped'?'–':'✓'}</span>:null}<span className="sr-only">、{status}</span><HoverTip>{`${name}：${status}`}</HoverTip>
+       </li>;
+      })}
+     </ol>
     </PracticeConditions>
     <div className="dojo-endless-cards">{chords.map((c,i)=>{
-     const finished=i<done,shown=finished||state.revealed.includes(i),current=i===state.chordIndex&&state.phase!=='clear';
+     const finished=i<done,shown=finished||exampleIndex===i||state.revealed.includes(i),current=i===state.chordIndex&&state.phase!=='clear';
      const degree=builtin.fullDegrees[i],hint=!state.manual&&state.hinted&&shown&&!finished;
-     return <PracticeCard key={i} label={shown?`${c.chord.label}（${degree}）を聴く`:`${i+1}番目のコードをヒントとして聴く`} onPress={()=>pressCard(i)} state={finished?'done':current?'current':'todo'} hint={hint} playing={playingIndex===i}
-      degree={degree} name={shown?c.chord.label:'?'} fn={fnKinds[i]?.kind||undefined} fnBorrowed={fnKinds[i]?.borrowedDominant} mark={finished?<ChordCardMark result={cardResult(true,state.manual)} layer="set" corner/>:null}/>;})}</div>
+     return <PracticeCard key={i} label={shown?`${c.chord.label}（${degree}）を聴く`:`${i+1}番目のコードをヒントとして聴く`} onPress={()=>pressCard(i)} state={finished?'done':current?'current':'todo'} hint={hint} playing={exampleIndex===i}
+      rollPitches={shown?c.notes:undefined} rollBeats={c.beats} degree={degree} name={shown?c.chord.label:'?'} fn={fnKinds[i]?.kind||undefined} fnBorrowed={fnKinds[i]?.borrowedDominant} mark={finished?<ChordCardMark result={cardResult(true,state.manual)} layer="set" corner/>:null}/>;})}</div>
     {/* P22-01 §4-1: the judgement (a clear, a ✗) is the result; what to do now is the guide (one line, the same element either way). */}
     <PracticeResult>
+     {audition.error?<p role="status">進行を再生できませんでした。</p>:null}
      {lastResult?<div className="dojo-endless-clear" role="status"><span>クリア！ {keyName}</span><small>{lastResult.self?'自分で判定':lastResult.hint?'ヒントあり':`${(lastResult.sec??0).toFixed(1)} 秒`}</small></div>:null}
      {judged?line:null}
     </PracticeResult>
@@ -234,6 +319,7 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
     <PracticeActions>
      {state.manual?<><button type="button" className="dojo-primary" disabled={state.phase!=='active'||!currentShown} onClick={yes} {...keyed('弾けた','Y')}/><button type="button" disabled={state.phase!=='active'||!currentShown} onClick={no} {...keyed('まだ','N')}/></>:null}
      <button type="button" onClick={hear} disabled={state.phase==='clear'} {...keyed('お手本を聴く','L')}/>
+     <button type="button" data-testid="endless-listen-all" onClick={hearProgression} disabled={!canListen}>{audition.listening?'止める':'通して聴く'}</button>
      <button type="button" onClick={showAnswer} disabled={state.phase==='clear'} {...keyed('答えを見る','Space')}/>
      <button type="button" onClick={skip}>このキーをとばす</button>
     </PracticeActions>
@@ -242,7 +328,7 @@ export function ChordDojoEndlessView({builtinId,onBack}:{builtinId:string;onBack
    <div className="dojo-keyboard" style={{'--target-keyboard-width':`${Math.max(760,Math.ceil((keyboardRange.maxMidiNote-keyboardRange.minMidiNote+1)*7/12)*22)}px`,'--held-key-height':`${layout.keyHeight}px`} as CSSProperties}>
     <div className="dojo-keyboard-head"><b>鍵盤</b><span><i className="dojo-held-swatch"/>押している音</span><span><i className="dojo-answer-swatch"/>答え（弾いた後に出る）</span><span><i className="dojo-wrong-swatch"/>違う音</span><span><i className="dojo-missing-swatch"/>不足する音</span>
      {state.results.length>0?<span className="dojo-jazz-keys dojo-endless-history" aria-label="このセッションの記録"><span>このセッション：</span>{hiddenResults>0?<span className="dojo-endless-chip" data-kind="skipped">…ほか {hiddenResults}</span>:null}{shownResults.slice(-6).map((r,i)=><span className="dojo-endless-chip" data-kind={chipKind(r)} key={i}>{chipText(r,mode)}</span>)}</span>:null}</div>
-    <PracticeKeyboard dojoHeight={layout.keyHeight} markScale={layout.markScale} fingerLabels={fingerLabels} leftHandGuideNotes={snapshot?.notes.filter(n=>n.hand==='left').map(n=>n.midi)??[]} rightHandGuideNotes={snapshot?.notes.filter(n=>n.hand==='right').map(n=>n.midi)??[]} appearance="dojo" hideLegend compactSummary octaveConvention="scientific" range={keyboardRange} guideNotes={snapshot?.midiNotes??[]} allowedPitchClasses={snapshot?.midiNotes.map(pc)??[]} requiredPitchClasses={snapshot?.midiNotes.map(pc)??[]} interactionMode={snapshot?undefined:'neutral-monitor'} level={snapshot?1:2} matchState={message?.startsWith('✗')?'wrong':state.phase==='clear'?'match':'empty'} concealNoteNames={!snapshot}/>
+    <PracticeKeyboard dojoHeight={layout.keyHeight} markScale={layout.markScale} fingerLabels={fingerLabels} leftHandGuideNotes={snapshot?.notes.filter(n=>n.hand==='left').map(n=>n.midi)??[]} rightHandGuideNotes={snapshot?.notes.filter(n=>n.hand==='right').map(n=>n.midi)??[]} appearance="dojo" studioGuideFill hideLegend compactSummary octaveConvention="scientific" range={keyboardRange} guideNotes={snapshot?.midiNotes??[]} allowedPitchClasses={snapshot?.midiNotes.map(pc)??[]} requiredPitchClasses={snapshot?.midiNotes.map(pc)??[]} interactionMode={snapshot?undefined:'neutral-monitor'} level={snapshot?1:2} matchState={message?.startsWith('✗')?'wrong':state.phase==='clear'?'match':'empty'} concealNoteNames={!snapshot}/>
    </div>
    <PracticeSafeArea/>
   </div>

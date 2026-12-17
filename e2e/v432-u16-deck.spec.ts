@@ -38,12 +38,12 @@ test("U16 the sidebar, the header and every screen say Deck, never Vault", async
   await saveProgression(page, "夜のループ", "Dm7 | G7 | Cmaj7 | A7");
   await page.screenshot({ path: shot("deck-after-save") });
 
-  const deckNav = page.locator('.lv-sidebar [data-nav="vault"]');
+  const deckNav = page.locator('.lv-top-nav [data-nav="vault"]');
   await expect(deckNav).toHaveAccessibleName(/^Deck/);
-  await expect(page.locator(".lv-sidebar").getByRole("button", { name: "Vault" })).toHaveCount(0);
+  await expect(page.locator(".lv-top-nav").getByRole("button", { name: "Vault" })).toHaveCount(0);
 
   for (const nav of ["home", "capture", "vault", "voicing-loop", "chord-dojo", "bass-practice", "custom-drill", "settings"]) {
-    await page.locator(`.lv-sidebar [data-nav="${nav}"]`).click();
+    await page.locator(`.lv-top-nav [data-nav="${nav}"]`).click();
     if (nav === "vault") await expect(page.locator(".lv-app-header-title")).toHaveText("Deck");
     await page.evaluate(() => Promise.all((document.getElementById("main-content")?.getAnimations() ?? [])
       .map((animation) => animation.finished.catch(() => undefined))));
@@ -66,7 +66,7 @@ test("U16 the Deck's delete window says Deck", async ({ page }) => {
 test("U16 the search palette finds the Deck by Deck and by vault", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await saveProgression(page, "夜のループ", "Dm7 | G7 | Cmaj7 | A7");
-  await page.locator('.lv-sidebar [data-nav="home"]').click();
+  await page.locator('.lv-top-nav [data-nav="home"]').click();
   for (const word of ["Deck", "deck", "vault", "Vault"]) {
     await page.keyboard.press("Control+k");
     await expect(palette(page)).toBeVisible();

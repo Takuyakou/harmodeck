@@ -137,6 +137,35 @@ function button(harness: Harness, testId: string) {
 }
 
 describe("TextProgressionCapturePanel", () => {
+  it("retains the eight-bar count, editable piano, and full draft for the Paper preview sample", async () => {
+    const onSaveExtended = vi.fn<NonNullable<PanelProps["onSaveExtended"]>>(() => true);
+    const harness = await mount({ onSaveExtended });
+    try {
+      const chart = "| Am9 | D13 | Gmaj9 | Cmaj9 |\n| F#m7b5 | B7#5 | Em9 | E7#5 |";
+      await changeValue(input(harness), chart);
+      const preview = harness.container.querySelector('[data-testid="standard-text-preview"]')!;
+      const cards = preview.querySelectorAll<HTMLButtonElement>('[data-testid="text-preview-band"]');
+      const count = preview.querySelector('[data-testid="text-preview-count"]');
+      expect(cards).toHaveLength(8);
+      expect(count?.textContent).toBe("8 小節 · 8 コード");
+      expect(preview.querySelector('[data-testid="card-preview-sound-toggle"]')).not.toBeNull();
+      expect(preview.querySelector('[data-testid="text-suggestion-toolbar"]')).not.toBeNull();
+      await click(cards[0]!);
+      expect(harness.container.querySelector('[data-testid="text-dock-keyboard"]')).not.toBeNull();
+      expect(count?.textContent).toBe("8 小節 · 8 コード");
+      expect(input(harness).value).toBe(chart);
+      const save = button(harness, "text-progression-save");
+      expect(save.disabled).toBe(false);
+      await click(save);
+      expect(onSaveExtended).toHaveBeenCalledOnce();
+      const [saved] = onSaveExtended.mock.calls[0]!;
+      expect(saved.bars).toHaveLength(8);
+      expect(saved.harmonicSpans).toHaveLength(8);
+    } finally {
+      await harness.unmount();
+    }
+  });
+
   it("is one text screen with no syntax switch and no duplicate app heading", async () => {
     const harness = await mount();
     try {
@@ -616,6 +645,77 @@ describe('P25 V23 next-chord palette', () => {
     expect(palette(h)).toBeNull();
     expect(input(h).value).toBe('| Cmaj7 |');
     await h.unmount();
+  });
+
+  it("in Paper the suggestions modal wraps focus and Escape restores the real opener", async () => {
+    const h = await mount();
+    const old = document.documentElement.dataset.appSkin;
+    document.documentElement.dataset.appSkin = "paper";
+    try {
+      const raw = "| Cmaj7 | Dm9 | G7 |";
+      await changeValue(input(h), raw);
+      const trigger = ghost(h)!;
+      trigger.focus();
+      await click(trigger);
+      const dialog = palette(h)!;
+      expect(dialog.getAttribute("aria-modal")).toBe("true");
+      expect(dialog.closest(".lv-suggestion-overlay")).not.toBeNull();
+      const buttons = [...dialog.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+      expect(buttons.length).toBeGreaterThan(8);
+      const first = buttons[0]!, last = buttons[buttons.length - 1]!;
+      last.focus();
+      await act(async () => { last.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true })); });
+      expect(document.activeElement).toBe(first);
+      await act(async () => { first.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true })); });
+      expect(document.activeElement).toBe(last);
+      await act(async () => { last.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 240)); });
+      expect(palette(h)).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(input(h).value).toBe(raw);
+    } finally {
+      if (old === undefined) delete document.documentElement.dataset.appSkin;
+      else document.documentElement.dataset.appSkin = old;
+      await h.unmount();
+    }
+  });
+
+  it("retains valid Paper palette focus after the last Undo, and Escape can recover focus lost outside", async () => {
+    const h = await mount();
+    const old = document.documentElement.dataset.appSkin;
+    document.documentElement.dataset.appSkin = "paper";
+    const waitClose = async () => act(async () => { await new Promise(resolve => setTimeout(resolve, 240)); });
+    try {
+      const raw = "| Cmaj7 | Dm9 |";
+      await changeValue(input(h), raw);
+      const trigger = ghost(h)!;
+      await click(trigger);
+      await click(palette(h)!.querySelector<HTMLElement>('[data-testid="text-suggestion-add"]')!);
+      expect(input(h).value).not.toBe(raw);
+      const undo = palette(h)!.querySelector<HTMLButtonElement>('button[aria-label^="1 つ戻す"]')!;
+      const length = palette(h)!.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')!;
+      undo.focus();
+      await click(undo);
+      expect(undo.disabled).toBe(true);
+      expect(input(h).value).toBe(raw);
+      expect(document.activeElement).toBe(length);
+      await act(async () => { length.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+      await waitClose();
+      expect(palette(h)).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+
+      await click(trigger);
+      (document.activeElement as HTMLElement).blur();
+      await act(async () => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
+      await waitClose();
+      expect(palette(h)).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(input(h).value).toBe(raw);
+    } finally {
+      if (old === undefined) delete document.documentElement.dataset.appSkin;
+      else document.documentElement.dataset.appSkin = old;
+      await h.unmount();
+    }
   });
 
   it('shows no ghost for an unreadable chart', async () => {

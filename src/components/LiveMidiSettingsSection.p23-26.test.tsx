@@ -68,6 +68,31 @@ describe("the MIDI input section (P23-26)", () => {
     await mounted.unmount();
   });
 
+  it("R6: a real failed test shows its reason before the keys; retry is explicit and does not change device settings", async () => {
+    const mounted = await mountSection();
+    const call = vi.fn(async (_id: string): Promise<{ok:boolean;error?:string}> => ({ok:false,error:"Synthetic test could not open the selected input."}));
+    const preferences = { ...mounted.store.getState().preferences, preferredInput: { backendId: device.backendId, name: device.name } };
+    try {
+      await act(async () => mounted.store.setState({ devices:[device], preferences, testDevice:call }));
+      const test = [...document.querySelectorAll<HTMLButtonElement>("button")].find(el=>el.textContent?.trim()===appCopy.ja.settingsUi.liveMidiTest)!;
+      expect(test.disabled).toBe(false);
+      await act(async () => test.click());
+      const feedback = document.querySelector<HTMLElement>('[data-testid="settings-midi-test-feedback"]')!;
+      expect(feedback.querySelector('[role="alert"]')?.textContent).toContain("Synthetic test could not open the selected input.");
+      const keyboard = document.querySelector('[data-testid="settings-midi-keys"]')!;
+      expect(feedback.compareDocumentPosition(keyboard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(call).toHaveBeenCalledExactlyOnceWith(device.backendId);
+      const retry = feedback.querySelector<HTMLButtonElement>('[data-testid="settings-midi-test-retry"]')!;
+      expect(retry.disabled).toBe(false);
+      call.mockResolvedValueOnce({ok:true});
+      await act(async () => retry.click());
+      expect(call).toHaveBeenCalledTimes(2);
+      expect(mounted.store.getState().preferences).toEqual(preferences);
+      expect(mounted.store.getState().status).toBe("idle");
+      expect(document.querySelector('[data-testid="settings-midi-test-feedback"]')).toBeNull();
+    } finally { await mounted.unmount(); }
+  });
+
   it("C3: the always-on-top switch writes the preference and it stays off after a reload", async () => {
     const saved: LiveMidiPreferences[] = [];
     const storage = new Map<string, string>();

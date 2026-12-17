@@ -124,6 +124,39 @@ describe("the one text intake, through the extended-only inputs", () => {
     }
   });
 
+  it("keeps a plain score's raw token coordinates, all 49 editable pitches and one-step Undo", async () => {
+    const harness = mount();
+    await harness.render();
+    try {
+      const raw = "| Cmaj7{C3 G3 E4 B4} | Dm9 | G13 | Cmaj9 |";
+      await write(harness.input(), raw);
+      const frame = harness.container.querySelector('[data-testid="text-intake-editor"]');
+      expect(frame?.getAttribute("data-wrap-plain-score")).toBe("true");
+      const cards = harness.container.querySelectorAll<HTMLButtonElement>('[data-testid="text-preview-band"]');
+      await press(cards[0]!);
+      const dock = harness.container.querySelector('[data-testid="text-card-dock"]')!;
+      expect(dock.querySelectorAll('[data-testid="text-dock-key"]')).toHaveLength(49);
+      const notes = dock.querySelector('[data-testid="text-dock-notes"]')!;
+      expect(notes.textContent).toBe("C3 · G3 · E4 · B4");
+      const added = dock.querySelector<HTMLButtonElement>('[data-testid="text-dock-key"][data-note="59"]')!;
+      expect(added.getAttribute("aria-pressed")).toBe("false");
+      await press(added);
+      expect(added.getAttribute("aria-pressed")).toBe("true");
+      expect(notes.textContent).toBe("C3 · G3 · B3 · E4 · B4");
+      await press(dock.querySelector<HTMLButtonElement>('button[aria-label="元に戻す"]')!);
+      expect(notes.textContent).toBe("C3 · G3 · E4 · B4");
+      expect(added.getAttribute("aria-pressed")).toBe("false");
+      const final = [...frame!.querySelectorAll<HTMLElement>('[data-mark="token"]')].find(node => node.textContent === "Cmaj9")!;
+      await act(async () => final.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true })));
+      expect(harness.input().value.slice(harness.input().selectionStart, harness.input().selectionEnd)).toBe("Cmaj9");
+      expect(harness.input().value).toBe(raw);
+      await write(harness.input(), "# Key: C major\n" + raw);
+      expect(frame?.hasAttribute("data-wrap-plain-score")).toBe(false);
+    } finally {
+      await harness.unmount();
+    }
+  });
+
   it("freezes playback on Play and applies edits only on the next Play", async () => {
     const calls: Array<{ readonly notes: readonly { readonly pitch: number; readonly startBeat: number }[]; readonly bpm: number }> = [];
     const driver: PlaybackAudioDriver = {

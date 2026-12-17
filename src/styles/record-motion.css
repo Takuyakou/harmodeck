@@ -1,0 +1,41 @@
+/* Only move the decorative layers. Keep the controls, focus ring and drop zone fixed. */
+@media (prefers-reduced-motion: no-preference) {
+  .lv-vl-picker-preview-heading { --disc-travel: 9px; }
+  .lv-vl-picker-disc { --disc-rest: translateX(-6px) rotate(-12deg); }
+  .lv-capture-hero { --disc-travel: 17px; }
+  .lv-capture-disc { --disc-rest: rotate(-18deg); }
+  .dojo-home-p20-main > .dojo-home-p20-card { --disc-travel: 6%; }
+  .dojo-home-p20-main > .dojo-home-p20-card:is(:hover, :focus-within) {
+    --sleeve-open: translate(0, 12px) rotate(-2deg) scale(.85);
+    --disc-open: translateX(var(--disc-travel)) rotate(10deg);
+  }
+  .dojo-album-disc { transform-box: fill-box; transform-origin: center; }
+  .lv-bh-card, .cd-card { --disc-travel: min(16%, 9px); }
+  .dojo-home-resume-record { overflow: visible; }
+  .dojo-home-resume-record > g { transform-box: fill-box; transform-origin: center; }
+  .dojo-home-resume-vinyl, .lv-r6-art-disc, .hd-song .cover i {
+    --disc-rest: translateX(-10%) rotate(-10deg);
+  }
+  .dojo-r6-resume, .lv-vault-preview-head, .lv-r6-editor-hero, .hd-song .song { --disc-travel: 6%; }
+
+  :is(.lv-capture-zone, .lv-vl-picker-album, .lv-vault-preview-head, .lv-r6-editor-hero,
+      .dojo-r6-sleeve-button, .dojo-home-guide, .dojo-home-harmony, .dojo-home-p20-today, .dojo-r6-resume,
+      .lv-bh-card, .bass-song, .bass-midi-bar-song, .cd-card, .cd-stage-title, .cd-sleeve,
+      .hd-song .song):is(:hover, :focus-within),
+  .lv-vl-picker-preview-heading:focus-within,
+  .lv-capture-hero[data-zone-state="over"] {
+    --disc-open: translateX(var(--disc-travel, 16%)) rotate(10deg);
+    --sleeve-open: translate(-2px, -2px) rotate(-2deg);
+  }
+
+  .lv-capture-disc, .lv-vl-picker-disc, .lv-r6-art-disc, .dojo-r6-sleeve-disc,
+  .dojo-album-disc, .dojo-home-resume-vinyl, .bass-sleeve::before, .cd-sleeve::before, .hd-song .cover i {
+    transform: var(--disc-open, var(--disc-rest, none));
+    transition: transform 280ms var(--lv-ease-out);
+  }
+  .lv-capture-jacket, .lv-vl-picker-jacket, .lv-r6-art-sleeve, .dojo-r6-sleeve-face,
+  .dojo-album-sleeve, .dojo-home-resume-sleeve, .bass-sleeve > svg, .cd-sleeve > i, .hd-song .cover svg {
+    transform: var(--sleeve-open, none);
+    transition: transform 240ms var(--lv-ease-out);
+  }
+}

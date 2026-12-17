@@ -57,11 +57,11 @@ export function KeyboardEntryBand({
         flex: "none", display: "flex", flexDirection: "column", gap: 10, margin: "4px 12px 10px",
         padding: "10px 12px 12px", border: "1px solid #1d4d4a", borderRadius: 12, background: "#0d1b24",
       }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 28, fontSize: 12, color: "#a5b2c6", whiteSpace: "nowrap" }}>
+      <div data-keyboard-entry-row="connection" style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 28, fontSize: 12, color: "var(--lv-text-muted)", whiteSpace: "nowrap" }}>
         <span aria-hidden="true" style={{ flex: "none", width: 7, height: 7, borderRadius: "50%", background: connected ? "#36c990" : "#3a4a60" }} />
         {connected ? (
           <>
-            <span data-testid="keyboard-device" style={{ color: "#c9d3e2" }}>{deviceName ?? "MIDI 鍵盤"}</span>
+            <span data-testid="keyboard-device" style={{ color: "var(--lv-text-secondary)" }}>{deviceName ?? "MIDI 鍵盤"}</span>
             <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", color: "#7f90aa" }}>{"· 押さえて離すと、最後に足されます"}</span>
           </>
         ) : (
@@ -69,58 +69,58 @@ export function KeyboardEntryBand({
             <span>{"MIDI 未接続"}</span>
             <button ref={connectRef} type="button" data-testid="keyboard-connect" onClick={() => onConnect(connectRef.current)} style={{
               height: 24, padding: "0 8px", border: "1px solid rgb(150 170 195 / 34%)", borderRadius: 7,
-              background: "transparent", color: "#c9d3e2", fontSize: 11, whiteSpace: "nowrap",
+              background: "transparent", color: "var(--lv-text-secondary)", fontSize: 11, whiteSpace: "nowrap",
             }}>{"つなぐ"}</button>
           </>
         )}
         <span style={{ flex: 1 }} />
         <button type="button" className="lv-dock-ghost" data-testid="keyboard-close" aria-label="閉じる"  onClick={onClose} style={{
           flex: "none", display: "grid", placeItems: "center", width: 28, height: 28, padding: 0, border: 0, borderRadius: 8,
-          background: "transparent", color: "#a5b2c6",
+          background: "transparent", color: "var(--lv-text-muted)",
         }}>
           <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l8 8M10 2l-8 8" /></svg>
         </button>
       </div>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 14 }}>
+      <div data-keyboard-entry-row="tones" style={{ display: "flex", flexWrap: "wrap", alignItems: "stretch", gap: 14 }}>
         <KeyboardKeys notes={held} />
         <div data-testid="keyboard-held-chord" style={{
           flex: "1 1 140px", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "center", gap: 4,
-          padding: "6px 14px", border: "1px solid rgb(150 170 195 / 14%)", borderRadius: 10, background: "#0d1522",
+          padding: "6px 14px", border: "1px solid rgb(150 170 195 / 14%)", borderRadius: 10, background: "var(--lv-surface)",
         }}>
           <span style={{ display: "flex", alignItems: "baseline", gap: 8, fontSize: 11, color: "#7f90aa", whiteSpace: "nowrap" }}>
             {"押さえている和音"}
-            {degree === undefined ? null : <span data-testid="keyboard-held-degree" style={{ fontWeight: 700, color: roleColor ?? "#a5b2c6" }}>{degree}</span>}
+            {degree === undefined ? null : <span data-testid="keyboard-held-degree" style={{ fontWeight: 700, color: roleColor ?? "var(--lv-text-muted)" }}>{degree}</span>}
           </span>
-          <b data-testid="keyboard-held-name" style={{ fontSize: 26, lineHeight: 1.1, color: "#f2f6fc", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <b data-testid="keyboard-held-name" style={{ fontSize: 26, lineHeight: 1.1, color: "var(--lv-text)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {held.length > 0 && chordName !== undefined ? chordName : "—"}
           </b>
-          <span data-testid="keyboard-held-notes" style={{ minHeight: 18, fontSize: 12, lineHeight: "18px", color: "#a5b2c6", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span data-testid="keyboard-held-notes" style={{ minHeight: 18, fontSize: 12, lineHeight: "18px", color: "var(--lv-text-muted)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {held.map(noteName).join(" · ")}
           </span>
         </div>
       </div>
       {/* 長さ → 足す物(もう一度・休符) together; 1 つ戻す apart at the right end. V21: when one row is too narrow the two
           groups stack (row 1 長さ, row 2 もう一度・休符・1 つ戻す); a word never folds. */}
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 6 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div data-keyboard-entry-row="controls" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 14, rowGap: 6 }}>
+        <div data-keyboard-entry-row="length" style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 12, color: "#7f90aa", whiteSpace: "nowrap" }}>{"長さ"}</span>
           <div role="group" aria-label="足すコードの長さ" style={{
-            display: "flex", gap: 2, padding: 3, border: `1px solid ${LINE}`, borderRadius: 10, background: "#0d1522",
+            display: "flex", gap: 2, padding: 3, border: `1px solid ${LINE}`, borderRadius: 10, background: "var(--lv-surface)",
           }}>
             {lengths.map((choice) => {
               const on = choice.value === length;
               return <button key={String(choice.value)} type="button" data-testid={`keyboard-length-${String(choice.value)}`}
                 aria-pressed={on} disabled={choice.disabled} onClick={() => onLength(choice.value)} style={{
                   display: "flex", alignItems: "center", gap: 7,
-                  height: 28, padding: "0 12px", border: `1px solid ${on ? "#42d8c6" : "transparent"}`, borderRadius: 7,
-                  background: on ? "#123b3a" : "transparent", color: on ? "#42d8c6" : "#c9d3e2",
+                  height: 28, padding: "0 12px", border: `1px solid ${on ? "var(--lv-accent)" : "transparent"}`, borderRadius: 7,
+                  background: on ? "var(--lv-accent-soft)" : "transparent", color: on ? "var(--lv-accent)" : "var(--lv-text-secondary)",
                   fontSize: 13, fontWeight: on ? 700 : 500, whiteSpace: "nowrap",
                   opacity: choice.disabled ? 0.45 : 1, cursor: choice.disabled ? "default" : "pointer",
                 }}><KeyCap>{choice.keyCap}</KeyCap>{choice.label}</button>;
             })}
           </div>
         </div>
-        <div style={{ display: "flex", flex: "1 1 auto", flexWrap: "wrap", alignItems: "center", gap: 8, rowGap: 6 }}>
+        <div data-keyboard-entry-row="actions" style={{ display: "flex", flex: "1 1 auto", flexWrap: "wrap", alignItems: "center", gap: 8, rowGap: 6 }}>
           <button type="button" className="lv-tip-host" data-testid="keyboard-repeat" onClick={onRepeat} disabled={!repeatEnabled}
  style={{ ...ACTION, opacity: repeatEnabled ? 1 : 0.45, cursor: repeatEnabled ? "pointer" : "default" }}>
             <KeyCap>{"R"}</KeyCap>{"もう一度"}

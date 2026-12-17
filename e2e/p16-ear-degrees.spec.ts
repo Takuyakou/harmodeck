@@ -127,7 +127,7 @@ test("P16-06: カードを押すと鳴る。今のカードは動かない。先
   await page.getByTestId("ear-card-2").click({ force: true });
   await expect(page.getByTestId("ear-run")).toHaveAttribute("data-phase", "listen");
   await expect(page.getByTestId("ear-card-2")).not.toHaveAttribute("data-pressed", "true");
-  await expect(page.getByTestId("ear-card-2")).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByTestId("ear-card-2")).toBeDisabled();
   await toPlay(page);
   await expect(page.getByTestId("ear-card-0")).toHaveAttribute("aria-label", "1つ目のコードを鳴らす、押すと鳴ります");
   const before = await listens(page);
@@ -235,8 +235,8 @@ test("P16-06: 768×640 で、度数と機能が付いてもカードの高さが
     const count = await chordCount(page);
     for (let index = 2; index < count; index += 1) await answer(page, index, index === count - 1);
     // P23-23b X7 / P23-58-fix-1 addendum 4 案 A: the result's cards are 96 px in a wide, short window (1280×800 too —
-    // the body scrolls there) and 112 px otherwise (the playing cards keep their own height).
-    const resultCardHeight = size.width >= 1200 && size.height <= 800 ? 96 : 112;
+    // the body may scroll there), 83px in the narrow layout and 112px otherwise (the playing cards keep their own height).
+    const resultCardHeight = size.width <= 1023 ? 83 : size.width >= 1200 && size.height <= 800 ? 96 : 112;
     expect(await page.evaluate(() => Math.round(document.querySelector("[data-testid='ear-result-card-0']")!.getBoundingClientRect().height))).toBe(resultCardHeight);
     await page.screenshot({ path: `p89-generated/P16-06/result-${size.width}x${size.height}.png` });
   }

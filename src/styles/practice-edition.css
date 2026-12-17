@@ -1,0 +1,197 @@
+/* One action per practice. The hit surface belongs to the native title
+   button, so focus, Enter and Space take exactly the same route. */
+.dojo-home-p20 article.dojo-home-p20-card {
+  position:relative; isolation:isolate;
+  transition:background-color 170ms var(--press-out),border-color 170ms var(--press-out);
+}
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card :is(.dojo-home-card-body,.dojo-home-guide-head,h2,.dojo-card-primary) {
+  position:static; transform:none; overflow:visible; isolation:auto;
+}
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card .dojo-card-primary::after {
+  content:""; position:absolute; inset:0; z-index:4; border-radius:0; cursor:pointer;
+}
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card:is(:hover,:focus-within) {
+  box-shadow:none; border-top-color:var(--lv-accent);
+  background:linear-gradient(110deg,var(--press-hover),transparent 94%);
+}
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card:has(.dojo-card-primary:focus-visible) {
+  outline:2px solid var(--lv-focus); outline-offset:2px;
+}
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card .dojo-card-primary {
+  padding:0; height:auto; min-height:0; color:var(--lv-text); border:0; box-shadow:none;
+  text-decoration:none; background:none; transition:color .16s var(--press-out);
+}
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card:is(:hover,:focus-within) .dojo-card-primary {
+  color:var(--lv-accent); transform:none;
+}
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card :is(.dojo-home-p20-row,.master251-continue) {
+  border:none; box-shadow:none; background:none; padding-inline:0; color:var(--lv-text-secondary);
+  text-decoration:none; cursor:inherit;
+}
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card .master251-continue {
+  margin:0; font-weight:450; line-height:1.5; white-space:normal;
+}
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-r6-sleeve-button {
+  display:block; padding:0; border:0; flex:none; background:none;
+}
+:root .dojo .dojo-home-p20 .dojo-home-guide-head h2 { flex:1; min-width:0; margin:0; }
+:root .dojo .dojo-home-p20 .dojo-home-guide-head .dojo-card-primary { white-space:nowrap; }
+@media (min-width:1031px) {
+  :root .dojo .dojo-home-p20 .dojo-home-p20-main > article.dojo-home-p20-card {
+    padding-block:14px; row-gap:4px;
+  }
+  :root .dojo .dojo-home-p20 .dojo-home-p20-main .dojo-home-p20-rows {
+    padding-top:8px; column-gap:16px; align-items:end;
+  }
+  :root .dojo .dojo-home-p20 .dojo-home-p20-main .dojo-home-p20-row {
+    align-items:baseline; row-gap:5px;
+  }
+  :root .dojo .dojo-home-p20 .dojo-home-p20-stat b { font-variant-numeric:tabular-nums; }
+}
+
+/* Shared controls. Preserve pressed, destructive and disabled semantics. */
+:root[data-app-skin] :is(.lv-select select,.lv-button-secondary,.lv-button-neutral,
+  .lv-button-state,.lv-choice,.lv-segmented,.lv-segment,.lv-segment-pill,
+  .dojo .hl-toggle,.dojo .hl-midi,.dojo .p29-chip,.dojo .p29-form,.dojo .p29-play,
+  .dojo .hl-drill-tabs button,.dojo .hl-shapes button,.dojo .dojo-endless-stats + button,
+  .dojo .dojo-practice-head > button,.dojo .dojo-stage,.dojo .dojo-stage > span) {
+  border-radius:4px;
+}
+:root[data-app-skin] :is(.lv-select-menu,.lv-text-setting-menu,.lv-popover,
+  .p29-route-popover,.dojo-card-menu-list,.lv-vl-reference-dialog,.hl-compare-dialog) {
+  border-radius:6px; background:var(--lv-surface-raised); color:var(--lv-text);
+  border-color:var(--lv-border-strong); box-shadow:var(--lv-shadow-overlay);
+}
+:root[data-app-skin] :is(.lv-select-menu-option,.p29-route-popover button,.dojo-card-menu-list button) {
+  border-radius:2px; color:var(--lv-text-secondary);
+  transition:color .12s var(--press-out),background-color .12s var(--press-out);
+}
+:root[data-app-skin] :is(.lv-select-menu-option,.p29-route-popover button,.dojo-card-menu-list button):is(:hover,:focus-visible,[data-active=true]):not(:disabled,[aria-disabled=true]) {
+  color:var(--lv-text); background:var(--press-hover);
+}
+:root[data-app-skin] :is(.lv-select-menu-option,.p29-route-popover button)[aria-selected=true] {
+  background:var(--lv-accent-soft); box-shadow:inset 2px 0 var(--lv-accent); color:var(--lv-text);
+}
+.p29-route-popover { transform-origin:top left; }
+.dojo-card-menu-list { transform-origin:bottom right; }
+:root .dojo .p29-mode-switch.lv-motion-pick, [data-testid=voicing-loop-display-group] .lv-motion-pick {
+  gap:0; --lv-pick-radius:0;
+}
+:root .dojo .p29-mode-switch.lv-motion-pick::before,
+:root [data-testid=voicing-loop-display-group] .lv-motion-pick[data-pick=on]::before {
+  background:linear-gradient(to top,var(--press-hover),transparent); box-shadow:inset 0 -2px var(--lv-accent);
+}
+:root .dojo .p29-mode-switch.lv-motion-pick .lv-choice,
+:root [data-testid=voicing-loop-display-group] .lv-motion-pick .lv-choice {
+  background:none; border-color:transparent; box-shadow:none; font-weight:600; color:var(--lv-text-secondary);
+}
+:root .dojo .p29-mode-switch.lv-motion-pick .lv-choice:is([aria-selected=true],:hover),
+:root [data-testid=voicing-loop-display-group] .lv-motion-pick .lv-choice:is([aria-pressed=true],:hover) {
+  color:var(--lv-accent);
+}
+
+/* A shared music stand: preserve the function stripe and the feedback marks.
+   The pitch rail, current position and keyboard always follow MIDI immediately. */
+:root .dojo :is(.hl-stage .hl-card,.tt-cards .tt-card,.lp-card,.p29-chord,[data-r6-card-strip] > button) {
+  border-radius:1px;
+}
+:root .dojo :is(.hl-stage .hl-card,.tt-cards .tt-card,.lp-card,.p29-chord):not(:hover,:focus-visible,[data-current=true],[data-state=current],[data-passed],[data-playing],[data-hint],[aria-pressed=true]) {
+  background:var(--lv-bg-subtle); border-inline-color:transparent; border-bottom-color:var(--lv-border);
+}
+:root .dojo .hl-stage .hl-card[data-state=current]:not([data-playing]) {
+  background:var(--lv-accent-soft); box-shadow:inset 0 -2px var(--lv-accent);
+  border-inline-color:transparent; border-bottom-color:transparent;
+}
+:root .dojo.hl .hl-stage .hl-card .dojo-endless-chord {
+  font-family:var(--hd-chord); font-weight:400; letter-spacing:0;
+}
+:root .dojo.hl .hl-stage .hl-card[data-state=current]:not([data-hidden]) .dojo-endless-chord {
+  color:var(--lv-accent);
+}
+:root .dojo.hl .hl-stage .hl-card .keys-mini-roll { color:var(--lv-text-secondary); }
+:root .dojo.hl .hl-stage .hl-card[data-state=current] .keys-mini-roll { color:var(--lv-accent); }
+:root .dojo.hl :is(.hl-keyboard,.hl-staff,.hl-feedback,.hl-strip,.hl-card-motion,.hl-modes,.tt-keyboard,.lp-keyboard) {
+  border-radius:2px; box-shadow:none;
+}
+:root .dojo.hl .hl-keyboard { background:none; border-inline-color:transparent; border-bottom-color:transparent; }
+:root .dojo.hl .hl-staff { background:none; border-color:transparent; border-left-color:var(--lv-border); }
+:root .dojo.hl .hl-drill-tabs button:not([aria-pressed=true],:hover,:focus-visible) {
+  border-color:transparent; border-bottom-color:var(--lv-border); background:none;
+}
+@media(min-height:780px) and (min-width:1100px) {
+  :root .dojo.hl[data-testid=harmony-lab-view] .hl-stage .hl-cards:not(:has(> :nth-child(6))) .hl-card {
+    justify-items:start; text-align:left; padding-inline:10px;
+  }
+  :root .dojo.hl[data-testid=harmony-lab-view] .hl-stage .hl-cards:not(:has(> :nth-child(6))) .hl-card .dojo-endless-chord {
+    font-size:clamp(28px,3vw,46px); line-height:1.17;
+  }
+}
+
+/* Voicing Loop: a continuous keyboard desk with one vertical division.
+   Keep changing pitches and hand colours legible without nested tiles. */
+:root[data-app-skin] [data-testid=voicing-loop-workspace] :is(.lv-vl-controls,.lv-vl-timeline,.lv-vl-transport,[data-testid=voicing-loop-detail],.lv-vl-current-panel,[data-testid=voicing-loop-next-panel]) {
+  background:transparent; box-shadow:none; border-radius:0; border-color:transparent;
+  border-top-color:var(--lv-border);
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] .lv-vl-current-panel {
+  border-top-color:var(--lv-accent); background:color-mix(in srgb,var(--lv-accent) 4%,var(--lv-bg));
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] [data-testid=voicing-loop-next-panel] {
+  border-left-color:var(--lv-border);
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] :is(.lv-vl-current-chord,.lv-vl-next-chord) {
+  font-family:var(--hd-chord); font-weight:400; letter-spacing:0; line-height:1.18;
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] :is(.voicing-hand,.voicing-hand-slot,.lv-vl-move-slot,.lv-vl-next-shape,.lv-vl-event,.lv-vl-fe-card) {
+  border-radius:1px; box-shadow:none;
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] .voicing-hand {
+  background:var(--lv-bg-subtle); border-inline-color:transparent; border-bottom-color:transparent;
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] .voicing-hand-slot {
+  border-color:transparent; background:transparent;
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] .voicing-hand-slot + .voicing-hand-slot {
+  border-left-color:var(--lv-border);
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] .voicing-hand-slot.is-unused {
+  color:var(--lv-text-muted); opacity:.7;
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] .lv-vl-move-slot:empty {
+  opacity:.6; border-color:transparent;
+}
+:root[data-app-skin] [data-testid=voicing-loop-workspace] .lv-vl-timeline-head { color:var(--lv-text-secondary); }
+:root[data-app-skin] .lv-vl-shape-popup .lv-vl-shape-popup-head strong, :root[data-app-skin] .lv-vl-reference-title {
+  font-family:var(--lv-font-display); letter-spacing:-.01em;
+}
+:root[data-app-skin] .lv-vl-shape-popup [data-shape] { border-radius:2px; }
+:root[data-app-skin] [data-testid=voicing-loop-shape-button] {
+  border-radius:4px; background:transparent; color:var(--lv-text); border:1px solid var(--lv-border-strong);
+  transition:color .15s var(--press-out),border-color .15s var(--press-out),background-color .15s var(--press-out);
+}
+:root[data-app-skin] [data-testid=voicing-loop-shape-button]:enabled:is(:hover,[aria-expanded=true],:focus-visible) {
+  background:var(--press-hover); border-color:var(--lv-accent); color:var(--lv-accent);
+}
+:root[data-app-skin] .lv-vl-shape-popup {
+  border-radius:6px; background:var(--lv-surface-raised); border:1px solid var(--lv-border-strong);
+  box-shadow:var(--lv-shadow-overlay);
+}
+:root[data-app-skin] [data-testid=voicing-loop-shape-button] > .lv-motion-chevron { flex:none; }
+:root[data-app-skin] [data-testid=voicing-loop-shape-label] { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+:root[data-app-skin] [data-testid=voicing-loop-shape-button] { padding-inline:6px; gap:5px; }
+
+@media(prefers-reduced-motion:reduce) {
+  :root .dojo .dojo-home-p20 article.dojo-home-p20-card,
+  :root[data-app-skin] .lv-select-menu-option { transition:none; }
+}
+
+/* Keep both album covers readable in the short-window layout. */
+@media (max-width:1030px), (max-height:740px) {
+  :root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-r6-sleeve-button,
+  :root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-r6-sleeve[data-dojo-album] {
+    width:34px; height:32px;
+  }
+  :root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-r6-sleeve-face { width:30px; height:30px; }
+  :root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-r6-sleeve-disc { left:5px; width:28px; height:28px; }
+  :root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-r6-sleeve-face b { display:none; }
+}

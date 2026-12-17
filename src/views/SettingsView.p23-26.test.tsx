@@ -139,7 +139,7 @@ async function renderSettings(overrides: Partial<React.ComponentProps<typeof Set
         backups={[{ name: "data-20261111-0930.json", path: "C:/LoopVault/data-20261111-0930.json", createdAt: "2026-11-11T00:30:00.000Z" }]}
         setShowRomanNumerals={vi.fn()}
         refreshBackups={vi.fn(async () => undefined)}
-        restoreBackup={vi.fn(async () => undefined)}
+        restoreBackup={vi.fn(async () => true)}
         exportVault={vi.fn(async () => true)}
         importVault={vi.fn(async () => true)}
         setToast={vi.fn()}

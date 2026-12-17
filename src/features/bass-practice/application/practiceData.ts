@@ -36,7 +36,7 @@ export function createPracticeControllerIfEnabled(enabled: boolean, storageFacto
 export type PracticeSettingsPatch = Partial<Omit<PracticeSettings, "version">>;
 
 export type PracticeDataSnapshot =
-  | { readonly status: "disabled" | "loading"; readonly file?: undefined; readonly quarantine: readonly PracticeQuarantine[]; readonly backups?: undefined; readonly error?: undefined }
+  | { readonly status: "disabled" | "loading" | "reloading"; readonly file?: undefined; readonly quarantine: readonly PracticeQuarantine[]; readonly backups?: undefined; readonly error?: undefined }
   | { readonly status: "ready"; readonly file: PracticeFileV2; readonly quarantine: readonly PracticeQuarantine[]; readonly backups?: undefined; readonly error?: string }
   | { readonly status: "recovery-required"; readonly file?: undefined; readonly quarantine: readonly PracticeQuarantine[]; readonly backups: readonly PracticeBackupMetadata[]; readonly recovery: PracticeRecoveryMetadata; readonly error: string }
   | { readonly status: "future-version"; readonly file?: undefined; readonly quarantine: readonly PracticeQuarantine[]; readonly backups?: undefined; readonly error: string }
@@ -60,9 +60,11 @@ export class PracticeDataController {
   getSnapshot = (): PracticeDataSnapshot => this.snapshot;
   subscribe = (listener: () => void): (() => void) => { this.listeners.add(listener); return () => this.listeners.delete(listener); };
 
-  async initialize(): Promise<void> {
+  initialize(): Promise<void> { return this.load("loading"); }
+
+  private async load(status: "loading" | "reloading"): Promise<void> {
     this.file = undefined;
-    this.publish({ status: "loading", quarantine: [] });
+    this.publish({ status, quarantine: [] });
     try {
       const result = await this.repository.load(); this.file = result.file;
       if (result.recovery) {
@@ -258,7 +260,10 @@ export class PracticeDataController {
     }
   }
 
-  retryLoad(): Promise<void> { return this.initialize(); }
+  retryLoad(): Promise<void> {
+    if (this.snapshot.status === "reloading") return Promise.resolve();
+    return this.load("reloading");
+  }
 
   private publish(snapshot: PracticeDataSnapshot): void { this.snapshot = snapshot; this.listeners.forEach((listener) => listener()); }
   private async safeListBackups(): Promise<readonly PracticeBackupMetadata[]> {

@@ -836,18 +836,11 @@
     font-weight: 700;
   }
 
-  .lv-vault-go-mark[data-kind="bp"] {
-    background: color-mix(in srgb, var(--lv-practice-bass) 18%, transparent);
-    color: var(--lv-practice-bass);
-  }
-
   /* P23-59: tall windows keep the three rows; the group and the row only stack them as before. */
   .lv-vault-go-group,
   .lv-vault-go-row { display: flex; flex-direction: column; gap: 8px; }
   .lv-vault-go-row > .lv-vault-go { width: 100%; }
   .lv-vault-go-head { display: none; }
-
-  /* P23-48: VL and CD use the base teal (CD was Bass's violet by mistake). */
 
   /* One column: the band under the name on a very narrow list; the contents under the list below 900px. */
   @container (max-width: 599px) {
@@ -895,8 +888,8 @@
 }
 .lv-vault-toolbar { flex-wrap: wrap; gap: 8px; }
 .lv-vault-search, .lv-vault-sort { height: 36px; }
-.lv-vault-search .lv-input, .lv-vault-sort .lv-input { height: 36px; border-radius: 8px; background: #0d1522; border-color: rgba(148,163,184,.7); font-size: 12px; }
-.lv-vault-auto { min-height: 36px; height: 36px; padding: 0 12px; border-radius: 8px; background: #0d1522; border-color: rgba(148,163,184,.7); font-size: 12px; }
+.lv-vault-search .lv-input, .lv-vault-sort .lv-input { height: 36px; border-radius: 8px; background: var(--lv-legacy-subtle, #0d1522); border-color: rgba(148,163,184,.7); font-size: 12px; }
+.lv-vault-auto { min-height: 36px; height: 36px; padding: 0 12px; border-radius: 8px; background: var(--lv-legacy-subtle, #0d1522); border-color: rgba(148,163,184,.7); font-size: 12px; }
 .lv-vault-auto-mark { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
 .lv-vault-auto-mark::after { display: none; }
 .lv-vault-auto[aria-pressed="true"] .lv-vault-auto-mark { background: var(--lv-accent); }
@@ -905,23 +898,23 @@
 /* 24-key band: 54px + 12 cells + 68px */
 .lv-vault-keys { gap: 6px; }
 .lv-vault-key-row { grid-template-columns: 54px repeat(12, minmax(0, 1fr)) 68px; gap: 4px; }
-.lv-vault-key-cap { font-size: 10.5px; color: #94a3b8; }
+.lv-vault-key-cap { font-size: 10.5px; color: var(--lv-legacy-secondary, #94a3b8); }
 .lv-vault-key-cells { display: contents; }
 .lv-vault-key-cell { height: 28px; padding: 0 2px; border: 1px solid rgba(71,85,105,.8); border-radius: 8px; background: #102630; color: #f1f5f9; font-size: 11.5px; font-weight: 400; gap: 4px; }
 .lv-vault-key-cell:hover:not(:disabled) { background: #14343c; border-color: rgba(66,216,198,.6); }
-.lv-vault-key-cell[aria-pressed="true"] { background: #123b3a; border-color: #42d8c6; color: #42d8c6; font-weight: 700; box-shadow: 0 0 0 1px rgba(66,216,198,.28); }
+.lv-vault-key-cell[aria-pressed="true"] { background: var(--lv-legacy-accent-plane, #123b3a); border-color: #42d8c6; color: var(--lv-legacy-accent-ink, #42d8c6); font-weight: 700; box-shadow: 0 0 0 1px rgba(66,216,198,.28); }
 .lv-vault-key-cell:disabled { background: rgba(13,21,34,.65); border-color: rgba(30,41,59,.8); color: #64748b; cursor: default; }
 .lv-vault-key-cell small { font-size: 9.5px; opacity: .8; font-variant-numeric: tabular-nums; }
-.lv-vault-key-clear { height: 28px; padding: 0 6px; border: 1px solid rgba(71,85,105,.7); border-radius: 8px; font-size: 10.5px; color: #94a3b8; }
+.lv-vault-key-clear { height: 28px; padding: 0 6px; border: 1px solid rgba(71,85,105,.7); border-radius: 8px; font-size: 10.5px; color: var(--lv-legacy-secondary, #94a3b8); }
 .lv-vault-key-clear:hover { border-color: rgba(66,216,198,.5); color: #ffffff; }
 
 /* facets */
 .lv-vault-facets { gap: 6px; }
-.lv-vault-facet { height: 28px; padding: 0 10px; border: 1px solid rgba(71,85,105,.7); border-radius: 999px; background: #0d1522; font-size: 12px; color: #cbd5e1; }
-.lv-vault-facet[aria-pressed="true"] { border-color: rgba(66,216,198,.6); background: rgba(18,59,58,.5); color: #42d8c6; }
-.lv-vault-facet-clear { height: 28px; padding: 0 12px; border: 1px solid rgba(66,216,198,.45); border-radius: 999px; background: rgba(18,59,58,.35); color: #42d8c6; font-size: 12px; font-weight: 500; }
+.lv-vault-facet { height: 28px; padding: 0 10px; border: 1px solid rgba(71,85,105,.7); border-radius: 999px; background: var(--lv-legacy-subtle, #0d1522); font-size: 12px; color: #cbd5e1; }
+.lv-vault-facet[aria-pressed="true"] { border-color: rgba(66,216,198,.6); background: rgba(18,59,58,.5); color: var(--lv-legacy-accent-ink, #42d8c6); }
+.lv-vault-facet-clear { height: 28px; padding: 0 12px; border: 1px solid rgba(66,216,198,.45); border-radius: 999px; background: rgba(18,59,58,.35); color: var(--lv-legacy-accent-ink, #42d8c6); font-size: 12px; font-weight: 500; }
 .lv-vault-facet-clear:hover { background: rgba(18,59,58,.70); border-color: #42d8c6; }
-.lv-vault-count { font-size: 12px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.lv-vault-count { font-size: 12px; color: var(--lv-legacy-secondary, #94a3b8); font-variant-numeric: tabular-nums; }
 
 /* rows */
 /* V401-01: no negative margin — the -4px side margin pushed 4px past the scrolling zone and left a sideways scrollbar
@@ -936,20 +929,25 @@
 .lv-vault-row[data-selected="true"] { background: #122638; border-color: rgba(66,216,198,.55); box-shadow: inset 3px 0 0 #42d8c6; }
 .lv-vault-row[data-dragging="true"] { opacity: .55; transform: scale(.99); box-shadow: 0 0 0 1px rgba(66,216,198,.3); }
 .lv-vault-drag { flex: none; color: #475569; font-size: 12px; cursor: grab; }
-.lv-vault-row:hover .lv-vault-drag { color: #94a3b8; }
+.lv-vault-row:hover .lv-vault-drag { color: var(--lv-legacy-secondary, #94a3b8); }
 .lv-vault-play { flex: none; }
-.lv-vault-play-button { width: 32px; height: 32px; border: 1px solid rgba(71,85,105,.7); border-radius: 8px; background: #0d1522; color: #cbd5e1; }
-.lv-vault-play-button:hover { border-color: #42d8c6; color: #42d8c6; }
-.lv-vault-play-button[aria-pressed="true"] { border-color: rgba(251,113,133,.55); background: #2b1d28; color: #fecdd3; }
+.lv-vault-play-button {
+  width:32px; height:32px; border-radius:8px;
+  border:1px solid var(--lv-border-strong); background:var(--lv-surface); color:var(--lv-text);
+}
+.lv-vault-play-button:not(:disabled,[aria-pressed="true"]):is(:hover,:focus-visible) {
+  border-color:var(--lv-accent); background:var(--lv-accent-soft);
+}
+.lv-vault-play-button[aria-pressed="true"] { border-color: var(--lv-stop-border); background: var(--lv-stop-bg); color: var(--lv-stop-ink); }
 .lv-vault-progression { width: 215px; flex: none; min-width: 0; overflow: hidden; text-align: left; }
 .lv-vault-row[data-folder] .lv-vault-progression { width: 187px; }
 .lv-vault-progression-primary { display: block; overflow: hidden; font-size: 13px; font-weight: 700; line-height: 1.35; color: #ffffff; text-overflow: ellipsis; white-space: nowrap; }
-.lv-vault-progression-secondary { display: flex; min-width: 0; align-items: center; gap: 6px; margin-top: 2px; overflow: hidden; color: #94a3b8; font-size: 11px; white-space: nowrap; }
+.lv-vault-progression-secondary { display: flex; min-width: 0; align-items: center; gap: 6px; margin-top: 2px; overflow: hidden; color: var(--lv-legacy-secondary, #94a3b8); font-size: 11px; white-space: nowrap; }
 .lv-vault-progression-facts { overflow: hidden; text-overflow: ellipsis; }
 .lv-vault-source { flex: none; padding: 2px 6px; border-radius: 4px; background: rgba(30,41,59,.9); color: #cbd5e1; font-size: 10px; }
-.lv-vault-match { display: block; overflow: hidden; margin-top: 2px; color: #94a3b8; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.lv-vault-match { display: block; overflow: hidden; margin-top: 2px; color: var(--lv-legacy-secondary, #94a3b8); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .lv-vault-chips { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 4px; overflow: hidden; }
-.lv-vault-chip { display: flex; flex-direction: column; align-items: flex-start; flex: none; padding: 2px 6px; border: 1px solid rgba(30,41,59,.9); border-bottom: 2px solid var(--lv-border-strong); border-radius: 4px; background: #0a1019; color: #ffffff; text-align: left; }
+.lv-vault-chip { display: flex; flex-direction: column; align-items: flex-start; flex: none; padding: 2px 6px; border: 1px solid rgba(30,41,59,.9); border-bottom: 2px solid var(--lv-border-strong); border-radius: 4px; background: var(--lv-legacy-ground, #0a1019); color: #ffffff; text-align: left; }
 /* P26 C9n: the row's chip line and degree take the app's function colours, like the shared cards. */
 .lv-vault-chip[data-fn="T"] { border-bottom-color: var(--lv-fn-t); }
 .lv-vault-chip[data-fn="SD"] { border-bottom-color: var(--lv-fn-sd); }
@@ -963,25 +961,25 @@
 .lv-vault-chip[data-fn="SD"] .lv-vault-chip-degree { color: var(--lv-fn-sd); }
 .lv-vault-chip[data-fn="SDm"] .lv-vault-chip-degree { color: var(--lv-fn-sdm); }
 .lv-vault-chip[data-fn="D"] .lv-vault-chip-degree { color: var(--lv-fn-d); }
-.lv-vault-chip-more { flex: none; padding-left: 4px; color: #94a3b8; font-size: 10.5px; white-space: nowrap; }
+.lv-vault-chip-more { flex: none; padding-left: 4px; color: var(--lv-legacy-secondary, #94a3b8); font-size: 10.5px; white-space: nowrap; }
 /* V410-01: every row's right edge (date, pencil, ♥) lines up, whatever the folder or the date's length. */
 .lv-vault-actions { display: flex; flex: none; align-items: center; gap: 8px; margin-left: auto; }
 .lv-vault-fav { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; padding: 0; color: #475569; }
-.lv-vault-fav[aria-pressed="true"] { color: #42d8c6; }
+.lv-vault-fav[aria-pressed="true"] { color: var(--lv-legacy-accent-ink, #42d8c6); }
 .lv-vault-fav:hover { color: #cbd5e1; }
 .lv-vault-fav svg { width: 14px; height: 14px; }
 /* P26 C9i: the row's 開いて編集 (a 28px pencil between the date and ♥); the date and ♥ keep their look. */
-.lv-vault-edit { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: #94a3b8; }
-.lv-vault-edit:hover { color: #42d8c6; background: #162338; }
+.lv-vault-edit { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; color: var(--lv-legacy-secondary, #94a3b8); }
+.lv-vault-edit:hover { color: var(--lv-legacy-accent-ink, #42d8c6); background: var(--lv-legacy-raised, #162338); }
 .lv-vault-edit svg { width: 16px; height: 16px; }
 
 /* right pane */
-.lv-vault-preview { width: 348px; padding: 16px; gap: 12px; border: 1px solid rgba(150,170,195,.14); border-radius: 12px; background: #0d1522; align-self: start; position: sticky; top: 16px; }
+.lv-vault-preview { width: 348px; padding: 16px; gap: 12px; border: 1px solid rgba(150,170,195,.14); border-radius: 12px; background: var(--lv-legacy-subtle, #0d1522); align-self: start; position: sticky; top: 16px; }
 .lv-vault-preview-body { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
 .lv-vault-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lv-vault-preview-title { min-width: 0; flex: 1 1 auto; margin: 0; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.35; color: #ffffff; text-overflow: ellipsis; white-space: nowrap; }
-.lv-vault-preview-folder { flex: none; padding: 2px 8px; border: 1px solid rgba(66,216,198,.3); border-radius: 999px; background: rgba(18,59,58,.6); color: #42d8c6; font-size: 10px; font-weight: 600; }
-.lv-vault-preview-folder[data-none] { border-color: transparent; background: rgba(30,41,59,.8); color: #94a3b8; }
+.lv-vault-preview-folder { flex: none; padding: 2px 8px; border: 1px solid rgba(66,216,198,.3); border-radius: 999px; background: rgba(18,59,58,.6); color: var(--lv-legacy-accent-ink, #42d8c6); font-size: 10px; font-weight: 600; }
+.lv-vault-preview-folder[data-none] { border-color: transparent; background: rgba(30,41,59,.8); color: var(--lv-legacy-secondary, #94a3b8); }
 /* V401-01: 進行を削除 — quiet until hovered, so the head still reads as a title and a folder tag. */
 .lv-vault-preview-delete { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #64748b; transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease; }
 .lv-vault-preview-delete:hover, .lv-vault-preview-delete:focus-visible { border-color: rgba(240,106,122,.38); background: rgba(240,106,122,.16); color: #ff99a4; }
@@ -989,12 +987,12 @@
 .lv-vault-preview-delete svg { width: 15px; height: 15px; }
 /* V410-01: the head's favourite toggle sits between the folder tag and the trash, like the list rows. */
 .lv-vault-preview-pin { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #64748b; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
-.lv-vault-preview-pin[aria-pressed="true"] { color: #42d8c6; }
+.lv-vault-preview-pin[aria-pressed="true"] { color: var(--lv-legacy-accent-ink, #42d8c6); }
 .lv-vault-preview-pin:hover, .lv-vault-preview-pin:focus-visible { border-color: rgba(66,216,198,.35); background: rgba(66,216,198,.12); color: #7ff0e2; }
 .lv-vault-preview-pin svg { width: 16px; height: 16px; }
 .lv-vault-preview-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.lv-vault-preview-meta { color: #94a3b8; font-size: 11.5px; }
-.lv-vault-preview-week { flex: none; padding: 2px 6px; border: 1px solid rgba(30,41,59,1); border-radius: 4px; background: #0a1019; color: #cbd5e1; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.lv-vault-preview-meta { color: var(--lv-legacy-secondary, #94a3b8); font-size: 11.5px; }
+.lv-vault-preview-week { flex: none; padding: 2px 6px; border: 1px solid rgba(30,41,59,1); border-radius: 4px; background: var(--lv-legacy-ground, #0a1019); color: #cbd5e1; font-size: 10.5px; font-variant-numeric: tabular-nums; }
 
 .lv-vault-preview-chord b { max-width: 100%; overflow: hidden; margin-top: 2px; color: #ffffff; font-size: 12.5px; font-weight: 700; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; }
 /* P26 C12e: back to v3.2.0 — no frame of its own, the 44px roll sits where the gap puts it. */
@@ -1002,27 +1000,25 @@
 .lv-vault-preview-roll .lv-home-roll { height: 44px; margin-top: 0; padding: 0 4px; gap: 4px; --lv-roll-gap: 4px; }
 /* P26 C9h: the note bar keeps the v3.2.0 look from home.css (4px, 2px corner, the accent at .85, the striped background);
    only the playing card's column is bright (data-current), never the first column. */
-.lv-vault-preview .lv-progression-tag { height: 20px; padding: 0 8px; border-color: rgba(71,85,105,.7); background: #111b2b; font-size: 11px; }
+.lv-vault-preview .lv-progression-tag { height: 20px; padding: 0 8px; border-color: rgba(71,85,105,.7); background: var(--lv-legacy-plane, #111b2b); font-size: 11px; }
 .lv-vault-preview .lv-tag-more { background: rgba(30,41,59,.9); color: #cbd5e1; }
-.lv-vault-preview .lv-progression-tag[data-add] { border: 1px dashed rgba(71,85,105,1); background: transparent; color: #42d8c6; }
-.lv-vault-preview .lv-tag-add-pop .lv-tag-add-input { width: 112px; height: 24px; padding: 0 8px; background: #0a1019; border-color: #42d8c6; font-size: 11px; }
+.lv-vault-preview .lv-progression-tag[data-add] { border: 1px dashed rgba(71,85,105,1); background: transparent; color: var(--lv-legacy-accent-ink, #42d8c6); }
+.lv-vault-preview .lv-tag-add-pop .lv-tag-add-input { width: 112px; height: 24px; padding: 0 8px; background: var(--lv-legacy-ground, #0a1019); border-color: #42d8c6; font-size: 11px; }
 .lv-vault-preview-actions { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid rgba(30,41,59,.9); }
 /* P26 C10b: the Voicing Loop's right column takes the Vault's action faces too. */
-.lv-vault-preview .lv-midi-export-button, .lv-vl-preview-actions .lv-midi-export-button { height: 36px; padding: 0 12px; border: 1px solid rgba(71,85,105,.8); border-radius: 8px; background: #101929; color: #e2eaf4; font-size: 12px; font-weight: 500; gap: 8px; }
-.lv-vault-preview .lv-midi-export-button:hover:not(:disabled), .lv-vl-preview-actions .lv-midi-export-button:hover:not(:disabled) { border-color: #64748b; background: #101929; color: #ffffff; }
+.lv-vault-preview .lv-midi-export-button, .lv-vl-preview-actions .lv-midi-export-button { height: 36px; padding: 0 12px; border: 1px solid var(--lv-border-strong); border-radius: 8px; background: var(--lv-surface); color: var(--lv-text); font-size: 12px; font-weight: 500; gap: 8px; }
+.lv-vault-preview .lv-midi-export-button:is(:hover,:focus-visible):not(:disabled), .lv-vl-preview-actions .lv-midi-export-button:is(:hover,:focus-visible):not(:disabled) { border-color: var(--lv-accent); background: var(--lv-accent-soft); color: var(--lv-text); }
 .lv-vault-preview [data-midi-export-control] > span:last-child, .lv-vl-preview-actions [data-midi-export-control] > span:last-child { display: none; }
 .lv-vault-preview-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.lv-vault-preview-two button { height: 36px; padding: 0 10px; border: 1px solid rgba(71,85,105,.8); border-radius: 8px; background: #101929; color: #e2eaf4; font-size: 12px; font-weight: 500; gap: 6px; }
+.lv-vault-preview-two button { height: 36px; padding: 0 10px; border: 1px solid rgba(71,85,105,.8); border-radius: 8px; background: #101929; color: var(--lv-legacy-ink, #e2eaf4); font-size: 12px; font-weight: 500; gap: 6px; }
 .lv-vault-preview-two button:hover { border-color: #64748b; color: #ffffff; }
 .lv-vault-go-group { display: flex; flex-direction: column; gap: 6px; }
 .lv-vault-go-head { display: none; }
 .lv-vault-go-row { display: flex; flex-direction: column; gap: 6px; }
-.lv-vault-go { width: 100%; height: 40px; justify-content: flex-start; padding: 0 12px; border: 1px solid rgba(71,85,105,.75); border-radius: 12px; background: #0f1828; color: #e2eaf4; font-size: 12px; gap: 10px; }
+.lv-vault-go { width: 100%; height: 40px; justify-content: flex-start; padding: 0 12px; border: 1px solid rgba(71,85,105,.75); border-radius: 12px; background: #0f1828; color: var(--lv-legacy-ink, #e2eaf4); font-size: 12px; gap: 10px; }
 .lv-vault-go:hover { border-color: rgba(66,216,198,.5); background: #122234; }
 .lv-vault-go[data-testid="vault-go-bass"]:hover { border-color: rgba(124,132,232,.55); background: #161c34; }
 .lv-vault-go-mark { width: 24px; height: 24px; border-radius: 6px; font-size: 10px; font-weight: 700; }
-.lv-vault-go-mark[data-kind="vl"], .lv-vault-go-mark[data-kind="cd"] { background: #123b3a; color: #42d8c6; }
-.lv-vault-go-mark[data-kind="bp"] { background: #232752; color: #9aa0ff; }
 .lv-vault-go-name { flex: 1 1 auto; text-align: left; font-weight: 500; }
 .lv-vault-go-verb { color: #cbd5e1; font-weight: 400; }
 
@@ -1058,50 +1054,48 @@ body.lv-vault-dragging { cursor: grabbing; user-select: none; }
 .lv-folder-row[data-open] { border-color: rgba(66,216,198,.26); background: linear-gradient(90deg, rgba(18,59,58,.32) 0%, rgba(16,26,42,.98) 60%); }
 .lv-folder-row[data-selected] { border-color: rgba(66,216,198,.68); box-shadow: inset 3px 0 0 #42d8c6; }
 .lv-folder-row[data-drop="over"] { border: 1px dashed #42d8c6; background: rgba(18,59,58,.52); box-shadow: 0 0 0 3px rgba(66,216,198,.16); }
-.lv-folder-chevron { display: inline-flex; width: 20px; height: 20px; flex: none; align-items: center; justify-content: center; color: #94a3b8; transition: transform 180ms cubic-bezier(.22,1,.36,1); }
-.lv-folder-chevron[data-open] { transform: rotate(90deg); color: #42d8c6; }
-.lv-folder-icon { display: inline-flex; flex: none; color: #42d8c6; }
+.lv-folder-chevron { display: inline-flex; width: 20px; height: 20px; flex: none; align-items: center; justify-content: center; color: var(--lv-legacy-secondary, #94a3b8); transition: transform 180ms cubic-bezier(.22,1,.36,1); }
+.lv-folder-chevron[data-open] { transform: rotate(90deg); color: var(--lv-legacy-accent-ink, #42d8c6); }
+.lv-folder-icon { display: inline-flex; flex: none; color: var(--lv-legacy-accent-ink, #42d8c6); }
 .lv-folder-name { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 12.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.lv-folder-count { flex: none; color: #94a3b8; font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.lv-folder-drop { flex: none; padding: 2px 7px; border: 1px solid rgba(66,216,198,.55); border-radius: 999px; background: #123b3a; color: #42d8c6; font-size: 10px; font-weight: 600; }
-.lv-folder-rename { width: 100%; height: 28px; padding: 0 8px; border: 1px solid #42d8c6; border-radius: 6px; background: #0a1019; color: #ffffff; font-size: 12.5px; }
+.lv-folder-count { flex: none; color: var(--lv-legacy-secondary, #94a3b8); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.lv-folder-drop { flex: none; padding: 2px 7px; border: 1px solid rgba(66,216,198,.55); border-radius: 999px; background: var(--lv-legacy-accent-plane, #123b3a); color: var(--lv-legacy-accent-ink, #42d8c6); font-size: 10px; font-weight: 600; }
+.lv-folder-rename { width: 100%; height: 28px; padding: 0 8px; border: 1px solid #42d8c6; border-radius: 6px; background: var(--lv-legacy-ground, #0a1019); color: #ffffff; font-size: 12.5px; }
 .lv-vault-folder-child { display: flex; height: 58px; align-items: center; margin-left: 16px; padding-left: 12px; border-left: 1.5px solid rgba(66,216,198,.24); }
-.lv-vault-folder-child[data-drop="over"] { border-left-color: #42d8c6; background: rgba(18,59,58,.18); }
 .lv-vault-folder-child > .lv-vault-row { flex: 1 1 auto; }
-/* V401-01: an empty folder is a whole drop lane, not a 44px strip lost in the row. */
+/* An empty folder shows instructions below its drop target. */
 .lv-vault-folder-child:has(> .lv-folder-empty) { padding-right: 6px; border-left-style: dashed; }
-.lv-folder-empty { display: flex; height: 50px; flex: 1 1 auto; align-items: center; padding: 0 12px; border: 1px dashed rgba(71,85,105,.8); border-radius: 8px; background: rgba(13,21,34,.6); color: #94a3b8; font-size: 12px; transition: border-color 140ms ease, background 140ms ease, color 140ms ease; }
-.lv-vault-folder-child[data-drop="over"] > .lv-folder-empty { border-color: #42d8c6; background: rgba(18,59,58,.35); color: #d9fbf5; }
+.lv-folder-empty { display: flex; height: 50px; flex: 1 1 auto; align-items: center; padding: 0 12px; border: 1px dashed rgba(71,85,105,.8); border-radius: 8px; background: rgba(13,21,34,.6); color: var(--lv-legacy-secondary, #94a3b8); font-size: 12px; transition: border-color 140ms ease, background 140ms ease, color 140ms ease; }
 .lv-unclassified-head { display: flex; height: 58px; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; }
 .lv-unclassified-head[data-drop="hint"] { border: 1px dashed rgba(66,216,198,.55); background: rgba(18,59,58,.18); }
 .lv-unclassified-head[data-drop="over"] { border: 1px dashed #42d8c6; background: rgba(18,59,58,.35); box-shadow: 0 0 0 3px rgba(66,216,198,.12); }
-.lv-unclassified-name { color: #94a3b8; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.lv-unclassified-name { color: var(--lv-legacy-secondary, #94a3b8); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
 .lv-unclassified-count { padding: 1px 6px; border-radius: 4px; background: #101929; color: #cbd5e1; font-size: 10px; }
-.lv-unclassified-hint { margin-left: auto; color: #94a3b8; font-size: 10.5px; }
-.lv-vault-new-folder { height: 36px; padding: 0 12px; border: 1px solid rgba(66,216,198,.45); border-radius: 8px; background: rgba(18,59,58,.75); color: #42d8c6; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.lv-vault-new-folder:hover { background: #123b3a; border-color: #42d8c6; }
+.lv-unclassified-hint { margin-left: auto; color: var(--lv-legacy-secondary, #94a3b8); font-size: 10.5px; }
+.lv-vault-new-folder { height: 36px; padding: 0 12px; border: 1px solid rgba(66,216,198,.45); border-radius: 8px; background: rgba(18,59,58,.75); color: var(--lv-legacy-accent-ink, #42d8c6); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.lv-vault-new-folder:hover { background: var(--lv-legacy-accent-plane, #123b3a); border-color: #42d8c6; }
 /* V433 U18: the symbol-only export button keeps the toolbar's height and line, and is never filled with the accent. */
-.lv-vault-export { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border: 1px solid rgba(148,163,184,.7); border-radius: 8px; background: #0d1522; color: #94a3b8; transition: border-color 140ms ease, color 140ms ease; }
-.lv-vault-export:hover:not(:disabled) { border-color: rgba(66,216,198,.6); color: #42d8c6; }
+.lv-vault-export { display: inline-flex; width: 36px; height: 36px; flex: none; align-items: center; justify-content: center; border: 1px solid rgba(148,163,184,.7); border-radius: 8px; background: var(--lv-legacy-subtle, #0d1522); color: var(--lv-legacy-secondary, #94a3b8); transition: border-color 140ms ease, color 140ms ease; }
+.lv-vault-export:hover:not(:disabled) { border-color: rgba(66,216,198,.6); color: var(--lv-legacy-accent-ink, #42d8c6); }
 .lv-vault-export:focus-visible { border-color: var(--lv-accent); outline: 2px solid var(--lv-focus); outline-offset: 1px; }
 .lv-vault-export:disabled { opacity: .55; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .lv-vault-export { transition: none; } }
 .lv-vault-folder-create { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid rgba(66,216,198,.6); border-radius: 8px; background: #102232; }
 .lv-vault-folder-create .lv-input { width: min(280px, 40vw); height: 30px; font-size: 12px; color: #ffffff; }
-.lv-vault-folder-create .lv-input::placeholder { color: #94a3b8; }
-.lv-vault-folder-create .lv-vault-facet-clear { height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: #42d8c6; color: #061412; font-size: 12px; font-weight: 700; }
-.lv-vault-folder-cancel { height: 28px; padding: 0 10px; border-radius: 999px; color: #94a3b8; font-size: 12px; }
+.lv-vault-folder-create .lv-input::placeholder { color: var(--lv-legacy-secondary, #94a3b8); }
+.lv-vault-folder-create .lv-vault-facet-clear { height: 28px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--lv-legacy-accent-fill, #42d8c6); color: #061412; font-size: 12px; font-weight: 700; }
+.lv-vault-folder-cancel { height: 28px; padding: 0 10px; border-radius: 999px; color: var(--lv-legacy-secondary, #94a3b8); font-size: 12px; }
 .lv-vault-folder-error { color: #fca5a5; font-size: 11px; }
-.lv-vault-ctx { position: fixed; z-index: 80; min-width: 225px; max-width: 330px; padding: 5px; border: 1px solid rgba(150,170,195,.25); border-radius: 10px; background: #0f1828; box-shadow: 0 14px 36px rgba(0,0,0,.58); animation: lv-vault-pop-in 120ms ease-out; }
+.lv-vault-ctx { position: fixed; z-index: 80; min-width: 225px; max-width: 330px; padding: 5px; border: 1px solid var(--lv-border); border-radius: 10px; background: var(--lv-surface-raised); box-shadow: var(--lv-float-shadow); animation: lv-vault-pop-in 120ms ease-out; }
 @keyframes lv-vault-pop-in { from { transform: scale(.96) translateY(-4px); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .lv-vault-ctx { animation: none; } }
-.lv-vault-ctx-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 6px; color: #e2eaf4; font-size: 12px; text-align: left; }
-.lv-vault-ctx-item:hover:not(:disabled) { background: rgba(66,216,198,.14); color: #ffffff; }
+.lv-vault-ctx-item { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 6px; color: var(--lv-text); font-size: 12px; text-align: left; }
+.lv-vault-ctx-item:is(:hover,:focus-visible):not(:disabled) { background: var(--lv-accent-soft); color: var(--lv-text); }
 .lv-vault-ctx-item:disabled { opacity: .45; cursor: default; }
-.lv-vault-ctx-item[data-danger] { color: #ff99a4; }
-.lv-vault-ctx-item[data-danger]:hover:not(:disabled) { background: rgba(240,106,122,.16); color: #ffc2c9; }
-.lv-vault-ctx-item small { color: #94a3b8; font-size: 10px; }
-.lv-vault-ctx-sep { height: 1px; margin: 4px 6px; background: rgba(150,170,195,.14); }
+.lv-vault-ctx-item[data-danger] { color: var(--lv-danger); }
+.lv-vault-ctx-item[data-danger]:is(:hover,:focus-visible):not(:disabled) { background: var(--lv-danger-soft); color: var(--lv-danger); }
+.lv-vault-ctx-item small { color: var(--lv-text-secondary); font-size: 10px; }
+.lv-vault-ctx-sep { height: 1px; margin: 4px 6px; background: var(--lv-border); }
 .lv-vault-preview[data-fading] { animation: lv-vault-preview-hold 120ms ease-out forwards; }
 @keyframes lv-vault-preview-hold { from { opacity: 1; } to { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .lv-vault-preview[data-fading] { animation: none; opacity: .5; } }
@@ -1178,7 +1172,7 @@ body.lv-vault-dragging { cursor: grabbing; user-select: none; }
 
 /* P26 C8: 自分で並べた順 — the 2px line where the dragged row would go (the dragged row keeps its R18 look). */
 .lv-vault-row[data-drop-edge] { position: relative; }
-.lv-vault-row[data-drop-edge]::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: #42d8c6; pointer-events: none; }
+.lv-vault-row[data-drop-edge]::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: var(--lv-legacy-accent-fill, #42d8c6); pointer-events: none; }
 .lv-vault-row[data-drop-edge="before"]::after { top: -2px; }
 .lv-vault-row[data-drop-edge="after"]::after { bottom: -2px; }
 
@@ -1202,4 +1196,397 @@ body.lv-vault-dragging { cursor: grabbing; user-select: none; }
 .lv-vault-row:has(.lv-tip-host:focus-visible) {
   position: relative;
   z-index: 20;
+}
+.lv-vault-preview-transport { flex-wrap: wrap; }
+.lv-vault-preview-play-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lv-vault-preview-play-pair .lv-vault-preview-play-button { justify-content: center; min-width: 78px; }
+.lv-vault .lv-vault-preview-play-pair { width: 100%; gap: 8px; }
+.lv-vault .lv-vault-preview-play-pair .lv-vault-preview-play-button { min-width: 0; padding-inline: 6px; }
+
+/* R6 Deck: the menu is always available without turning the folder's other control into a nested button. */
+.lv-folder-header { position: relative; }
+.lv-folder-header .lv-folder-row { padding-inline-end: 44px; }
+.lv-deck-menu-button {
+  display: inline-grid;
+  width: 26px;
+  height: 28px;
+  flex: none;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--lv-text-secondary);
+}
+.lv-deck-menu-button:is(:hover, :focus-visible) { border-color: var(--lv-border-strong); color: var(--lv-text); }
+.lv-deck-folder-menu { position: absolute; inset-inline-end: 9px; top: 50%; transform: translateY(-50%); }
+.lv-folder-drawer[inert] { visibility: hidden; transition: visibility 0s 180ms, grid-template-rows 180ms, opacity 180ms, transform 180ms; }
+@media (prefers-reduced-motion: reduce) {
+  .lv-folder-drawer, .lv-folder-drawer[inert] { transition-property: none; }
+}
+.lv-vault-preview .lv-vault-go { justify-content: center; }
+.lv-vault-preview .lv-vault-go-name { flex: 0 1 auto; text-align: center; }
+
+/* R6: the selected record has a distinct cover and title block above the facts and the real chord cards. */
+.lv-vault-preview-head > .lv-r6-art { --lv-r6-art-edge: clamp(44px, 4.6vw, 66px); }
+.lv-vault-preview-head > .lv-r6-vault-identity { flex: 1 1 0; min-width: 0; }
+.lv-r6-vault-identity .lv-vault-preview-folder {
+  display: block; width: fit-content; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lv-r6-vault-identity .lv-vault-preview-title { margin-block-start: 4px; font-size: clamp(17px, 1.57vw, 22px); }
+
+@media (min-width: 1240px) {
+  .lv-vault .lv-vault-layout[data-preview="true"] { grid-template-columns: minmax(0, 1fr) clamp(348px, 32%, 430px); }
+  .lv-vault .lv-vault-preview { width: 100%; }
+}
+
+/* Adopted Paper shelf: color the real rows, filters and inspector actions, including focus/drag states. */
+:root[data-app-skin="paper"] :is(.lv-vault-key-cell, .lv-vault-facet, .lv-vault-preview-week, .lv-vault-source,
+  .lv-vault-preview .lv-midi-export-button, .lv-vl-preview-actions .lv-midi-export-button,
+  .lv-vault-preview-two button, .lv-vault-go, .lv-unclassified-count, .lv-vault-preview-folder[data-none],
+  .lv-vault-new-folder, .lv-vault-folder-create, .lv-folder-rename, .lv-folder-empty) {
+  border-color: var(--lv-line);
+  background: var(--lv-well);
+  color: var(--lv-text);
+}
+:root[data-app-skin="paper"] :is(.lv-vault-key-cell, .lv-vault-facet, .lv-vault-key-clear,
+  .lv-vault-preview .lv-midi-export-button, .lv-vl-preview-actions .lv-midi-export-button,
+  .lv-vault-preview-two button, .lv-vault-go, .lv-vault-new-folder, .lv-folder-row):is(:hover:not(:disabled), :focus-visible, [aria-pressed="true"]),
+:root[data-app-skin="paper"] :is(.lv-vault-row[data-selected="true"], .lv-folder-row[data-open], .lv-folder-row[data-selected], .lv-folder-row[data-drop="over"]) {
+  border-color: var(--lv-accent);
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent);
+}
+:root[data-app-skin="paper"] .lv-vault-key-cell:disabled { background: var(--lv-bg-subtle); color: var(--lv-text-muted); }
+:root[data-app-skin="paper"] :is(.lv-vault-row, .lv-folder-row, .lv-vault-ctx) { background: var(--lv-surface); color: var(--lv-text); }
+:root[data-app-skin="paper"] :is(.lv-vault-row, .lv-folder-row):hover { border-color: var(--lv-border-strong); background: var(--lv-surface-raised); }
+:root[data-app-skin="paper"] :is(.lv-vault-row[data-selected="true"], .lv-folder-row[data-selected]) { background: var(--lv-accent-soft); box-shadow: inset 3px 0 0 var(--lv-accent); }
+:root[data-app-skin="paper"] :is(.lv-vault-progression-primary, .lv-vault-preview-title, .lv-vault-preview-chord b, .lv-vault-chip) { color: var(--lv-text); }
+:root[data-app-skin="paper"] :is(.lv-vault-go-verb, .lv-vault-preview-meta) { color: var(--lv-text-secondary); }
+:root[data-app-skin="paper"] :is(.lv-vault-preview-actions, .lv-vl-preview-actions) { border-color: var(--lv-line); }
+:root[data-app-skin="paper"] .lv-vault-preview-folder:not([data-none]) { border-color: var(--lv-line); background: var(--lv-accent-soft); }
+:root[data-app-skin="paper"] .lv-vault-preview-play-button:is(:hover, :focus-visible) { background: var(--lv-surface-raised); }
+:root[data-app-skin="paper"] :is(.lv-vault-play-button, .lv-vault-preview-play-button)[aria-pressed="true"] { border-color: var(--lv-danger); background: var(--lv-danger-soft); color: var(--lv-danger); }
+
+/* Compact Deck layout is shared by Moss and Paper. Keep skin colors separate. */
+@media (min-width: 720px) and (max-width: 1023px) {
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-layout[data-preview="true"] { grid-template-columns: minmax(0, 1fr) minmax(250px, 34%); gap: 10px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-preview { width: auto; min-width: 0; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-key-row { grid-template-columns: repeat(12, minmax(0, 1fr)) auto; gap: 2px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-key-cell { font-size: 10px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-key-cell small { display: none; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-progression,
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row[data-folder] .lv-vault-progression { width: min(36%, 140px); }
+}
+
+/* Keep the preview in place while the list expands. Only the list and the
+   preview scroll, with the virtualized list retaining its own scroll owner. */
+@media (min-width: 720px) and (max-width: 1023px) {
+  :root[data-app-skin="moss"] #main-content:has(.lv-vault-layout[data-preview="true"]) {
+    > div:has(> .lv-vault), .lv-vault { height: 100%; min-height: 0; }
+    .lv-vault-layout { height: 100%; grid-template-rows: minmax(0, 1fr); }
+    .lv-vault-main { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+    .lv-vault-main > * { flex: none; }
+    .lv-vault-main > p:last-child { margin-top: 2px; font-size: 11px; }
+    .lv-vault-list-zone { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+    .lv-vault-list-zone:has([data-virtualized]) { overflow: hidden; }
+    .lv-vault-preview { max-height: 100%; overflow-y: auto; padding: 10px; }
+    .lv-vault-preview-body { flex: none; }
+    .lv-vault-progression-secondary { gap: 4px; }
+    .lv-vault-source { padding-inline: 3px; }
+    .lv-vault-progression-facts { min-width: 0; white-space: normal; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .lv-vault-go-name { letter-spacing: -.03em; }
+  }
+}
+
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord b {
+  color: var(--lv-text);
+}
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord:is(:hover, :focus-visible, [data-current="true"]) {
+  border-inline-color: var(--lv-accent);
+  border-bottom-color: var(--lv-accent);
+  background: var(--lv-accent-soft);
+}
+
+@media (min-width: 720px) and (max-width: 1023px) {
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview-head { gap: 5px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview-head > .lv-r6-art { --lv-r6-art-edge: 44px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-r6-vault-identity .lv-vault-preview-title {
+    font-size: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Keep Deck's virtual 58 px row step intact while fitting the same flat Paper shelf and preview faces. */
+:root[data-app-skin="paper"] .lv-vault .lv-vault-row {
+  border-width: 0 0 1px;
+  border-color: var(--lv-line);
+  border-radius: 0;
+}
+:root[data-app-skin="paper"] .lv-vault .lv-folder-row {
+  border-radius: 0;
+  border-width: 0 0 1px;
+}
+:root[data-app-skin="paper"] .lv-vault .lv-vault-play-button { border-radius: 50%; }
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chords {
+  max-height: calc(3 * var(--lv-paper-preview-card, 64px) + 12px);
+}
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord {
+  height: var(--lv-paper-preview-card, 64px);
+  border: 0;
+  border-top: 3px solid var(--lv-border-strong);
+  border-radius: 3px;
+  background: var(--lv-well);
+}
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord[data-fn="T"] { border-top-color: var(--lv-fn-t); }
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord[data-fn="SD"] { border-top-color: var(--lv-fn-sd); }
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord[data-fn="SDm"] { border-top-color: var(--lv-fn-sdm); }
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord[data-fn="D"] { border-top-color: var(--lv-fn-d); }
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord:is(:hover, :focus-visible, [data-current="true"]) { background: var(--lv-accent-soft); }
+:root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord b {
+  font-size: clamp(15px, 1.5vw, 22px);
+  letter-spacing: -.05em;
+}
+:root[data-app-skin="paper"] .lv-vault-preview .lv-tag-more {
+  background: var(--lv-well);
+  color: var(--lv-text-secondary);
+}
+@media (max-width: 1023px) {
+  :root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) {
+    --lv-paper-preview-card: 49px;
+  }
+  :root[data-app-skin="paper"] :is(.lv-vault-preview, .lv-vl-picker-preview) .lv-progression-chord { padding: 4px; }
+}
+
+@media (min-width: 720px) and (max-width: 1023px) {
+  /* A chord quality is musical data; never turn B♭maj7 into an ambiguous B♭m… at this width. */
+  :root[data-app-skin] .lv-vl-picker-preview .lv-progression-chord b,
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-progression-chord b {
+    width: 100%;
+    overflow: visible;
+    font-size: 14px;
+    line-height: 1.03;
+    letter-spacing: -.06em;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-progression-chords {
+    /* R6's compact Deck shows three cards and then the fourth; reserve two rows near the actions. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 68px;
+    gap: 4px;
+    padding-inline-end: 0;
+  }
+  /* Name and degree have separate tracks; longer chord qualities remain in the same scrollbox. */
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-progression-chord {
+    display: grid;
+    height: auto;
+    min-height: 32px;
+    grid-template-rows: 12px auto;
+    align-content: start;
+    align-items: start;
+    gap: 1px;
+    padding: 1px 5px;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-progression-chord small { line-height: 12px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-progression-chord b {
+    margin: 0;
+    line-height: 14px;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview :is(.lv-vault-preview-body, .lv-vault-preview-actions) { gap: 5px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview :is(.lv-vault-preview-two, .lv-vault-preview-play-pair) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-preview-two button {
+    min-inline-size: 0;
+    padding-inline: 3px;
+    gap: 3px;
+    font-size: 11px !important;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-preview-two button svg { flex: none; inline-size: 14px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-go {
+    height: 34px !important;
+    min-height: 34px !important;
+  }
+}
+
+@media (min-width: 720px) and (max-width: 1023px) {
+  /* Keep the complete action rail inside the clipped fold. The natural chip/chord width only gets the middle remainder. */
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-folder-drawer { grid-template-columns: minmax(0, 1fr); }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-folder-drawer-inner { min-inline-size: 0; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-folder-child { margin-inline-start: 10px; padding-inline-start: 8px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-folder-child > .lv-vault-row { max-inline-size: 100%; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row {
+    display: grid;
+    /* Keep source, key, length and tempo together. The chord band measures the space left. */
+    grid-template-columns: 12px 32px clamp(34%, 187px, 45%) minmax(0, 1fr) auto;
+    grid-template-areas: "drag play main chips actions";
+    gap: 5px;
+    padding-inline: 6px;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row > .lv-vault-drag { grid-area: drag; width: 12px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row > .lv-vault-play { grid-area: play; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row > .lv-vault-progression { grid-area: main; width: 100%; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row > .lv-vault-chips { grid-area: chips; min-width: 0; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row > .lv-vault-actions { grid-area: actions; margin-inline-start: 0; gap: 3px; }
+}
+
+@media (min-width: 720px) and (max-width: 1023px) {
+  /* The old folder-specific percentage was relative to the whole flex row; there is now a dedicated title track. */
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row[data-folder] > .lv-vault-progression {
+    width: 100%;
+    max-width: 100%;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-r6-vault-identity .lv-vault-preview-title { text-wrap: balance; }
+}
+
+@media (min-width:720px) and (max-width:900px) and (max-height:780px) {
+  /* Three visible destinations on the compact preview, even for a long
+     progression. Keep the verb in the accessible button name. */
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-go-group {
+    display:grid;
+    grid-auto-columns:minmax(0,1fr);
+    grid-auto-flow:column;
+    gap:4px;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-go {
+    position:relative;
+    flex-direction:column;
+    justify-content:center;
+    min-width:0;
+    height:42px !important;
+    min-height:42px !important;
+    gap:2px;
+    padding:2px !important;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-go-mark { width:18px; height:18px; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-go-name { font-size:11px; line-height:1.15; white-space:nowrap; }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-go-verb {
+    position:absolute;
+    width:1px;
+    height:1px;
+    padding:0;
+    overflow:hidden;
+    clip-path:inset(50%);
+    white-space:nowrap;
+  }
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault-preview .lv-vault-go > svg:last-child { display:none; }
+}
+
+/* Keep the exact match position in its own line inside Paper's existing 58px row. */
+:root[data-app-skin="paper"] .lv-vault .lv-vault-match {
+  line-height: 1.2;
+  white-space: normal;
+}
+:root[data-app-skin="paper"] .lv-vault .lv-vault-match > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (min-width: 720px) and (max-width: 1023px) {
+  :root:is([data-app-skin="paper"], [data-app-skin="moss"]) .lv-vault .lv-vault-row:has(> .lv-vault-progression > .lv-vault-match) {
+    grid-template-columns: 12px 32px minmax(176px, 42%) minmax(0, 1fr) auto;
+  }
+}
+
+/* The menu is a sibling of the toggle. Keep the entire header lit across
+   that boundary without extending it into the drawer or covering drop cues. */
+:root .lv-vault .lv-folder-header:is(:hover, :has(:focus-visible)) .lv-folder-row:not([data-drop="over"]) {
+  border-color: var(--lv-accent);
+  background: color-mix(in srgb, var(--lv-surface) 90%, var(--lv-accent));
+}
+
+/* Moss Deck planes. Keep the chord function edges and degree colors
+   independent of the row, panel, and selection background. */
+:root[data-app-skin="moss"] .lv-vault {
+  --deck-panel: #222926;
+  --deck-selected: #28312b;
+  --lv-legacy-ground: var(--lv-bg);
+  --lv-legacy-subtle: var(--lv-bg);
+  --lv-legacy-plane: var(--deck-panel);
+  --lv-legacy-ink: var(--lv-text);
+  --lv-legacy-secondary: var(--lv-text-secondary);
+  --lv-legacy-accent-ink: var(--lv-accent);
+  --lv-legacy-accent-fill: var(--lv-accent);
+  --lv-legacy-accent-plane: var(--deck-selected);
+}
+
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-list, .lv-vault-row, .lv-folder-row, .lv-folder-empty,
+  .lv-vault-source, .lv-unclassified-count, .lv-vault-preview-folder[data-none], .lv-tag-more) {
+  background: var(--deck-panel);
+  color: var(--lv-text);
+  border-color: var(--lv-line);
+}
+
+:root[data-app-skin="moss"] .lv-vault .lv-vault-preview {
+  background: var(--lv-bg);
+  border-color: var(--lv-line);
+}
+:root[data-app-skin="moss"] .lv-vault .lv-vault-preview-roll .lv-home-roll {
+  background: repeating-linear-gradient(180deg, var(--deck-panel) 0 9px, var(--deck-selected) 9px 18px);
+}
+:root[data-app-skin="moss"] .lv-vault .lv-vault-auto[aria-pressed="false"] .lv-vault-auto-mark { background: var(--lv-text-muted); }
+:root[data-app-skin="moss"] .lv-vault .lv-vault-fav:not([aria-pressed="true"], :hover, :focus-visible) { color: var(--lv-text-muted); }
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-progression-primary, .lv-vault-preview-title,
+  .lv-progression-chord b, .lv-vault-chip, .lv-unclassified-name) { color: var(--lv-text); }
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-chip, .lv-progression-chord) {
+  background: var(--deck-panel);
+  border-inline-color: var(--lv-line);
+}
+:root[data-app-skin="moss"] .lv-vault .lv-vault-chip { background: var(--lv-bg); border-top-color: var(--lv-line); }
+:root[data-app-skin="moss"] .lv-vault .lv-progression-chord { border-bottom-color: var(--lv-line); }
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-chip, .lv-progression-chord):is(:hover, :focus-visible, [data-current="true"]) {
+  background: var(--deck-selected);
+  border-inline-color: var(--lv-accent);
+}
+
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-key-cell, .lv-vault-facet, .lv-vault-auto, .lv-vault-export,
+  .lv-vault-new-folder, .lv-vault-preview-week, .lv-vault-preview-play-button,
+  .lv-vault-preview .lv-midi-export-button, .lv-vault-preview-two button, .lv-vault-go, .lv-progression-tag,
+  .lv-vault-toolbar .lv-input, .lv-vault-preview-folder:not([data-none]), .lv-folder-drop) {
+  background: var(--deck-panel);
+  color: var(--lv-text);
+  border-color: var(--lv-border-strong);
+}
+:root[data-app-skin="moss"] .lv-vault .lv-vault-key-cell:disabled {
+  background: var(--lv-bg);
+  border-color: var(--lv-line);
+  color: var(--lv-text-muted);
+}
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-preview-actions, .lv-vault-folder-child) { border-color: var(--lv-line); }
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-new-folder, .lv-vault-preview-play-button, .lv-progression-tag[data-add],
+  .lv-vault-preview-folder:not([data-none])) { color: var(--lv-accent); }
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-drag, .lv-vault-edit, .lv-vault-preview-delete, .lv-vault-preview-pin:not([aria-pressed="true"])) {
+  color: var(--lv-text-muted);
+}
+
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-key-cell, .lv-vault-auto, .lv-vault-facet, .lv-vault-export,
+  .lv-vault-new-folder, .lv-vault-preview-play-button:not([aria-pressed="true"]), .lv-midi-export-button, .lv-vault-preview-two button,
+  .lv-vault-go, .lv-vault-preview-pin, .lv-vault-edit, .lv-progression-tag, .lv-vault-preview-delete):is(:hover:not(:disabled), :focus-visible, [aria-pressed="true"]) {
+  background: var(--deck-selected);
+  color: var(--lv-accent);
+  border-color: var(--lv-accent);
+  box-shadow: none;
+}
+:root[data-app-skin="moss"] .lv-vault .lv-vault-preview-play-button[aria-pressed="true"],
+:root[data-app-skin="moss"] .lv-vault .lv-vault-preview-delete:is(:hover, :focus-visible) {
+  color: var(--lv-danger);
+  background: var(--lv-danger-soft);
+  border-color: var(--lv-danger);
+}
+
+:root[data-app-skin="moss"] .lv-vault :is(.lv-vault-row[data-selected="true"], .lv-folder-row[data-selected]) {
+  background: var(--deck-selected);
+  border-color: var(--lv-accent);
+  box-shadow: inset 3px 0 0 var(--lv-accent);
+}
+:root[data-app-skin="moss"] .lv-vault :is(.lv-folder-header:is(:hover, :has(:focus-visible)) .lv-folder-row,
+  .lv-vault-row:hover:not([data-selected="true"])) {
+  background: color-mix(in srgb, var(--deck-panel) 90%, var(--lv-accent));
+  border-color: var(--lv-accent);
+}
+:root[data-app-skin="moss"] .lv-vault .lv-folder-header .lv-folder-row[data-drop="over"],
+:root[data-app-skin="moss"] .lv-vault .lv-unclassified-head[data-drop="over"] {
+  border: 1px dashed var(--lv-accent);
+  background: var(--lv-accent-soft);
+  box-shadow: 0 0 0 2px var(--deck-selected);
 }

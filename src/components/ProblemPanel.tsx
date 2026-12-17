@@ -58,7 +58,7 @@ export function ProblemPanel({
         <span className="problem-panel-mark" aria-hidden="true">{compact ? <Mark size={16} /> : <Mark size={20} />}</span>
         <div className="problem-panel-heading">
           <h2 className="problem-panel-title">{title}</h2>
-          {compact ? null : <p className="problem-panel-desc">{description}</p>}
+          {!compact && description ? <p className="problem-panel-desc">{description}</p> : null}
         </div>
       </div>
       <dl className="problem-panel-rows">

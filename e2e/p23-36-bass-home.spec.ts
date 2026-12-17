@@ -93,18 +93,23 @@ test("続きから is present: the panel still starts at the cards' top at 1920 
   await expectAligned(page, "1200 with 続きから");
 });
 
-test("one column at 1199 and 768: no empty top space, no overflow", async ({ page }) => {
+test("R6 home: the five practices and instrument stay aligned without horizontal overflow on compact desktops", async ({ page }) => {
   test.setTimeout(60_000);
   for (const size of [{ width: 1199, height: 900 }, { width: 768, height: 640 }]) {
     await page.setViewportSize(size);
     await openHome(page);
-    const box = await tops(page);
-    // The panel is in the second row: below the whole card area, and only the row gap away from it.
-    expect(box.aside!.top, `${size.width}: the panel follows the cards`).toBeGreaterThanOrEqual(box.main!.bottom - 1);
-    expect(box.aside!.top - box.main!.bottom, `${size.width}: no artificial gap`).toBeLessThanOrEqual(16);
-    expect(box.overflow, `${size.width}: no horizontal overflow`).toBeLessThanOrEqual(1);
+    await expectAligned(page, `${size.width} two columns`);
+    const midi = await card(page, "midi").boundingBox();
+    const settings = await page.locator("#bass-home-instrument-title").boundingBox();
+    expect(midi!.y + midi!.height, `${size.width}: the fifth practice is above the fold`).toBeLessThanOrEqual(size.height);
+    expect(settings!.y + settings!.height, `${size.width}: instrument controls are beside the index`).toBeLessThanOrEqual(size.height);
     await assertNoHorizontalOverflow(page);
   }
+  await page.setViewportSize({ width: 630, height: 640 });
+  await openHome(page);
+  const stacked = await tops(page);
+  expect(stacked.aside!.top).toBeGreaterThanOrEqual(stacked.main!.bottom - 1);
+  await assertNoHorizontalOverflow(page);
 });
 
 test("Enter and 続ける open the same practice once, and Enter is left to the controls", async ({ page }) => {
@@ -168,7 +173,7 @@ test("the hover ring is the Bass purple and nothing moves; focus-visible stays",
       transform: style.transform,
     };
   });
-  expect(hovered.shadow).toContain("rgb(167, 156, 255)");
+  expect(hovered.shadow).toContain("rgb(183, 206, 172)");
   expect(hovered.shadow).not.toContain("rgb(51, 73, 106)");
   expect({ x: hovered.x, y: hovered.y, width: hovered.width, height: hovered.height }).toEqual({
     x: before!.x, y: before!.y, width: before!.width, height: before!.height,
@@ -179,7 +184,7 @@ test("the hover ring is the Bass purple and nothing moves; focus-visible stays",
   await page.emulateMedia({ reducedMotion: "reduce" });
   await target.hover();
   await page.waitForTimeout(200);
-  expect(await target.evaluate((element) => getComputedStyle(element).boxShadow)).toContain("rgb(167, 156, 255)");
+  expect(await target.evaluate((element) => getComputedStyle(element).boxShadow)).toContain("rgb(183, 206, 172)");
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // focus-visible keeps its outline: reach a card with Tab, never the pointer.

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, test } from "vitest";
-import type { BassAnalysis } from "../midi/analysis";
+import { compareBassNotes, type BassAnalysis } from "../midi/analysis";
 import { suggestedRating, takeNotes } from "./useJudgedTake";
 
 // P23-62: the rating the stage offers after a judged take. The player may still change it (1–4).
@@ -57,5 +57,51 @@ describe("P23-64-fix-1 takeNotes", () => {
     expect(notes).toHaveLength(2);
     expect(notes.map((n) => n.kind)).toEqual(["miss", "extra"]);
     expect(notes.map((n) => n.text)).toEqual(["抜け", "＋"]);
+  });
+});
+
+describe("Rhythm judged note labels", () => {
+  const target = [0, 1, 2, 3, 4, 5, 6, 7].map(startBeat => ({ startBeat, durationBeats: 0.5, pitch: 40, velocity: 0.8 }));
+  const played = [8, 490.7, 1000, 1612, 1892, 2700, 2850, 3900]
+    .map((onsetMs, i) => ({ pitch: [46, 43, 35, 49, 45, 46, 40, 46][i]!, onsetMs, offsetMs: onsetMs + 90 }));
+
+  test("uses corrected signed offsets, including associated far events, without exposing pitch or moving cells", () => {
+    const result = compareBassNotes(target, 120, played, { pitchRule: "ignore", timingToleranceMs: 70,
+      octaveCountsAsCorrect: false, autoLatencyCorrection: false });
+    const original = structuredClone(result);
+    const notes = takeNotes(result, 120, 8, target, "rhythm");
+    expect(notes.map(n => [n.kind, n.text, n.sub, n.label])).toEqual([
+      ["ok", "✓", "+8ms", "自分 1 音目 合った +8ms"],
+      ["ok", "✓", "-9ms", "自分 2 音目 合った -9ms"],
+      ["ok", "✓", "0ms", "自分 3 音目 合った 0ms"],
+      ["late", "遅い", "+112ms", "自分 4 音目 遅い +112ms"],
+      ["early", "早い", "-108ms", "自分 5 音目 早い -108ms"],
+      ["late", "遅い", "+200ms", "自分 6 音目 大きく遅い(判定の幅の外) +200ms"],
+      ["early", "早い", "-150ms", "自分 7 音目 大きく早い(判定の幅の外) -150ms"],
+      ["miss", "抜け", undefined, "自分 8 音目 抜け"],
+      ["extra", "＋", undefined, "自分 余分な音"],
+    ]);
+    expect(notes.map(n => n.signedTiming)).toEqual([true, true, true, true, true, true, true, undefined, undefined]);
+    const pitched = takeNotes(result, 120, 8, target);
+    expect(pitched[0]?.sub).toBe("B♭2");
+    expect(pitched[pitched.length - 1]?.label).toBe("自分 余分な音 B♭2");
+    const shape = ({ startBeat, durationBeats, kind }: typeof notes[number]) => ({ startBeat, durationBeats, kind });
+    expect(notes.map(shape)).toEqual(pitched.map(shape));
+    expect(result).toEqual(original);
+  });
+
+  test("does not fabricate an offset for missing measurement or an unidentified target", () => {
+    const result: BassAnalysis = {
+      ...compareBassNotes(target.slice(0, 3), 120, [], { pitchRule: "ignore", timingToleranceMs: 70,
+        octaveCountsAsCorrect: true, autoLatencyCorrection: false }),
+      marks: [{ kind: "miss", targetIndex: 0 },
+        { kind: "ok", targetIndex: 1, played: played[1] },
+        { kind: "ok", targetIndex: 2, played: played[2], offsetMs: -0.3 }],
+      extras: [played[0]!],
+    };
+    const notes = takeNotes(result, 120, 8, undefined, "rhythm");
+    expect(notes.map(({ kind, sub }) => [kind, sub])).toEqual([
+      ["miss", undefined], ["ok", undefined], ["ok", "0ms"], ["extra", undefined],
+    ]);
   });
 });

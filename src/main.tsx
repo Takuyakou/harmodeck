@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
+import { installAppSkin } from "./components/shell/appSkin";
 import { LiveMidiWindowRoot } from "./components/LiveMidiWindowRoot";
 import "./styles.css";
 import {installP12Fixture} from "./testing/p12DojoFixture";
@@ -11,6 +12,8 @@ import {installMidiMonitorLevelProbe} from "./testing/midiMonitorLevelProbe";
 import {installElectricPianoNoteProbe} from "./testing/electricPianoNoteProbe";
 import {installVoicingCardPeakProbe} from "./testing/voicingCardPeakProbe";
 if(import.meta.env.VITE_P527_E2E_FIXTURE === "1"){installP12Fixture();installPreviewFadeLab();installAudioTapProbe();installPcmTapProbe();installMidiMonitorLevelProbe();installElectricPianoNoteProbe();installVoicingCardPeakProbe();}
+
+installAppSkin(window);
 
 const isLiveMidiWindow = new URLSearchParams(window.location.search).get("window") === "live-midi";
 // P8.9 component gallery: `?gallery` in development builds and the p89:screens build

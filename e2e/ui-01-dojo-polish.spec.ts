@@ -38,8 +38,8 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
     expect(Math.abs(i.right - (await beat(7)).right)).toBeLessThanOrEqual(1);
     expect(ii.height).toBeGreaterThanOrEqual(size.height > 760 ? 96 : 78);
     const nameSize = await page.locator('[data-testid="master251-chord-0"] > b').evaluate((element) => getComputedStyle(element).fontSize);
-    // M251-01: a tall window (821px and more) carries the chord name at 36px.
-    expect(nameSize).toBe(size.height > 760 ? "36px" : "24px");
+    // R6 scales the chord name with the viewport up to 58px.
+    expect(parseFloat(nameSize)).toBeCloseTo(Math.min(size.height * .054,58),1);
     const keys = await page.locator('[data-testid="master251-turn-keyboard"] svg').evaluate((element) => Math.round(element.getBoundingClientRect().height));
     // M251-01: from 200px, a tall window also gives the keys the height left under them (up to 240px).
     if (size.height > 760) expect(keys, "the keys grow in a tall window").toBeGreaterThanOrEqual(200);
@@ -62,9 +62,10 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
   test(`UI-01 Harmony Lab: the A/B band never moves the page, the principle has no switch, the three day cards stand at one height (${size.width}×${size.height})`, async ({ page }) => {
     await page.setViewportSize(size);
     await openLabUnit1(page);
+    await page.getByTestId("harmony-lab-compare-open").click();
+    await expect(page.getByRole("dialog", { name: "A/B 聴き比べ" })).toBeVisible();
     await expect(page.getByTestId("harmony-lab-principle")).toBeVisible();
-    await expect(page.getByTestId("harmony-lab-compare-toggle")).toHaveCount(0);
-    await expect(page.getByTestId("harmony-lab-compare-stop")).toBeHidden();
+    await expect(page.getByTestId("harmony-lab-compare-stop")).toBeEnabled();
     if (size.height > 820) await expect(page.getByTestId("harmony-lab-view")).toHaveAttribute("data-roomy", "true");
     else await expect(page.getByTestId("harmony-lab-view")).not.toHaveAttribute("data-roomy", /.*/);
     const staff = await page.locator(".hl-staff .dojo-score-scroll").evaluate((element) => element.scrollHeight - element.clientHeight);
@@ -87,6 +88,8 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
     const frames = await page.evaluate(() => (window as typeof window & { __ui01: string[] }).__ui01);
     expect(new Set(frames).size, "nothing moved while the examples played").toBe(1);
     await page.screenshot({ path: `p89-generated/UI-01/lab-${size.width}x${size.height}.png` });
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("harmony-lab-compare-open")).toBeFocused();
     await page.getByTestId("dojo-back").click();
     await expect(page.getByTestId("harmony-lab-map-resume")).toBeVisible();
     const resume = await box(page, '[data-testid="harmony-lab-map-resume"]');

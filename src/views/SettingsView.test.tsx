@@ -112,7 +112,7 @@ describe("SettingsView sections", () => {
     const buildInfo = document.querySelector("[data-testid='loop-vault-build-info']");
     expect(buildInfo?.closest("#settings-about")).not.toBeNull();
 
-    expect(buildInfo?.textContent).toContain("アプリ版:");
+    expect(document.querySelector("[data-testid='loop-vault-format-info']")?.textContent).toContain("アプリ版");
     expect(buildInfo?.textContent).toContain("ビルドのコミット:");
     expect(buildInfo?.textContent).toContain("ビルド日時:");
     // V410-01: the pre-analysis rollback switch is gone with the developer section.
@@ -186,8 +186,105 @@ describe("SettingsView confirmations", () => {
     await mounted.unmount();
   });
 
+  it.each([true, false])("marks only the foreground Replace as processing until its result (%s)", async ok => {
+    const ui = appCopy.ja.settingsUi;
+    let finish!: (value: boolean) => void;
+    const pending = new Promise<boolean>(resolve => { finish = resolve; });
+    mocks.openFileDialog.mockResolvedValue("synthetic-replacement.json");
+    const importVault = vi.fn(() => pending);
+    const setToast = vi.fn();
+    const mounted = await renderSettings({ importVault, setToast });
+    await changeSelect(screen().querySelector<HTMLSelectElement>("#settings-import-mode"), "replace");
+    await clickButton(ui.importButton);
+    const dialog = confirmDialog()!;
+    const initial = findButton(ui.replaceConfirm, dialog)!;
+    expect(dialog.getAttribute("aria-busy")).toBeNull();
+    expect(findButton("戻る", dialog)?.disabled).toBe(false);
+    await act(async () => { initial.click(); initial.click(); });
+    expect(importVault).toHaveBeenCalledExactlyOnceWith("synthetic-replacement.json", "replace");
+    expect(dialog.getAttribute("aria-busy")).toBe("true");
+    expect(findButton(ui.replaceConfirm, dialog)).toBeUndefined();
+    const progress = findButton(ui.replaceBusy, dialog)!;
+    expect(progress.disabled).toBe(true);
+    expect(findButton("戻る", dialog)?.disabled).toBe(true);
+    await act(async () => {
+      progress.click();
+      dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      dialog.parentElement?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    expect(confirmDialog()).toBe(dialog);
+    expect(importVault).toHaveBeenCalledTimes(1);
+    expect(setToast).not.toHaveBeenCalled();
+    await act(async () => finish(ok));
+    expect(document.querySelector('[role="dialog"]:not([data-presence="exit"])')).toBeNull();
+    expect(dialog.getAttribute("aria-busy")).toBeNull();
+    expect(importVault).toHaveBeenCalledTimes(1);
+    if (ok) expect(setToast).toHaveBeenCalledExactlyOnceWith(ui.imported);
+    else expect(setToast).not.toHaveBeenCalled();
+    await mounted.unmount();
+  });
+
+  it.each(["Escape", "戻る", "置き換える", "unmount"])(
+    "preserves the replacement decision and its cancellation focus after the picker blurs (%s)",
+    async (choice) => {
+      const ui = appCopy.ja.settingsUi;
+      let finishPicker: ((value: string) => void) | undefined;
+      mocks.openFileDialog.mockImplementation(() => new Promise<string>((resolve) => {
+        finishPicker = resolve;
+      }));
+      const importVault = vi.fn(async () => true);
+      const setToast = vi.fn();
+      const { unmount } = await renderSettings({ importVault, setToast });
+      const opener = findButton(ui.importButton, screen())!;
+      await changeSelect(screen().querySelector<HTMLSelectElement>("#settings-import-mode"), "replace");
+      opener.focus();
+      await click(opener);
+      expect(opener.disabled).toBe(true);
+      // Native pickers and Chromium can relinquish focus while this button is disabled.
+      opener.blur();
+      expect(document.activeElement).toBe(document.body);
+      await act(async () => finishPicker?.("synthetic-backup.json"));
+      expect(document.activeElement).toBe(findButton("戻る", confirmDialog()));
+      expect(opener.disabled).toBe(false);
+      expect(importVault).not.toHaveBeenCalled();
+      const refocus = vi.spyOn(opener, "focus");
+
+      if (choice === "unmount") {
+        const destination = document.body.appendChild(document.createElement("button"));
+        destination.focus();
+        await unmount();
+        expect(document.activeElement).toBe(destination);
+        expect(refocus).not.toHaveBeenCalled();
+      } else {
+        if (choice === "Escape") {
+          await act(async () => {
+            document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          });
+        } else {
+          await clickButton(choice, confirmDialog());
+        }
+        expect(document.querySelector('[role="dialog"]:not([data-presence="exit"])')).toBeNull();
+        if (choice === "置き換える") {
+          expect(importVault).toHaveBeenCalledExactlyOnceWith("synthetic-backup.json", "replace");
+          expect(setToast).toHaveBeenCalledExactlyOnceWith(ui.imported);
+          expect(refocus).not.toHaveBeenCalled();
+        } else {
+          expect(document.activeElement).toBe(opener);
+          expect(refocus).toHaveBeenCalledOnce();
+          expect(screen().querySelector<HTMLSelectElement>("#settings-import-mode")?.value).toBe("replace");
+        }
+        await unmount();
+      }
+      if (choice !== "置き換える") {
+        expect(importVault).not.toHaveBeenCalled();
+        expect(setToast).not.toHaveBeenCalled();
+      }
+      refocus.mockRestore();
+    },
+  );
+
   it("confirms backup restore", async () => {
-    const restoreBackup = vi.fn(async () => undefined);
+    const restoreBackup = vi.fn(async () => true);
     const refreshBackups = vi.fn(async () => undefined);
     const mounted = await renderSettings({ restoreBackup, refreshBackups });
 
@@ -199,10 +296,63 @@ describe("SettingsView confirmations", () => {
     await mounted.unmount();
   });
 
+  it("keeps the same failed restore open with an accessible error until an explicit retry succeeds", async () => {
+    const { restore, restoreDone, restoreFailed } = appCopy.ja.settingsUi;
+    const restoreBackup = vi.fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const refreshBackups = vi.fn(async () => undefined);
+    const setToast = vi.fn();
+    const mounted = await renderSettings({ restoreBackup, refreshBackups, setToast });
+
+    await clickButton(restore, screen());
+    const dialog = confirmDialog();
+    await clickButton(restore, dialog);
+    expect(restoreBackup).toHaveBeenCalledExactlyOnceWith("data-backup.json");
+    expect(confirmDialog()).toBe(dialog);
+    const inlineError = dialog.querySelector('[role="alert"]');
+    expect(inlineError?.textContent).toBe(restoreFailed);
+    expect(dialog.getAttribute("aria-describedby")?.split(" ")).toContain(inlineError?.id);
+    expect(document.activeElement).toBe(findButton("戻る", dialog));
+    expect(findButton(restore, dialog)?.disabled).toBe(false);
+    expect(refreshBackups).not.toHaveBeenCalled();
+    expect(setToast).not.toHaveBeenCalled();
+
+    await clickButton(restore, dialog);
+    expect(restoreBackup.mock.calls).toEqual([["data-backup.json"], ["data-backup.json"]]);
+    expect(refreshBackups).toHaveBeenCalledOnce();
+    expect(setToast).toHaveBeenCalledExactlyOnceWith(restoreDone);
+    expect(document.querySelector('[role="dialog"]:not([data-presence="exit"])')).toBeNull();
+    await mounted.unmount();
+  });
+
+  it("Esc after a rejected restore returns focus to its original backup and never retries", async () => {
+    const { restore, restoreFailed } = appCopy.ja.settingsUi;
+    const restoreBackup = vi.fn(async () => { throw new Error("synthetic restore rejection"); });
+    const setToast = vi.fn();
+    const mounted = await renderSettings({ restoreBackup, setToast });
+    const opener = findButton(restore, screen())!;
+    opener.focus();
+    await click(opener);
+    const dialog = confirmDialog();
+    await clickButton(restore, dialog);
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toBe(restoreFailed);
+    await act(async () => {
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(opener);
+    expect(document.querySelector('[role="dialog"]:not([data-presence="exit"])')).toBeNull();
+    expect(restoreBackup).toHaveBeenCalledOnce();
+    expect(setToast).not.toHaveBeenCalled();
+    await click(opener);
+    expect(confirmDialog().querySelector('[role="alert"]')).toBeNull();
+    await mounted.unmount();
+  });
+
   it("runs an async confirmation only once for consecutive clicks in one React batch", async () => {
     let finishRestore: (() => void) | undefined;
-    const restoreBackup = vi.fn(() => new Promise<void>((resolve) => {
-      finishRestore = resolve;
+    const restoreBackup = vi.fn(() => new Promise<boolean>((resolve) => {
+      finishRestore = () => resolve(true);
     }));
     const mounted = await renderSettings({ restoreBackup });
 
@@ -232,7 +382,7 @@ async function renderSettings(overrides: Partial<React.ComponentProps<typeof Set
         backups={[{ name: "data-backup.json", path: "C:/LoopVault/data-backup.json", createdAt: "2026-07-15T00:00:00.000Z" }]}
         setShowRomanNumerals={vi.fn()}
         refreshBackups={vi.fn(async () => undefined)}
-        restoreBackup={vi.fn(async () => undefined)}
+        restoreBackup={vi.fn(async () => true)}
         exportVault={vi.fn(async () => true)}
         importVault={vi.fn(async () => true)}
         setToast={vi.fn()}

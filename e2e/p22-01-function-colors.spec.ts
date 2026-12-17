@@ -1,15 +1,17 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openDojo } from "./helpers/p12";
+import { openDojo, selectDojoCategory } from "./helpers/p12";
 
 test("P22-01: function colours on the 王道進行 cards and the ii–V–I list", async ({ page }) => {
   await openDojo(page, "no-midi");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+  await selectDojoCategory(page, "jpop");
   await page.locator(".dojo-builtin-card").filter({ has: page.getByRole("heading", { name: "王道進行", exact: true }) })
     .getByRole("button", { name: / を練習する$/ }).click();
   await expect(page.locator(".dojo-chord-cards > button")).toHaveCount(4);
   const fns = await page.locator(".dojo-chord-cards > button").evaluateAll((cards) => cards.map((card) => card.getAttribute("data-fn")));
   expect(fns).toEqual(["SD", "D", "T", "T"]);
   await page.getByTestId("dojo-back").click();
+  await selectDojoCategory(page, "basics");
   const iiv = page.locator(".dojo-builtin-card").filter({ has: page.getByRole("heading", { name: "ii–V–I", exact: true }) });
   const degrees = iiv.locator(".dojo-builtin-degrees > span");
   expect(await degrees.evaluateAll((spans) => spans.map((span) => span.getAttribute("data-fn")))).toEqual(["SD", "D", "T"]);
@@ -19,6 +21,7 @@ test("P22-01: function colours on the 王道進行 cards and the ii–V–I list
 test("P22-01: the function mark is outside the degree, on its right, in the degree's colour", async ({ page }) => {
   await openDojo(page, "no-midi");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+  await selectDojoCategory(page, "jpop");
   await page.locator(".dojo-builtin-card").filter({ has: page.getByRole("heading", { name: "王道進行", exact: true }) })
     .getByRole("button", { name: / を練習する$/ }).click();
   await expect(page.locator(".dojo-chord-cards > button")).toHaveCount(4);
@@ -82,14 +85,19 @@ const expectFnColours = (cards: Awaited<ReturnType<typeof cardColours>>) => {
 test("P22-01: the practice cards of 王道進行 (①) carry their function: the degree, the mark and the top line, the current card too", async ({ page }) => {
   await openDojo(page, "no-midi");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+  await selectDojoCategory(page, "jpop");
   await page.locator(".dojo-builtin-card").filter({ has: page.getByRole("heading", { name: "王道進行", exact: true }) })
     .getByRole("button", { name: / を練習する$/ }).click();
-  const cards = await cardColours(page, page.locator(".dojo-chord-cards > button"));
+  // Wait for the resting border if the navigation click hovered this card.
+  await page.mouse.move(0, 0);
+  const list = page.locator(".dojo-chord-cards > button");
+  await expect(list.first()).toHaveCSS("border-top-color", "rgb(183, 206, 172)");
+  const cards = await cardColours(page, list);
   expect(cards.map((card) => card.fn)).toEqual(["SD", "D", "T", "T"]);
   expect(cards[0]!.state).toBe("current");
   expectFnColours(cards);
   expect(cards.map((card) => card.lineStyle)).toEqual(["solid", "solid", "solid", "solid"]);
-  expect(cards[0]!.border, "the current card keeps its green border").toBe("rgb(66, 216, 198)");
+  expect(cards[0]!.border, "the current card keeps its green border").toBe("rgb(183, 206, 172)");
 });
 
 test("P22-01: a borrowed dominant's top line is dashed (I–VI7–ii–V)", async ({ page }) => {
@@ -105,6 +113,7 @@ test("P22-01: a borrowed dominant's top line is dashed (I–VI7–ii–V)", asyn
 test("P22-01: the Jazz and the drill practice cards carry their function too (one card each)", async ({ page }) => {
   await openDojo(page, "no-midi");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+  await selectDojoCategory(page, "jazz-progressions");
   await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click();
   const jazz = await cardColours(page, page.getByTestId("jazz-card").first());
   expect(jazz[0]!.fn).not.toBe("");

@@ -294,6 +294,38 @@ describe("P24-06 鍵盤で入れる", () => {
     }
   });
 
+  it("keeps the full left keyboard, action controls and existing editable text", async () => {
+    const harness = await mount();
+    try {
+      const raw = "| Cmaj7{C3 G3 E4 B4} | Dm9 | G13 | Cmaj9 |";
+      const input = inputOf(harness);
+      const toggle = query<HTMLButtonElement>(harness.container, "text-keyboard-toggle")!;
+      await writeTextarea(input, raw);
+      await click(toggle);
+      const keys = query<HTMLElement>(harness.container, "keyboard-keys")!;
+      expect(keys.style.height).toBe("72px");
+      expect(Array.from(keys.querySelectorAll<HTMLElement>("[data-midi]"), ({ dataset }) => Number(dataset.midi))
+        .sort((a, b) => a - b)).toEqual(Array.from({ length: 37 }, (_value, index) => 48 + index));
+      const oneBeat = query<HTMLButtonElement>(harness.container, "keyboard-length-1");
+      const rest = query<HTMLButtonElement>(harness.container, "keyboard-rest");
+      const undo = query<HTMLButtonElement>(harness.container, "keyboard-undo");
+      await click(oneBeat);
+      expect(oneBeat?.getAttribute("aria-pressed")).toBe("true");
+      await click(rest);
+      expect(query(harness.container, "text-pending-bar")).not.toBeNull();
+      expect(undo?.disabled).toBe(false);
+      await click(undo);
+      expect(query(harness.container, "text-pending-bar")).toBeNull();
+      expect(input.value).toBe(raw);
+      await click(query<HTMLButtonElement>(harness.container, "keyboard-close"));
+      expect(document.activeElement).toBe(toggle);
+      await writeTextarea(input, raw + " Dm7 |");
+      expect(input.value).toBe(raw + " Dm7 |");
+    } finally {
+      await harness.unmount();
+    }
+  });
+
   it("P25-05 D: the band's buttons carry their key caps", async () => {
     const original = defaultLiveMidiStore.getState();
     const harness = await mount();

@@ -1,6 +1,6 @@
-// P8.9-02 app shell: integrated title bar (36px), sidebar (232px / 64px) and
-// header (56px). Only the content area scrolls. Mock: RHome.dc.html / RHomeCompact.dc.html.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject, type TransitionEvent } from "react";
+import { HoverTip } from "./ui/HoverTip";
+// R6: one horizontal navigation for both title-bar modes. Only the work area scrolls.
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { AppCopy } from "../i18n";
 import { playbackController, type PlaybackController } from "../audio/playbackController";
 import { usePlaybackState } from "../hooks/usePlaybackState";
@@ -15,6 +15,7 @@ import {
   ImportIcon,
   LiveMidiIcon,
   PracticeIcon,
+  SearchIcon,
   SettingsIcon,
   VaultIcon,
   VoicingLoopIcon,
@@ -27,8 +28,7 @@ import { GlobalPreviewSoundSelector } from "./GlobalPreviewSoundSelector";
 import { GlobalMetronomeButton } from "./GlobalMetronomeButton";
 import { GlobalBpmField } from "./GlobalBpmField";
 import { PlaybackLevelMeter } from "./PlaybackLevelMeter";
-import { TitleBar } from "./shell/TitleBar";
-import { loadSidebarCollapsed, saveSidebarCollapsed } from "./shell/shellPreferences";
+import { TitleBar, TitleBarBrand } from "./shell/TitleBar";
 
 export type AppView =
   | "home"
@@ -37,11 +37,9 @@ export type AppView =
   | "detail"
   | "progression-detail"
   | "practice"
+  | "song-practice"
   | "settings";
 export type SaveStatus = "saved" | "saving" | "unsaved" | "error";
-
-/** Below this window width the sidebar starts as icons only. */
-export const SIDEBAR_NARROW_BELOW_PX = 1200;
 
 /**
  * V433 U23: a mode's screens say whether they sit on that mode's menu. The shell then draws the header's name as a
@@ -53,6 +51,17 @@ export function useScreenMenu(atMenu: boolean): void {
   const declare = useContext(ScreenMenuContext);
   // Before the paint, so a sub-screen's first frame already shows the button (and a menu's never shows it).
   useLayoutEffect(() => { declare(atMenu); }, [atMenu, declare]);
+}
+
+const EditionContext = createContext<(edition?: string) => void>(() => undefined);
+
+/** Keep the catalogue number with the route that owns it, including internal Dojo screens. */
+export function useEdition(edition?: string) {
+  const setEdition = useContext(EditionContext);
+  useLayoutEffect(() => {
+    setEdition(edition);
+    return () => setEdition(undefined);
+  }, [edition, setEdition]);
 }
 
 interface AppShellProps {
@@ -95,12 +104,6 @@ interface AppShellProps {
   controller?: PlaybackController;
 }
 
-function narrowMedia(): MediaQueryList | undefined {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function"
-    ? window.matchMedia(`(max-width: ${SIDEBAR_NARROW_BELOW_PX - 1}px)`)
-    : undefined;
-}
-
 export function AppShell({
   children,
   contentRef,
@@ -121,7 +124,7 @@ export function AppShell({
   pageNavigation,
   pageTitle,
   pageSubtitle,
-  pageKicker,
+  pageKicker: defaultKicker,
   saveStatus,
   settingsOpen = false,
   standardTitleBar = false,
@@ -148,19 +151,6 @@ export function AppShell({
     if (midiKeyboardMuted) setMidiMonitorMuted(false);
     onMidiKeyboardVolumeChange(value);
   };
-  const [manualCollapsed, setManualCollapsed] = useState(() => loadSidebarCollapsed());
-  const [narrow, setNarrow] = useState(() => narrowMedia()?.matches ?? false);
-  const collapsed = manualCollapsed ?? narrow;
-  const animating = useSidebarAnimating(collapsed);
-
-  useEffect(() => {
-    const media = narrowMedia();
-    if (!media) return undefined;
-    const update = () => setNarrow(media.matches);
-    media.addEventListener?.("change", update);
-    return () => media.removeEventListener?.("change", update);
-  }, []);
-
   const onSearchRef = useRef(onSearch);
   onSearchRef.current = onSearch;
   useEffect(() => {
@@ -174,14 +164,10 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    setManualCollapsed(next);
-    saveSidebarCollapsed(next);
-  };
   const practiceView = view === "practice";
   const chordDojoActive = practiceView && !voicingLoopActive && !bassPracticeActive && !customDrillActive;
-  const activeNav = settingsOpen ? "settings"
+  const activeNav = settingsOpen || view === "settings" ? "settings"
+    : view === "song-practice" ? "song-practice"
     : view === "home" ? "home"
     : view === "capture" ? "capture"
     : view === "library" || view === "detail" || view === "progression-detail" ? "vault"
@@ -192,13 +178,16 @@ export function AppShell({
     : null;
   const navRef = useRef<HTMLElement>(null);
   const markerRef = useRef<HTMLSpanElement>(null);
-  useNavMarker(navRef, markerRef, activeNav, collapsed, bassPracticeAvailable);
-  useScreenEnter(contentRef, activeNav);
+  useNavMarker(navRef, markerRef, activeNav, bassPracticeAvailable);
+  useScreenEnter(contentRef, activeNav === "vault" ? view : activeNav);
 
   // V433 U23: on a mode's inner screen the header's name becomes a button back to that mode's menu (the same
-  // action as its sidebar entry, so the unsaved check runs). On the menu itself, and on Home / Settings, it is
+  // action as its global navigation entry, so the unsaved check runs). On the menu itself, and on Home / Settings, it is
   // plain text. Deck's menu is the library list; the practice modes say so themselves (`useScreenMenu`).
   const [atModeMenu, setAtModeMenu] = useState(true);
+  const [edition, setEdition] = useState<string>();
+  const pageKicker = edition ?? (view === "progression-detail" || view === "detail" ? "HD–01　/　進行の編集"
+    : activeNav === "voicing-loop" && !atModeMenu ? "HD–VL　/　Voicing Loop" : defaultKicker);
   const titleReturn = (() => {
     if (activeNav === "vault") return view === "library" ? undefined : { label: "Deck", run: () => setView("library") };
     if (activeNav === "voicing-loop" && !atModeMenu) return { label: "Voicing Loop", run: openVoicingLoop };
@@ -222,58 +211,43 @@ export function AppShell({
     </button>
   ) : <p className="lv-app-header-title">{pageTitle}</p>;
 
+  const navigation = (
+    <nav ref={navRef} className="lv-top-nav" aria-label="メインメニュー" onKeyDown={moveNavigationFocus}>
+      <span ref={markerRef} className="lv-nav-marker" data-marker-nav={activeNav ?? undefined} hidden={!activeNav} aria-hidden="true" />
+      <div className="lv-top-nav-primary">
+        <NavItem nav="home" label="ホーム" icon={HomeIcon} active={activeNav === "home"} onClick={() => setView("home")} />
+        <NavItem nav="capture" label="取り込む" icon={ImportIcon} active={activeNav === "capture"} onClick={() => setView("capture")} />
+        <NavItem nav="vault" label="Deck" icon={VaultIcon} active={activeNav === "vault"} onClick={() => setView("library")} count={vaultCount} />
+        <NavItem nav="voicing-loop" label="Voicing Loop" icon={VoicingLoopIcon} active={activeNav === "voicing-loop"} onClick={openVoicingLoop} mark="VL" />
+        <NavItem nav="chord-dojo" label="Chord Dojo" icon={ChordDojoIcon} active={activeNav === "chord-dojo"} onClick={openChordDojo ?? (() => setView("practice"))} mark="CD" />
+        {bassPracticeAvailable ? (
+          <NavItem nav="bass-practice" label="Bass Practice" icon={BassPracticeIcon} active={activeNav === "bass-practice"} onClick={openBassPractice ?? (() => setView("practice"))} mark="BP" />
+        ) : null}
+        <NavItem nav="custom-drill" label="Custom Drill" icon={PracticeIcon} active={activeNav === "custom-drill"} onClick={openCustomDrill ?? (() => setView("practice"))} mark="DR" />
+        <NavItem nav="song-practice" label="Song Practice" icon={PracticeIcon} active={activeNav === "song-practice"} onClick={() => setView("song-practice")} mark="SP" />
+      </div>
+      {!standardTitleBar ? <span className="lv-top-nav-drag" aria-hidden="true" data-tauri-drag-region /> : null}
+      <div className="lv-top-nav-utilities">
+        <button type="button" className="lv-nav-item lv-nav-search lv-tip-host" aria-label="検索" aria-keyshortcuts="Control+K Meta+K"
+          data-titlebar-search onClick={onSearch}>
+          <SearchIcon size={17} />
+          <HoverTip>検索 (Ctrl+K)</HoverTip>
+        </button>
+        <NavItem nav="live-midi" label="Live MIDI" icon={LiveMidiIcon} active={false} onClick={openLiveMidi} />
+        <NavItem nav="settings" label="設定" icon={SettingsIcon} active={activeNav === "settings"} onClick={openSettings} />
+      </div>
+    </nav>
+  );
+
   return (
-    <div className="lv-app-frame" data-standard-title-bar={standardTitleBar || undefined} data-sidebar-collapsed={collapsed}>
-      {standardTitleBar ? null : <TitleBar onSearch={onSearch} />}
+    <div className="lv-app-frame" data-standard-title-bar={standardTitleBar || undefined}>
+      {standardTitleBar ? (
+        <div className="lv-native-navigation"><TitleBarBrand />{navigation}</div>
+      ) : <TitleBar>{navigation}</TitleBar>}
       <div className="lv-app-body">
-        <aside
-          className="lv-sidebar"
-          aria-label="サイドバー"
-          data-sidebar={collapsed ? "collapsed" : "expanded"}
-          data-sidebar-animating={animating.active || undefined}
-          onTransitionEnd={animating.onTransitionEnd}
-        >
-          <nav ref={navRef} className="lv-sidebar-nav" aria-label="メインメニュー">
-            {/* V432-1 U6: one marker (bar + tint) for the current entry; it slides to the entry that becomes current. */}
-            <span ref={markerRef} className="lv-nav-marker" data-marker-nav={activeNav ?? undefined} hidden={!activeNav} aria-hidden="true" />
-            <NavItem nav="home" label="ホーム" icon={HomeIcon} collapsed={collapsed} active={activeNav === "home"} onClick={() => setView("home")} />
-            <p className="lv-sidebar-heading" role={collapsed ? "separator" : undefined} aria-label={collapsed ? "集める" : undefined}>
-              <span aria-hidden={collapsed || undefined}>集める</span>
-            </p>
-            <NavItem nav="capture" label="取り込む" icon={ImportIcon} collapsed={collapsed} active={activeNav === "capture"} onClick={() => setView("capture")} />
-            <NavItem nav="vault" label="Deck" icon={VaultIcon} collapsed={collapsed} active={activeNav === "vault"} onClick={() => setView("library")} count={vaultCount} />
-            {/* One block for both states so nothing below moves: the heading fades into a rule. */}
-            <p className="lv-sidebar-heading" role={collapsed ? "separator" : undefined} aria-label={collapsed ? "練習" : undefined}>
-              <span aria-hidden={collapsed || undefined}>練習</span>
-            </p>
-            <NavItem nav="voicing-loop" label="Voicing Loop" icon={VoicingLoopIcon} collapsed={collapsed} active={activeNav === "voicing-loop"} onClick={openVoicingLoop} mark="VL" />
-            <NavItem nav="chord-dojo" label="Chord Dojo" icon={ChordDojoIcon} collapsed={collapsed} active={activeNav === "chord-dojo"} onClick={openChordDojo ?? (() => setView("practice"))} mark="CD" />
-            {bassPracticeAvailable ? (
-              <NavItem nav="bass-practice" label="Bass Practice" icon={BassPracticeIcon} collapsed={collapsed} active={activeNav === "bass-practice"} onClick={openBassPractice ?? (() => setView("practice"))} mark="BP" />
-            ) : null}
-            <NavItem nav="custom-drill" label="Custom Drill" icon={PracticeIcon} collapsed={collapsed} active={activeNav === "custom-drill"} onClick={openCustomDrill ?? (() => setView("practice"))} mark="DR" />
-            <div className="lv-sidebar-rule" role="separator" />
-            <NavItem nav="live-midi" label="Live MIDI" icon={LiveMidiIcon} collapsed={collapsed} active={false} onClick={openLiveMidi} />
-
-            <NavItem nav="settings" label="設定" icon={SettingsIcon} collapsed={collapsed} active={activeNav === "settings"} onClick={openSettings} />
-          </nav>
-          <div className="lv-sidebar-footer">
-            <button
-              type="button"
-              className="lv-sidebar-toggle lv-tip-host"
-              onClick={toggleCollapsed}
-              aria-label={collapsed ? "サイドバーを広げる" : "サイドバーを狭める"}
-              aria-expanded={!collapsed}
-              data-sidebar-toggle
-            >
-              <SidebarToggleGlyph collapsed={collapsed} />
-            </button>
-          </div>
-        </aside>
-
         <div className="lv-app-column">
           <header className="lv-app-header">
-            <div className="lv-app-header-leading">
+            <div className="lv-app-header-leading" data-edition={pageKicker?.startsWith("HD–") || undefined} id={view === "song-practice" ? "song-practice-heading" : undefined}>
               {pageKicker && !titleReturn ? (
                 <div className="lv-app-header-name">
                   <span className="lv-kicker lv-app-header-kicker">{pageKicker}</span>
@@ -282,12 +256,12 @@ export function AppShell({
               ) : title}
               {pageSubtitle ? <span className="lv-app-header-subtitle">{pageSubtitle}</span> : null}
               {view === "capture" ? <div id="capture-mode-tabs-host" data-testid="capture-mode-tabs-frame" className="shrink-0" /> : null}
-              {pageNavigation && collapsed ? <div className="lv-header-practice-tabs hidden min-w-0 lg:block">{pageNavigation}</div> : null}
+              {pageNavigation ? <div className="lv-header-practice-tabs hidden min-w-0 lg:block">{pageNavigation}</div> : null}
             </div>
             <div className="lv-app-header-actions" data-global-actions>
               <MidiConnectionButton openSettings={openMidiSettings} />
               <GlobalPreviewSoundSelector copy={copy} />
-              <GlobalBpmField />
+              <GlobalBpmField songPractice={view === "song-practice"} />
               <GlobalMetronomeButton />
               {/* V433 FIX1 §4: 「アプリの音」 (with the level meter) then 「MIDI 鍵盤の音」, then the save mark. */}
               <VolumeBusGroup
@@ -316,131 +290,118 @@ export function AppShell({
               <SaveStatusMark status={saveStatus} copy={copy} />
             </div>
           </header>
-          <ScreenMenuContext.Provider value={setAtModeMenu}>{children}</ScreenMenuContext.Provider>
+          <ScreenMenuContext.Provider value={setAtModeMenu}><EditionContext.Provider value={setEdition}>{children}</EditionContext.Provider></ScreenMenuContext.Provider>
         </div>
       </div>
     </div>
   );
 }
 
+const practiceMarks = {
+  VL: "M3 10a9 9 0 0 1 15-5l2 2m0-5v5h-5M21 14a9 9 0 0 1-15 5l-2-2m0 5v-5h5M9 12h6m-4-3h2m-2 6h2",
+  CD: "M15 17V2M5 8h3M5 13h3M5 18h3",
+  BP: "M5 3v18M10 3v18M14.5 3v18M19 3v18M3 8h18M3 16h18",
+  DR: "M3 4h18v16H3zM9 4v16m6-16v16M3 12h18M5.5 8h1M11.5 16h1M17.5 8h1",
+  SP: "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9l4 .5m6 0 4-.5M5 13l4 .5m6 0 4-.5",
+};
+
 function NavItem({
-  active,
-  collapsed,
-  icon: Icon,
-  label,
-  nav,
-  onClick,
-  mark,
-  count,
+  active, icon: Icon, label, nav, onClick, mark, count,
 }: {
   active: boolean;
-  collapsed: boolean;
   icon: IconComponent;
   label: string;
   nav: string;
   onClick: () => void;
-  mark?: "VL" | "CD" | "BP" | "DR";
+  mark?: "VL" | "CD" | "BP" | "DR" | "SP";
   count?: number;
 }) {
-  // The tooltip is position: fixed (the nav scrolls, so an absolute one would widen it); place it on hover/focus.
-  const placeTooltip = (event: { currentTarget: HTMLButtonElement }) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    event.currentTarget.style.setProperty("--lv-nav-tip-top", `${box.top + box.height / 2}px`);
-  };
   return (
-    <button
-      type="button"
-      className={`lv-nav-item${collapsed ? " lv-tooltip-host" : ""}`}
-      aria-current={active ? "page" : undefined}
-      // P23-09 X1: while narrow the label is the row's accessible name (the visible name is hidden then).
-      aria-label={collapsed ? label : undefined}
-      data-nav={nav}
-      onClick={onClick}
-      onPointerEnter={collapsed ? placeTooltip : undefined}
-      onFocus={collapsed ? placeTooltip : undefined}
-    >
+    <button type="button" className="lv-nav-item lv-tip-host" aria-label={label}
+      aria-current={active ? "page" : undefined} data-nav={nav} onClick={onClick}>
       {mark ? (
         <svg className="lv-nav-mark" data-mark={mark} width={24} height={24} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <rect width="24" height="24" rx="7" />
-          <text x="12" y="15.6" textAnchor="middle">{mark}</text>
+          <path d={practiceMarks[mark]} fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"/>
+          {mark === "CD" && [7, 12, 17].map(y => <ellipse key={y} cx="12" cy={y} rx="3.7" ry="2.2" transform={`rotate(-18 12 ${y})`} fill="currentColor"/>)}
         </svg>
-      ) : <Icon size={19} />}
-      {/* Always rendered so it can fade with the width; icons never move sideways. */}
-      <span className="lv-nav-label" aria-hidden={collapsed || undefined}>{label}</span>
+      ) : <Icon size={18} />}
+      <span className="lv-nav-label">{label}</span>
+      <HoverTip end={nav === "settings"}>{label}</HoverTip>
       {count !== undefined && count > 0 ? <span className="lv-nav-count" aria-hidden="true" data-testid={`nav-${nav}-count`}>{count}</span> : null}
-      {collapsed ? <span aria-hidden="true" className="lv-tooltip lv-tooltip-right">{label}</span> : null}
     </button>
   );
 }
 
-/**
- * True while the sidebar width animates after a toggle or the 1200px auto switch, so tests and
- * screenshots can wait for layout to settle. Never set on first render or with reduced motion.
- */
-function useSidebarAnimating(collapsed: boolean) {
-  const [active, setActive] = useState(false);
-  const previous = useRef(collapsed);
-  useEffect(() => {
-    if (previous.current === collapsed) return undefined;
-    previous.current = collapsed;
-    if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    setActive(true);
-    const fallback = window.setTimeout(() => setActive(false), 500);
-    return () => window.clearTimeout(fallback);
-  }, [collapsed]);
-  const onTransitionEnd = (event: TransitionEvent<HTMLElement>) => {
-    if (event.target === event.currentTarget && event.propertyName === "width") setActive(false);
-  };
-  return { active, onTransitionEnd };
+/** A regular navigation landmark: Tab and activation work normally. Horizontal arrows move focus only. */
+function moveNavigationFocus(event: ReactKeyboardEvent<HTMLElement>) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.nativeEvent.isComposing) return;
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+  const index = buttons.indexOf(event.target as HTMLButtonElement);
+  if (index < 0) return;
+  const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+    : (index + (event.key === "ArrowRight" ? 1 : -1) + buttons.length) % buttons.length;
+  event.preventDefault();
+  buttons[next]?.focus();
 }
 
-/**
- * V432-1 U6: puts the marker on the current entry. It slides (CSS transition) only when the current entry changes;
- * on first paint, after a resize, a fold or a hidden marker it is put in place at once.
- */
+/** One underline follows the active button, without sliding on resize or wrapping. */
 function useNavMarker(
   navRef: RefObject<HTMLElement | null>,
   markerRef: RefObject<HTMLSpanElement | null>,
   activeNav: string | null,
-  collapsed: boolean,
   layoutKey: unknown,
 ) {
-  const placedNav = useRef<string | null>(null);
+  const placed = useRef<string | null>(null);
   const place = useRef((slide: boolean) => {
     const nav = navRef.current;
     const marker = markerRef.current;
-    const key = marker?.dataset.markerNav;
+    const key = marker?.dataset.markerNav ?? null;
     const item = key ? nav?.querySelector<HTMLElement>(`.lv-nav-item[data-nav="${key}"]`) : null;
-    if (!marker || !item) {
-      placedNav.current = null;
+    if (!nav || !marker || !item) {
+      placed.current = null;
       return;
     }
-    const sliding = slide && placedNav.current !== null && placedNav.current !== key;
-    placedNav.current = key ?? null;
+    const sliding = slide && placed.current !== null && placed.current !== key;
+    placed.current = key;
+    const box = item.getBoundingClientRect();
+    const left = box.left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    // Move the two edges on the same easing clock; separately animating width can let
+    // an older wide marker overrun the right-most compact destination mid-transition.
+    const transform = `translateX(${left}px) scaleX(${box.width})`;
+    if (marker.style.transform === transform) return;
     if (!sliding) marker.style.transition = "none";
-    marker.style.transform = `translateY(${item.offsetTop}px)`;
+    marker.style.transform = transform;
     if (!sliding) {
-      void marker.offsetHeight; // commit the jump before the transition comes back
+      void marker.offsetHeight;
       marker.style.transition = "";
     }
   });
   useLayoutEffect(() => place.current(true), [activeNav]);
-  useLayoutEffect(() => place.current(false), [collapsed, layoutKey]);
+  useLayoutEffect(() => place.current(false), [layoutKey]);
   useEffect(() => {
-    const onResize = () => place.current(false);
+    let live = true;
+    const onResize = () => { if (live) place.current(false); };
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(onResize);
+    if (navRef.current) observer?.observe(navRef.current);
+    document.fonts?.ready.then(onResize);
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+    return () => {
+      live = false;
+      observer?.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
+  }, [navRef]);
 }
 
 /** V432-1 U6: the fixture build fades screens in only with ?motion=1, so other specs never measure a fading screen. */
 const SCREEN_ENTER_ENABLED = import.meta.env.VITE_P527_E2E_FIXTURE !== "1"
   || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("motion") === "1");
 
-/** V432-1 U6: when the screen (the current sidebar entry) changes, the content box fades in; it is never re-created. */
+/** V432-1 U6: when the screen (the current navigation entry) changes, the content box fades in; it is never re-created. */
 function useScreenEnter(contentRef: RefObject<HTMLElement | null> | undefined, activeNav: string | null) {
   const previous = useRef(activeNav);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (previous.current === activeNav) return undefined;
     previous.current = activeNav;
     const box = contentRef?.current;
@@ -459,15 +420,6 @@ function useScreenEnter(contentRef: RefObject<HTMLElement | null> | undefined, a
       window.clearTimeout(fallback);
     };
   }, [activeNav, contentRef]);
-}
-
-function SidebarToggleGlyph({ collapsed }: { collapsed: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4.5 5.5h15v13h-15zM9.5 5.5v13" />
-      <path d={collapsed ? "M13 10l2 2-2 2" : "M15 10l-2 2 2 2"} />
-    </svg>
-  );
 }
 
 /**

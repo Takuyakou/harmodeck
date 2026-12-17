@@ -64,12 +64,13 @@ export function workspaceToProgression(base: SavedProgressionBlock, model: Corre
     return entry;
   });
   const contentChanged=!equal(chords,base.chords);
-  const timingChanged=!equal(chords.map(({bar,beat,durationBeats})=>({bar,beat,durationBeats})),base.chords.map(({bar,beat,durationBeats})=>({bar,beat,durationBeats})));
+  // Edits inside the same span must not rewrite source-range/bar metadata (including absent values).
+  const extentChanged = (model.cards[0]?.start ?? 0) !== (original.cards[0]?.start ?? 0) || model.totalBeats !== original.totalBeats;
   return {...base,...(contentChanged?{chords,summaryText:chords.map(c=>c.chord.label).join(' - '),userEdited:true}:{}),
     ...(model.tempo!==undefined?{bpm:model.tempo}:{}),
     ...(model.progressionMemo!==undefined?{memo:model.progressionMemo}:{}),
     ...(model.progressionTags?{tags:model.progressionTags,suppressedAutoTags:model.progressionSuppressedAutoTags ?? base.suppressedAutoTags}:{}),
-    ...(timingChanged?{...(base.sourceStartBeat===undefined?{}:{sourceStartBeat:base.sourceStartBeat+(model.cards[0]?.start??0)-(original.cards[0]?.start??0)}),...(base.sourceEndBeat===undefined?{}:{sourceEndBeat:base.sourceEndBeat+model.totalBeats-original.totalBeats}),startBar:model.cards[0]?.bar,endBar:Math.ceil(model.totalBeats/model.context.meter),lengthBars:Math.ceil((model.totalBeats-(model.cards[0]?.start??0))/model.context.meter)}:{})};
+    ...(extentChanged?{...(base.sourceStartBeat===undefined?{}:{sourceStartBeat:base.sourceStartBeat+(model.cards[0]?.start??0)-(original.cards[0]?.start??0)}),...(base.sourceEndBeat===undefined?{}:{sourceEndBeat:base.sourceEndBeat+model.totalBeats-original.totalBeats}),startBar:model.cards[0]?.bar,endBar:Math.ceil(model.totalBeats/model.context.meter),lengthBars:Math.ceil((model.totalBeats-(model.cards[0]?.start??0))/model.context.meter)}:{})};
 }
 
 export function progressionChanges(base: SavedProgressionBlock, model: CorrectionModel): Partial<SavedProgressionBlock> {

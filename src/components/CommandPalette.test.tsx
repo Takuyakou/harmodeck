@@ -168,6 +168,31 @@ describe("CommandPalette", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("clears and restores the frequent selection and input focus without closing or running a command", async () => {
+    const onClose = vi.fn();
+    const onOpenProgression = vi.fn();
+    await mount(<CommandPalette {...props({ onClose, onOpenProgression })} />);
+    const clear = () => document.querySelector<HTMLButtonElement>('button[aria-label="検索語を消す"]');
+    expect(clear()).toBeNull();
+    expect(input()?.type).toBe("search");
+    await type("s");
+    await keyDown(input(), "ArrowDown");
+    const button = clear();
+    expect(button).not.toBeNull();
+    button?.focus();
+    await act(async () => button?.click());
+    expect(clear()).toBeNull();
+    expect(input()?.value).toBe("");
+    expect(document.activeElement).toBe(input());
+    expect(options().map(option => option.textContent)).toEqual(["ホーム", "Voicing Loop", "Vault で探す"]);
+    expect(selected()).toBe(options()[0]);
+    expect(input()?.getAttribute("aria-activedescendant")).toBe(options()[0]?.id);
+    expect(onOpenProgression).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    await keyDown(input(), "Escape");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("C12 starts with an empty input every time it opens", async () => {
     await mount(<CommandPalette {...props()} />);
     await type("夜");

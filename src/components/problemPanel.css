@@ -210,7 +210,66 @@
   color: var(--lv-accent);
 }
 
-/* P2: the loading screen keeps the logo, the sentence and a thin moving bar. */
+/* R6: the Deck loader is a record sleeve beside one concise live status. The Capture analysis
+   overlay still uses the original centered loader, and recovery panels keep their existing layout. */
+.lv-startup.lv-startup-loading {
+  display: grid;
+  grid-template-columns: auto minmax(0, max-content);
+  align-items: center;
+  justify-content: start;
+  align-content: start;
+  gap: clamp(16px, 3.15vw, 24px);
+  margin-inline: auto;
+  inline-size: min(64vw, 520px);
+  padding-block: clamp(62px, 9vh, 80px) 24px;
+}
+
+.lv-startup-record {
+  display: block;
+  color: var(--lv-accent);
+  inline-size: clamp(82px, 12.8vw, 130px);
+  block-size: auto;
+}
+
+.lv-startup-loading-copy h2 {
+  font-family: var(--lv-font-display, Georgia, serif);
+  font-weight: 700;
+  font-size: clamp(20px, 3.1vw, 25px);
+  line-height: 1.25;
+  color: var(--lv-text);
+}
+
+.lv-startup-loading-copy p {
+  margin-block: 3px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--lv-text-secondary);
+}
+
+.lv-startup-loading-copy .lv-startup-loading-bar {
+  display: block;
+  inline-size: 100%;
+  margin-block: 27px 20px;
+  background: var(--lv-border);
+  border-radius: 0;
+}
+
+.lv-startup-loading-copy .lv-startup-loading-bar > i { border-radius: 0; width: 35%; }
+
+@media (max-width: 900px) {
+  .lv-startup.lv-startup-loading { inline-size: min(100%, 600px); padding-block-start: 82px; }
+}
+
+@media (max-width: 480px) {
+  .lv-startup.lv-startup-loading { padding-block-start: 44px; }
+  .lv-startup-loading-copy .lv-startup-loading-bar { margin-block: 14px 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-startup-loading-copy .lv-startup-loading-bar > i { width: 35%; }
+}
+
+/* Shared thin indeterminate line. No fake percentage. */
 .lv-startup-loading-bar {
   position: relative;
   width: min(280px, 70vw);
@@ -240,5 +299,58 @@
     animation: none;
     left: 0;
     width: 100%;
+  }
+}
+
+/* R6 startup/recovery: separate the cause, current safety state, and next action without changing the row order. */
+:is(.lv-startup, .lv-quarantine-notice) .problem-panel {
+  border-top: 2px solid var(--problem-mark-fg);
+}
+
+.lv-startup .problem-panel-title,
+.lv-size-recovery-title {
+  font-family: var(--lv-font-display, Georgia, serif);
+  overflow-wrap: anywhere;
+}
+
+:is(.lv-startup, .lv-quarantine-notice) .problem-panel-rows,
+.lv-size-recovery .problem-panel-rows {
+  gap: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+
+:is(.lv-startup, .lv-quarantine-notice) .problem-panel-rows > div,
+.lv-size-recovery .problem-panel-rows > div {
+  border-top: 1px solid var(--lv-border);
+  padding-block: 8px;
+}
+
+:is(.lv-startup, .lv-quarantine-notice) .problem-panel-rows > div:last-child,
+.lv-size-recovery .problem-panel-rows > div:last-child {
+  border-bottom: 1px solid var(--lv-border);
+}
+
+.lv-size-recovery[data-tone="warning"] {
+  max-width: none;
+  border-top: 2px solid var(--lv-warning);
+}
+
+.lv-size-recovery-title {
+  color: var(--lv-text);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lv-size-recovery .problem-panel-rows {
+  margin-top: 8px;
+}
+
+@media (max-width: 560px) {
+  :is(.lv-startup, .lv-quarantine-notice) .problem-panel-rows > div,
+  .lv-size-recovery .problem-panel-rows > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
   }
 }

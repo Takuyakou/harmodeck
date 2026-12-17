@@ -18,7 +18,7 @@ async function openMaster(page: Page, options: { master?: (master: ReturnType<ty
  options.master?.(file.master251);
  await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, value), { key: PRACTICE_FILE, value: JSON.stringify(file) });
  await openDojo(page, "midi");
- await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click();
+ await page.getByRole("button", { name: "2-5-1 Master" }).click();
  await expect(page.getByTestId("master251")).toBeVisible();
 }
 
@@ -106,7 +106,7 @@ test("C2: each tab changes the practice and a reload keeps the tab that was chos
  await page.reload();
  await page.locator('[data-nav="chord-dojo"]').click();
  await page.evaluate(async () => { await (window as typeof window & { __p12Midi: { connect: () => Promise<void> } }).__p12Midi.connect(); });
- await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click();
+ await page.getByRole("button", { name: "2-5-1 Master" }).click();
  await expect(page.getByTestId("master251")).toHaveAttribute("data-tab", "test");
 });
 

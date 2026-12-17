@@ -1,0 +1,207 @@
+/* Short windows need the full scroller to reach the last practice link. */
+@media (max-height: 400px) {
+  .dojo .dojo-builtin-page .dojo-builtin-sticky { position: static; }
+}
+
+/* Focus collections share the existing library and return focus. Standard
+   retains its full jump rail when opened from the main card. */
+.dojo .dojo-builtin-page[data-r6-category] .dojo-builtin-sticky { border-bottom:1px solid var(--dojo-border); }
+.dojo .dojo-builtin-page[data-r6-category] .dojo-builtin-head { gap:8px 13px; }
+.dojo .dojo-builtin-page[data-r6-category] .dojo-builtin-head > h1 {
+  display:flex; align-items:center; gap:7px; margin:0; font-size:21px;
+}
+.dojo .dojo-builtin-page[data-r6-category] :is(.dojo-builtin-group,.dojo-jazz-group) { margin-top:8px; }
+.dojo .dojo-builtin-page[data-r6-category] :is(.dojo-builtin-group,.dojo-jazz-group) > h2 { display:block; margin-bottom:5px; }
+.dojo .dojo-builtin-page[data-r6-category] :is(.dojo-builtin-group,.dojo-jazz-group) > h2 small { display:block; }
+.dojo .dojo-builtin-page[data-r6-category] :is(.dojo-builtin-group,.dojo-jazz-group) > .dojo-list { display:grid; gap:6px 12px; }
+.dojo .dojo-builtin-page[data-r6-category] .dojo-card { padding:5px 7px; scroll-margin-top:64px; }
+.dojo .dojo-builtin-page[data-r6-category] .dojo-builtin-title { min-height:24px; }
+@container (min-width:680px) {
+  .dojo .dojo-builtin-page[data-r6-category] :is(.dojo-builtin-group,.dojo-jazz-group) > .dojo-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* R6 catalog: show more actual songs as ruled tracks instead of stacked
+   panels. Controls, full descriptions and all variant choices stay usable. */
+.dojo .dojo-builtin-page .dojo-builtin-head > h1 {
+  display:flex; gap:8px; align-items:center; margin:0;
+  font-family:var(--lv-font-display); font-size:clamp(17px,2.2vw,25px);
+}
+.dojo .dojo-builtin-page .dojo-builtin-head .keys-studio-cover { display:inline-block; }
+.dojo .dojo-builtin-page :is(.dojo-builtin-group,.dojo-jazz-group) > .dojo-list {
+  gap:3px 13px;
+}
+.dojo .dojo-builtin-page :is(.dojo-builtin-group,.dojo-jazz-group) > h2 {
+  margin-block:3px 5px;
+}
+.dojo .dojo-builtin-page :is(.dojo-builtin-group,.dojo-jazz-group) > .dojo-list > :is(.dojo-builtin-card,.dojo-jazz-card) {
+  min-width:0; min-height:0; column-gap:5px; row-gap:2px;
+  padding:4px 4px 5px;
+  border:0; border-bottom:1px solid var(--dojo-border-strong); border-radius:0;
+  background:transparent;
+}
+.dojo .dojo-builtin-page :is(.dojo-builtin-card,.dojo-jazz-card) .dojo-builtin-title {
+  align-items:center; gap:5px; min-height:0;
+}
+.dojo .dojo-builtin-page :is(.dojo-builtin-card,.dojo-jazz-card) .dojo-builtin-title :is(h2,h3) {
+  font-size:13px; margin:0; line-height:1.22; min-width:0; overflow-wrap:anywhere;
+}
+.dojo .dojo-builtin-page :is(.dojo-builtin-card,.dojo-jazz-card) :is(.dojo-builtin-degrees,.dojo-builtin-chords,.dojo-builtin-usage) {
+  margin:0; min-width:0; white-space:normal; overflow:visible; overflow-wrap:anywhere;
+  font-size:11px; line-height:1.26;
+}
+.dojo .dojo-builtin-page .dojo-builtin-card:not(.dojo-original-card):not(:has(.dojo-builtin-ownkey)) {
+  grid-template-columns:minmax(0,max-content) minmax(0,1fr) max-content;
+}
+.dojo .dojo-builtin-page .dojo-builtin-card:not(.dojo-original-card):not(:has(.dojo-builtin-ownkey)) > .dojo-builtin-title {
+  grid-column:1 / 3; grid-row:1; align-self:center;
+}
+.dojo .dojo-builtin-page .dojo-builtin-card:not(.dojo-original-card):not(:has(.dojo-builtin-ownkey)) > .dojo-builtin-actions {
+  grid-column:3; grid-row:1; margin:0; align-self:center;
+}
+.dojo .dojo-builtin-page .dojo-builtin-card:not(.dojo-original-card):not(:has(.dojo-builtin-ownkey)) > .dojo-builtin-degrees {
+  grid-column:1; grid-row:2;
+}
+.dojo .dojo-builtin-page .dojo-builtin-card:not(.dojo-original-card):not(:has(.dojo-builtin-ownkey)) > .dojo-builtin-usage {
+  grid-column:2 / -1; grid-row:2;
+}
+.dojo .dojo-builtin-page .dojo-builtin-card:not(.dojo-original-card):not(:has(.dojo-builtin-ownkey)) > .dojo-builtin-chords {
+  grid-column:1 / -1; grid-row:3;
+}
+.dojo .dojo-builtin-page .dojo-builtin-actions .dojo-card-menu-button { height:20px; min-height:20px; padding:0 5px; }
+.dojo .dojo-builtin-page .dojo-jazz-card { grid-template-columns:minmax(0,1fr) minmax(0,max-content); }
+.dojo .dojo-builtin-page .dojo-jazz-card > .dojo-builtin-title { grid-column:1 / -1; grid-row:1; }
+.dojo .dojo-builtin-page .dojo-jazz-card > .dojo-builtin-degrees { grid-column:1; grid-row:2; align-self:center; }
+.dojo .dojo-builtin-page .dojo-jazz-card > .dojo-builtin-chords { grid-column:1 / -1; grid-row:3; }
+.dojo .dojo-builtin-page .dojo-jazz-card > .dojo-jazz-list-versions { grid-column:2; grid-row:2; min-width:0; max-width:190px; gap:2px; }
+.dojo .dojo-builtin-page .dojo-jazz-list-versions > button {
+  height:auto; min-height:21px; padding:1px 4px; font-size:10px; line-height:1.2;
+}
+@container (min-width:680px) {
+  .dojo .dojo-builtin-page :is(.dojo-builtin-group,.dojo-jazz-group) > .dojo-list {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+}
+@container (max-width:420px) {
+  .dojo .dojo-builtin-page .dojo-jazz-card > .dojo-jazz-list-versions { grid-column:1 / -1; grid-row:4; max-width:none; }
+}
+
+/* The rail selects one real category; it does not scroll past inactive lists. */
+.dojo .dojo-builtin-page .dojo-builtin-jump > button {
+  border-radius:3px; font-weight:500;
+}
+.dojo .dojo-builtin-page .dojo-builtin-jump > button[aria-pressed="true"] {
+  color:var(--lv-accent); border-color:var(--lv-accent); background:var(--lv-accent-soft);
+}
+.dojo .dojo-builtin-page .dojo-builtin-jump > button:focus-visible {
+  outline:2px solid var(--lv-focus); outline-offset:2px;
+}
+.dojo .dojo-builtin-page .dojo-catalogue-footer {
+  margin-top:10px; padding-block:6px; border-top:1px solid var(--dojo-border);
+  font-size:11px; color:var(--lv-text-secondary);
+}
+
+/* Keep the key and genre controls stationary across all eight tabs.
+   Direct category views have their own header. */
+@media (min-width:700px) and (max-width:850px) and (max-height:735px) {
+  .dojo .dojo-builtin-page[data-catalogue-group]:not([data-r6-category]) {
+    --dojo-shelf-inset:20px;
+    padding:8px var(--dojo-shelf-inset) 8px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group]:not([data-r6-category]) .dojo-builtin-sticky {
+    margin:-8px calc(-1 * var(--dojo-shelf-inset)) 2px;
+    padding:8px var(--dojo-shelf-inset) 4px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group]:not([data-r6-category]) .dojo-builtin-key-grid {
+    position:relative;
+    margin-top:4px;
+    padding-inline-start:76px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group]:not([data-r6-category]) .dojo-builtin-key-grid > legend {
+    position:absolute; inset-inline-start:0; top:3px;
+    margin:0; line-height:20px; white-space:nowrap;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group]:not([data-r6-category]) .dojo-builtin-key-grid label > span {
+    min-width:24px; min-height:24px;
+    padding:3px 7px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group]:not([data-r6-category]) .dojo-builtin-jump {
+    margin-top:5px; gap:4px 5px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group]:not([data-r6-category]) .dojo-builtin-jump > button {
+    height:24px; min-height:24px; padding-inline:7px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group="jazz-progressions"]:not([data-r6-category]) .dojo-jazz-group {
+    margin-top:5px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group="jazz-progressions"]:not([data-r6-category]) .dojo-jazz-group > .dojo-list {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 12px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group="jazz-progressions"]:not([data-r6-category]) .dojo-jazz-group > .dojo-list > .dojo-jazz-card {
+    display:flex; flex-wrap:wrap; align-items:baseline; align-content:flex-start;
+    gap:0 4px; padding:1px 32px 1px 4px;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group="jazz-progressions"]:not([data-r6-category]) .dojo-jazz-card > .dojo-builtin-title {
+    flex:0 0 100%;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group="jazz-progressions"]:not([data-r6-category]) .dojo-jazz-card > :is(.dojo-builtin-degrees,.dojo-builtin-chords) {
+    flex:0 1 auto; max-width:100%;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group="jazz-progressions"]:not([data-r6-category]) .dojo-jazz-card > .dojo-jazz-list-versions {
+    order:1; flex:0 1 auto; max-width:100%; margin-inline-start:auto;
+  }
+  .dojo .dojo-builtin-page[data-catalogue-group="jazz-progressions"]:not([data-r6-category]) .dojo-catalogue-footer {
+    margin-top:5px; padding-block:3px;
+  }
+}
+
+/* The compact J-POP list already fits all eight titles. Keep the total within
+   that same initial view by reclaiming surrounding whitespace, not hit areas. */
+@media (min-width:700px) and (max-width:850px) and (max-height:735px) {
+  :root[data-app-skin="paper"] .dojo .dojo-builtin-page[data-catalogue-group="jpop"] { padding-block-end:4px; }
+  :root[data-app-skin="paper"] .dojo .dojo-builtin-page[data-catalogue-group="jpop"] .dojo-builtin-group {
+    margin-top:3px;
+  }
+  :root[data-app-skin="paper"] .dojo .dojo-builtin-page[data-catalogue-group="jpop"] .dojo-builtin-group > h2 {
+    margin-block:2px 3px;
+  }
+  :root[data-app-skin="paper"] .dojo .dojo-builtin-page[data-catalogue-group="jpop"] .dojo-builtin-group > .dojo-list {
+    row-gap:2px;
+  }
+  :root[data-app-skin="paper"] .dojo .dojo-builtin-page[data-catalogue-group="jpop"] .dojo-builtin-group > .dojo-list > .dojo-builtin-card {
+    padding-block:3px 4px;
+  }
+  :root[data-app-skin="paper"] .dojo .dojo-builtin-page[data-catalogue-group="jpop"] .dojo-catalogue-footer {
+    margin-block-start:4px;
+    padding-block:3px;
+  }
+}
+
+/* Preview is a separate in-row action, above the title's full-card hit area. */
+.dojo .dojo-builtin-page :is(.dojo-original-card,.dojo-jazz-card) > .dojo-builtin-title {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) max-content max-content;
+}
+.dojo .dojo-builtin-page button.dojo-listen-row {
+  display:grid; place-items:center;
+  width:24px; min-height:24px; height:24px; padding:0;
+}
+.dojo .dojo-builtin-page button.dojo-listen-row[aria-pressed="true"] {
+  color:var(--lv-accent); border-color:var(--lv-accent); background:var(--lv-accent-soft);
+}
+.dojo .dojo-builtin-page button.dojo-listen-row:focus-visible {
+  outline:2px solid var(--lv-focus); outline-offset:2px;
+}
+
+/* Short shelves already fit 12 Jazz entries. Give the preview its own narrow
+   rail, so the independent 24px target does not make every row taller. */
+@media (min-width:700px) and (max-width:850px) and (max-height:735px) {
+  .dojo .dojo-builtin-page :is(.dojo-jazz-group,.dojo-builtin-group) > .dojo-list > .dojo-jazz-card {
+    padding-inline-end:32px;
+  }
+  .dojo .dojo-builtin-page .dojo-jazz-card > .dojo-builtin-title {
+    grid-template-columns:minmax(0,1fr) max-content;
+  }
+  .dojo .dojo-builtin-page .dojo-jazz-card button.dojo-listen-row {
+    position:absolute; inset-block-start:3px; inset-inline-end:4px; z-index:2;
+  }
+}

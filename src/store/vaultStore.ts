@@ -10,6 +10,7 @@ import {
   type VaultRepository,
 } from "../domain/repository";
 import { MAX_EXTERNAL_VAULT_BYTES } from "../security/intakeBudgets";
+import { appCopy } from "../i18n";
 import {
   analyzeMidi,
   annotateVoiceRolesV2,
@@ -64,6 +65,14 @@ import {
   type PendingIdeaDeletion,
   type PendingProgressionBlockDeletion,
 } from "../domain/undoDeletion";
+
+/** Fixed recovery failure shared by the store and its inline presentation. */
+export const SIZE_RECOVERY_SAVE_FAILURE_MESSAGE =
+  "Deckを縮小保存できませんでした。元の読み取り専用データは変更されていません。";
+
+/** Public autosave notice: filesystem details may contain private local paths. */
+export const VAULT_AUTOSAVE_FAILURE_MESSAGE =
+  "保存できませんでした。変更は画面に残っています。保存先を確認してください。";
 
 export type LoadStatus =
   | "idle"
@@ -163,6 +172,14 @@ export interface ProgressionSaveMetadata {
   removedBars?: readonly BeatRange[];
 }
 
+export type CaptureIdeaCommitResult =
+  | { ok: true; ideaId: string; blockId: string }
+  | { ok: false; reason: "invalid" | "blocked" | "busy" | "persistence"; message: string };
+
+export type ProgressionOverwriteResult =
+  | { ok: true; block: SavedProgressionBlock }
+  | { ok: false; message: string };
+
 export type VaultMutationResult = boolean | "pending";
 
 /** V433 U20: one idea the batch save made, with the time it was made (the undo's "was it changed?" test). */
@@ -199,6 +216,8 @@ export interface VaultStoreState {
   error?: string;
   initialize: () => Promise<void>;
   createIdeaFromDraft: (draft: SongIdeaDraft) => string | undefined;
+  /** Explicit Capture leave only: the caller owns a fresh UUID and reuses it on rejection. */
+  commitCaptureIdea: (draft: SongIdeaDraft, attemptId: string) => Promise<CaptureIdeaCommitResult>;
   createIdeaFromTextProgression: (draft: TextProgressionIdeaDraft) => string | undefined;
   /**
    * V433 U20: N progressions read from one text batch, added in one Deck change. Nothing is added when
@@ -231,6 +250,13 @@ export interface VaultStoreState {
     blockId: string,
     changes: Partial<SavedProgressionBlock>,
   ) => VaultMutationResult;
+  /** Explicit editor overwrite only: do not acknowledge or publish until the file actually commits. */
+  commitProgressionOverwrite: (
+    ideaId: string,
+    blockId: string,
+    base: SavedProgressionBlock,
+    changes: Partial<SavedProgressionBlock>,
+  ) => Promise<ProgressionOverwriteResult>;
   /** P26 C5 R18: one-level folders. Empty/duplicate names are refused; a delete returns its blocks to 未分類. */
   createFolder: (name: string) => { ok: true; id: string } | { ok: false; reason: "empty" | "duplicate" | "readonly" };
   renameFolder: (id: string, name: string) => { ok: true } | { ok: false; reason: "empty" | "duplicate" | "missing" | "readonly" };
@@ -255,7 +281,7 @@ export interface VaultStoreState {
   refreshBackups: () => Promise<void>;
   exportVault: (path: string) => Promise<boolean>;
   importVault: (path: string, mode: VaultImportMode) => Promise<boolean>;
-  restoreBackup: (backupName: string) => Promise<void>;
+  restoreBackup: (backupName: string, options?: { failureOwner: "settings-dialog" }) => Promise<boolean>;
   flush: () => Promise<void>;
 }
 
@@ -277,7 +303,33 @@ export function createVaultStore(
   let savedRevision = 0;
   let vaultGeneration = 0;
   let activeFlush: { generation: number; promise: Promise<void> } | undefined;
+  let editorOverwriteInProgress = false;
+  let stagedEditorOverwrite: {
+    ideaId: string; blockId: string; changes: Partial<SavedProgressionBlock>; updatedAt: string;
+  } | undefined;
+  const getBlock = (vault: VaultFile, ideaId: string, blockId: string) =>
+    vault.ideas.find((idea) => idea.id === ideaId)?.progressionBlocks?.find((block) => block.id === blockId);
+  // Vault payloads are JSON. Key ordering after a deserialize is not an edit.
+  const canonicalField = (value: unknown) => JSON.stringify(value, (_key, item: unknown) => {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) return item;
+    return Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right)));
+  });
+  const sameField = (a: unknown, b: unknown) => Object.is(a, b) || canonicalField(a) === canonicalField(b);
+  const mergeEditorPatch = (vault: VaultFile, patch: NonNullable<typeof stagedEditorOverwrite>): VaultFile => ({
+    ...vault,
+    ideas: vault.ideas.map((idea) => idea.id !== patch.ideaId ? idea : {
+      ...idea,
+      updatedAt: idea.updatedAt > patch.updatedAt ? idea.updatedAt : patch.updatedAt,
+      progressionBlocks: (idea.progressionBlocks ?? []).map((block) => block.id !== patch.blockId ? block : {
+        ...block, ...patch.changes, id: block.id, updatedAt: patch.updatedAt,
+      }),
+    }),
+  });
   let activeRecoveryCommit: Promise<void> | undefined;
+  let captureAttemptInProgress = false;
+  // While saving the staged snapshot, ordinary edits must leave enough room for it.
+  // The staged row never enters the normal optimistic store or its retry queue.
+  let stagedCaptureIdea: SongIdea | undefined;
   // review #34: initialize / import / restore run one after another, so two of them never
   // share the temp file or let the screen show one result while the disk holds the other.
   let vaultOperation: Promise<unknown> = Promise.resolve();
@@ -324,6 +376,84 @@ export function createVaultStore(
       });
     }
 
+    function materializeIdea(draft: SongIdeaDraft, trimmedTitle: string, id: string): SongIdea {
+      const createdAt = now().toISOString();
+      const status = draft.status ?? "idea";
+      const sourceAssetId = draft.progressionMetadata?.sourcePath
+        ? idFactory()
+        : draft.progressionAnalysis?.sourceAssetId;
+      const progressionAnalysis = sourceAssetId
+        ? { ...draft.progressionAnalysis, sourceAssetId } as MidiProgressionAnalysis
+        : draft.progressionAnalysis;
+      const progressionBlock = draft.progressionBlock
+        ? toSavedProgressionBlock(draft.progressionBlock, progressionAnalysis, {
+            idFactory,
+            now,
+            ...voicingSourceContext(get().analysis, draft.progressionAnalysis),
+          }, draft.progressionMetadata)
+        : undefined;
+      // P23-33: when the analysis had no key, the key resolved at the save boundary is the block's key
+      // too, so the display and the save agree. An analysis-detected key is never replaced.
+      const draftKeyState = draft.key === undefined ? undefined : confirmedTextProgressionKeyState(draft.key);
+      const keyedBlock = progressionBlock !== undefined && progressionBlock.detectedKey === undefined
+        && draftKeyState?.kind === "confirmed"
+        ? { ...progressionBlock, detectedKey: draftKeyState.key }
+        : progressionBlock;
+      return {
+        id,
+        title: trimmedTitle.slice(0, 80),
+        ...(draft.bpm && progressionAnalysis?.tempoDiagnostics?.provenance !== "SMF_DEFAULT"
+          ? { bpm: draft.bpm } : {}),
+        ...(draft.key ? { key: draft.key } : {}),
+        ...(draft.genre ? { genre: draft.genre } : {}),
+        moods: draft.moods ?? [],
+        status,
+        nextAction: { text: draft.nextAction ?? "", updatedAt: createdAt },
+        chordMemo: draft.chordMemo ?? "",
+        references: [],
+        assets: draft.progressionMetadata?.sourcePath && sourceAssetId
+          ? [{ id: sourceAssetId, type: "midi", path: draft.progressionMetadata.sourcePath }]
+          : [],
+        progressionBlocks: keyedBlock ? [keyedBlock] : [],
+        statusHistory: [{ status, at: createdAt }],
+        createdAt,
+        updatedAt: createdAt,
+      };
+    }
+
+    type CaptureCommitFailure = Extract<CaptureIdeaCommitResult, { ok: false }>;
+    const captureFailure = (reason: CaptureCommitFailure["reason"], message: string): CaptureCommitFailure =>
+      ({ ok: false, reason, message });
+    const captureBusy = () => captureFailure("busy", "Deckの保存処理中です。完了後にもう一度お試しください。");
+
+    function prepareBudgetedVault(
+      vault: VaultFile,
+      validate: (candidate: VaultFile) => void,
+      sourceBasslineFallback?: { omit: (candidate: VaultFile) => VaultFile; confirm: () => boolean },
+    ): { ok: true; vault: VaultFile } | { ok: false; message: string; notify: boolean } {
+      const budgetError = (error: unknown) => error instanceof VaultRepositoryError && error.kind === "vault-too-large"
+        ? vaultBudgetMessage()
+        : error instanceof Error ? error.message : vaultBudgetMessage();
+      try {
+        validate(vault);
+        return { ok: true, vault };
+      } catch (error) {
+        if (!(error instanceof VaultRepositoryError) || error.kind !== "vault-too-large" || !sourceBasslineFallback) {
+          return { ok: false, message: budgetError(error), notify: true };
+        }
+        const withoutSourceBassline = sourceBasslineFallback.omit(vault);
+        try {
+          validate(withoutSourceBassline);
+        } catch {
+          return { ok: false, message: vaultBudgetMessage(), notify: true };
+        }
+        if (!sourceBasslineFallback.confirm()) {
+          return { ok: false, message: "元ベースラインを外した保存はキャンセルされました。", notify: false };
+        }
+        return { ok: true, vault: withoutSourceBassline };
+      }
+    }
+
     function applyVaultChange(
       mutator: (vault: VaultFile) => VaultFile,
       allowSizeRecoveryShrink?: false,
@@ -362,37 +492,36 @@ export function createVaultStore(
         return false;
       }
 
-      let vault = mutator(currentVault(state));
-      try {
-        assertVaultCandidateSerializedBudget(vault);
-      } catch (error) {
-        if (!(error instanceof VaultRepositoryError)
-          || error.kind !== "vault-too-large"
-          || !sourceBasslineFallback) {
-          const message = error instanceof VaultRepositoryError && error.kind === "vault-too-large"
-            ? vaultBudgetMessage()
-            : error instanceof Error ? error.message : vaultBudgetMessage();
-          set({ error: message });
-          onPersistenceError?.(message);
-          return false;
-        }
-        const withoutSourceBassline = sourceBasslineFallback.omit(vault);
-        try {
-          assertVaultCandidateSerializedBudget(withoutSourceBassline);
-        } catch {
-          const message = vaultBudgetMessage();
-          set({ error: message });
-          onPersistenceError?.(message);
-          return false;
-        }
-        if (!sourceBasslineFallback.confirm()) {
-          set({
-            error: "元ベースラインを外した保存はキャンセルされました。",
-          });
-          return false;
-        }
-        vault = withoutSourceBassline;
+      const check = prepareBudgetedVault(
+        mutator(currentVault(state)),
+        (candidate) => {
+          const staged = stagedCaptureIdea;
+          if (staged && candidate.ideas.some((idea) => idea.id === staged.id)) {
+            throw new Error(captureBusy().message);
+          }
+          const withCapture = staged ? { ...candidate, ideas: [...candidate.ideas, staged] } : candidate;
+          const patch = stagedEditorOverwrite;
+          if (patch) {
+            const before = getBlock(currentVault(state), patch.ideaId, patch.blockId);
+            const after = getBlock(candidate, patch.ideaId, patch.blockId);
+            if (!before || !after || Object.keys(patch.changes).some((key) => {
+              const field = key as keyof SavedProgressionBlock;
+              return !sameField(before[field], after[field]);
+            })) {
+              throw new Error("この進行を保存しています。完了してから、もう一度お試しください。");
+            }
+          }
+          assertVaultCandidateSerializedBudget(withCapture);
+          if (patch) assertVaultCandidateSerializedBudget(mergeEditorPatch(withCapture, patch));
+        },
+        sourceBasslineFallback,
+      );
+      if (!check.ok) {
+        set({ error: check.message });
+        if (check.notify) onPersistenceError?.(check.message);
+        return false;
       }
+      const { vault } = check;
       if (state.sizeRecovery) {
         const generation = vaultGeneration;
         set({ saving: true, error: undefined });
@@ -418,7 +547,7 @@ export function createVaultStore(
             if (generation !== vaultGeneration) return;
             set({
               saving: false,
-              error: sizeRecoveryMessage("save-failed"),
+              error: SIZE_RECOVERY_SAVE_FAILURE_MESSAGE,
             });
           }
         })();
@@ -509,49 +638,9 @@ export function createVaultStore(
           return undefined;
         }
 
-        const createdAt = now().toISOString();
-        const status = draft.status ?? "idea";
         const id = idFactory();
-        const sourceAssetId = draft.progressionMetadata?.sourcePath
-          ? idFactory()
-          : draft.progressionAnalysis?.sourceAssetId;
-        const progressionAnalysis = sourceAssetId
-          ? { ...draft.progressionAnalysis, sourceAssetId } as MidiProgressionAnalysis
-          : draft.progressionAnalysis;
-        const progressionBlock = draft.progressionBlock
-          ? toSavedProgressionBlock(draft.progressionBlock, progressionAnalysis, {
-              idFactory,
-              now,
-              ...voicingSourceContext(get().analysis, draft.progressionAnalysis),
-            }, draft.progressionMetadata)
-          : undefined;
-        // P23-33: when the analysis had no key, the key resolved at the save boundary is the block's key
-        // too, so the display and the save agree. An analysis-detected key is never replaced.
-        const draftKeyState = draft.key === undefined ? undefined : confirmedTextProgressionKeyState(draft.key);
-        const keyedBlock = progressionBlock !== undefined && progressionBlock.detectedKey === undefined
-          && draftKeyState?.kind === "confirmed"
-          ? { ...progressionBlock, detectedKey: draftKeyState.key }
-          : progressionBlock;
-        const idea: SongIdea = {
-          id,
-          title: trimmedTitle.slice(0, 80),
-          ...(draft.bpm && progressionAnalysis?.tempoDiagnostics?.provenance !== "SMF_DEFAULT"
-            ? { bpm: draft.bpm } : {}),
-          ...(draft.key ? { key: draft.key } : {}),
-          ...(draft.genre ? { genre: draft.genre } : {}),
-          moods: draft.moods ?? [],
-          status,
-          nextAction: { text: draft.nextAction ?? "", updatedAt: createdAt },
-          chordMemo: draft.chordMemo ?? "",
-          references: [],
-          assets: draft.progressionMetadata?.sourcePath && sourceAssetId
-            ? [{ id: sourceAssetId, type: "midi", path: draft.progressionMetadata.sourcePath }]
-            : [],
-          progressionBlocks: keyedBlock ? [keyedBlock] : [],
-          statusHistory: [{ status, at: createdAt }],
-          createdAt,
-          updatedAt: createdAt,
-        };
+        const idea = materializeIdea(draft, trimmedTitle, id);
+        const progressionBlock = idea.progressionBlocks?.[0];
 
         const applied = applyVaultChange(
           (vault) => ({
@@ -568,6 +657,89 @@ export function createVaultStore(
           draft.progressionMetadata?.onPersistenceError,
         );
         return applied ? id : undefined;
+      },
+
+      async commitCaptureIdea(draft, attemptId) {
+        const title = draft.title.trim();
+        if (!title || !draft.progressionBlock || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(attemptId)) {
+          return captureFailure("invalid", "保存する進行の名前または範囲を確認してください。");
+        }
+        if (captureAttemptInProgress) return captureBusy();
+        captureAttemptInProgress = true;
+        const expectedGeneration = vaultGeneration;
+        try {
+          return await serialVaultOperation(async () => {
+            // Do not write a second temp file while a normal debounce write is still in flight.
+            const previous = activeFlush;
+            if (previous) await previous.promise;
+            if (activeFlush && activeFlush !== previous) return captureBusy();
+            const state = get();
+            if (expectedGeneration !== vaultGeneration || state.loadStatus !== "ready") {
+              return captureFailure("blocked", "Deckの状態が変わりました。保存範囲を確認してから、もう一度お試しください。");
+            }
+            if (state.quarantine.length) return captureFailure("blocked", quarantineReadonlyMessage("mutation"));
+            if (state.sizeRecovery) return captureFailure("blocked", sizeRecoveryMessage("readonly"));
+            if (state.ideas.some((idea) => idea.id === attemptId)) {
+              return captureFailure("invalid", "この保存はすでに反映されています。");
+            }
+            const idea = materializeIdea(draft, title, attemptId);
+            const block = idea.progressionBlocks?.[0];
+            if (!block) return captureFailure("invalid", "保存できる進行がありません。");
+            const current = currentVault(state);
+            const check = prepareBudgetedVault(
+              { ...current, ideas: [...current.ideas, idea] },
+              assertVaultCandidateSerializedBudget,
+              block.sourceBassline && draft.progressionMetadata?.confirmSourceBasslineOmission
+                ? {
+                    omit: (vault) => omitSourceBasslineFromBlock(vault, attemptId, block.id),
+                    confirm: draft.progressionMetadata.confirmSourceBasslineOmission,
+                  }
+                : undefined,
+            );
+            if (!check.ok) return captureFailure("invalid", check.message);
+            const committedIdea = check.vault.ideas[check.vault.ideas.length - 1]!;
+            const revisionToSave = changeRevision;
+            clearSaveTimer();
+            stagedCaptureIdea = committedIdea;
+            // Share the normal flush barrier, not its error-swallowing result or retry queue.
+            // Install it before notifying subscribers to avoid a re-entrant second write.
+            const write = Promise.resolve().then(async (): Promise<CaptureIdeaCommitResult> => {
+              try {
+                await options.repository.save(check.vault);
+              } catch (error) {
+                const message = errorText(error, "Deckを保存できませんでした。");
+                stagedCaptureIdea = undefined;
+                // No optimistic Capture row was published. Its owning form shows this reply;
+                // the shared error field is reserved for ordinary/background saves.
+                set({ saving: false });
+                return captureFailure("persistence", message);
+              }
+              stagedCaptureIdea = undefined;
+              savedRevision = Math.max(savedRevision, revisionToSave);
+              set((latest) => ({
+                ideas: [...latest.ideas, committedIdea],
+                unsaved: changeRevision > savedRevision,
+                saving: false,
+                lastSavedAt: now().toISOString(),
+              }));
+              return { ok: true, ideaId: attemptId, blockId: block.id };
+            });
+            const active = { generation: expectedGeneration, promise: write.then(() => undefined) };
+            activeFlush = active;
+            set({ saving: true, error: undefined });
+            try {
+              return await write;
+            } finally {
+              if (activeFlush === active) activeFlush = undefined;
+              // Only independent optimistic edits are eligible for ordinary background persistence.
+              if (changeRevision > savedRevision) scheduleSave();
+            }
+          });
+        } catch (error) {
+          return captureFailure("persistence", errorText(error, "Deckを保存できませんでした。"));
+        } finally {
+          captureAttemptInProgress = false;
+        }
       },
 
       createIdeaFromTextProgression(draft) {
@@ -831,6 +1003,83 @@ export function createVaultStore(
               }
             : entry),
         }), true);
+      },
+
+      async commitProgressionOverwrite(ideaId, blockId, base, changes) {
+        const fail = (message: string): ProgressionOverwriteResult => ({ ok: false, message });
+        if (editorOverwriteInProgress) return fail("この進行を保存しています。");
+        if (Object.prototype.hasOwnProperty.call(changes, "sourceBassline")) {
+          return fail("保存済みの元ベースラインは変更できません。");
+        }
+        editorOverwriteInProgress = true;
+        const expectedGeneration = vaultGeneration;
+        try {
+          return await serialVaultOperation(async () => {
+            if (activeRecoveryCommit) await activeRecoveryCommit;
+            const previous = activeFlush;
+            if (previous) await previous.promise;
+            if (activeFlush && activeFlush !== previous) return fail("Deckを保存しています。完了してからお試しください。");
+            const state = get();
+            if (expectedGeneration !== vaultGeneration || state.loadStatus !== "ready") {
+              return fail("Deckの状態が変わりました。もう一度お試しください。");
+            }
+            if (state.quarantine.length) return fail(quarantineReadonlyMessage("mutation"));
+            // A formerly permitted shrink may end size recovery, but only after the
+            // smaller file passes the same byte budget and is acknowledged.
+            const recoveringSize = state.sizeRecovery;
+            const before = currentVault(state);
+            const existing = getBlock(before, ideaId, blockId);
+            if (!existing || base.id !== blockId) return fail("元の進行を見つけられませんでした。");
+            if (Object.keys(changes).some((key) => {
+              const field = key as keyof SavedProgressionBlock;
+              return !sameField(base[field], existing[field]);
+            })) return fail("同じ進行に別の変更がありました。編集中の内容は残っています。");
+            const patch = {
+              ideaId, blockId, updatedAt: now().toISOString(),
+              changes: changes.chords ? { ...changes, chords: persistChordEvents(changes.chords, idFactory) } : changes,
+            };
+            const check = prepareBudgetedVault(mergeEditorPatch(before, patch), assertVaultCandidateSerializedBudget);
+            if (!check.ok) return fail(check.message);
+            const revisionToSave = changeRevision;
+            clearSaveTimer();
+            stagedEditorOverwrite = patch;
+            const write = Promise.resolve().then(async (): Promise<ProgressionOverwriteResult> => {
+              try {
+                await options.repository.save(check.vault);
+              } catch (error) {
+                set({ saving: false });
+                return fail(errorText(error, "Deckを保存できませんでした。"));
+              }
+              const latest = mergeEditorPatch(currentVault(get()), patch);
+              const block = getBlock(latest, ideaId, blockId);
+              if (!block) {
+                set({ saving: false });
+                return fail("元の進行を見つけられませんでした。");
+              }
+              savedRevision = Math.max(savedRevision, revisionToSave);
+              stagedEditorOverwrite = undefined;
+              set({
+                ideas: latest.ideas, unsaved: changeRevision > savedRevision, saving: false, lastSavedAt: now().toISOString(),
+                ...(recoveringSize ? { sizeRecovery: false, vaultEpoch: get().vaultEpoch + 1 } : {}),
+              });
+              return { ok: true, block };
+            });
+            const active = { generation: expectedGeneration, promise: write.then(() => undefined) };
+            activeFlush = active;
+            set({ saving: true, error: undefined });
+            try {
+              return await write;
+            } finally {
+              stagedEditorOverwrite = undefined;
+              if (activeFlush === active) activeFlush = undefined;
+              if (changeRevision > savedRevision) scheduleSave();
+            }
+          });
+        } catch (error) {
+          return fail(errorText(error, "Deckを保存できませんでした。"));
+        } finally {
+          editorOverwriteInProgress = false;
+        }
       },
 
       createFolder(name) {
@@ -1109,16 +1358,14 @@ export function createVaultStore(
           setVault(result.vault, result.quarantine, result.sizeRecovery ?? false);
           await get().refreshBackups();
           return true;
-        } catch (error) {
-          set({
-            loadStatus: loadStatusBefore,
-            error: errorText(error, "Deckを読み込めませんでした（バックアップファイル）。"),
-          });
+        } catch {
+          // Parser/FS exceptions may carry source bytes or a private file path.
+          set({ loadStatus: loadStatusBefore, error: appCopy.ja.settingsUi.importFailed });
           return false;
         }
       }); },
 
-      restoreBackup(backupName) { return serialVaultOperation(async () => {
+      restoreBackup(backupName, restoreOptions) { return serialVaultOperation(async () => {
         await get().flush();
         // V434-R1 H-21: a failed restore leaves the vault that was already loaded alone, including its status.
         const loadStatusBefore = get().loadStatus;
@@ -1127,11 +1374,14 @@ export function createVaultStore(
           const result = await options.repository.restore(backupName);
           setVault(result.vault, result.quarantine, result.sizeRecovery ?? false);
           await get().refreshBackups();
-        } catch (error) {
-          set({
-            loadStatus: loadStatusBefore,
-            error: errorText(error, "バックアップを復元できませんでした。"),
-          });
+          return true;
+        } catch {
+          // Restore diagnostics can include backup bytes. Settings owns its
+          // inline message; other callers still receive a fixed shared error.
+          set(restoreOptions?.failureOwner === "settings-dialog"
+            ? { loadStatus: loadStatusBefore }
+            : { loadStatus: loadStatusBefore, error: "バックアップを復元できませんでした。" });
+          return false;
         }
       }); },
 
@@ -1166,14 +1416,9 @@ export function createVaultStore(
               saving: false,
               lastSavedAt: now().toISOString(),
             });
-          } catch (error) {
+          } catch {
             if (generationToSave !== vaultGeneration) return;
-            set({
-              saving: false,
-              unsaved: true,
-              error:
-                error instanceof Error ? error.message : "Deckを保存できませんでした。",
-            });
+            set({ saving: false, unsaved: true, error: VAULT_AUTOSAVE_FAILURE_MESSAGE });
           }
         })();
         const active = { generation: generationToSave, promise: flush };
@@ -1263,10 +1508,9 @@ function unsavedBeforeTransferMessage(kind: "export" | "import", cause: string |
 }
 
 function sizeRecoveryMessage(
-  kind: "readonly" | "saving" | "save-failed" | "export" | "import",
+  kind: "readonly" | "saving" | "export" | "import",
 ): string {
   if (kind === "saving") return "Deckの縮小保存中です。完了後にもう一度お試しください。";
-  if (kind === "save-failed") return "Deckを縮小保存できませんでした。元の読み取り専用データは変更されていません。";
   if (kind === "export") return "16 MiB未満へ縮小するまでDeckを書き出せません。";
   if (kind === "import") return "16 MiB未満へ縮小するまでDeckを読み込めません。";
   return "このDeckは上限超過のため読み取り専用です。削除または内容の縮小で16 MiB未満にしてください。";

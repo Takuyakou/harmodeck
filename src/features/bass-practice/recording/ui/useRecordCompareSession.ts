@@ -37,6 +37,7 @@ export interface RecordCompareSession {
   playTarget(): void;
   playTake(): void;
   playbackEnded(): void;
+  endPlaybackIfActive(): void;
   retake(): void;
   discard(): void;
   keep(context?: KeepContext): Promise<string | undefined>;
@@ -114,6 +115,12 @@ export function useRecordCompareSession(
     },
     playbackEnded() {
       withController((controller) => controller.playbackEnded());
+    },
+    endPlaybackIfActive() {
+      withController((controller) => {
+        const { status } = controller.getState();
+        if (status === "playing-target" || status === "playing-take") controller.playbackEnded();
+      });
     },
     retake() {
       withController((controller) => controller.retake());

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openTextCapture, chooseTextSetting } from "./helpers/app";
-import { openDojo } from "./helpers/p12";
+import { openDojo, selectDojoCategory } from "./helpers/p12";
 import { practiceFromVault } from "./helpers/practice";
 
 /** P23-04: chord names with ♯ ♭, degrees in one form (Ⅱm7), and the large name with its kind at 0.8×. */
@@ -68,6 +68,7 @@ test("Voicing Loop draws the current chord's kind at 0.8× of the root", async (
 test("Chord Dojo practice cards show degrees with the Roman numeral glyphs", async ({ page }) => {
   await openDojo(page, "no-midi");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+  await selectDojoCategory(page, "jpop");
   await page.locator(".dojo-builtin-card").filter({ has: page.getByRole("heading", { name: "王道進行", exact: true }) })
     .getByRole("button", { name: / を練習する$/ }).click();
   await expect(page.locator(".dojo-chord-cards > button")).toHaveCount(4);
@@ -80,6 +81,7 @@ test("Chord Dojo practice cards show degrees with the Roman numeral glyphs", asy
 async function openOudou(page: Page) {
   await openDojo(page, "no-midi");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+  await selectDojoCategory(page, "jpop");
   await page.locator(".dojo-builtin-card").filter({ has: page.getByRole("heading", { name: "王道進行", exact: true }) })
     .getByRole("button", { name: / を練習する$/ }).click();
   await expect(page.locator(".dojo-chord-cards > button")).toHaveCount(4);

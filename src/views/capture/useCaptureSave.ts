@@ -1,7 +1,8 @@
 import { useState, type MutableRefObject } from "react";
 import type { ToastFn } from "../../components/notifications";
 import { buildCorrectionEvents } from "../../domain/midi";
-import { resolveImportKey } from "../../domain/importKeyResolution";import {
+import { resolveImportKey } from "../../domain/importKeyResolution";
+import {
   buildProgressionSaveFeedbackEvent,
   type CorrectionPropagationFeedbackEvent,
   type PersistedAnalysisFeedbackEvent,
@@ -14,7 +15,7 @@ import type { MidiProgressionAnalysis, ProgressionBlockCandidate, Status } from 
 import type { AppCopy } from "../../i18n";
 import { appendAnalysisFeedback } from "../../storage/analysisFeedbackStorage";
 import { appendLabelCorrectionLogs } from "../../storage/labelCorrectionLogStorage";
-import type { AnalysisState, ProgressionSaveMetadata } from "../../store/vaultStore";
+import type { AnalysisState, CaptureIdeaCommitResult, ProgressionSaveMetadata, SongIdeaDraft } from "../../store/vaultStore";
 
 type CreateIdeaFromDraft = (draft: {
   title: string;
@@ -27,6 +28,14 @@ type CreateIdeaFromDraft = (draft: {
   progressionAnalysis?: MidiProgressionAnalysis;
   progressionMetadata?: ProgressionSaveMetadata;
 }, options?: { stayOnCapture?: boolean }) => string | undefined;
+
+interface NewCaptureSaveOptions {
+  stayOnCapture?: boolean;
+  bpm?: number;
+  memoNote?: string;
+  removedBars?: readonly BeatRange[];
+  silent?: boolean;
+}
 
 type AppendBlockToIdea = (
   ideaId: string,
@@ -70,7 +79,7 @@ export function useCaptureSave({
       setToast(message, "error");
     });
   }
-  function saveNew(
+  function newSave(
     candidate: ProgressionBlockCandidate,
     title: string,
     nextAction: string,
@@ -80,25 +89,17 @@ export function useCaptureSave({
     propagationEvents: readonly CorrectionPropagationFeedbackEvent[],
     userEditedOverride?: boolean,
     sourceBassline?: SourceBasslineSnapshotV1,
-    options?: { stayOnCapture?: boolean; bpm?: number; memoNote?: string; removedBars?: readonly BeatRange[]; silent?: boolean },
-  ): string | undefined {
-    // The new idea's id (P10.2 addendum 2: saving by section adds the rest to it), or undefined.
-    setPersistenceError(undefined);
+    options?: NewCaptureSaveOptions,
+  ) {
     const removedBars = options?.removedBars ?? [];
-    const corrections = correctionEvents(original, candidate, editable, removedBars);
     const userEdited = userEditedOverride ?? hasProgressionEdits(editable);
-    // The workspace stays on the capture screen after saving; the old screen's call is unchanged.
-    const navigation = options?.stayOnCapture ? { stayOnCapture: true } : undefined;
-    const create = (draft: Parameters<CreateIdeaFromDraft>[0]) => navigation ? createIdeaFromDraft(draft, navigation) : createIdeaFromDraft(draft);
-    // P23-33: a MIDI analysis keeps the key it detected; only when it has none does the save boundary
-    // resolve one from the chords being saved (the same rule the text imports use).
     const keyDecision = resolveImportKey({
       existingKey: analysis.result?.detectedKey,
       chords: candidate.chords.map(event => event.chord),
     });
-    const id = create({
+    const draft = {
       title,
-      status: "idea",
+      status: "idea" as const,
       bpm: options?.bpm ?? (analysis.result?.tempoDiagnostics?.provenance === "SMF_DEFAULT"
         ? undefined : analysis.result?.bpm),
       key: keyDecision.key,
@@ -106,28 +107,51 @@ export function useCaptureSave({
       nextAction,
       progressionBlock: candidate,
       progressionAnalysis: withTempo(analysis.result, options?.bpm),
-      progressionMetadata: { sourcePath, userEdited, userVerified, onPersistenceError: announcePersistenceError, ...(options?.memoNote ? { memoNote: options.memoNote } : {}), ...(removedBars.length ? { removedBars } : {}), ...(sourceBassline ? { sourceBassline, confirmSourceBasslineOmission: confirmAggregateSourceBasslineOmission } : {}) },
-    });
-    if (id) {
+      progressionMetadata: { sourcePath, userEdited, userVerified, ...(options?.memoNote ? { memoNote: options.memoNote } : {}), ...(removedBars.length ? { removedBars } : {}), ...(sourceBassline ? { sourceBassline } : {}) },
+    };
+    const record = () => {
       persistCorrectionEvents([
-        ...corrections,
+        ...correctionEvents(original, candidate, editable, removedBars),
         ...propagationEvents,
-        ...progressionSaveFeedback(
-          original,
-          candidate,
-          editable,
-          userEdited,
-          userVerified,
-          removedBars,
-        ),
+        ...progressionSaveFeedback(original, candidate, editable, userEdited, userVerified, removedBars),
       ]);
       persistLabelCorrectionLogs(original, editable, removedBars);
-      // V433 U19: a quick save has its own notice (the saved name and 「開く」), so the screen keeps quiet.
+    };
+    return { draft, record };
+  }
+  function saveNew(...args: Parameters<typeof newSave>): string | undefined {
+    setPersistenceError(undefined);
+    const { draft, record } = newSave(...args);
+    const options = args[9];
+    const legacy: Parameters<CreateIdeaFromDraft>[0] = {
+      ...draft,
+      progressionMetadata: {
+        ...draft.progressionMetadata,
+        onPersistenceError: announcePersistenceError,
+        ...(draft.progressionMetadata.sourceBassline ? { confirmSourceBasslineOmission: confirmAggregateSourceBasslineOmission } : {}),
+      },
+    };
+    const id = options?.stayOnCapture ? createIdeaFromDraft(legacy, { stayOnCapture: true }) : createIdeaFromDraft(legacy);
+    if (id) {
+      record();
       if (!options?.silent) setToast(copy.capture.workspaceSavedToVault, "success");
       return id;
     }
     if (!options?.silent) setToast(copy.capture.createFailed, "error");
     return undefined;
+  }
+  async function saveNewDurable(
+    commit: (draft: SongIdeaDraft) => Promise<CaptureIdeaCommitResult>,
+    ...args: Parameters<typeof newSave>
+  ): Promise<CaptureIdeaCommitResult> {
+    const { draft, record } = newSave(...args);
+    // No success, label feedback or toast before the durable writer's positive receipt.
+    const result = await commit(draft);
+    if (result.ok) {
+      try { record(); }
+      catch { setToast(copy.capture.feedbackSaveFailed, "error"); }
+    }
+    return result;
   }
 
   function correctionEvents(
@@ -245,7 +269,7 @@ export function useCaptureSave({
     return false;
   }
 
-  return { persistenceError, saveNew, appendExisting };
+  return { persistenceError, saveNew, saveNewDurable, appendExisting };
 }
 
 /**

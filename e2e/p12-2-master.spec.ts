@@ -118,7 +118,7 @@ test('P12.2 12 an open MIDI dialog closes before Escape reaches the screen', asy
  await expect(root(page)).toHaveAttribute('data-phase', 'idle');
  await focusBody(page);
  await page.keyboard.press('Escape');
- await expect(page.getByRole('dialog')).toHaveCount(0);
+ await expect(page.getByTestId('midi-panel')).toHaveCount(0);
  // The dialog took the first Escape; the screen is still open.
  await expect(root(page)).toBeVisible();
  await focusBody(page);
@@ -149,9 +149,10 @@ test('P12.2 9 the record keeps the quantized BPM: 80 and above count as 80, belo
  await stopTurn(page);
  await emit(page, played.notes[2]!, false);
  // 60 BPM keeps the 60 step in the record but the loop is still driven by the field's own tempo.
- await page.getByTestId('master251-bpm').fill('60');
- await page.getByTestId('master251-bpm').press('Enter');
- await expect(page.getByTestId('master251-bpm')).toHaveValue('60');
+ await page.getByTestId('master251-bpm-value').dblclick();
+ await page.getByTestId('master251-bpm-input').fill('60');
+ await page.getByTestId('master251-bpm-input').press('Enter');
+ await expect(page.getByTestId('master251-bpm-value')).toHaveAttribute('aria-valuenow','60');
  await expect(page.locator('.p29-bpm em')).toHaveText('記録:60');
  await startTurn(page);
  played = await playLap(page);

@@ -1,7 +1,9 @@
-/* P8.9-02 app shell: title bar 36px, sidebar 232px / 64px, header 56px.
+/* R6 shared chrome: horizontal main nav and a separate continuous transport.
    html / body / #root stay fixed; only .lv-app-column > main scrolls. */
 @layer components {
   .lv-app-frame {
+    --lv-titlebar-height: 56px;
+    --lv-header-height: 48px;
     display: flex;
     height: 100%;
     min-height: 0;
@@ -30,92 +32,37 @@
     background: var(--lv-bg-glow), var(--lv-bg);
   }
 
-  /* ---- title bar ---- */
-  .lv-titlebar {
+  /* The custom title bar and OS-titlebar fallback share the very same navigation and brand. */
+  .lv-titlebar,
+  .lv-native-navigation {
     display: flex;
     height: var(--lv-titlebar-height);
+    min-width: 0;
     flex-shrink: 0;
     align-items: center;
-    border-bottom: 1px solid rgb(150 170 195 / 10%);
-    background: #070c13;
+    border-bottom: 1px solid var(--lv-border);
+    background: var(--lv-topbar);
     user-select: none;
   }
 
-  /* The logo sits over the sidebar icons (centre 32px) in both widths; only the name fades. */
   .lv-titlebar-brand {
     display: flex;
-    box-sizing: border-box;
-    width: var(--lv-sidebar-wide);
-    flex-shrink: 0;
+    width: max-content;
     align-items: center;
-    gap: 9px;
-    overflow: hidden;
-    padding-left: 22px;
-    color: #cfd8e6;
-    font-size: var(--lv-text-12);
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-    transition: width var(--lv-motion-normal) var(--lv-ease-standard);
-  }
-
-  .lv-titlebar-brand > span {
-    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard) 120ms;
-  }
-
-  .lv-titlebar-brand > * {
-    pointer-events: none;
-  }
-
-  /* Compact (RHomeCompact): the brand area follows the icon-only sidebar. */
-  .lv-app-frame[data-sidebar-collapsed="true"] .lv-titlebar-brand {
-    width: var(--lv-sidebar-narrow);
-    transition-delay: 60ms;
-  }
-
-  .lv-app-frame[data-sidebar-collapsed="true"] .lv-titlebar-brand > span {
-    opacity: 0;
-    transition-delay: 0ms;
-  }
-
-  .lv-titlebar-center {
-    display: flex;
-    min-width: 0;
-    height: 100%;
-    flex: 1 1 auto;
-    align-items: center;
-    justify-content: center;
-  }
-
-  .lv-titlebar-search {
-    display: inline-flex;
-    width: min(360px, 100%);
-    height: 24px;
-    align-items: center;
+    flex: none;
     gap: 8px;
-    padding: 0 8px 0 10px;
-    border: 1px solid rgb(150 170 195 / 14%);
-    border-radius: 6px;
-    background: rgb(17 27 42 / 70%);
-    color: var(--lv-text-muted);
-    font-size: var(--lv-text-12);
-    transition: border-color var(--lv-motion-fast) var(--lv-ease-standard), color var(--lv-motion-fast) var(--lv-ease-standard);
-  }
-
-  .lv-titlebar-search:hover {
-    border-color: color-mix(in srgb, var(--lv-accent) 50%, var(--lv-border-strong));
+    padding-inline: clamp(9px, 1.65vw, 24px);
     color: var(--lv-text);
+    font-family: var(--lv-font-display, Georgia, serif);
+    font-size: clamp(19px, 1.75vw, 26px);
+    font-weight: 720;
+    letter-spacing: -0.04em;
+    white-space: nowrap;
   }
 
-  .lv-titlebar-search-label {
-    flex: 1 1 auto;
-    text-align: left;
-  }
-
-  .lv-titlebar-search kbd {
-    font-family: var(--font-mono);
-    font-size: var(--lv-text-11);
-  }
+  .lv-titlebar-brand > * { pointer-events: none; }
+  .lv-titlebar-brand svg { flex: none; color: var(--lv-accent); }
+  .lv-titlebar-spacer { align-self: stretch; flex: 1; }
 
   .lv-titlebar-controls {
     display: flex;
@@ -148,287 +95,154 @@
     cursor: default;
   }
 
-  /* ---- sidebar ---- */
-  /* P8.9-09b: the width animates (0.18 s). Closing fades the names first (0.12 s) and starts the
-     width 60 ms later; opening grows the width and fades the names in as it ends. Icons keep one x. */
-  .lv-sidebar {
-    display: flex;
-    box-sizing: border-box;
-    width: var(--lv-sidebar-wide);
-    flex-shrink: 0;
-    flex-direction: column;
-    overflow: hidden;
-    /* P24-02 I-2: dragging across the rail selected its labels; nothing in the sidebar needs selecting. */
-    user-select: none;
-    border-right: 1px solid rgb(150 170 195 / 10%);
-    background: var(--lv-topbar);
-    transition: width var(--lv-motion-normal) var(--lv-ease-standard);
-  }
-
-  .lv-sidebar[data-sidebar="collapsed"] {
-    width: var(--lv-sidebar-narrow);
-    transition-delay: 60ms;
-  }
-
-  .lv-sidebar-nav {
+  /* Width adapts at the desktop minimum without moving any destination into a second global menu. */
+  .lv-top-nav {
     position: relative;
     display: flex;
-    min-height: 0;
+    min-width: 0;
+    height: 100%;
     flex: 1 1 auto;
-    flex-direction: column;
-    gap: 2px;
-    overflow-x: hidden;
-    overflow-y: auto;
-    padding: 12px 10px;
+    overflow: visible;
+    scrollbar-width: none;
   }
 
-  .lv-sidebar-heading {
+  .lv-top-nav::-webkit-scrollbar { display: none; }
+
+  .lv-top-nav-primary,
+  .lv-top-nav-utilities {
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    gap: clamp(4px, 1.3vw, 23px);
+  }
+
+  .lv-top-nav-drag { min-width: 0; flex: 1 1 auto; }
+
+  .lv-top-nav-utilities {
     position: relative;
-    flex-shrink: 0;
-    overflow: hidden;
-    padding: 14px 12px 6px;
-    color: var(--lv-text-muted); /* mock #5f7089 fails WCAG AA (3.72:1) */
-    font-size: var(--lv-text-11);
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    white-space: nowrap;
+    margin-inline-start: auto;
+    align-items: stretch;
+    gap: 7px;
+    padding-inline: 12px;
   }
 
-  .lv-sidebar-heading > span {
-    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard) 120ms;
-  }
-
-  /* Collapsed: the same block shows a rule instead of the words. */
-  .lv-sidebar-heading::after {
+  .lv-top-nav-utilities::before {
     position: absolute;
-    top: 50%;
-    right: 4px;
-    left: 4px;
-    height: 1px;
-    background: rgb(150 170 195 / 10%);
+    inset-block: 16%;
+    inset-inline-start: 0;
+    width: 1px;
+    background: var(--lv-border);
     content: "";
-    opacity: 0;
-    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard);
-  }
-
-  .lv-sidebar[data-sidebar="collapsed"] .lv-sidebar-heading > span {
-    opacity: 0;
-    transition-delay: 0ms;
-  }
-
-  .lv-sidebar[data-sidebar="collapsed"] .lv-sidebar-heading::after {
-    opacity: 1;
-    transition-delay: 120ms;
-  }
-
-  .lv-sidebar-rule {
-    height: 1px;
-    margin: 10px 4px;
-    background: rgb(150 170 195 / 10%);
+    pointer-events: none;
   }
 
   .lv-nav-item {
-    position: relative;
     display: flex;
-    height: 38px;
-    flex-shrink: 0;
+    flex: none;
     align-items: center;
-    gap: 11px;
-    overflow: hidden;
-    /* Icon (19px) centre = nav padding 10 + this + 9.5 = 32px, the middle of the 64px bar. */
-    padding: 0 12px 0 calc((var(--lv-sidebar-narrow) - 19px) / 2 - 10px);
-    border-radius: 10px;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 5px;
     color: var(--lv-text-secondary);
-    font-size: var(--lv-text-13);
-    font-weight: 500;
-    transition: background-color var(--lv-motion-fast) var(--lv-ease-standard), color var(--lv-motion-fast) var(--lv-ease-standard);
+    font-size: var(--lv-text-14);
+    font-weight: 560;
+    white-space: nowrap;
+    transition: color var(--lv-motion-fast) var(--lv-ease-standard), background-color var(--lv-motion-fast) var(--lv-ease-standard);
   }
 
-  .lv-nav-item:hover {
-    background: var(--lv-surface);
-    color: var(--lv-text);
-  }
-
-  /* P23-48: Bass Practice's entry carries its own purple (bar, dot, mark, row tint). Voicing Loop and Chord Dojo use the base teal. */
-  .lv-nav-item[data-nav="bass-practice"] {
-    --lv-accent: var(--lv-practice-bass);
-    --lv-accent-soft: var(--lv-practice-bass-soft);
-    --lv-text-on-accent: #17123a;
-  }
-
-  /* V420-CD: Custom Drill's entry carries its own amber (bar, dot, mark, row tint). */
-  .lv-nav-item[data-nav="custom-drill"] {
-    --lv-accent: var(--lv-practice-drill);
-    --lv-accent-soft: var(--lv-practice-drill-soft);
-    --lv-text-on-accent: #2a1d05;
-  }
-
-  /* V432-1 U6: the bar and the tint are the one .lv-nav-marker below, so the current entry paints neither. */
+  .lv-nav-item:hover,
   .lv-nav-item[aria-current="page"] {
-    background: transparent;
     color: var(--lv-text);
-    font-weight: 600;
   }
 
-  /* V432-1 U6: one marker for the current entry. AppShell sets translateY to the entry's top; it slides 0.22 s and
-     takes the entry's colour (teal, Bass purple, Drill amber) in the same time. Behind the entries (first child). */
+  .lv-nav-item[aria-current="page"] { font-weight: 700; }
+  .lv-nav-item:is(:hover, :focus-visible, [aria-current="page"]) > svg { color: var(--lv-accent); }
+  @media (min-width: 1400px) {
+    .lv-top-nav .lv-nav-item { font-size: 15px; padding-inline: 4px; }
+  }
+
+  .lv-nav-item:hover { background: color-mix(in srgb, var(--lv-text) 5%, transparent); }
+
+  .lv-nav-item:focus-visible {
+    outline: 2px solid var(--lv-focus);
+    outline-offset: -4px;
+  }
+
+  /* Use the same accessible button for the wide and compact layouts. */
+  .lv-top-nav-primary .lv-nav-item > svg { display: none; }
+  .lv-nav-item > svg { flex: none; transition: transform 180ms var(--lv-ease-out); }
+  .lv-nav-item:active > svg { transform: scale(.92); transition-duration: 0s; }
+
+  .lv-top-nav-utilities .lv-nav-item { min-width: 31px; }
+  .lv-top-nav-utilities [data-nav="settings"] .lv-nav-label { display: none; }
+
+  .lv-nav-count {
+    font: 500 var(--lv-text-11)/1 var(--font-mono);
+    color: var(--lv-text-muted);
+  }
+
   .lv-nav-marker {
     position: absolute;
-    top: 0;
-    right: 10px;
-    left: 10px;
-    height: 38px;
-    overflow: hidden;
-    border-radius: 10px;
-    background: color-mix(in srgb, currentColor 9%, transparent);
+    z-index: 1;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: 2px;
+    background: currentColor;
     color: var(--lv-accent);
     pointer-events: none;
+    transform: translateX(0) scaleX(0);
+    transform-origin: left center;
     transition: transform 220ms var(--lv-ease-out), color 220ms var(--lv-ease-out);
   }
 
-  .lv-nav-marker[hidden] {
-    display: none;
+  .lv-nav-marker[hidden] { display: none; }
+
+
+  @media (max-width: 1099px) {
+    .lv-app-frame { --lv-titlebar-height: 44px; }
+    .lv-titlebar-brand { width: 47px; padding: 0; justify-content: center; }
+    .lv-titlebar-brand > span { display: none; }
+    .lv-top-nav-primary,
+    .lv-top-nav-utilities { gap: 3px; }
+    .lv-top-nav-utilities { padding-inline: 5px; }
+    .lv-nav-item { gap: 4px; padding-inline: 5px; font-size: var(--lv-text-12); }
+    .lv-titlebar .lv-titlebar-button { width: 30px; }
   }
 
-  .lv-nav-marker[data-marker-nav="bass-practice"] {
-    color: var(--lv-practice-bass);
+  @media (min-width: 640px) and (max-width: 850px) {
+    .lv-titlebar-brand { width: 37px; }
+    .lv-top-nav-primary { gap: 2px; }
+    .lv-nav-item { padding-inline: 4px; }
+    .lv-top-nav-utilities [data-nav="live-midi"] > svg { display: none; }
   }
 
-  .lv-nav-marker[data-marker-nav="custom-drill"] {
-    color: var(--lv-practice-drill);
+  /* The compact desktop wordmark takes the icon's place. Keep the existing route text sizes
+     and 30px window controls; only the gutters between the destinations change. */
+  @media (min-width: 768px) and (max-width: 1099px) {
+    .lv-titlebar-brand { width: max-content; padding-inline: 4px; }
+    .lv-titlebar-brand svg { display: none; }
+    .lv-titlebar-brand > span { display: block; font-size: 13px; }
+    .lv-top-nav-primary { gap: 0; }
+    .lv-top-nav-primary .lv-nav-item { padding-inline: 2px; }
+    .lv-top-nav-utilities { gap: 1px; padding-inline: 2px; }
   }
 
-  .lv-nav-marker::before {
-    position: absolute;
-    top: 8px;
-    bottom: 8px;
-    left: 0;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: currentColor;
-    content: "";
+  @media (max-width: 639px) {
+    .lv-titlebar-brand { width: 33px; }
+    .lv-top-nav .lv-nav-item > svg { display: block; }
+    .lv-top-nav .lv-nav-item .lv-nav-label,
+    .lv-top-nav .lv-nav-count { display: none; }
+    .lv-top-nav .lv-nav-item { min-width: 29px; padding-inline: 4px; }
+    .lv-top-nav { overflow-x: auto; }
+    .lv-titlebar .lv-titlebar-button { width: 23px; }
   }
 
-  /* V432-1 U6: the pressed entry's icon sinks at once and comes back in 0.18 s; the row and its words keep their size. */
-  .lv-nav-item > svg {
-    flex: none;
-    transition: transform 180ms var(--lv-ease-out);
-  }
-
-  .lv-nav-item:active > svg {
-    transform: scale(0.88);
-    transition-duration: 0s;
-  }
-
-  /* Kept beside the rules above: the build moves this block after the file's own reduced-motion block. */
   @media (prefers-reduced-motion: reduce) {
     .lv-nav-marker,
-    .lv-nav-item > svg {
-      transition: none;
-    }
-
-    .lv-nav-item:active > svg {
-      transform: none;
-    }
-  }
-
-  /* P23-02: the practice marks (VL / CD / BP / DR). 24px wide; the negative margin keeps the centre where the 19px icons are. */
-  .lv-nav-mark {
-    margin: 0 -2.5px;
-  }
-
-  .lv-nav-mark rect { fill: var(--lv-accent-soft); }
-  .lv-nav-mark text {
-    fill: var(--lv-accent);
-    font-family: var(--font-sans);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.02em;
-  }
-
-  .lv-nav-mark[data-mark="CD"] rect { fill: var(--lv-accent-soft); }
-  .lv-nav-mark[data-mark="BP"] rect { fill: var(--lv-practice-bass-soft); }
-  .lv-nav-mark[data-mark="BP"] text { fill: var(--lv-practice-bass); }
-  .lv-nav-mark[data-mark="DR"] rect { fill: var(--lv-practice-drill-soft); }
-  .lv-nav-mark[data-mark="DR"] text { fill: var(--lv-practice-drill); }
-
-  .lv-nav-item[aria-current="page"] .lv-nav-mark rect { fill: var(--lv-accent); }
-  .lv-nav-item[aria-current="page"] .lv-nav-mark text { fill: var(--lv-text-on-accent); }
-  .lv-nav-item[aria-current="page"] .lv-nav-mark[data-mark="DR"] rect { fill: var(--lv-practice-drill); }
-  .lv-nav-item[aria-current="page"] .lv-nav-mark[data-mark="DR"] text { fill: #2a1d05; }
-  .lv-nav-item[aria-current="page"] .lv-nav-mark[data-mark="BP"] rect { fill: var(--lv-practice-bass); }
-  .lv-nav-item[aria-current="page"] .lv-nav-mark[data-mark="BP"] text { fill: #17123a; }
-
-  .lv-nav-label {
-    min-width: 0;
-    flex: 1 1 auto;
-    overflow: hidden;
-    text-align: left;
-    white-space: nowrap;
-    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard) 120ms;
-  }
-
-  .lv-sidebar[data-sidebar="collapsed"] .lv-nav-label {
-    opacity: 0;
-    transition-delay: 0ms;
-  }
-
-  .lv-nav-count {
-    flex: none;
-    color: var(--lv-text-muted);
-    font-family: var(--font-mono);
-    font-size: var(--lv-text-12);
-    transition: opacity var(--lv-motion-fast) var(--lv-ease-standard) 120ms;
-  }
-
-  .lv-sidebar[data-sidebar="collapsed"] .lv-nav-count {
-    opacity: 0;
-    transition-delay: 0ms;
-  }
-
-  /* P23-61 §7: the side menu has no 今日弾きました dot (the Home's records say it). */
-
-  /* Fixed so it is not clipped by (or widening) the scrolling nav; top comes from AppShell. */
-  .lv-tooltip.lv-tooltip-right {
-    position: fixed;
-    top: var(--lv-nav-tip-top, 50%);
-    bottom: auto;
-    left: calc(var(--lv-sidebar-narrow) + 8px);
-    transform: translate(-2px, -50%);
-  }
-
-  .lv-tooltip-host:hover > .lv-tooltip.lv-tooltip-right,
-  .lv-tooltip-host:focus-visible > .lv-tooltip.lv-tooltip-right {
-    transform: translate(0, -50%);
-  }
-
-  /* The toggle rides the right edge and ends centred in the 64px bar (15 + 34 + 15). */
-  .lv-sidebar-footer {
-    display: flex;
-    justify-content: flex-end;
-    padding: 8px 15px 12px;
-  }
-
-  .lv-sidebar-toggle {
-    display: flex;
-    width: 34px;
-    height: 30px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
-    color: var(--lv-text-muted);
-  }
-
-  .lv-sidebar-toggle:hover {
-    background: var(--lv-surface);
-    color: var(--lv-text);
-  }
-
-  /* V410-01-fix-1: the toggle sits on the window's left edge; align the chip's left edge to it so it never spills. */
-  .lv-sidebar-toggle .lv-tip {
-    right: auto;
-    left: 0;
-    transform: none;
+    .lv-nav-item,
+    .lv-nav-item > svg { transition: none; }
+    .lv-nav-item:active > svg { transform: none; }
   }
 
   /* ---- header ---- */
@@ -439,7 +253,8 @@
     align-items: center;
     gap: 12px;
     padding: 0 24px;
-    border-bottom: 1px solid rgb(150 170 195 / 10%);
+    border-bottom: 1px solid var(--lv-border);
+    background: var(--lv-topbar);
   }
 
   .lv-app-header-leading {
@@ -476,8 +291,8 @@
     transition: background-color 0.15s, border-color 0.15s;
   }
 
-  .lv-app-header-home[data-mode="bass-practice"] { --lv-mode-color: #a79cff; }
-  .lv-app-header-home[data-mode="custom-drill"] { --lv-mode-color: #f2c14e; }
+  .lv-app-header-home[data-mode="bass-practice"],
+  .lv-app-header-home[data-mode="custom-drill"],
   .lv-app-header-home[data-mode="vault"],
   .lv-app-header-home[data-mode="voicing-loop"],
   .lv-app-header-home[data-mode="chord-dojo"] { --lv-mode-color: var(--lv-accent); }
@@ -545,9 +360,6 @@
     color: var(--lv-text);
   }
 
-  .lv-midi-chip[aria-expanded="true"] {
-    box-shadow: 0 0 0 2px rgb(66 216 198 / 45%);
-  }
 
   .lv-midi-label {
     min-width: 0;
@@ -597,146 +409,6 @@
 
   .lv-midi-chip[data-midi-kind="error"],
   .lv-midi-dot[data-midi-kind="error"] { --lv-midi-dot: var(--lv-danger); }
-
-  .lv-midi-panel {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    z-index: 40;
-    display: grid;
-    width: 340px;
-    max-width: calc(100vw - 32px);
-    gap: 12px;
-    padding: 14px;
-    border: 1px solid var(--lv-border-strong);
-    border-radius: 12px;
-    background: var(--lv-surface-overlay);
-    box-shadow: 0 16px 36px rgb(0 0 0 / 45%);
-    color: var(--lv-text);
-    font-size: 13px;
-  }
-
-  .lv-midi-panel-status {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .lv-midi-panel-status .lv-midi-dot {
-    width: 10px;
-    height: 10px;
-    flex: none;
-  }
-
-  .lv-midi-panel-status b { font-size: 15px; }
-
-  .lv-midi-panel-status p {
-    margin: 2px 0 0;
-    color: var(--lv-text-secondary);
-    font-size: 12px;
-  }
-
-  /* V411-01 §2-1: the state's one action sits on the band's right edge. */
-  .lv-midi-panel-status-text {
-    display: flex;
-    min-width: 0;
-    flex: 1 1 auto;
-    flex-direction: column;
-  }
-
-  .lv-midi-panel-actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 6px;
-  }
-
-  /* 切断 while it sounds is the Vault's rose, as on the Home and in the Vault. */
-  .lv-midi-panel-stop {
-    border: 1px solid rgba(251, 113, 133, 0.55);
-    background: #2b1d28;
-    color: #fecdd3;
-  }
-
-  .lv-midi-panel-stop:hover {
-    border-color: rgba(251, 113, 133, 0.55);
-    background: #382433;
-    color: #fecdd3;
-  }
-
-  .lv-midi-panel-error,
-  .lv-midi-panel-warn {
-    padding: 8px 10px;
-    border: 1px solid rgb(238 107 115 / 50%);
-    border-radius: 8px;
-    background: var(--lv-danger-soft);
-    color: #ffc2c6;
-    font-size: 12px;
-  }
-
-  .lv-midi-panel-warn {
-    border-color: rgb(242 193 78 / 50%);
-    background: var(--lv-warning-soft);
-    color: #f7dc9a;
-  }
-
-  .lv-midi-panel-field {
-    display: grid;
-    gap: 4px;
-  }
-
-  .lv-midi-panel-field > span:first-child {
-    color: var(--lv-text-secondary);
-    font-size: 12px;
-  }
-
-  /* V411-01 §2-1: the select fills its row (the ▾ can no longer float mid-field) and the ↻ sits beside it. */
-  .lv-midi-panel-device {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .lv-midi-panel-device > .lv-select {
-    min-width: 0;
-    flex: 1 1 auto;
-    width: 100%;
-  }
-
-  .lv-midi-panel-device > .lv-select > select {
-    width: 100%;
-  }
-
-  .lv-midi-panel-refresh {
-    display: inline-flex;
-    width: 36px;
-    height: 36px;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--lv-border-strong);
-    border-radius: 10px;
-    background: var(--lv-surface-raised);
-    color: var(--lv-text-secondary);
-  }
-
-  .lv-midi-panel-refresh:hover {
-    border-color: var(--lv-accent);
-    color: var(--lv-text);
-  }
-
-  /* V411-01 §2-1: the auto-connect row is a switch now, its words on the left. */
-  .lv-midi-panel-auto {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  .lv-midi-panel-footer {
-    padding-top: 10px;
-    border-top: 1px solid var(--lv-border, rgb(150 170 195 / 14%));
-  }
 
   /* P14: the shared notice a mode shows when MIDI is not connected. */
   .lv-midi-notice {
@@ -797,12 +469,48 @@
     gap: 6px;
   }
 
+  .lv-global-bpm-stepper {
+    display: inline-flex;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    align-items: center;
+    height: 30px;
+    border: 1px solid var(--lv-border);
+    border-radius: var(--lv-radius-control);
+    background: var(--lv-well);
+  }
+
+  .lv-global-bpm-stepper > .lv-global-bpm-nudge {
+    display: grid;
+    place-items: center;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 26px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--lv-text-secondary);
+    font: inherit;
+    line-height: 1;
+  }
+
+  .lv-global-bpm-stepper > .lv-global-bpm-nudge:hover:enabled {
+    background: var(--lv-well-hover);
+    color: var(--lv-text);
+  }
+
+  .lv-global-bpm-stepper > .lv-global-bpm-nudge:disabled { opacity: 0.45; }
+
   .lv-global-bpm-value {
     display: inline-flex;
-    height: 30px;
+    height: 28px;
     align-items: center;
-    gap: 6px;
-    padding: 0 4px 0 10px;
+    gap: 4px;
+    padding: 0 4px;
+    flex: 0 0 auto;
+    white-space: nowrap;
     border: 1px solid var(--lv-line);
     border-radius: var(--lv-radius-control);
     background: var(--lv-well);
@@ -845,11 +553,6 @@
     cursor: text;
   }
 
-  .lv-global-bpm-arrows {
-    display: inline-flex;
-    color: var(--lv-text-muted);
-  }
-
   .lv-global-bpm-song {
     height: 26px;
     padding: 0 10px;
@@ -882,6 +585,22 @@
     box-shadow: var(--lv-float-shadow);
   }
 
+  /* Keep the non-modal practice picker attached to the field even in a scrollable stage. */
+  .lv-global-bpm-popover.lv-practice-bpm-popover {
+    position: fixed;
+    min-width: 0;
+    width: min(290px, calc(100vw - 16px));
+    right: auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px;
+  }
+
+  .lv-global-bpm-value[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+  }
+
   /* V434-RUN D: two rows — the five presets, then the four steps — with the same width for every button so both
      rows' ends line up inside the unchanged 290px window. */
   .lv-global-bpm-presets {
@@ -906,7 +625,7 @@
   .lv-global-bpm-presets > button[aria-pressed="true"] {
     border-color: var(--lv-accent);
     background: var(--lv-accent-soft);
-    color: #7fe8da;
+    color: var(--lv-bpm-active-text, #7fe8da);
   }
 
   .lv-global-bpm-hint {
@@ -920,6 +639,7 @@
      V433 FIX1 §4: two groups (the app's sound and the MIDI keyboard's sound) with the same frame and height as the
      one group had. The mute icon on the left is a button, not decoration. */
   .lv-volume-group {
+    --lv-knob-accent: var(--lv-accent);
     display: inline-flex;
     box-sizing: border-box;
     height: 30px;
@@ -929,11 +649,6 @@
     border: 1px solid rgb(150 170 195 / 14%);
     border-radius: 8px;
   }
-
-  .lv-volume-group[data-bus="app"] { --lv-knob-accent: var(--lv-accent); }
-
-  /* The Bass purple family (--bp-accent where the Bass screen defines it); the header itself stays teal otherwise. */
-  .lv-volume-group[data-bus="midi"] { --lv-knob-accent: var(--bp-accent, #a79cff); }
 
   .lv-volume-mute {
     position: relative;
@@ -947,13 +662,13 @@
     border: 0;
     border-radius: 6px;
     background: transparent;
-    color: var(--lv-text-muted);
+    color: var(--lv-text-secondary);
     cursor: pointer;
   }
 
-  .lv-volume-mute:hover {
-    background: rgb(150 170 195 / 12%);
-    color: var(--lv-text);
+  .lv-volume-mute:is(:hover, :focus-visible) {
+    background: var(--lv-accent-soft);
+    color: var(--lv-accent);
   }
 
   .lv-volume-mute:focus-visible {
@@ -964,15 +679,6 @@
   .lv-volume-mute[aria-pressed="true"] {
     background: rgb(242 193 78 / 14%);
     color: var(--lv-warning);
-  }
-
-  .lv-volume-group[data-bus="midi"] .lv-volume-mute {
-    color: var(--lv-knob-accent, #a79cff);
-  }
-
-  .lv-volume-group[data-bus="midi"] .lv-volume-mute[aria-pressed="true"] {
-    background: rgb(167 156 255 / 14%);
-    color: #d7d2ff;
   }
 
   /* 「MIDI 鍵盤の音」 muted: one diagonal line over the piano (no second icon name). */
@@ -992,7 +698,7 @@
     height: 22px;
     flex-shrink: 0;
     border-radius: 50%;
-    background: radial-gradient(circle at 50% 38%, #2a3b55, #131d2c 70%);
+    background: radial-gradient(circle at 50% 38%, var(--lv-surface-overlay), var(--lv-well) 70%);
     box-shadow: inset 0 0 0 1px rgb(150 170 195 / 28%);
     cursor: ns-resize;
     touch-action: none;
@@ -1008,7 +714,7 @@
     outline-offset: 3px;
   }
 
-  /* 270° ring from -135° to +135°: the value in the group's accent (teal or the Bass purple), the rest in the track colour. */
+  /* The 270° ring follows the active skin on both buses. */
   .lv-volume-knob-arc {
     position: absolute;
     inset: -3px;
@@ -1016,7 +722,7 @@
     background: conic-gradient(
       from 225deg,
       var(--lv-knob-accent, var(--lv-accent)) 0deg calc(var(--lv-knob-value) * 270deg),
-      #1f2e42 calc(var(--lv-knob-value) * 270deg) 270deg,
+      var(--lv-border-strong) calc(var(--lv-knob-value) * 270deg) 270deg,
       transparent 270deg
     );
     mask: radial-gradient(circle, transparent 12px, #000 12.5px);
@@ -1049,7 +755,7 @@
     width: 2px;
     height: 8px;
     border-radius: 1px;
-    background: #f2f6fc;
+    background: var(--lv-text);
     pointer-events: none;
     transform: rotate(calc(-135deg + var(--lv-knob-value) * 270deg));
     transform-origin: 1px 8px;
@@ -1121,13 +827,25 @@
     padding: 0 10px;
   }
 
-  .lv-app-header .lv-global-bpm-label,
-  .lv-app-header .lv-global-bpm-arrows {
-    display: none;
-  }
-
   .lv-app-header .lv-global-bpm-value {
-    padding: 0 8px;
+    padding: 0 3px;
+  }
+}
+
+/* Keep the complete transport row at the desktop minimum. */
+@media (max-width: 820px) {
+  .lv-app-header { padding-inline: 12px; gap: 6px; }
+  .lv-app-header-actions { gap: 5px; }
+  .lv-app-header .lv-midi-chip { padding-inline: 7px; }
+  .lv-app-header .lv-header-segmented .lv-segment { padding-inline: 7px; }
+  .lv-app-header .lv-level-meter { width: 28px; }
+  .lv-app-header-leading > :is(.lv-app-header-title, .lv-app-header-name, .lv-app-header-home) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .lv-app-header-leading :is(.lv-app-header-name, .lv-app-header-home) .lv-app-header-title {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 }
 
@@ -1139,14 +857,17 @@
     display: none;
   }
 
-  .lv-titlebar-search-label,
-  .lv-titlebar-search kbd {
-    display: none;
-  }
+}
 
-  .lv-titlebar-search {
-    width: auto;
+/* Keep Capture's mode switch outside the volume controls' hit areas at browser zoom. */
+@media (max-width: 510px) {
+  :root[data-app-skin] .lv-app-header:has([data-testid="capture-input-mode"]) {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 4px;
+    padding-block: 4px;
   }
+  .lv-app-header:has([data-testid="capture-input-mode"]) .lv-app-header-leading { flex-basis: 100%; }
 }
 
 /* One scrollbar look across the app: thin, blends into the dark ground. */
@@ -1172,16 +893,7 @@
     animation: none;
   }
 
-  .lv-nav-item,
-  .lv-nav-label,
-  .lv-nav-count,
-  .lv-sidebar,
-  .lv-sidebar-heading > span,
-  .lv-sidebar-heading::after,
-  .lv-titlebar-brand,
-  .lv-titlebar-brand > span,
-  .lv-titlebar-button,
-  .lv-titlebar-search {
+  .lv-titlebar-button {
     transition: none;
   }
 }
@@ -1218,4 +930,98 @@
 .lv-app-header-name {display:flex;flex:none;flex-direction:column;justify-content:center;line-height:1.3;}
 @media (max-width: 1099px) {
   .lv-app-header-kicker {display:none;}
+}
+
+
+/* The route's own heading and transport stay independently styled below the navigation. */
+@layer components {
+  .lv-app-header-title {
+    font-family: var(--lv-font-display, Georgia, serif);
+    letter-spacing: 0;
+  }
+
+  .lv-app-header-search:is(:hover, :focus-visible) {
+    border-color: var(--lv-accent);
+    color: var(--lv-text);
+  }
+  .lv-app-header-search:focus-visible { outline: 2px solid var(--lv-focus); outline-offset: 1px; }
+}
+
+/* Keep invalid numeric input next to its BPM unless a dense practice screen has a safer shell slot. */
+.lv-tempo-field-error {
+  position:absolute;
+  top:var(--lv-tempo-error-y,calc(100% + 6px));
+  left:var(--lv-tempo-error-x,0);
+  z-index:var(--lv-z-popover);
+  width:max-content;
+  max-width:min(270px, calc(100vw - 12px));
+  white-space:normal;
+  margin:0;
+  padding:5px 8px;
+  border:1px solid var(--lv-danger);
+  border-radius:var(--lv-radius-control);
+  background:var(--lv-danger-soft);
+  color:var(--lv-danger);
+  box-shadow:var(--lv-float-shadow);
+  font-size:12px;
+  line-height:1.4;
+  pointer-events:none;
+}
+
+/* Paper Master fills the area under the shell with playable content. The existing
+   header gutter avoids both the navigation and the piano, without changing stage height. */
+:root[data-app-skin="paper"]:has(.p29-master) [data-testid="global-bpm-field-error"][data-header-gap] {
+  top:var(--lv-tempo-error-header-y);
+  left:var(--lv-tempo-error-header-x);
+  width:var(--lv-tempo-error-header-width);
+  max-width:none;
+  box-sizing:border-box;
+  transform:translateY(-50%);
+  padding:1px 6px;
+  font-size:11px;
+  line-height:1.15;
+  text-wrap:balance;
+}
+/* The narrow Master header still has a real measured gutter, but only three short,
+   separately measured lines fit. The range is never split between them. */
+:root[data-app-skin="paper"]:has(.p29-master) [data-testid="global-bpm-field-error"][data-header-gap][data-header-compact] {
+  padding-inline:2px;
+  line-height:1.14;
+  text-wrap:wrap;
+  box-shadow:none;
+}
+:root[data-app-skin="paper"]:has(.p29-master) [data-testid="global-bpm-field-error"][data-header-gap][data-header-compact] > span {
+  display:block;
+  white-space:nowrap;
+}
+/* Keep the Japanese range on one line without shrinking the text.
+   The wider and field-local messages keep their usual spacing. */
+:root[data-app-skin="paper"]:has(.p29-master) [data-testid="global-bpm-field-error"][data-header-gap][data-header-compact] [data-bpm-error-gap] {
+  display:none;
+}
+
+/* Keep a draggable gap beside the primary group. */
+@media (min-width:1100px) and (max-width:1375px) {
+  .lv-top-nav .lv-top-nav-primary { gap: clamp(2px, calc(5vw - 54px), 14px); }
+  .lv-top-nav .lv-top-nav-primary .lv-nav-item { font-size:13px; padding-inline:4px; }
+}
+/* Transition once, before the wordmark and window buttons expand. */
+@media (max-width:1199px) {
+  .lv-top-nav .lv-top-nav-primary { gap: clamp(3px, calc(4vw - 27px), 17px); }
+  .lv-top-nav .lv-top-nav-primary .lv-nav-item { min-width: 36px; padding-inline: 5px; }
+  .lv-top-nav .lv-top-nav-primary .lv-nav-mark { display: block; width: 21px; height: 21px; }
+  .lv-top-nav .lv-nav-mark + .lv-nav-label { display: none; }
+  .lv-top-nav .lv-nav-item[aria-current] .lv-nav-mark { color: var(--lv-accent); }
+}
+@media (min-width:640px) {
+  .lv-top-nav .lv-nav-item:has(.lv-nav-label):not(:has(.lv-nav-mark),[data-nav="settings"]) .lv-tip { display:none; }
+}
+@media (min-width:1200px) {
+  .lv-top-nav .lv-nav-item:has(.lv-nav-mark) .lv-tip { display:none; }
+}
+.lv-midi-symbol { display: none; }
+@media (max-width:1299px) {
+  .lv-app-header .lv-midi-chip { padding-inline: 5px; gap: 4px; }
+  .lv-midi-symbol { display: block; }
+  .lv-midi-chip:not([data-midi-kind="connected"]) .lv-midi-dot { background: transparent; border: 1.5px solid currentColor; }
 }

@@ -158,23 +158,27 @@ export async function createFreepatsBassInstrument(
   const highPass = new Tone.Filter({ frequency: 28, type: "highpass", Q: 0.7 });
   const compressor = new Tone.Compressor({ threshold: -10, ratio: 2 });
   try {
+    const context = Tone.getContext();
+    const buffers = await loadBassSamples(timbre, layers, context);
+    if (Tone.getContext() !== context || context.state === "closed") {
+      throw new Error("Bass audio context changed during sample loading.");
+    }
     for (const layer of layers) {
-      const urls = Object.fromEntries(ELECTRIC_BASS_KEYS.map((midiKey) => {
-        const relativePath = electricBassSamplePath(timbre, midiKey, layer);
-        const url = sampleUrls[`../assets/electric-bass/${relativePath}`];
-        if (!url) throw new Error(`Bundled Electric bass asset is missing from the production graph: ${relativePath}`);
-        return [midiToNoteName(midiKey), url];
-      }));
+      const urls = buffers.get(layer);
+      if (!urls || Object.keys(urls).length !== ELECTRIC_BASS_KEYS.length) {
+        throw new Error("Bass sample layer is incomplete.");
+      }
       const sampler = new Tone.Sampler({
+        context,
         urls,
         release: timbre === "finger" ? 0.5 : 0.12,
       });
+      samplers.set(layer, sampler);
+      if (!sampler.loaded) throw new Error("Bass sample layer did not preload.");
       sampler.volume.value = options.volumeDb ?? -1;
       sampler.connect(highPass);
-      samplers.set(layer, sampler);
     }
     highPass.chain(compressor, options.output ?? getAppBus());
-    await waitForSamples();
     return {
       source: "freepats",
       triggerAttackRelease(notes, duration, time, velocity) {
@@ -223,11 +227,83 @@ function createSynthFallback(timbre: BassTimbre, options: FreepatsBassInstrument
   };
 }
 
-function waitForSamples(timeoutMs = 10_000): Promise<void> {
+// A slot owns both the fetch and decode across all bass preview/practice voices.
+const MAX_BASS_SAMPLE_LOADS = 6;
+const BASS_PRELOAD_TIMEOUT_MS = 10_000;
+let activeBassSampleLoads = 0;
+const waitingBassSampleLoads: Array<() => void> = [];
+
+function withBassSampleSlot(signal: AbortSignal, work: () => Promise<AudioBuffer>): Promise<AudioBuffer> {
   return new Promise((resolve, reject) => {
-    const timeout = globalThis.setTimeout(() => reject(new Error("Electric bass samples did not preload before timeout.")), timeoutMs);
-    Tone.loaded().then(() => { globalThis.clearTimeout(timeout); resolve(); }, (error) => { globalThis.clearTimeout(timeout); reject(error); });
+    const cancelWaiting = () => {
+      const index = waitingBassSampleLoads.indexOf(start);
+      if (index >= 0) waitingBassSampleLoads.splice(index, 1);
+      reject(new Error("Bass sample loading cancelled."));
+    };
+    const start = () => {
+      signal.removeEventListener("abort", cancelWaiting);
+      activeBassSampleLoads += 1;
+      // Once started, a non-abortable decode holds its slot until it settles.
+      void work().then(resolve, reject).finally(() => {
+        activeBassSampleLoads -= 1;
+        waitingBassSampleLoads.shift()?.();
+      });
+    };
+    if (signal.aborted) cancelWaiting();
+    else if (activeBassSampleLoads < MAX_BASS_SAMPLE_LOADS) start();
+    else {
+      waitingBassSampleLoads.push(start);
+      signal.addEventListener("abort", cancelWaiting, { once: true });
+    }
   });
+}
+
+async function loadBassSamples(timbre: BassTimbre, layers: readonly number[], context: ReturnType<typeof Tone.getContext>) {
+  const samples = layers.flatMap((layer) => ELECTRIC_BASS_KEYS.map((midiKey) => {
+    const relativePath = electricBassSamplePath(timbre, midiKey, layer);
+    const url = sampleUrls[`../assets/electric-bass/${relativePath}`];
+    if (!url) throw new Error(`Bundled Electric bass asset is missing from the production graph: ${relativePath}`);
+    return { layer, note: midiToNoteName(midiKey), url };
+  }));
+  const buffers = new Map(layers.map((layer) => [layer, {} as Record<string, AudioBuffer>]));
+  const controller = new AbortController();
+  const { signal } = controller;
+  const isCurrent = () => !signal.aborted && Tone.getContext() === context && context.state !== "closed";
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < samples.length) {
+      if (!isCurrent()) throw new Error("Bass sample loading cancelled.");
+      const { layer, note, url } = samples[next++]!;
+      // Tone.loaded() only waits for its global pending list; a fast failure
+      // can disappear while an earlier download is still being awaited.
+      const buffer = await withBassSampleSlot(signal, async () => {
+        if (!isCurrent()) throw new Error("Bass sample loading cancelled.");
+        const response = await fetch(url, { signal });
+        if (!response.ok) throw new Error("Bundled bass sample could not be loaded.");
+        const bytes = await response.arrayBuffer();
+        if (!isCurrent()) throw new Error("Bass sample loading cancelled.");
+        const decoded = await context.decodeAudioData(bytes);
+        if (!decoded.length) throw new Error("Bundled bass sample could not be decoded.");
+        return decoded;
+      });
+      if (!isCurrent()) throw new Error("Bass sample loading cancelled.");
+      buffers.get(layer)![note] = buffer;
+    }
+  };
+  let timer: ReturnType<typeof globalThis.setTimeout> | undefined;
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = globalThis.setTimeout(() => reject(new Error("Electric bass samples did not preload before timeout.")), BASS_PRELOAD_TIMEOUT_MS);
+    });
+    await Promise.race([Promise.all(Array.from({ length: Math.min(samples.length, MAX_BASS_SAMPLE_LOADS) }, worker)), deadline]);
+    if (!isCurrent()) throw new Error("Bass sample loading cancelled.");
+    return buffers;
+  } catch (error) {
+    controller.abort();
+    throw error;
+  } finally {
+    if (timer !== undefined) globalThis.clearTimeout(timer);
+  }
 }
 
 function midiToNoteName(note: number): string {

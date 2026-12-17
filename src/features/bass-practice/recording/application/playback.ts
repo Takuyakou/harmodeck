@@ -21,7 +21,7 @@ export interface TargetPlayer {
 
 /** Plays a recorded take back. */
 export interface TakePlayer {
-  play(take: RecordingTake, onEnded: () => void, delayMs?: number): PlaybackHandle;
+  play(take: RecordingTake, onEnded: () => void, delayMs?: number, onStarted?: () => void): PlaybackHandle;
 }
 
 /**
@@ -42,7 +42,7 @@ export function createTargetPlayer(
 
 /** Browser take playback via an Audio element and an object URL that is revoked. */
 export class BrowserTakePlayer implements TakePlayer {
-  play(take: RecordingTake, onEnded: () => void, delayMs = 0): PlaybackHandle {
+  play(take: RecordingTake, onEnded: () => void, delayMs = 0, onStarted?: () => void): PlaybackHandle {
     const blob = take.data instanceof Blob
       ? take.data
       : new Blob([take.data as BlobPart], { type: take.metadata.mimeType });
@@ -54,14 +54,16 @@ export class BrowserTakePlayer implements TakePlayer {
       released = true;
       URL.revokeObjectURL(url);
     };
-    audio.onended = () => {
+    const finish = () => {
+      if (released) return;
       release();
       onEnded();
     };
-    const start = () => { if (released) return; void audio.play().catch(() => {
-      release();
-      onEnded();
-    }); };
+    audio.onended = finish;
+    const start = () => {
+      if (released) return;
+      void audio.play().then(() => { if (!released) onStarted?.(); }, finish);
+    };
     const timer = delayMs > 0 ? setTimeout(start, delayMs) : undefined;
     if (timer === undefined) start();
     return {

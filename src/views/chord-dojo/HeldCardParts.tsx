@@ -8,6 +8,7 @@ import {GrandStaff,grandStaffExtent,type StaffExtent} from './GrandStaff';
 import {answerKeyboardRange} from './keyboardRange';
 import type {HeldCardRun} from './useHeldCardRun';
 import {RECALL_CARRIED,RECALL_MESSAGE} from './heldCardRecall';
+import type {HeldDisplayHand} from './HeldStageVisuals';
 
 /** Nothing is a wrong note here: every key that is held shows only as held. */
 const ALL_PITCH_CLASSES=[0,1,2,3,4,5,6,7,8,9,10,11];
@@ -46,23 +47,35 @@ export const HELD_STAFF_GAP=28;
 /** The extent of the staff for a whole item: every card of every version and key, drawn the way HeldCardBoard draws them. */
 export const heldStaffExtent=(snapshots:readonly TargetSnapshot[],aligned=false):StaffExtent=>grandStaffExtent(snapshots,{compact:true,staffGap:HELD_STAFF_GAP,...(aligned?{fingerLayout:'aligned' as const}:{})});
 
-export function HeldCardBoard({snapshot,left,right,caption,captionNode,headExtra,keyHeight,markScale,staffGap=HELD_STAFF_GAP,fingerLayout,staffExtent,concealed,showFingering=true,quiet}:{/** P22-01 §4-4: see GrandStaff. */quiet?:boolean;snapshot:TargetSnapshot;left:readonly number[];right:readonly number[];caption?:string;captionNode?:ReactNode;/** More in the line above the keyboard (Jazz: the keys that have been played through). */headExtra?:ReactNode;
+export function HeldCardBoard({snapshot,left,right,caption,captionNode,headExtra,handControls,displayHand,keyHeight,markScale,staffGap=HELD_STAFF_GAP,fingerLayout,staffExtent,concealed,neutralKeyboardWhileConcealed=false,showFingering=true,quiet}:{/** P22-01 §4-4: see GrandStaff. */quiet?:boolean;snapshot:TargetSnapshot;left:readonly number[];right:readonly number[];caption?:string;captionNode?:ReactNode;/** More in the line above the keyboard (Jazz: the keys that have been played through). */headExtra?:ReactNode;
+ /** Jazz and Original can project one hand without changing the target or physical key range. */
+ displayHand?:HeldDisplayHand;handControls?:ReactNode;
  /** How high the keys are drawn, where the screen has room for taller keys than the usual 128 px; and how much larger the marks on them are. */keyHeight?:number;markScale?:number;/** The room between the two staves (see HELD_STAFF_GAP). */staffGap?:number;/** Where the marks of the fingers on the staff stand (see GrandStaff). */fingerLayout?:'aligned';/** The staff is drawn over this extent for every card of the item (see `grandStaffExtent`), so that its size does not change from card to card. */staffExtent?:StaffExtent;
  /** P18-02: the answer is concealed (the ② stage of Jazz): the staff shows the waiting text (the same as ① of A and B) and the keyboard shows only the keys that are pressed. The sizes do not change: the staff and the keyboard keep what the snapshot gives them. */concealed?:boolean;
+ /** Drill recall keeps a neutral keyboard in view without deriving any of its visible range or notes from the answer. */
+ neutralKeyboardWhileConcealed?:boolean;
  /** P19: the drill shows no fingering at all, so the staff keeps neither the finger marks nor the fingering legend. */showFingering?:boolean}){
+ const projected=useMemo(()=>{
+  if(!displayHand||displayHand==='both')return snapshot;
+  const notes=snapshot.notes.filter(note=>note.hand===displayHand);
+  const midiNotes=notes.map(note=>note.midi);
+  return {...snapshot,notes,midiNotes,bass:midiNotes.length?Math.min(...midiNotes):undefined};
+ },[displayHand,snapshot]);
+ const shownLeft=displayHand==='right'?[]:left,shownRight=displayHand==='left'?[]:right;
  // The mark of a key: the finger with the hand (左5) where there is one; else only the hand (左 / 右), so that the two hands differ by more than a colour.
  const fingerLabels=useMemo(()=>{
-  const labels=new Map(snapshotFingerLabels(snapshot)??[]);
-  for(const n of left)if(!labels.has(n))labels.set(n,'左');
-  for(const n of right)if(!labels.has(n))labels.set(n,'右');
+  const labels=new Map(snapshotFingerLabels(projected)??[]);
+  for(const n of shownLeft)if(!labels.has(n))labels.set(n,'左');
+  for(const n of shownRight)if(!labels.has(n))labels.set(n,'右');
   return labels;
- },[snapshot,left,right]);
- const keyboardRange=answerKeyboardRange(snapshot.midiNotes,true);
+ },[projected,shownLeft,shownRight]);
+ const neutralKeyboard=concealed&&neutralKeyboardWhileConcealed;
+ const keyboardRange=answerKeyboardRange(neutralKeyboard?[]:snapshot.midiNotes,!neutralKeyboard);
  return <>
-  <GrandStaff quiet={quiet} compact snapshot={concealed?undefined:snapshot} caption={caption} captionNode={captionNode} {...(concealed?{}:{hiddenText:''})} staffGap={staffGap} showFingering={showFingering} {...(fingerLayout?{fingerLayout}:{})} {...(staffExtent?{fixedExtent:staffExtent}:{})}/>
+  <GrandStaff quiet={quiet} compact snapshot={concealed?undefined:projected} caption={caption} captionNode={captionNode} {...(concealed?{}:{hiddenText:''})} staffGap={staffGap} showFingering={showFingering} {...(fingerLayout?{fingerLayout}:{})} {...(staffExtent?{fixedExtent:staffExtent}:{})}/>
   <div className="dojo-keyboard" style={{'--target-keyboard-width':`${Math.max(760,Math.ceil((keyboardRange.maxMidiNote-keyboardRange.minMidiNote+1)*7/12)*22)}px`,...(keyHeight===undefined?{}:{'--held-key-height':`${keyHeight}px`})} as CSSProperties}>
-   <div className="dojo-keyboard-head"><b>鍵盤</b><span><i className="dojo-held-swatch"/>押している音</span><span><i className="dojo-answer-swatch"/>{concealed?'答え(弾いた後かヒントで出る)':'このカードの音'}</span>{concealed?null:<><span><i className="dojo-left-swatch"/>左手</span><span><i className="dojo-right-swatch"/>右手</span></>}{headExtra}</div>
-   <PracticeKeyboard {...(concealed?{}:{colorGuideHands:true})} {...(keyHeight===undefined?{}:{dojoHeight:keyHeight})} {...(markScale===undefined?{}:{markScale})} fingerLabels={concealed?undefined:fingerLabels} leftHandGuideNotes={concealed?[]:left} rightHandGuideNotes={concealed?[]:right} appearance="dojo" hideLegend compactSummary octaveConvention="scientific" range={keyboardRange} guideNotes={concealed?[]:snapshot.midiNotes} allowedPitchClasses={ALL_PITCH_CLASSES} requiredPitchClasses={[]} level={1} matchState="empty"/>
+   <div className="dojo-keyboard-head"><b>鍵盤</b><span><i className="dojo-held-swatch"/>{neutralKeyboard?'押している音だけ表示':'押している音'}</span>{neutralKeyboard?null:<span><i className="dojo-answer-swatch"/>{concealed?'答え(弾いた後かヒントで出る)':'このカードの音'}</span>}{handControls??(concealed?null:<><span><i className="dojo-left-swatch"/>左手</span><span><i className="dojo-right-swatch"/>右手</span></>)}{headExtra}</div>
+   <PracticeKeyboard {...(concealed?{}:{colorGuideHands:true})} {...(keyHeight===undefined?{}:{dojoHeight:keyHeight})} {...(markScale===undefined?{}:{markScale})} fingerLabels={concealed?undefined:fingerLabels} leftHandGuideNotes={concealed?[]:shownLeft} rightHandGuideNotes={concealed?[]:shownRight} appearance="dojo" studioGuideFill hideLegend compactSummary octaveConvention="scientific" range={keyboardRange} guideNotes={concealed?[]:projected.midiNotes} allowedPitchClasses={ALL_PITCH_CLASSES} requiredPitchClasses={[]} level={neutralKeyboard?2:1} {...(neutralKeyboard?{interactionMode:'neutral-monitor' as const,concealNoteNames:true}:{})} matchState="empty"/>
   </div>
  </>;
 }

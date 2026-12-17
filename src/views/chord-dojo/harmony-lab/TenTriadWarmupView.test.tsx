@@ -59,7 +59,7 @@ it("V440: chord mode shows ten inputs and keeps the repeat switch disabled", asy
   expect(repeat?.querySelector<HTMLButtonElement>('[role="radio"]')?.disabled).toBe(true);
 });
 
-it("V440-U2: the menu offers three day cards, one row of roles, and no inner start button", async () => {
+it("R6: the map offers the three numbered warm-up cards, real starts and no nested start button", async () => {
   const opened: number[] = [];
   const host = document.createElement("div");
   document.body.append(host);
@@ -69,9 +69,12 @@ it("V440-U2: the menu offers three day cards, one row of roles, and no inner sta
   expect(host.querySelectorAll(".hl-warmup-card")).toHaveLength(3);
   expect(host.querySelector('[data-testid="harmony-lab-map-loop24"]')).toBeTruthy();
   expect(host.querySelectorAll('[data-testid^="map-lp-pair-"]')).toHaveLength(12);
-  expect(host.textContent).toContain("①並べる");
-  expect(host.textContent).toContain("②広げる");
-  expect(host.textContent).toContain("③閉じる");
+  const warmups = [...host.querySelectorAll(".hl-warmup-card")];
+  expect(warmups.map((card) => card.querySelector(".hl-warmup-kicker b")?.textContent)).toEqual(["01","02","03"]);
+  expect(warmups.map((card) => card.querySelector("h2")?.textContent)).toEqual([
+    "5度圏ウォームアップ","10トライアドウォームアップ","24調ループ",
+  ]);
+  expect(warmups.every((card) => card.querySelector(".hl-card-hit")?.getAttribute("aria-label")?.includes("今日の1キー"))).toBe(true);
   expect(host.querySelectorAll("button button")).toHaveLength(0);
   expect([...host.querySelectorAll("button")].some((button) => button.textContent === "続きから" || button.textContent === "今日の1キーを始める")).toBe(false);
   await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="harmony-lab-map-loop24"]')!.click());

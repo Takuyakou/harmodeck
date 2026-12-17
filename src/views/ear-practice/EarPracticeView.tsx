@@ -7,7 +7,10 @@ import {
 } from "../../domain/earPractice";
 import type { SongIdea } from "../../domain/types";
 import { DojoBackButton } from "../chord-dojo/DojoBackButton";
-import { HOME_NAME } from "../chord-dojo/dojoNav";
+import { useSlidingPick } from "../../components/motion/useSlidingPick";
+import { usePanelChange } from "../../components/motion/usePanelChange";
+import { DojoResumeRecord } from "../chord-dojo/dojoHomeArt";
+import { HOME_BACK_LABEL } from "../chord-dojo/dojoNav";
 import { availability, collectionChoices, makeQuestion, scanFor, type Recent } from "./earChoose";
 import { EarBenchmarkResult } from "./EarBenchmarkResult";
 import { EarRecordsView } from "./EarRecordsView";
@@ -54,6 +57,8 @@ interface RunInfo {
 /** 「耳で弾く」: the choosing screen, and a run through the question it makes. */
 export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonly SongIdea[]; onExit: () => void; /** P20: open the records overlay (the home's 「記録を見る」). */ initialView?: "records" }) {
   const [settings, setSettings] = useState<EarSettings>(loadEarSettings);
+  const levelPick = useSlidingPick(String(settings.level));
+  const questionBody = usePanelChange<HTMLElement>(settings.source);
   const scan = useMemo(() => scanFor(ideas), [ideas]);
   const [run, setRun] = useState<RunInfo>();
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -158,11 +163,11 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
     const handler = (event: KeyboardEvent) => {
       if (isBackgroundKeyBlocked(event)) return;
       const target = event.target instanceof HTMLElement ? event.target : undefined;
-      if (target?.closest("input,select,textarea,button,summary")) return;
       if (overlay) {
         if (event.key === "Escape") { event.preventDefault(); setOverlay(undefined); }
         return;
       }
+      if (target?.closest("input,select,textarea,button,summary")) return;
       if (event.key === "Enter") { event.preventDefault(); start(); }
       else if (event.key === "Escape") { event.preventDefault(); onExit(); }
     };
@@ -190,6 +195,7 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
           onExit={() => setRun(undefined)}
           onAgain={again}
           onNext={start}
+          onRecords={() => { setRun(undefined); setOverlay("records"); }}
           onShiftKeyboard={(delta) => update({ octaveShift: Math.max(-2, Math.min(2, settings.octaveShift + delta)) })}
         />
       </section>
@@ -222,6 +228,7 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
           level={finishedBenchmark.level}
           current={at >= 0 ? runs[at] : undefined}
           previous={at > 0 ? runs[at - 1] : undefined}
+          history={at >= 0 ? runs.slice(Math.max(0, at - 11), at + 1) : []}
           onAgain={() => { setOverlay(undefined); startBenchmark(finishedBenchmark.level); }}
           onRecords={() => setOverlay("records")}
           onExit={() => setOverlay(undefined)}
@@ -233,6 +240,7 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
   const now = new Date();
   const week = thisAndLastWeek(records, now).thisWeek.figures;
   const lastBenchmark = lastBenchmarks(records, settings.level).last;
+  const benchmarkSeries = benchmarkRuns(records).filter((attempt) => attempt.level === settings.level).slice(-12);
   const tooSoon = benchmarkTooSoon(records, settings.level, now);
   const counts = availability(settings, scan);
   const all = bankCounts({ includeExtra: settings.includeExtra });
@@ -249,13 +257,14 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
   const sourceText = SOURCES.find((option) => option.id === settings.source)?.text ?? "出題用の進行";
 
   return (
-    <section className="dojo ear" data-testid="ear-practice" data-screen="choose">
+    <section className="dojo ear" data-testid="ear-practice" data-screen="choose" data-advanced-open={advancedOpen || undefined}>
       <div className="ear-choose">
         {/* P25 V4: the title row spans both columns, so 「問題」 and 「腕試し」 start on the same line. */}
         <div className="dojo-page-head ear-choose-head">
-          <DojoBackButton label={HOME_NAME} onBack={onExit} />
+          <DojoBackButton label={HOME_BACK_LABEL} onBack={onExit} />
+          <div className="practice-sleeve"><DojoResumeRecord album="ear"/></div>
           <h1>耳で弾く</h1>
-          <p className="ear-head-note">進行を1周聴いて、1コードずつ鍵盤で弾き返します。名前は弾いて合うと出ます。</p>
+          <p className="ear-head-note">一度聴いて、鍵盤で弾き返す。コード名は正解したら表示します。</p>
         </div>
         <div className="ear-choose-main">
           {/* E2: one face for the question. */}
@@ -288,9 +297,9 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
           </section>
 
           {/* E3/E4: five low rows, each with its examples and the number of questions it can offer. */}
-          <section className="ear-face" aria-labelledby="ear-level-title">
+          <section ref={questionBody} className="ear-face" aria-labelledby="ear-level-title">
             <h2 id="ear-level-title" className="ear-face-title">レベル</h2>
-            <div className="ear-levels" role="radiogroup" aria-label="レベル">
+            <div ref={levelPick} className="ear-levels lv-motion-pick hd-track" role="radiogroup" aria-label="レベル">
               {LEVELS.map(({ level, text }, index) => {
                 const examples = LEVEL_EXAMPLES[level].map(displayChordLabel).join(" ");
                 const count = levelCounts[index] ?? 0;
@@ -298,7 +307,11 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
                   <button key={level} type="button" role="radio" aria-checked={settings.level === level} data-on={settings.level === level || undefined}
                     data-testid={`ear-level-${level}`} aria-label={`レベル ${level}、${text}、${count} 個`}
                     onClick={() => update({ level })}>
-                    <b className="ear-level-no" aria-hidden="true">{level}</b>
+                    <b className="ear-level-no" aria-hidden="true">{String(level).padStart(2,"0")}</b>
+                    <svg className="ear-engraving" aria-hidden="true" viewBox="0 0 56 24">
+                      {Array.from({length:13},(_,i)=><path key={i} stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"
+                        d={`M${3+i*4} 12v${1+8*Math.abs(Math.sin((i+1)*level*.29))} M${3+i*4} 12v-${1+8*Math.abs(Math.sin((i+1)*level*.29))}`}/>)}
+                    </svg>
                     <span className="ear-level-text">{text}</span>
                     <span className="ear-level-meta" aria-hidden="true">
                       <span className="ear-level-example">{examples}</span>
@@ -331,10 +344,13 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
                   {KEY_NAMES.map((name, index) => <option key={name} value={index}>{name}</option>)}
                 </select>
               </label>
-              <label className="ear-inline">テンポ
-                <input type="number" min={60} max={140} step={1} value={settings.bpm} data-testid="ear-bpm"
+              <div className="ear-inline ear-r6-tempo" role="group" aria-label="テンポ">
+                <button type="button" aria-label="耳で弾くテンポを下げる" disabled={settings.bpm <= 60} onClick={() => update({ bpm: Math.max(60, settings.bpm - 1) })}>−</button>
+                <input type="number" min={60} max={140} step={1} value={settings.bpm} aria-label="耳で弾くテンポ BPM" data-testid="ear-bpm"
                   onChange={(event) => { const value = Number(event.target.value); if (value >= 60 && value <= 140) update({ bpm: value }); }} autoComplete="off" />
-              </label>
+                <span aria-hidden="true">BPM</span>
+                <button type="button" aria-label="耳で弾くテンポを上げる" disabled={settings.bpm >= 140} onClick={() => update({ bpm: Math.min(140, settings.bpm + 1) })}>＋</button>
+              </div>
               <button type="button" className="ear-advanced-toggle" aria-expanded={advancedOpen} aria-controls="ear-advanced-body"
                 onClick={() => setAdvancedOpen((open) => !open)}>詳しい設定</button>
             </div>
@@ -361,23 +377,27 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
           ) : null}
           {reason ? <p className="ear-notice" role="alert" data-testid="ear-reason">{reason}</p> : null}
 
-          {/* E7: the start band. */}
-          <section className="ear-startband" aria-label="始める">
-            <div className="ear-startband-text">
-              <b>レベル {settings.level} ・ {settings.length} 小節</b>
-              <span>キーは{keyText} ・ テンポ {settings.bpm} ・ {sourceText}から 1 問出します。</span>
-            </div>
-            <button type="button" className="dojo-primary ear-start" data-testid="ear-start" onClick={start}>始める <kbd>Enter</kbd></button>
-          </section>
         </div>
 
         <aside className="ear-side" aria-label="腕試しと成績">
           <div className="dojo-card" data-testid="ear-benchmark-card">
             <h2>腕試し <small>レベル{settings.level}</small></h2>
             <p className="dojo-muted">同じ4問を、同じキー・テンポ{BENCHMARK_CONDITIONS.bpm}・1つ目のコード名ありで弾いて、前回と比べます。聴き直し・ヒントは使えます(数を記録します)。</p>
+            <figure className="ear-benchmark-chart" data-testid="ear-chooser-benchmark-trend" aria-label="腕試しの一発の割合">
+              <figcaption>{benchmarkSeries.length ? `レベル ${settings.level} ・ 最近 ${benchmarkSeries.length} 回` : "このレベルの腕試しはまだ記録がありません。"}</figcaption>
+              <div className="ear-benchmark-chart-lane" role="img" aria-label="過去の実成績">
+                {benchmarkSeries.map((attempt, index) => {
+                  const rate = attempt.figures.firstTryRate;
+                  return <span key={attempt.run} data-testid="ear-chooser-benchmark-point"
+                    data-unmeasured={rate === undefined || undefined} data-current={index === benchmarkSeries.length - 1 || undefined}
+                    aria-label={`${dayLabel(attempt.at)} 一発 ${pct(rate)}`}
+                    style={{ gridColumn: 13 - benchmarkSeries.length + index, height: rate === undefined ? 0 : `${Math.max(1, rate * 100)}%` }} />;
+                })}
+              </div>
+            </figure>
             {lastBenchmark ? (
               <p className="ear-line" data-testid="ear-benchmark-last">前回 {dayLabel(lastBenchmark.at)} ・ 一発 {pct(lastBenchmark.figures.firstTryRate)} ・ {secText(lastBenchmark.figures.medianSec)}</p>
-            ) : <p className="ear-line">まだ腕試しをしていません。</p>}
+            ) : null}
             {tooSoon ? <p className="ear-notice" data-testid="ear-benchmark-soon">7日以上空けると比べやすくなります</p> : null}
             <button type="button" data-testid="ear-benchmark-start" onClick={() => startBenchmark(settings.level)}>レベル{settings.level}の腕試しを始める</button>
           </div>
@@ -404,6 +424,14 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
             ) : null}
             {recordsNotice ? <p className="ear-notice" role="status" data-testid="ear-records-notice">{recordsNotice}</p> : null}
           </div>
+          {/* R6: the arms-length summary and start share one reading column. */}
+          <section className="ear-startband" aria-label="始める">
+            <div className="ear-startband-text">
+              <b>レベル {settings.level} ・ {settings.length} 小節</b>
+              <span>キーは{keyText} ・ テンポ {settings.bpm} ・ {sourceText}から 1 問出します。</span>
+            </div>
+            <button type="button" className="dojo-primary ear-start" data-testid="ear-start" onClick={start}>始める <kbd>Enter</kbd></button>
+          </section>
         </aside>
       </div>
     </section>

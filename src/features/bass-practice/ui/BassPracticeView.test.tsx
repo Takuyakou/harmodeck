@@ -15,7 +15,7 @@ import { BassPracticeView } from "./BassPracticeView";
 // P23-62: the stage owns every control; the headless recorder is the only part that needs the browser.
 vi.mock("../recording/ui/RecordCompareSection", () => ({
   RecordCompareSection: ({ midiRecording }: { midiRecording?: { commands: { current: unknown } } }) => {
-    if (midiRecording) midiRecording.commands.current = { start: () => {}, stop: () => {}, playTake: () => {}, playOverlay: () => {}, keep: () => {} };
+    if (midiRecording) midiRecording.commands.current = { start: () => {}, stop: () => {}, playTake: () => {}, playOverlay: () => {}, stopPlayback: () => {}, keep: () => {} };
     return null;
   },
 }));
@@ -173,7 +173,10 @@ describe("BassPracticeView (P23-62 stage)", () => {
     expect(onAttemptCompleted).toHaveBeenCalledOnce();
     await act(async () => { rejectSave(new Error("Practice storage unavailable")); await Promise.resolve(); });
     expect(frameOf(container).getAttribute("data-practice-state")).toBe("review");
-    expect(container.textContent).toContain("Practice storage unavailable");
+    expect(container.textContent).toContain("練習の記録を保存できませんでした。評価はそのまま残っています。");
+    expect(container.textContent).not.toContain("Practice storage unavailable");
+    expect(container.querySelector("[data-review-rating='good']")?.getAttribute("aria-checked")).toBe("true");
+    expect(byTestId(container, "degree-next")?.disabled).toBe(false);
   });
 
   test("restores a claimed exercise and persists its exact claim and transfer lineage", async () => {
@@ -275,6 +278,8 @@ async function answerWithoutRecording(container: HTMLElement) {
   await listen(container);
   await act(async () => { byTestId(container, "degree-play-without-take")?.click(); await Promise.resolve(); });
   await act(async () => { byTestId(container, "degree-show-answer")?.click(); await Promise.resolve(); });
+  expect(container.querySelector(".bp-foot")?.textContent).toBe("Space お手本 · 1–4 評価 · N 次のフレーズ");
+  expect(byTestId(container, "degree-retake")).toBeFalsy();
   // The result lane: 「お手本 n 音目 <degree> <name>」.
   const degrees = laneLabels(container).map((label) => label.split(" ")[3]);
   return { degrees };

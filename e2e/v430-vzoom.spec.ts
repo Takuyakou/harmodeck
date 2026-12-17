@@ -45,7 +45,7 @@ test("V430-FIX1b §1: hovering − and + keeps the pair's box and changes only i
   expect(before.height).toBe(24);
 
   await out.hover();
-  await expect.poll(() => background(out)).toBe("rgb(22, 35, 56)");
+  await expect.poll(() => background(out)).toBe("rgb(40, 50, 44)");
   const afterOut = await box();
   expect(afterOut.x).toBeCloseTo(before.x, 0);
   expect(afterOut.y).toBeCloseTo(before.y, 0);
@@ -53,7 +53,7 @@ test("V430-FIX1b §1: hovering − and + keeps the pair's box and changes only i
   expect(afterOut.height).toBeCloseTo(before.height, 0);
 
   await plus.hover();
-  await expect.poll(() => background(plus)).toBe("rgb(22, 35, 56)");
+  await expect.poll(() => background(plus)).toBe("rgb(40, 50, 44)");
   const afterPlus = await box();
   expect(afterPlus.x).toBeCloseTo(before.x, 0);
   expect(afterPlus.y).toBeCloseTo(before.y, 0);

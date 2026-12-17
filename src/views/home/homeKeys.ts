@@ -9,7 +9,7 @@ import { parseKeyName } from "../../domain/keyName";
 export type KeyMode = "major" | "minor";
 
 /** The circle of fifths from the top, clockwise. The minor wheel puts each relative minor where its major is. */
-const MAJOR_PCS = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5] as const;
+export const HOME_WHEEL_KEY_ORDER = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5] as const;
 export const WHEEL_NAMES: Record<KeyMode, readonly string[]> = {
   major: ["C", "G", "D", "A", "E", "B", "F♯", "D♭", "A♭", "E♭", "B♭", "F"],
   minor: ["A", "E", "B", "F♯", "C♯", "G♯", "E♭", "B♭", "F", "C", "G", "D"],
@@ -29,14 +29,14 @@ export function parseHomeKey(key: string | undefined): { slot: number; mode: Key
   const tonic = keyTonic(key);
   if (!tonic) return undefined;
   const majorPc = (tonic.mode === "minor" ? tonic.tonicPc + 3 : tonic.tonicPc) % 12;
-  return { slot: MAJOR_PCS.indexOf(majorPc as (typeof MAJOR_PCS)[number]), mode: tonic.mode };
+  return { slot: HOME_WHEEL_KEY_ORDER.indexOf(majorPc as (typeof HOME_WHEEL_KEY_ORDER)[number]), mode: tonic.mode };
 }
 
 export type KeyWheel = Record<KeyMode, HomeProgression[][]>;
 
 /** The progressions of each wheel slot, newest first. */
 export function keyWheel(progressions: readonly HomeProgression[]): KeyWheel {
-  const wheel: KeyWheel = { major: MAJOR_PCS.map(() => []), minor: MAJOR_PCS.map(() => []) };
+  const wheel: KeyWheel = { major: HOME_WHEEL_KEY_ORDER.map(() => []), minor: HOME_WHEEL_KEY_ORDER.map(() => []) };
   for (const entry of [...progressions].sort((left, right) => right.touchedAt - left.touchedAt)) {
     const key = parseHomeKey(progressionKey(entry.idea, entry.block));
     if (key) wheel[key.mode][key.slot]!.push(entry);
@@ -59,4 +59,14 @@ export function initialKey(wheel: KeyWheel): { slot: number; mode: KeyMode } {
     });
   }
   return { slot: best.slot, mode: best.mode };
+}
+
+/** Real saved progressions of the chosen mode, indexed by tonic (not mock heights). */
+export function homeKeyCounts(progressions: readonly HomeProgression[], mode: KeyMode): number[] {
+  const counts = Array<number>(12).fill(0);
+  for (const entry of progressions) {
+    const key = keyTonic(progressionKey(entry.idea, entry.block));
+    if (key?.mode === mode) counts[key.tonicPc] = (counts[key.tonicPc] ?? 0) + 1;
+  }
+  return counts;
 }

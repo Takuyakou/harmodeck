@@ -159,7 +159,7 @@
   list-style: none;
 }
 
-.gc-result-counts li b { color: #f2f6fc; }
+.gc-result-counts li b { color: var(--lv-legacy-ink, #f2f6fc); }
 
 .ac-practice-panel { display: flex; flex-direction: column; gap: 8px; }
 
@@ -196,4 +196,12 @@
   color: var(--dojo-accent);
   font-size: 12.5px;
   text-align: center;
+}
+
+@media (min-width: 690px) and (max-width: 940px) and (max-height: 720px) {
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .ac-sight-chart { grid-template-columns:repeat(8,minmax(0,1fr)); gap:4px; }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .ac-sight-chart li { padding:4px 2px; min-width:0; }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .ac-sight-chart li b { font-size:clamp(12px,1.7vw,16px); }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .gc-keyboard { min-height:0; }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .gc-keyboard svg { max-height:105px; }
 }

@@ -1,8 +1,8 @@
-import type { KeyboardEvent, MouseEvent } from "react";
+import type { CSSProperties, HTMLAttributes, KeyboardEvent, MouseEvent } from "react";
 import type { CorrectionCard } from "../../domain/correction/correctionModel";
 import { displayChordLabel } from "../../ui/chordText";
 import type { CardHarmony } from "./cardHarmony";
-import { cardLabel, cardSize } from "./workspaceGeometry";
+import { cardLabel, cardSize, measureCardText } from "./workspaceGeometry";
 
 /**
  * P23-13: one chord card of the correction workspace and the progression page (`.lv-cw-card`), taken out of
@@ -23,6 +23,7 @@ export interface ChordCardProps {
   meter: number;
   /** The selected card (`aria-pressed`). */
   selected: boolean;
+  presentation?: "roomy";
   /** The progression page's workspace (`data-chord-card`). */
   progression: boolean;
   /** On the progression page: 「変更」 or 「追加」 when this card differs from the saved progression. */
@@ -40,23 +41,38 @@ export interface ChordCardProps {
   onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => void;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   onDoubleClick: () => void;
+  reorder?: Pick<HTMLAttributes<HTMLButtonElement>, "onDragStart" | "onDragEnd" | "onDragOver" | "onDragLeave" | "onDrop"> & { dropTarget: boolean };
 }
 
 export function ChordCard({
-  card, pxPerBeat, meter, selected, progression, change, harmony, showDegree = true, outOfRange, inRange, startCue,
-  onPointerEnter, onContextMenu, onKeyDown, onClick, onDoubleClick,
+  card, pxPerBeat, meter, selected, presentation, progression, change, harmony, showDegree = true, outOfRange, inRange, startCue,
+  onPointerEnter, onContextMenu, onKeyDown, onClick, onDoubleClick, reorder,
 }: ChordCardProps) {
   const width = card.duration * pxPerBeat - 2;
   const size = cardSize(width);
   // 6px of spare beyond the frame and the padding: the canvas measure can sit a few pixels under the drawn width
   // (the ♭ / ♯ glyphs come from another face), so a name only stays at 16px when it clearly fits.
-  const label = cardLabel(card.name.label, width, undefined, 6);
+  const label = cardLabel(card.name.label, width, undefined, 6, Boolean(progression));
+  const room = presentation === "roomy" && width >= 105;
+  const face = displayChordLabel(card.name.label);
+  // Paper capture can use a second line without changing its time scale or magnifying the cards.
+  const completeCaptureFace = !progression && width >= 39 && displayChordLabel(label.text) !== face;
+  const faceSize = room && label.text === card.name.label
+    ? [42, 32, 24].find(size => (measureCardText(face, size) ?? face.length * size * .68) + 24 <= width)
+    : undefined;
+
+  const paperFaceSize = progression && width >= 66 && label.text === card.name.label
+    ? [42, 34, 30, 26, 24, 22, 18].find(size => (measureCardText(face, size) ?? face.length * size * .68) + 18 <= width)
+    : undefined;
+
   const review = card.reviewReasons.length > 0;
   return (
     <button
       type="button"
       className="lv-cw-card"
       data-size={size === "full" ? undefined : size}
+      data-roomy={room || undefined}
+      data-complete-capture-face={completeCaptureFace || undefined}
       data-fn={harmony?.role || undefined}
       data-review={review || undefined}
       data-edited={card.edited || undefined}
@@ -65,7 +81,7 @@ export function ChordCard({
       data-chord-card={progression ? true : undefined}
       aria-pressed={selected}
       aria-label={`${card.bar}小節${card.beat}拍 ${card.name.label}${review ? "（要確認）" : ""}`}
-      style={{ left: card.start * pxPerBeat + 1, width: Math.max(2, width) }}
+      style={{ left: card.start * pxPerBeat + 1, width: Math.max(2, width), "--lv-cw-card-face": faceSize ? `${faceSize}px` : undefined, "--lv-cw-paper-face": paperFaceSize ? `${paperFaceSize}px` : undefined } as CSSProperties}
       data-card-id={card.id}
       data-out-of-range={outOfRange || undefined}
       data-in-range={inRange || undefined}
@@ -75,6 +91,13 @@ export function ChordCard({
       onKeyDown={onKeyDown}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
+      draggable={reorder ? true : undefined}
+      data-reorder-target={reorder?.dropTarget || undefined}
+      onDragStart={reorder?.onDragStart}
+      onDragEnd={reorder?.onDragEnd}
+      onDragOver={reorder?.onDragOver}
+      onDragLeave={reorder?.onDragLeave}
+      onDrop={reorder?.onDrop}
     >
       <span className="lv-cw-card-sub">
         {review ? <span className="lv-cw-flag" aria-hidden="true" /> : null}
@@ -90,6 +113,7 @@ export function ChordCard({
         {progression && change ? <span className="lv-cw-change">{change}</span> : null}
       </span>
       <span className="lv-cw-card-name" data-full-name={card.name.label} data-small={label.small}>{displayChordLabel(label.text)}</span>
+      {completeCaptureFace ? <span className="lv-cw-card-name-complete" aria-hidden="true">{face}</span> : null}
     </button>
   );
 }

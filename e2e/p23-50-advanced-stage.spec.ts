@@ -76,7 +76,6 @@ async function settle(page: Page): Promise<void> {
 }
 
 const top = (page: Page, selector: string) => page.locator(selector).first().evaluate((element) => element.getBoundingClientRect().top);
-const bottom = (page: Page, selector: string) => page.locator(selector).first().evaluate((element) => element.getBoundingClientRect().bottom);
 
 test("Lv4: the demo and the question are a stage; the verdict and its reason sit under the chord", async ({ page }) => {
   test.setTimeout(90_000);
@@ -133,30 +132,54 @@ test("Lv6: the progression cards share one height, with or without a flat", asyn
   await captureReportShot(page, "p23-50-assets/lv6-demo-1440.png");
 });
 
-test("総合確認: the sight chart's title is a heading, the tempo box is not an OS box, and nothing overlaps", async ({ page }) => {
+test("R6 総合確認: eight measures, four reading cards, a concealed score and C2–C7 fit without scrolling", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
   await openGuide(page, sightAttemptStore());
-  await expect(page.getByTestId("advanced-sight-chart")).toBeVisible();
   await expect(page.getByTestId("guided-course")).toHaveAttribute("data-stage", "sight");
-  await expect(page.getByTestId("advanced-sight-name")).toHaveCSS("font-size", "26px");
   await expect(page.getByTestId("advanced-sight-tempo")).toHaveCSS("appearance", "none");
   await expect(page.locator('[data-testid="advanced-sight-chart"] li')).toHaveCount(8);
-  const bars = await page.locator('[data-testid="advanced-sight-chart"] li').evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().top)));
-  expect(new Set(bars).size).toBe(1);
-  await captureReportShot(page, "p23-50-assets/sight-1440.png");
+  await expect(page.locator('[data-testid="advanced-sight-reading-cards"] li')).toHaveCount(4);
+  await expect(page.locator('[data-testid="advanced-sight-score"] [data-score-staff]')).toHaveCount(2);
+  await expect(page.locator('[data-testid="advanced-sight-score"] [data-score-midi], .gc-keyboard [data-studio-guide], [data-testid="advanced-sight-reading-cards"] [data-testid="keys-mini-roll"]')).toHaveCount(0);
+  await expect(page.locator(".gc-keyboard [data-midi-note]")).toHaveCount(61);
 
-  for (const [width, height, name] of [[1280, 720, "sight-1280"], [768, 640, "sight-768"]] as const) {
+  for (const [width, height, name] of [[1440, 900, "sight-1440"], [1280, 720, "sight-1280"], [768, 640, "sight-768"]] as const) {
     await page.setViewportSize({ width, height });
     await settle(page);
     await assertNoHorizontalOverflow(page);
-    expect(await bottom(page, ".gc-head")).toBeLessThanOrEqual(await top(page, '[data-testid="guided-course"] .gc-instruction'));
-    expect(await bottom(page, '[data-testid="advanced-beat"]')).toBeLessThanOrEqual(await top(page, ".gc-keyboard-head"));
-    await captureReportShot(page, `p23-50-assets/${name}.png`, { fullPage: true });
+    const view = await page.evaluate(() => {
+      const main = document.getElementById("main-content")!;
+      const r = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const bars = [...document.querySelectorAll('[data-testid="advanced-sight-chart"] li')].map((el) => Math.round(el.getBoundingClientRect().top));
+      const cards = [...document.querySelectorAll('[data-testid="advanced-sight-reading-cards"] li')].map((el) => el.getBoundingClientRect());
+      const score = r('[data-testid="advanced-sight-score"]');
+      const keyboard = r(".gc-keyboard svg");
+      const keyEnd = r('.gc-keyboard [data-midi-note="96"]');
+      const action = document.querySelector('[data-testid="advanced-sight-start"]')!;
+      const button = action.getBoundingClientRect();
+      return {
+        scrollTop: main.scrollTop, overflowY: main.scrollHeight - main.clientHeight,
+        oneRow: new Set(bars).size === 1, tall: cards.every((box) => box.height >= 106),
+        scoreRight: cards.at(-1)!.right < score.left,
+        scoreAboveKeys: score.bottom <= keyboard.top,
+        fullKeys: keyEnd.left >= 0 && keyEnd.right <= innerWidth + 0.25 && keyboard.bottom <= innerHeight,
+        startHit: action.contains(document.elementFromPoint((button.left + button.right) / 2, button.bottom - 4))
+          && button.bottom < cards[0]!.top,
+      };
+    });
+    expect(view).toMatchObject({ scrollTop: 0, oneRow: true, tall: true, scoreRight: true, scoreAboveKeys: true, fullKeys: true, startHit: true });
+    expect(view.overflowY).toBeLessThanOrEqual(1);
+    await captureReportShot(page, `p23-50-assets/${name}.png`);
   }
-  await page.setViewportSize({ width: 768, height: 640 });
-  const rows = await page.locator('[data-testid="advanced-sight-chart"] li').evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().top)));
-  expect(new Set(rows).size).toBe(2);
+
+  await page.getByTestId("advanced-sight-start").click();
+  await expect(page.getByTestId("advanced-beat")).toContainText("カウント");
+  await expect(page.locator('[data-testid="advanced-sight-score"] [data-score-midi], .gc-keyboard [data-studio-guide]')).toHaveCount(0);
+  await page.getByTestId("advanced-sight-stop").click();
+  await expect(page.getByTestId("advanced-sight-start")).toBeVisible();
+  await expect(page.getByTestId("advanced-review")).toHaveCount(0);
 });
 
 test("free practice is the same stage: the verdict under the chord, no MIDI box in the header", async ({ page }) => {

@@ -1,0 +1,27 @@
+.dojo-standard-lap-backdrop {
+  position:fixed;inset:0;z-index:70;display:grid;place-items:center;overflow:auto;
+  padding:16px;overscroll-behavior:contain;background:rgb(14 17 17 / .66);
+}
+.dojo-standard-lap-dialog {
+  box-sizing:border-box;width:min(476px,100%);max-height:calc(100dvh - 32px);overflow:auto;
+  padding:16px 20px;border:1px solid var(--lv-border);background:var(--lv-bg);
+  color:var(--lv-text);box-shadow:var(--lv-modal-shadow);
+}
+.dojo-standard-lap-heading {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.dojo-standard-lap-heading h2 {margin:0;font-size:18px;font-weight:750;line-height:1.45;}
+.dojo-standard-lap-dialog p {margin:8px 0 12px;color:var(--lv-text-secondary);font-size:13px;line-height:1.5;}
+.dojo-standard-lap-actions {display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+.dojo-standard-lap-dialog button {
+  min-height:34px;padding:4px 9px;border:1px solid var(--lv-border-strong);
+  border-radius:3px;color:var(--lv-text);background:transparent;font-size:12px;font-weight:650;cursor:pointer;
+}
+.dojo-standard-lap-dialog button:hover {background:var(--lv-surface-raised);}
+.dojo-standard-lap-dialog button:focus-visible {outline:2px solid var(--lv-focus);outline-offset:2px;}
+.dojo-standard-lap-dialog .dojo-standard-lap-close {
+  display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;min-height:32px;padding:0;
+}
+.dojo-standard-lap-actions .dojo-standard-lap-primary {
+  min-height:38px;margin-inline-start:auto;padding-inline:13px;border-color:var(--lv-accent);font-size:13px;
+}

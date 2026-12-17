@@ -57,7 +57,10 @@ export interface ModalProps {
   ariaLabel?: string;
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
+  ariaBusy?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
+  /** Explicit workflow handoff at focus release; otherwise return to the original invoker. */
+  restoreFocusTarget?: () => HTMLElement | null | undefined;
   closeOnBackdrop?: boolean;
   panelClassName?: string;
   layerClassName?: string;
@@ -75,7 +78,9 @@ export function Modal({
   ariaLabel,
   ariaLabelledBy,
   ariaDescribedBy,
+  ariaBusy,
   initialFocusRef,
+  restoreFocusTarget,
   closeOnBackdrop = true,
   panelClassName = "w-full max-w-lg",
   layerClassName = "z-50",
@@ -89,6 +94,8 @@ export function Modal({
   const leaving = presence === "exit";
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const restoreFocusTargetRef = useRef(restoreFocusTarget);
+  restoreFocusTargetRef.current = restoreFocusTarget;
 
   useLayoutEffect(() => {
     const entry = { setIsTop };
@@ -114,6 +121,8 @@ export function Modal({
   // review #39: and taken again when the window is opened again during that motion.
   useEffect(() => {
     if (leaving) return undefined;
+    const panel = dialogRef.current;
+    if (panel) delete panel.dataset.exitFocusHandoff;
     const previouslyFocused = document.activeElement instanceof HTMLElement
       ? document.activeElement
       : null;
@@ -134,9 +143,12 @@ export function Modal({
       if (bodyLockCount === 0) {
         document.body.style.overflow = previousBodyOverflow;
       }
-      if (previouslyFocused?.isConnected) {
-        previouslyFocused.focus();
-      }
+      const requested = restoreFocusTargetRef.current?.();
+      const restore = requested?.isConnected ? requested : previouslyFocused;
+      // Only successful explicit workflows may accept Escape in their new form
+      // while this already released confirmation is still visually fading away.
+      if (panel && requested && restore === requested) panel.dataset.exitFocusHandoff = "true";
+      if (restore?.isConnected) restore.focus();
     };
   }, [initialFocusRef, leaving]);
 
@@ -212,6 +224,7 @@ export function Modal({
         aria-label={ariaLabel ?? (ariaLabelledBy ? undefined : "ダイアログ")}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
+        aria-busy={ariaBusy || undefined}
         data-presence={presence}
         className={unstyled ? panelClassName : `overscroll-contain rounded-[var(--lv-radius-panel)] border border-transparent bg-[var(--lv-surface)] shadow-[var(--lv-modal-shadow)] ${panelClassName}`}
         tabIndex={-1}

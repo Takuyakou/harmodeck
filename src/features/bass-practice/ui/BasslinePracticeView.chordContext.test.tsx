@@ -55,7 +55,7 @@ vi.mock("../recording/ui/RecordCompareSection", () => ({
   RecordCompareSection: (props: NonNullable<typeof recordCompare.props>) => {
     recordCompare.props = props;
     const commands = props.midiRecording?.commands as { current: unknown } | undefined;
-    if (commands) commands.current = { start: () => {}, stop: () => {}, playTake: () => {}, playOverlay: () => {}, keep: () => {} };
+    if (commands) commands.current = { start: () => {}, stop: () => {}, playTake: () => {}, playOverlay: () => {}, stopPlayback: () => {}, keep: () => {} };
     return <div data-testid="record-compare-probe" />;
   },
 }));
@@ -1103,6 +1103,63 @@ describe("Bassline Echo Chord Context", () => {
     expect(container.querySelector("[data-testid='source-bassline-history-restart-status']")?.textContent).toContain("復元しました");
     await chooseSelect(container.querySelector<HTMLSelectElement>("#bassline-level")!, "1");
     expect(container.querySelector("[data-testid='source-bassline-history-restart-status']")).toBeNull();
+  });
+
+  it("reveals the first expanded history action within the pane and confirms beside the same focused button", async () => {
+    const fixture = sourceBasslineFixture(true, 8);
+    const source = fixture.sourceCatalogEntry;
+    const record = (startBar: number) => createSourceBasslineHistoryEntry({
+      id: `source-history:${startBar}`,
+      completedAt: "2026-08-21T12:00:00.000Z",
+      reference: source.reference,
+      snapshotSignature: source.sourceBassline.snapshotSignature,
+      capturedHarmonySignature: source.sourceBassline.capturedHarmony?.signature,
+      requestedBars: 2, startBar, endBar: startBar + 1, actualBars: 2, level: 3,
+      croppedSourceNoteCount: 2, projectedNoteCount: 2, omittedSimultaneousNoteCount: 0,
+      boundaryClippedNoteCount: 0, overlapClippedNoteCount: 0, pitchReplacementCount: 0,
+      capturedHarmonyComparison: "match",
+    });
+    const onSourceBasslineHistoryRecorded = vi.fn(async () => undefined);
+    const container = await renderView({
+      vaultSourceBasslines: [source], sourceBasslineHistory: [record(1), record(3)], onSourceBasslineHistoryRecorded,
+    });
+    await chooseSourceBassline(container);
+    const pane = container.querySelector<HTMLElement>(".bassline-conditions-panel")!;
+    const fold = container.querySelector<HTMLButtonElement>("[data-testid='bassline-history-fold']")!;
+    const sound = container.querySelector<HTMLButtonElement>("[data-testid='bassline-sound-fold']")!;
+    const rows = [...container.querySelectorAll<HTMLElement>("[data-testid='source-bassline-history'] li")];
+    const resume = rows[0]!.querySelector<HTMLButtonElement>("button")!;
+    const rowActions = resume.parentElement!;
+    Object.defineProperty(pane, "clientTop", { value: 1 });
+    Object.defineProperty(pane, "clientHeight", { value: 500 });
+    const panelGeometry = vi.spyOn(pane, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 100, 560, 502));
+    const actionGeometry = vi.spyOn(rowActions, "getBoundingClientRect").mockImplementation(() => new DOMRect(30, 630 - pane.scrollTop, 510, 36));
+    try {
+      await act(async () => sound.click());
+      expect(pane.scrollTop).toBe(0);
+      await act(async () => sound.click());
+      fold.focus();
+      await act(async () => fold.click());
+      expect(fold.getAttribute("aria-expanded")).toBe("true");
+      expect(pane.scrollTop).toBe(71);
+      expect(document.documentElement.scrollTop).toBe(0);
+      expect(document.activeElement).toBe(fold);
+      const status = rowActions.querySelector("[role='status']")!;
+      expect(status.textContent).toBe("");
+      resume.focus();
+      await act(async () => resume.click());
+      expect(container.querySelector("[data-testid='source-bassline-range']")?.textContent).toBe("3〜4小節");
+      expect(rowActions.querySelector("[data-testid='source-bassline-history-restart-status']")).toBe(status);
+      expect(status.textContent).toContain("復元しました");
+      expect(status.getAttribute("aria-atomic")).toBe("true");
+      expect(rows[1]!.querySelector("[data-testid='source-bassline-history-restart-status']")).toBeNull();
+      expect(pane.scrollTop).toBe(71);
+      expect(document.activeElement).toBe(resume);
+      expect(onSourceBasslineHistoryRecorded).not.toHaveBeenCalled();
+    } finally {
+      panelGeometry.mockRestore();
+      actionGeometry.mockRestore();
+    }
   });
 
   it("keeps missing or changed History readable without selecting a substitute", async () => {

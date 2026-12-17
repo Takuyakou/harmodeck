@@ -373,11 +373,12 @@ test("C12i: a source switch keeps card 3, with a range and while playing", async
   await expect(position).toContainText("3 / 8");
 });
 
-/** P26 C12j: the key list under 「?」 at the controls row's right end. */
-test("C12j: the ? sits at the row's right end and opens the key list like 形 ▼", async ({ page }) => {
+/** The trigger remains in the controls row; R6 shows the reference above the whole practice screen. */
+test("C12j: the ? opens a centered shortcut dialog and preserves the practice key rules", async ({ page }) => {
   test.setTimeout(180_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const measured: Array<Record<string, unknown>> = [];
-  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 720]] as const) {
+  for (const [width, height] of [[1440, 900], [1280, 720], [1024, 720], [768, 640]] as const) {
     await openLoop(page, width, height);
     const button = page.getByTestId("voicing-loop-shortcuts-button");
     await expect(button, `${width}: ?`).toBeVisible();
@@ -403,27 +404,46 @@ test("C12j: the ? sits at the row's right end and opens the key list like 形 �
 
     await button.click();
     await expect(button).toHaveAttribute("aria-expanded", "true");
-    const box = page.getByTestId("voicing-loop-shortcuts");
+    const dialog = page.getByRole("dialog", { name: "キー操作" });
+    const box = dialog.getByTestId("voicing-loop-shortcuts");
+    const close = dialog.getByRole("button", { name: "閉じる", exact: true });
     await expect(box).toBeVisible();
-    await expect(box.locator(":scope > div > div")).toHaveCount(9);
+    await expect(dialog).toHaveAttribute("aria-modal", "true");
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await expect(dialog.locator("dt > kbd")).toHaveCount(9);
+    const rect = (await dialog.boundingBox())!;
+    expect(rect.x + rect.width / 2, "horizontal center").toBeCloseTo(width / 2, 0);
+    expect(rect.y + rect.height / 2, "vertical center").toBeCloseTo(height / 2, 0);
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
     const text = await box.innerText();
     for (const key of ["Space", "Esc", "← / →", "Home / End", "F", "M", "R", "右クリック(カード・進行の帯)", "Shift + 右クリック"]) {
       expect(text, `${width}: ${key}`).toContain(key);
     }
     expect(text).toContain("文字を入れる欄にいる時と、運指の編集・まとめて変える窓が開いている時は、キー操作は効きません。");
-    await button.click();
+    await close.click();
     await expect(box).toHaveCount(0);
+    await expect(button).toBeFocused();
 
     // Outside and Esc close it; Esc leaves the playback running and returns focus to the button.
     await button.click();
     await expect(box).toBeVisible();
-    await page.locator("body").click({ position: { x: 4, y: 4 } });
+    await page.locator("[data-modal-backdrop]").click({ position: { x: 4, y: 4 } });
     await expect(box).toHaveCount(0);
     await page.getByLabel("カウントイン").selectOption("0");
     await page.getByRole("button", { name: "開始", exact: true }).click();
     await expect(page.getByTestId("voicing-loop-transport")).toContainText("再生中");
     await button.click();
     await expect(box).toBeVisible();
+    // Send Space to the dialog itself, not the focused close button.
+    await dialog.focus();
+    const metronome = page.getByTestId("global-metronome");
+    const beforeMetronome = await metronome.getAttribute("aria-pressed");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("m");
+    await expect(metronome).toHaveAttribute("aria-pressed", beforeMetronome!);
+    await expect(page.getByTestId("voicing-loop-transport")).toContainText("再生中");
     await page.keyboard.press("Escape");
     await expect(box).toHaveCount(0);
     await expect(button).toBeFocused();

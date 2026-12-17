@@ -114,14 +114,52 @@ test("P10.0-06 saving with a one-note card shows why and where; leaving with edi
   await expect(leave).toContainText("このまま移ると、その変更は消えます。");
   await expect(leave).not.toContainText(/破棄|直しがあります/);
   const looks = await dialogButtons(leave);
-  expect(looks.map((look) => look.text)).toEqual(["戻るEsc", "保存しない"]);
+  expect(looks.map((look) => look.text)).toEqual(["保存しない", "戻るEsc", "保存して移る"]);
   for (const look of looks) expect(look.visible, look.text).toBe(true);
-  expect(looks.map((look) => [look.border, look.background])).toEqual([
-    ["rgba(150, 170, 195, 0.28)", "rgba(0, 0, 0, 0)"],
-    ["rgb(238, 107, 115)", "rgb(238, 107, 115)"],
-  ]);
+  await expect(leave.getByRole("button", { name: "保存しない" })).toHaveClass(/\blv-dlg-danger\b/);
+  await expect(leave.getByRole("button", { name: "保存して移る" })).toHaveClass(/\blv-dlg-primary\b/);
+  await expect(leave.getByRole("button", { name: "戻る" })).toBeFocused();
   await leave.getByRole("button", { name: "保存しない" }).click();
   await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck"); // V432-2 U16: the screen word is Deck now (was Vault)
+});
+
+test("R6 Capture leave can return to the real save form without saving or losing edits", async ({ page }) => {
+  await importScenario(page, "plain-8");
+  const work = workspace(page);
+  const card = work.getByTestId("correction-card").first();
+  await card.click();
+  await work.getByTestId("correction-mode-edit").click();
+  await work.getByTestId("correction-add-note").click();
+  await work.getByRole("group", { name: "足す音を選ぶ" }).getByRole("button").nth(1).click();
+  await work.getByTestId("correction-segment").first().click();
+  const form = saveForm(page);
+  const title = form.getByTestId("correction-save-name");
+  const range = await form.getByTestId("correction-save-range").innerText();
+  const edited = await work.getByTestId("correction-edit-count").innerText();
+  const name = "未保存で保存欄へ戻る検証";
+  await title.fill(name);
+  const deckLink = page.locator('[data-nav="vault"]');
+  const dialog = page.getByRole("dialog", { name: "保存していない変更があります" });
+  await deckLink.click();
+  await expect(dialog.getByRole("button", { name: "戻る" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(deckLink).toBeFocused();
+  await expect(title).toHaveValue(name);
+
+  await deckLink.click();
+  await dialog.getByRole("button", { name: "保存して移る" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue(name);
+  await expect(form.getByTestId("correction-save-range")).toHaveText(range);
+  await expect(work.getByTestId("correction-edit-count")).toHaveText(edited);
+  await expect(form.getByTestId("correction-save-direct")).toBeEnabled();
+
+  await deckLink.click();
+  await dialog.getByRole("button", { name: "保存しない" }).click();
+  await expect(page.locator("#main-content")).toHaveAttribute("aria-label", "Deck");
+  await expect(page.locator(".lv-vault-row").filter({ hasText: name })).toHaveCount(0);
 });
 
 test("V410-01-fix-1: the save popover, 保存先を選ぶ and 区切りごとに保存 are gone", async ({ page }) => {

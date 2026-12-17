@@ -12,6 +12,7 @@ import {
 import type { MidiPreviewNote, PreviewLifecycleCallbacks } from "../../audio/chordPreview";
 import type { CorrectionCard, CorrectionModel, CorrectionNote } from "../../domain/correction/correctionModel";
 import type { ChordSymbol } from "../../domain/types";
+import { parseChordLabel } from "../../domain/chords";
 import { useCorrectionPlayback } from "./useCorrectionPlayback";
 import { audibleDelaySecondsFor } from "../../audio/audibleClock";
 import { audibleElapsedAt } from "../../audio/useAudibleElapsed";
@@ -188,6 +189,22 @@ describe("V411-01 §3-3: the workspace's span owns one end timer", () => {
     expect(api.current.songPlaying).toBe(false);
   });
 
+  it("R6 detail retains the final beat and starts the next play from the beginning", async () => {
+    const { driver, calls } = makeDriver();
+    const controller = createPlaybackController(driver, () => performance.now());
+    const { api } = await mountHook(controller);
+    await act(async () => { api.current.playSong(4); });
+    expect(api.current.playStartBeat).toBe(4);
+    await act(async () => { vi.advanceTimersByTime(2_001); });
+    expect(api.current.songPlaying).toBe(false);
+    expect(api.current.completedBeat).toBe(8);
+    expect(api.current.nextPlayFrom).toBe(0);
+    await act(async () => { api.current.toggleSong(); });
+    expect(api.current.completedBeat).toBeUndefined();
+    expect(api.current.playStartBeat).toBe(0);
+    expect(calls.filter((call) => call.kind === "notes")).toHaveLength(2);
+  });
+
   it("with ↻ ループ on, the span wraps at its end without waiting for the release tail", async () => {
     const { driver, calls } = makeDriver();
     const controller = createPlaybackController(driver, () => performance.now());
@@ -249,4 +266,32 @@ describe("review #20: the editor's span and line follow the sound with a device 
       expect(api.current.songPlaying).toBe(false);
     });
   }
+});
+
+describe("R6 candidate audition remains an owned temporary preview", () => {
+  it("uses the generated alternate pitches without changing the analyzed model or stopping another playback source", async () => {
+    const { driver, calls } = makeDriver();
+    const controller = createPlaybackController(driver, () => performance.now());
+    const { api, model } = await mountHook(controller);
+    const before = structuredClone(model);
+    const selected = model.cards[0]!;
+    const alternate = parseChordLabel("Dm7")!;
+    const playable = api.current.candidateNotes(selected, alternate);
+    expect(playable.length).toBeGreaterThanOrEqual(3);
+    expect(api.current.candidateNotes(selected, selected.name)).toEqual([60]);
+    await act(async () => api.current.auditionCandidate(selected, alternate, playable));
+    expect(api.current.isCandidatePlaying(selected, alternate)).toBe(true);
+    expect(controller.getState().request).toMatchObject({ type: "chord", chord: alternate, explicitMidiNotes: playable });
+    expect(model).toEqual(before);
+    await act(async () => api.current.stopCandidateAudition());
+    expect(controller.getState().status).toBe("idle");
+    expect(api.current.isCandidatePlaying(selected, alternate)).toBe(false);
+
+    await act(async () => api.current.auditionCandidate(selected, alternate, playable));
+    await act(async () => api.current.auditionCard(model.cards[1]!));
+    await act(async () => api.current.stopCandidateAudition());
+    expect(controller.getState().source?.id).toContain("workspace-card");
+    expect(calls.filter(call => call.kind === "chord")).toHaveLength(3);
+    expect(model).toEqual(before);
+  });
 });

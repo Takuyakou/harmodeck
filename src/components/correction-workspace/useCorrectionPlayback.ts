@@ -66,6 +66,7 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   const [spanActive, setSpanActive] = useState(false);
   /** The audio clock's start of the span; kept through a completed tail so the playhead still reaches `endBeat`. */
   const [spanStartedAt, setSpanStartedAt] = useState<number>();
+  const [completedBeat, setCompletedBeat] = useState<number>();
   // V431f A-3: the AudioContext time of the first note, for the playhead and the cards.
   const [spanAudioStartTime, setSpanAudioStartTime] = useState<number>();
   const playback = usePlaybackState(controller);
@@ -146,6 +147,7 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
       const target = window as typeof window & { __lvProgressionPlayback?: { count: number; request: PlaybackRequest } };
       target.__lvProgressionPlayback = { count: (target.__lvProgressionPlayback?.count ?? 0) + 1, request };
     }
+    setCompletedBeat(undefined);
     setPlayStartBeat(fromBeat);
     setSpanStartedAt(undefined);
     setSpanActive(true);
@@ -169,8 +171,12 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
       // The card stays selected; the next ▶ 再生 starts again from the range's head (or the song's).
       rewindToStartRef.current = true;
       controller.stop(0.08);
-      // Only a following view goes back to the head; a hand-scrolled one is left alone.
-      if (followRef.current) smoothScrollToBeat(firstBeat);
+      // Keep a saved progression's completed cursor where it stopped. Capture retains its existing rewind.
+      if (progression) {
+        setCompletedBeat(endBeat);
+      } else if (followRef.current) {
+        smoothScrollToBeat(firstBeat);
+      }
     };
     endTimer.current = setTimeout(finishSpan, spanMs);
     const scheduleFromStart = (info?: { readonly audibleDelaySeconds?: number }) => {
@@ -216,11 +222,14 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
     const rewind = rewindToStartRef.current;
     rewindToStartRef.current = false;
     // V431-A §2: a range's head, then the chosen card, then the rewind after a finished span, then the default.
-    playSong(rewind && rangeStartBeat === undefined && !selected ? spanStartBeatRef.current : playFrom);
-  }, [playFrom, playSong, rangeStartBeat, selected, stopPlayback]);
-  const clearRewindToStart = useCallback(() => { rewindToStartRef.current = false; }, []);
+    playSong(rewind && rangeStartBeat === undefined && (progression || !selected) ? spanStartBeatRef.current : playFrom);
+  }, [playFrom, playSong, progression, rangeStartBeat, selected, stopPlayback]);
+  const clearRewindToStart = useCallback(() => {
+    rewindToStartRef.current = false;
+    setCompletedBeat(undefined);
+  }, []);
   // V431-A §2: choosing another card drops the rewind mark.
-  useEffect(() => { rewindToStartRef.current = false; }, [selected?.id]);
+  useEffect(clearRewindToStart, [clearRewindToStart, selected?.id]);
   const soundingCardStart = () => playingRef.current ? (present.cards.find((card) => playBeatRef.current >= card.start && playBeatRef.current < card.start + card.duration)?.start ?? playBeatRef.current) : undefined;
   const metronomeRef = useRef(metronome);
   const resumeRef = useRef<(clicks: boolean) => void>(() => undefined);
@@ -239,6 +248,7 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
     resumeRef.current(metronome);
   }, [metronome]);
   const goToStart = useCallback(() => {
+    clearRewindToStart();
     setSelectedId(undefined);
     if (followRef.current) smoothScrollToBeat(firstBeat);
     else {
@@ -247,7 +257,7 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
       setScrollLeft(firstBeat * pxPerBeat);
     }
     if (playingRef.current) playSong(songStartBeat);
-  }, [playSong, songStartBeat, firstBeat, pxPerBeat, scrollRef, setSelectedId, setScrollLeft, smoothScrollToBeat]);
+  }, [clearRewindToStart, playSong, songStartBeat, firstBeat, pxPerBeat, scrollRef, setSelectedId, setScrollLeft, smoothScrollToBeat]);
 
   const auditionNotes = (model: CorrectionModel, card: CorrectionCard) => progression ? (card.name.label === "N.C." ? [] : usedNotes(model, card.id)) : cardAuditionNotes(model, card, timeline);
   const sourceId = (kind: string, card: CorrectionCard): PlayingSource => ({ kind: "capture", id: `${fullSource.id}:workspace-${kind}:${card.id}` });
@@ -264,14 +274,33 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   }, [controller, fullSource.id, leaveSongSpan, onPlaybackError, previewSound]);
   // P26 C9g: the quick editor's 試聴 passes the edited name; the card's own name plays the card's notes,
   // another name plays the notes the text capture preview builds for it.
+  const candidateNotes = (card: CorrectionCard, chord: ChordSymbol) =>
+    chordsEqual(chord, card.name) ? auditionNotes(present, card) : [...textPreviewNotes(chord)];
   const auditionCard = (card: CorrectionCard, chord: ChordSymbol = card.name) => {
-    const same = chordsEqual(chord, card.name);
-    const notes = same ? auditionNotes(present, card) : [...textPreviewNotes(chord)];
-    if (!same && notes.length === 0) return; // as the text capture: no notes, no preview
+    const notes = candidateNotes(card, chord);
+    if (!chordsEqual(chord, card.name) && notes.length === 0) return; // as the text capture: no notes, no preview
     leaveSongSpan();
     void controller.play(sourceId("card", card), { type: "chord", chord, sound: previewSound, explicitMidiNotes: notes })
       .catch(onPlaybackError);
   };
+  const candidateSource = (card: CorrectionCard, chord: ChordSymbol) => sourceId(`candidate-${chord.label}`, card);
+  const latestCandidateSource = useRef<PlayingSource>();
+  const stopCandidateAudition = useCallback(() => {
+    const owned = latestCandidateSource.current;
+    latestCandidateSource.current = undefined;
+    if (owned && samePlaybackSource(controller.getState().source, owned)) controller.stop();
+  }, [controller]);
+  useEffect(() => stopCandidateAudition, [stopCandidateAudition]);
+  function auditionCandidate(card: CorrectionCard, chord: ChordSymbol, notes: readonly number[]) {
+    if (!notes.length) return;
+    const source = candidateSource(card, chord);
+    latestCandidateSource.current = source;
+    leaveSongSpan();
+    void controller.toggle(source, { type: "chord", chord, sound: previewSound, explicitMidiNotes: [...notes] }).catch(onPlaybackError);
+  }
+  const isCandidatePlaying = (card: CorrectionCard, chord: ChordSymbol) =>
+    playback.status !== "idle" && samePlaybackSource(playback.source, candidateSource(card, chord));
+
   const cardNotesOf = (card: CorrectionCard) => byCard.get(card.id) ?? [];
   const playCard = useCallback((kind: "source" | "card") => {
     if (!selected) return;
@@ -292,7 +321,9 @@ export function useCorrectionPlayback(options: CorrectionPlaybackOptions) {
   return {
     playback, songPlaying, startedAt, spanAudioStartTime, songBpm, hasSongBpm, playBpm, playStartBeat,
     loop, setLoop, playFrom, stopPlayback, stopFollow, playSong, playRangeStart, toggleSong, goToStart, playNotes, playCard,
-    auditionCard, cardNotesOf, cardPlaying, metronome, globalBpm, playingRef, playBeatRef, cueCard,
-    spanEndBeatRef, clearRewindToStart,
+    auditionCard, candidateNotes, auditionCandidate, isCandidatePlaying, stopCandidateAudition,
+    cardNotesOf, cardPlaying, metronome, globalBpm, playingRef, playBeatRef, cueCard,
+    spanEndBeatRef, clearRewindToStart, completedBeat,
+    nextPlayFrom: completedBeat !== undefined && rangeStartBeat === undefined ? songStartBeat : playFrom,
   };
 }

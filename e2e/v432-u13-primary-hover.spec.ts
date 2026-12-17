@@ -1,22 +1,17 @@
+import { openHarmonyWarmupProgress } from "./helpers/harmonyLabProgress";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { analyzeCurrentMidi, chooseFirstCandidate, loadMidiForPreAnalysis, openApp, saveChosenRange } from "./helpers/app";
 import { createMidiFixture } from "./helpers/midiFixture";
 import { openDojo } from "./helpers/p12";
 
-// V432-1 U13 (author's decision): every button filled with a colour hovers like Custom Drill's 「＋ 新しく作る」 —
-// the dark raised face, the button's own colour kept as the frame, light text.
-
-const TEAL = "rgb(66, 216, 198)";
-const PURPLE = "rgb(167, 156, 255)";
-const GOLD = "rgb(242, 193, 78)";
-const HOVER_BG = "rgb(22, 35, 56)";
-const HOVER_TEXT = "rgb(242, 246, 252)";
+// R6 uses a transparent face with an inset accent rule.
+const MOSS = "rgb(183, 206, 172)";
 const SHOTS = "p89-generated/v432-run";
 
 type Found = { id: string; name: string; fill: string };
 
-/** Tags every visible, enabled, on-top button whose face is filled with the teal, the Bass purple or the amber. */
-const tagFilled = (page: Page) => page.evaluate(([teal, purple, gold]) => {
+/** Tags every visible, enabled, on-top button with the shared primary style. */
+const tagOutlined = (page: Page) => page.evaluate(() => {
   const out: { id: string; name: string; fill: string }[] = [];
   document.querySelectorAll<HTMLElement>("[data-u13]").forEach((el) => el.removeAttribute("data-u13"));
   document.querySelectorAll<HTMLButtonElement>("button").forEach((el, index) => {
@@ -26,15 +21,16 @@ const tagFilled = (page: Page) => page.evaluate(([teal, purple, gold]) => {
     const r = el.getBoundingClientRect();
     if (r.width < 4 || r.height < 4 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) return;
     const s = getComputedStyle(el);
-    const fill = s.backgroundImage.includes("rgb(82, 227, 209)") ? teal : s.backgroundColor;
-    if (![teal, purple, gold].includes(fill)) return;
+    if (el.getAttribute("aria-disabled") === "true") return;
+    const fill = s.getPropertyValue("--press-ring").trim();
+    if (!fill) return;
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     if (!top || !(top === el || el.contains(top))) return;
     el.setAttribute("data-u13", String(index));
     out.push({ id: String(index), name: `${el.className} 「${(el.textContent ?? "").trim().slice(0, 16)}」`, fill });
   });
   return out;
-}, [TEAL, PURPLE, GOLD]);
+});
 
 const face = (button: Locator) => button.evaluate((el) => {
   const s = getComputedStyle(el);
@@ -50,34 +46,33 @@ const settle = (page: Page) => page.evaluate(() => Promise.all(document.getAnima
   .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
   .map((animation) => animation.finished.catch(() => undefined))));
 
-/** Hovers each filled button and returns what does not follow the rule. */
+/** Hovers each outlined button and returns what does not follow the rule. */
 async function sweep(page: Page, screen: string, minimum = 1): Promise<Found[]> {
   await page.mouse.move(1, 1);
   await settle(page);
-  const found = await tagFilled(page);
-  expect(found.length, `${screen}: filled buttons on the screen`).toBeGreaterThanOrEqual(minimum);
+  const found = await tagOutlined(page);
+  expect(found.length, `${screen}: outlined buttons on the screen`).toBeGreaterThanOrEqual(minimum);
   const wrong: string[] = [];
   for (const item of found) {
     const button = page.locator(`[data-u13="${item.id}"]`);
     const before = await face(button);
     await button.hover();
-    await page.waitForTimeout(260);
+    await settle(page);
     const after = await face(button);
-    const ring = `${item.fill} 0px 0px 0px 1px inset`;
-    const framed = after.borderWidth >= 1 ? after.border === item.fill && after.shadow === "none" : after.shadow === ring;
-    const ok = after.bg === HOVER_BG && after.image === "none" && after.text === HOVER_TEXT && framed
-      && after.filter === "none" && after.size === before.size && before.transition.split(", ").includes("0.15s")
-      && (after.icon === null || after.icon === HOVER_TEXT);
+    const ok = before.bg === "rgba(0, 0, 0, 0)" && before.shadow.includes("inset")
+      && after.bg !== before.bg && after.image === "none" && after.text !== before.text
+      && after.shadow.includes(MOSS) && after.size === before.size
+      && before.transition.split(", ").includes("0.15s");
     if (!ok) wrong.push(`${item.name}: ${JSON.stringify({ before, after })}`);
     await page.mouse.move(1, 1);
-    await page.waitForTimeout(200);
+    await settle(page);
   }
   console.log(`[U13] ${screen}: ${found.map((item) => item.name).join(" / ")}`);
-  expect(wrong, `${screen}: filled buttons whose hover is not the shared look`).toEqual([]);
+  expect(wrong, `${screen}: outlined buttons whose hover is not the shared look`).toEqual([]);
   return found;
 }
 
-test("U13 capture, home, Vault, Voicing Loop and the confirm window: filled buttons hover with the shared look", async ({ page }) => {
+test("U13 capture, home, Vault, Voicing Loop and the confirm window: outlined buttons hover with the shared look", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
@@ -87,11 +82,11 @@ test("U13 capture, home, Vault, Voicing Loop and the confirm window: filled butt
   await chooseFirstCandidate(page);
   await saveChosenRange(page, "U13 hover");
   await page.locator('[data-nav="home"]').click();
-  await expect(page.locator(".lv-home-loop-play")).toBeVisible();
+  await expect(page.locator(".lv-home-feature-play")).toBeVisible();
   const home = await sweep(page, "home");
-  expect(home.some((item) => item.name.includes("lv-home-loop-play"))).toBe(true);
+  expect(home.some((item) => item.name.includes("lv-home-feature-play"))).toBe(true);
   // The look with the pointer on it (teal).
-  await page.locator(".lv-home-loop-play").hover();
+  await page.locator(".lv-home-feature-play").hover();
   await page.waitForTimeout(260);
   await page.locator(".lv-home-loop").first().screenshot({ path: `${SHOTS}/u13-hover-teal-home-loop.png` }).catch(() => undefined);
   await page.mouse.move(1, 1);
@@ -130,8 +125,10 @@ test("U13 Chord Dojo home, the guide map (teal and amber), Harmony Lab and Custo
   await sweep(page, "guide map (teal)");
   // The amber 「別の日の確認を始める」 is the same button in its due state: give it the class for a look test.
   await go.evaluate((el) => el.setAttribute("class", "gc-btn gc-btn-warn gc-btn-lg"));
-  const amber = await sweep(page, "guide map (amber)");
-  expect(amber.some((item) => item.fill === GOLD)).toBe(true);
+  const warning = await face(go);
+  await go.hover();
+  await settle(page);
+  expect((await face(go)).bg).not.toBe(warning.bg);
   await go.hover();
   await page.waitForTimeout(260);
   await go.screenshot({ path: `${SHOTS}/u13-hover-amber-course-map-go.png` });
@@ -148,10 +145,10 @@ test("U13 Chord Dojo home, the guide map (teal and amber), Harmony Lab and Custo
   await cof.hover();
   await page.waitForTimeout(260);
   const hovered = await face(cofCard);
-  expect(hovered.bg).toBe("rgb(20, 33, 48)");
-  expect(hovered.shadow).toContain("rgb(155, 225, 93)");
-  expect(hovered.shadow).toContain("inset");
-  expect(hovered.border).toBe(resting.border);
+  expect(hovered.bg).not.toBe(resting.bg);
+  expect(hovered.size).toBe(resting.size);
+  expect(hovered.bg).not.toBe("rgba(0, 0, 0, 0)");
+  expect(hovered.border).not.toBe(resting.border);
   // The filled 「始める」 of 今日の復習 only shows with due units: the same markup for a look test.
   await page.getByTestId("harmony-lab-map").evaluate((map) => {
     const row = document.createElement("div");
@@ -171,7 +168,7 @@ test("U13 Chord Dojo home, the guide map (teal and amber), Harmony Lab and Custo
   await page.getByTestId("cd-new").screenshot({ path: `${SHOTS}/u13-hover-teal-cd-new.png` });
 });
 
-test("U13 Bass Practice: the purple 続ける keeps a purple frame; the stage's filled buttons follow the rule", async ({ page }) => {
+test("U13 Bass Practice: the 続ける button keeps a Moss frame; the stage's outlined buttons follow the rule", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
@@ -193,11 +190,11 @@ test("U13 Bass Practice: the purple 続ける keeps a purple frame; the stage's 
   await page.locator(".bass-modebar").getByRole("button", { name: /Bass Practice/ }).click();
   await expect(page.getByTestId("bass-home-resume")).toBeVisible();
   const home = await sweep(page, "bass practice home");
-  expect(home.some((item) => item.fill === PURPLE)).toBe(true);
+  expect(home.some((item) => item.name.includes("lv-resume-go"))).toBe(true);
   const resume = page.getByTestId("bass-home-resume-open");
   await resume.hover();
   await page.waitForTimeout(260);
-  expect((await face(resume)).border).toBe(PURPLE);
+  expect((await face(resume)).shadow).toContain(MOSS);
   await page.getByTestId("bass-home-resume").screenshot({ path: `${SHOTS}/u13-hover-purple-bass-resume.png` });
 });
 
@@ -205,6 +202,7 @@ for (const kind of ["tt", "lp"]) {
   test("U13 " + kind + " model button stays above the keyboard and uses the shared hover", async ({ page }) => {
     await openDojo(page);
     await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+    await openHarmonyWarmupProgress(page, kind === "tt" ? "tt" : "lp");
     await page.getByTestId(kind === "tt" ? "map-tt-key-0" : "map-lp-pair-0").click();
     const button = page.locator("." + kind + "-keyboard-head .hl-model");
     await expect(button).toHaveAccessibleName("お手本を聴く");

@@ -153,7 +153,7 @@ test("a failed save of the recent setting still leaves the home usable", async (
   expect(await page.evaluate(() => localStorage.getItem("loop-vault:dojo-recent:v1"))).toBeNull();
 });
 
-test("1440x900 with 続きから has one filled primary and every practice card is reachable", async ({ page }) => {
+test("1440x900 with 続きから has one outlined primary and every practice card is reachable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seed(page, KEYS.recent, { version: 1, entries: [{ kind: "standard", id: "ii-v-i-major", key: 0, random: false, at }] });
   await openDojo(page, "no-midi");
@@ -163,13 +163,14 @@ test("1440x900 with 続きから has one filled primary and every practice card 
   expect(scroll).toBeLessThanOrEqual(80);
   await expect(page.locator('[data-primary="true"]')).toHaveCount(1);
   const primary = page.locator('[data-primary="true"]');
-  expect(await primary.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(primary).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
+  await expect(primary).toHaveCSS("border-top-style","solid");
   for (const testId of ["home-standard", "home-ear", "home-drill", "home-saved", "home-wanted", "home-shape", "home-today"]) await expect(page.getByTestId(testId)).toBeVisible();
   // P22-01 §2: the six operations the old filled-button test looked at are all still on the home, visible and pressable.
   const operations = [
     page.getByTestId("home-resume-go"),
     page.getByTestId("home-standard").getByRole("button", { name: "定番の進行", exact: true }),
-    page.getByRole("button", { name: "2-5-1 Master 続きから" }),
+    page.getByRole("button", { name: "2-5-1 Master" }),
     page.getByTestId("ear-open"),
     page.getByTestId("home-drill").getByRole("button", { name: "ボイシングドリル", exact: true }),
     page.getByTestId("practice-start"),

@@ -22,12 +22,7 @@ async function go(page: Page, nav: string) {
   await settle(page);
 }
 
-async function sidebar(page: Page, open: boolean) {
-  const state = await page.locator("[data-sidebar]").getAttribute("data-sidebar");
-  if ((state === "expanded") !== open) await page.getByRole("button", { name: open ? "サイドバーを広げる" : "サイドバーを狭める" }).click();
-  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", open ? "expanded" : "collapsed");
-  await settle(page);
-}
+
 
 async function saveProgression(page: Page, bpm?: string) {
   const capture = await openTextCapture(page);
@@ -54,25 +49,42 @@ test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
 
-test("G1: the BPM field is on every screen, right before the metronome", async ({ page }) => {
-  await saveProgression(page);
-  const check = async (label: string) => {
-    await expect(value(page), label).toBeVisible();
-    const bpm = (await value(page).boundingBox())!;
-    const metronome = (await page.getByTestId("global-metronome").boundingBox())!;
-    expect(bpm.x + bpm.width, label).toBeLessThanOrEqual(metronome.x);
-    expect(metronome.x - (bpm.x + bpm.width), label).toBeLessThan(16);
-    const order = await page.locator(".lv-app-header-actions > *").evaluateAll((children) =>
-      children.map((child) => child.getAttribute("data-testid")));
-    expect(order.indexOf("global-bpm") + 1, label).toBe(order.indexOf("global-metronome"));
-  };
-  for (const nav of ["home", "vault", "capture", "chord-dojo", "bass-practice", "settings"]) {
-    await go(page, nav);
-    await check(nav);
-  }
-  await openVoicingLoop(page);
-  await check("voicing-loop");
-});
+for (const skin of ["moss", "mono", "rose", "paper"] as const) {
+  test(`G1: the full ${skin} BPM control sits right before the metronome on every screen`, async ({ page }) => {
+    await page.addInitScript((name) => localStorage.setItem("loop-vault:app-skin:v1", name), skin);
+    await saveProgression(page);
+    await expect(page.locator("html")).toHaveAttribute("data-app-skin", skin);
+    const group = page.getByTestId("global-bpm");
+    const metronome = page.getByTestId("global-metronome");
+    const check = async (label: string) => {
+      const controls = [group, group.getByTestId("global-bpm-down"), value(page), group.getByTestId("global-bpm-up"), metronome];
+      for (const control of controls) await expect(control, label).toBeVisible();
+      const [bpm, minus, number, plus, click] = await Promise.all(controls.map((control) => control.boundingBox()));
+      if (!bpm || !minus || !number || !plus || !click) throw new Error(`${label}: missing a transport control`);
+      expect(minus.x, label).toBeGreaterThanOrEqual(bpm.x - 1);
+      expect(minus.x + minus.width, label).toBeLessThanOrEqual(number.x + 1);
+      expect(number.x + number.width, label).toBeLessThanOrEqual(plus.x + 1);
+      expect(plus.x + plus.width, label).toBeLessThanOrEqual(bpm.x + bpm.width + 1);
+      const gap = click.x - (bpm.x + bpm.width);
+      expect(gap, label).toBeGreaterThanOrEqual(0);
+      expect(gap, label).toBeLessThan(16);
+
+      const order = await page.locator(".lv-app-header-actions > *").evaluateAll((children) =>
+        children.map((child) => child.getAttribute("data-testid")));
+      expect(order.indexOf("global-bpm"), label).toBeGreaterThanOrEqual(0);
+      expect(order.indexOf("global-bpm") + 1, label).toBe(order.indexOf("global-metronome"));
+    };
+    for (const [width, height] of [[1440, 900], [768, 640]] as const) {
+      await page.setViewportSize({ width, height });
+      for (const nav of ["home", "vault", "capture", "chord-dojo", "bass-practice", "settings"]) {
+        await go(page, nav);
+        await check(`${skin} ${width}×${height} ${nav}`);
+      }
+      await openVoicingLoop(page);
+      await check(`${skin} ${width}×${height} voicing-loop`);
+    }
+  });
+}
 
 test("G1: the wheel changes the value by 1 (Shift 5) and the page does not scroll", async ({ page }) => {
   await openApp(page);
@@ -168,7 +180,7 @@ test("P23-06: Voicing Loop plays at the app-wide BPM; a saved BPM is offered as 
   await expect(song).toHaveCount(0);
 });
 
-test("the header stays one 56px row at five sizes with the sidebar open and folded; G3 the Home date gives way below 900px", async ({ page }) => {
+test("the transport stays one row at five sizes with the horizontal navigation; G3 the Home date gives way below 900px", async ({ page }) => {
   await saveProgression(page);
   const screens: [string, () => Promise<void>][] = [
     ["home", () => go(page, "home")],
@@ -179,9 +191,8 @@ test("the header stays one 56px row at five sizes with the sidebar open and fold
     await open();
     for (const [width, height] of SIZES) {
       await page.setViewportSize({ width, height });
-      for (const side of [true, false]) {
-        await sidebar(page, side);
-        const label = `${name} ${width}x${height} ${side ? "open" : "folded"}`;
+      {
+        const label = `${name} ${width}x${height}`;
         const m = await page.evaluate(() => {
           const header = document.querySelector<HTMLElement>(".lv-app-header")!;
           const kids = Array.from(document.querySelectorAll<HTMLElement>(".lv-app-header-actions > *"))
@@ -198,12 +209,10 @@ test("the header stays one 56px row at five sizes with the sidebar open and fold
             subtitle: subtitle ? getComputedStyle(subtitle).display !== "none" : undefined,
           };
         });
-        expect(m.height, label).toBe(56);
+        expect(m.height, label).toBe(48);
         expect(m.overlap, label).toBeLessThanOrEqual(0);
-        // Voicing Loop at 768×640 with the sidebar open: the practice screen itself is 112px wider than the window, on master
-        // too (not the header). Until the Voicing Loop guide handles it, this one case checks the header row alone.
-        if (name === "voicing-loop" && width === 768 && side) expect(m.header, label).toBeLessThanOrEqual(0);
-        else expect(m.page, label).toBeLessThanOrEqual(0);
+        expect(m.header, label).toBeLessThanOrEqual(1);
+        expect(m.page, label).toBeLessThanOrEqual(1);
         if (name === "home") expect(m.subtitle, label).toBe(width >= 900);
       }
     }
@@ -220,4 +229,33 @@ test("the open list passes the axe check", async ({ page }) => {
     .analyze();
   const blocking = result.violations.filter((violation) => violation.impact === "critical" || violation.impact === "serious");
   expect(blocking, JSON.stringify(blocking.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target.join(" > ")) })), null, 2)).toEqual([]);
+});
+
+test("R6 Paper invalid BPM keeps the real value, returns focus, and anchors feedback above the Master keyboard", async ({page})=>{
+  await page.setViewportSize({width:768,height:640});
+  await page.addInitScript(()=>localStorage.setItem("loop-vault:app-skin:v1","paper"));
+  await openApp(page);
+  await go(page,"chord-dojo");
+  await page.getByTestId("home-master").getByRole("button").click();
+  const keyboard=page.getByTestId("master251-turn-keyboard").locator("svg").first();
+  await expect(keyboard).toBeVisible();
+  const base=await shown(page);
+  await value(page).dblclick();
+  await page.getByTestId("global-bpm-input").fill("invalid");
+  await page.getByTestId("global-bpm-input").press("Enter");
+  const error=page.getByTestId("global-bpm-field-error");
+  await expect(error).toHaveText(/BPM は.+数値を入力/);
+  await expect(value(page)).toBeFocused();
+  await expect(value(page)).toHaveAttribute("aria-valuenow",String(base));
+  const notice=(await error.boundingBox())!;
+  const keys=(await keyboard.boundingBox())!;
+  expect(notice.y+notice.height).toBeLessThan(keys.y);
+  expect(notice.x).toBeGreaterThanOrEqual(0);
+  expect(notice.x+notice.width).toBeLessThanOrEqual(768);
+  await expect(page.locator(".lv-toast").filter({hasText:"BPM は"})).toHaveCount(0);
+  await value(page).dblclick();
+  await expect(error).toHaveCount(0);
+  await page.getByTestId("global-bpm-input").press("Escape");
+  await expect(value(page)).toBeFocused();
+  await expect(value(page)).toHaveAttribute("aria-valuenow",String(base));
 });

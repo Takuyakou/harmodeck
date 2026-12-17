@@ -39,6 +39,7 @@ export function useTimelinePlayhead(
   bpm: number | undefined,
   beatsPerBar: number,
   fromChord = 0,
+  readElapsedMs?: () => number,
 ): number {
   // P26 C4 R15: a primitive start time, so a row re-renders only when its own source starts or stops.
   const startedAt = useSourceStartedAt(source);
@@ -57,7 +58,7 @@ export function useTimelinePlayhead(
       return undefined;
     }
     const tick = () => {
-      const within = timelineIndexAt(elapsed().ms, played, bpm, beatsPerBar);
+      const within = timelineIndexAt(readElapsedMs?.() ?? elapsed().ms, played, bpm, beatsPerBar);
       setIndex(within < 0 || fromChord === 0 ? within : within + fromChord);
     };
     tick();
@@ -66,7 +67,7 @@ export function useTimelinePlayhead(
     // number bails out.
     const timer = setInterval(tick, 16);
     return () => clearInterval(timer);
-  }, [beatsPerBar, bpm, elapsed, fromChord, played, startedAt]);
+  }, [beatsPerBar, bpm, elapsed, fromChord, played, readElapsedMs, startedAt]);
 
   return index;
 }

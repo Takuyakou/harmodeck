@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openDojo, type MidiControl } from "./helpers/p12";
 import {
-  LOOP24_KEYS, LOOP24_MAJOR_OFFSETS, LOOP24_MINOR_OFFSETS, LOOP24_POSITIONS,
+  LOOP24_KEYS, LOOP24_MAJOR_OFFSETS, LOOP24_MINOR_OFFSETS, LOOP24_POSITIONS, loop24ShortKeyName,
   type Loop24Hand,
 } from "../src/domain/harmonyLab/loop24";
 
@@ -63,11 +63,10 @@ test("V440 U2: menu has three daily cards in a row at 1280 and a rail at 1920", 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.screenshot({ path: `${SHOTS}/u2-menu-1920.png` });
   const rail = await page.locator(".hl-warmup-card").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().x));
-  expect(new Set(rail.map((x) => Math.round(x))).size).toBe(1);
-  await expect(page.locator(".hl-map-rail .hl-warmup-card p:not(.hl-legend)")).toHaveCount(3);
-  expect(await page.locator(".hl-map-rail .hl-warmup-card p:not(.hl-legend)").evaluateAll((items) => items.filter((item) => getComputedStyle(item).display !== "none").length)).toBe(0);
-  const lastLegend = await page.locator(".hl-map-rail .hl-warmup-card").last().locator(".hl-legend").boundingBox();
-  expect(lastLegend!.y + lastLegend!.height).toBeLessThanOrEqual(1080);
+  expect(new Set(rail.map((x) => Math.round(x))).size).toBe(3);
+  await expect(page.locator(".hl-map-warmup-details")).toHaveCount(3);
+  await expect(page.locator(".hl-map-warmup-details[open]")).toHaveCount(0);
+  await expect(page.getByTestId("harmony-lab-map-loop24-progress")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1)).toBe(false);
   await page.getByTestId("harmony-lab-map-loop24").click({ position: { x: 20, y: 20 } });
   await expect(page.getByTestId("loop24-view")).toHaveAttribute("data-mode", "loop");
@@ -112,7 +111,9 @@ test("V440 U2: loop mode passes C -> Am -> F without stopping, with 3 checks and
   await page.getByTestId("dojo-back").click();
   await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
   await expect(page.getByTestId("harmony-lab-map-loop24-card")).toContainText("クリア 3 回");
-  await expect(page.locator(".hl-pill").filter({ hasText: "24調" })).toContainText("24調 3 / 24");
+  const warmups = page.locator(".hl-map-r6-warmup-total");
+  await expect(warmups).toContainText("準備練習 3 / 48");
+  await expect(warmups).toHaveAttribute("aria-label", /24調 3 \/ 24/);
   await expect(page.getByTestId("map-lp-pair-0")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("map-lp-pair-1")).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: `${SHOTS}/u2-menu-after-loop-1280.png` });
@@ -143,7 +144,7 @@ test("V440 U2: D minor announces the next swap and B flat starts with the hands 
   }
 });
 
-test("V440 U2: 23 keys to 24 opens the double ring, Esc closes it, replay does not open it again", async ({ page }) => {
+test("V440 U2: all 24 keys form an ordered checklist, Esc closes it, replay does not open it again", async ({ page }) => {
   await page.addInitScript(() => {
     const at = new Date().toISOString();
     const loop24Keys = Object.fromEntries(Array.from({ length: 23 }, (_, index) => {
@@ -164,8 +165,12 @@ test("V440 U2: 23 keys to 24 opens the double ring, Esc closes it, replay does n
   await playKey(page, 23);
   await expect(page.getByTestId("warmup-complete-count")).toBeVisible();
   await expect(page.getByTestId("warmup-complete-count")).toHaveText("768", { timeout: 5_000 });
-  expect(await page.locator(".tt-ring > span").count()).toBe(24);
-  expect(await page.locator(".tt-ring > span[data-inner]").count()).toBe(12);
+  const completion = page.getByRole("dialog", { name: /24 調.*コンプリート/ });
+  const checklist = completion.getByTestId("loop24-completed-keys");
+  await expect(checklist.getByRole("listitem")).toHaveText(LOOP24_KEYS.map(loop24ShortKeyName));
+  await expect(checklist.locator("li[data-minor=true]")).toHaveCount(12);
+  await expect(completion).toContainText("8 拍 × 4 音 × 24 調");
+  await expect(completion.getByTestId("warmup-back")).toBeFocused();
   await page.screenshot({ path: `${SHOTS}/u2-complete-1280.png` });
   for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
     await page.setViewportSize({ width, height });
@@ -187,6 +192,11 @@ test("V440 U2: the six bands keep their position through two keys and every cont
   await page.getByTestId("lp-key-1").click();
   await playKey(page, 1);
   await page.getByTestId("lp-guide").click();
+  await expect(page.getByTestId("lp-fingering")).toBeDisabled();
+  await expect(page.getByTestId("lp-fingering")).toHaveText("運指 OFF");
+  expect(await stageRects(page)).toEqual(before);
+  await page.getByTestId("lp-guide").click();
+  await expect(page.getByTestId("lp-fingering")).toBeEnabled();
   await page.getByTestId("lp-fingering").click();
   await page.getByRole("radio", { name: "覚える", exact: true }).click();
   await page.getByRole("radio", { name: "左手", exact: true }).click();
@@ -250,4 +260,21 @@ test("V440 U2: guide OFF hides names, fingers, badges and the keyboard's guide m
     await page.setViewportSize({ width, height });
     await page.screenshot({ path: `${SHOTS}/u2-practice-guide-off-${width}.png` });
   }
+});
+
+test("R6 wide Paper keeps the real Loop24 current note and amber change-finger instruction readable", async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1","paper"));
+  await openDojo(page,"no-midi");
+  await page.getByRole("button",{name:"和声ラボ",exact:true}).click();
+  await page.getByTestId("harmony-lab-map-loop24").click({position:{x:20,y:20}});
+  const loop=page.getByTestId("loop24-view");
+  const note=loop.locator('.lp-card-name > span[data-state="current"]').first();
+  const hint=loop.locator(".lp-badge-f3");
+  await expect(note).toHaveText("C");
+  await expect(note).toHaveCSS("color","rgb(53, 89, 66)");
+  await expect(hint).toHaveCount(2);
+  await expect(hint.first()).toHaveText("中指に替える");
+  await expect(hint.first()).toHaveCSS("color","rgb(117, 74, 19)");
+  await expect(hint.first()).toHaveCSS("background-color","rgb(240, 229, 206)");
 });

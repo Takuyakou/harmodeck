@@ -47,7 +47,7 @@ function choiceLabel(choice: VoicingLoopShapeChoice): string {
  */
 function previewDotStyle(choice: VoicingLoopShapeChoice, dots: readonly number[], index: number, note: number): CSSProperties {
   const base: CSSProperties = { position: "absolute", left: `${pct(note)}%`, borderRadius: "50%" };
-  if (choice === "basic") return { ...base, top: 2, width: 6, height: 6, marginLeft: -3, background: "#7f90aa" };
+  if (choice === "basic") return { ...base, top: 2, width: 6, height: 6, marginLeft: -3, background: "var(--lv-text-muted)" };
   if (choice === "topline") {
     let topIndex = 0;
     dots.forEach((value, at) => { if (value > dots[topIndex]!) topIndex = at; });
@@ -59,7 +59,7 @@ function previewDotStyle(choice: VoicingLoopShapeChoice, dots: readonly number[]
     }
     return { ...base, top: 2, width: 6, height: 6, marginLeft: -3, background: "rgba(66,216,198,.45)" };
   }
-  return { ...base, top: 2, width: 6, height: 6, marginLeft: -3, background: "#42d8c6" };
+  return { ...base, top: 2, width: 6, height: 6, marginLeft: -3, background: "var(--lv-accent)" };
 }
 
 function menuShapeName(options: VoicingLoopShapeOptions): string {
@@ -163,44 +163,45 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
         aria-label={`形: ${menuShapeName(value)}`} className={enabled ? "lv-tip-host" : undefined}
         data-testid="voicing-loop-shape-button"
         onClick={() => { if (enabled) setOpen((current) => !current); }}
-        style={{ height: 34, padding: "0 12px", border: "1px solid rgba(150,170,195,.28)", borderRadius: 8, background: "#111b2a",
-          color: "#f2f6fc", fontSize: 12, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 8, opacity: enabled ? 1 : 0.4,
+        style={{ height: 34, fontSize: 12, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", opacity: enabled ? 1 : 0.4,
           cursor: enabled ? "pointer" : "not-allowed" }}>
-        <span style={{ fontSize: 11, color: "#7f90aa" }}>{"形"}</span>
+        <span style={{ fontSize: 11, color: "var(--lv-text-muted)" }}>{"形"}</span>
         <span style={{ fontWeight: 700 }} data-testid="voicing-loop-shape-label">{choiceLabel(shape)}</span>
-        {parts.length > 0 ? <span style={{ color: "#42d8c6" }}>{parts.map((part) => `+ ${part}`).join(" ")}</span> : null}
-        <span aria-hidden="true" className="lv-motion-chevron" style={{ fontSize: 9, color: "#a5b2c6" }}>{"▼"}</span>
+        {parts.length > 0 ? <span style={{ color: "var(--lv-accent)" }}>{parts.map((part) => `+ ${part}`).join(" ")}</span> : null}
+        <span aria-hidden="true" className="lv-motion-chevron" style={{ fontSize: 9, color: "var(--lv-text-secondary)" }}>{"▼"}</span>
         {enabled ? <HoverTip placement="top" start>自動生成で作る形</HoverTip> : null}
       </button>
       {/* V411-01 §4-1: a disabled button is no hover target, so its wrapper carries the chip. */}
       {enabled ? null : <HoverTip placement="top" start>自動生成を選択すると設定できます</HoverTip>}
       <Presence show={open} exitMs={120}>{(presence) => (
-        <div role="group" aria-label="形" data-testid="voicing-loop-shape-menu" className="lv-motion-pop" data-presence={presence.state}
+        <div role="group" aria-label="自動生成で作る形" data-testid="voicing-loop-shape-menu" className="lv-motion-pop lv-vl-shape-popup" data-presence={presence.state}
           onTransitionEnd={presence.onTransitionEnd} style={{ position: "absolute", left: 0, top: 40, zIndex: 30, width: 340, transformOrigin: "top left",
           ...(maxHeight === undefined ? {} : { maxHeight, overflowY: "auto" as const, overscrollBehavior: "contain" as const }),
-          maxWidth: "calc(100vw - 24px)", padding: 6, border: "1px solid rgba(150,170,195,.28)", borderRadius: 12, background: "#111b2a",
-          boxShadow: "0 18px 48px rgba(0,0,0,.5)", whiteSpace: "normal" }}>
+          maxWidth: "calc(100vw - 24px)", padding: 6, whiteSpace: "normal" }}>
+          <div className="lv-vl-shape-popup-head"><strong>自動生成で作る形</strong><button type="button" aria-label="形の選択を閉じる" onClick={() => { setOpen(false); button.current?.focus(); }}>×</button></div>
+          <div className="lv-vl-shape-options">
           {items.map((item) => {
             const on = item.id === shape;
             return (
               <button key={item.id} type="button" aria-pressed={on} data-shape={item.id} className="lv-vl-shape-item"
                 onClick={() => { choose({ shape: item.id }); setOpen(false); button.current?.focus(); }}
                 style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "8px 10px", border: 0, borderRadius: 8,
-                  background: on ? "#123b3a" : "transparent", color: "#f2f6fc", textAlign: "left" }}>
-                <span aria-hidden="true" style={{ width: 12, color: "#42d8c6", fontSize: 12 }}>{on ? "✓" : ""}</span>
+                  background: on ? "var(--lv-accent-soft)" : "transparent", color: "var(--lv-text)", textAlign: "left" }}>
+                <span aria-hidden="true" style={{ width: 12, color: "var(--lv-accent)", fontSize: 12 }}>{on ? "✓" : ""}</span>
                 <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
                   <span style={{ fontSize: 13, fontWeight: 700 }}>{item.label}</span>
-                  <span style={{ fontSize: 11, color: "#a5b2c6" }}>{item.desc}</span>
+                  <span style={{ fontSize: 11, color: "var(--lv-text-secondary)" }}>{item.desc}</span>
                 </span>
-                <span aria-hidden="true" style={item.id === "basic"
-                  ? { position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, border: "1px dashed rgba(150,170,195,.34)", background: "rgba(150,170,195,.06)" }
-                  : { position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, background: "rgba(150,170,195,.13)" }}>
+                <span aria-hidden="true" className="lv-vl-shape-diagram" style={item.id === "basic"
+                  ? { position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, border: "1px dashed var(--lv-border-strong)", background: "var(--lv-bg-subtle)" }
+                  : { position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, background: "var(--lv-bg-subtle)" }}>
                   {item.dots.map((note, index) => <span key={`${note}-${index}`} style={previewDotStyle(item.id, item.dots, index, note)} />)}
                 </span>
               </button>
             );
           })}
-          <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 4, padding: "6px 4px 2px", borderTop: "1px solid rgba(150,170,195,.14)" }}>
+          </div>
+          <div className="lv-vl-shape-parts" style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 4, padding: "6px 4px 2px", borderTop: "1px solid var(--lv-border)" }}>
             <PartCheck label="テンションを足す" sub={!tensionOk ? "入り済み" : added ?? "なし"} tip={tensionTip}
               on={value.tension && tensionOk} disabled={!tensionOk || added === undefined} testId="voicing-loop-shape-tension"
               onChange={(checked) => choose({ tension: checked })} />
@@ -209,37 +210,37 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
           </div>
           {shape === "rootless" ? (
             <div role="group" aria-label="ルートレスの並び" style={{ display: "flex", alignItems: "center", gap: 6, margin: "4px 0 2px", padding: "8px 10px 4px",
-              borderTop: "1px solid rgba(150,170,195,.14)" }}>
-              <span style={{ flex: 1, fontSize: 11, color: "#a5b2c6" }}>{"ルートレスの並び"}</span>
+              borderTop: "1px solid var(--lv-border)" }}>
+              <span style={{ flex: 1, fontSize: 11, color: "var(--lv-text-secondary)" }}>{"ルートレスの並び"}</span>
               {ORDERS.map(([order, label]) => {
                 const on = value.rootlessOrder === order;
                 return <button key={order} type="button" aria-pressed={on} data-order={order} className="lv-vl-shape-order" onClick={() => choose({ rootlessOrder: order })}
-                  style={{ height: 26, padding: "0 10px", border: `1px solid ${on ? "#42d8c6" : "rgba(150,170,195,.28)"}`, borderRadius: 7,
-                    background: on ? "#123b3a" : "transparent", color: on ? "#42d8c6" : "#a5b2c6", fontSize: 12 }}>{label}</button>;
+                  style={{ height: 26, padding: "0 10px", border: `1px solid ${on ? "var(--lv-accent)" : "var(--lv-border-strong)"}`, borderRadius: 7,
+                    background: on ? "var(--lv-accent-soft)" : "transparent", color: on ? "var(--lv-accent)" : "var(--lv-text-secondary)", fontSize: 12 }}>{label}</button>;
               })}
             </div>
           ) : null}
           {/* TL-01: トップライン always joins the whole loop by its top line, so the switch is shown ON and locked.
               The remembered value (`smooth`) is neither read nor written here; another shape shows it again. */}
           <div data-testid="voicing-loop-shape-smooth" data-locked={topline ? "true" : undefined}
-            style={{ margin: "4px 0 2px", padding: "8px 10px 4px", borderTop: "1px solid rgba(150,170,195,.14)" }}>
-            <label className="lv-tip-host" style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 2px", cursor: topline ? "not-allowed" : "pointer", opacity: topline ? 0.55 : 1 }}>
+            style={{ margin: "4px 0 2px", padding: "8px 10px 4px", borderTop: "1px solid var(--lv-border)" }}>
+            <label className="lv-tip-host" style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 2px", cursor: topline ? "not-allowed" : "pointer", opacity: topline ? "var(--lv-shape-locked-label-opacity, 0.55)" : 1 }}>
               <Switch checked={topline ? true : smooth} label={"進行に合わせてなめらかにつなぐ"} disabled={topline}
                 onChange={(checked) => { if (!topline) onSmooth(checked); }} />
               <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "#f2f6fc" }}>{"なめらかにつなぐ"}
-                  {topline ? <span data-testid="voicing-loop-shape-smooth-auto" style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: "#42d8c6" }}>{"自動適用"}</span> : null}
+                <span style={{ fontSize: 13, fontWeight: 700, color: "var(--lv-text)" }}>{"なめらかにつなぐ"}
+                  {topline ? <span data-testid="voicing-loop-shape-smooth-auto" style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: "var(--lv-accent)" }}>{"自動適用"}</span> : null}
                 </span>
-                <span style={{ fontSize: 11, color: "#a5b2c6" }}>{topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
+                <span style={{ fontSize: 11, color: "var(--lv-text-secondary)" }}>{topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
                   : "進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます"}</span>
               </span>
-              <HoverTip placement="top" start className="lv-tip-wrap">{topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
-                : "最後から先頭まで含む進行全体で、トップノートと内声のつながりを選びます。OFFでは各コード単体の代表候補を使います。"}</HoverTip>
+              {topline ? <HoverTip placement="top" start className="lv-tip-wrap">トップラインは、はじめから上の音の流れを滑らかにつなぎます</HoverTip> : null}
             </label>
           </div>
-          <p style={{ margin: "4px 10px 4px", fontSize: 11, lineHeight: 1.6, color: "#7f90aa" }}>
+          <p style={{ margin: "4px 10px 4px", fontSize: 11, lineHeight: 1.6, color: "var(--lv-text-muted)" }}>
             {"この形で作れないコードは近い形で鳴らし、カードに「代わり」が付きます。"}
           </p>
+          <button type="button" className="lv-vl-shape-close" onClick={() => { setOpen(false); button.current?.focus(); }}>閉じる</button>
         </div>
       )}</Presence>
     </span>
@@ -255,10 +256,10 @@ function PartCheck({ label, sub, tip, on, disabled, testId, onChange }: {
       cursor: disabled ? "not-allowed" : "pointer" }}>
       <input type="checkbox" checked={on} disabled={disabled} data-testid={testId}
         onChange={(event) => onChange(event.currentTarget.checked)}
-        style={{ width: 16, height: 16, accentColor: "#42d8c6", margin: 0 }} />
+        style={{ width: 16, height: 16, accentColor: "var(--lv-accent)", margin: 0 }} />
       <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: "#f2f6fc" }}>{label}<span style={{ marginLeft: 8, fontWeight: 400, color: on ? "#42d8c6" : "#7f90aa" }}>{sub}</span></span>
-        <span style={{ fontSize: 11, color: "#a5b2c6" }}>{tip}</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--lv-text)" }}>{label}<span style={{ marginLeft: 8, fontWeight: 400, color: on ? "var(--lv-accent)" : "var(--lv-text-muted)" }}>{sub}</span></span>
+        <span style={{ fontSize: 11, color: "var(--lv-text-secondary)" }}>{tip}</span>
       </span>
     </label>
   );

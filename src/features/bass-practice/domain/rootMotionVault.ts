@@ -42,8 +42,12 @@ export function createVaultRootMotionExercise(input: VaultRootMotionInput): Vaul
   const snapshot = validation.snapshot;
   if (snapshot.source.kind !== "vault") return unavailable("unsupported-source", "Deck-derived Root Motion needs a saved Deck Chord Context snapshot.");
   const noteCount = input.noteCount;
-  if (snapshot.section.chords.length < noteCount) {
-    return unavailable("source-unavailable", "This Deck-derived root path does not have enough chord roots for the selected note count.");
+  const chordCount = snapshot.section.chords.length;
+  if (chordCount < noteCount) {
+    const next = chordCount >= 2
+      ? `条件の「音の数」を ${chordCount} 以下にするか、和音の多い区間を選んでください。`
+      : "和音の多い区間を選ぶか、別の進行を使ってください。";
+    return unavailable("source-unavailable", `選んだ区間には和音が ${chordCount} 個しかないため、${noteCount} 音の問題は作れません。${next}`);
   }
   if (input.tuning.length !== input.stringCount || !isValidConfig(input)) {
     return unavailable("unsupported-source", "Root Motion configuration is not playable for this Deck-derived path.");

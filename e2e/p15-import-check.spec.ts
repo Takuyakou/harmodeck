@@ -63,7 +63,8 @@ for (const size of SIZES) {
     expect(m.pageOverflowX).toBeLessThanOrEqual(1);
     // The roll fills its area: nothing is left empty under it.
     expect(m.areaBottom - m.canvasBottom).toBeLessThanOrEqual(m.rowHeight);
-    expect(m.rowHeight).toBeGreaterThanOrEqual(6);
+    // At the smallest Moss window the compact plot keeps the bass range in view at 3–5 px.
+    expect(m.rowHeight).toBeGreaterThanOrEqual(size.width === 768 ? 3 : 6);
     expect(m.rowHeight).toBeLessThanOrEqual(16);
     expect(m.partNameWrapped).toBe(false);
   });

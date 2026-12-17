@@ -62,7 +62,7 @@ export const measureCardText: MeasureText = (text, px) => {
  * (the name, else the root, else nothing; spec v2.4 §6.2); bare ones show nothing.
  * P23-16 W7: in the browser the fit is measured (the shown name, ♯ ♭) instead of estimated.
  */
-export function cardLabel(label: string, widthPx: number, measure: MeasureText = measureCardText, sparePx = 0): { text: string; small?: true } {
+export function cardLabel(label: string, widthPx: number, measure: MeasureText = measureCardText, sparePx = 0, qualifyTruncation = false): { text: string; small?: true } {
   const size = cardSize(widthPx);
   if (size === "bare") return { text: "" };
   const fits = (text: string, letters: CardSize = size) => {
@@ -71,7 +71,12 @@ export function cardLabel(label: string, widthPx: number, measure: MeasureText =
   };
   if (fits(label)) return { text: label };
   const root = /^[A-G][#b♯♭]?/.exec(label)?.[0] ?? label.slice(0, 1);
-  if (size === "tiny") return { text: fits(root) ? root : "" };
+  if (size === "tiny") {
+    if (!qualifyTruncation) return { text: fits(root) ? root : "" };
+    // In the saved progression's explicit overview, a bare root would look
+    // like a different chord. Preserve the full spoken/title label either way.
+    return { text: fits(`${root}…`) ? `${root}…` : fits("…") ? "…" : "" };
+  }
   if (size === "full" && fits(label, "narrow")) return { text: label, small: true };
   return { text: `${root}…` };
 }

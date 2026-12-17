@@ -8,7 +8,7 @@ import type { SavedProgressionBlock } from "../../../domain/types";
 function block(roots: readonly number[]): SavedProgressionBlock {
   return {
     id: "block-safe", capturedAt: "2026-08-09T10:00:00.000Z", detectedKey: "C major", bpm: 96, timeSignature: "4/4", summaryText: "safe", tags: [], analyzerVersion: "test",
-    chords: roots.map((root, index) => ({ bar: Math.floor(index / 4) + 1, beat: index % 4 + 1, durationBeats: 1, confidence: 1, alternatives: [], warnings: [], chord: { root, quality: "maj", tensions: [], label: "C" } })),
+    chords: roots.map((root, index) => ({ bar: Math.floor(index / 4) + 1, beat: index % 4 + 1, durationBeats: roots.length === 1 ? 4 : 1, confidence: 1, alternatives: [], warnings: [], chord: { root, quality: "maj", tensions: [], label: "C" } })),
   };
 }
 function snapshot(roots: readonly number[]) {
@@ -52,7 +52,15 @@ describe("Vault-derived Root Motion", () => {
     expect(full.exercise.generatorSnapshot).toMatchObject({ noteCount: 8, phraseLengthBeats: 16 });
 
     const short = createVaultRootMotionExercise(input([0, 2, 4, 5], 4, 8));
-    expect(short).toMatchObject({ ok: false, error: { code: "source-unavailable" } });
+    expect(short).toEqual({ ok: false, error: {
+      code: "source-unavailable",
+      message: "選んだ区間には和音が 4 個しかないため、8 音の問題は作れません。条件の「音の数」を 4 以下にするか、和音の多い区間を選んでください。",
+    } });
+    const onlyOne = createVaultRootMotionExercise(input([0], 4, 2));
+    expect(onlyOne).toEqual({ ok: false, error: {
+      code: "source-unavailable",
+      message: "選んだ区間には和音が 1 個しかないため、2 音の問題は作れません。和音の多い区間を選ぶか、別の進行を使ってください。",
+    } });
   });
   it("fails closed for an invalid or unplayable source", () => {
     const valid = snapshot([0, 2, 4, 5]);

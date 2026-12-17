@@ -103,9 +103,9 @@ test("C1: the top row, the flow and the cards keep their words and take the size
 
   // T3: 96 px at 1440, the name 23 px, the number and the marks at the corners, the 3 px line at the bottom.
   const cardBox = await page.getByTestId("ear-card-0").boundingBox();
-  expect(Math.round(cardBox?.height ?? 0)).toBe(96);
+  expect(Math.round(cardBox?.height ?? 0)).toBeGreaterThanOrEqual(140);
   const nameSize = await page.getByTestId("ear-card-name-0").evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
-  expect(nameSize).toBe(23);
+  expect(nameSize).toBeGreaterThanOrEqual(24);
   const top = await page.getByTestId("ear-card-0").locator(".ear-card-top").boundingBox();
   const no = await page.getByTestId("ear-card-0").locator(".ear-card-no").boundingBox();
   const marks = await page.getByTestId("ear-card-0").locator(".ear-marks").boundingBox();
@@ -144,88 +144,72 @@ test("C1: the top row, the flow and the cards keep their words and take the size
   await expect(page.getByTestId("ear-start")).toBeVisible();
 });
 
-test("C1/C2: the stage's columns, the big listen button and the score (S1-S4, S8, S20, S22)", async ({ page }) => {
-  await start(page, { size: { width: 1440, height: 900 }, level: 3, length: 8 });
-
-  // S1/S2/S3: 聴く is its own column with a 100 px wheel; in the first lap the button is R, the others wait.
-  await expect(page.locator(".ear-listen .ear-zone-head")).toContainText("聴く");
-  // P25 V3: the heading is 「聴く」 alone.
-  await expect(page.locator(".ear-listen .ear-zone-head")).toHaveText("聴く");
-  const orb = await page.getByTestId("ear-lap-again").boundingBox();
-  expect(Math.round(orb!.width)).toBe(100);
-  expect(Math.round(orb!.height)).toBe(100);
-  await expect(page.getByTestId("ear-lap-again")).toContainText("全体を聴く");
-  await expect(page.getByTestId("ear-lap-again").locator("svg.ear-orb-ring")).toHaveCount(1);
-  await expect(page.getByTestId("ear-listen-lap")).toBeEnabled();
-  for (const id of ["ear-listen-pair", "ear-listen-bass", "ear-listen-spread"]) await expect(page.getByTestId(id)).toBeDisabled();
-  const keys = ["ear-listen-pair", "ear-listen-lap", "ear-listen-bass", "ear-listen-spread"];
-  for (const [position, id] of keys.entries()) {
-    const box = await page.getByTestId(id).boundingBox();
-    const previous = position === 0 ? undefined : await page.getByTestId(keys[position - 1]!).boundingBox();
-    if (previous) expect(Math.round(box!.y)).toBeGreaterThan(Math.round(previous.y));
+test("R6 Ear: two chords per bar advance the card twice, the listening bar only once", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 640 });
+  await openDojo(page);
+  await page.getByTestId("ear-open").click();
+  // The sixth level-1 exercise (006) has two chords in every 4/4 bar.
+  const count = parseInt(await page.getByTestId("ear-level-1").locator(".ear-level-count").innerText(), 10);
+  await page.evaluate((pick) => { Math.random = () => pick; }, 5.5 / count);
+  await page.getByTestId("ear-start").click();
+  await expect(page.getByTestId("ear-title")).toContainText("006・レベル1・4小節");
+  await expect(page.getByTestId("ear-position")).toContainText("1 / 8");
+  for (const [card, bar] of [[1, 1], [2, 2]]) {
+    await expect(page.getByTestId("ear-card-" + card)).toHaveAttribute("data-lap", "true");
+    await expect(page.locator(".ear-lap-count")).toHaveText(bar + " / 4 小節");
   }
+  await toPlay(page);
+  await expect(page.getByTestId("ear-position")).toContainText("1 / 8");
+});
 
-  // S8: the middle says what is sounding and how far the lap is, and starts the playing.
-  await expect(page.locator(".ear-answer .ear-zone-head")).toContainText("まず聴く");
+test("R6 Ear stage: real staff and cards share a row; listening and answer actions do not clip", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1","paper"));
+  await start(page, { size: { width: 1440, height: 900 }, level: 3, length: 8 });
+  const orb = page.getByTestId("ear-lap-again");
+  await expect(orb).toHaveAccessibleName("全体をもう一度聴く(R)");
+  await expect(orb.locator("svg.ear-orb-ring")).toHaveCount(1);
+  await expect(page.getByTestId("ear-listen-lap")).toBeEnabled();
+  const keys = ["ear-listen-pair", "ear-listen-lap", "ear-listen-bass", "ear-listen-spread"];
+  for (const id of keys.filter((id) => id !== "ear-listen-lap")) await expect(page.getByTestId(id)).toBeDisabled();
   await expect(page.getByTestId("ear-listening")).toContainText("進行を聴いています…");
-  await expect(page.locator(".ear-lap-count")).toContainText(/\/ \d+ 小節/);
+  await expect(page.locator(".ear-lap-count")).toContainText("/ 8 小節");
   await expect(page.getByTestId("ear-start-playing")).toContainText("弾き始める");
 
-  // S20: the score is a column of the same face: no frame of its own, the heading and its zoom unchanged.
-  const score = await page.evaluate(() => {
-    const node = document.querySelector("[data-testid='ear-score']") as HTMLElement;
-    const style = getComputedStyle(node);
-    return { border: style.borderTopWidth, head: (document.querySelector(".ear-score-head b") as HTMLElement).innerText };
-  });
-  expect(score.border).toBe("0px");
-  expect(score.head).toBe("楽譜(押している音・答えは合ってから)");
-
-  // The three columns at 1440 and at 1280 take the widths the rules name.
-  const columns = async () => page.evaluate(() => getComputedStyle(document.querySelector(".ear-stage")!).gridTemplateColumns.split(" ").map((value) => Math.round(parseFloat(value))));
-  expect(await columns()).toEqual([336, expect.any(Number), 372]);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  expect(await columns()).toEqual([296, expect.any(Number), 280]);
-
-  // Nothing spills out of its column and no column clips what it holds, at either width.
-  const clipped = async () => page.evaluate(() => {
-    const stage = document.querySelector(".ear-stage")!.getBoundingClientRect();
-    const boxes = [".ear-listen", ".ear-answer", "[data-testid='ear-score']"].map((selector) => document.querySelector(selector)!.getBoundingClientRect());
-    const zones = [...document.querySelectorAll(".ear-listen, .ear-answer, .ear-stage > [data-testid='ear-score']")].map((node) => ({
-      clipped: node.scrollHeight - node.clientHeight,
-      inside: node.getBoundingClientRect().left >= stage.left - 0.5 && node.getBoundingClientRect().right <= stage.right + 0.5 && node.getBoundingClientRect().bottom <= stage.bottom + 0.5,
-    }));
+  const layout = async () => page.evaluate(() => {
+    const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    const toolbar=box(".ear-listen"), cards=box("[data-testid='ear-cards']");
+    const staff=box("[data-testid='ear-score']"), answer=box(".ear-answer");
+    const keyboard=box("[data-testid='ear-keyboard'] svg"), keyPanel=box("[data-testid='ear-keyboard']");
+    const controls=[...document.querySelectorAll(".ear-listen button,.ear-answer button,.ear-score-head button")].map((node) => {
+      const box=node.getBoundingClientRect();
+      // Edge-safe samples verify z-order as well as ancestor clipping. A center-only
+      // measurement missed the lower 12 px of the playing action under the keyboard.
+      const hit=(node instanceof HTMLButtonElement && node.disabled) || [3,box.height/2,box.height-3].every(y=>node.contains(document.elementFromPoint(box.x+box.width/2,box.y+y)));
+      return {box,hit,inAnswer:node.closest(".ear-answer")!==null};
+    });
     return {
-      order: boxes[0]!.right <= boxes[1]!.left + 1 && boxes[1]!.right <= boxes[2]!.left + 1,
-      zones,
+      layout: toolbar.bottom <= cards.top && Math.abs(cards.top-staff.top) <= 1 &&
+        cards.right <= staff.left && Math.max(cards.bottom,staff.bottom) <= answer.top && answer.bottom <= keyPanel.top,
+      keyboard: keyboard.top >= 0 && keyboard.bottom <= innerHeight+1 && keyboard.left >= 0 && keyboard.right <= innerWidth,
+      controls: controls.every(({box:b,hit,inAnswer}) => hit && b.top>0 && b.bottom<=innerHeight && b.left>=0 &&
+        b.right<=innerWidth+1 && b.height>=22 && (!inAnswer || (b.bottom<=answer.bottom && b.bottom<=keyPanel.top))),
+      paperStaff: staff.height>=100,
     };
   });
-  let fit = await clipped();
-  expect(fit.order).toBe(true);
-  for (const zone of fit.zones) { expect(zone.clipped).toBeLessThanOrEqual(1); expect(zone.inside).toBe(true); }
-  await page.setViewportSize({ width: 1440, height: 900 });
-  fit = await clipped();
-  expect(fit.order).toBe(true);
-  for (const zone of fit.zones) { expect(zone.clipped).toBeLessThanOrEqual(1); expect(zone.inside).toBe(true); }
-
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 768, height: 640 }]) {
+    await page.setViewportSize(size);
+    await expect.poll(layout).toEqual({ layout: true, keyboard: true, controls: true, paperStaff: true });
+    await assertNoHorizontalOverflow(page);
+  }
   await toPlay(page);
-  // S2: in the playing lap the wheel is the current chord (L) and all four buttons are there.
-  await expect(page.getByTestId("ear-listen-chord")).toContainText("今のコード");
+  await expect(page.getByTestId("ear-listen-chord")).toHaveAccessibleName("今のコードを聴く(L)");
   for (const id of keys) await expect(page.getByTestId(id)).toBeEnabled();
-
-  // S22: a narrow window puts 答える first, 聴く under it, and 楽譜 beside them, without running out of the width.
-  await page.setViewportSize({ width: 768, height: 640 });
-  await assertNoHorizontalOverflow(page);
-  const places = await page.evaluate(() => {
-    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
-    const answer = box(".ear-answer");
-    const listen = box(".ear-listen");
-    const scoreBox = box("[data-testid='ear-score']");
-    return { answerTop: answer.top, answerLeft: answer.left, answerBottom: answer.bottom, listenTop: listen.top, scoreLeft: scoreBox.left, scoreTop: scoreBox.top };
-  });
-  expect(places.answerTop).toBeLessThan(places.listenTop);
-  expect(places.answerBottom).toBeLessThanOrEqual(places.listenTop + 1);
-  expect(places.scoreLeft).toBeGreaterThan(places.answerLeft);
-  expect(places.scoreTop).toBeLessThan(places.listenTop);
+  await expect.poll(layout).toEqual({ layout: true, keyboard: true, controls: true, paperStaff: true });
+  const zoom = page.getByTestId("ear-score-zoom");
+  await zoom.click();
+  await expect(page.getByTestId("ear-score")).toHaveAttribute("data-open", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ear-score")).not.toHaveAttribute("data-open", "true");
 
   // S3: while a sound runs the wheel turns; with reduced motion it stays still. It is a decoration.
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -385,7 +369,7 @@ test("C7/C8/C9: the four widths, the sizes, the tab order and axe", async ({ pag
       };
     });
     expect(measured.keyHeight, `${size.width}`).toBeGreaterThanOrEqual(size.least);
-    expect(measured.cardHeight, `${size.width}`).toBe(size.width === 1440 ? 96 : 78);
+    expect(measured.cardHeight, `${size.width}`).toBeGreaterThanOrEqual(138);
     expect(measured.pageScroll).toBeLessThanOrEqual(1);
     expect(measured.runScroll).toBeLessThanOrEqual(1);
     expect(measured.keyboardBottom).toBeLessThanOrEqual(measured.viewport);
@@ -405,7 +389,7 @@ test("C7/C8/C9: the four widths, the sizes, the tab order and axe", async ({ pag
     await expect(page.getByTestId("ear-start")).toBeVisible();
   }
 
-  // C9: the keyboard order follows the screen: the top row, 聴く, 答える, 楽譜, the keys.
+  // C9: tab order follows the revised screen: top row, listening, cards/score, answer, keys.
   await start(page, { size: { width: 1440, height: 900 }, level: 3, length: 8 });
   await toPlay(page);
   const order = await page.evaluate(() =>
@@ -417,9 +401,10 @@ test("C7/C8/C9: the four widths, the sizes, the tab order and axe", async ({ pag
   for (const id of ["ear-listen-chord", "ear-listen-pair", "ear-listen-lap", "ear-listen-bass", "ear-listen-spread"]) {
     expect(firstOf(id), id).toBeGreaterThan(firstOf("ear-back"));
   }
-  expect(firstOf("ear-hint")).toBeGreaterThan(firstOf("ear-listen-spread"));
-  expect(firstOf("ear-score-zoom")).toBeGreaterThan(firstOf("ear-hint"));
-  expect(firstOf("ear-range-down")).toBeGreaterThan(firstOf("ear-score-zoom"));
+  expect(firstOf("ear-card-0")).toBeGreaterThan(firstOf("ear-listen-spread"));
+  expect(firstOf("ear-score-zoom")).toBeGreaterThan(firstOf("ear-card-0"));
+  expect(firstOf("ear-hint")).toBeGreaterThan(firstOf("ear-score-zoom"));
+  expect(firstOf("ear-range-down")).toBeGreaterThan(firstOf("ear-hint"));
   expect(firstOf("ear-range-up")).toBeGreaterThan(firstOf("ear-range-down"));
 });
 
@@ -443,7 +428,39 @@ test("C10: the four questions of 腕試し can be played to the end", async ({ p
     }
   }
   await expect(page.getByTestId("ear-benchmark-result")).toBeVisible({ timeout: 40_000 });
+  await page.getByTestId("ear-benchmark-details").locator("summary").click();
   await expect(page.getByTestId("ear-benchmark-table")).toBeVisible();
 });
 
 
+
+for (const candidate of ["ear-start","ear-benchmark-start"] as const) {
+  test("R6 Paper " + candidate + " lower pointer area enters the real play phase at 1440 and 768", async ({page},info)=>{
+    await page.addInitScript(()=>localStorage.setItem("loop-vault:app-skin:v1","paper"));
+    for(const size of [{width:1440,height:900},{width:768,height:640}]){
+      await page.setViewportSize(size);
+      await openDojo(page,"no-midi");
+      await page.getByTestId("ear-open").click();
+      await page.getByTestId(candidate).click();
+      const view=page.getByTestId("ear-run");
+      await expect(view).toHaveAttribute("data-phase","listen");
+      const start=page.getByTestId("ear-start-playing"), label=page.getByTestId("ear-listening");
+      const check=await start.evaluate((node)=>{
+        const r=node.getBoundingClientRect();
+        const keyboard=document.querySelector('[data-testid="ear-keyboard"]')!.getBoundingClientRect();
+        const text=document.querySelector('[data-testid="ear-listening"]')!;
+        const range=document.createRange();range.selectNodeContents(text);
+        const lines=Array.from(range.getClientRects());
+        return {click:node.contains(document.elementFromPoint(r.x+r.width/2,r.bottom-4)),
+          beforeKeyboard:r.bottom<=keyboard.top && lines.every(line=>line.bottom<=keyboard.top && line.right<=innerWidth),
+          count:lines.length,width:r.width,height:r.height};
+      });
+      expect(check.click).toBe(true);expect(check.beforeKeyboard).toBe(true);expect(check.count).toBeGreaterThan(0);
+      await expect(label).toBeInViewport({ratio:1});
+      await page.screenshot({path:info.outputPath(candidate+"-"+size.width+"-listen.png")});
+      await start.click({position:{x:check.width/2,y:check.height-4}});
+      await expect(view).toHaveAttribute("data-phase","play");
+      await expect(view.getByTestId("ear-card-0")).toHaveAttribute("data-current","true");
+    }
+  });
+}

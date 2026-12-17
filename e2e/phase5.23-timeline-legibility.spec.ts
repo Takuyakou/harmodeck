@@ -14,11 +14,6 @@ test("the direct save form stays visible with the sidebar expanded at the report
   await page.setViewportSize({ width: 786, height: 836 });
   await openApp(page);
 
-  const sidebar = page.locator("[data-sidebar]");
-  if (await sidebar.getAttribute("data-sidebar") === "collapsed") {
-    await page.getByRole("button", { name: "サイドバーを広げる" }).click();
-  }
-  await expect(sidebar).toHaveAttribute("data-sidebar", "expanded");
   await waitForSidebarSettled(page);
 
   await loadMidiForPreAnalysis(

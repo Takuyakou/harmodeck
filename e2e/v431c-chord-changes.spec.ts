@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { openDojo } from "./helpers/p12";
+import { openDojo, selectDojoCategory } from "./helpers/p12";
 import { openTextCapture } from "./helpers/app";
 import { getDrillSpec } from "../src/domain/harmonyLab/curriculum/allUnits";
 import { readDrillChart } from "../src/domain/customDrill/chart";
@@ -389,10 +389,12 @@ const scenes: Record<Scene, (page: Page, sound: Sound) => Promise<Change[]>> = {
     await seedSound(page, sound);
     await page.goto("/?p104=normal");
     await expect(page.getByTestId("home-today-loop")).toBeVisible({ timeout: 30_000 });
+    // Compare decay at the same tempo as the original recording and the Deck preview.
+    await setCommonBpm(page, 240);
     await metronomeOff(page);
     const play = page.locator('[data-testid="home-today-loop"] button[aria-label="今日のループを再生"]');
-    const stop = page.locator('[data-testid="home-today-loop"] button[aria-label="停止"]').first();
-    await play.click(); await expect(stop).toBeVisible(); await stop.click(); await page.waitForTimeout(800);
+    const stop = page.locator('[data-testid="home-today-loop"] button[aria-label="一時停止"]').first();
+    await play.click(); await expect(stop).toBeVisible(); await page.locator(".lv-home-loop-record").press("Escape"); await page.waitForTimeout(800);
     await record(page, () => play.click(), 9_500);
     if (await stop.isVisible()) await stop.click();
     return read(page, "home", sound, P104_VOICINGS, 3);
@@ -403,7 +405,7 @@ const scenes: Record<Scene, (page: Page, sound: Sound) => Promise<Change[]>> = {
     await page.locator('[data-nav="vault"]').click();
     const row = page.locator(".lv-vault-row").filter({ hasText: "P10.4 合成曲" }).first();
     await expect(row).toBeVisible();
-    await row.click();
+    if (await row.getAttribute("data-selected") !== "true") await row.click();
     await setCommonBpm(page, 240);
     const button = page.locator('[data-testid="vault-preview"] .lv-vault-preview-play-button').first();
     await expect(button).toBeVisible();
@@ -449,6 +451,7 @@ const scenes: Record<Scene, (page: Page, sound: Sound) => Promise<Change[]>> = {
     await seedSound(page, sound);
     await openDojo(page, "midi");
     await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+    await selectDojoCategory(page, "jazz-progressions");
     await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click();
     await expect(page.getByTestId("dojo-jazz")).toBeVisible();
     await metronomeOff(page);

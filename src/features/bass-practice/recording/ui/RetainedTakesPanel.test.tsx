@@ -2,7 +2,7 @@
 
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { RetainedTakesPanel } from "./RetainedTakesPanel";
 import { InMemoryRecordingStore, PersistentRecordingTakeRepository } from "../application/recordingStore";
 import { FakePlayer } from "../application/playback";
@@ -72,6 +72,11 @@ describe("RetainedTakesPanel", () => {
 
     await click(container, "retained-take-play");
     expect(player.playing).toBe(true);
+    expect(container.querySelector("[data-testid=retained-take-play]")?.getAttribute("aria-pressed")).toBe("true");
+    await click(container, "retained-take-play");
+    expect(player.playing).toBe(false);
+    expect(container.querySelector("[data-testid=retained-take-play]")?.getAttribute("aria-pressed")).toBe("false");
+    expect(await repo.list()).toHaveLength(1); // Stopping playback never changes kept recordings.
 
     await click(container, "retained-take-delete");
     await click(container, "retained-take-confirm-delete");
@@ -82,18 +87,54 @@ describe("RetainedTakesPanel", () => {
     document.body.replaceChildren();
   });
 
-  test("shows 'Recording unavailable' when the binary is missing", async () => {
+  test("disables Play only for a confirmed missing binary and still allows explicit deletion", async () => {
     const store = new InMemoryRecordingStore();
-    const repo = new PersistentRecordingTakeRepository(store);
-    const id = await repo.keep(take(), CONTEXT);
-    store.dropBinary(id);
-    const { container, root } = await render(<RetainedTakesPanel repository={repo} enabledOverride />);
+    let seq = 0;
+    const repo = new PersistentRecordingTakeRepository(store, () => `test-${++seq}`);
+    const missing = await repo.keep(take(), CONTEXT);
+    const usable = await repo.keep(take(), CONTEXT);
+    store.dropBinary(missing);
+    const player = new FakePlayer();
+    const { container, root } = await render(<RetainedTakesPanel repository={repo} takePlayer={player} enabledOverride />);
+    const row = (id: string) => container.querySelector<HTMLElement>(`[data-recording-id="${id}"]`)!;
+    const play = (id: string) => row(id).querySelector<HTMLButtonElement>("[data-testid=retained-take-play]")!;
+    await click(row(missing), "retained-take-play");
+    const alert = row(missing).querySelector("[data-testid=retained-take-unavailable]");
+    expect(alert?.textContent).toBe("録音を利用できません。削除は可能です。");
+    expect(play(missing).getAttribute("aria-describedby")).toBe(alert?.id);
+    expect(play(missing).disabled).toBe(true);
+    expect(play(usable).disabled).toBe(false);
+    expect(player.playing).toBe(false);
+    await click(row(usable), "retained-take-play");
+    expect(player.playing).toBe(true);
+    expect(play(missing).disabled).toBe(true);
+    expect(await repo.listStored()).toHaveLength(2);
+    await click(row(missing), "retained-take-delete");
+    await act(async () => { [...row(missing).querySelectorAll("button")].find(x => x.textContent === "やめる")?.click(); await flush(); });
+    expect(await repo.listStored()).toHaveLength(2);
+    await click(row(missing), "retained-take-delete");
+    await click(row(missing), "retained-take-confirm-delete");
+    expect((await repo.listStored()).map(x => x.recordingId)).toEqual([usable]);
+    expect(player.playing).toBe(true);
+    await act(async () => root.unmount());
+    document.body.replaceChildren();
+  });
+
+  test("a rejected read leaves Play available for a successful retry", async () => {
+    const repo = new PersistentRecordingTakeRepository(new InMemoryRecordingStore());
+    await repo.keep(take(), CONTEXT);
+    vi.spyOn(repo, "load").mockRejectedValueOnce(new Error("Synthetic storage rejection"));
+    const player = new FakePlayer();
+    const { container, root } = await render(<RetainedTakesPanel repository={repo} takePlayer={player} enabledOverride />);
+    const play = container.querySelector<HTMLButtonElement>("[data-testid=retained-take-play]")!;
     await click(container, "retained-take-play");
-    expect(container.querySelector("[data-testid=retained-take-unavailable]")).not.toBeNull();
-    // still deletable
-    await click(container, "retained-take-delete");
-    await click(container, "retained-take-confirm-delete");
-    expect(await repo.listStored()).toHaveLength(0);
+    expect(container.querySelector("[data-testid=retained-take-read-error]")?.textContent).toBe("録音を読み込めませんでした。もう一度お試しください。");
+    expect(container.querySelector("[data-testid=retained-take-unavailable]")).toBeNull();
+    expect(play.disabled).toBe(false);
+    await click(container, "retained-take-play");
+    expect(player.playing).toBe(true);
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    expect(await repo.listStored()).toHaveLength(1);
     await act(async () => root.unmount());
     document.body.replaceChildren();
   });

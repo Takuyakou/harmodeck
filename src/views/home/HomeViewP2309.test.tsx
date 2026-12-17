@@ -120,28 +120,42 @@ function seedOpens(opens: { id: string; via?: string; at: Date }[]) {
   }));
 }
 
-describe("P23-09 Home layout (G1)", () => {
-  it("G1: the left column is 今日のループ → 続きから → 最近入れた進行, the right column 取り込む → 練習 → 自分の引き出し", async () => {
+describe("R6 Needle Drop Home", () => {
+  it("keeps the record and chord transport in the hero, and resume, practice, and real record shelf in the lower liner", async () => {
     const container = await renderHome(eight());
-    const column = (side: string) => [...container.querySelectorAll(`.lv-home-col[data-col='${side}'] > section`)].map((item) => item.getAttribute("aria-label"));
-    expect(column("left")).toEqual(["今日のループ", "続きから", "最近入れた進行"]);
-    expect(column("right")).toEqual(["取り込む", "練習", "自分の引き出し"]);
+    const feature = container.querySelector("[data-testid=home-feature]")!;
+    const liner = container.querySelector("[data-testid=home-liner]")!;
+    expect(feature.querySelector(".lv-home-loop-record")).not.toBeNull();
+    expect(feature.querySelector("[data-home-loop-chord]")).not.toBeNull();
+    expect(liner.querySelector("[aria-label='続きから']")).not.toBeNull();
+    expect(liner.querySelector("[aria-label='練習']")).not.toBeNull();
+    expect(liner.querySelector("[aria-label='レコード棚'] button[data-side]")).not.toBeNull();
+    expect(liner.querySelector("[aria-label='最近入れた進行']")).not.toBeNull();
+    expect(liner.querySelector(".lv-home-drawer-fold [aria-label='自分の引き出し']")).not.toBeNull();
   });
 
-  it("the guide alone stays when there is no progression", async () => {
-    const container = await renderHome([makeIdea({ id: "empty", progressionBlocks: [] })]);
+  it("uses the first-record cover without losing the actual capture entry points", async () => {
+    const openCapture = vi.fn();
+    const onAddSamples = vi.fn();
+    const container = await renderHome([makeIdea({ id: "empty", progressionBlocks: [] })], { openCapture, onAddSamples });
     expect(container.querySelector(".lv-home-board")).toBeNull();
-    expect(container.textContent).toContain("最初の進行を取り込む");
+    expect(container.querySelector("h1")?.textContent).toBe("最初の進行を、棚に一枚。");
+    const [midi, text, samples] = container.querySelectorAll("[data-testid=first-capture-guide] button");
+    await click(midi!); await click(text!); await click(samples!);
+    expect(openCapture.mock.calls).toEqual([["midi"], ["text"]]);
+    expect(onAddSamples).toHaveBeenCalledOnce();
   });
 });
 
 describe("P23-09 今日のループ (T1–T4)", () => {
-  it("T1: ▶ plays the loop on the spot and a chord box plays that chord", async () => {
+  it("T1: the record plays a live-tempo note plan; an idle chord still previews that chord", async () => {
+    const start = vi.spyOn(playbackController, "play").mockResolvedValue();
     const toggle = vi.spyOn(playbackController, "toggle").mockResolvedValue();
     const container = await renderHome(ideasOf(block("a", ["Dm7", "G7", "Cmaj7"])));
     const loop = section(container, "今日のループ");
     await click(loop.querySelector("[aria-label='今日のループを再生']")!);
-    expect(toggle).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "home", id: "today-loop:idea-a:a" }), expect.objectContaining({ type: "timeline" }));
+    expect(start).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "home", id: "today-loop:idea-a:a" }),
+      expect.objectContaining({ type: "notes", dynamicTempo: true }), expect.objectContaining({ onEnded: expect.any(Function) }));
     await click(loop.querySelector("[data-home-loop-chord='1']")!);
     expect(toggle).toHaveBeenLastCalledWith(expect.objectContaining({ kind: "home" }), expect.objectContaining({ type: "chord", chord: expect.objectContaining({ label: "G7" }) }));
   });
@@ -154,17 +168,24 @@ describe("P23-09 今日のループ (T1–T4)", () => {
     expect([...unknown.querySelectorAll("[data-home-loop-chord]")].map((item) => item.getAttribute("data-fn"))).toEqual([null, null, null]);
   });
 
-  it("T2: three buttons of the same weight; no 「Vault で開く」 and no 「V」 badge", async () => {
+  it("R6 keeps practice and editing routes plus the outlined main action", async () => {
     const openVoicingLoop = vi.fn();
     const openChordDojo = vi.fn();
     const openProgression = vi.fn();
     const container = await renderHome(ideasOf(block("a", ["Dm7", "G7"])), { openVoicingLoop, openChordDojo, openProgression });
     const loop = section(container, "今日のループ");
-    const actions = [...loop.querySelectorAll<HTMLButtonElement>(".lv-home-go")];
-    expect(actions.map((item) => item.textContent?.trim())).toEqual(["Voicing Loop で弾く", "Chord Dojo で覚える", "開いて編集"]);
-    expect(actions.every((item) => item.classList.contains("lv-home-go"))).toBe(true);
+    const actions = [
+      loop.querySelector<HTMLButtonElement>('[aria-label="Voicing Loop で弾く"]')!,
+      loop.querySelector<HTMLButtonElement>('[aria-label="Chord Dojo で覚える"]')!,
+      loop.querySelector<HTMLButtonElement>(".lv-home-edit")!,
+    ];
+    expect(actions.map((item) => item.textContent?.trim())).toEqual(["弾く", "覚える", "開いて編集"]);
+    expect(actions.slice(0, 2).map(item => item.getAttribute("aria-label"))).toEqual(["Voicing Loop で弾く", "Chord Dojo で覚える"]);
     expect(actions.every((item) => item.classList.contains("lv-button-neutral"))).toBe(true);
-    expect(loop.querySelector(".lv-button-primary")).toBeNull();
+    expect(loop.querySelector("[data-testid=home-feature-play]")?.classList.contains("lv-button-neutral")).toBe(true);
+    expect(loop.querySelector(".lv-home-feature-metadata .lv-home-edit")).toBe(actions[2]);
+    expect(loop.querySelector(".lv-home-vinyl-brand")?.textContent).toBe("HarmoDeck");
+    expect(loop.querySelectorAll(".lv-home-vinyl-groove").length).toBeGreaterThan(0);
     expect(actions[2]!.querySelector("svg")).not.toBeNull();
     expect(loop.textContent).not.toContain("Deck で開く"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect([...loop.querySelectorAll("button, span, i")].some((item) => item.textContent?.trim() === "V")).toBe(false);
@@ -282,8 +303,8 @@ describe("P23-09 練習 (P1–P3)", () => {
     expect(practice.querySelector("[data-testid='home-practice-streak']")).toBeNull();
     expect(practice.querySelector("[aria-label='今日の回数']")).toBeNull();
     const rows = [...practice.querySelectorAll("[data-testid='home-practice-row']")];
-    expect(rows[0]!.textContent).toContain("前回 進行 p2 ・ 昨日");
-    expect(rows[1]!.textContent).toContain("今日 1 回");
+    expect(rows[1]!.textContent).toContain("前回 進行 p2 ・ 昨日");
+    expect(rows[0]!.textContent).toContain("今日 1 回");
     expect(rows[2]!.textContent).toContain("今日はまだ");
   });
 
@@ -469,16 +490,19 @@ describe("V411-01 S1: 大画面の 4 件表示と再生／停止の見た目", (
     }
   });
 
-  it("§1-2: the round play buttons carry the shared hover chip and no native title; the icons are filled", async () => {
+  it("R6: the record has no tooltip; recent play keeps the shared hover chip and accessible name", async () => {
     const container = await renderHome(eight());
     const loopPlay = section(container, "今日のループ").querySelector<HTMLElement>(".lv-home-loop-play")!;
     const roundPlay = section(container, "最近入れた進行").querySelector<HTMLElement>(".lv-home-round-play")!;
-    for (const button of [loopPlay, roundPlay]) {
-      expect(button.hasAttribute("title")).toBe(false);
-      expect(button.classList.contains("lv-tip-host")).toBe(true);
-      expect(button.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe(button.getAttribute("aria-label"));
-      expect(button.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
-    }
+    expect(loopPlay.hasAttribute("title")).toBe(false);
+    expect(loopPlay.querySelector(".lv-tip")).toBeNull();
+    expect(loopPlay.getAttribute("aria-label")).toBe("今日のループを再生");
+    expect(loopPlay.querySelector(".lv-home-vinyl-face")?.getAttribute("aria-hidden")).toBe("true");
+    expect(loopPlay.querySelector(".lv-home-key-play svg")?.getAttribute("fill")).toBe("currentColor");
+    expect(roundPlay.hasAttribute("title")).toBe(false);
+    expect(roundPlay.classList.contains("lv-tip-host")).toBe(true);
+    expect(roundPlay.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe(roundPlay.getAttribute("aria-label"));
+    expect(roundPlay.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
     // Buttons with words drop the native title instead of gaining a chip.
     const continuePlay = section(container, "続きから").querySelector<HTMLElement>(".lv-button-neutral")!;
     expect(continuePlay.hasAttribute("title")).toBe(false);

@@ -1,18 +1,35 @@
-import {expect,test} from '@playwright/test';
+import {expect,test,type Page} from '@playwright/test';
 
 // V432-R H (V431s E-2): the tests of this file run side by side; alone with --workers=6, three runs in a row were green.
 test.describe.configure({ mode: "parallel" });
 // P12.3: the standard progressions, in the order of the grouped list (P28-01's six groups plus the P28-02 additions), by their display name.
-const STANDARD_NAMES=['ii–V–I','I–V–vi–IV','循環進行','3-6-2-5-1','I–VI7–ii–V','IV–iii–ii–I','王道進行','小室進行','丸サ進行','カノン進行','IV–III7–vi','サブドミナントマイナー','王道進行（前半ベース固定）','4-5-6-1','iiø–V–i','エオリアン','マイナーの終止','アンダルシア進行','マイナー 2-5-1','マイナー4度循環・8小節','裏コード','パッシングディミニッシュ','sus4 を挟むツーファイブ','iv–♭VII7–I','裏コードのターンアラウンド','3-6-2-5','マイナーのラインクリシェ','メジャーのラインクリシェ','下降ベース','長3度サイクル','ドミナントの連鎖','平行 maj7','ボサの下降 2-5','偽終止からの帰還','ジャズブルース','マイナーブルース','リズムチェンジ A','9th・13th のツーファイブワン','Imaj9–IVmaj9','♭VI–♭VII–I','ドリアンの往復','Lo-fi のマイナー進行','ペダルの上で動かす','分数コードのドミナント','リディアン・ヴァンプ','モーダルの半音移動','クロマチック・メディアント'];
+const STANDARD_GROUPS=[
+ ['basics',['ii–V–I','I–V–vi–IV','循環進行','3-6-2-5-1','I–VI7–ii–V','IV–iii–ii–I']],
+ ['jpop',['王道進行','小室進行','丸サ進行','カノン進行','IV–III7–vi','サブドミナントマイナー','王道進行（前半ベース固定）','4-5-6-1']],
+ ['minor',['iiø–V–i','エオリアン','マイナーの終止','アンダルシア進行','マイナー 2-5-1','マイナー4度循環・8小節']],
+ ['jazz',['裏コード','パッシングディミニッシュ','sus4 を挟むツーファイブ','iv–♭VII7–I','裏コードのターンアラウンド','3-6-2-5','マイナーのラインクリシェ','メジャーのラインクリシェ','下降ベース','長3度サイクル','ドミナントの連鎖','平行 maj7','ボサの下降 2-5','偽終止からの帰還']],
+ ['jazz-form',['ジャズブルース','マイナーブルース','リズムチェンジ A']],
+ ['neosoul',['9th・13th のツーファイブワン','Imaj9–IVmaj9','♭VI–♭VII–I','ドリアンの往復','Lo-fi のマイナー進行','ペダルの上で動かす','分数コードのドミナント','リディアン・ヴァンプ','モーダルの半音移動','クロマチック・メディアント']],
+] as const;
+const STANDARD_NAMES=STANDARD_GROUPS.flatMap(([,titles])=>[...titles]);
 import {emptyStore,emptyItem,dateKey} from '../src/domain/chordDojo/store';
-/** P12.5-02: the two Original Practice cards sit at the end of the list of standard progressions. */
+/** P12.5-02: the two Original Practice cards share one catalogue category. */
 const ORIGINAL_NAMES=['01 Traditional Passing — E°7','02 Modern Passing — Cadd2 on E'];
+const builtinTitles=(page:Page)=>page.locator('.dojo-list .dojo-card h2');
+async function expectStandardCatalogue(page:Page){
+ await expect(dojoCategory(page,'basics')).toHaveAttribute('aria-pressed','true');
+ for(const [category,titles] of [...STANDARD_GROUPS,['original',ORIGINAL_NAMES] as const]){
+  await selectDojoCategory(page,category);
+  await expect(builtinTitles(page)).toHaveText([...titles]);
+ }
+ await selectDojoCategory(page,'basics');
+}
 const plannedNotes=async(page:import('@playwright/test').Page)=>page.evaluate(()=>{const f=JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!);const c=f.today.cursor,t=f.today.tasks[c.taskIndex];return f.today.lesson.targets.find((x:{taskKey:string;keyIndex:number;chordIndex:number;composition:boolean;chord:{notes:number[]}})=>x.taskKey===t.key&&x.keyIndex===c.keyIndex&&x.chordIndex===c.chordIndex&&x.composition===(c.stage==='composition'||t.kind==='composition')).chord.notes as number[];});
 const oldTempo=(f:ReturnType<typeof emptyStore>)=>{f.today={date:dateKey(new Date()),tasks:[{kind:'progression',key:'builtin:i-v-vi-iv:1',review:true,roots:[0],seconds:120}],cursor:{taskIndex:0,stage:'tempo',keyIndex:0,chordIndex:0,answerSeen:false,hints:[],tempoResults:[]},finished:false,added:[],matched:0};return f;};
 const shapeKey=()=>'preset:basic|close|self|any:quality:maj';
 const buildBuiltin=()=>({chords:[{notes:[48,60,64,67]},{notes:[43,59,62,67]},{notes:[45,60,64,67]},{notes:[41,60,64,69]}]});
 
-import {openDojo,play,next,seed,waitForP104Fixture,type MidiControl} from './helpers/p12';
+import {openDojo,dojoCategory,selectDojoCategory,play,next,seed,waitForP104Fixture,type MidiControl} from './helpers/p12';
 import {settlePaint} from './helpers/settle';
 import { practiceFromVault } from "./helpers/practice";
 test('P12 first theme shapes use three weak keys, feedback, star, pause and resume',async({page})=>{
@@ -102,7 +119,7 @@ test('P12 interrupted tempo stops and reconnect restarts from first card with an
 });
 
 test('P12 saved progression identifies source and saved bar range but conceals title and memo in recall',async({page})=>{
- await page.goto('/?p12=midi&p104=normal');await page.locator('[data-nav="chord-dojo"]').click();await page.getByRole('button',{name:'自分の進行',exact:true}).click();const full=await page.locator('.dojo-list .dojo-card h2').first().innerText();expect(full).toBe('区切り7（25〜32小節）');await page.locator('.dojo-list .dojo-card').first().getByRole('button',{name:'全体を練習する'}).click();await expect(page.locator('.dojo-progression-title')).toHaveText('進行の練習（8コード）');await page.locator('.dojo-practice-records>summary').click();await expect(page.locator('.dojo-record-context')).toContainText(full);await expect(page.locator('.dojo-record-context')).toBeVisible();await page.locator('.dojo-practice-records>summary').click();const task=await page.evaluate(()=>{const f=JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!);return Object.keys(f.progressions).find(k=>k.startsWith('vault:'))!;});await page.evaluate(key=>{const f=JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!);f.today={date:new Date().toLocaleDateString('en-CA'),tasks:[{kind:'progression',key,roots:[0],review:false,seconds:120}],cursor:{taskIndex:0,stage:'recall',keyIndex:0,chordIndex:0,answerSeen:false,hints:[],tempoResults:[]},finished:false,added:[],matched:0};localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(f));},task);await page.reload();await page.locator('[data-nav="chord-dojo"]').click();await page.evaluate(async()=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.connect());await page.getByRole('button',{name:/^始める/}).click();await expect(page.locator('.dojo-progression-title')).toHaveText('進行の確認（8コード）');await page.locator('.dojo-practice-records>summary').click();await expect(page.locator('.dojo-record-context')).toHaveCount(0);expect(await page.locator('.dojo-practice').textContent()).not.toContain(full);await page.locator('.dojo-practice-records>summary').click();await expect(page.locator('.dojo-chord-cards strong')).toHaveText(['1','2','3','4','5','6','7','8']);
+ await page.goto('/?p12=midi&p104=normal');await page.locator('[data-nav="chord-dojo"]').click();await page.getByRole('button',{name:'自分の進行',exact:true}).click();const full=await page.locator('.dojo-list .dojo-saved-section').first().innerText();expect(full).toBe('区切り7（25〜32小節）');await page.locator('.dojo-list .dojo-card').first().getByRole('button',{name:'全体を練習する'}).click();await expect(page.locator('.dojo-progression-title')).toHaveText('P10.4 合成曲 / 保存名「区切り7（25〜32小節）」');await page.locator('.dojo-practice-records>summary').click();await expect(page.locator('.dojo-record-context')).toContainText(full);await expect(page.locator('.dojo-record-context')).toBeVisible();await page.locator('.dojo-practice-records>summary').click();const task=await page.evaluate(()=>{const f=JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!);return Object.keys(f.progressions).find(k=>k.startsWith('vault:'))!;});await page.evaluate(key=>{const f=JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!);f.today={date:new Date().toLocaleDateString('en-CA'),tasks:[{kind:'progression',key,roots:[0],review:false,seconds:120}],cursor:{taskIndex:0,stage:'recall',keyIndex:0,chordIndex:0,answerSeen:false,hints:[],tempoResults:[]},finished:false,added:[],matched:0};localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(f));},task);await page.reload();await page.locator('[data-nav="chord-dojo"]').click();await page.evaluate(async()=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.connect());await page.getByRole('button',{name:/^始める/}).click();await expect(page.locator('.dojo-progression-title')).toHaveText('進行の確認（8コード）');await page.locator('.dojo-practice-records>summary').click();await expect(page.locator('.dojo-record-context')).toHaveCount(0);expect(await page.locator('.dojo-practice').textContent()).not.toContain(full);await page.locator('.dojo-practice-records>summary').click();await expect(page.locator('.dojo-chord-cards strong')).toHaveText(['1','2','3','4','5','6','7','8']);
 });
 
 
@@ -110,20 +127,20 @@ test('P12 own and standard progression lists stay separate and start their origi
  await page.goto('/?p12=midi&p104=normal');await page.locator('[data-nav="chord-dojo"]').click();
  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!).today);
  await page.getByRole('button',{name:'自分の進行',exact:true}).click();await expect(page.getByRole('heading',{name:'自分の進行',exact:true})).toBeVisible();
- const savedNames=await page.locator('.dojo-list .dojo-card h2').allTextContents();expect(savedNames).toEqual(['区切り7（25〜32小節）','区切り8（33〜40小節）']);
+ const savedNames=await page.locator('.dojo-list .dojo-card h2').allTextContents();expect(savedNames).toEqual(['P10.4 合成曲','P10.4 合成曲']);await expect(page.locator('.dojo-list .dojo-saved-section')).toHaveText(['区切り7（25〜32小節）','区切り8（33〜40小節）']);
  for(const name of STANDARD_NAMES)await expect(page.locator('.dojo-list').getByRole('heading',{name,exact:true})).toHaveCount(0);
- await page.locator('.dojo-list .dojo-card').first().getByRole('button',{name:'全体を練習する'}).click();await expect(page.locator('.dojo-progression-title')).toHaveText('進行の練習（8コード）');await page.locator('.dojo-practice-records>summary').click();await expect(page.locator('.dojo-record-context')).toContainText(savedNames[0]);await expect(page.locator('.dojo-record-context')).toBeVisible();await page.locator('.dojo-practice-records>summary').click();
+ await page.locator('.dojo-list .dojo-card').first().getByRole('button',{name:'全体を練習する'}).click();await expect(page.locator('.dojo-progression-title')).toHaveText('P10.4 合成曲 / 保存名「区切り7（25〜32小節）」');await page.locator('.dojo-practice-records>summary').click();await expect(page.locator('.dojo-record-context')).toContainText('区切り7（25〜32小節）');await expect(page.locator('.dojo-record-context')).toBeVisible();await page.locator('.dojo-practice-records>summary').click();
  await page.getByRole('button',{name:'使いたい',exact:true}).click();await page.getByTestId('dojo-back').click();await page.getByTestId('dojo-back').click();
- await page.getByRole('button',{name:'定番の進行',exact:true}).click();await expect(page.getByRole('heading',{name:'定番の進行',exact:true})).toBeVisible();await expect(page.locator('.dojo-list .dojo-card h2')).toHaveText([...STANDARD_NAMES,...ORIGINAL_NAMES]);
+ await page.getByRole('button',{name:'定番の進行',exact:true}).click();await expect(page.getByRole('heading',{name:'定番の進行',exact:true})).toBeVisible();await expectStandardCatalogue(page);
  expect(await page.locator('.dojo-choose-page').innerText()).not.toContain('保存内');await page.locator('.dojo-list .dojo-card').first().getByRole('button', { name: / を練習する$/ }).click();await expect(page.locator('.dojo-endless-name b')).toHaveText(STANDARD_NAMES[0]);
  await page.getByTestId('dojo-back').click();await page.getByTestId('dojo-back').click();await page.getByRole('button',{name:'自分の進行',exact:true}).click();await expect(page.locator('.dojo-list .dojo-card h2')).toHaveText(savedNames);await page.getByTestId('dojo-back').click();
  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('loop-vault:chord-dojo-txt-jazz-v1:data')!));expect(after.today).toEqual(before);expect(Object.entries(after.progressions).some(([key,value])=>key.startsWith('vault:')&&(value as {wanted:boolean}).wanted)).toBe(true);
- await expect(page.getByRole('button',{name:'2-5-1 Master 続きから',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'2-5-1 Master',exact:true})).toBeVisible();
 });
 
 test('P12 empty own progressions explains saving and keeps standards available separately',async({page})=>{
  await openDojo(page);await page.getByRole('button',{name:'自分の進行',exact:true}).click();await expect(page.getByRole('heading',{name:'自分の進行',exact:true})).toBeVisible();await expect(page.locator('.dojo-list .dojo-card')).toHaveCount(0);await expect(page.getByText('自分の進行はまだありません。Deckに進行を保存すると、ここから練習できます。定番の進行は、Chord Dojoに戻って「定番の進行」から選べます。',{exact:true})).toBeVisible(); // V432-2 U16: the screen word is Deck now (was Vault)
- await page.getByTestId('dojo-back').click();await expect(page.locator('.dojo-free-builtins')).toHaveCount(0);await page.getByRole('button',{name:'定番の進行',exact:true}).click();await expect(page.locator('.dojo-list .dojo-card h2')).toHaveText([...STANDARD_NAMES,...ORIGINAL_NAMES]);expect(await page.locator('.dojo').innerText()).not.toContain('組み込みの進行');
+ await page.getByTestId('dojo-back').click();await expect(page.locator('.dojo-free-builtins')).toHaveCount(0);await page.getByRole('button',{name:'定番の進行',exact:true}).click();await expectStandardCatalogue(page);expect(await page.locator('.dojo').innerText()).not.toContain('組み込みの進行');
 });
 
 

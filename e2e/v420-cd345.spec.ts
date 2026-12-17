@@ -58,29 +58,29 @@ interface Progress { passedStage: number; streak: number; clearedAt?: string; ch
 
 const yesterday = () => new Date(Date.now() - 86_400_000).toISOString();
 
-const file = (progress: Progress) => ({
+const file = (progress: Progress, pack = SEQUENCE_PACK) => ({
   app: "loopvault-custom-drill", fileVersion: 1, version: 1, contentVersion: 1, revision: 1,
   entries: {
     "sample-anticipation": { id: "sample-anticipation", pack: ANTICIPATION, sampleId: "sample-anticipation", createdAt: "2026-12-01T00:00:00.000Z", progress },
-    "sample-thirds": { id: "sample-thirds", pack: SEQUENCE_PACK, sampleId: "sample-thirds", createdAt: "2026-12-01T00:00:00.000Z", progress },
+    "sample-thirds": { id: "sample-thirds", pack, sampleId: "sample-thirds", createdAt: "2026-12-01T00:00:00.000Z", progress },
   },
   seededSamples: ["sample-anticipation", "sample-shuffle", "sample-thirds"],
   calibration: { offsetMs: 0, sdMs: 12, kept: 16, at: "2026-12-01T00:00:00.000Z" },
 });
 
 /** Sets the sample's record on the next navigation (once; a reload keeps it). */
-async function seedDrill(page: Page, progress: Progress = { passedStage: 2, streak: 0 }): Promise<void> {
+async function seedDrill(page: Page, progress: Progress = { passedStage: 2, streak: 0 }, pack = SEQUENCE_PACK): Promise<void> {
   await page.addInitScript(({ data, prefix }) => {
     if (sessionStorage.getItem("__cd345_ready")) return;
     sessionStorage.setItem("__cd345_ready", "1");
     for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
     localStorage.setItem(`${prefix}data`, data);
-  }, { data: JSON.stringify(file(progress)), prefix: STORAGE_PREFIX });
+  }, { data: JSON.stringify(file(progress, pack)), prefix: STORAGE_PREFIX });
 }
 
 /** Opens the Custom Drill list with the sample's record set to `progress`. */
-async function openDrill(page: Page, progress: Progress = { passedStage: 2, streak: 0 }): Promise<void> {
-  await seedDrill(page, progress);
+async function openDrill(page: Page, progress: Progress = { passedStage: 2, streak: 0 }, pack = SEQUENCE_PACK): Promise<void> {
+  await seedDrill(page, progress, pack);
   await page.goto("/?p12&cdprobe");
   await page.evaluate(async () => { await (window as unknown as { __p12Midi: Midi }).__p12Midi.connect(); });
   await page.locator('[data-nav="custom-drill"]').click();
@@ -139,6 +139,27 @@ const storedProgress = (page: Page) => page.evaluate((prefix) => {
 test.describe("Custom Drill CD-3", () => {
   test.beforeEach(async ({ context }) => { await context.grantPermissions(["clipboard-read", "clipboard-write"]); });
 
+  test("v5 R6: backing keeps real notes through ③ and the ② counter describes one playable bar", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openDrill(page, { passedStage: 3, streak: 0 });
+    await openSample(page);
+    const stage = page.getByTestId("cd-stage");
+    const notes = stage.locator(".cd-chart-card .dojo-original-notes");
+    await stage.getByTestId("cd-stage-1").click();
+    await expect(notes).toHaveCount(4);
+    const model = await notes.allTextContents();
+    await stage.getByTestId("cd-stage-2").click();
+    await expect(stage.locator(".cd-now-bar")).toHaveText("1 / 1 小節");
+    await expect(notes).toHaveCount(1);
+    await stage.getByTestId("cd-stage-3").click();
+    await expect(stage.locator(".cd-now-bar")).toHaveText("1 / 4 小節");
+    await expect(notes).toHaveCount(4);
+    expect(await notes.allTextContents()).toEqual(model);
+    await stage.getByTestId("cd-stage-4").click();
+    await expect(notes).toHaveCount(0);
+    await expect(stage.getByTestId("cd-start")).toBeEnabled();
+  });
+
   test("1 a failed lap: the result screen, its tiles, the bias and the weak loop's words", async ({ page }) => {
     test.setTimeout(180_000);
     await openDrill(page);
@@ -157,10 +178,19 @@ test.describe("Custom Drill CD-3", () => {
     await page.getByTestId("cd-stop").click();
     await expect(page.getByTestId("cd-result")).toBeVisible();
     await expect(page.getByTestId("cd-result-band")).toContainText("今回は不合格");
-    await expect(page.locator(".cd-stats > div")).toHaveCount(6);
+    const tiles = page.locator(".cd-stats > div");
+    await expect(tiles).toHaveCount(7);
+    await expect(tiles.getByText("左右の差", { exact: true })).toBeVisible();
+    await expect(tiles.filter({ has: page.getByText("ぴったり", { exact: true }) })).toContainText("15 回");
     expect(await page.getByTestId("cd-bias-col").count()).toBeGreaterThan(0);
     await expect(page.getByTestId("cd-bias")).toContainText("まず 2 小節目だけを遅いテンポで。");
     await expect(page.getByTestId("cd-weak")).toHaveText("弱点ループ：2 小節目を 67 BPM で");
+    await page.evaluate(async () => { await (window as unknown as { __p12Midi: { disconnect(): Promise<void> } }).__p12Midi.disconnect(); });
+    await expect(page.getByTestId("cd-again")).toBeDisabled();
+    await expect(page.getByTestId("cd-weak")).toBeDisabled();
+    await expect(page.getByTestId("cd-result")).toBeVisible();
+    await expect(page.getByTestId("cd-copy-result")).toBeEnabled();
+    await expect(page.getByTestId("cd-result").getByRole("status")).toContainText("MIDI 鍵盤");
   });
 
   test("2 結果をコピー writes the result text", async ({ page }) => {
@@ -321,6 +351,59 @@ test.describe("Custom Drill CD-3", () => {
     await sendSequence(page, notes, -1);
     await expect(page.getByTestId("cd-lap-band")).toContainText("2 周続けて合格しました", { timeout: 40_000 });
   });
+
+  for (const hand of [
+    { code: "rh", label: "右手", data: "right", color: "rgb(34, 211, 238)", width: 1440 },
+    { code: "lh", label: "左手", data: "left", color: "rgb(245, 158, 11)", width: 1024 },
+  ] as const) {
+    test(`v5 R6: the ${hand.label} sequence lane, next note and keyboard use the same outline cue`, async ({ page }) => {
+      await page.setViewportSize({ width: hand.width, height: 768 });
+      await openDrill(page, { passedStage: 3, streak: 0 }, {
+        ...SEQUENCE_PACK, key: "Eb", hand: hand.code,
+        chart: "| Ebmaj7 | Abmaj7 | Bb7 | Ebmaj7 |",
+        lines: ["Eb4 G4 F4 Eb4 D4 F4 G4 Bb4", "Ab4 C5 Bb4 Eb5 D5 F5 Eb5 G5",
+          "F5 D5 Eb5 C5 D5 Bb4 C5 Ab4", "Bb4 G4 Ab4 F4 Eb4 ~ ~ ."],
+      });
+      await page.getByTestId("cd-card-sample-thirds").click();
+      const stage = page.getByTestId("cd-stage");
+      await page.getByTestId("cd-stage-1").click();
+      // An idle bar at 72% opacity changes the visible hue even with the right CSS token.
+      const bars = stage.locator(".cd-lane[data-big] .cd-lane-bar");
+      await expect(bars).toHaveCount(2);
+      for (const bar of await bars.all()) {
+        await expect(bar).toHaveCSS("opacity", "1");
+        expect(await bar.locator(".cd-lane-hand").evaluate((el) => getComputedStyle(el, "::before").backgroundColor)).toBe(hand.color);
+        expect(await bar.locator("i[data-on]").first().evaluate((el) => getComputedStyle(el, "::after").borderBottomColor)).toBe(hand.color);
+      }
+      await page.getByTestId("cd-stage-2").click();
+      const firstCell = stage.locator(".cd-lane-cells > i[data-on]").first();
+      const cellLine = await firstCell.evaluate((el) => getComputedStyle(el, "::after").borderBottomColor);
+      expect(cellLine).toBe(hand.color);
+      const start = page.getByTestId("cd-start");
+      await expect(stage.locator(".hl-head").getByTestId("cd-start")).toBeVisible();
+      await start.click();
+      await expect(stage.locator(".hl-head").getByTestId("cd-stop")).toBeVisible();
+
+      for (const [pitch, name, fill] of [[63, "Eb4", "#1a2230"], [67, "G4", "#d5dce5"]] as const) {
+        const key = stage.locator(`[data-midi-note="${pitch}"]`);
+        await expect(key).toHaveAttribute("data-guide-hand", hand.data);
+        await expect(key.locator("rect").first()).toHaveAttribute("fill", fill);
+        await expect(key.locator("[data-next-guide]")).toHaveCSS("fill", "none");
+        await expect(key.locator("[data-next-guide]")).toHaveCSS("stroke", hand.color);
+        await expect(key.locator("[data-answer-marker]")).toHaveCSS("fill", hand.color);
+        await expect(stage.getByTestId("cd-sequence-next")).toContainText(name);
+        await expect(stage.locator(".cd-lane [data-active]")).toHaveText(name);
+        await expect(stage.locator(".cd-keyboard .cd-seq-hand-mark")).toHaveText(hand.label);
+        await send(page, [pitch], Date.now());
+      }
+      await page.getByTestId("cd-stop").click();
+      await page.getByTestId("cd-stage-4").click();
+      await expect(stage.locator(".cd-keyboard [data-next-guide]")).toHaveCount(0);
+      await expect(stage.locator(".cd-keyboard [data-answer-marker]")).toHaveCount(0);
+      await expect(stage.locator(".cd-keyboard")).toContainText("見本なし");
+      await expect(stage.locator(".cd-seq-name").first()).toBeVisible();
+    });
+  }
 
   test("11 the single line's stage 5 moves the key and hides the names", async ({ page }) => {
     test.setTimeout(240_000);

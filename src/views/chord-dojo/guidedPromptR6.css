@@ -1,0 +1,198 @@
+/* The actual audition card and its states stay on the left. The right panel
+   deliberately never receives any hidden notes or grading inputs. */
+.guided-course .gc-r6-answer-mask { display:grid; align-content:center; gap:4px; min-width:0; padding:10px; border:1px solid var(--dojo-border); border-radius:5px; background:var(--dojo-bg-2); }
+.guided-course .gc-r6-answer-mask > b { font-size:14px; color:var(--lv-text); }
+.guided-course .gc-r6-answer-mask > span { font-size:12px; color:var(--lv-text-secondary); }
+@media (min-width:690px) {
+  .guided-course .gc-card-top.gc-r6-prompt { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto; align-items:start; justify-items:stretch; text-align:left; gap:3px 10px; }
+  .guided-course .gc-r6-prompt > :not(.gc-r6-answer-mask) { grid-column:1; }
+  .guided-course .gc-r6-prompt > .gc-r6-answer-mask { grid-column:2; grid-row:1/5; align-self:stretch; }
+  .guided-course .gc-r6-prompt :is(.gc-chord-card-row,.gc-listen-row,.gc-feedback) { align-items:start; justify-content:start; }
+  .guided-course .gc-r6-prompt .gc-chord-card { width:100%; justify-content:space-between; border-radius:5px; }
+  .guided-course[data-stage="demo"]:not([data-advanced]) .gc-compare { display:flex; gap:6px; }
+  .guided-course[data-stage="demo"]:not([data-advanced]) .gc-cmp { flex:1 1 0; }
+  .guided-course[data-stage="demo"]:not([data-advanced]) .gc-cmp[aria-pressed="true"] { flex:1.6 1 0; }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .ac-sight-chart {
+    display:grid; width:100%; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
+  }
+}
+@media (min-width:690px) and (max-height:720px) {
+  .dojo[data-dojo-screen="guided-course"] .guided-course:is([data-stage="demo"],[data-stage="question"],[data-stage="sight"],[data-stage="break"],[data-stage="result"]) { padding-bottom:2px; }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .gc-card { gap:3px; }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .gc-card-top { gap:3px; }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .ac-sight-chart li { padding:2px 3px; }
+  .guided-course[data-stage="sight"]:has(.ac-sight-chart) .gc-card-bottom { min-height:0; }
+}
+
+/* The cosmetic verdict glow should not extend the real scrolling canvas. */
+.dojo[data-dojo-screen="guided-course"] .guided-course[data-stage]::before { height:min(520px,calc(100% - 40px)); }
+
+.guided-course :is(.gc-r6-demo-score,.gc-r6-sight-meter) {
+  align-self:stretch; min-width:0; padding:4px 6px; text-align:left;
+  border:1px solid var(--dojo-border); border-radius:5px; background:var(--dojo-bg-2);
+}
+.gc-r6-demo-score > b,.gc-r6-sight-meter > b { color:var(--lv-text); font-size:12px; }
+.guided-course .gc-r6-demo-score .dojo-score { padding:0; border:0; background:transparent; }
+.guided-course .gc-r6-demo-score .dojo-score svg { height:clamp(62px,13vh,110px); max-width:100%; }
+.gc-r6-sight-meter p { margin:2px 0 3px; color:var(--lv-text-secondary); font-size:11px; }
+.gc-r6-sight-meter > ol { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 5px; list-style:none; margin:0; padding:0; }
+.gc-r6-sight-meter li { display:grid; grid-template-columns:15px repeat(4,minmax(0,1fr)); gap:2px; align-items:center; font-size:10px; }
+.gc-r6-sight-meter li i { height:4px; border-radius:2px; background:var(--dojo-border-strong); }
+.gc-r6-sight-meter li[data-current] { color:var(--lv-accent); }
+.gc-r6-sight-meter li i[data-on] { background:var(--lv-accent); }
+@media (min-width:690px) {
+  .guided-course .gc-card-top.gc-r6-demo-reading {
+    display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-content:center;
+    gap:3px 8px; text-align:left;
+  }
+  .guided-course .gc-r6-demo-reading > :not(.gc-r6-demo-score) { grid-column:1; }
+  .guided-course .gc-r6-demo-score { grid-column:2; grid-row:1/5; }
+  .guided-course .gc-r6-demo-reading .gc-compare { margin:0; }
+  .guided-course[data-stage="demo"] .gc-r6-demo-reading button.gc-cmp { padding-inline:4px; }
+}
+/* The miniature podium uses the score's full crop; its normal desktop
+   minimum width would force the clef and notes off the right edge. */
+.guided-course .gc-r6-demo-score .dojo-score-scroll { height:auto; }
+.guided-course .gc-r6-demo-score .dojo-grand-staff { min-width:0; overflow:hidden; height:clamp(62px,13vh,110px) !important; }
+:root[data-app-skin="paper"] .gc-r6-demo-score .dojo-score-note { color:#354334; }
+
+/* The active, already audible example has its own reading card. The four
+   real audition controls, their wording, notes, score and keyboard remain. */
+.guided-course .gc-r6-demo-feature {
+  display:grid; gap:1px; min-width:0; min-height:clamp(60px,11vh,125px);
+  padding:4px 8px; align-content:space-between;
+  border:1px solid var(--dojo-border-strong); border-bottom:2px solid var(--dojo-accent);
+  background:var(--dojo-accent-soft);
+}
+.guided-course .gc-r6-demo-feature[data-playing] { border-color:var(--dojo-accent); }
+.guided-course .gc-r6-demo-feature > span { color:var(--lv-text-secondary); font-size:10px; }
+.guided-course .gc-r6-demo-feature > strong {
+  font:400 clamp(24px,3.4vw,49px)/1 "HarmoDeck Anton","Arial Narrow",var(--font-sans);
+  overflow-wrap:anywhere;
+}
+.dojo .guided-course .gc-r6-demo-feature .keys-mini-roll { display:block; height:clamp(17px,2.9vh,34px); width:100%; }
+.dojo .guided-course .gc-r6-demo-feature .keys-roll-note { stroke-width:1px; }
+.guided-course[data-stage="demo"]:not([data-advanced]) .gc-r6-demo-reading .gc-compare {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; width:100%;
+}
+.dojo .guided-course[data-stage="demo"]:not([data-advanced]) .gc-r6-demo-reading button.gc-cmp {
+  min-height:30px; padding:3px 4px; gap:1px; border-radius:3px;
+}
+.guided-course .gc-r6-demo-reading .gc-cmp b { font:700 13px/1.15 var(--font-sans); overflow-wrap:anywhere; }
+.guided-course .gc-r6-demo-reading .gc-cmp-note { margin:0; font-size:11px; line-height:1.15; }
+@media (min-width:1180px) and (min-height:821px) {
+  .guided-course .gc-r6-demo-reading .gc-cmp .gc-mini-keys { height:36px; width:auto; max-width:100%; }
+}
+/* Sight reading retains the full practice keyboard, eight real measure cues
+   and four large reading cards. The strip on the cards is rhythm, not pitch.
+   The fixed right-hand staff only receives a real correction after grading. */
+.dojo[data-dojo-screen="guided-course"] .guided-course[data-stage="sight"] {
+  width:min(100%, 1420px);
+  padding-inline:clamp(12px, 2.4vw, 34px);
+}
+.dojo[data-dojo-screen="guided-course"] .guided-course[data-stage="sight"]::before { content:none; }
+.guided-course[data-stage="sight"]:has(.ac-sight-chart) .gc-card { grid-template-rows:minmax(min-content,1fr) auto auto; gap:5px; }
+.guided-course[data-stage="sight"] .gc-card-top.gc-r6-sight-reading {
+  display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start;
+  gap:4px; padding:3px 0 0; text-align:left;
+}
+.guided-course[data-stage="sight"] .gc-r6-sight-reading > .gc-instruction { order:initial; margin:0; }
+.guided-course[data-stage="sight"] .gc-r6-sight-reading > .ac-sight-title { margin:0; }
+.guided-course .gc-r6-sight-toolbar {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 12px;
+  border-block:1px solid var(--dojo-border); padding-block:4px;
+}
+.guided-course .gc-r6-sight-clock { display:flex; flex-wrap:wrap; align-items:center; gap:4px 9px; }
+.guided-course .gc-r6-sight-clock .ac-tempo { margin:0; }
+.guided-course .gc-r6-sight-toolbar .gc-actions { margin:0; }
+.guided-course[data-stage="sight"] .gc-r6-sight-toolbar .gc-actions button {
+  min-height:34px; border:1px solid var(--dojo-accent); border-radius:2px;
+  padding-inline:10px; font-size:13px; background:transparent; color:var(--lv-accent);
+}
+.guided-course[data-stage="sight"] .gc-r6-sight-toolbar .gc-actions button:hover { background:var(--dojo-accent-soft); }
+.guided-course[data-stage="sight"]:has(.ac-sight-chart) .gc-r6-sight-reading .ac-sight-chart {
+  display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); gap:3px; padding:0; margin:0;
+}
+.guided-course[data-stage="sight"] .gc-r6-sight-reading .ac-sight-chart .ac-sight-bar {
+  display:flex; flex-direction:row; align-items:center; justify-content:center;
+  gap:clamp(2px,.65vw,10px); min-width:0; min-height:30px; padding:2px 3px;
+  border:1px solid transparent; border-bottom-color:var(--dojo-border-strong); border-radius:0;
+}
+.guided-course[data-stage="sight"] .gc-r6-sight-reading .ac-sight-chart .ac-sight-bar span { color:var(--lv-text-secondary); font-size:clamp(9px,.85vw,12px); }
+.guided-course[data-stage="sight"] .gc-r6-sight-reading .ac-sight-chart .ac-sight-bar b { font:700 clamp(10px,1.1vw,15px)/1.2 var(--font-sans); overflow-wrap:anywhere; }
+.guided-course[data-stage="sight"] .gc-r6-sight-reading .ac-sight-chart .ac-sight-bar[data-preview] {
+  border-color:var(--dojo-accent); background:var(--dojo-accent-soft);
+}
+.guided-course[data-stage="sight"] .gc-r6-sight-reading .ac-sight-chart .ac-sight-bar[data-state="bad"] {
+  color:var(--lv-danger); border-bottom:2px solid var(--lv-danger);
+}
+.gc-r6-sight-stage {
+  display:grid; grid-template-columns:minmax(0, 4fr) minmax(132px, 1.08fr);
+  gap:clamp(6px, 1.13vw, 16px); min-width:0; align-items:stretch;
+}
+.gc-r6-sight-cards {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px;
+  list-style:none; margin:0; padding:0; min-width:0;
+}
+.gc-r6-sight-cards > li {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:3px; min-width:0;
+  min-height:clamp(118px,24vh,230px); padding:clamp(4px,.8vw,11px); text-align:left;
+  border:1px solid var(--dojo-border); border-block-start:3px solid var(--dojo-border-strong);
+  background:var(--dojo-bg-2); color:var(--lv-text);
+}
+.gc-r6-sight-cards > li[data-preview] {
+  border-block-color:var(--dojo-accent); background:var(--dojo-accent-soft); color:var(--lv-accent);
+}
+.gc-r6-sight-card-meta {
+  display:flex; justify-content:space-between; gap:2px 4px; flex-wrap:wrap;
+  color:var(--lv-text-secondary); font:600 clamp(9px,.93vw,13px)/1.15 var(--font-sans);
+}
+.gc-r6-sight-cards > li > b {
+  align-self:center; min-width:0; overflow-wrap:anywhere;
+  font:400 clamp(20px,3.3vw,46px)/1.05 "HarmoDeck Anton","Arial Narrow",var(--font-sans);
+}
+.gc-r6-sight-beat-strip {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px;
+  border-block-start:1px solid var(--dojo-border); padding-block:6px 3px;
+}
+.gc-r6-sight-beat-strip i { height:clamp(10px,2.45vh,22px); background:var(--dojo-border-strong); opacity:.75; }
+.gc-r6-sight-beat-strip i[data-on] { background:var(--lv-accent); opacity:1; }
+.guided-course[data-stage="sight"] .gc-r6-sight-reading > .gc-feedback { min-height:20px; margin:1px 0 0; justify-content:flex-start; text-align:left; }
+.guided-course[data-stage="sight"] .gc-keyboard { padding:0; gap:4px 7px; }
+.guided-course[data-stage="sight"] .gc-card-bottom.gc-r6-sight-bottom { padding:4px 0 2px; min-height:0; height:auto; border-top:1px solid var(--dojo-border); }
+.guided-course[data-stage="sight"] .gc-r6-sight-bottom .gc-actions:empty { display:none; }
+
+.guided-course .gc-r6-sight-stage .gc-r6-sight-meter {
+  display:flex; flex-direction:column; justify-content:center; min-width:0;
+  border:0; border-inline-start:1px solid var(--dojo-border); border-radius:0; background:transparent;
+  padding:4px 0 4px 8px;
+}
+.guided-course .gc-r6-sight-meter .dojo-score { padding:0; border:0; background:transparent; }
+.guided-course .gc-r6-sight-meter .dojo-score-scroll { height:auto; padding:0; }
+.guided-course .gc-r6-sight-meter .dojo-grand-staff {
+  display:block; width:100%; min-width:0; max-width:100%; height:clamp(56px,13vh,131px) !important;
+}
+.dojo .guided-course .gc-r6-sight-meter .keys-mini-roll { display:block; width:100%; height:19px; margin-bottom:3px; }
+@media (max-height:720px) {
+  .guided-course[data-stage="sight"] .gc-r6-sight-reading > .ac-sight-title { font-size:20px; }
+  .guided-course[data-stage="sight"] .gc-r6-sight-reading > .gc-instruction { font-size:11px; }
+  .guided-course[data-stage="sight"] .gc-r6-sight-reading .ac-sight-chart .ac-sight-bar { min-height:23px; }
+  .gc-r6-sight-cards > li { min-height:clamp(106px,21vh,151px); }
+  .guided-course .gc-r6-sight-meter .dojo-grand-staff { height:54px !important; }
+  .guided-course[data-stage="sight"] .gc-r6-sight-bottom { font-size:11px; }
+}
+
+@media (min-width:690px) and (max-width:1023px) and (max-height:720px) {
+  .guided-course[data-stage="sight"] .gc-head {
+    display:grid; grid-template-columns:minmax(0,1fr) max-content;
+    gap:3px 8px; min-height:0; padding:4px 0;
+  }
+  .guided-course[data-stage="sight"] .gc-head-row { min-width:0; gap:5px; }
+  .guided-course[data-stage="sight"] .gc-head-main { gap:0 4px; }
+  .guided-course[data-stage="sight"] .gc-kicker { font-size:11px; }
+  .guided-course[data-stage="sight"] .gc-head h1 { font-size:12px; }
+  .guided-course[data-stage="sight"] .gc-meta { gap:3px 5px; }
+  .guided-course[data-stage="sight"] .gc-meta button { padding-inline:5px; min-height:28px; font-size:11px; }
+  .guided-course[data-stage="sight"] .gc-meta .gc-restart { gap:3px; }
+  .guided-course[data-stage="sight"] .gc-r6-sight-cards > li { min-height:clamp(106px,20vh,132px); }
+}

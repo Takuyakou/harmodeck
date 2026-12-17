@@ -34,12 +34,14 @@ const clamp=(value:number,low:number,high:number)=>Math.min(high,Math.max(low,va
 export const PRACTICE_COMPACT:PracticeLayout={kind:'compact',staff:210,keyHeight:128,markScale:1.4,scale:1,safe:16};
 
 /** `width`/`height`: the practice area. `whiteKeys`: the white keys of the keyboard of the progression on the screen. */
-export function practiceLayout(width:number,height:number,whiteKeys:number):PracticeLayout{
+export function practiceLayout(width:number,height:number,whiteKeys:number,studioWing=false):PracticeLayout{
   if(!(width>=1000&&height>=780))return PRACTICE_COMPACT;
   const safe=24;
   const staff=clamp(Math.round(height*0.26),210,300);
-  const room=height-HEAD-staff-CENTRE_MINIMUM-KEYBOARD_CHROME-safe;
-  const keyHeight=Math.max(128,keyboardKeyHeight({width:width-32,whiteKeys,room,narrowWindow:false}));
+  // In the wide R6 frame the staff sits beside the cards. Spend that freed row
+  // on the keyboard, while avoiding a larger key bed where the stacked frame is used.
+  const room=height-HEAD-(studioWing?0:staff)-CENTRE_MINIMUM-KEYBOARD_CHROME-safe;
+  const keyHeight=Math.max(128,keyboardKeyHeight({width:width-32,whiteKeys,room,narrowWindow:false,...(studioWing?{least:Math.min(205,Math.max(128,room))}:{})}));
   return {kind:'stacked',staff,keyHeight,markScale:clamp(keyHeight/128,1.4,1.6),scale:Math.round(clamp(width/1048,1,1.4)*100)/100,safe};
 }
 export const practiceKeyboardChrome=KEYBOARD_CHROME;
@@ -95,7 +97,9 @@ export function usePracticeLayout(whiteKeys:number,cards:number):{ref:(element:H
     return()=>observer.disconnect();
   },[element,whiteKeys]);
   const {room}=hold;
-  const layout=room?practiceLayout(room.width,room.height,whiteKeys):PRACTICE_COMPACT;
+  const studioWing=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&
+    window.matchMedia('(min-width: 1440px) and (min-height: 840px)').matches;
+  const layout=room?practiceLayout(room.width,room.height,whiteKeys,studioWing):PRACTICE_COMPACT;
   const style={'--pf-staff':`${layout.staff}px`,'--pf-kb':`${layout.keyHeight+KEYBOARD_CHROME}px`,'--pf-safe':`${layout.safe}px`,'--pf-scale':layout.scale,'--pf-bar':Math.min(layout.scale,PRACTICE_BAR_SCALE_MAX),'--pf-cards':cards} as CSSProperties;
   return {ref:setElement,layout,style};
 }

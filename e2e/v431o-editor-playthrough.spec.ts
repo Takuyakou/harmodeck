@@ -125,7 +125,7 @@ test("V431o: the editor after a Home playback still starts and plays through", a
   const homePlay = page.locator('[data-testid="home-today-loop"] button[aria-label="今日のループを再生"]');
   await homePlay.click();
   await page.waitForTimeout(1_000);
-  await page.locator('[data-testid="home-today-loop"] button[aria-label="停止"]').first().click();
+  await page.locator('[data-testid="home-today-loop"] button[aria-label="一時停止"]').first().click();
   await openEditor(page);
   const reading = await playAndMeasure(page, 9_500);
   console.log(`V431O after home ${JSON.stringify(reading)}`);

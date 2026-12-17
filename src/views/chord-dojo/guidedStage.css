@@ -54,7 +54,7 @@
   border: 1px solid var(--dojo-border-strong);
   border-radius: 10px;
   background: var(--dojo-bg-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237f90aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
-  color: #f2f6fc;
+  color: var(--lv-legacy-ink, #f2f6fc);
   font-size: 13px;
   appearance: none;
 }
@@ -101,10 +101,10 @@
 
 .guided-course[data-stage] .gc-feedback { min-height: 34px; margin-top: 8px; font-size: 15px; font-weight: 700; }
 .guided-course[data-stage] .gc-feedback > [data-ok="true"] { color: var(--lv-success); }
-.guided-course[data-stage] .gc-feedback > [data-ok="false"] { color: #ff9aa1; }
+.guided-course[data-stage] .gc-feedback > [data-ok="false"] { color: var(--lv-legacy-danger-ink, #ff9aa1); }
 .guided-course[data-stage] .gc-feedback > [data-result="invalid"] { color: var(--dojo-warn); }
 .guided-course[data-stage] .gc-feedback > :not([data-ok]) { color: var(--dojo-muted); font-weight: 500; }
-.guided-course[data-stage] .gc-feedback-detail { color: #f2f6fc; font-size: 14px; font-weight: 500; }
+.guided-course[data-stage] .gc-feedback-detail { color: var(--lv-legacy-ink, #f2f6fc); font-size: 14px; font-weight: 500; }
 /* The auto-advance line hangs below the verdict without moving the chord. */
 .guided-course[data-stage] .gc-answer-guide { align-items: flex-start; height: 0; overflow: visible; font-size: 13px; }
 
@@ -146,7 +146,7 @@
 .guided-course[data-stage] .gc-actions .dojo-primary { min-height: 48px; padding: 0 24px; border-radius: 12px; font-size: 15px; }
 .guided-course[data-stage] .gc-next-idle { min-height: 40px; border-color: transparent; background: transparent; opacity: 0.4; }
 .guided-course[data-stage] .gc-give-up { min-height: 36px; padding: 0 13px; border-radius: 10px; color: var(--dojo-secondary); font-size: 13px; text-decoration: none; }
-.guided-course[data-stage] .gc-give-up:hover { background: rgb(150 170 195 / 8%); color: #f2f6fc; }
+.guided-course[data-stage] .gc-give-up:hover { background: rgb(150 170 195 / 8%); color: var(--lv-legacy-ink, #f2f6fc); }
 
 /* The on/off setting looks like every other switch in the app; it stays a checkbox for the keyboard and screen readers. */
 .guided-course[data-stage] .gc-auto-advance { gap: 8px; font-size: 13px; }
@@ -238,7 +238,7 @@
   border: 1px solid var(--dojo-border-strong);
   border-radius: 10px;
   background: var(--dojo-bg-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%237f90aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;
-  color: #f2f6fc;
+  color: var(--lv-legacy-ink, #f2f6fc);
   font: inherit;
   appearance: none;
 }
@@ -284,4 +284,113 @@
   .guided-course[data-advanced="true"][data-stage="question"] .ac-card span { display: none; }
   .guided-course[data-advanced="true"][data-stage="question"] .ac-cards { margin: 2px 0 0; }
   .guided-course[data-advanced="true"][data-stage="question"] .ac-note { margin: 0; font-size: 12px; }
+}
+
+/* Lv7 ear training: a substantial but truly masked card tray beside the
+   listening guide. Other advanced question/result and sight layouts do not use it. */
+.guided-course[data-advanced="true"][data-stage="question"] .gc-card-top:not(.gc-r6-ear-desk) > .gc-r6-ear-response {
+  display: contents;
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-card-top.gc-r6-ear-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  justify-items: stretch;
+  gap: 6px;
+  text-align: left;
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-card-top.gc-r6-ear-desk > p.gc-chord {
+  display: block;
+  align-self: center;
+  margin: 0;
+  color: var(--lv-text);
+  font-size: clamp(19px, 2.4vw, 33px);
+  letter-spacing: 0;
+  white-space: normal;
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk > .ac-cards {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin: 0;
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .ac-card {
+  display: grid;
+  grid-template-rows: auto 1fr minmax(14px, 25%);
+  align-items: center;
+  justify-content: stretch;
+  min-width: 0;
+  min-height: clamp(80px, 21vh, 192px);
+  padding: 6px;
+  border: 0;
+  border-top: 2px solid var(--dojo-border-strong);
+  border-radius: 0;
+  background: var(--dojo-bg-2);
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .ac-card[data-current="true"] {
+  border-bottom: 2px solid var(--dojo-accent);
+  background: var(--dojo-accent-soft);
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .ac-card > b {
+  color: var(--lv-text-secondary);
+  font: 650 12px/1.2 var(--font-mono);
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .ac-card > .gc-r6-ear-card-mask {
+  display: block;
+  color: var(--lv-text);
+  font: 400 clamp(24px, 3.15vw, 46px)/1.1 "HarmoDeck Anton", "Arial Narrow", var(--font-sans);
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .ac-card::after {
+  align-self: stretch;
+  background: repeating-linear-gradient(90deg,var(--dojo-border) 0 1px,transparent 1px 8px);
+  content: "";
+  pointer-events: none;
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk > .gc-listen-row {
+  justify-content: flex-start;
+  margin: 0;
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .gc-r6-ear-response {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 9px;
+  border-left: 1px solid var(--dojo-border);
+  background: var(--dojo-bg-2);
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .gc-r6-ear-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--dojo-accent-soft);
+  color: var(--dojo-accent);
+}
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .gc-r6-ear-response .gc-instruction,
+.guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk .gc-r6-ear-response .gc-feedback {
+  display: block;
+  order: 0;
+  min-height: 0;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: left;
+}
+@media (min-width: 690px) {
+  .guided-course[data-advanced="true"][data-stage="question"] .gc-card-top.gc-r6-ear-desk {
+    grid-template-columns: minmax(0, 1fr) minmax(140px, 24%);
+  }
+  .guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk > .gc-listen-row {
+    grid-area: 1 / 2;
+    justify-content: flex-end;
+  }
+  .guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk > .ac-cards { grid-area: 2 / 1; }
+  .guided-course[data-advanced="true"][data-stage="question"] .gc-r6-ear-desk > .gc-r6-ear-response {
+    grid-area: 2 / 2;
+    align-self: stretch;
+  }
 }

@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {dateKey,emptyStore,emptyItem,type DojoStore,type Task} from '../src/domain/chordDojo/store';
 import {builtinChords} from './helpers/p12-3';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,selectDojoCategory,type MidiControl} from './helpers/p12';
 
 /**
  * P12.5-01: a hint or a shown answer does not send the player back; the card is played again and the pass goes on.
@@ -120,10 +120,12 @@ test('a 15-card form reaches its last card even with a hint on the way',async({p
 test('the random key: 9 chords and more are out, the 8-chord canon is in, every shorter one is as before',async({page})=>{
  await openDojo(page);
  await page.getByRole('button',{name:'定番の進行',exact:true}).click();
- const total=await page.locator('.dojo-builtin-card').count();
- expect(total).toBe(49);
- // P22-01 §3-1-2 (rule B): the random key is the list's switch; it applies to every card that is not long (data-long).
- await expect(page.locator('.dojo-builtin-card:not(.dojo-original-card)[data-long]')).toHaveCount(3);
+ // P22-01 §3-1-2 (rule B): the list switch applies to cards that are not long.
+ for(const group of ['basics','jpop','minor','jazz','jazz-form','neosoul'] as const){
+  await selectDojoCategory(page,group);
+  await expect(page.locator('.dojo-builtin-card[data-long]')).toHaveCount(group==='jazz-form'?3:0);
+ }
+ await selectDojoCategory(page,'jpop');
  const canon=page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'カノン進行',exact:true})});
  await expect(canon).not.toHaveAttribute('data-long',/.*/);
  await page.getByTestId('dojo-random-toggle').click();

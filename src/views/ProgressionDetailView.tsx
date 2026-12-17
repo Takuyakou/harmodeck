@@ -7,6 +7,7 @@ import type { SavedProgressionBlock,SongIdea } from "../domain/types";
 import { sourceBasslineNoteFacts } from "../domain/sourceBassline";
 import type { VaultChordContextSnapshot } from "../features/bass-practice/domain";
 import type { AppCopy } from "../i18n";
+import type { VaultStoreState } from "../store/vaultStore";
 export { ProgressionWorkspacePage as ProgressionDetailView } from "./ProgressionWorkspacePage";
 export interface ProgressionDetailViewProps {
   idea: SongIdea;
@@ -17,6 +18,7 @@ export interface ProgressionDetailViewProps {
     blockId: string,
     changes: Partial<SavedProgressionBlock>,
   ) => boolean | "pending";
+  commitProgressionOverwrite: VaultStoreState["commitProgressionOverwrite"];
   duplicateProgressionBlock: (ideaId: string, blockId: string, draft?: SavedProgressionBlock) => string | undefined;
   openProgression: (ideaId: string, blockId: string) => void;
   openIdea: (ideaId: string) => void;
@@ -25,7 +27,7 @@ export interface ProgressionDetailViewProps {
   openPractice?: (snapshot: VaultChordContextSnapshot) => void;
   openVoicingPractice?: (ideaId: string, blockId: string) => void;
   requestLeave?: (action: () => void) => void;
-  onSaveReady?: (save: (() => boolean) | undefined) => void;
+  onSaveReady?: (save: (() => Promise<boolean>) | undefined) => void;
   updateIdea?: (id: string,changes: Partial<SongIdea>) => boolean | "pending";
   requestIdeaDelete?: (idea: SongIdea) => void;
   openChordDojo?: (ideaId: string,blockId: string) => void;

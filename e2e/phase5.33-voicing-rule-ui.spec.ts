@@ -75,7 +75,7 @@ async function chooseVoicingLoop(page: Page) {
   const sidebar = page.locator('[data-nav="voicing-loop"]');
   if (await sidebar.isVisible()) { await sidebar.click(); return; }
   await page.locator('[data-nav="chord-dojo"]').click();
-  await page.getByRole("tab", { name: "Voicing Loop" }).click();
+  await page.locator('[data-nav="voicing-loop"]').click();
 }
 
 test("P5.33 exposes independent source/study axes and explains the active rule", async ({ page }) => {

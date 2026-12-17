@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp } from "./helpers/app";
-import { openDojo } from "./helpers/p12";
+import { openDojo, selectDojoCategory } from "./helpers/p12";
 
 /**
  * V431i: every screen that moves something with the sound, measured the same way — the moment the sound crosses
@@ -185,7 +185,7 @@ test("B: the home today-loop line meets the sound", async ({ page }) => {
   // Warm the context and stop: the second start is the one the author presses.
   await page.locator('[data-testid="home-today-loop"] button[aria-label="今日のループを再生"]').click();
   await page.waitForTimeout(900);
-  await page.locator('[data-testid="home-today-loop"] button[aria-label="停止"]').first().click();
+  await page.locator(".lv-home-loop-record").press("Escape");
   await page.waitForTimeout(1700);
   const measured = await measureLine(page, {
     button: '[data-testid="home-today-loop"] button[aria-label="今日のループを再生"]',
@@ -193,7 +193,7 @@ test("B: the home today-loop line meets the sound", async ({ page }) => {
     reading: "transformX",
     base: '[data-roll-chord="0"]',
   });
-  await page.locator('[data-testid="home-today-loop"] button[aria-label="停止"]').first().click();
+  await page.locator('[data-testid="home-today-loop"] button[aria-label="一時停止"]').first().click();
   within(measured, "B home line", "firstChange");
 });
 
@@ -202,6 +202,7 @@ test("E: the Jazz progression's seek bar meets the sound", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "midi");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+  await selectDojoCategory(page, "jazz-progressions");
   await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click();
   await expect(page.getByTestId("dojo-jazz")).toBeVisible();
   // V432-R I: the raw PCM runs beside the analyser; a recording whose numbered quanta break is taken again.

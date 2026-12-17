@@ -46,6 +46,7 @@ import {
   StageMeter,
   StagePlayButton,
   StageRatingChoice,
+  StageResultFacts,
   StageResultHead,
   StageTools,
   STAGE_RATINGS,
@@ -54,6 +55,7 @@ import {
   type StageStep,
   type StageVerdict,
 } from "../stage/Stage";
+import { stageRecordingAction, stageRecordingHint } from "../stage/recordingShortcut";
 import { suggestedRating, takeNotes, useJudgedTake } from "../stage/useJudgedTake";
 import { noteName } from "../midi/noteName";
 import type { BassAnalysis } from "../midi/analysis";
@@ -65,6 +67,8 @@ export interface DegreeUiSettings {
   readonly singEnabled: boolean;
   readonly singingReferenceMode: SingingReferenceMode;
 }
+
+const DEGREE_REVIEW_SAVE_ERROR = "練習の記録を保存できませんでした。評価はそのまま残っています。";
 
 const DEFAULT_SETTINGS: DegreeUiSettings = {
   stringCount: 4,
@@ -292,8 +296,8 @@ function DegreeSessionWorkspace({
       await onAttemptCompleted?.(attempt);
       lastSavedAttempt.current = attempt;
       return applyResult(session.transitionAction({ type: "RATE", rating }));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "練習の記録を保存できませんでした。評価はそのまま残っています。");
+    } catch {
+      setError(DEGREE_REVIEW_SAVE_ERROR);
       return false;
     } finally {
       setSavingReview(false);
@@ -368,10 +372,17 @@ function DegreeSessionWorkspace({
     }
   }, [applyResult, canHint, chipsOpen, session]);
 
+  const recordingAction = stageRecordingAction({
+    step, phase: take.phase, unavailable: take.unavailable,
+    running: takeRunning || take.recorderStatus === "requesting-permission", selfPlaying,
+    canStartTake: heard && !listening && (inListen || state.status === "review"),
+    recordedAnswer: !selfRated && state.status === "review",
+  });
   const record = useCallback(() => {
-    if (!heard || takeRunning || listening) return;
-    if (inListen || reviewed && state.status === "review") { setSelfPlaying(false); take.start(); }
-  }, [heard, inListen, listening, reviewed, state.status, take, takeRunning]);
+    if (!recordingAction) return;
+    setSelfPlaying(false);
+    take.start();
+  }, [recordingAction, take]);
 
   const playWithoutTake = useCallback(() => {
     if (!heard || takeRunning || listening) return;
@@ -397,7 +408,7 @@ function DegreeSessionWorkspace({
       else if (takeRunning) handled = false;
       else if (key === " ") { if (selfPlaying) showAnswer(); else if (step === 0) listen(); else if (step === 2) take.playTarget(); else handled = false; }
       else if (key === "h" && step === 0) openHint();
-      else if (key === "r" && (step === 0 || state.status === "review" && !selfRated)) record();
+      else if (key === "r" && recordingAction) record();
       else if (key === "n" && step === 2) void commitAndNext();
       else if (key === "t" && step === 2) void commitAndTransfer();
       else if (["1", "2", "3", "4"].includes(key) && state.status === "review") setDraftRating(STAGE_RATINGS[Number(key) - 1]);
@@ -406,7 +417,7 @@ function DegreeSessionWorkspace({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [active, commitAndNext, commitAndTransfer, listen, openHint, record, selfPlaying, selfRated, session, showAnswer, state.status, step, take, takeRunning]);
+  }, [active, commitAndNext, commitAndTransfer, listen, openHint, record, recordingAction, selfPlaying, session, showAnswer, state.status, step, take, takeRunning]);
 
   const key = keyLabel(activeExercise.tonalContext.key, activeExercise.tonalContext.scale);
   const meta = `${key} · ${activeExercise.tempo} BPM · ${activeExercise.difficulty.phraseLengthBeats} 拍`;
@@ -463,9 +474,8 @@ function DegreeSessionWorkspace({
   if (step === 1) {
     const recordingNow = take.phase === "recording";
     return (
-      <StageFrame step={1} keys={takeRunning ? "Esc 止める" : selfPlaying ? "Space 答えを見る" : "R もう一度録る"} testId="degree-echo-view" state={state.status}>
+      <StageFrame step={1} meta={meta} keys={takeRunning ? "Esc 止める" : selfPlaying ? "Space 答えを見る" : stageRecordingHint(recordingAction)} testId="degree-echo-view" state={state.status}>
         {tools}{take.recorder}
-        <p className="bp-meta">{meta}</p>
         {transferBanner}
         {take.phase === "counting" ? <StageCount beats={4} current={take.count} /> : null}
         <p className="bp-say">{
@@ -491,7 +501,7 @@ function DegreeSessionWorkspace({
           {selfPlaying ? <StageButton tone="primary" keyHint="Space" onClick={showAnswer} data-testid="degree-show-answer">弾けた・答えを見る</StageButton> : null}
           {take.phase === "failed" ? <>
             <StageButton onClick={showAnswer} data-testid="degree-self-rate">録らずに評価する</StageButton>
-            {!take.unavailable ? <StageButton tone="primary" keyHint="R" onClick={record} data-testid="degree-record-again">● もう一度録る</StageButton> : null}
+            {recordingAction === "retry" ? <StageButton tone="primary" keyHint="R" onClick={record} data-testid="degree-record-again">● もう一度録る</StageButton> : null}
           </> : null}
         </div>
       </StageFrame>
@@ -518,46 +528,68 @@ function DegreeSessionWorkspace({
     const good = Boolean(counts && counts.total && counts.correct / counts.total >= 0.75);
     const verdict: StageVerdict | undefined = perfect ? "perfect" : good ? "good" : undefined;
     const kept = take.recorderStatus === "saved";
+    const head = <StageResultHead big={counts ? `${counts.correct} / ${counts.total}` : "答え"}
+      label={counts ? "音が合いました" : "お手本と比べて、自分で評価してください"}
+      facts={result ? undefined : facts} verdict={verdict} />;
+    const lane = <StageLane
+      lengthBeats={phraseBeats}
+      beatsPerBar={4}
+      fitJudgmentLabels={Boolean(result)}
+      rows={result ? [{ label: "お手本", notes: answerNotes }, { label: "自分", notes: takeNotes(result, activeExercise.tempo, phraseBeats + 1, activeExercise.targetEvents) }] : [{ label: "お手本", notes: answerNotes }]}
+      {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})}
+    />;
+    const rating = <StageRatingChoice value={draftRating} onChange={setDraftRating} prompt={result ? "評価（判定は目安。変えられます）" : "評価"} />;
+    const model = <StageButton onClick={take.playTarget} aria-pressed={take.playing === "target"}>▶ お手本</StageButton>;
+    const following = <>
+      {!state.transferAttempted && !sessionFull ? <StageButton keyHint="T" disabled={!canTransfer || savingReview} onClick={() => void commitAndTransfer()} data-testid="degree-transfer">別のキーで</StageButton> : null}
+      {recordingAction === "retake" ? <StageButton keyHint="R" onClick={record} data-testid="degree-retake">● 録り直す</StageButton> : null}
+      <StageButton tone="primary" keyHint="N" disabled={!draftRating || savingReview} onClick={() => void commitAndNext()} data-testid="degree-next">
+        {sessionFull ? `次の ${sessionTargetCount} 問へ` : "次のフレーズ"}
+      </StageButton>
+    </>;
+    const progress = <p className="bp-note-line">このセッション {Math.min(sessionTargetCount, sessionCompletedCount + 1)} / {sessionTargetCount} 問</p>;
     return (
-      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次のフレーズ" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="degree-echo-view" state={state.status}>
+      <StageFrame step={2} meta={meta} keys={["Space お手本", stageRecordingHint(recordingAction), "1–4 評価", "N 次のフレーズ"].filter(Boolean).join(" · ")} tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="degree-echo-view" state={state.status}>
         {tools}{take.recorder}
         {transferBanner}
-        {counts
-          ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="音が合いました" facts={facts} verdict={verdict} />
-          : <StageResultHead big="答え" label="お手本と比べて、自分で評価してください" facts={facts} />}
-        <StageLane
-          lengthBeats={phraseBeats}
-          beatsPerBar={4}
-          rows={result ? [{ label: "お手本", notes: answerNotes }, { label: "自分", notes: takeNotes(result, activeExercise.tempo, phraseBeats + 1, activeExercise.targetEvents) }] : [{ label: "お手本", notes: answerNotes }]}
-          {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})}
-        />
-        {fretboard(result?.marks)}
-        <StageRatingChoice value={draftRating} onChange={setDraftRating} prompt={result ? "評価（判定は目安。変えられます）" : "評価"} />
-        <div className="bp-actions" data-testid="degree-result-actions">
-          <StageButton onClick={take.playTarget} aria-pressed={take.playing === "target"}>▶ お手本</StageButton>
-          {result ? <>
-            <StageButton onClick={take.playTake} aria-pressed={take.playing === "take"}>▶ 自分</StageButton>
-            <StageButton onClick={take.playOverlay} aria-pressed={take.playing === "overlay"}>▶ 重ねて</StageButton>
-            <StageButton onClick={take.keep} disabled={kept} data-testid="degree-keep-take">{kept ? "残しました" : "録音を残す"}</StageButton>
-          </> : null}
-          <span className="bp-actions-gap" aria-hidden="true" />
-          {!state.transferAttempted && !sessionFull ? <StageButton keyHint="T" disabled={!canTransfer || savingReview} onClick={() => void commitAndTransfer()} data-testid="degree-transfer">別のキーで</StageButton> : null}
-          {!selfRated ? <StageButton keyHint="R" onClick={record} data-testid="degree-retake">● 録り直す</StageButton> : null}
-          <StageButton tone="primary" keyHint="N" disabled={!draftRating || savingReview} onClick={() => void commitAndNext()} data-testid="degree-next">
-            {sessionFull ? `次の ${sessionTargetCount} 問へ` : "次のフレーズ"}
-          </StageButton>
-        </div>
-        <p className="bp-note-line">このセッション {Math.min(sessionTargetCount, sessionCompletedCount + 1)} / {sessionTargetCount} 問</p>
-        {errorLine ? <p className="bp-note-line" role="alert">{errorLine}</p> : null}
+        {result ? <div className="bp-degree-record-result">
+          <div className="bp-degree-result-head">{head}</div>
+          {lane}
+          <StageResultFacts facts={facts} />
+          {fretboard(result.marks)}
+          <div className="bp-degree-result-controls" data-testid="degree-result-actions">
+            <div className="bp-actions" role="group" aria-label="録音の比較">
+              {model}
+              <StageButton onClick={take.playTake} aria-pressed={take.playing === "take"}>▶ 自分</StageButton>
+              <StageButton onClick={take.playOverlay} aria-pressed={take.playing === "overlay"}>▶ 重ねて</StageButton>
+              <StageButton onClick={take.keep} disabled={kept} data-testid="degree-keep-take">{kept ? "残しました" : "録音を残す"}</StageButton>
+            </div>
+            {rating}
+            <div className="bp-actions" role="group" aria-label="次の練習">{following}</div>
+          </div>
+          {progress}
+        </div> : <>
+          {head}{lane}{fretboard()}{rating}
+          <div className="bp-actions" data-testid="degree-result-actions">
+            {model}
+            <span className="bp-actions-gap" aria-hidden="true" />
+            {following}
+          </div>
+          {progress}
+        </>}
+        {errorLine ? (
+          <p className="bp-note-line" role="alert" data-degree-save-refused={result && error === DEGREE_REVIEW_SAVE_ERROR || undefined}>
+            {errorLine}
+          </p>
+        ) : null}
       </StageFrame>
     );
   }
 
   // ── 1 聴く ──
   return (
-    <StageFrame step={0} keys="Space 聴く · H ヒント · R 録って弾く" testId="degree-echo-view" state={state.status}>
+    <StageFrame step={0} meta={meta} keys={["Space 聴く", "H ヒント", stageRecordingHint(recordingAction)].filter(Boolean).join(" · ")} testId="degree-echo-view" state={state.status}>
       {tools}{take.recorder}
-      <p className="bp-meta">{meta}</p>
       {transferBanner}
       <p className="bp-say">{state.status === "transfer" ? "同じ度数を、このキーで弾きます" : "聴いて、同じフレーズを弾きます"}</p>
       <StageLane lengthBeats={phraseBeats} beatsPerBar={4} rows={[{ label: "お手本", notes: hiddenNotes }]} />
@@ -572,7 +604,7 @@ function DegreeSessionWorkspace({
       {chipsOpen >= 3 ? fretboard() : null}
       <div className="bp-actions">
         <StageButton disabled={!heard || listening} onClick={playWithoutTake} data-testid="degree-play-without-take">録らずに弾く</StageButton>
-        <StageButton tone="primary" keyHint="R" disabled={!heard || listening} onClick={record} data-testid="degree-record">● 録って弾く</StageButton>
+        <StageButton tone="primary" keyHint={recordingAction === "record" ? "R" : undefined} disabled={recordingAction !== "record"} onClick={record} data-testid="degree-record">● 録って弾く</StageButton>
       </div>
       {!heard ? <p className="bp-note-line">まず ▶ でお手本を聴きます（{state.listenLimit} 回まで）</p> : null}
       {errorLine ? <p className="bp-note-line" role="alert">{errorLine}</p> : null}

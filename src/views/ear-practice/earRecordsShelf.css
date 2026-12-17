@@ -1,0 +1,104 @@
+/* R6: the five real measures lead, before the real week series and the
+   weak/level sections. The note and benchmark cards stay available below. */
+.ear[data-screen="records"] .ear-records { gap:10px; padding-block:8px 16px; }
+.ear[data-screen="records"] .ear-records .dojo-card {
+  border:0; border-top:1px solid var(--lv-border); border-radius:0; background:transparent;
+  padding:6px 0; margin-block:0;
+}
+.ear[data-screen="records"] .ear-records .dojo-card > h2 { margin:0 0 4px; }
+.ear[data-screen="records"] .ear-week-cards .ear-week-card {
+  padding:5px; border:0; border-top:1px solid var(--lv-border); border-radius:0; gap:3px;
+}
+.ear[data-screen="records"] .ear-week-cards .ear-week-value { font-size:clamp(17px,2.2vw,27px); }
+.ear[data-screen="records"] .ear-week-cards .ear-spark { width:100%; height:16px; max-width:120px; }
+.ear[data-screen="records"] .ear-week-cards .ear-week-name { white-space:normal; line-height:1.18; min-height:23px; }
+.ear[data-screen="records"] .ear-week-cards .ear-diff { font-size:10.5px; }
+.ear[data-screen="records"] .ear-two .ear-guide { display:grid; grid-template-columns:minmax(0,1fr); gap:3px; }
+.ear[data-screen="records"] .ear-two .ear-guide-card {
+  display:grid; gap:1px 7px; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  padding:3px 0; border:0; border-bottom:1px solid var(--lv-border); border-radius:0;
+  background:transparent;
+}
+.ear[data-screen="records"] .ear-two .ear-guide-top,.ear[data-screen="records"] .ear-two .ear-guide-text { grid-column:1; align-self:center; }
+.ear[data-screen="records"] .ear-two .ear-guide-figures { grid-column:2; grid-row:1/3; align-self:center; }
+.ear[data-screen="records"] .ear-two .ear-guide-counts,
+.ear[data-screen="records"] .ear-two .ear-guide-say { grid-column:1/-1; line-height:1.16; }
+.ear[data-screen="records"] .ear-two .ear-guide-say { color:var(--lv-text-secondary); }
+@container (min-width:680px) {
+  .ear[data-screen="records"] .ear-week-cards { grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; }
+  .ear[data-screen="records"] .ear-records :is(.ear-charts,.ear-two) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ear[data-screen="records"] .ear-records [data-testid="ear-weeks-card"] .ear-chart svg { max-height:112px; }
+  .ear[data-screen="records"] .ear-records [data-testid="ear-weeks-card"] .ear-help { margin:3px 0 0; }
+}
+:root[data-app-skin="paper"] .ear[data-screen="records"] .ear-diff[data-better="true"] { color:#305846; }
+:root[data-app-skin="paper"] .ear[data-screen="records"] .ear-diff[data-better="false"] { color:#725011; }
+
+.ear-chart[data-bars] .ear-chart-volume { fill: var(--lv-accent); opacity:.8; }
+.ear-chart[data-bars] .ear-chart-volume[data-few] { opacity:.28; }
+.ear-chart[data-bars] .ear-chart-dot { stroke: var(--lv-accent); }
+.ear[data-screen="records"] .ear-records .ear-r6-week-plot { grid-template-columns:minmax(0,1fr); }
+.ear[data-screen="records"] .ear-r6-week-plot .ear-chart {
+  display:grid; grid-template-columns:minmax(0,1fr); margin:0; gap:0; border:0; background:transparent; padding:0;
+}
+.ear[data-screen="records"] .ear-records .ear-r6-record-extra summary { cursor:pointer; padding-block:4px; }
+.ear[data-screen="records"] .ear-records .ear-r6-record-extra summary:focus-visible { outline:2px solid var(--lv-focus); outline-offset:1px; }
+.ear[data-screen="records"] .ear-records [data-testid="ear-weeks-card"] .ear-r6-week-plot svg { height:105px; width:100%; }
+@media (max-height:720px) {
+ .ear[data-screen="records"] .ear-records { gap:5px; }
+ .ear[data-screen="records"] .ear-records .ear-week-cards .ear-spark { height:10px; }
+ .ear[data-screen="records"] .ear-records .ear-guide-card { padding-block:1px; }
+ .ear[data-screen="records"] .ear-records [data-testid="ear-weeks-card"] .ear-r6-week-plot svg { height:78px; }
+}
+
+/* Keep the real graph and level guide on the first page. Detailed trends
+   still use the same saved history and separately selectable metrics. */
+.ear[data-screen="records"] .ear-weeks-head { align-items:start; gap:4px 10px; }
+.ear[data-screen="records"] .ear-weeks-head h2 { margin-block:3px; }
+.ear[data-screen="records"] .ear-weeks-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:3px 10px; }
+.ear[data-screen="records"] .ear-two .ear-guide-card {
+  grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);
+  grid-template-areas:"identity charts" "meta charts";
+  align-items:center;
+}
+.ear[data-screen="records"] .ear-guide-identity { grid-area:identity; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 6px; min-width:0; }
+.ear[data-screen="records"] .ear-guide-identity :is(.ear-guide-top,.ear-guide-text) { margin:0; }
+.ear[data-screen="records"] .ear-guide-identity .ear-guide-top { gap:4px; flex:none; }
+.ear[data-screen="records"] .ear-guide-identity .ear-guide-no { width:auto; min-width:14px; padding-inline:1px; background:transparent; }
+.ear[data-screen="records"] .ear-two .ear-guide-figures { grid-area:charts; }
+.ear[data-screen="records"] .ear-guide-meta { grid-area:meta; display:flex; flex-wrap:wrap; gap:0 6px; min-width:0; }
+.ear[data-screen="records"] .ear-guide-meta :is(p,.ear-guide-say) { margin:0; }
+.ear[data-screen="records"] .ear-records [data-testid="ear-weeks-card"] .ear-r6-week-plot svg { height:92px; }
+@media (max-height:720px) {
+  .ear[data-screen="records"] .ear-records [data-testid="ear-weeks-card"] .ear-r6-week-plot svg { height:78px; }
+  .ear[data-screen="records"] .ear-weeks-controls { justify-content:flex-start; }
+}
+
+:root[data-app-skin="paper"] .ear[data-screen="records"] .ear-week-value[data-faint] > .ear-week-number {
+  opacity:1; color:var(--lv-text-secondary); font-weight:600;
+}
+:root[data-app-skin="paper"] .ear[data-screen="records"] :is(.ear-week-before,.ear-week-value .ear-diff:not([data-better])) {
+  color:var(--lv-text-secondary);
+}
+
+.ear[data-screen="records"] .ear-level-head > h2 { margin:0 0 4px; }
+.ear[data-screen="records"] .ear-level-toggle { display:none; }
+@media (min-width:690px) and (max-width:960px) and (max-height:720px) {
+  .ear[data-screen="records"] .ear-records .ear-level-head { display:flex; align-items:start; gap:3px 6px; justify-content:space-between; }
+  .ear[data-screen="records"] .ear-records .ear-level-head h2 { margin:0; }
+  .ear[data-screen="records"] .ear-records .ear-level-head h2 small { line-height:1.18; margin-top:0; }
+  .ear[data-screen="records"] .ear-records .ear-level-toggle {
+    display:inline-flex; min-height:26px; align-items:center; padding:1px 4px; font-size:11px; white-space:nowrap;
+  }
+  .ear[data-screen="records"] .ear-level-guide:not([data-level-details]) :is(.ear-guide-text,.ear-guide-say,.ear-bar,.ear-guide-no,.ear-level-help) { display:none; }
+  .ear[data-screen="records"] .ear-level-guide:not([data-level-details]) .ear-guide { gap:1px; margin-top:3px; }
+  .ear[data-screen="records"] .ear-two .ear-level-guide:not([data-level-details]) .ear-guide-card {
+    grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr) minmax(0,1.35fr);
+    grid-template-areas:"identity meta charts"; gap:0 4px; min-height:23px;
+  }
+  .ear[data-screen="records"] .ear-level-guide:not([data-level-details]) .ear-guide-top { min-width:0; flex-wrap:wrap; gap:0 3px; }
+  .ear[data-screen="records"] .ear-level-guide:not([data-level-details]) :is(.ear-guide-name,.ear-guide-state,.ear-guide-counts,.ear-guide-figure-label,.ear-guide-figure > b) {
+    font-size:10.5px; line-height:1.2; overflow-wrap:normal;
+  }
+  .ear[data-screen="records"] .ear-level-guide:not([data-level-details]) .ear-guide-figures { display:flex; flex-wrap:wrap; gap:1px 5px; }
+  .ear[data-screen="records"] .ear-level-guide:not([data-level-details]) .ear-guide-figure { display:inline-flex; gap:2px; white-space:nowrap; }
+}

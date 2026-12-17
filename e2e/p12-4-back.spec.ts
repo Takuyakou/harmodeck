@@ -66,7 +66,7 @@ test.describe('the back button: where it is and where it goes',()=>{
   await back(page).click();
   await expect(page.locator('.dojo-builtin-card').first()).toBeVisible();
   await back(page).click();
-  await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();
+  await page.getByRole('button',{name:'2-5-1 Master'}).click();
   await expect(page.getByTestId('master251')).toBeVisible();
   await expect(back(page)).toHaveAttribute('aria-label','Chord Dojoへ戻る');
   await back(page).click();
@@ -144,9 +144,9 @@ test.describe('Esc steps one level outward',()=>{
   await open(page,file(progression));
   await page.getByTestId('practice-start').click();
   await page.getByRole('button',{name:'練習の設定'}).click();
-  await expect(page.locator('#main-content').getByLabel('BPM')).toBeVisible();
+  await expect(page.locator('#main-content').getByLabel('BPM',{exact:true})).toBeVisible();
   await page.locator('body').press('Escape');
-  await expect(page.locator('#main-content').getByLabel('BPM')).toHaveCount(0);
+  await expect(page.locator('#main-content').getByLabel('BPM',{exact:true})).toHaveCount(0);
   await expect(page.locator('[data-dojo-screen=practice]')).toBeVisible();
   await page.locator('body').press('Escape');
   await expect(top(page)).toBeVisible();
@@ -163,7 +163,7 @@ test.describe('Esc steps one level outward',()=>{
 
  test('2-5-1 Master: the first Esc stops playback, the second goes back',async({page})=>{
   await open(page);
-  await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();
+  await page.getByRole('button',{name:'2-5-1 Master'}).click();
   await expect(page.getByTestId('master251')).toBeVisible();
   await expect(page.getByTestId('master251')).toHaveAttribute('data-phase','idle');
   await page.getByTestId('master251-play').click();
@@ -200,10 +200,10 @@ test.describe('the focus goes back to what opened the screen',()=>{
 
  test('2-5-1 Master returns to the button that opened it',async({page})=>{
   await open(page);
-  await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();
+  await page.getByRole('button',{name:'2-5-1 Master'}).click();
   await expect(page.getByTestId('master251')).toBeVisible();
   await back(page).click();
-  await expect(page.getByRole('button',{name:'2-5-1 Master 続きから'})).toBeFocused();
+  await expect(page.getByRole('button',{name:'2-5-1 Master'})).toBeFocused();
  });
 });
 

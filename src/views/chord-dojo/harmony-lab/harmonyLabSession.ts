@@ -195,16 +195,16 @@ export function chordSymbolOfStep(step: HarmonyStepSpec): ChordSymbol {
 }
 
 /** A low window (760px or less) drops the stage to its compact heights so nothing scrolls. */
-export function useLowWindow(): boolean {
-  const [low, setLow] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-height: 760px)").matches);
+export function useLowWindow(media = "(max-height: 760px)"): boolean {
+  const [low, setLow] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(media).matches);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return undefined;
-    const query = window.matchMedia("(max-height: 760px)");
+    const query = window.matchMedia(media);
     const update = () => setLow(query.matches);
     update();
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
-  }, []);
+  }, [media]);
   return low;
 }
 

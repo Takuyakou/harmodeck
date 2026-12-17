@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openDojo, type MidiControl } from "./helpers/p12";
+import { openDojo, selectDojoCategory, type DojoCatalogueCategory, type MidiControl } from "./helpers/p12";
 
 /**
  * P22-01 §4 (step E): the five practice screens share one frame. Rows, top to bottom (in the DOM and on the screen):
@@ -8,18 +8,19 @@ import { openDojo, type MidiControl } from "./helpers/p12";
  */
 const connect = (page: Page) => page.evaluate(async () => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.connect());
 const settle = (page: Page) => page.evaluate(async () => { await document.fonts.ready; await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))); });
-async function list(page: Page) {
+async function list(page: Page, category: DojoCatalogueCategory) {
   await openDojo(page, "midi");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
+  await selectDojoCategory(page, category);
   await expect(page.locator(".dojo-builtin-page")).toBeVisible();
 }
 const builtin = (page: Page, name: string) => page.locator(".dojo-builtin-card").filter({ has: page.getByRole("heading", { name, exact: true }) }).getByRole("button", { name: / を練習する$/ });
 
 const SCREENS: Record<string, (page: Page) => Promise<void>> = {
-  async "定番の進行"(page) { await list(page); await builtin(page, "王道進行").click(); await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible(); await connect(page); },
-  async "ランダムキー"(page) { await list(page); await page.getByTestId("dojo-random-toggle").click(); await builtin(page, "王道進行").click(); await expect(page.getByTestId("dojo-endless")).toBeVisible(); await connect(page); await expect(page.getByTestId("dojo-endless")).toHaveAttribute("data-endless-phase", "active", { timeout: 10000 }); },
-  async "Original Practice"(page) { await list(page); await page.locator(".dojo-original-card[data-original=op-traditional-passing]").getByRole("button", { name: / を練習する$/ }).click(); await expect(page.getByTestId("dojo-original")).toBeVisible(); await connect(page); },
-  async "Jazz Progressions"(page) { await list(page); await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click(); await expect(page.getByTestId("dojo-jazz")).toBeVisible(); await connect(page); },
+  async "定番の進行"(page) { await list(page, "jpop"); await builtin(page, "王道進行").click(); await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible(); await connect(page); },
+  async "ランダムキー"(page) { await list(page, "jpop"); await page.getByTestId("dojo-random-toggle").click(); await builtin(page, "王道進行").click(); await expect(page.getByTestId("dojo-endless")).toBeVisible(); await connect(page); await expect(page.getByTestId("dojo-endless")).toHaveAttribute("data-endless-phase", "active", { timeout: 10000 }); },
+  async "Original Practice"(page) { await list(page, "original"); await page.locator(".dojo-original-card[data-original=op-traditional-passing]").getByRole("button", { name: / を練習する$/ }).click(); await expect(page.getByTestId("dojo-original")).toBeVisible(); await connect(page); },
+  async "Jazz Progressions"(page) { await list(page, "jazz-progressions"); await page.locator("[data-jazz-item=jazz-progressions-001]").getByTestId("jazz-open").click(); await expect(page.getByTestId("dojo-jazz")).toBeVisible(); await connect(page); },
   async "ボイシングドリル"(page) { await openDojo(page, "midi"); await page.getByRole("button", { name: "ボイシングドリル", exact: true }).click(); await page.getByTestId("drill-open-cycle-a").click(); await expect(page.getByTestId("dojo-drill")).toBeVisible(); },
 };
 const ROWS = ["[data-testid=practice-conditions]", ".dojo-endless-cards", "[data-testid=practice-result]", "[data-testid=practice-guide]", "[data-testid=practice-actions]"];

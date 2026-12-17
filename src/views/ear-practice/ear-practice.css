@@ -124,7 +124,7 @@
 .ear-steps > span[data-state="current"] { background: var(--dojo-accent-soft); color: var(--dojo-accent); font-weight: 700; }
 .ear-steps > span[data-state="current"] .ear-step-no { background: var(--dojo-accent); color: var(--lv-text-on-accent); box-shadow: none; }
 .ear-steps > span[data-state="done"] { color: var(--dojo-secondary); }
-.ear-steps > span[data-state="done"] .ear-step-no { background: #123a37; color: var(--dojo-accent); box-shadow: none; }
+.ear-steps > span[data-state="done"] .ear-step-no { background: var(--lv-legacy-accent-plane, #123a37); color: var(--dojo-accent); box-shadow: none; }
 .ear-step-line { position: relative; overflow: hidden; width: 12px; height: 2px; border-radius: 1px; background: var(--dojo-border-strong); }
 .ear-step-line::after { content: ""; position: absolute; inset: 0; background: var(--dojo-accent); transform: scaleX(0); transform-origin: left center; transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 .ear-step-line[data-filled="true"]::after { transform: scaleX(1); }
@@ -237,7 +237,8 @@
 .ear-hintbtn { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 1px solid var(--dojo-border-strong); border-radius: 9px; background: transparent; color: var(--lv-text); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .ear-hintbtn:hover:not(:disabled) { border-color: var(--dojo-accent); }
 .ear-hintbtn[data-used] { border-color: transparent; background: var(--dojo-bg-2); color: var(--dojo-secondary); }
-.ear-hintbtn[data-todo], .ear-hintbtn:disabled { opacity: .38; }
+.ear-hintbtn[data-todo] { color:var(--lv-text-secondary); border-style:dashed; }
+.ear-hintbtn:disabled { opacity: .38; }
 .ear-hint-arrow { color: #46586d; }
 .ear-line { font-size: 13px; color: var(--dojo-secondary); }
 .ear-feedback { border-left: 3px solid #e0883a; background: var(--dojo-warn-soft); border-radius: 6px; padding: 8px 12px; font-size: 13.5px; color: #f7dc9a; }
@@ -248,7 +249,6 @@
 @media (max-width: 1023px) { .ear-help { display: none; } .ear-note { display: none; } }
 
 .ear-score { display: flex; flex-direction: column; border: 1px solid var(--dojo-border); border-radius: 10px; background: var(--dojo-bg-2); height: var(--ear-staff-h); min-height: 0; overflow: hidden; }
-.ear-score-short { display: none; }
 .ear-score-head b { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
 .ear-score-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px 0; font-size: 12px; color: var(--dojo-secondary); flex: none; }
 .dojo .ear-zoom { min-height: 24px; padding: 0 10px; font-size: 11.5px; flex: none; white-space: nowrap; }
@@ -256,6 +256,19 @@
 .ear-score .dojo-score { border: 0; background: transparent; padding: 0 8px; height: 100%; display: flex; flex-direction: column; }
 .ear-score .dojo-score-scroll { height: auto; flex: 1 1 0; min-height: 0; overflow: hidden; }
 .ear-score .dojo-grand-staff { min-width: 0; height: 100% !important; width: 100%; }
+/* Use the same Ear answer roles on the keys and the staff, independent of live input. */
+.ear-score .dojo-score-note[data-tone="answer"][data-score-hand="left"] { color: var(--ear-answer-bass); }
+.ear-score .dojo-score-note[data-tone="answer"][data-score-hand="right"] { color: var(--ear-answer-upper); }
+.ear-score .dojo-score-note[data-tone="answer"][data-score-hand="unknown"] { color: var(--ear-answer-unassigned); }
+/* Keep simultaneous input and answer notes in separate columns, without inferring a hand. */
+.ear-score[data-ear-score-input="held"] .dojo-score-note[data-tone="answer"][data-score-hand="unknown"] { transform: translateX(52px); }
+.ear-score[data-ear-score-input="sounded"] .dojo-score-note[data-tone="answer"][data-score-hand="right"] { transform: translateX(-45px); }
+.ear-score .dojo-score-note[data-tone="held"] { color: #8fb7ff; }
+:root[data-app-skin="paper"] .ear-score .dojo-score-note[data-tone="held"] { color: #285c9c; }
+:root[data-app-skin="paper"] .ear-score .dojo-score-note[data-tone="sounded"] { color: var(--lv-text); }
+:root[data-app-skin="paper"] .ear-score .dojo-score-note[data-tone="answer"] ellipse { stroke: var(--lv-text); stroke-width: 1.5; }
+:root[data-app-skin="paper"] .ear-score .dojo-score-note[data-tone="answer"] .dojo-score-accidental { fill: var(--lv-text); }
+
 .ear-score[data-open] { position: fixed; z-index: 40; inset: 70px 6vw auto 6vw; height: min(520px, 70vh); box-shadow: 0 20px 60px rgb(0 0 0 / 60%); border-color: var(--dojo-accent); }
 .ear-score-foot { margin: 0; padding: 0 10px 6px; font-size: 11.5px; color: var(--dojo-muted); min-height: 16px; flex: none; }
 /* S20: in the stage the score is a column of the one face: its own frame goes, its height follows the face. */
@@ -263,12 +276,19 @@
 
 .ear-keyboard { --target-keyboard-width: 0px; flex: 1 1 0; min-height: 0; padding: 8px 12px 10px; }
 .ear-keyboard .dojo-extra-swatch { background: #ff5c6c; }
-.ear-keyboard .dojo-keyboard-head { min-height: 22px; }
+.ear-keyboard .dojo-keyboard-head { min-height: 22px; gap: 3px 10px; }
+.ear-keyboard :is(.ear-key-answer, .ear-answer-legend) { white-space: nowrap; }
+.ear-keyboard .ear-answer-swatch { box-shadow: inset 0 0 0 1px var(--lv-text); }
+.ear-keyboard .ear-answer-swatch[data-role="bass"] { background: var(--ear-answer-bass); }
+.ear-keyboard .ear-answer-swatch[data-role="upper"] { background: var(--ear-answer-upper); }
+.ear-keyboard .ear-answer-swatch[data-role="unassigned"] { background: var(--ear-answer-unassigned); }
 .ear-range { display: inline-flex; gap: 4px; margin-left: auto; }
 .dojo .ear-range button { min-height: 22px; padding: 0 8px; font-size: 11px; }
 .ear-outside { color: #f2b84b; font-weight: 600; }
 /* The keyboard is drawn as high as its keys are wide times about 4.2 (earKeyboardHeight.ts), lower only when the window has no more
    room, never under 112 px (92 px in a narrow window). The picture is drawn at that height: it is not stretched. */
+/* Measure the host itself, so the SVG viewBox always follows the drawn key span. */
+.ear-keyboard [data-keyboard-layout="default"] { max-width:var(--ear-key-span,100%); margin-inline:auto; }
 .ear-keyboard svg { height: var(--ear-key-h, 112px) !important; }
 
 /* ---- P23-23b: the result ---- */
@@ -444,11 +464,8 @@
 .ear-clock { font-size: 11px; color: var(--dojo-muted); font-variant-numeric: tabular-nums; }
 .ear-clock[data-bad] { color: #f2b84b; font-weight: 600; }
 
-/* Narrow windows: the heading is 「楽譜」 alone and the note names under the staff are left out, so that the staff
-   fills the frame (the frame itself keeps its height). */
+/* Keep the named note list below the compact staff out of its drawing area. */
 @media (max-width: 1023px) {
-  .ear-score-long { display: none; }
-  .ear-score-short { display: inline; }
   .ear-score-foot { display: none; }
   .ear-score .dojo-score-caption { line-height: 14px; font-size: 11px; }
   .ear-score .dojo-score { padding: 0 6px; }
@@ -505,7 +522,8 @@
 .ear-week-card { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--lv-border); border-radius: var(--lv-radius-sm); background: var(--lv-bg-subtle); min-width: 0; }
 .ear-week-name { overflow: hidden; color: var(--lv-text-secondary); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .ear-week-value { display: flex; align-items: baseline; gap: 8px; color: var(--lv-text); font-family: var(--font-mono); font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ear-week-value[data-faint] { opacity: .5; }
+.ear-week-number { color:inherit; font-weight:inherit; }
+.ear-week-value[data-faint] > .ear-week-number { opacity:.5; }
 .ear-week-value > small { font-size: 11px; font-weight: 400; color: var(--lv-text-secondary); }
 .ear-week-value .ear-diff { font-size: 12px; }
 .ear-week-before { color: var(--lv-text-muted); font-size: 11px; }
@@ -577,7 +595,7 @@
    A current, pressed or listening card keeps its own edge and ground (it only lifts, with the shadow). */
 .ear-card[data-pressable] { transition: transform 120ms var(--lv-ease-in), border-color 120ms var(--lv-ease-in), background-color 120ms var(--lv-ease-in), box-shadow 120ms var(--lv-ease-in); }
 .ear-card[data-pressable]:is(:hover, :focus-visible) { transform: translateY(-2px); box-shadow: 0 6px 14px rgb(0 0 0 / 35%); transition: transform 140ms var(--lv-ease-out), border-color 140ms var(--lv-ease-out), background-color 140ms var(--lv-ease-out), box-shadow 140ms var(--lv-ease-out); }
-.ear-card[data-pressable]:is(:hover, :focus-visible):not([data-current], [data-pressed], [data-lap]) { border-color: rgb(66 216 198 / 55%); background-color: #132033; }
+.ear-card[data-pressable]:is(:hover, :focus-visible):not([data-current], [data-pressed], [data-lap]) { border-color: rgb(66 216 198 / 55%); background-color: var(--lv-legacy-raised, #132033); }
 .ear-card[data-pressable][data-current]:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px var(--dojo-accent), 0 6px 14px rgb(0 0 0 / 35%); }
 .ear-card[data-pressable][data-pressed]:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px #8bd7ff, 0 6px 14px rgb(0 0 0 / 35%); }
 @media (prefers-reduced-motion: reduce) {
@@ -586,7 +604,7 @@
 .ear-card[data-pressed] { border-color: #8bd7ff; box-shadow: 0 0 0 1px #8bd7ff; background: rgb(139 215 255 / 12%); }
 .ear-card-degree, .ear-card-fn { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 /* The degree is the main thing the card adds: 12px, the ordinary text colour, heavier than the function's size. */
-.ear-card-degree { font-size: 12px; line-height: 14px; font-weight: 700; color: #f2f6fc; }
+.ear-card-degree { font-size: 12px; line-height: 14px; font-weight: 700; color: var(--lv-legacy-ink, #f2f6fc); }
 .ear-card-fn { font-size: 11px; line-height: 13px; font-weight: 700; }
 .ear-card-fn[data-kind="T"] { color: var(--lv-fn-t); }
 .ear-card-fn[data-kind="SD"] { color: var(--lv-fn-sd); }
@@ -621,3 +639,338 @@
 /* The thin strokes of ♭ and ♯ took the colours of the screen's sub-pixels (a ♭ looked gold, the next olive, the next blue).
    The staves are drawn as their own layers, which are painted with grey-scale smoothing, so a sign is the colour it is given. */
 .ear-score .dojo-grand-staff, .ear-progression-score svg { will-change: transform; }
+
+/* Paper's listening and result panels use the same ink/paper surface as the rest of Ear. */
+:root[data-app-skin="paper"] .ear-stage,
+:root[data-app-skin="paper"] .ear-result-top { background:var(--lv-bg-subtle); border-color:var(--lv-border-strong); }
+:root[data-app-skin="paper"] .ear-stage :is(.ear-listen,.ear-target,.ear-score) { border-color:var(--lv-border-strong); }
+:root[data-app-skin="paper"] .ear-orb-core,
+:root[data-app-skin="paper"] .ear-tile { background:var(--lv-accent-soft); box-shadow:inset 0 0 0 1px var(--lv-accent); color:var(--lv-accent); }
+:root[data-app-skin="paper"] .ear-progression-score svg { color:var(--lv-text); }
+:root[data-app-skin="paper"] .ear-score-note[data-tone="played"] { color:#1d6081; }
+:root[data-app-skin="paper"] :is(.ear-mark[data-mark="ok"],.ear-feedback[data-ok="true"],.ear-diff[data-better="true"],.ear-guide-say) { color:#22623b; }
+:root[data-app-skin="paper"] :is(.ear-feedback:not([data-ok="true"]),.ear-diff[data-better="false"],.ear-outside,.ear-clock[data-bad],.ear-chip[data-missing]) { color:#744608; }
+@media (min-width: 690px) and (max-width: 945px) and (max-height: 720px) {
+  .ear .ear-stage { min-height:152px; }
+  .ear .ear-zone { padding:6px 8px; gap:3px; }
+  .ear .ear-stage .ear-listen-big { justify-content:flex-start; gap:4px; }
+  .ear .ear-stage .ear-listening { font-size:14px; }
+}
+.ear-result-trend-main { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;border:1px solid var(--lv-border);border-radius:4px;padding:7px 9px; }
+.ear-result-trend-main > :is(.ear-trend-head,.ear-help) { grid-column:1/-1; }
+.ear-result-trend-main .ear-trend-chart { min-width:0; border-top:1px solid var(--lv-border); padding-top:3px; }
+.ear-result-trend-main .ear-trend-bars { min-height:30px; }
+@media (max-width: 560px) { .ear-result-trend-main { grid-template-columns:minmax(0,1fr); } }
+
+@media (min-width: 690px) and (max-width: 945px) and (max-height: 720px) {
+  .ear-run[data-phase="listen"] .ear-stage {
+    height:auto; min-height:152px; grid-template-rows:minmax(min-content,auto) auto;
+  }
+  .ear-run[data-phase="listen"] .ear-answer { min-height:0; }
+  .ear-run[data-phase="listen"] .ear-listen-big {
+    flex:0 0 auto; display:grid; grid-template-columns:minmax(0,1fr) auto;
+    align-items:center; min-height:auto; gap:3px 6px;
+  }
+  .ear-run[data-phase="listen"] .ear-listening { grid-column:1/-1; }
+  .ear-run[data-phase="listen"] .ear-lap-count { grid-column:1; grid-row:2; }
+  .ear-run[data-phase="listen"] .ear-primary {
+    grid-column:2; grid-row:2; align-self:center;
+    min-height:28px; white-space:nowrap;
+  }
+  .ear-run[data-phase="listen"] .ear-listen-list { flex-wrap:wrap; }
+}
+
+/* R6 listening record: problem choices on the left; real benchmarks, recent
+   results and the playable summary stay together on the right. */
+.ear[data-screen="choose"] .ear-choose { gap:10px clamp(16px,3vw,32px); padding-inline:clamp(16px,3vw,32px); }
+.ear[data-screen="choose"] .ear-face,
+.ear[data-screen="choose"] .ear-side > .dojo-card {
+  padding:8px 0;
+  border:0;
+  border-top:1px solid var(--lv-border);
+  border-radius:0;
+  background:transparent;
+}
+.ear[data-screen="choose"] .ear-startband {
+  border:0;
+  border-top:1px solid var(--lv-border);
+  border-radius:0;
+  background:transparent;
+  padding:10px 0 2px;
+}
+.ear[data-screen="choose"] .ear-side .ear-startband-text > b { font-size:17px; }
+.ear[data-screen="choose"] .ear-side .ear-startband-text > span { line-height:1.4; }
+.ear[data-screen="choose"] .ear-side .ear-start { width:auto; min-width:100px; height:34px; padding-inline:8px; font-size:13px; }
+@container (min-width:680px) and (max-width:960px) {
+  .ear[data-screen="choose"] .ear-choose { grid-template-columns:minmax(0,1.22fr) minmax(0,1fr); }
+  .ear[data-screen="choose"] .ear-choose-main,
+  .ear[data-screen="choose"] .ear-side { gap:6px; }
+  .ear[data-screen="choose"] .ear-face,
+  .ear[data-screen="choose"] .ear-side > .dojo-card { padding-block:5px; gap:4px; }
+  .ear[data-screen="choose"] .ear-problem-row { gap:4px 7px; }
+  .ear[data-screen="choose"] .ear-problem-row .ear-hint { margin-inline:0; font-size:10.5px; }
+  .ear[data-screen="choose"] .ear-levels { gap:0; }
+  .ear[data-screen="choose"] .ear-levels button {
+    min-height:26px; height:26px; gap:7px; padding-inline:3px;
+    border:0; border-bottom:1px solid var(--lv-border); border-radius:0;
+  }
+  .ear[data-screen="choose"] .ear-level-text { font-size:11px; }
+  .ear[data-screen="choose"] .ear-level-no { width:21px; height:19px; border-radius:3px; font-size:11px; }
+  .ear[data-screen="choose"] .ear-level-count { min-width:32px; font-size:10px; }
+  .ear[data-screen="choose"] .ear-settings-row { align-items:center; gap:4px 6px; }
+  .ear[data-screen="choose"] .ear-field { display:flex; align-items:center; }
+  .ear[data-screen="choose"] .ear-field > legend { float:left; margin:6px 4px 0 0; font-size:11px; }
+  .ear[data-screen="choose"] .ear-inline { gap:3px; font-size:11px; }
+  .ear[data-screen="choose"] .ear-inline :is(select,input[type="number"]) { min-height:27px; padding-inline:3px; }
+  .ear[data-screen="choose"] .ear-inline input[type="number"] { width:44px; }
+  .ear[data-screen="choose"] .ear-advanced-toggle { min-height:26px; padding-inline:6px; margin-inline:0; font-size:11px; }
+  .ear[data-screen="choose"] .ear-advanced { grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:1px; padding-top:4px; gap:4px 7px; }
+  .ear[data-screen="choose"] .ear-advanced label { align-items:start; gap:3px; font-size:10.5px; line-height:1.4; }
+  .ear[data-screen="choose"] .ear-advanced label > input[type="checkbox"] { flex:none; margin-top:2px; }
+  .ear[data-screen="choose"] .ear-advanced button { font-size:11px; }
+  .ear[data-screen="choose"] .ear-side .dojo-card h2 { font-size:14px; margin-block:2px; }
+  .ear[data-screen="choose"] .ear-side .dojo-card p { margin:0; font-size:11px; line-height:1.4; }
+}
+@container (min-width:680px) and (max-width:960px) {
+  .ear[data-screen="choose"] .ear-face[aria-labelledby="ear-problem-title"] { grid-template-columns:max-content minmax(0,1fr); align-items:center; column-gap:6px; }
+  .ear[data-screen="choose"] .ear-problem-row { display:contents; }
+  .ear[data-screen="choose"] .ear-problem-row > .ear-hint,
+  .ear[data-screen="choose"] .ear-face[aria-labelledby="ear-problem-title"] > .ear-inline { grid-column:1/-1; }
+  .ear[data-screen="choose"] .ear-head { gap:4px 8px; }
+}
+
+/* R6 listening results: score and real values stay readable without making empty history look full. */
+.ear-run.ear-result:not(.ear-bench-result) .ear-result-top {
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 0;
+  border-radius: 0;
+  background: transparent;
+}
+.ear-run.ear-result:not(.ear-bench-result) .ear-rate { width: 66px; height: 66px; }
+.ear-run.ear-result:not(.ear-bench-result) .ear-rate-center b { font-size: 15px; }
+.ear-run.ear-result:not(.ear-bench-result) .ear-rate-center b[data-len="7"],
+.ear-run.ear-result:not(.ear-bench-result) .ear-rate-center b[data-len="8"],
+.ear-run.ear-result:not(.ear-bench-result) .ear-rate-center b[data-len="9"] { font-size: 12px; }
+.ear-run.ear-result:not(.ear-bench-result) .ear-summary-card {
+  padding: 3px 8px;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+}
+.ear-run.ear-result:not(.ear-bench-result) .ear-summary dd { line-height: 1.12; }
+.ear-run.ear-result:not(.ear-bench-result) .ear-summary dd.ear-summary-note { line-height: 1.35; }
+.ear-run.ear-result:not(.ear-bench-result) .ear-result-trend-main {
+  gap: 4px clamp(12px, 2.6vw, 36px);
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.ear-result-trend-main .ear-trend-chart figcaption { display: grid; gap: 2px; }
+.ear-result-trend-main .ear-trend-chart figcaption span { color: var(--lv-text); font-size: clamp(14px, 1.6vw, 22px); font-weight: 700; }
+.ear-result-trend-main .ear-trend-chart figcaption small { color: var(--dojo-secondary); font-size: clamp(10px, 1vw, 13px); }
+.ear-result-trend-main .ear-r6-result-figure {
+  display: block;
+  color: var(--lv-text);
+  font: 700 clamp(20px, 2.5vw, 36px)/1.04 var(--lv-font-display, Georgia, serif);
+  font-variant-numeric: tabular-nums;
+}
+.ear-result-trend-main .ear-r6-result-figure > span { font: 500 .58em/1 var(--lv-font-sans, sans-serif); }
+.ear-result-trend-main .ear-trend-bars {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: end;
+  column-gap: clamp(3px, .55vw, 8px);
+  height: clamp(30px, 6.6vh, 68px);
+  padding-top: 2px;
+  border-bottom: 1px solid var(--lv-border);
+}
+.ear-result-trend-main .ear-trend-bar { grid-row: 1; min-width: 0; border-radius: 1px 1px 0 0; }
+.ear-result-trend-main .ear-trend-bar:not([data-empty]) { min-height: 1px; }
+.ear-result-trend-main .ear-help { margin: 0; }
+.ear-run.ear-result:not(.ear-bench-result) .ear-cards-result > .ear-result-card { flex: 1 0 min(11%, 118px); max-width: none; }
+.ear-result-card:focus-visible { outline: 2px solid var(--lv-accent); outline-offset: -2px; }
+:root[data-app-skin="paper"] .ear-result :is(.ear-score-name,.ear-score-sub) { fill: var(--lv-text); }
+:root[data-app-skin="paper"] .ear-result .ear-score-mark[data-mark="ok"] { fill: #22623b; }
+@media (max-height: 780px) {
+  .ear-run.ear-result:not(.ear-bench-result) .ear-result-top { padding: 2px 0; }
+  .ear-result-trend-main .ear-r6-result-figure { font-size: 20px; }
+  .ear-result-trend-main .ear-trend-bars { height: 32px; }
+}
+@media (max-width: 1023px) {
+  .ear-run.ear-result:not(.ear-bench-result) .ear-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+  .ear-run.ear-result:not(.ear-bench-result) .ear-summary-card { padding-inline: 5px; }
+  .ear-run.ear-result:not(.ear-bench-result) .ear-cards-result > .ear-result-card { height: 83px; padding-block: 3px; }
+  .ear-run.ear-result:not(.ear-bench-result) .ear-result-foot .ear-help { font-size: 10px; }
+}
+
+/* R6 chooser: compact controls on the left, actual practice chronology on the right. */
+.ear-benchmark-chart { display:grid; gap:3px; margin:0; min-width:0; }
+.ear-benchmark-chart figcaption { color:var(--lv-text-secondary); font-size:11px; }
+.ear-benchmark-chart-lane {
+  display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); grid-template-rows:minmax(0,1fr);
+  align-items:end; gap:4px; height:45px; border-bottom:1px solid var(--lv-border-strong);
+}
+.ear-benchmark-chart-lane > span { grid-row:1; background:var(--lv-text-secondary); }
+.ear-benchmark-chart-lane > span[data-current] { background:var(--lv-accent); }
+.ear-benchmark-chart-lane > span[data-unmeasured] { background:transparent; }
+.ear-r6-tempo { white-space:nowrap; gap:2px; }
+.ear-r6-tempo button { min-width:19px; min-height:27px; padding:0 2px; border-color:transparent; border-radius:3px; }
+.ear-r6-tempo input[type=number] { width:4ch; text-align:center; padding-inline:2px; appearance:textfield; }
+.ear-r6-tempo input::-webkit-inner-spin-button,.ear-r6-tempo input::-webkit-outer-spin-button { appearance:none; margin:0; }
+.ear-r6-tempo > span { color:var(--lv-text-secondary); font-size:10px; }
+.ear[data-screen="choose"] .ear-advanced { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.ear[data-screen="choose"] .ear-advanced label { min-width:0; }
+@container (min-width:680px) and (max-width:960px) {
+  .ear[data-screen="choose"][data-advanced-open] .ear-choose { gap:5px clamp(11px,2.1vw,19px); padding-block:5px; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-levels button { height:23px; min-height:23px; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-field legend { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  .ear[data-screen="choose"][data-advanced-open] .ear-settings-row { display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:3px 4px; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-settings-row .lv-segment { padding-inline:5px; font-size:11px; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-settings-row > .ear-inline { align-self:center; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-settings-row > .ear-inline select { max-width:8.1em; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-r6-tempo input[type=number] { width:4ch; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-advanced-toggle {
+    grid-column:1/-1; justify-self:start; min-height:19px; padding-inline:2px; border:0;
+  }
+  .ear[data-screen="choose"][data-advanced-open] .ear-advanced { gap:3px 7px; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-advanced label { line-height:1.25; }
+  .ear[data-screen="choose"][data-advanced-open] .ear-advanced > button { grid-column:2; min-height:23px; }
+  .ear[data-screen="choose"] .ear-benchmark-chart-lane { height:30px; }
+}
+
+/* R6 Ear stage: the cards and real staff share one reading row; playback
+   and answers stay in their own bars. Nothing in this layout reveals pitches. */
+.ear-run[data-phase] > .ear-stage {
+  grid-template-columns:minmax(0,1fr) minmax(145px,23%);
+  grid-template-rows:auto auto auto auto;
+  grid-template-areas:"listen listen" "position position" "cards score" "answer answer";
+  gap:5px 10px;
+  height:auto;
+  min-height:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  overflow:visible;
+}
+.ear-run[data-phase] > .ear-stage > .ear-listen,
+.ear-run[data-phase] > .ear-stage > .ear-answer {
+  border:0;
+  border-block-start:1px solid var(--lv-border);
+  border-radius:0;
+  padding:4px 2px;
+}
+.ear-run[data-phase] .ear-listen { grid-area:listen; flex-direction:row; align-items:center; gap:12px; }
+.ear-run[data-phase] .ear-listen-body { flex:1 1 auto; justify-content:flex-end; gap:4px; }
+.ear-run[data-phase] .ear-orb { width:30px; height:30px; }
+.ear-run[data-phase] .ear-orb-core { inset:11%; box-shadow:inset 0 0 0 1px var(--lv-border); }
+.ear-run[data-phase] .ear-orb-core svg { width:16px; height:16px; }
+.ear-run[data-phase] .ear-orb-core > b,
+.ear-run[data-phase] .ear-orb-core > small { display:none; }
+.ear-run[data-phase] .ear-listen-list { flex:0 1 auto; flex-direction:row; flex-wrap:wrap; gap:4px; }
+.ear-run[data-phase] .ear-listen-list button { min-height:28px; padding-inline:8px; border-radius:4px; font-size:11px; }
+.ear-run[data-phase] .ear-under { grid-area:position; }
+.ear-run[data-phase] .ear-stage > .ear-cards { grid-area:cards; gap:4px; align-items:stretch; }
+.ear-run[data-phase] .ear-card { height:clamp(138px,22vh,205px); padding:26px 8px 28px; border-radius:3px; align-items:flex-start; color:var(--lv-text); text-align:left; }
+.ear-run[data-phase] .ear-card::after {
+  content:"";
+  position:absolute;
+  inset:auto 8px 5px;
+  height:17%;
+  background:repeating-linear-gradient(90deg,transparent 0 7px,var(--lv-border) 7px 8px);
+  opacity:.45;
+  pointer-events:none;
+  mask-image:linear-gradient(transparent,#000);
+}
+.ear-run[data-phase] .ear-card:disabled { cursor:default; opacity:1; }
+.ear-run[data-phase] .ear-card-name { font-size:clamp(18px,2.8vw,36px); }
+.ear-run[data-phase] .ear-card-beats { color:var(--lv-text-secondary); font-size:10px; white-space:nowrap; }
+.ear-run[data-phase] .ear-stage > .ear-score:not([data-open]) {
+  grid-area:score;
+  min-height:0;
+  padding:3px 4px 2px 6px;
+  border-left:1px solid var(--lv-border);
+}
+.ear-run[data-phase] .ear-score-body .dojo-grand-staff { max-height:100%; }
+.ear-run[data-phase] .ear-answer { grid-area:answer; }
+.ear-run[data-phase="listen"] .ear-answer > .ear-zone-head { display:none; }
+.ear-run[data-phase="listen"] .ear-listen-big {
+  display:grid; grid-template-columns:minmax(0,1fr) auto auto;
+  flex:0 0 auto; min-block-size:min-content;
+  gap:4px 12px; align-items:center;
+}
+.ear-run[data-phase="listen"] .ear-answer { min-block-size:max-content; }
+.ear-run[data-phase="listen"] .ear-listening { grid-column:1; grid-row:1; font-size:clamp(12px,1.3vw,15px); }
+.ear-run[data-phase="listen"] .ear-lap-count { grid-column:2; grid-row:1; white-space:nowrap; }
+.ear-run[data-phase="listen"] .ear-lap-count b { font-size:16px; }
+.ear-run[data-phase="listen"] .ear-primary { grid-column:3; grid-row:1; min-height:28px; white-space:nowrap; }
+.ear-run[data-phase="play"] .ear-hintrow { padding-top:4px; }
+@media (max-width: 1023px) {
+  .ear-run[data-phase] > .ear-stage { gap:3px 6px; }
+  .ear-run[data-phase] .ear-card { padding-inline:5px; }
+  .ear-run[data-phase] .ear-listen-list button { padding-inline:5px; }
+  .ear-run[data-phase] .ear-card-sub { font-size:10px; }
+}
+
+/* The history graphs use the actual reading column, not the caption's width. */
+.ear[data-screen="choose"] .ear-side .ear-benchmark-chart { justify-self:stretch; width:100%; }
+@container (min-width:680px) and (max-width:960px) {
+  .ear[data-screen="choose"] .ear-side .ear-benchmark-chart-lane { height:38px; }
+  .ear[data-screen="choose"] .ear-side .ear-recent-plays { margin-block-start:3px; gap:3px; }
+  .ear[data-screen="choose"] .ear-side .ear-recent-play { padding:2px 7px; }
+  .ear[data-screen="choose"] .ear-side .ear-recent-play-text { gap:0; }
+}
+
+/* Keep the launch control above the fold beside the history, including the Paper skin. */
+@media (max-height:700px) {
+  :root .dojo.ear[data-screen=choose] .ear-side .ear-startband { padding-block:4px; gap:6px; }
+  .ear[data-screen=choose] .ear-side > .dojo-card { padding-block:2px; gap:2px; }
+  .ear[data-screen=choose] .ear-side .ear-startband-text > b { font-size:14px; }
+  .ear[data-screen=choose] .ear-side .ear-startband-text > span { font-size:11px; }
+}
+
+/* Play feedback and hints share a row, leaving the instrument clear of the footer. */
+.ear-run[data-phase="play"] .ear-answer {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:3px 10px;
+}
+.ear-run[data-phase="play"] .ear-answer > * { grid-column:1; }
+.ear-run[data-phase="play"] .ear-answer .ear-hintrow { grid-column:2; grid-row:1 / span 2; margin:0; border:0; padding:0; }
+@media (min-width:1024px) and (max-height:859px) {
+  .ear-run[data-phase="play"] .ear-answer .ear-tile { width:46px; height:46px; border-radius:6px; }
+  .ear-run[data-phase="play"] .ear-tile b { font-size:21px; }
+}
+.ear-run[data-phase="play"] .ear-answer :is(.ear-clock,.ear-held) { grid-column:1 / -1; }
+@media (max-width:1023px) {
+  .ear-run[data-phase] > .ear-stage { grid-template-columns:minmax(0,1fr) minmax(208px,23%); }
+  .ear-run[data-phase="play"] .ear-answer .ear-hintrow { grid-column:1 / -1; grid-row:auto; }
+}
+
+/* At desktop widths put both measured summaries on one line, ahead of the full score. */
+@media (min-width:1200px) {
+  .ear-result-body:has(> .ear-result-trend-main) {
+    display:grid;
+    grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);
+    grid-auto-rows:max-content;
+    align-content:start;
+    column-gap:18px;
+  }
+  .ear-result-body > :is(.ear-compare-line,.ear-result-cards-head,.ear-cards-result,.ear-result-row) { grid-column:1 / -1; }
+  .ear-run.ear-result:not(.ear-bench-result) .ear-result-trend-main { align-content:center; column-gap:14px; }
+  .ear-result-trend-main .ear-trend-chart figcaption { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; min-height:28px; line-height:1.2; gap:6px; }
+  .ear-result-trend-main .ear-trend-chart figcaption span { font-size:14px; }
+  .ear-result-trend-main .ear-trend-chart figcaption small { font-size:11px; }
+  .ear-result-trend-main .ear-trend-bars { height:clamp(30px,4.5vh,55px); }
+  .ear-result-trend-main .ear-r6-result-figure { font-size:24px; }
+}
+
+@media (min-width:1200px) and (max-height:800px) {
+  .ear-run.ear-result:not(.ear-bench-result) .ear-result-now { gap:3px; }
+  .ear-run.ear-result:not(.ear-bench-result) .ear-summary-card { padding-block:0; }
+  .ear-result-trend-main .ear-r6-result-figure { font-size:20px; }
+  .ear-result-trend-main .ear-trend-bars { height:30px; }
+  .ear-result-body:has(> .ear-result-trend-main) { row-gap:3px; }
+}

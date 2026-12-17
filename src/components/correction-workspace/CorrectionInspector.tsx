@@ -2,7 +2,7 @@ import { ChordName } from "../ChordName";
 import { PlayingMark, HoverTip } from "../ui";
 import { displayChordLabel } from "../../ui/chordText";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2, Volume2 } from "lucide-react";
 import type { ChordSymbol } from "../../domain/types";
 import { noteNameFromPitchClass } from "../../domain/chords";
 import type { CorrectionCard, CorrectionNote } from "../../domain/correction/correctionModel";
@@ -38,6 +38,7 @@ export interface CorrectionInspectorProps {
   shortSameCount: (noteId: string) => number;
   onEditNotes: () => void;
   onChooseName: (name: ChordSymbol) => void;
+  onOpenCandidates?: (names: readonly ChordSymbol[]) => void;
   /** P10.1 §11.2: take what the notes read as (a typed name's suggestion). */
   onUseSuggestedName: (name: ChordSymbol) => void;
   onTypeName: () => void;
@@ -49,6 +50,7 @@ export interface CorrectionInspectorProps {
   onDeleteCard?: (mode: "extend-previous" | "extend-next") => void;
   /** P17-01 §3.3: disabled when the song has only one card. */
   cardCount?: number;
+  cardPosition?: number;
   canUndo: boolean;
   onUndo: () => void;
   /** Spec §12: other cards with the same notes that still have the old name. */
@@ -161,7 +163,13 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
       <div>
         {/* V411-02 §3-3-2: one header row — the eyebrow left, the state's badge on the right edge. */}
         <div className="lv-cw-insp-head-row">
-          <p className="lv-cw-eyebrow">選んだカード</p>
+          <p className="lv-cw-eyebrow">選んだカード
+            {props.cardPosition !== undefined && props.cardCount ? (
+              <b className="lv-r6-card-count" data-testid="correction-card-position" aria-label={`${props.cardCount} 枚中 ${props.cardPosition} 枚目`}>
+                {String(props.cardPosition).padStart(2, "0")} / {String(props.cardCount).padStart(2, "0")}
+              </b>
+            ) : null}
+          </p>
           {!props.progression ? (
             <span className="lv-cw-name-tag lv-tip-host" data-user={card.nameSource !== "auto" || undefined} data-source={card.nameSource} data-testid="correction-name-tag">
               {card.nameSource === "typed" ? "手入力で固定" : card.nameSource === "chosen" ? "候補から選択" : "自動判定"}
@@ -171,9 +179,17 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
                     : "音から自動判定しています。音を直すと再判定されます"}
               </HoverTip>
             </span>
-          ) : props.progression.changed ? (
-            <span className="lv-cw-change-pill" data-testid="correction-changed-tag">変更</span>
-          ) : null}
+          ) : (
+            <>
+              {props.progression.changed ? <span className="lv-cw-change-pill" data-testid="correction-changed-tag">変更</span> : null}
+              <button type="button" className="lv-cw-btn lv-r6-inspector-audition"
+                data-testid="progression-inspector-audition" aria-label="選んだカードを試聴"
+                aria-pressed={props.playing === "card"} onClick={props.onPlayCard}>
+                {props.playing === "card" ? <PlayingMark /> : <Volume2 aria-hidden="true" size={16} />}
+                試聴
+              </button>
+            </>
+          )}
         </div>
         <div className="lv-cw-insp-name-row">
           <h3 className="lv-cw-insp-name" data-testid="correction-inspector-name">{displayChordLabel(card.name.label)}</h3>
@@ -184,9 +200,17 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
             </span>
           ) : null}
         </div>
-        <p className="lv-cw-muted">
-          {card.bar}小節{card.beat}拍から・{formatBeats(card.duration)}拍{card.attacks > 1 ? `・打ち直し ×${card.attacks}` : ""}
-        </p>
+        <div className="lv-cw-selected-meta">
+          <p className="lv-cw-muted">
+            {card.bar}小節{card.beat}拍から・{formatBeats(card.duration)}拍{card.attacks > 1 ? `・打ち直し ×${card.attacks}` : ""}
+          </p>
+          {props.onOpenCandidates && names.length > 0 ? (
+            <button type="button" className="lv-cw-btn lv-cw-candidate-open" aria-haspopup="dialog"
+              data-testid="correction-candidate-open" onClick={() => props.onOpenCandidates?.(names)}>
+              コード候補を聴く
+            </button>
+          ) : null}
+        </div>
         {!props.progression && card.reviewed && !card.reviewReasons.length ? <p className="lv-cw-muted" data-testid="correction-reviewed-note">このままでよい にしたカード</p> : null}
         {card.nameUnreadable ? <p className="lv-cw-name-note" data-testid="correction-name-unreadable">音からコードを決められません（前のコードのまま）</p> : null}
         {card.suggestedName ? (
@@ -227,11 +251,11 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
       <section>
         <h4 className="lv-cw-h4">カードの操作</h4>
         <div className="lv-cw-actions" role="group" aria-label="カードの操作" data-testid="correction-card-actions">
-          <button type="button" className="lv-cw-btn" onClick={props.onMergePrevious} disabled={!props.onMergePrevious}>
-            前のカードと結合
+          <button type="button" className="lv-cw-btn" data-merge="previous" aria-label="前のカードと結合" onClick={props.onMergePrevious} disabled={!props.onMergePrevious}>
+            <span className="lv-cw-merge-full">前のカードと結合</span><span className="lv-cw-merge-compact" aria-hidden="true">前と結合</span>
           </button>
-          <button type="button" className="lv-cw-btn" onClick={props.onMergeNext} disabled={!props.onMergeNext}>
-            次のカードと結合 <kbd>M</kbd>
+          <button type="button" className="lv-cw-btn" data-merge="next" aria-label="次のカードと結合" aria-keyshortcuts="M" onClick={props.onMergeNext} disabled={!props.onMergeNext}>
+            <span className="lv-cw-merge-full">次のカードと結合</span><span className="lv-cw-merge-compact" aria-hidden="true">次と結合</span> <kbd>M</kbd>
           </button>
           <button type="button" className="lv-cw-btn" onClick={props.onSplit}>
             {props.progression?"2つに分割":"分ける"} <kbd>S</kbd>

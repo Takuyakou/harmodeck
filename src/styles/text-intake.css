@@ -26,7 +26,7 @@
 .lv-text-intake-splitter:focus-visible::before {
   width: 44px;
   height: 3px;
-  background: #42d8c6;
+  background: var(--lv-legacy-accent-fill, #42d8c6);
 }
 .lv-text-intake-splitter:focus-visible { box-shadow: inset 0 0 0 2px rgb(66 216 198 / 45%); border-radius: 8px; }
 /* V410-01: the left/right boundary of the text intake (drag, or ←→ on the keyboard). */
@@ -150,9 +150,9 @@
 .lv-text-card-beat-dot { display: block; border-radius: 50%; background: var(--lv-text-muted); }
 .lv-text-card-beat-more { font-size: 9px; line-height: 1; color: var(--lv-text-muted); }
 [data-testid="text-preview-band"][data-playback-active="true"] .lv-text-card-beat-dot,
-[data-testid="text-preview-rest"][data-playback-active="true"] .lv-text-card-beat-dot { background: #42d8c6; }
+[data-testid="text-preview-rest"][data-playback-active="true"] .lv-text-card-beat-dot { background: var(--lv-legacy-accent-fill, #42d8c6); }
 [data-testid="text-preview-band"][data-playback-active="true"] .lv-text-card-beat-more,
-[data-testid="text-preview-rest"][data-playback-active="true"] .lv-text-card-beat-more { color: #42d8c6; }
+[data-testid="text-preview-rest"][data-playback-active="true"] .lv-text-card-beat-more { color: var(--lv-legacy-accent-ink, #42d8c6); }
 @media (prefers-reduced-motion: reduce) {
   .lv-text-smooth-playhead { will-change: auto; }
 }
@@ -181,15 +181,15 @@
 /* P24-07 item 1: the band's 拍子/キー pickers (a button with name, value and arrow + a small window). */
 .lv-text-setting-button {
   display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px;
-  border: 1px solid rgb(150 170 195 / 28%); border-radius: 8px; background: #111b2a;
+  border: 1px solid var(--lv-border-strong); border-radius: 8px; background: var(--lv-surface);
   cursor: pointer; font: inherit;
 }
 .lv-text-setting-button:hover:not(:disabled),
-.lv-text-setting-button[aria-expanded="true"] { border-color: #42d8c6; }
+.lv-text-setting-button[aria-expanded="true"] { border-color: var(--lv-accent); }
 .lv-text-setting-button:disabled { opacity: 0.5; cursor: default; }
-.lv-text-setting-name { font-size: 11px; font-weight: 400; color: #7f90aa; white-space: nowrap; }
-.lv-text-setting-value { font-size: 13px; font-weight: 400; color: #f2f6fc; white-space: nowrap; }
-.lv-text-setting-arrow { font-size: 10px; color: #a5b2c6; line-height: 1; }
+.lv-text-setting-name { font-size: 11px; font-weight: 400; color: var(--lv-text-muted); white-space: nowrap; }
+.lv-text-setting-value { font-size: 13px; font-weight: 400; color: var(--lv-text); white-space: nowrap; }
+.lv-text-setting-arrow { font-size: 10px; color: var(--lv-text-secondary); line-height: 1; }
 .lv-text-setting-menu {
   position: absolute; top: calc(100% + 4px); left: 0; z-index: 60; min-width: 100%;
   max-height: 320px; overflow-y: auto; padding: 4px; border-radius: 10px;
@@ -200,9 +200,9 @@
   display: flex; align-items: center; height: 32px; padding: 0 8px; border-radius: 6px;
   font-size: 13px; color: var(--lv-text); cursor: pointer; white-space: nowrap;
 }
-.lv-text-setting-option:hover { background: color-mix(in srgb, #42d8c6 12%, transparent); }
-.lv-text-setting-option[aria-selected="true"] { background: #123b3a; color: #42d8c6; }
-.lv-text-setting-group { padding: 6px 8px 2px; font-size: 10px; color: #7f90aa; }
+.lv-text-setting-option:hover { background: color-mix(in srgb, var(--lv-accent) 12%, transparent); }
+.lv-text-setting-option[aria-selected="true"] { background: var(--lv-accent-soft); color: var(--lv-accent); }
+.lv-text-setting-group { padding: 6px 8px 2px; font-size: 10px; color: var(--lv-legacy-muted, #7f90aa); }
 /* fix-2 item 6: the position text sits on the buttons' vertical centre (not their text baseline). */
 .lv-text-transport .lv-playback-row { display: flex; align-items: center; gap: 4px; }
 .lv-text-transport-position { display: inline-block; width: 5.5rem; white-space: nowrap; }
@@ -266,11 +266,11 @@
   border-right-color: rgb(66 216 198 / 55%) !important;
   border-bottom-color: rgb(66 216 198 / 55%) !important;
   border-left-color: rgb(66 216 198 / 55%) !important;
-  background-color: #132033 !important;
+  background-color: var(--lv-legacy-raised, #132033) !important;
 }
 /* The selected card keeps its 2px ring under the shadow. */
 .lv-text-card-face[aria-pressed="true"]:is(:hover, :focus-visible):not(:disabled) {
-  box-shadow: 0 0 0 2px #42d8c6, 0 6px 14px rgb(0 0 0 / 35%) !important;
+  box-shadow: 0 0 0 2px var(--lv-accent), 0 6px 14px rgb(0 0 0 / 35%) !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .lv-text-card-face:is(:hover, :focus-visible):not(:disabled) { transform: none; }
@@ -292,23 +292,23 @@
 .lv-text-top-help { position: relative; flex: none; align-self: center; margin-left: auto; margin-right: 12px; }
 .lv-text-help-button { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid var(--lv-border-strong); border-radius: 50%; background: transparent; color: var(--lv-text-secondary); font-size: 13px; font-weight: 700; }
 .lv-text-help-button:hover, .lv-text-help-button[aria-expanded="true"] { border-color: var(--lv-accent); color: var(--lv-accent); }
-.lv-text-help-face { position: absolute; z-index: 30; top: 36px; right: 0; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 400px; max-width: 86vw; max-height: calc(100vh - 200px); overflow-y: auto; padding: 16px 18px; border: 1px solid rgb(150 170 195 / 28%); border-radius: 12px; background: #111b2a; box-shadow: 0 18px 48px rgb(0 0 0 / 50%); }
+.lv-text-help-face { position: absolute; z-index: 30; top: 36px; right: 0; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; width: 400px; max-width: 86vw; max-height: calc(100vh - 200px); overflow-y: auto; padding: 16px 18px; border: 1px solid rgb(150 170 195 / 28%); border-radius: 12px; background: var(--lv-legacy-plane, #111b2a); box-shadow: 0 18px 48px rgb(0 0 0 / 50%); }
 .lv-text-help-section { display: grid; gap: 4px; }
-.lv-text-help-title { margin: 0 0 2px; color: #42d8c6; font-size: 11px; font-weight: 700; }
-.lv-text-help-line { margin: 0; color: #c9d3e2; font-size: 12px; line-height: 1.7; }
-.lv-text-help-note { margin-top: 6px; color: #a5b2c6; }
+.lv-text-help-title { margin: 0 0 2px; color: var(--lv-legacy-accent-ink, #42d8c6); font-size: 11px; font-weight: 700; }
+.lv-text-help-line { margin: 0; color: var(--lv-text-secondary); font-size: 12px; line-height: 1.7; }
+.lv-text-help-note { margin-top: 6px; color: var(--lv-legacy-secondary, #a5b2c6); }
 .lv-text-help-keys { display: grid; }
 .lv-text-help-key-row { display: flex; align-items: center; gap: 10px; min-height: 28px; }
 .lv-text-help-key-caps { display: flex; flex: none; gap: 4px; width: 92px; }
 /* V19: the 「書き方」 table (書く | 意味), rows a little apart. */
 .lv-text-help-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-.lv-text-help-table th { padding: 0 0 4px; color: #7f90aa; font-size: 10px; font-weight: 500; text-align: left; }
-.lv-text-help-table td { height: 28px; padding: 0; border-top: 1px solid rgb(150 170 195 / 10%); color: #c9d3e2; vertical-align: middle; }
+.lv-text-help-table th { padding: 0 0 4px; color: var(--lv-legacy-muted, #7f90aa); font-size: 10px; font-weight: 500; text-align: left; }
+.lv-text-help-table td { height: 28px; padding: 0; border-top: 1px solid rgb(150 170 195 / 10%); color: var(--lv-text-secondary); vertical-align: middle; }
 .lv-text-help-table td:first-child { width: 132px; white-space: nowrap; }
-.lv-text-help-table code { padding: 1px 5px; border-radius: 4px; background: #0a1019; color: #f2f6fc; font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace; font-size: 12px; }
-.lv-text-help-or { color: #7f90aa; }
-.lv-text-help-key-label { color: #c9d3e2; font-size: 12px; }
-.lv-text-kbd { flex: none; padding: 0 5px; border: 1px solid rgb(150 170 195 / 28%); border-radius: 4px; color: #a5b2c6; font-family: inherit; font-size: 10px; line-height: 17px; }
+.lv-text-help-table code { padding: 1px 5px; border-radius: 4px; background: var(--lv-legacy-ground, #0a1019); color: var(--lv-legacy-ink, #f2f6fc); font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace; font-size: 12px; }
+.lv-text-help-or { color: var(--lv-legacy-muted, #7f90aa); }
+.lv-text-help-key-label { color: var(--lv-text-secondary); font-size: 12px; }
+.lv-text-kbd { flex: none; padding: 0 5px; border: 1px solid rgb(150 170 195 / 28%); border-radius: 4px; color: var(--lv-legacy-secondary, #a5b2c6); font-family: inherit; font-size: 10px; line-height: 17px; }
 .lv-text-footer-name { white-space: nowrap; }
 /* P23-17 V11: the chosen card's row under the preview. */
 .lv-text-selected-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-top: 1px solid var(--lv-border); }
@@ -461,9 +461,9 @@
 .lv-text-pane-head { min-height: 1.75rem; }
 
 /* P25-03 C: the selected card band's hover looks (the mock's .gh / .cd / .tk). */
-.lv-dock-ghost:not(:disabled):hover { border-color: #42d8c6 !important; color: #f2f6fc !important; }
+.lv-dock-ghost:not(:disabled):hover { border-color: var(--lv-accent) !important; color: var(--lv-legacy-ink, #f2f6fc) !important; }
 .lv-dock-card:hover { filter: brightness(1.18); }
-.lv-dock-step:hover { background: #162338 !important; }
+.lv-dock-step:hover { background: var(--lv-legacy-raised, #162338) !important; }
 
 /* V18: the band's right side swaps its three rows for the MIDI face in one cell; nothing around it moves. */
 .lv-dock-face {
@@ -519,12 +519,33 @@
 .lv-suggestion-palette[data-presence="exit"] { opacity: 0; transform: translateY(-4px) scale(.98); }
 .lv-suggestion-palette[data-presence="exit"] { transition: opacity 120ms var(--lv-ease-in), transform 120ms var(--lv-ease-in); pointer-events: none; }
 @keyframes lv-suggestion-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-.lv-suggestion-chip { transition: transform 120ms var(--lv-ease-out), border-color 120ms var(--lv-ease-out); }
-.lv-suggestion-chip:hover { transform: translateY(-1px); border-color: rgba(66,216,198,.55); }
-/* The hovered chip's transform makes it its own layer; lift it over the rows below so its tooltip is not painted under them. */
+.lv-suggestion-grid { display: flex; flex-wrap: wrap; gap: 7px; }
+.lv-suggestion-chip {
+  flex: 1 1 100px; min-width: max-content; display: grid;
+  background: color-mix(in srgb, var(--lv-suggestion-function) 6%, #111b2b);
+  border: 1px solid rgba(150,170,195,.22); border-top: 2px solid var(--lv-suggestion-function); border-radius: 9px;
+  transition: transform 120ms var(--lv-ease-out), border-color 120ms var(--lv-ease-out);
+}
+.lv-suggestion-chip [data-testid="text-suggestion-preview"] {
+  min-width: 0; display: grid; justify-items: start; gap: 2px; padding: 5px 8px;
+  border: 0; border-radius: 7px 7px 0 0; background: transparent; color: var(--lv-legacy-ink, #f2f6fc);
+  text-align: left; cursor: pointer; white-space: nowrap;
+}
+.lv-suggestion-role { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; width: 100%; color: var(--lv-suggestion-function); font-size: 11px; font-weight: 700; }
+.lv-suggestion-role small { color: var(--lv-text-secondary); font-size: 10px; }
+.lv-suggestion-chip[data-category="好み"] .lv-suggestion-role small { color: #c4a8ff; }
+.lv-suggestion-chip [data-testid="text-suggestion-name"] { display: block; font-size: clamp(17px, 1.55vw, 23px); line-height: 1.08; }
+.lv-suggestion-listen { display: block; color: var(--lv-text-secondary); font-size: 10px; }
+.lv-suggestion-chip > .lv-tooltip-anchor { display: block; }
+.lv-suggestion-chip [data-testid="text-suggestion-add"] {
+  display: block; width: 100%; min-height: 25px; padding: 3px 7px; border: 0;
+  border-top: 1px solid rgba(150,170,195,.22); border-radius: 0 0 8px 8px; background: transparent;
+  color: var(--lv-text-secondary); font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.lv-suggestion-chip:hover { transform: translateY(-1px); border-color: var(--lv-suggestion-function); }
 .lv-suggestion-chip:hover, .lv-suggestion-chip:focus-within { position: relative; z-index: 5; }
-.lv-suggestion-chip:hover [data-testid="text-suggestion-preview"] { background: rgba(66,216,198,.07); }
-.lv-suggestion-chip [data-testid="text-suggestion-add"]:hover { background: #123b3a; color: #42d8c6; }
+.lv-suggestion-chip [data-testid="text-suggestion-preview"]:hover { background: rgba(66,216,198,.07); }
+.lv-suggestion-chip [data-testid="text-suggestion-add"]:hover { background: var(--lv-legacy-accent-plane, #123b3a); color: var(--lv-legacy-accent-ink, #42d8c6); }
 @media (prefers-reduced-motion: reduce) {
   .lv-suggestion-ghost, .lv-suggestion-palette, .lv-suggestion-chip { transition: none; animation: none; }
   .lv-suggestion-chip:hover, .lv-suggestion-chip:active { transform: none; }
@@ -539,4 +560,505 @@
 .lv-text-intake-pane[data-editor-height="fixed"] .lv-text-intake-editor {
   flex: 0 0 var(--text-editor-height);
   height: var(--text-editor-height);
+}
+
+/* R6: the two keyboard areas have independent geometry, focus and lifetimes. */
+.lv-text-note-dock {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  transition: grid-template-rows 200ms var(--lv-ease-in);
+}
+.lv-text-note-dock[data-open="true"] {
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 240ms cubic-bezier(.2, .8, .2, 1);
+}
+.lv-text-note-dock-clip { min-width: 0; min-height: 0; overflow: hidden; }
+.lv-text-note-dock-body {
+  max-height: min(55dvh, 28rem);
+  overflow: auto;
+  opacity: 0;
+  transform: translateX(9px);
+  transition: opacity 160ms var(--lv-ease-in), transform 200ms var(--lv-ease-in);
+}
+.lv-text-note-dock[data-open="true"] .lv-text-note-dock-body {
+  opacity: 1;
+  transform: none;
+  transition: opacity 200ms var(--lv-ease-out), transform 240ms cubic-bezier(.2, .8, .2, 1);
+}
+.lv-text-note-editor[data-compact] [data-testid="text-dock-head"] { flex-wrap: wrap; }
+/* Reserve a source line even when MIDI entry clears the notes. Move the legend
+   as one unit based on the editor split, not the length of the current chord. */
+.lv-text-note-editor[data-compact] { container: note-editor / inline-size; }
+.lv-text-note-editor[data-compact] [data-testid="text-dock-source-row"] { height: auto !important; min-height: 21px; flex-wrap: wrap; }
+@media (min-width: 900px) {
+@container note-editor (max-width: 680px) {
+  .lv-text-note-editor[data-compact] [data-testid="text-dock-source-row"] {
+    display: grid !important;
+    grid-template-columns: max-content minmax(0,1fr);
+    grid-template-rows: 21px auto;
+    row-gap: 4px !important;
+  }
+  .lv-text-note-editor[data-compact] [data-testid="text-dock-notes"] { overflow-x: auto; }
+  .lv-text-note-editor[data-compact] [data-testid="text-dock-legend"] { grid-column: 1 / -1; }
+}
+}
+.lv-text-note-editor[data-compact] [data-testid="text-dock-legend"] { flex-wrap: wrap; }
+.lv-text-note-editor[data-compact] .lv-text-dock-controls { display: grid !important; gap: 8px !important; }
+.lv-text-note-editor[data-compact] [data-testid="text-dock-left"] { max-width: 100%; overflow-x: auto; padding: 1px; }
+.lv-text-note-editor[data-compact] [data-testid="text-dock-shapes"] { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)) !important; }
+.lv-text-note-editor[data-compact] [role="group"]:is([aria-label="部品"], [aria-label="位置"]) { flex-wrap: wrap; }
+.lv-text-note-editor[data-compact] .lv-text-dock-position { white-space: normal !important; }
+.lv-text-keyboard-entry.lv-text-rise-slot { transition: grid-template-rows 230ms var(--lv-ease-out); }
+.lv-text-keyboard-entry.lv-text-rise-slot[data-presence="exit"] { transition: grid-template-rows 190ms var(--lv-ease-in); }
+@media (prefers-reduced-motion: reduce) {
+  .lv-text-keyboard-entry.lv-text-rise-slot,
+  .lv-text-keyboard-entry.lv-text-rise-slot[data-presence="exit"],
+  .lv-text-note-dock,
+  .lv-text-note-dock[data-open="true"],
+  .lv-text-note-dock .lv-text-note-dock-body,
+  .lv-text-note-dock[data-open="true"] .lv-text-note-dock-body { transition: none; transform: none; }
+}
+
+/* Batch-only threshold: folder selection, parsed data and save behavior are unchanged. */
+/* R6: distinguish the actual likes cutoff from the destination field and the other save controls. */
+.lv-text-batch-likes-filter {
+  display: inline-flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  padding: 3px 9px;
+  border: 1px solid var(--lv-border-strong);
+  border-radius: 9px;
+  background: var(--lv-well);
+  color: var(--lv-text);
+}
+.lv-text-batch-likes-filter > svg { flex: none; color: var(--lv-accent); }
+.lv-text-batch-likes-filter > span:not(.lv-select) { white-space: nowrap; }
+.lv-text-batch-likes-filter .lv-text-batch-likes-choice {
+  min-block-size: 30px;
+  padding-block: 2px;
+  padding-inline-start: 9px;
+  border-color: color-mix(in srgb, var(--lv-accent) 58%, var(--lv-border-strong));
+  background: var(--lv-surface-raised);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.lv-text-batch-likes-filter:is([data-filtered], :focus-within) {
+  border-color: var(--lv-accent);
+  background: color-mix(in srgb, var(--lv-well) 86%, var(--lv-accent) 14%);
+}
+
+/* R6 places the shared next-chord picker at the preview header as well as at the open bar. */
+.lv-r6-text-pane-title {
+  margin: 0; flex: none; color: var(--lv-text); font-size: clamp(13px, 1.08vw, 16px);
+  font-weight: 750; white-space: nowrap;
+}
+.lv-r6-suggestion-trigger {
+  flex: none; min-block-size: 27px; padding-inline: 7px; border: 1px solid var(--lv-border-strong);
+  border-radius: 6px; color: var(--lv-text); background: var(--lv-well); font-size: 11px; font-weight: 700; white-space: nowrap;
+}
+.lv-r6-suggestion-trigger:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--lv-accent); background: var(--lv-accent-soft);
+}
+.lv-text-unified-head:has(.lv-r6-suggestion-trigger) [data-testid="text-preview-count"] {
+  flex: 0 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+}
+
+.lv-r6-batch-toolbar { display: flex; flex: 1 0 100%; align-items: center; flex-wrap: wrap; gap: 6px 14px; min-width: 0; padding: 2px 0 4px; border-bottom: 1px solid var(--lv-border); }
+
+/* Batch has no editor/preview tabs, so it must retain its two actual panes below 900 px. */
+.lv-text-intake-workspace[data-batch] .lv-text-intake-grid { display: grid; }
+.lv-text-intake-workspace[data-batch] .lv-text-intake-pane { display: flex; }
+:root[data-app-skin="paper"] .lv-text-intake-savebar {
+  --lv-capture-preview-error-ink: var(--lv-danger);
+  --lv-text-batch-shortcut-ink: var(--lv-text-secondary);
+  --lv-text-batch-count-ink: var(--lv-text-secondary);
+}
+:root[data-app-skin="paper"] [data-text-keyboard-toggle]:not(:disabled) { color: var(--lv-text-secondary) !important; }
+:root[data-app-skin="paper"] [data-text-keyboard-toggle]:not(:disabled)[aria-pressed="true"] {
+  border-color: var(--lv-accent) !important;
+  background: var(--lv-accent-soft) !important;
+  color: var(--lv-accent) !important;
+}
+@media (min-width: 720px) and (max-width: 899px) {
+  /* Give the source instructions their own readable line without reducing the adjacent note dock. */
+  :root[data-app-skin] .lv-text-unified-head:has([data-testid="text-input-hint"]) {
+    height: auto !important;
+    min-height: 38px;
+    flex-wrap: wrap;
+    gap: 2px 6px;
+    padding-block: 4px;
+  }
+  :root[data-app-skin] [data-testid="text-input-hint"] {
+    order: 1;
+    flex-basis: 100% !important;
+    white-space: normal !important;
+    color: var(--lv-text-secondary) !important;
+    line-height: 1.35;
+  }
+}
+:root[data-app-skin] .lv-text-intake-workspace {
+  --lv-capture-preview-bar: var(--lv-bg-subtle);
+  --lv-capture-preview-face: var(--lv-surface);
+  --lv-capture-preview-active: var(--lv-accent-soft);
+  --lv-capture-preview-edge: var(--lv-border-strong);
+  --lv-capture-preview-emphasis: var(--lv-accent);
+  --lv-capture-preview-danger: var(--lv-danger-soft);
+  --lv-capture-preview-ink: var(--lv-text);
+  --lv-capture-preview-muted: var(--lv-text-secondary);
+  --lv-capture-preview-error-ink: var(--lv-danger);
+  --lv-capture-preview-error-edge: var(--lv-danger);
+}
+
+.lv-text-intake-workspace[data-batch] .lv-text-intake-col-splitter { display: block; }
+.lv-text-intake-workspace[data-batch] h2 { flex: none; white-space: nowrap; }
+:root[data-app-skin="paper"] [data-testid="text-preview-count"] { color: var(--lv-text-secondary) !important; }
+:root[data-app-skin="paper"] .lv-text-card-face {
+  --lv-text-card-role: var(--lv-accent);
+  border-top-color: var(--lv-text-card-role) !important;
+}
+:root[data-app-skin="paper"] .lv-text-card-face[data-role="T"] { --lv-text-card-role: var(--lv-fn-t); }
+:root[data-app-skin="paper"] .lv-text-card-face[data-role="SD"] { --lv-text-card-role: var(--lv-fn-sd); }
+:root[data-app-skin="paper"] .lv-text-card-face[data-role="SDm"] { --lv-text-card-role: var(--lv-fn-sdm); }
+:root[data-app-skin="paper"] .lv-text-card-face[data-role="D"] { --lv-text-card-role: var(--lv-fn-d); }
+:root[data-app-skin="paper"] .lv-text-card-degree { color: var(--lv-text-card-role) !important; }
+
+@media (min-width: 720px) and (max-width: 899px) {
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) .lv-text-intake-tabs { display: none; }
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) .lv-text-intake-grid { display: grid; }
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) .lv-text-intake-pane { display: flex; }
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) .lv-text-intake-col-splitter { display: block; }
+  /* Give the count room next to both controls without making the head or the controls shorter. */
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) [data-testid="standard-text-preview"] > .lv-text-unified-head:has(.lv-r6-suggestion-trigger) {
+    padding-inline: 8px;
+    column-gap: 5px;
+  }
+  :root[data-app-skin] .lv-text-intake-bars { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  :root[data-app-skin] [data-testid="extended-text-bar"] { min-height: 76px !important; padding: 4px !important; }
+  :root[data-app-skin] .lv-text-card-face { padding-inline: 4px !important; }
+}
+
+/* Paper color for the real editor overlay (the actual textarea intentionally stays transparent). */
+:root[data-app-skin="paper"] .lv-text-editor-layer[data-layer="over"] [data-line] > span:nth-child(3),
+:root[data-app-skin="paper"] :is(.lv-text-empty-face p, [data-testid="text-dock-name"], [data-testid="text-dock-name"] span, [data-testid="text-dock-notes"]) {
+  color: var(--lv-text) !important;
+}
+:root[data-app-skin="paper"] .lv-text-editor-layer[data-layer="over"] [data-line-kind="skipped"] > span:nth-child(3),
+:root[data-app-skin="paper"] :is([data-testid="text-dock-source"], [data-testid="text-dock-legend"], .lv-text-dock-position, [data-testid="text-dock-shape-name"]) {
+  color: var(--lv-text-secondary) !important;
+}
+:root[data-app-skin="paper"] .lv-text-editor-layer[data-layer="over"] [data-line-error] > span:nth-child(3) {
+  color: var(--lv-capture-preview-error-ink) !important;
+}
+:root[data-app-skin="paper"] .lv-text-editor-layer [data-selected-token="true"] { background: var(--lv-accent-soft) !important; box-shadow: 0 0 0 1px var(--lv-accent) !important; }
+:root[data-app-skin="paper"] .lv-text-editor-frame textarea { caret-color: var(--lv-text) !important; }
+:root[data-app-skin="paper"] .lv-text-unified-head .lv-card-preview-sound { color: var(--lv-accent); }
+:root[data-app-skin="paper"] .lv-text-note-editor {
+  background: var(--lv-surface) !important;
+  color: var(--lv-text);
+  border-top-color: var(--lv-line) !important;
+}
+:root[data-app-skin="paper"] .lv-text-note-editor :is(.lv-dock-ghost, .lv-dock-card, button[data-form], button[data-scope], [role="group"][aria-label="直す範囲"]) {
+  background: var(--lv-well) !important;
+  border-color: var(--lv-line) !important;
+  color: var(--lv-text) !important;
+}
+:root[data-app-skin="paper"] .lv-text-note-editor :is(.lv-dock-card, button[data-form], button[data-scope])[aria-pressed="true"] {
+  border-color: var(--lv-accent) !important;
+  background: var(--lv-accent-soft) !important;
+  color: var(--lv-accent) !important;
+}
+
+.lv-text-batch-chips { display: flex; gap: 3px; min-width: 0; overflow: hidden; }
+.lv-text-batch-chip {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--lv-border);
+  border-radius: 4px;
+  background: var(--lv-surface);
+  color: var(--lv-text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lv-text-batch-likes-count { flex: none; color: var(--lv-text-secondary); font-size: 11px; white-space: nowrap; }
+[data-batch-row][data-save-excluded] { background: var(--lv-bg-subtle); }
+.lv-text-batch-row-status { display: grid; flex: none; justify-items: end; gap: 3px; }
+.lv-text-batch-excluded {
+  padding: 1px 5px; border: 1px solid var(--lv-border-strong); border-radius: 4px;
+  background: var(--lv-surface); color: var(--lv-text-secondary);
+  font-size: 11px; font-weight: 700; line-height: 1.25; white-space: nowrap;
+}
+
+:root[data-app-skin="paper"] :is([data-testid="text-card-dock-closed"], [data-testid="text-dock-play"]) {
+  background: var(--lv-accent-soft) !important;
+  color: var(--lv-accent) !important;
+  border-color: var(--lv-border-strong) !important;
+}
+:root[data-app-skin="paper"] .lv-text-dock-degree { color: var(--lv-accent) !important; }
+:root[data-app-skin="paper"] [data-testid="text-dock-play"] kbd { color: var(--lv-accent) !important; border-color: var(--lv-line) !important; }
+@media (min-width: 720px) and (max-width: 899px) {
+  /* Keep the actual 78px keyboard ahead of its scrollable legend and variants at the compact acceptance size. */
+  :root[data-app-skin] .lv-text-note-editor { padding: 5px 8px !important; gap: 6px !important; }
+  :root[data-app-skin] [data-testid="text-dock-head"] { gap: 5px !important; min-height: 0 !important; }
+  :root[data-app-skin] [data-testid="text-dock-head"] button { height: 27px !important; }
+  :root[data-app-skin] [data-testid="text-dock-head"] [role="group"] { margin-inline-start: 0 !important; padding: 1px !important; }
+  :root[data-app-skin] [data-testid="text-dock-head"] :is(button[data-scope], [data-testid="text-dock-reset"], [data-testid="text-dock-midi"], [data-testid="text-dock-play"]) {
+    padding-inline: 6px !important;
+  }
+}
+
+@media (min-width: 720px) and (max-width: 899px) {
+  :root[data-app-skin] .lv-text-note-dock-body { max-height: min(33dvh, 214px); }
+}
+
+/* Even at desktop widths the split editor can use the compact dock. Its width is the
+   exact sum of the white keys; an inset wrapper padding would clip the final key. */
+:root[data-app-skin] .lv-text-note-editor[data-compact] [data-testid="text-dock-left"] { padding: 0; }
+
+@media (min-width: 720px) and (max-width: 899px) {
+  /* Soft wrapping applies equally to the native editor and both visual layers. The source, marks,
+     keyboard entry and selection ranges still refer to the same original characters. */
+  :root[data-app-skin] .lv-text-editor-frame[data-wrap-plain-score] textarea {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+    overflow-x: hidden !important;
+  }
+  :root[data-app-skin] .lv-text-editor-frame[data-wrap-plain-score] .lv-text-editor-layer {
+    tab-size: 2;
+  }
+  :root[data-app-skin] .lv-text-editor-frame[data-wrap-plain-score] .lv-text-editor-layer [data-line] {
+    align-items: flex-start !important;
+    margin-right: 0 !important;
+  }
+  :root[data-app-skin] .lv-text-editor-frame[data-wrap-plain-score] .lv-text-editor-layer [data-line] > span:nth-child(2) {
+    margin-top: 5px;
+  }
+  :root[data-app-skin] .lv-text-editor-frame[data-wrap-plain-score] .lv-text-editor-layer [data-line] > span:nth-child(3),
+  :root[data-app-skin] .lv-text-editor-frame[data-wrap-plain-score] .lv-text-editor-layer [data-line] > span:nth-child(3) > span {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+  }
+
+  /* Keep all 49 actual keys, followed immediately by the currently sounding pitches. Advanced
+     transformations remain in the same scrollable dock, below the live source and its legend. */
+  :root[data-app-skin] .lv-text-note-editor .lv-text-dock-controls { display: contents !important; }
+  :root[data-app-skin] .lv-text-note-editor [data-testid="text-dock-left"] { order: -1; }
+  :root[data-app-skin] .lv-text-note-editor [data-testid="text-dock-under"]:not(:has([data-testid="text-dock-notice"])) { display: none !important; }
+  :root[data-app-skin] .lv-text-note-editor [data-testid="text-dock-source-row"] {
+    order: 0; gap: 1px 8px !important; white-space: normal !important;
+  }
+  :root[data-app-skin] .lv-text-note-editor [data-testid="text-dock-notes"] {
+    min-width: 0; font-size: 12px !important; line-height: 18px;
+  }
+  :root[data-app-skin] .lv-text-note-editor [data-testid="text-dock-legend"] {
+    flex: 1 0 100% !important; margin-inline-start: 0 !important; gap: 3px 8px !important;
+  }
+  :root[data-app-skin] .lv-text-note-editor [data-testid="text-dock-right"] { order: 1; }
+}
+
+/* The left MIDI entry panel uses Paper's actual ink and planes; piano key colours are still note states. */
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] {
+  background: var(--lv-well) !important;
+  border-color: var(--lv-border-strong) !important;
+}
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] :is([data-keyboard-entry-row="connection"], [data-testid="keyboard-held-chord"] > span, [data-keyboard-entry-row="length"] > span) {
+  color: var(--lv-text-secondary) !important;
+}
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] [data-keyboard-entry-row="connection"] > span:not([aria-hidden]) {
+  color: var(--lv-text-secondary) !important;
+}
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] :is([data-testid="keyboard-held-chord"], [role="group"]) {
+  border-color: var(--lv-border-strong) !important;
+  background: var(--lv-surface) !important;
+}
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] :is([data-testid="keyboard-held-name"], button) {
+  color: var(--lv-text) !important;
+}
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] :is(button:not([aria-pressed]), .lv-text-kbd) {
+  border-color: var(--lv-border-strong) !important;
+}
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] :is([data-testid="keyboard-held-degree"], button[aria-pressed="true"]) {
+  color: var(--lv-accent) !important;
+}
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] :is(button[aria-pressed="true"], .lv-text-kbd) {
+  border-color: var(--lv-accent) !important;
+  background: var(--lv-accent-soft) !important;
+  color: var(--lv-accent) !important;
+}
+:root[data-app-skin="paper"] [data-testid="keyboard-entry-band"] [data-testid="keyboard-keys"] { background: var(--lv-border-strong) !important; }
+
+@media (min-width: 720px) and (max-width: 899px) {
+  :root[data-app-skin] .lv-text-intake-pane:has(.lv-text-keyboard-entry:not([inert])) .lv-text-intake-editor { min-height: 58px; }
+  :root[data-app-skin] .lv-text-keyboard-entry > .lv-text-rise-clip { overflow: auto; max-height: 41dvh; }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] {
+    margin: 4px 6px 5px !important;
+    padding: 5px 8px !important;
+    gap: 5px !important;
+  }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-keyboard-entry-row="tones"] {
+    display: grid !important;
+    grid-template-columns: minmax(240px, 1fr);
+    gap: 4px !important;
+  }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-testid="keyboard-held-chord"] {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 6px !important;
+    padding: 2px 6px !important;
+  }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-testid="keyboard-held-name"] { font-size: 18px !important; }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-testid="keyboard-held-notes"] {
+    grid-column: 1 / -1;
+    min-height: 0 !important;
+    line-height: 14px !important;
+  }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-testid="keyboard-held-notes"]:empty { display: none; }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-keyboard-entry-row="controls"] { display: grid !important; gap: 4px !important; }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-keyboard-entry-row="length"] {
+    display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px !important;
+  }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] :is([role="group"], [data-keyboard-entry-row="actions"]) {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px !important;
+  }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [role="group"] { padding: 1px !important; }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-keyboard-entry-row="actions"] > span { display: none; }
+  :root[data-app-skin] [data-testid="keyboard-entry-band"] [data-keyboard-entry-row="controls"] button {
+    min-width: 0;
+    height: 26px !important;
+    justify-content: center;
+    padding-inline: 3px !important;
+    gap: 3px !important;
+    font-size: 11px !important;
+  }
+}
+
+/* R6 Paper: the real suggestions become the centered dialog. Other skins keep the anchored palette. */
+.lv-suggestion-overlay, .lv-suggestion-lengths { display: contents; }
+.lv-suggestion-length-label { display: none; }
+:root[data-app-skin="paper"] .lv-suggestion-overlay {
+  position: fixed; inset: 0; z-index: var(--lv-z-popover, 60);
+  display: grid; place-items: center; padding: clamp(10px, 3vw, 26px);
+  background: rgb(35 34 29 / 59%);
+}
+:root[data-app-skin="paper"] .lv-suggestion-overlay[data-presence="exit"] { pointer-events: none; }
+:root[data-app-skin="paper"] .lv-suggestion-palette {
+  position: relative !important; inset: auto !important; z-index: auto !important;
+  width: min(100%, 42rem) !important; max-height: min(84dvh, 48rem) !important;
+  border-color: var(--lv-border-strong) !important;
+  background: var(--lv-surface-overlay) !important; color: var(--lv-text) !important;
+  box-shadow: var(--lv-modal-shadow) !important;
+}
+:root[data-app-skin="paper"] .lv-suggestion-head-row {
+  display: grid !important; height: auto !important; padding: 3px 2px 0;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "title undo close" "label lengths lengths";
+  gap: 9px 6px !important;
+}
+:root[data-app-skin="paper"] .lv-suggestion-title { grid-area: title; font-size: 21px !important; }
+:root[data-app-skin="paper"] .lv-suggestion-spacer { display: none; }
+:root[data-app-skin="paper"] .lv-suggestion-length-label {
+  display: block; grid-area: label; color: var(--lv-text-secondary); font-size: 12px;
+}
+:root[data-app-skin="paper"] .lv-suggestion-lengths {
+  display: flex; grid-area: lengths; gap: 2px;
+  padding: 2px; border: 1px solid var(--lv-line); border-radius: 6px;
+}
+:root[data-app-skin="paper"] .lv-suggestion-lengths button { min-height: 25px; }
+:root[data-app-skin="paper"] .lv-suggestion-head-row > .lv-tooltip-anchor:has(button[aria-label^="1 つ戻す"]) { grid-area: undo; }
+:root[data-app-skin="paper"] .lv-suggestion-head-row > .lv-tooltip-anchor:has(button[aria-label^="閉じる"]) { grid-area: close; }
+:root[data-app-skin="paper"] .lv-suggestion-head-row button {
+  border-color: var(--lv-line) !important; color: var(--lv-text) !important;
+}
+:root[data-app-skin="paper"] .lv-suggestion-head-row button[aria-pressed="true"] {
+  background: var(--lv-accent-soft) !important; color: var(--lv-accent) !important;
+}
+:root[data-app-skin="paper"] .lv-suggestion-head-row button:disabled { color: var(--lv-text-muted) !important; opacity: .55; }
+:root[data-app-skin="paper"] .lv-suggestion-head-row button[aria-label^="閉じる"] {
+  height: 28px !important; width: 28px !important; border: 1px solid var(--lv-accent) !important;
+}
+:root[data-app-skin="paper"] .lv-suggestion-section { color: var(--lv-text-secondary) !important; }
+:root[data-app-skin="paper"] .lv-suggestion-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+:root[data-app-skin="paper"] :is(.lv-suggestion-chip, .lv-suggestion-key-card) {
+  --lv-suggestion-paper-role: var(--lv-accent);
+  min-width: 0; background: var(--lv-well) !important; border-color: var(--lv-line) !important;
+}
+:root[data-app-skin="paper"] :is(.lv-suggestion-chip, .lv-suggestion-key-card)[data-function="T"] { --lv-suggestion-paper-role: var(--lv-fn-t); }
+:root[data-app-skin="paper"] :is(.lv-suggestion-chip, .lv-suggestion-key-card)[data-function="SD"] { --lv-suggestion-paper-role: var(--lv-fn-sd); }
+:root[data-app-skin="paper"] :is(.lv-suggestion-chip, .lv-suggestion-key-card)[data-function="SDm"] { --lv-suggestion-paper-role: var(--lv-fn-sdm); }
+:root[data-app-skin="paper"] :is(.lv-suggestion-chip, .lv-suggestion-key-card)[data-function="D"] { --lv-suggestion-paper-role: var(--lv-fn-d); }
+:root[data-app-skin="paper"] .lv-suggestion-chip { border-top-color: var(--lv-suggestion-paper-role) !important; }
+:root[data-app-skin="paper"] :is(.lv-suggestion-role, .lv-suggestion-key-role) { color: var(--lv-suggestion-paper-role) !important; }
+:root[data-app-skin="paper"] :is(.lv-suggestion-role small, .lv-suggestion-listen) { color: var(--lv-text-secondary) !important; }
+:root[data-app-skin="paper"] .lv-suggestion-chip [data-testid="text-suggestion-preview"] {
+  padding: 7px 9px; min-width: 0; white-space: normal; color: var(--lv-text);
+}
+:root[data-app-skin="paper"] .lv-suggestion-chip [data-testid="text-suggestion-name"] {
+  font-size: clamp(20px, 4vw, 32px); font-family: var(--lv-font-display);
+  max-width: 100%; overflow-wrap: anywhere;
+}
+:root[data-app-skin="paper"] .lv-suggestion-palette :is([data-testid="text-suggestion-add"], [data-testid="text-key-chord-preview"], [data-testid="text-key-chord-add"]) {
+  color: var(--lv-text) !important; border-color: var(--lv-line) !important;
+}
+:root[data-app-skin="paper"] .lv-suggestion-palette button:is(:hover, :focus-visible) {
+  background: var(--lv-accent-soft) !important; color: var(--lv-accent) !important;
+}
+:root[data-app-skin="paper"] .lv-suggestion-tip {
+  background: var(--lv-well) !important; color: var(--lv-text) !important;
+  border-color: var(--lv-border-strong) !important; box-shadow: var(--lv-float-shadow) !important;
+}
+@media (max-width: 540px) {
+  :root[data-app-skin="paper"] .lv-suggestion-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-app-skin="paper"] .lv-suggestion-length-label { display: none; }
+}
+
+@media (min-width: 720px) and (max-width: 899px) {
+  :root[data-app-skin="paper"] [data-batch-row][data-state="error"] .lv-text-batch-row-meta {
+    flex-wrap: wrap; row-gap: 1px;
+  }
+  :root[data-app-skin="paper"] [data-batch-row][data-state="error"] [data-testid="text-batch-error"] {
+    flex-basis: 100%; white-space: normal !important; overflow-wrap: anywhere; line-height: 1.25;
+  }
+  :root[data-app-skin="paper"] .lv-text-intake-savebar:has(.lv-text-batch-save-actions),
+  :root[data-app-skin="paper"] .lv-text-batch-save-actions { flex-wrap: wrap; }
+  :root[data-app-skin="paper"] .lv-text-batch-save-actions { justify-content: flex-end; }
+  :root[data-app-skin="paper"] .lv-text-batch-save-actions > :is([data-testid="text-batch-save-shortcut"], button) { flex: none; }
+  :root[data-app-skin="paper"] .lv-text-batch-save-actions > span:not([data-testid="text-batch-save-shortcut"]) {
+    white-space: normal !important; overflow-wrap: anywhere;
+  }
+}
+
+/* Keep a complete diagnostic in the compact editor: source/action above its untruncated reason. */
+@media (min-width: 720px) and (max-width: 899px) {
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) #text-progression-diagnostics {
+    min-block-size: 0;
+    gap: 6px !important;
+    padding-block: 8px !important;
+    overscroll-behavior-block: contain;
+  }
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) .lv-text-intake-pane:not([data-editor-height="fixed"]) > #text-progression-diagnostics {
+    max-block-size: min(44%, 11rem);
+  }
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) #text-progression-diagnostics > :is(h3, ul) { flex: none; }
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) #text-progression-diagnostics li {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 3px 8px !important;
+    padding-block: 5px !important;
+  }
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) #text-progression-diagnostics li > span:nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  :root[data-app-skin] .lv-text-intake-workspace:not([data-batch]) #text-progression-diagnostics li:not(:has([data-testid="text-diagnostic-fix"])) > [data-testid="text-diagnostic-move"] {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }

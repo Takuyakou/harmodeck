@@ -150,7 +150,7 @@ test.describe("Custom Drill", () => {
     await openApp(page);
     await createFast(page);
     // V420-FIX1: the calibration is optional; a drill starts without it (offset 0).
-    await expect(page.getByTestId("cd-start")).toHaveText("▶ 始める");
+    await expect(page.getByTestId("cd-start")).toHaveText("始める");
     await page.getByTestId("cd-start").click();
     await expect(page.getByTestId("cd-stop")).toBeVisible();
     await page.getByTestId("cd-stop").click();

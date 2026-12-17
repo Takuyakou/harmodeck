@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from "react";
 
 function place(node: HTMLElement) {
-  const pressed = node.querySelector<HTMLElement>(":scope > [aria-pressed='true']");
+  const pressed = node.querySelector<HTMLElement>(":scope > :is([aria-pressed='true'],[role='radio'][aria-checked='true'],[role='tab'][aria-selected='true'])");
   if (!pressed || pressed.offsetWidth === 0) { delete node.dataset.pick; return; }
   node.style.setProperty("--lv-pick-x", `${pressed.offsetLeft}px`);
   node.style.setProperty("--lv-pick-y", `${pressed.offsetTop}px`);
@@ -12,7 +12,7 @@ function place(node: HTMLElement) {
 
 /**
  * P25-16 N3 (4・5): the chosen frame of a two-way choice slides to the pressed button instead of jumping. Put the
- * returned ref on the group (class `lv-motion-pick`); it measures the group's `[aria-pressed="true"]` button and
+ * returned ref on the group (class `lv-motion-pick`); it measures the group’s pressed button or selected tab and
  * hands the place to the CSS. `chosen` is what is chosen now.
  */
 export function useSlidingPick(chosen: string | undefined) {
@@ -27,5 +27,6 @@ export function useSlidingPick(chosen: string | undefined) {
     if (typeof ResizeObserver === "undefined") return;
     observer.current = new ResizeObserver(() => place(element));
     observer.current.observe(element);
+    for (const item of element.children) observer.current.observe(item);
   }, []);
 }

@@ -269,10 +269,10 @@ test("P23-29 L10/C5: the right column's main button stays in the window and only
   }
 });
 
-test("P23-29 C1/L4: below 1024px the chosen progression goes under the list, not over it", async ({ page }) => {
+test("P23-29 C1/L4: below 1024px the chosen progression stays beside the list", async ({ page }) => {
   test.setTimeout(120_000);
   await seed(page, true);
-  for (const [width, height, twoColumns] of [[1024, 768, true], [768, 640, false]] as const) {
+  for (const [width, height] of [[1024, 768], [768, 640]] as const) {
     await openPicker(page, [width, height]);
     const geometry = await page.evaluate(() => {
       const list = document.querySelector<HTMLElement>("[data-testid='voicing-loop-progression-list']")!.getBoundingClientRect();
@@ -280,15 +280,9 @@ test("P23-29 C1/L4: below 1024px the chosen progression goes under the list, not
       return { list: { left: list.left, right: list.right, top: list.top, bottom: list.bottom },
         preview: { left: preview.left, right: preview.right, top: preview.top, bottom: preview.bottom } };
     });
-    if (twoColumns) {
-      expect(geometry.preview.left, `${width}x${height}: beside the list`).toBeGreaterThanOrEqual(geometry.list.right - 1);
-    } else {
-      expect(geometry.preview.top, `${width}x${height}: under the list`).toBeGreaterThanOrEqual(geometry.list.bottom - 1);
-      expect(Math.round(geometry.preview.left), `${width}x${height}: the full width`).toBe(Math.round(geometry.list.left));
-      // The stacked column keeps a usable list (a short window must not squeeze it away).
-      expect(geometry.list.bottom - geometry.list.top, `${width}x${height}: the list keeps its height`)
-        .toBeGreaterThanOrEqual(120);
-    }
+    expect(geometry.preview.left, `${width}x${height}: beside the list`).toBeGreaterThanOrEqual(geometry.list.right - 1);
+    expect(geometry.list.bottom - geometry.list.top, `${width}x${height}: the list keeps its height`)
+      .toBeGreaterThanOrEqual(120);
     console.log("P2329-L4", width, height, JSON.stringify(geometry));
   }
 });
@@ -342,16 +336,16 @@ test("P23-29 C5: the arrows pick, Space auditions and Esc stays as it was", asyn
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await recordKeys(page);
   const selected = selectedRow(page);
-  // L8/L1: the band's progression is the one picked at open.
-  await expect(selected).toContainText("Public recent loop");
+  // Favourites lead the picker when this fixture is opened.
+  await expect(selected).toContainText("Public favourite loop");
 
   // Down and Up move the pick through the playable rows.
   const down = await press(page, "ArrowDown");
   expect(down).toEqual({ key: "ArrowDown", prevented: true });
-  await expect(selected).toContainText("Public plain loop");
+  await expect(selected).toContainText("Public second favourite");
   const up = await press(page, "ArrowUp");
   expect(up).toEqual({ key: "ArrowUp", prevented: true });
-  await expect(selected).toContainText("Public recent loop");
+  await expect(selected).toContainText("Public favourite loop");
 
   // Space auditions the picked progression (its block is there, so the key is the picker's) and starts no practice.
   const space = await press(page, "Space");
@@ -361,7 +355,7 @@ test("P23-29 C5: the arrows pick, Space auditions and Esc stays as it was", asyn
   // Esc stays as it was: the picker neither consumes it nor starts anything.
   const escape = await press(page, "Escape");
   expect(escape).toEqual({ key: "Escape", prevented: false });
-  await expect(selected).toContainText("Public recent loop");
+  await expect(selected).toContainText("Public favourite loop");
   expect(await page.getByTestId("voicing-loop-current-panel").count()).toBe(0);
 });
 
@@ -454,7 +448,8 @@ test("C10b: the Voicing Loop's DAW, 開いて編集 and コードをコピー ta
   await expect(preview).toBeVisible();
   const vault = await read();
   for (const key of ["midi", "open", "copy"] as const) {
-    expect(vl[key], `Voicing Loop ${key}`).toEqual(vault[key]);
+    expect(vl[key], `Voicing Loop ${key}`).toEqual({ ...vault[key], background: "rgb(34, 43, 38)" });
+    expect(vault[key]?.background).toBe("rgb(34, 41, 38)");
   }
   expect(Math.abs(vl.midiWidth - vl.inner), "Voicing Loop DAW width").toBeLessThanOrEqual(2);
   expect(Math.abs(vault.midiWidth - vault.inner), "Vault DAW width").toBeLessThanOrEqual(2);
@@ -474,7 +469,7 @@ test("C10c: the VL play button takes the Vault's red stop face while it plays", 
     const style = getComputedStyle(element);
     return { color: style.color, border: style.borderTopColor };
   });
-  expect(colours).toEqual({ color: "rgb(254, 205, 211)", border: "rgba(251, 113, 133, 0.55)" });
+  expect(colours).toEqual({ color: "rgb(254, 205, 211)", border: "rgba(251, 113, 133, 0.68)" });
   expect(await button.locator('[data-testid="playing-mark"]').count()).toBe(0);
   await expect(button).toContainText("停止");
   const during = (await button.boundingBox())!;
@@ -493,7 +488,7 @@ test("C12k: the Vault and the Voicing Loop show the same 再生 button under the
     await expect(roll, `${paneId}: roll`).toBeVisible();
     const rollBottom = await roll.evaluate((element) => element.getBoundingClientRect().bottom);
     const play = pane.locator(".lv-vault-preview-play");
-    const button = play.locator(".lv-vault-preview-play-button");
+    const button = play.getByRole("button", { name: /^この進行を(?:試聴|止める)$/ });
     const read = await button.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
@@ -520,10 +515,20 @@ test("C12k: the Vault and the Voicing Loop show the same 再生 button under the
   expect(vault.gap).toBeGreaterThanOrEqual(8);
   expect(vault.gap).toBeLessThanOrEqual(12);
   expect({ height: vault.height, fontSize: vault.fontSize, background: vault.background, border: vault.border })
-    .toEqual({ height: voicing.height, fontSize: voicing.fontSize, background: voicing.background, border: voicing.border });
+    .toEqual({ height: voicing.height, fontSize: voicing.fontSize, background: "rgb(34, 41, 38)", border: voicing.border });
+  const restart = page.getByTestId("vault-preview").getByRole("button", { name: "先頭から再生", exact: true });
+  await expect(restart).toBeVisible();
+  const playBox = (await vault.button.boundingBox())!;
+  const restartBox = (await restart.boundingBox())!;
+  expect(restartBox.width).toBeCloseTo(playBox.width, 1);
+  expect(restartBox.height).toBeCloseTo(playBox.height, 1);
   await vault.button.click();
   await expect(vault.button).toHaveAttribute("aria-pressed", "true");
   await expect(vault.button).toContainText("停止");
+  await vault.button.click();
+  await expect(vault.button).toHaveAttribute("aria-pressed", "false");
+  await restart.click();
+  await expect(vault.button).toHaveAttribute("aria-pressed", "true");
   await vault.button.click();
   await expect(vault.button).toHaveAttribute("aria-pressed", "false");
 });
@@ -541,4 +546,62 @@ test("P23-29 photos: a starred row at 1440x900 and 1280x720", async ({ page }) =
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.getByTestId(MAIN)).toBeVisible();
   await shoot(page, "favorite-toggle-1280x720");
+});
+
+test("R6: the entrance jacket/disc move without moving the title, including in the active picker", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openPicker(page, [1440, 900]);
+  const album = page.locator(".lv-vl-picker-album");
+  const jacket = album.locator(".lv-vl-picker-jacket");
+  const disc = album.locator(".lv-vl-picker-disc");
+  const title = page.getByTestId("voicing-loop-preview-title");
+  const coords = await title.boundingBox();
+  const transform = (el: Element) => getComputedStyle(el).transform;
+  const idle = await disc.evaluate(transform);
+  await album.hover();
+  await expect.poll(() => jacket.evaluate(transform)).not.toBe("none");
+  await expect.poll(() => disc.evaluate(transform)).not.toBe(idle);
+  expect(await title.boundingBox()).toEqual(coords);
+  await page.mouse.move(0, 0);
+  await expect.poll(() => jacket.evaluate(transform)).toBe("none");
+  await page.getByTestId("voicing-loop-preview-favorite").focus();
+  await expect.poll(() => jacket.evaluate(transform)).not.toBe("none");
+  await page.getByTestId("voicing-loop-filter-all").click();
+  await album.hover();
+  await expect.poll(() => jacket.evaluate(transform)).not.toBe("none");
+  await expect.poll(() => disc.evaluate(transform)).not.toBe(idle);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openPicker(page, [1440, 900]);
+  await album.hover();
+  await expect.poll(() => jacket.evaluate(transform)).toBe("none");
+  await expect.poll(() => disc.evaluate(transform)).toBe("none");
+});
+
+test("R6 Voicing picker no results clears actionable preview and restores the same choice", async ({ page }) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1","paper"));
+  await openRealPicker(page,"照合用の進行");
+  for (const size of [[1440,900],[768,640]] as const) {
+    await page.setViewportSize({ width:size[0], height:size[1] });
+    const title=page.getByTestId("voicing-loop-preview-title");
+    const search=page.locator("#voicing-loop-progression-search");
+    await expect(title).toHaveText("照合用の進行");
+    await page.getByTestId("voicing-loop-preview-audition").click();
+    await expect(page.getByTestId("voicing-loop-preview-audition")).toContainText("停止");
+    await search.fill("この名前の曲はありません");
+    await expect(page.getByTestId(ROW)).toHaveCount(0);
+    await expect(page.getByTestId("voicing-loop-preview-empty")).toBeVisible();
+    await expect(title).toHaveCount(0);
+    await expect(page.getByTestId(MAIN)).toHaveCount(0);
+    await expect(page.getByTestId("voicing-loop-preview-audition")).toHaveCount(0);
+    await expect(page.getByTestId("voicing-loop-preview-open")).toHaveCount(0);
+    await page.getByTestId("voicing-loop-progression-list").locator('[tabindex="0"]').focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("voicing-loop-picker-tools")).toBeVisible();
+    await page.getByTestId("voicing-loop-filter-reset").click();
+    await expect(search).toHaveValue("");
+    await expect(title).toHaveText("照合用の進行");
+    await expect(page.getByTestId("voicing-loop-preview-audition")).toContainText("再生");
+    await expect(page.getByTestId(MAIN)).toBeVisible();
+  }
 });

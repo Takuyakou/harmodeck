@@ -3,7 +3,7 @@ import {test,expect,type Page} from '@playwright/test';
 import {dateKey,emptyStore,emptyItem,type DojoStore,type Task} from '../src/domain/chordDojo/store';
 import {builtinChords} from './helpers/p12-3';
 import {displayChordLabel} from '../src/ui/chordText';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,dojoCategory,selectDojoCategory,type MidiControl} from './helpers/p12';
 
 /** P12.3 §3 (bass below), §5 (playable progression cards), §6 (one-chord card), §7 (degrees always shown). */
 const KEY='loop-vault:chord-dojo-txt-jazz-v1:data';
@@ -29,7 +29,7 @@ const scoreNotes=(page:Page)=>page.locator('[data-score-midi]').evaluateAll(es=>
 test('P12.3 §3 in key A the first ii–V–I answer has the bass below, and playing the shown answer is accepted',async({page})=>{
  await openDojo(page);
  await page.getByRole('button',{name:'定番の進行',exact:true}).click();
- await page.getByLabel('定番のキー').selectOption('9');
+ await page.getByTestId('dojo-key-choice-9').check();
  await page.locator('.dojo-list .dojo-card').filter({has:page.getByRole('heading',{name:'ii–V–I',exact:true})}).getByRole('button', { name: / を練習する$/ }).click();
  await expect(page.locator('[data-dojo-screen=practice]')).toBeVisible();
  const first=builtinChords('ii-v-i-major',9)[0];
@@ -135,7 +135,7 @@ test.describe('§7 degrees are always shown',()=>{
   await start(page,practiceFile(progressionTask(),'memorize'));
   await expect(page.locator('.dojo-chord-cards>button>small:last-child')).toHaveText(['Ⅱm7','Ⅴ7','Ⅰmaj7']);
   await page.getByRole('button',{name:'練習の設定'}).click();
-  await expect(page.locator('#main-content').getByLabel('BPM')).toBeVisible();
+  await expect(page.locator('#main-content').getByLabel('BPM',{exact:true})).toBeVisible();
   await expect(page.getByRole('checkbox',{name:'度数も出す'})).toHaveCount(0);
  });
  test('a saved progression without a key never shows 「キー未設定」',async({page})=>{
@@ -154,16 +154,26 @@ async function openBuiltinList(page:Page,mode='midi'){
  await expect(page.getByRole('heading',{name:'定番の進行',exact:true})).toBeVisible();
 }
 test.describe('§4 the grouped list',()=>{
- test('49 cards in the six groups (6·8·6·14·3·10), then the 2 of Original Practice (P12.5-02); degrees and the chord names of the chosen key change with the key',async({page})=>{
+ test('each catalogue category mounts only its own cards; degrees and chord names change with the chosen key',async({page})=>{
   await openBuiltinList(page);
-  await expect(page.locator('.dojo-builtin-card')).toHaveCount(49);
-  expect(await page.locator('.dojo-builtin-group').evaluateAll(gs=>gs.map(g=>g.querySelectorAll('.dojo-builtin-card').length))).toEqual([6,8,6,14,3,10,2]);
-  expect(await page.locator('.dojo-builtin-jump button').allTextContents()).toEqual(['基本 6','J-POP 8','マイナー 6','ジャズ基礎・仕掛け 14','ジャズ・フォーム 3','ネオソウル・モーダル 10','Original Practice 2','Jazz Progressions 12']);
+  await expect(page.locator('.dojo-builtin-jump button')).toHaveText(['基本 6','J-POP 8','マイナー 6','ジャズ基礎・仕掛け 14','ジャズ・フォーム 3','ネオソウル・モーダル 10','Original Practice 2','Jazz Progressions 12']);
+  await expect(dojoCategory(page,'basics')).toHaveAttribute('aria-pressed','true');
+  const sections=page.locator('section[id^="dojo-builtin-"]');
+  const groups=[['basics',6],['jpop',8],['minor',6],['jazz',14],['jazz-form',3],['neosoul',10],['original',2],['jazz-progressions',12]] as const;
+  for(const [category,count] of groups){
+   await selectDojoCategory(page,category);
+   await expect(sections).toHaveCount(1);
+   await expect(sections).toHaveAttribute('id','dojo-builtin-'+category);
+   await expect(sections.locator('article.dojo-card')).toHaveCount(count);
+  }
+  await selectDojoCategory(page,'jpop');
   const card=page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'王道進行',exact:true})});
   await expect(card.locator('.dojo-builtin-degrees')).toHaveText('Ⅳmaj7 – Ⅴ7 – Ⅲm7 – Ⅵm7');
   await expect(card.locator('.dojo-builtin-chords')).toHaveText('C：Fmaj7 → G7 → Em7 → Am7');
-  await page.getByLabel('定番のキー').selectOption('3');
+  await page.getByTestId('dojo-key-choice-3').check();
   await expect(card.locator('.dojo-builtin-chords')).toHaveText('E♭：A♭maj7 → B♭7 → Gm7 → Cm7');
+  await selectDojoCategory(page,'minor');
+  await expect(page.getByTestId('dojo-key-choice-3')).toBeChecked();
   await expect(page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'エオリアン',exact:true})}).locator('.dojo-builtin-chords')).toHaveText(`E♭m：${builtinChords('aeolian',3).map(c=>displayChordLabel(c.label)).join(' → ')}`);
  });
  // P22-01 §3-1 (rule B): the card is pressed by its name; the random key is the list's switch; the theme is in 「…」.
@@ -177,13 +187,14 @@ test.describe('§4 the grouped list',()=>{
   await expect(card.getByRole('menuitem')).toHaveText(['今日のテーマにする']);
   await expect(card.locator('.dojo-builtin-degrees')).toHaveText('Ⅱm7 – Ⅴ7 – Ⅰmaj7');
  });
- test('a group button scrolls to its heading (1440×900)',async({page})=>{
+ test('a group button replaces the visible group at the top (1440×900)',async({page})=>{
   await page.setViewportSize({width:1440,height:900});
   await openBuiltinList(page);
   const main=page.locator('#main-content');
   expect(await main.evaluate(e=>e.scrollTop)).toBe(0);
-  await page.getByRole('button',{name:'マイナー 6',exact:true}).click();
-  await expect.poll(()=>main.evaluate(e=>e.scrollTop)).toBeGreaterThan(0);
+  await selectDojoCategory(page,'minor');
+  await expect.poll(()=>main.evaluate(e=>e.scrollTop)).toBe(0);
+  await expect(page.locator('#dojo-builtin-basics')).toHaveCount(0);
   await expect(page.locator('#dojo-builtin-minor>h2')).toBeInViewport();
  });
  test('the list has no serious or critical accessibility problems',async({page})=>{
@@ -198,6 +209,7 @@ const endlessKey=async(page:Page)=>Number(await page.locator('[data-endless-key]
 const stats=(page:Page)=>page.locator('.dojo-endless-stats');
 async function openEndless(page:Page,id='王道進行',mode='midi'){
  await openBuiltinList(page,mode);
+ await selectDojoCategory(page,'jpop');
  await page.getByTestId('dojo-random-toggle').click();await page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:id,exact:true})}).getByRole('button',{name:/ を練習する$/}).click();
  await expect(page.locator('[data-dojo-screen=endless]')).toBeVisible();
 }
@@ -322,6 +334,7 @@ test.describe('§10 the summary, and nothing is recorded',()=>{
   await page.addInitScript(({key,file})=>localStorage.setItem(key,JSON.stringify(file)),{key:KEY,file});
   await openBuiltinList(page);
   const before=await page.evaluate(k=>localStorage.getItem(k),KEY);
+  await selectDojoCategory(page,'jpop');
   await page.getByTestId('dojo-random-toggle').click();await page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'王道進行',exact:true})}).getByRole('button',{name:/ を練習する$/}).click();
   for(let i=0;i<3;i++){const key=await endlessKey(page);await playKey(page,'ouudou',key);await expect(stats(page)).toContainText(`1巡目 ${i+2}/12`);}
   await page.getByRole('button',{name:'結果を見て終わる（Esc）'}).click();
@@ -339,6 +352,7 @@ test.describe('§10 the summary, and nothing is recorded',()=>{
   await openEndless(page);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading',{name:'定番の進行',exact:true})).toBeVisible();
+  await expect(dojoCategory(page,'jpop')).toHaveAttribute('aria-pressed','true');
   await expect(page.getByTestId('dojo-random-toggle')).toHaveAttribute('aria-pressed','true');await page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'王道進行',exact:true})}).getByRole('button',{name:/ を練習する$/}).click();
   await page.getByRole('button',{name:'このキーをとばす'}).click();
   await page.locator('body').evaluate(e=>{e.tabIndex=-1;e.focus({preventScroll:true});});   // keys are ignored while a button has the focus

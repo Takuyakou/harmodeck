@@ -35,7 +35,7 @@ async function recordFrames(page: Page): Promise<void> {
         clientWidth: box.clientWidth,
         right,
         cls,
-        playing: document.querySelector('[data-testid="correction-playhead"]') !== null,
+        playing: document.querySelector('[data-testid="correction-playhead"]:not([data-completed-beat])') !== null,
       });
       if (frames.length < 5_000) requestAnimationFrame(step);
     };
@@ -45,12 +45,13 @@ async function recordFrames(page: Page): Promise<void> {
 
 const frames = (page: Page) => page.evaluate(() => (window as unknown as { __lvScrollFrames: Frame[] }).__lvScrollFrames);
 
-async function playToEnd(page: Page): Promise<Frame[]> {
+async function playToEnd(page: Page, capture = false): Promise<Frame[]> {
   const play = page.getByTestId("correction-play-song");
   await recordFrames(page);
   await play.click();
   await expect(page.getByTestId("correction-playhead")).toBeVisible();
-  await expect(page.getByTestId("correction-playhead")).toHaveCount(0, { timeout: 40_000 });
+  if (capture) await expect(page.getByTestId("correction-playhead")).toHaveCount(0, { timeout: 40_000 });
+  else await expect(page.getByTestId("correction-playhead")).toHaveAttribute("data-completed-beat", /^\d+(?:\.\d+)?$/, { timeout: 40_000 });
   // A few frames after the stop, where the flash was seen.
   await page.waitForTimeout(500);
   return frames(page);
@@ -96,7 +97,7 @@ test("V431-A §1: the capture's editor (the same workspace) plays to the end wit
   await page.getByTestId("correction-zoom-all").click();
   const box = page.getByTestId("correction-timeline-scroll");
   await expect.poll(() => box.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  const recorded = await playToEnd(page);
+  const recorded = await playToEnd(page, true);
   console.log(`V431A CAPTURE ${recorded.length} frames, overflow ${JSON.stringify(overflowing(recorded).slice(0, 5))}`);
   expect(recorded.length).toBeGreaterThan(30);
   expect(overflowing(recorded)).toEqual([]);
@@ -111,11 +112,10 @@ test("V431-A §1: a progression too long for the view still scrolls, and the lin
   await expect.poll(() => box.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   await page.evaluate(() => { (window as unknown as { __lvPlayheadFrames?: unknown[] }).__lvPlayheadFrames = []; });
   await playToEnd(page);
-  const last = await page.evaluate(() => {
-    const list = (window as unknown as { __lvPlayheadFrames?: { beat: number; end: number }[] }).__lvPlayheadFrames ?? [];
-    return list[list.length - 1];
-  });
-  expect(last).toBeDefined();
-  expect(last!.beat).toBeCloseTo(last!.end, 3);
+  // The last animation frame may precede the audio timer. Measure the actual parked cursor.
+  const line = page.getByTestId("correction-playhead");
+  await expect(line).toHaveAttribute("data-completed-beat", "64");
+  const gap = await line.evaluate((el) => el.parentElement!.getBoundingClientRect().right - el.getBoundingClientRect().right);
+  expect(Math.abs(gap)).toBeLessThanOrEqual(1);
   expect(await box.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
 });

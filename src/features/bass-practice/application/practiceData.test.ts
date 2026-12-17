@@ -115,6 +115,58 @@ describe("Practice derived views", () => {
     await restarted.initialize();
     expect(restarted.getSnapshot().file?.rootMotionHistory).toEqual([entry]);
   });
+  it("acknowledges an identical Root Motion retry after a durable commit loses its response and read-back", async () => {
+    class LostRootReceipt extends MemoryPracticeStorage {
+      loseReceipt = false;
+      loseReadback = false;
+      override async commit(...args: Parameters<MemoryPracticeStorage["commit"]>) {
+        const revision = await super.commit(...args);
+        if (this.loseReceipt) {
+          this.loseReceipt = false;
+          throw new Error("synthetic write acknowledgment lost after commit");
+        }
+        return revision;
+      }
+      override readCommitted() {
+        if (this.loseReadback) {
+          this.loseReadback = false;
+          return Promise.reject(new Error("synthetic committed read-back refusal"));
+        }
+        return super.readCommitted();
+      }
+    }
+    const storage = new LostRootReceipt();
+    const controller = new PracticeDataController(new JsonPracticeRepository(storage, () => now));
+    await controller.initialize();
+    const generated = generateRootMotionExercise({ generatorVersion: ROOT_MOTION_GENERATOR_VERSION, seed: "durable-root", level: 1, noteCount: 2, phraseLengthBeats: 4, tempo: 96, tuning: STANDARD_BASS_TUNINGS[4], stringCount: 4, fretRange: { min: 0, max: 12 }, pitchSpan: { minMidi: 28, maxMidi: 55 }, handedness: "right", maxAttempts: ROOT_MOTION_MAX_ATTEMPTS });
+    if (!generated.ok) throw new Error(generated.error.message);
+    const first = generated.exercise.motions[0]!;
+    const entry = createRootMotionHistoryEntry({ completedAt: now.toISOString(), exercise: generated.exercise, selfRating: "hard",
+      firstAnswer: { submitted: { direction: first.direction }, expected: first, directionCorrect: true, categoryCorrect: false, exactIntervalCorrect: false, replayCountBeforeFirstAnswer: 0, answerAttempts: 1, assistance: "independent" } });
+
+    storage.loseReceipt = true;
+    await expect(controller.recordRootMotionHistory(entry)).rejects.toThrow("could not be saved");
+    const committed = storage.committed;
+    const renameCount = storage.operations.filter(op => op === "rename").length;
+    expect(JSON.parse(committed!).rootMotionHistory).toEqual([entry]);
+    expect(controller.getSnapshot().file?.rootMotionHistory).toEqual([]);
+
+    storage.loseReadback = true;
+    await expect(controller.recordRootMotionHistory(entry)).rejects.toThrow("synthetic committed read-back refusal");
+    expect(storage.committed).toBe(committed);
+    await controller.recordRootMotionHistory(entry); // stale CAS -> reload -> exact ID and payload proven
+    expect(controller.getSnapshot().file?.rootMotionHistory).toEqual([entry]);
+    await controller.recordRootMotionHistory(entry); // already acknowledged replay is also a no-op
+    expect(storage.operations.filter(op => op === "rename")).toHaveLength(renameCount);
+    expect(storage.committed).toBe(committed);
+    await expect(controller.recordRootMotionHistory({ ...entry, selfRating: "easy" })).rejects.toThrow("different entry");
+    expect(storage.committed).toBe(committed);
+
+    const restarted = new PracticeDataController(new JsonPracticeRepository(storage, () => now));
+    await restarted.initialize();
+    expect(restarted.getSnapshot().file?.rootMotionHistory).toEqual([entry]);
+  });
+
   it("loads legacy Practice data without Chord Context History or source settings unchanged", async () => {
     const storage = new MemoryPracticeStorage();
     const current = createEmptyPracticeFile(now);
@@ -200,6 +252,39 @@ describe("Practice derived views", () => {
     expect(controller.getSnapshot().status).toBe("future-version");
     expect(await storage.readCommitted()).toEqual(before);
     expect(storage.corrupt.size).toBe(0);
+  });
+
+  it("represents a pending explicit reload separately from startup and does not allow a duplicate read", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    class HeldRetryStorage extends MemoryPracticeStorage {
+      reads = 0;
+      override async readCommitted() {
+        this.reads += 1;
+        if (this.reads === 2) await held;
+        return super.readCommitted();
+      }
+    }
+    const storage = new HeldRetryStorage();
+    const canonical = '{"app":"loopvault-practice","fileVersion":99,"revision":1,"test":true}';
+    storage.committed = canonical;
+    const controller = new PracticeDataController(new JsonPracticeRepository(storage, () => now));
+    const startup = controller.initialize();
+    expect(controller.getSnapshot().status).toBe("loading");
+    await startup;
+    expect(controller.getSnapshot().status).toBe("future-version");
+
+    const retry = controller.retryLoad();
+    expect(controller.getSnapshot()).toEqual({ status: "reloading", quarantine: [] });
+    await controller.retryLoad();
+    expect(storage.reads).toBe(2);
+    expect(storage.committed).toBe(canonical);
+    release();
+    await retry;
+    expect(controller.getSnapshot().status).toBe("future-version");
+    expect(storage.committed).toBe(canonical);
+    expect(storage.corrupt.size).toBe(0);
+    expect(storage.operations).not.toContain("write-temp");
   });
 
   it("requires an explicit validated backup choice after invalid JSON quarantine", async () => {

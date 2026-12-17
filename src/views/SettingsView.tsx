@@ -10,11 +10,13 @@ import { BassPracticeRecordingSettingsSection } from "../features/bass-practice/
 import { deleteOpenAiApiKey, getOpenAiApiKeyStatus, isLlmDesktopAvailable } from "../llm/bridge";
 import { loadUseStandardTitleBar, saveUseStandardTitleBar } from "../components/shell/shellPreferences";
 import { Button, Select, StatusMessage, Switch } from "../components/ui";
+import { AppSkinField } from "../components/ui/AppSkinField";
 import { useMidiConnection } from "../liveMidi/useMidiConnection";
 import { JAZZ_VAULT_DATA_PATH } from "../storage/jazzVaultStorage";
 import type { SongIdea } from "../domain/types";
 import type { AppCopy } from "../i18n";
 import { defaultVaultStore } from "../store/defaultVaultStore";
+import { VAULT_AUTOSAVE_FAILURE_MESSAGE } from "../store/vaultStore";
 import { Copy, Download, FolderOpen, RotateCcw, Trash2, Upload } from "lucide-react";
 import type { StoreApi } from "zustand/vanilla";
 import type { LiveMidiStoreState } from "../liveMidi/liveMidiStore";
@@ -24,13 +26,15 @@ import { TruncText } from "./../components/ui/TruncText";
  * Scrolls only the app's content area (#main-content) to a section. `scrollIntoView` would also
  * scroll the fixed app frame, which clips the title bar and header.
  */
-function scrollToSection(id: string) {
+function scrollToSection(id: string, animate = true) {
   const section = document.getElementById(id);
   const main = document.getElementById("main-content");
   if (!section || !main) return;
   // V410-01: glide to the section (the reduced-motion setting keeps the jump).
-  const top = main.scrollTop + section.getBoundingClientRect().top - main.getBoundingClientRect().top - 12;
-  main.scrollTo({ top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  const stickyInset = Number.parseFloat(getComputedStyle(main).scrollPaddingTop) || 0;
+  const sectionGap = stickyInset > 0 ? 12 : 24;
+  const top = main.scrollTop + section.getBoundingClientRect().top - main.getBoundingClientRect().top - stickyInset - sectionGap;
+  main.scrollTo({ top, behavior: !animate || prefersReducedMotion() ? "auto" : "smooth" });
 }
 
 /** Left list of the settings screen: [section id, label]. V410-01: four groups (「開発者向け」 is gone). */
@@ -40,6 +44,15 @@ const settingsSections = [
   ["settings-data", "データ"],
   ["settings-about", "このアプリについて"],
 ] as const;
+
+function SettingsHeading({ id, label, chapter }: { id: string; label: string; chapter: string }) {
+  return (
+    <div className="lv-settings-card-head">
+      <h2 id={id} className="lv-settings-card-title" tabIndex={id === "settings-data-title" ? -1 : undefined}>{label}</h2>
+      <span className="lv-settings-kicker" aria-hidden="true">{chapter}</span>
+    </div>
+  );
+}
 
 /** P23-26 S6: `data-20261111-0930.json` → 「11月11日 9:30」 in this PC's own clock. */
 const BACKUP_NAME_PATTERN = /^data-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})\.json$/;
@@ -70,12 +83,14 @@ function timestampForFile(date: Date): string {
   return `${year}${month}${day}-${hour}${minute}`;
 }
 
-interface PendingConfirmation {
+type PendingConfirmation = {
   title: string;
   description: string;
   confirmLabel: string;
-  action: () => Promise<void>;
-}
+} & (
+  | { kind: "replace"; action: () => Promise<void> }
+  | { kind: "restore"; backupName: string; failed?: boolean }
+);
 
 interface SettingsViewProps {
   showRomanNumerals: boolean;
@@ -84,12 +99,14 @@ interface SettingsViewProps {
   error?: string;
   setShowRomanNumerals: (show: boolean) => void;
   refreshBackups: () => Promise<void>;
-  restoreBackup: (backupName: string) => Promise<void>;
+  restoreBackup: (backupName: string) => Promise<boolean>;
   exportVault: (path: string) => Promise<boolean>;
   importVault: (path: string, mode: "replace" | "merge") => Promise<boolean>;
   setToast: (toast: string) => void;
   copy: AppCopy;
   liveMidiStore?: StoreApi<LiveMidiStoreState>;
+  openAtData?: boolean;
+  onDataSectionOpened?: () => void;
 }
 
 /** P8.9-08: Settings is a screen (view "settings"), no longer a dialog. Same settings, same behavior. */
@@ -106,18 +123,27 @@ export function SettingsView({
   setToast,
   copy,
   liveMidiStore,
+  openAtData,
+  onDataSectionOpened,
 }: SettingsViewProps) {
   const ui = copy.settingsUi;
   const [dataPath, setDataPath] = useState<string>(ui.dataPathFallback);
   const [importMode, setImportMode] = useState<"replace" | "merge">("merge");
+  const [importRequestFailed, setImportRequestFailed] = useState(false);
+  // Autosave failures have a retry action in the shared notice; they are not JSON-import errors.
+  const importError = importRequestFailed ? ui.importFailed : error === VAULT_AUTOSAVE_FAILURE_MESSAGE ? undefined : error;
   const [showAllBackups, setShowAllBackups] = useState(false);
   const [standardTitleBar, setStandardTitleBar] = useState(loadUseStandardTitleBar);
   const [pendingConfirmation, setPendingConfirmation] = useState<PendingConfirmation>();
   const [confirmationBusy, setConfirmationBusy] = useState(false);
   const [dataOperation, setDataOperation] = useState<"export" | "import">();
   const [currentSection, setCurrentSection] = useState<string>(settingsSections[0][0]);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const confirmationLockRef = useRef(false);
   const dataOperationLockRef = useRef(false);
+  const importButtonRef = useRef<HTMLButtonElement>(null);
+  const restoreImportFocusOnCancel = useRef(false);
   const midiView = useMidiConnection();
   // P23-26 S6: the counts the adopted design shows beside the location (both come from the loaded Vault).
   const progressionCount = ideas.reduce((total, idea) => total + (idea.progressionBlocks?.length ?? 0), 0);
@@ -131,24 +157,52 @@ export function SettingsView({
     void appDataDir().then((path) => setDataPath(`${path}${JAZZ_VAULT_DATA_PATH}`));
   }, [ui.dataPathFallback]);
 
-  // P23-26 S3: the left list lights the section the reader is in.
+  // The compact index stays in the same scroll container. Its measured height is both the section
+  // jump offset and the browser scroll-padding used when Tab moves to a control in the section.
   useEffect(() => {
     const main = document.getElementById("main-content");
-    if (!main) return;
-    const update = () => {
-      const top = main.getBoundingClientRect().top + 90;
+    const host = hostRef.current;
+    const nav = navRef.current;
+    if (!main || !host || !nav) return;
+    let inset = 0;
+    const updateCurrentSection = () => {
+      const top = main.getBoundingClientRect().top + inset + 40;
       let current = settingsSections[0][0] as string;
       for (const [id] of settingsSections) {
         const section = document.getElementById(id);
         if (section && section.getBoundingClientRect().top <= top) current = id;
       }
-      if (main.scrollTop + main.clientHeight >= main.scrollHeight - 4) current = settingsSections[settingsSections.length - 1][0];
       setCurrentSection(current);
     };
-    update();
-    main.addEventListener("scroll", update, { passive: true });
-    return () => main.removeEventListener("scroll", update);
+    const layout = () => {
+      const compact = getComputedStyle(nav).getPropertyValue("--lv-settings-nav-top").trim() === "1";
+      const mainPadding = Number.parseFloat(getComputedStyle(main).paddingTop) || 0;
+      inset = compact ? Math.ceil(nav.getBoundingClientRect().height + mainPadding) : 0;
+      main.style.setProperty("--lv-settings-sticky-inset", `${inset}px`);
+      host.style.setProperty("--lv-settings-final-section-min", `${Math.max(0, main.clientHeight - inset - 12)}px`);
+      updateCurrentSection();
+    };
+    layout();
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(layout);
+    observer?.observe(main);
+    observer?.observe(nav);
+    main.addEventListener("scroll", updateCurrentSection, { passive: true });
+    return () => {
+      observer?.disconnect();
+      main.style.removeProperty("--lv-settings-sticky-inset");
+      main.removeEventListener("scroll", updateCurrentSection);
+    };
   }, []);
+
+  useEffect(() => {
+    if (!openAtData) return;
+    const frame = window.requestAnimationFrame(() => {
+      scrollToSection("settings-data", false);
+      document.getElementById("settings-data-title")?.focus({ preventScroll: true });
+      onDataSectionOpened?.();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [openAtData, onDataSectionOpened]);
 
   async function runDataOperation<T>(
     operation: "export" | "import",
@@ -160,7 +214,8 @@ export function SettingsView({
     try {
       return await action();
     } catch (operationError) {
-      setToast(operationError instanceof Error ? operationError.message : ui.operationFailed);
+      if (operation === "import") setImportRequestFailed(true);
+      else setToast(operationError instanceof Error ? operationError.message : ui.operationFailed);
       return undefined;
     } finally {
       dataOperationLockRef.current = false;
@@ -190,6 +245,7 @@ export function SettingsView({
       setToast(ui.importDesktopOnly);
       return;
     }
+    setImportRequestFailed(false);
     const target = await runDataOperation("import", () => openFileDialog({
         multiple: false,
         filters: [{ name: "JSON", extensions: ["json"] }],
@@ -201,11 +257,12 @@ export function SettingsView({
         "import",
         () => importVault(target, importMode),
       );
-      if (ok === undefined) return;
-      setToast(ok ? ui.imported : ui.importFailed);
+      // Failures belong to the import card; a successful import still gets one notice.
+      if (ok) setToast(ui.imported);
     };
     if (importMode === "replace") {
       setPendingConfirmation({
+        kind: "replace",
         title: ui.replaceTitle,
         description: ui.replaceDescription,
         confirmLabel: ui.replaceConfirm,
@@ -235,27 +292,41 @@ export function SettingsView({
 
   function restore(name: string) {
     setPendingConfirmation({
+      kind: "restore",
+      backupName: name,
       title: ui.restoreTitle,
       description: ui.restoreConfirm(name),
       confirmLabel: ui.restore,
-      action: async () => {
-        await restoreBackup(name);
-        await refreshBackups();
-        setToast(ui.restoreDone);
-      },
     });
   }
 
 
   async function confirmPendingAction() {
-    if (!pendingConfirmation || confirmationLockRef.current) return;
+    const confirmation = pendingConfirmation;
+    if (!confirmation || confirmationLockRef.current) return;
     confirmationLockRef.current = true;
     setConfirmationBusy(true);
     try {
-      await pendingConfirmation.action();
-      setPendingConfirmation(undefined);
+      if (confirmation.kind === "restore") {
+        setPendingConfirmation({ ...confirmation, failed: false });
+        if (await restoreBackup(confirmation.backupName) !== true) {
+          setPendingConfirmation({ ...confirmation, failed: true });
+          return;
+        }
+        setPendingConfirmation(undefined);
+        setToast(ui.restoreDone);
+        // A refresh is ancillary: once restore is acknowledged, never present it as failed.
+        void refreshBackups().catch(() => undefined);
+      } else {
+        await confirmation.action();
+        setPendingConfirmation(undefined);
+      }
     } catch (actionError) {
-      setToast(actionError instanceof Error ? actionError.message : ui.operationFailed);
+      if (confirmation.kind === "restore") {
+        setPendingConfirmation({ ...confirmation, failed: true });
+      } else {
+        setToast(actionError instanceof Error ? actionError.message : ui.operationFailed);
+      }
     } finally {
       confirmationLockRef.current = false;
       setConfirmationBusy(false);
@@ -264,22 +335,25 @@ export function SettingsView({
 
 
   return (
-    <div className="lv-settings-host" data-testid="settings-view">
+    <div ref={hostRef} className="lv-settings-host" data-testid="settings-view">
     <div className="lv-settings">
-      <nav className="lv-settings-nav" aria-label="設定の欄">
-        {settingsSections.map(([target, label]) => (
+      <nav ref={navRef} className="lv-settings-nav" aria-label="設定の欄">
+        <div className="lv-settings-nav-head">
+          <span className="lv-settings-kicker" aria-hidden="true">HD / Settings</span>
+          <h1>設定</h1>
+        </div>
+        {settingsSections.map(([target, label], index) => (
           <button
             key={target}
             type="button"
             className="lv-settings-nav-item"
             data-current={currentSection === target || undefined}
             aria-current={currentSection === target ? "true" : undefined}
-            onClick={() => {
-              setCurrentSection(target);
-              window.requestAnimationFrame(() => scrollToSection(target));
-            }}
+            aria-controls={target}
+            onClick={() => scrollToSection(target)}
           >
-            <span>{label}</span>
+            <span className="lv-settings-nav-index" aria-hidden="true" data-number={`0${index + 1}`} />
+            <span className="lv-settings-nav-label">{label}</span>
             {target === "settings-audio-midi" ? (
               <span className="lv-midi-dot" data-midi-kind={midiView.kind} aria-hidden="true" />
             ) : null}
@@ -289,12 +363,13 @@ export function SettingsView({
 
       <div className="lv-settings-content">
         <section id="settings-general" aria-labelledby="settings-general-title" className="lv-settings-card">
-          <h2 id="settings-general-title" className="lv-settings-card-title">表示</h2>
-          <p className="lv-settings-lead">変えると、すぐに反映されます。</p>
+          <SettingsHeading id="settings-general-title" label="表示" chapter="01 / Display" />
+          <p className="lv-settings-lead">カードとウィンドウの見え方を設定します。</p>
           <div className="lv-settings-rows">
             <SettingsRow
               title={ui.showDegrees}
               description={ui.showDegreesHelp}
+              badge="即時"
               control={(
                 <Switch
                   label={ui.showDegrees}
@@ -306,7 +381,8 @@ export function SettingsView({
             />
             <SettingsRow
               title="標準のタイトルバーを使う"
-              description="アプリのタイトルバーの代わりに Windows の標準のバーを使います。次の起動から変わります。この端末だけに保存します。"
+              description="Windows の標準のバーに切り替えます。この端末だけに保存します。"
+              badge="次回起動"
               control={(
                 <Switch
                   label="標準のタイトルバーを使う"
@@ -319,12 +395,13 @@ export function SettingsView({
                 />
               )}
             />
+            <SettingsRow title="配色" description="アプリ全体の配色を変更します。" badge="即時" control={<AppSkinField />} />
           </div>
         </section>
 
         {/* P23-26 S1: 「音と MIDI」 and 「Live MIDI」 are one section. `settings-live-midi` stays inside it. */}
         <section id="settings-audio-midi" aria-labelledby="settings-audio-midi-title" className="lv-settings-card">
-          <h2 id="settings-audio-midi-title" className="lv-settings-card-title">MIDI 入力</h2>
+          <SettingsHeading id="settings-audio-midi-title" label="MIDI 入力" chapter="02 / MIDI input" />
           <p className="lv-settings-lead">練習と Live MIDI で使う鍵盤です。アプリ全体で 1 つの接続を使います。</p>
           <LiveMidiSettingsSection copy={ui} store={liveMidiStore}>
             <BassPracticeRecordingSettingsSection />
@@ -333,7 +410,7 @@ export function SettingsView({
         </section>
 
         <section id="settings-data" aria-labelledby="settings-data-title" className="lv-settings-card">
-          <h2 id="settings-data-title" className="lv-settings-card-title">{ui.data}</h2>
+          <SettingsHeading id="settings-data-title" label={ui.data} chapter="03 / Deck data" />
           <p className="lv-settings-lead">Deck は、この PC の中の 1 つのファイルに保存しています。</p>
           <div className="lv-settings-path">
             <div className="lv-settings-path-text">
@@ -354,7 +431,7 @@ export function SettingsView({
               <h3 className="lv-settings-subtitle"><Download aria-hidden="true" size={16} />{ui.exportTitle}</h3>
               <p>{ui.exportDescription}</p>
               <Button
-                variant="neutral"
+                variant="primary"
                 disabled={Boolean(dataOperation)}
                 aria-busy={dataOperation === "export"}
                 onClick={() => void exportData()}
@@ -365,14 +442,15 @@ export function SettingsView({
             </div>
             <div className="lv-settings-io-card" data-import-mode={importMode}>
               <h3 className="lv-settings-subtitle"><Upload aria-hidden="true" size={16} />{ui.importTitle}</h3>
+              <p>{importMode === "replace" ? "現在の Deck 全体を入れ替えます。読み込み前に確認します。" : "同じデータは新しい更新を優先してまとめます。"}</p>
               <label className="sr-only" htmlFor="settings-import-mode">{ui.importTitle}</label>
               <Select id="settings-import-mode" name="settings-import-mode" wrapperClassName="w-full" className="w-full" disabled={Boolean(dataOperation)} value={importMode} onChange={(event) => setImportMode(event.target.value as "replace" | "merge")}>
                 <option value="merge">{ui.importMerge}</option>
                 <option value="replace">{ui.importReplace}</option>
               </Select>
-              <p>{ui.importDescription}</p>
               <Button
-                variant="neutral"
+                ref={importButtonRef}
+                variant="primary"
                 disabled={Boolean(dataOperation)}
                 aria-busy={dataOperation === "import"}
                 onClick={() => void importData()}
@@ -383,7 +461,7 @@ export function SettingsView({
               <p className="sr-only" role="status" aria-live="polite">
                 {dataOperation ? ui.processing : ""}
               </p>
-              {error ? <StatusMessage className="mt-3" tone="error" title={error} /> : null}
+              {importError ? <StatusMessage className="mt-3" tone="error" title={importError} /> : null}
             </div>
           </div>
           <div className="lv-settings-backups">
@@ -416,34 +494,46 @@ export function SettingsView({
         </section>
 
         <section id="settings-about" aria-labelledby="settings-about-title" className="lv-settings-card">
-          <h2 id="settings-about-title" className="lv-settings-card-title">このアプリについて</h2>
+          <SettingsHeading id="settings-about-title" label="このアプリについて" chapter="04 / About" />
           <div className="lv-settings-about">
-            <span className="lv-settings-about-logo" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <circle cx="12" cy="12" r="8" />
-                <circle cx="12" cy="12" r="2.5" />
-              </svg>
-            </span>
+            <svg className="lv-settings-about-logo" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+              <circle cx="60" cy="60" r="55" className="lv-settings-record-disc" />
+              {[22, 27, 32, 37, 42, 47, 52].map((radius, index) => (
+                <circle key={radius} cx="60" cy="60" r={radius} stroke="currentColor" strokeOpacity={index % 2 ? 0.26 : 0.58}
+                  strokeDasharray="43 9 88 23" transform={`rotate(${index * 19} 60 60)`} />
+              ))}
+              <circle cx="60" cy="60" r="17" fill="currentColor" />
+              <circle cx="60" cy="60" r="2.6" className="lv-settings-record-disc" />
+            </svg>
             <div className="lv-settings-about-text">
-              <b>HarmoDeck<small>{loopVaultBuildInfo.version}</small></b>
+              <span className="lv-settings-kicker">HD / {loopVaultBuildInfo.version}</span>
+              <b>HarmoDeck</b>
               <span>作曲の引き出しを、自分の耳で集める。</span>
             </div>
           </div>
-          <div className="lv-settings-about-facts" aria-label={ui.formatInfo} data-testid="loop-vault-format-info">
-            <div className="lv-settings-about-fact"><b>{ui.appVersion(loopVaultBuildInfo.version)}</b></div>
-            <div className="lv-settings-about-fact"><b>{ui.appFormat}</b></div>
-            <div className="lv-settings-about-fact"><b>{ui.dataFormat}</b></div>
-            <div className="lv-settings-about-fact"><b>{ui.formatInfo}</b></div>
+          <div className="lv-settings-about-facts" data-testid="loop-vault-format-info">
+            <div className="lv-settings-about-fact">
+              <h3 className="lv-settings-subtitle">アプリ版</h3>
+              <span>{loopVaultBuildInfo.version}</span>
+            </div>
+            <div className="lv-settings-about-fact">
+              <h3 className="lv-settings-subtitle">{ui.formatInfo}</h3>
+              <span>{ui.appFormat}{"\u3000/\u3000"}{ui.dataFormat}</span>
+            </div>
+          </div>
+          <div className="lv-settings-divider">
+            <h3 className="lv-settings-subtitle">音源</h3>
             <p className="lv-settings-about-attribution" data-testid="piano-sample-attribution">
               Salamander Grand Piano V3 by Alexander Holm · CC BY 3.0 · https://creativecommons.org/licenses/by/3.0/
             </p>
           </div>
           {/* V410-01: the build information lives here now (the 「開発者向け」 tab is gone). */}
-          <div className="lv-settings-divider grid gap-1 text-xs text-[var(--lv-text-muted)] sm:grid-cols-2" aria-label="ビルドの情報" data-testid="loop-vault-build-info">
-            <h3 className="lv-settings-subtitle sm:col-span-2">ビルドの情報</h3>
-            <span>{ui.appVersion(loopVaultBuildInfo.version)}</span>
-            <span>{ui.buildCommit(loopVaultBuildInfo.commit)}</span>
-            <span>{ui.buildDate(loopVaultBuildInfo.builtAt)}</span>
+          <div className="lv-settings-about-build" aria-labelledby="settings-build-title" data-testid="loop-vault-build-info">
+            <h3 id="settings-build-title" className="lv-settings-subtitle">ビルドの情報</h3>
+            <div className="lv-settings-about-facts">
+              <div className="lv-settings-about-fact"><span>{ui.buildCommit(loopVaultBuildInfo.commit)}</span></div>
+              <div className="lv-settings-about-fact"><span>{ui.buildDate(loopVaultBuildInfo.builtAt)}</span></div>
+            </div>
           </div>
         </section>
 
@@ -452,12 +542,24 @@ export function SettingsView({
         open={Boolean(pendingConfirmation)}
         title={pendingConfirmation?.title ?? ""}
         description={pendingConfirmation?.description ?? ""}
+        errorMessage={pendingConfirmation?.kind === "restore" && pendingConfirmation.failed ? ui.restoreFailed : undefined}
         confirmLabel={pendingConfirmation?.confirmLabel ?? ui.refresh}
         cancelLabel="戻る"
-        onCancel={() => setPendingConfirmation(undefined)}
+        onCancel={() => {
+          restoreImportFocusOnCancel.current = pendingConfirmation?.kind === "replace";
+          setPendingConfirmation(undefined);
+        }}
+        restoreFocusTarget={() => {
+          // The async picker can blur the disabled trigger before Modal saves its active element.
+          if (!restoreImportFocusOnCancel.current) return undefined;
+          restoreImportFocusOnCancel.current = false;
+          const button = importButtonRef.current;
+          return button?.isConnected && !button.disabled ? button : undefined;
+        }}
         onConfirm={() => void confirmPendingAction()}
         tone="danger"
         busy={confirmationBusy}
+        busyConfirmLabel={pendingConfirmation?.kind === "replace" ? ui.replaceBusy : undefined}
       />
     </div>
     </div>

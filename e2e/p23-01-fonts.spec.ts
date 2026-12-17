@@ -5,18 +5,19 @@ import { openApp } from "./helpers/app";
 
 const MEASURE_FONT = '600 20px "LV Symbols", "Inter", "Noto Sans JP", sans-serif';
 
-test("the app text is Inter + Noto Sans JP, and the monospaced text keeps IBM Plex Mono", async ({ page }) => {
+// V5.0-REL: the Plex Sans subsets carry the renamed families (OFL Reserved Font Name "Plex").
+test("the app text is HarmoDeck Sans + HarmoDeck Sans JP (renamed IBM Plex subsets), and the monospaced text keeps IBM Plex Mono", async ({ page }) => {
   await openApp(page);
   const fonts = await page.evaluate(() => ({
     body: getComputedStyle(document.body).fontFamily,
     mono: getComputedStyle(document.documentElement).getPropertyValue("--font-mono"),
   }));
   const symbols = fonts.body.indexOf("LV Symbols");
-  const inter = fonts.body.indexOf("Inter");
-  const noto = fonts.body.indexOf("Noto Sans JP");
+  const plex = fonts.body.indexOf("HarmoDeck Sans");
+  const jp = fonts.body.indexOf("HarmoDeck Sans JP");
   expect(symbols).toBeGreaterThanOrEqual(0);
-  expect(inter).toBeGreaterThan(symbols);
-  expect(noto).toBeGreaterThan(inter);
+  expect(plex).toBeGreaterThan(symbols);
+  expect(jp).toBeGreaterThan(plex);
   expect(fonts.mono).toContain("LV Symbols");
   expect(fonts.mono).toContain("IBM Plex Mono");
 });

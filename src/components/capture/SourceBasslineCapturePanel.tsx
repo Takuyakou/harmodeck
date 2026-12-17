@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Select, Switch } from "../ui";
 import type { AnalysisSessionVoice } from "../../domain/midi/preAnalysis/types";
 import type { SourceBasslineCaptureAssessment } from "../../domain/sourceBassline";
@@ -11,6 +11,7 @@ export function SourceBasslineCapturePanel({
   optedIn,
   onVoiceChange,
   onOptInChange,
+  children,
 }: {
   voices: readonly AnalysisSessionVoice[];
   selectedVoiceId: string;
@@ -18,6 +19,7 @@ export function SourceBasslineCapturePanel({
   optedIn: boolean;
   onVoiceChange: (voiceId: string) => void;
   onOptInChange: (enabled: boolean) => void;
+  children?: ReactNode;
 }) {
   const id = useId();
   const titleId = `${id}-title`;
@@ -37,7 +39,7 @@ export function SourceBasslineCapturePanel({
       <div className="lv-cw-bassline-body">
         <p id={titleId} className="lv-cw-bassline-title">元のベースラインも保存する</p>
         <p id={subId} className="lv-cw-bassline-sub" data-testid="source-bassline-sub">
-          {available ? "Bass Practice で、この曲のベースを練習できます" : reasonCopy(assessment.reason)}
+          {available ? "Bass Practice で、この曲のベースを練習できます" : sourceBasslineReasonCopy(assessment.reason)}
         </p>
         {voices.length > 1 || available ? (
           <p className="lv-cw-bassline-meta">
@@ -56,16 +58,17 @@ export function SourceBasslineCapturePanel({
             {available ? <span data-testid="source-bassline-summary">{`· ${assessment.noteCount} 音 · ${assessment.bars} 小節`}</span> : null}
           </p>
         ) : null}
+        {children}
       </div>
     </section>
   );
 }
 
-function reasonCopy(reason: SourceBasslineCaptureAssessment["reason"]): string {
+export function sourceBasslineReasonCopy(reason: SourceBasslineCaptureAssessment["reason"]): string {
   if (reason === "select-voice") return "ベースのパートを選んでください";
   if (reason === "voice-ineligible") return "このパートは保存できません。ほかのパートを選んでください";
-  if (reason === "range-ineligible") return "この範囲では保存できません（同じ MIDI の 1〜12 小節まで）";
-  if (reason === "meter-ineligible") return "途中で拍子が変わる曲なので、保存できません";
+  if (reason === "range-ineligible") return "同じ MIDI の中で、小節の頭から終わりまでを 1〜12 小節選んでください";
+  if (reason === "meter-ineligible") return "元のベースラインを保存できるのは、最初から最後まで 4/4 の MIDI です";
   if (reason === "timing-unavailable") return "音の長さを読み取れないため、保存できません";
   if (reason === "empty") return "この範囲にベースの音がありません";
   if (reason === "source-unavailable" || reason === "source-misaligned" || reason === "analysis-unavailable" || reason === "analysis-mismatch") {

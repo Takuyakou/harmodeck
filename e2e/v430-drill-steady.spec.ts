@@ -380,17 +380,19 @@ async function openOneBar(page: Page): Promise<void> {
 }
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }] as const) {
-  test(`V430-FIX2 §3a: ② puts the 今 heading and the first card on one top at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`R6: ② keeps the 今 row above the full-width chart at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(viewport);
     await openEight(page);
     await toStage(page, 2);
-    const heading = (await page.locator(".cd-now-chord").first().locator("small").boundingBox())!;
-    const pill = (await page.getByTestId("cd-chart-pager").boundingBox())!;
-    const card = (await page.locator(".cd-now .cd-chart-card").first().boundingBox())!;
-    expect(Math.abs(heading.y - card.y), `今 ${heading.y} / card ${card.y}`).toBeLessThanOrEqual(2);
-    // The 小節 pill's row and the pager sit under it, not above the card's top.
-    expect(pill.y, `pager top ${pill.y} / card ${card.y}`).toBeGreaterThanOrEqual(heading.y - 0.5);
+    const heading = (await page.locator(".cd-now-chord").first().boundingBox())!;
+    const pill = (await page.locator(".cd-now-bar").boundingBox())!;
+    const chart = (await page.locator(".cd-now .cd-chart").boundingBox())!;
+    const now = (await page.locator(".cd-now").boundingBox())!;
+    expect(chart.y).toBeGreaterThanOrEqual(heading.y + heading.height - 0.5);
+    expect(chart.y).toBeGreaterThanOrEqual(pill.y + pill.height - 0.5);
+    expect(Math.abs(now.width - chart.width), "the chart spans the Now section").toBeLessThanOrEqual(1);
+    await expect(page.locator(".cd-now .cd-chart-card")).toHaveCount(1);
   });
 }
 

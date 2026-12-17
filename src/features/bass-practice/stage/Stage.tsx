@@ -5,6 +5,7 @@ import { SegmentedControl } from "../../../components/ui/controls";
 import { useEchoActive } from "../ui/EchoPracticeFrame";
 import { fretboardPositions } from "../domain/mapping";
 import { STANDARD_BASS_TUNINGS } from "../domain/constants";
+import type { FretboardPosition } from "../domain/types";
 import "./stage.css";
 
 /**
@@ -14,11 +15,15 @@ import "./stage.css";
 
 export type StageStep = 0 | 1 | 2;
 const STEP_NAMES = ["聴く", "弾く", "結果"] as const;
+const StageIdentificationContext = createContext<{ title: string; art: ReactNode } | null>(null);
+export const StageIdentification = StageIdentificationContext.Provider;
 
-export function StageFrame({ step, keys, tone, children, testId, state }: {
+export function StageFrame({ step, keys, footerDetail, tone, children, testId, state, meta }: {
   readonly step: StageStep;
+  readonly meta?: string;
   /** The keys line at the very bottom (「Space 聴く · R 録って弾く」). */
   readonly keys?: string;
+  readonly footerDetail?: ReactNode;
   /** "good" lights the stage green behind a good result; "perfect" lights it brighter. */
   readonly tone?: "good" | "perfect";
   readonly children: ReactNode;
@@ -26,9 +31,14 @@ export function StageFrame({ step, keys, tone, children, testId, state }: {
   /** Mirrors the practice's own state for tests (data-practice-state). */
   readonly state?: string;
 }) {
+  const identity = useContext(StageIdentificationContext);
   return (
     <div className="bp-frame" data-testid={testId} data-practice-state={state} data-stage-step={step}>
       <div className="bp-frame-scroll">
+        {identity ? <header className="bp-identity">
+          {identity.art}
+          <div><h2>{identity.title}</h2>{meta ? <p className="bp-meta">{meta}</p> : null}</div>
+        </header> : null}
         <ol className="bp-steps" aria-label="練習の段階">
           {STEP_NAMES.map((name, index) => (
             <Fragment key={name}>
@@ -39,9 +49,11 @@ export function StageFrame({ step, keys, tone, children, testId, state }: {
             </Fragment>
           ))}
         </ol>
-        <div className="bp-stage" data-tone={tone}>{children}</div>
+        <div className="bp-stage" data-tone={tone}>{!identity && meta ? <p className="bp-meta">{meta}</p> : null}{children}</div>
+        {keys ? <div className="bp-foot" data-detail={footerDetail ? "" : undefined}>
+          {footerDetail ? <>{footerDetail}<span className="bp-foot-keys">{keys}</span></> : keys}
+        </div> : null}
       </div>
-      <div className="bp-foot" aria-hidden={keys ? undefined : true}>{keys ?? ""}</div>
     </div>
   );
 }
@@ -67,6 +79,7 @@ export function StagePlayButton({ playing, label, ...props }: ButtonHTMLAttribut
       {playing
         ? <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="5" y="5" width="12" height="12" rx="2" fill="currentColor" /></svg>
         : <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M8 5.5v15l12-7.5z" fill="currentColor" /></svg>}
+      <span>{label}</span>
     </button>
   );
 }
@@ -80,16 +93,41 @@ export interface LaneNote {
   readonly text?: string;
   /** The small text after it (音名・ms). */
   readonly sub?: string;
+  /** Rhythm timing fits as a whole signed value, or stays in the accessible label and title. */
+  readonly signedTiming?: boolean;
   /** What a screen reader hears for the note. */
   readonly label: string;
+  /** Compact string–fret label for a reference row with a visible key. */
+  readonly compactPosition?: string;
 }
-export interface LaneRow { readonly label: "お手本" | "自分"; readonly notes: readonly LaneNote[]; }
+export interface LaneRow {
+  readonly label: "お手本" | "自分";
+  readonly notes: readonly LaneNote[];
+  readonly fitReference?: boolean;
+  readonly positionLegend?: string;
+}
+
+const COMPACT_JUDGMENT_MARKS: Readonly<Partial<Record<LaneNoteKind, string>>> = {
+  ok: "✓", pitch: "✗", early: "早", late: "遅", miss: "抜", extra: "＋",
+};
+
+function FittingJudgmentLabel({ note, compact }: { readonly note: LaneNote; readonly compact: string }) {
+  const wordMark = note.text && note.text !== compact;
+  return <span className="bp-judgment-label" data-word-mark={wordMark ? "" : undefined}
+    data-signed-timing={note.signedTiming ? "" : undefined} aria-hidden="true">
+    <span className="bp-judgment-wide-mark">{note.text ?? compact}</span>
+    <span className="bp-judgment-compact-mark">{compact}</span>
+    {note.sub ? <small className="bp-judgment-detail"
+      data-detail-size={note.signedTiming ? "signed-timing" : note.sub.endsWith("ms") ? "timing" : /^[A-G]\d$/u.test(note.sub) ? "short" : [...note.sub].length > 3 ? "long" : undefined}
+      data-timing-length={note.signedTiming ? note.sub.length : undefined}>{note.sub}</small> : null}
+  </span>;
+}
 
 /**
  * The lane. Beats are spread over the width; a long phrase scrolls sideways (at least `minBeatPx` a beat).
  * `beatsPerBar` draws the stronger bar lines and the numbers on top (「1 2 3 4」 for one bar, 「1 小節 2 小節」 for more).
  */
-export function StageLane({ lengthBeats, beatsPerBar, rows, playhead, wide, minBeatPx = 40, chords }: {
+export function StageLane({ lengthBeats, beatsPerBar, rows, playhead, wide, minBeatPx = 40, chords, fitJudgmentLabels }: {
   readonly lengthBeats: number;
   readonly beatsPerBar: number;
   readonly rows: readonly LaneRow[];
@@ -98,6 +136,8 @@ export function StageLane({ lengthBeats, beatsPerBar, rows, playhead, wide, minB
   readonly playhead?: number;
   readonly wide?: boolean;
   readonly minBeatPx?: number;
+  /** Judged take: keep complete labels or use a compact mark/full detail fallback. */
+  readonly fitJudgmentLabels?: boolean;
 }) {
   const beats = Math.max(1, lengthBeats);
   const bars = Math.ceil(beats / beatsPerBar);
@@ -123,22 +163,32 @@ export function StageLane({ lengthBeats, beatsPerBar, rows, playhead, wide, minB
           ) : null}
           {rows.map((row) => (
             <div key={row.label} className="bp-lane-row" role="group" aria-label={`${row.label}の段`}>
-              <em>{row.label}</em>
+              <em>{row.label}{row.positionLegend ? <small className="bp-reference-legend">{row.positionLegend}</small> : null}</em>
               <div className="bp-lane-track">
                 {grid.map((beat) => <span key={beat} className="bp-lane-grid" data-bar={beat % beatsPerBar === 0 ? "true" : undefined} style={{ left: percent(beat) }} aria-hidden="true" />)}
                 {row.notes.map((note, index) => {
                   const width = (Math.max(0.12, note.durationBeats) / beats) * 100;
+                  const compact = fitJudgmentLabels && row.label === "自分" ? COMPACT_JUDGMENT_MARKS[note.kind] : undefined;
                   return (
                     <span
                       key={`${index}-${note.startBeat}`}
                       className="bp-note"
                       data-kind={note.kind}
-                      data-narrow={width < 4 ? "true" : undefined}
+                      data-fit-judgment={compact ? "" : undefined}
+                      data-fit-reference={row.fitReference ? "" : undefined}
                       role="img"
                       aria-label={note.label}
                       style={{ left: `calc(${percent(note.startBeat)} + 2px)`, width: `calc(${width}% - 4px)` }}
                     >
-                      {note.text ? <span>{note.text}</span> : null}{note.sub ? <small>{note.sub}</small> : null}
+                      {compact ? <FittingJudgmentLabel note={note} compact={compact} /> : row.fitReference ? (
+                        <span className="bp-reference-detail" aria-hidden="true">
+                          {note.text ? <span className="bp-reference-pitch" data-short={note.text.length <= 2 ? "" : undefined}>{note.text}</span> : null}
+                          {note.sub ? <small className="bp-reference-position">{note.sub}</small> : null}
+                          {note.compactPosition ? <small className="bp-reference-position-compact">{note.compactPosition}</small> : null}
+                        </span>
+                      ) : <>
+                        {note.text ? <span>{note.text}</span> : null}{note.sub ? <small>{note.sub}</small> : null}
+                      </>}
                     </span>
                   );
                 })}
@@ -210,7 +260,15 @@ const VERDICT_WORDS: Readonly<Record<StageVerdict, string>> = { perfect: "全部
  * V430-FIX1b §3-3: the numbers and words, with the verdict band above them. The band appears with the result
  * itself (never added later), so nothing under it moves when it arrives.
  */
-export function StageResultHead({ big, label, facts, verdict }: { readonly big: string; readonly label: string; readonly facts: readonly ResultFact[]; readonly verdict?: StageVerdict }) {
+export function StageResultFacts({ facts }: { readonly facts: readonly ResultFact[] }) {
+  return (
+    <ul className="bp-facts" data-testid="bp-result-facts">
+      {facts.map((fact) => <li key={fact.text}>{fact.tone ? <i data-tone={fact.tone} aria-hidden="true" /> : null}{fact.text}</li>)}
+    </ul>
+  );
+}
+
+export function StageResultHead({ big, label, facts, verdict }: { readonly big: string; readonly label: string; readonly facts?: readonly ResultFact[]; readonly verdict?: StageVerdict }) {
   return (
     <>
       {verdict ? (
@@ -220,9 +278,7 @@ export function StageResultHead({ big, label, facts, verdict }: { readonly big: 
         </p>
       ) : null}
       <p className="bp-big" data-testid="bp-result-big" data-verdict={verdict}><b>{big}</b><span>{label}</span></p>
-      <ul className="bp-facts" data-testid="bp-result-facts">
-        {facts.map((fact) => <li key={fact.text}>{fact.tone ? <i data-tone={fact.tone} aria-hidden="true" /> : null}{fact.text}</li>)}
-      </ul>
+      {facts ? <StageResultFacts facts={facts} /> : null}
     </>
   );
 }
@@ -232,7 +288,8 @@ const RATING_LABELS: Readonly<Record<StageRating, string>> = { again: "もう一
 export const STAGE_RATINGS: readonly StageRating[] = ["again", "hard", "good", "easy"];
 
 /** 「評価」 and the four choices. With a judged take one is chosen already; it can be changed (1–4). */
-export function StageRatingChoice({ value, onChange, prompt }: {
+export function StageRatingChoice({ value, onChange, prompt, disabled = false }: {
+  readonly disabled?: boolean;
   readonly value?: StageRating;
   readonly onChange: (rating: StageRating) => void;
   readonly prompt: string;
@@ -246,6 +303,7 @@ export function StageRatingChoice({ value, onChange, prompt }: {
         options={STAGE_RATINGS.map((rating, index) => ({
           value: rating,
           label: <>{RATING_LABELS[rating]}<span className="sr-only"> ({index + 1})</span></>,
+          disabled,
           data: { "data-review-rating": rating },
         }))}
         onChange={onChange}
@@ -255,17 +313,18 @@ export function StageRatingChoice({ value, onChange, prompt }: {
 }
 
 export interface FretDot { readonly midiNote: number; readonly label: string; readonly tone?: "warn"; }
+export type PlacedFretDot = FretDot & { readonly position: FretboardPosition };
 
 /**
  * A small fretboard (0–12 or the chosen range). Strings top to bottom from the highest; left-handed mirrors it.
- * Each note takes its first playable place inside the range.
+ * Callers that also show a tab guide can supply the very same section placements, even when highlighting a subset.
  */
-export function StageFretboard({ dots, stringCount, fretRange, handedness }: {
-  readonly dots: readonly FretDot[];
+export function StageFretboard({ dots, placedDots, stringCount, fretRange, handedness }: {
   readonly stringCount: 4 | 5;
   readonly fretRange: { readonly min: number; readonly max: number };
   readonly handedness: "right" | "left";
-}) {
+} & ({ readonly dots: readonly FretDot[]; readonly placedDots?: never } |
+     { readonly dots?: never; readonly placedDots: readonly PlacedFretDot[] })) {
   const tuning = STANDARD_BASS_TUNINGS[stringCount];
   const first = Math.max(0, fretRange.min);
   const last = Math.max(first + 4, fretRange.max);
@@ -278,14 +337,22 @@ export function StageFretboard({ dots, stringCount, fretRange, handedness }: {
     const at = (fret - first) / span * 100;
     return `${handedness === "left" ? 100 - at : at}%`;
   };
-  const placed = placeInOneHand(dots, tuning, first, last);
+  let placed = placedDots;
+  if (dots) {
+    const positions = recommendFretPositions(dots.map((dot) => dot.midiNote), tuning, { min: first, max: last });
+    placed = dots.flatMap((dot, index) => {
+      const position = positions[index];
+      return position ? [{ ...dot, position }] : [];
+    });
+  }
+  const shown = placed ?? [];
   const strings = [...tuning.keys()].reverse();
   return (
-    <div className="bp-fret" role="img" aria-label={`指板: ${placed.map((dot) => `${dot.label} ${stringCount - dot.position.stringIndex}弦 ${dot.position.fret}フレット`).join("、")}`} data-testid="bp-fretboard">
+    <div className="bp-fret" role="img" aria-label={`指板: ${shown.map((dot) => `${dot.label} ${stringCount - dot.position.stringIndex}弦 ${dot.position.fret}フレット`).join("、")}`} data-testid="bp-fretboard">
       {strings.map((stringIndex) => (
         <div key={stringIndex} className="bp-fret-string">
           {Array.from({ length: span + 1 }, (_, i) => first + i).map((fret) => <span key={fret} className="bp-fret-wire" data-nut={fret === 0 && first === 0 ? "true" : undefined} style={{ left: wire(fret) }} />)}
-          {placed.filter((dot) => dot.position.stringIndex === stringIndex).map((dot, index) => (
+          {shown.filter((dot) => dot.position.stringIndex === stringIndex).map((dot, index) => (
             <i key={`${dot.label}-${index}`} className="bp-fret-dot" data-tone={dot.tone} style={{ left: x(dot.position.fret) }}>{dot.label}</i>
           ))}
         </div>
@@ -308,21 +375,20 @@ export function StageTools({ children }: { readonly children: ReactNode }) {
 }
 
 /**
- * One place for each note, kept inside one hand: the lowest 5-fret window (from `first`) where every note has a
- * place, then the lowest fret inside it. Notes that fit no common window take their own lowest fret.
+ * Choose the lowest five-fret window that fits the entire section, then the lowest fret inside it.
+ * With no common window each pitch uses its lowest playable fret. Keep indices, even for unplayable notes.
  */
-function placeInOneHand<T extends FretDot>(dots: readonly T[], tuning: readonly number[], first: number, last: number) {
-  const options = dots.map((dot) => fretboardPositions(dot.midiNote, tuning, { min: first, max: last }));
-  for (let low = first; low <= last; low += 1) {
-    const high = low + 4;
-    if (options.every((choices) => choices.some((choice) => choice.fret >= low && choice.fret <= high))) {
-      return dots.map((dot, index) => ({ ...dot, position: [...options[index]].filter((choice) => choice.fret >= low && choice.fret <= high).sort((a, b) => a.fret - b.fret || a.stringIndex - b.stringIndex)[0] }));
-    }
+export function recommendFretPositions(midiNotes: readonly number[], tuning: readonly number[], fretRange: {
+  readonly min: number;
+  readonly max: number;
+}): readonly (FretboardPosition | undefined)[] {
+  const options = midiNotes.map((pitch) => [...fretboardPositions(pitch, tuning, fretRange)]
+    .sort((a, b) => a.fret - b.fret || a.stringIndex - b.stringIndex));
+  for (let low = fretRange.min; low <= fretRange.max; low += 1) {
+    const inHand = options.map((choices) => choices.find((choice) => choice.fret >= low && choice.fret <= low + 4));
+    if (inHand.every((choice) => choice !== undefined)) return inHand;
   }
-  return dots.flatMap((dot, index) => {
-    const position = [...options[index]].sort((a, b) => a.fret - b.fret)[0];
-    return position ? [{ ...dot, position }] : [];
-  });
+  return options.map((choices) => choices[0]);
 }
 
 /** 「C♯2」: a MIDI note spelled with sharps (noteName spells with flats). */

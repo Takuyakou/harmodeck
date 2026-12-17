@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openDojo } from "./helpers/p12";
+import { openDojo,selectDojoCategory } from "./helpers/p12";
 
 /**
  * P20 §3: every kind in §1.2 records on its first card, shows up in 続きから, and reopens at the start of the same
@@ -55,7 +55,7 @@ test("続きから: 定番の進行 records and resumes at the same key and the 
 test("続きから: Jazz records at the changed stage and resumes there", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "midi");
-  await page.getByTestId("home-open-jazz").click();
+  await page.getByTestId("home-standard").getByRole("button",{name:"定番の進行",exact:true}).click(); await selectDojoCategory(page,"jazz-progressions");
   await page.locator("[data-jazz-item]").first().getByTestId("jazz-open").click();
   await expect(page.getByTestId("dojo-jazz")).toBeVisible();
   await page.getByRole("button", { name: /覚えて弾く/ }).first().click();
@@ -74,7 +74,7 @@ test("続きから: Jazz records at the changed stage and resumes there", async 
 test("続きから: Original records and resumes at the same key", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "midi");
-  await page.getByTestId("home-open-original").click();
+  await page.getByTestId("home-standard").getByRole("button",{name:"定番の進行",exact:true}).click(); await selectDojoCategory(page,"original");
   await page.locator(".dojo-original-card").first().getByRole("button", { name: / を練習する$/ }).click();
   await expect(page.getByTestId("dojo-original")).toBeVisible();
   await note(page);
@@ -90,7 +90,7 @@ test("続きから: Original records and resumes at the same key", async ({ page
 test("続きから: 2-5-1 Master records and resumes the same Form and tab", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "midi");
-  await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click();
+  await page.getByRole("button", { name: "2-5-1 Master" }).click();
   await expect(page.getByTestId("master251")).toBeVisible();
   await note(page);
   await page.waitForTimeout(250);

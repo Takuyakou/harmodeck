@@ -202,8 +202,9 @@ test("C11/C12: four widths, axe, the tab order and the bottom line inside the wi
     // C12: the save button is inside the window at the two wide sizes; at all sizes nothing runs sideways.
     const save = await capture.getByTestId("text-progression-save").boundingBox();
     if (size.width >= 1280) expect(save!.y + save!.height).toBeLessThanOrEqual(size.height);
-    // The narrow tabs are still there (P24-05 keeps the P23-17 pane tabs below 899px).
-    if (size.width < 899) await expect(capture.getByRole("tablist", { name: "テキスト作業領域" })).toBeVisible();
+    // R6 keeps both panes on screen down to 720px.
+    if (size.width < 720) await expect(capture.getByRole("tablist", { name: "テキスト作業領域" })).toBeVisible();
+    else await expect(capture.locator(".lv-text-intake-pane:visible")).toHaveCount(2);
   }
 
   // C11: the tab order follows the page: the band, the input, the preview, the chosen card's row, the save line.
@@ -849,7 +850,8 @@ for (const [width, height] of [[1024, 768], [1280, 720], [1440, 900], [1470, 919
     await capture.getByTestId("text-progression-input").fill("| Cm7b5 | Em7 |");
     await capture.getByTestId("text-preview-band").first().click();
     const dock = capture.getByTestId("text-card-dock");
-    await expect(dock).toHaveAttribute("data-presence", "shown");
+    await expect(capture.getByTestId("text-card-dock-slot")).toHaveAttribute("data-open", "true");
+    await vTextSettled(page);
     const heights = new Set<number>();
     for (const shape of ["basic", "shell", "rootless", "triad", "quartal"]) {
       await dock.locator(`[data-shape="${shape}"]`).click();
@@ -881,7 +883,8 @@ test("V16・V17: the three rows' buttons start on one line; 「最初から」 s
   const capture = await vTextOpen(page, 1440, 900);
   await vTextChooseEm7(capture);
   const dock = capture.getByTestId("text-card-dock");
-  await expect(dock).toHaveAttribute("data-presence", "shown");
+  await expect(capture.getByTestId("text-card-dock-slot")).toHaveAttribute("data-open", "true");
+    await vTextSettled(page);
   const lefts = await dock.evaluate((element) => [...element.querySelectorAll<HTMLElement>(".lv-dock-face > [role='group']")]
     .map((group) => Math.round((group.firstElementChild as HTMLElement).getBoundingClientRect().left)));
   expect(new Set(lefts).size, `the rows start at ${lefts.join(", ")}`).toBe(1);
@@ -900,7 +903,8 @@ for (const [width, height] of [[1024, 768], [1440, 900]] as const) {
     const capture = await vTextOpen(page, width, height);
     await vTextChooseEm7(capture);
     const dock = capture.getByTestId("text-card-dock");
-    await expect(dock).toHaveAttribute("data-presence", "shown");
+    await expect(capture.getByTestId("text-card-dock-slot")).toHaveAttribute("data-open", "true");
+    await vTextSettled(page);
     const parts = {
       band: "[data-testid='text-card-dock']", keyboard: "[data-testid='text-dock-keyboard']", right: "[data-testid='text-dock-right']",
       under: "[data-testid='text-dock-under']", preview: "[data-testid='standard-text-preview']", editor: "[data-testid='text-intake-editor']",
@@ -940,74 +944,45 @@ async function vTextFramesAfter(page: Page, start: string, selectors: readonly s
   }, { start, selectors, ms });
 }
 
-test("V14: the band's row grows while the faces above shrink, at the same time (open 220ms, close 140ms)", async ({ page }) => {
+test("R6: right note editor folds in place, preserves selection, and leaves left input unchanged", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const capture = await vTextOpen(page, 1440, 900);
-  const grid = ".lv-text-intake-grid"; const slot = "[data-testid='text-card-dock-slot']"; const closed = "[data-testid='text-card-dock-closed']";
-  await expect(capture.getByTestId("text-card-dock-closed")).toBeVisible();
-  await page.evaluate(() => { document.querySelectorAll<HTMLElement>("[data-testid='text-preview-band']")[2]!.dataset.v14 = "em7"; });
-  const open = await vTextFramesAfter(page, "[data-v14='em7']", [grid, slot, closed], 500);
-  const first = open[0]!; const last = open[open.length - 1]!;
-  // The face does not jump: right after the click the grid is where it was, and grid + band stay one sum.
-  expect(Math.abs(open[1]![0]! - first[0]!), "no instant shrink").toBeLessThan(2);
-  const sums = open.map(([g, s, c]) => g! + s! + c!);
-  expect(Math.max(...sums) - Math.min(...sums), "the grid and the band move together").toBeLessThan(1.5);
-  const between = open.filter(([g]) => g! < first[0]! - 2 && g! > last[0]! + 2);
-  expect(between.length, `frames in between: ${open.map(([g]) => g).join(",")}`).toBeGreaterThanOrEqual(2);
-  console.log(`V14 open grid heights: ${open.map(([g]) => g).join(",")}`);
-  const close = await vTextFramesAfter(page, "[data-testid='text-dock-close']", [grid, slot, closed], 400);
-  const cFirst = close[0]!; const cLast = close[close.length - 1]!;
-  expect(Math.abs(cLast[0]! - first[0]!), "closed again: the grid is back where it was").toBeLessThan(1);
-  expect(close.filter(([g]) => g! > cFirst[0]! + 2 && g! < cLast[0]! - 2).length, `closing frames: ${close.map(([g]) => g).join(",")}`).toBeGreaterThanOrEqual(1);
-  console.log(`V14 close grid heights: ${close.map(([g]) => g).join(",")}`);
-});
-
-test("P26 R4: closing the card band fades its content (90ms) before the place shrinks (140ms), with no jump at the end", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  const capture = await vTextOpen(page, 1440, 900);
-  await expect(capture.getByTestId("text-card-dock-closed")).toBeVisible();
-  await page.evaluate(() => { document.querySelectorAll<HTMLElement>("[data-testid='text-preview-band']")[2]!.dataset.v14 = "em7"; });
-  await page.locator("[data-v14='em7']").click();
-  await expect(capture.getByTestId("text-card-dock")).toBeVisible();
-  await vTextSettled(page);
-  const frames = await page.evaluate(async () => {
-    const out: { t: number; grid: number; slot: number; closed: number; opacity: number | null }[] = [];
-    const h = (selector: string) => Math.round((document.querySelector(selector)?.getBoundingClientRect().height ?? 0) * 10) / 10;
-    const t0 = performance.now();
-    const read = () => {
-      const content = document.querySelector<HTMLElement>("[data-testid='text-card-dock']");
-      out.push({ t: Math.round(performance.now() - t0), grid: h(".lv-text-intake-grid"), slot: h("[data-testid='text-card-dock-slot']"),
-        closed: h("[data-testid='text-card-dock-closed']"), opacity: content ? Number(getComputedStyle(content).opacity) : null });
-    };
-    read();
-    document.querySelector<HTMLElement>("[data-testid='text-dock-close']")!.click();
-    await new Promise<void>((resolve) => {
-      const tick = () => { read(); if (performance.now() - t0 < 450) requestAnimationFrame(tick); else resolve(); };
-      queueMicrotask(tick);
-    });
-    return out;
-  });
-  const log = frames.map((f) => `${f.t}ms:${f.slot}/${f.opacity ?? "-"}/${f.closed}`).join(" ");
-  console.log(`P26 R4 close (slot/opacity/closed): ${log}`);
-  const open = frames[0]!;
-  expect(open.slot, "the band was open").toBeGreaterThan(120);
-  // The place does not move while any of the content is still showing.
-  for (const f of frames.filter((frame) => frame.opacity !== null && frame.opacity > 0.01)) {
-    expect(Math.abs(f.slot - open.slot), `place shrank before the content had gone: ${log}`).toBeLessThan(1);
-  }
-  // The place really shrinks over frames (not in one step), and the faces above take what it gives back, through
-  // the hand-over to the closed line: grid + place + closed line stays one sum.
-  const shrinking = frames.filter((f) => f.slot > 0 && f.slot < open.slot - 2 && f.closed === 0);
-  expect(shrinking.length, `frames while the place shrinks: ${log}`).toBeGreaterThanOrEqual(3);
-  const sums = frames.map((f) => f.grid + f.slot + f.closed);
-  expect(Math.max(...sums) - Math.min(...sums), `no jump at the end: ${log}`).toBeLessThan(1.5);
-  for (let i = 1; i < frames.length; i += 1) {
-    const drop = frames[i - 1]!.slot - frames[i]!.slot;
-    if (frames[i]!.slot > 0) expect(drop, `per-frame drop: ${log}`).toBeLessThan(open.slot / 2);
-  }
-  const last = frames[frames.length - 1]!;
-  expect(last.slot, "the band has gone").toBe(0);
-  expect(last.closed, "the closed line is back").toBeGreaterThan(0);
+  const card = capture.getByTestId("text-preview-band").first();
+  const slot = capture.getByTestId("text-card-dock-slot");
+  const textarea = capture.getByTestId("text-progression-input");
+  const raw = await textarea.inputValue();
+  const dimensions = { editor: "[data-testid='text-intake-editor']", input: "[aria-label='元テキストの入力']" };
+  const before = await vTextBoxes(page, dimensions);
+  const handle = await slot.elementHandle();
+  await card.click();
+  await expect.poll(() => slot.evaluate((node) => getComputedStyle(node).transitionDuration)).toBe("0.24s");
+  await expect.poll(() => slot.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThan(80);
+  vTextExpectSame(before, await vTextBoxes(page, dimensions), "open right note editor");
+  expect(await handle!.evaluate((node) => node === document.querySelector("[data-note-dock]"))).toBe(true);
+  await capture.getByTestId("text-dock-close").click();
+  await expect(card).toBeFocused();
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await expect(slot).toHaveAttribute("inert", "");
+  await expect.poll(() => slot.evaluate((node) => getComputedStyle(node).transitionDuration)).toBe("0.2s");
+  await expect.poll(() => slot.evaluate((node) => node.getBoundingClientRect().height)).toBe(0);
+  const left = capture.getByTestId("text-keyboard-toggle");
+  await left.click();
+  await expect(left).toHaveAttribute("aria-expanded", "true");
+  await expect(slot).toHaveAttribute("data-open", "false");
+  await card.click();
+  await expect(card).toHaveAttribute("aria-expanded", "true");
+  await expect(capture.getByTestId("text-dock-midi")).toBeDisabled();
+  await capture.getByTestId("text-dock-key").first().focus();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeFocused();
+  await expect(left).toHaveAttribute("aria-expanded", "true");
+  await expect(textarea).toHaveValue(raw);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await card.click();
+  await expect(slot).toHaveAttribute("data-open", "true");
+  // The app-wide reduced-motion guard can report 0.01ms; with no property, the drawer cannot animate.
+  await expect(slot).toHaveCSS("transition-property", "none");
+  await expect(slot.locator(".lv-text-note-dock-body")).toHaveCSS("opacity", "1");
 });
 
 test("V14・V20: 「鍵盤で入れる」 rises while the input above shrinks, and its × closes it", async ({ page }) => {

@@ -121,7 +121,7 @@ test("W5: the bar row draws the save range on both screens", async ({ page }) =>
     const cards = workspace.getByTestId("correction-card");
 
     // The card's menu no longer offers the range.
-    await cards.first().click({ button: "right" });
+    await cards.first().click({ button: "right", modifiers: ["Alt"] });
     await expect(page.getByRole("menu")).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "ここから保存する範囲を選ぶ" })).toHaveCount(0);
     await expect(page.getByRole("menuitem", { name: "この小節を保存する範囲にする" })).toHaveCount(0);

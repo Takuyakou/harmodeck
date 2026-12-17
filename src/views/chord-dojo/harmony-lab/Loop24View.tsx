@@ -1,3 +1,4 @@
+import { KeysStudioCover } from "../KeysStudioArt";
 import { loop24FingerLabels } from "./loop24FingerLabels";
 import { tallMarkScale } from "../tallKeyHeight";
 import { useWarmupLayout, WarmupHeader, WarmupProgress, WarmupPhrase, WarmupNext } from "./WarmupLayout";
@@ -17,7 +18,7 @@ import {
   type Loop24Hand, type Loop24Mode, type Loop24Session,
 } from "../../../domain/harmonyLab/loop24";
 import { loopModel } from "./warmupModelPlayback";
-import { WarmupCompleteDialog } from "./WarmupCompleteDialog";
+import { WarmupCompleteDialog, WarmupKeyStamp } from "./WarmupCompleteDialog";
 import { DojoBackButton } from "../DojoBackButton";
 import "./harmonyLab.css";
 import "./warmupLayout.css";
@@ -110,6 +111,7 @@ export function Loop24View(props: Loop24ViewProps) {
   const [wrongText, setWrongText] = useState<string>();
   const [flashCard, setFlashCard] = useState<number>();
   const [flashKey, setFlashKey] = useState<number>();
+  const extraRound = useRef<Set<string>>();
   const [dialog, setDialog] = useState(false);
   const [today, setToday] = useState(localDateKey);
 
@@ -174,13 +176,18 @@ export function Loop24View(props: Loop24ViewProps) {
     if (recordedRef.current === keyId) return;
     recordedRef.current = keyId;
     const before = loop24TodayClearKeys(records, today);
-    if (before.size === 23 && !before.has(keyId)) setDialog(true);
+    const extra = extraRound.current;
+    if (extra) {
+      const wasIncomplete = extra.size < LOOP24_KEYS.length;
+      extra.add(keyId);
+      if (wasIncomplete && extra.size === LOOP24_KEYS.length) setDialog(true);
+    } else if (before.size === 23 && !before.has(keyId)) setDialog(true);
     runtimeHarmonyLabRepository().recordLoop24KeyCompletion({ keyId, sessionId: sessionRef.current.sessionId })
       .then((loaded) => {
         setHarmonyLabFile(loaded);
         onRecordedRef.current?.(loaded);
         setToday(localDateKey());
-        if (loop24TodayClearKeys(loaded.loop24Keys).size === 24 && before.size === 23) setDialog(true);
+        if (!extra && !extraRound.current && loop24TodayClearKeys(loaded.loop24Keys).size === 24 && before.size === 23) setDialog(true);
       })
       .catch(() => setError("記録を保存できませんでした。この画面の記録はそのまま残ります。"));
   }, [records, today]);
@@ -243,14 +250,14 @@ export function Loop24View(props: Loop24ViewProps) {
       <WarmupHeader kind="lp" onBack={props.onBack}
         heading={<>
           <span className="lp-title-bar" aria-hidden="true" />
-          <h1>24調ループ</h1>
+          <h1><KeysStudioCover family="lab" /> 24調ループ</h1>
           <span className="lp-modenote">{session.mode === "learn" ? "覚える · この調をくり返します（記録なし）" : "まわす · 止まらずに次の調へ"}</span>
         </>}
         restart={() => restart()}>
         <SegmentedControl size="compact" label="モード" options={modeOptions} value={mode} onChange={(value) => { setMode(value); restart({ mode: value }); }} />
         <SegmentedControl size="compact" label="手" options={handOptions} value={hand} onChange={(value) => { setHand(value); restart({ hand: value }); }} />
         <button type="button" className="hl-toggle lp-toggle" data-testid="lp-guide" aria-pressed={guide} onClick={() => setGuide((on) => !on)}>ガイド {guide ? "ON" : "OFF"}</button>
-        <button type="button" className="hl-toggle lp-toggle" data-testid="lp-fingering" aria-pressed={fingering} onClick={() => setFingering((on) => !on)}>運指 {fingering ? "ON" : "OFF"}</button>
+        <button type="button" className="hl-toggle lp-toggle" data-testid="lp-fingering" disabled={!guide} aria-pressed={guide && fingering} onClick={() => setFingering((on) => !on)}>運指 {guide && fingering ? "ON" : "OFF"}</button>
       </WarmupHeader>
       <div className="lp-track" role="group" aria-label="24の調">
         {LOOP24_KEYS.map((item, index) => {
@@ -266,7 +273,7 @@ export function Loop24View(props: Loop24ViewProps) {
             aria-pressed={index === session.keyIndex}
             aria-label={`${loop24LongKeyName(item)}${cleared ? "・今日クリア" : ""}${index === session.keyIndex ? "・今日の調" : ""}`}
             onClick={() => restart({ keyIndex: index })}
-          >{loop24ShortKeyName(item)}</button>;
+          >{loop24ShortKeyName(item)}{flashKey === index && session.mode === "loop" ? <WarmupKeyStamp /> : null}</button>;
         })}
       </div>
       {!props.connected ? <MidiRequiredNotice view={props.midiView} compact description="実技判定と記録には MIDI 接続が必要です。試聴と確認はこのまま使えます。" /> : null}
@@ -338,7 +345,7 @@ export function Loop24View(props: Loop24ViewProps) {
         </div>
         <div data-key-bed>
           <PracticeKeyboard
-            appearance="dojo"
+            appearance="dojo" studioGuideFill
             hideLegend
             compactSummary
             octaveConvention="scientific"
@@ -366,13 +373,12 @@ export function Loop24View(props: Loop24ViewProps) {
 
       {dialog ? <WarmupCompleteDialog
         kind="loop24"
-        title="今日、24 の調を全部まわりました"
-        heading="24 調"
-        count={768}
+        count={LOOP24_KEYS.reduce((total, item) => total + loop24Offsets(item).reduce((subtotal, beat) => subtotal + beat.length, 0), 0)}
         unit="音"
-        items={LOOP24_KEYS.map((item) => ({ label: loop24ShortKeyName(item), minor: item.tonality === "minor" }))}
+        summary={`${loop24Offsets(key).length} 拍 × ${loop24Offsets(key)[0]!.length} 音 × ${LOOP24_KEYS.length} 調`}
+        entries={LOOP24_KEYS.map((item) => ({ label: loop24ShortKeyName(item), minor: item.tonality === "minor" }))}
         onClose={() => setDialog(false)}
-        onAgain={() => { setDialog(false); restart({ keyIndex: 0, mode: "loop" }); }}
+        onAgain={() => { extraRound.current = new Set(); setDialog(false); restart({ keyIndex: 0, mode: "loop" }); }}
         onNext={() => { setDialog(false); props.onBack(); }}
       /> : null}
     </section>

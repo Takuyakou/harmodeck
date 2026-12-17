@@ -2,7 +2,7 @@ import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {emptyStore,emptyItem,type DojoStore} from '../src/domain/chordDojo/store';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,selectDojoCategory,type MidiControl} from './helpers/p12';
 import {settlePaint} from './helpers/settle';
 
 /** P12.4-03: a long progression (8 bars or more) is played through in a chosen key; it never goes on to another key by itself. */
@@ -28,17 +28,21 @@ test.describe('the list',()=>{
  test('short progressions keep the random key; 9 chords and more do not (they choose their key on the card)',async({page})=>{
   await openDojo(page);
   await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+  await selectDojoCategory(page,'jazz');
   await expect(card(page,'バックドア')).toHaveCount(0);
-  await expect(card(page,'カノン進行').getByTestId('dojo-ownkey')).toHaveCount(0);
-  await expect(card(page,'下降ベース').getByTestId('dojo-ownkey')).toHaveCount(0);
+  await expect(card(page,'iv–♭VII7–I')).toBeVisible();
   await page.getByTestId('dojo-random-toggle').click();
   // P12.5-01: the rule is the number of chords (9 or more). The 8-chord canon has its random key again.
-  for(const title of ['王道進行','下降ベース','カノン進行']){
+  for(const [category,title] of [['jpop','王道進行'],['jazz','下降ベース'],['jpop','カノン進行']] as const){
+   await selectDojoCategory(page,category);
+   await expect(card(page,title)).toBeVisible();
+   await expect(card(page,title).getByTestId('dojo-ownkey')).toHaveCount(0);
    await card(page,title).getByRole('button',{name:/ を練習する$/}).click();
    await expect(page.locator('[data-dojo-screen=endless]'),title).toBeVisible();
    await page.keyboard.press('Escape');
    await expect(card(page,title)).toBeVisible();
   }
+  await selectDojoCategory(page,'jazz-form');
   for(const title of ['ジャズブルース','マイナーブルース','リズムチェンジ A']){
    await expect(card(page,title).getByRole('button', { name: / を練習する$/ }),title).toHaveCount(1);
    await expect(card(page,title).getByTestId('dojo-ownkey'),title).toHaveCount(1);
@@ -51,17 +55,19 @@ test.describe('the list',()=>{
  test('the jazz forms offer six keys, F B♭ E♭ A♭ C G, and show a six-key table',async({page})=>{
   await openDojo(page);
   await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+  await selectDojoCategory(page,'jazz-form');
   const blues=card(page,'ジャズブルース');
   await expect(blues.getByLabel('ジャズブルースのキー').locator('option')).toHaveText(['F','B♭','E♭','A♭','C','G']);
   await expect(blues.locator('.dojo-keys')).toHaveAttribute('data-keys','6');
   await expect(blues.locator('.dojo-key-status')).toHaveCount(6);
-  await expect(page.getByLabel('定番のキー').locator('option')).toHaveCount(12);
+  await expect(page.getByRole('group',{name:'定番のキー'}).getByRole('radio')).toHaveCount(12);
  });
 
  test('おまかせ picks a key with no record yet; with every key recorded it picks from all six',async({page})=>{
   const data=emptyStore();data.progressions['builtin:jf-jazz-blues:1']={...emptyItem(),state:'provisional',provisionalAt:'2026-09-01T00:00:00.000Z',keys:Object.fromEntries([5,10,3].map(k=>[String(k),{lastSec:5,bestSec:5,lastAt:'2026-09-01T00:00:00.000Z'}]))};
   await seeded(page,data);
   await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+  await selectDojoCategory(page,'jazz-form');
   const blues=card(page,'ジャズブルース');
   const picked=new Set<string>();
   for(let i=0;i<12;i+=1){await blues.getByTestId('dojo-omakase').click();picked.add(await blues.getByLabel('ジャズブルースのキー').inputValue());}
@@ -73,6 +79,7 @@ test.describe('the list',()=>{
 async function startFromList(page:Page,title:string,key:number){
  await openDojo(page);
  await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+ await selectDojoCategory(page,'jazz-form');
  const target=card(page,title);
  await target.getByLabel(`${title}のキー`).selectOption(String(key));
  await target.getByRole('button', { name: / を練習する$/ }).click();

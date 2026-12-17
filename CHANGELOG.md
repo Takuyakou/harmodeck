@@ -1,5 +1,12 @@
 # Changelog
 
+## 5.0.0 - 2026-12-17
+
+- **Redesign**: every screen was redrawn. Home picks songs and practice from records and sleeves; the Deck list, Chord Dojo, Harmony Lab, Voicing Loop and Bass Practice were reworked; four colour schemes (Moss, Mono, Rose, Paper); on narrow windows the top menu turns into icons; new app icon and installer images.
+- **Song Practice**: open or drop a MIDI file, assign the left and right parts and choose the bars. おまかせ listens, checks each hand, then plays both; 手動 lets you choose the hand and speed. Staff, falling roll and keyboard show fingering suggestions (not scored); 楽譜を開く shows the score alone and follows playback.
+- **Controls**: the MIDI input display and the preview/stop controls were tidied.
+- **Data**: v4.5.0 data opens as-is (no `fileVersion` change). Two new storage keys: `loop-vault:app-skin:v1` (colour scheme) and `loop-vault:vault-folder-order:v1` (Deck folder order). See [release notes](docs/release/v5.0.0/release-notes.md).
+
 ## 4.5.0 - 2026-12-13
 
 - **Harmony Lab**: the ten-triad and 24-key loop models play legato at the common BPM (the button turns into stop, and the sounding keys and card light together); the card rows slide in when the key changes; the keyboard matches the circle of fifths' size, with the chord (beat), note names and both hands' fingering just above it; listening to a card keeps the practice position and shows the two apart; the 24-key loop's keys show large finger numbers in the hand's colour, one number for a repeated finger on the same key; the menu's 前回のつづき is the shared 続きから band (Enter continues), the three key rows share one size and position, and the 24-key loop's corner reads 今日の1キー.

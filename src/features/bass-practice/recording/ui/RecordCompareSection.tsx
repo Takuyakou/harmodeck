@@ -24,10 +24,19 @@ import type { PersistentRecordingTakeRepository } from "../application/recording
  * Take forces an explicit hear-or-skip choice (contract 01).
  */
 
-export interface MidiRecordingCommands { start(): void; stop(): void; playTake(): void; playOverlay(): void; keep(): void; }
+interface PlaybackLifecycle { started(): void; stopped(): void; }
+
+export interface MidiRecordingCommands {
+  start(): void;
+  stop(): void;
+  playTake(lifecycle: PlaybackLifecycle): void;
+  playOverlay(lifecycle: PlaybackLifecycle): void;
+  stopPlayback(): void;
+  keep(): void;
+}
 
 export interface RecordCompareSectionProps {
-  readonly midiRecording?: { statusText?: string; durationMs: number; startOffsetMs?: () => number; commands: MutableRefObject<MidiRecordingCommands | null>; onCompleted: (take: RecordingTake) => void; onCanceled: () => void; onCountIn?: () => void; };
+  readonly midiRecording?: { statusText?: string; durationMs: number; startOffsetMs?: () => number; commands: MutableRefObject<MidiRecordingCommands | null>; onCompleted: (take: RecordingTake) => void; onCanceled: () => void; onCountIn?: () => void; onPreparationFailed?: () => void; };
   readonly mode: "degree" | "rhythm" | "bassline" | "root-motion" | "midi-bassline";
   /**
    * P23-62: "none" draws nothing — the practice stage owns every control and reads the recorder through
@@ -147,6 +156,7 @@ export function RecordCompareSection({
   const overlayGeneration = useRef(0);
   const enablingRef = useRef(false);
   const activePlaybackRef = useRef<PlaybackHandle | null>(null);
+  const judgedPlaybackRef = useRef<PlaybackLifecycle | null>(null);
   const midiTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const midiRef = useRef(midiRecording); midiRef.current = midiRecording;
   const [inputLevel, setInputLevel] = useState(0);
@@ -164,8 +174,17 @@ export function RecordCompareSection({
 
   const stopPlayback = () => {
     overlayGeneration.current += 1;
-    activePlaybackRef.current?.stop();
+    const judgedRequest = judgedPlaybackRef.current;
+    judgedPlaybackRef.current = null;
+    const handle = activePlaybackRef.current;
     activePlaybackRef.current = null;
+    handle?.stop();
+    if (judged) {
+      // Read the live reducer rather than the pre-prepare or pre-switch render.
+      session.endPlaybackIfActive();
+      judgedRequest?.stopped();
+      return;
+    }
     // V434-R1 H-40: a second play press (or keeping while playing) must end the state, not throw.
     const playing = session.state?.status;
     if (playing === "playing-target" || playing === "playing-take") session.playbackEnded();
@@ -241,18 +260,12 @@ export function RecordCompareSection({
         }
         if (status === "recorded" || status === "saved") session.retake(); if (!optedIn) { setOptedIn(true); enablingRef.current = true; void session.enable().then(next => { if (next?.status === "ready") beginRecordingFlow(); }).catch(() => undefined).finally(() => { enablingRef.current = false; }); } else if (sessionStatus === "ready" || sessionStatus === "recorded" || sessionStatus === "saved") beginRecordingFlow(); },
       stop: () => { cancelCountIn(); stopRecording(); midiRef.current?.onCanceled(); },
-      playTake: hearTake,
-      playOverlay: () => {
-        const take = session.currentTake(); if (!take || !targetPlayer || controlsLocked) return;
-        notifyPlaybackStart(); stopPlayback(); const generation = overlayGeneration.current;
-        void (async () => {
-          if (targetPlayer.prepare && !(await targetPlayer.prepare())) return;
-          if (generation !== overlayGeneration.current) return;
-          const target = targetPlayer.play(() => undefined);
-          const own = playerRef.current.play(take, () => { target.stop(); session.playbackEnded(); }, target.audioDelayMs);
-          session.playTake(); activePlaybackRef.current = { stop() { own.stop(); target.stop(); } };
-        })().catch(() => { if (generation === overlayGeneration.current) session.playbackEnded(); });
+      playTake: (lifecycle) => startJudgedPlayback(lifecycle),
+      playOverlay: (lifecycle) => {
+        if (!targetPlayer) { lifecycle.stopped(); return; }
+        startJudgedPlayback(lifecycle, targetPlayer);
       },
+      stopPlayback,
       keep: () => { stopPlayback(); void session.keep({ practiceSessionId:practiceSessionId??"midi-bass", exerciseSignature:resetKey??"midi-bass",mode,inputDeviceName:"Input",playedBackBeforeReview:session.state?.heardTake??false }).then((reference)=>{ if (reference) onTakeKept?.(reference); }).catch(()=>undefined); },
     };
     return () => { midiRecording.commands.current = null; };
@@ -283,10 +296,13 @@ export function RecordCompareSection({
       } catch {
         prepared = false;
       }
-      if (!prepared || recordingGenerationRef.current !== generation) {
+      // Stop and unmount already cleaned up their generation. An old promise must not clear a new attempt.
+      if (recordingGenerationRef.current !== generation) return;
+      if (!prepared) {
         stopRecordingAccompaniment();
         setPreparingRecording(false);
         setRecordingActivity(false);
+        midiRef.current?.onPreparationFailed?.();
         return;
       }
       try {
@@ -371,6 +387,41 @@ export function RecordCompareSection({
     void session.stop().catch(() => {
       setRecordingActivity(false);
     });
+  };
+
+  // The headless practice controls own exactly one request, even before the
+  // overlay's sound is prepared. An old end event cannot clear a new request.
+  const startJudgedPlayback = (lifecycle: PlaybackLifecycle, overlay?: TargetPlayer) => {
+    const take = session.currentTake();
+    if (!take || controlsLocked) { lifecycle.stopped(); return; }
+    stopPlayback();
+    notifyPlaybackStart();
+    judgedPlaybackRef.current = lifecycle;
+    const current = () => judgedPlaybackRef.current === lifecycle;
+    const finish = () => { if (current()) stopPlayback(); };
+    const play = () => {
+      if (!current()) return;
+      try {
+        const target = overlay?.play(() => undefined);
+        // Install the target's stop handle before starting the blob so even a
+        // synchronous failure or test callback releases the prepared audio.
+        activePlaybackRef.current = target ?? null;
+        session.playTake();
+        const own = playerRef.current.play(take, finish, target?.audioDelayMs, () => {
+          if (current()) lifecycle.started();
+        });
+        if (!current()) { own.stop(); return; }
+        activePlaybackRef.current = { stop() { own.stop(); target?.stop(); } };
+      } catch {
+        finish();
+      }
+    };
+    if (overlay?.prepare) {
+      void (async () => {
+        if (await overlay.prepare?.()) play();
+        else finish();
+      })().catch(finish);
+    } else play();
   };
 
   const hearTarget = () => {

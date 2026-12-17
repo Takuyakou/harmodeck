@@ -55,7 +55,7 @@ export function useRoomyStage(fitKey: string): boolean {
  * the keyboard can take it. When something later grows (a second row of cards, a banner) `extra` gives the room back
  * first; only when it is used up does the stage return to its compact sizes.
  */
-export function useStageFit(fitKey: string, maxExtra: number): { readonly roomy: boolean; readonly extra: number } {
+export function useStageFit(fitKey: string, maxExtra: number, watchLateLayout = false): { readonly roomy: boolean; readonly extra: number } {
   const [windowSize, setWindowSize] = useState(() => (typeof window === "undefined" ? { w: 0, h: 0 } : { w: window.innerWidth, h: window.innerHeight }));
   const [fits, setFits] = useState(true);
   const [extra, setExtra] = useState(0);
@@ -86,5 +86,25 @@ export function useStageFit(fitKey: string, maxExtra: number): { readonly roomy:
     const spare = Math.floor(main.getBoundingClientRect().bottom - padding - end.getBoundingClientRect().bottom) - 6;
     if (spare >= 8) setExtra(Math.min(maxExtra, extra + spare));
   });
+  // On the wide Master score desk, a changed range can resize the SVG after this layout effect.
+  // Observe only that opt-in layout and give excess space back using the same shrink/fallback
+  // rules; never expand in the observer, so toggling the score does not create a size loop.
+  useLayoutEffect(() => {
+    if (!watchLateLayout || !tall || !fits || typeof ResizeObserver === "undefined") return;
+    const main = document.getElementById("main-content");
+    const end = main?.querySelector("[data-stage-fit-end]");
+    if (!main || !end) return;
+    const observer = new ResizeObserver(() => {
+      const over = main.scrollHeight - main.clientHeight;
+      if (over <= 1) return;
+      locked.current = true;
+      if (extra > 0) setExtra(Math.max(0, extra - over));
+      else setFits(false);
+    });
+    observer.observe(main);
+    observer.observe(end);
+    if (end.parentElement) observer.observe(end.parentElement);
+    return () => observer.disconnect();
+  }, [watchLateLayout, tall, fits, extra, fitKey, windowSize.w, windowSize.h]);
   return { roomy: tall && fits, extra: tall && fits ? extra : 0 };
 }

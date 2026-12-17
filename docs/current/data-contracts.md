@@ -102,6 +102,8 @@ Vault は `loopvault/txt-jazz-v3/data.json`(Tauri の AppData)に 1 ファイル
 | `loop-vault:dojo-recent:v1` | 「続きから」の 3 件 `{version:1,entries}` | `src/views/chord-dojo/dojoRecent.ts:15` |
 | `loop-vault:practice-opens:v1` | 進行を練習で開いた回数(14 日・500 件まで)`{version:1,opens}` | `src/views/home/practiceOpens.ts:8` |
 | `loop-vault:today-loop:v1` | 今日のループ `{version:1,shown,picks}` | `src/views/home/todayLoop.ts:4` |
+| `loop-vault:app-skin:v1` | 画面の配色 `"moss"`/`"mono"`/`"rose"`/`"paper"`(v5.0.0 から) | `src/components/shell/appSkin.ts:2` |
+| `loop-vault:vault-folder-order:v1` | Deck のフォルダの並び順。フォルダ ID の JSON 配列(Vault のファイル・書き出し・バックアップには入らない。v5.0.0 から) | `src/views/vault/folderOrder.ts:3` |
 | `loop-vault:voicing-loop-last:v1` | Voicing Loop の最後の練習 `{version:1,reference,at}` | `src/voicingPractice/lastPractice.ts:7` |
 | `loop-vault:voicing-loop-recents:v1` | 最近練習した進行 5 件 `{version:1,references}` | `src/voicingPractice/recentProgressions.ts:5` |
 | `loop-vault:voicing-loop-source:v1` | 音の出どころの記憶 `{version:1,entries}` | `src/voicingPractice/sourcePreference.ts:22` |

@@ -741,7 +741,7 @@ export function GuidedPracticeView({ material, progressions, onExit, onChangeMat
       : null}
     <div className="dojo-keyboard" style={{ "--target-keyboard-width": "760px" } as CSSProperties}>
       <div className="dojo-keyboard-head"><b>鍵盤</b><span><i className="dojo-held-swatch" />押している音</span>{snapshot ? <span><i className="dojo-answer-swatch" />答え</span> : null}</div>
-      <PracticeKeyboard appearance="dojo" hideLegend compactSummary octaveConvention="scientific"
+      <PracticeKeyboard appearance="dojo" studioGuideFill hideLegend compactSummary octaveConvention="scientific"
         range={answerKeyboardRange(snapshot ? card.notes : [], Boolean(snapshot))}
         guideNotes={snapshot?.midiNotes ?? []}
         allowedPitchClasses={snapshot?.midiNotes.map(pc) ?? []}

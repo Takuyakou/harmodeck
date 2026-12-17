@@ -4,14 +4,34 @@ import type {Task} from '../../domain/chordDojo/store';
 import {describeBlockMemo} from '../captureLabels';
 import {progressionInRange} from '../../domain/chordDojo/recordScope';
 import {CardHeading} from './PracticeFrame';
+import {savedDojoPreview,useDojoListAudition} from './dojoListAudition';
 
 interface Props {progressions:VaultProgression[];stateLabel:(key:string)=>string;themeBusy:boolean;onPractice:(task:Task)=>void;onTheme:(task:Task)=>void;}
 export function SavedProgressionList(props:Props){
- return <div className="dojo-list dojo-saved-list">{props.progressions.map(p=><SavedProgressionCard key={p.key} progression={p} {...props}/>)}</div>;
+ const audition=useDojoListAudition();
+ return <>
+  {audition.failed?<p role="status">試聴を再生できませんでした。</p>:null}
+  <div className="dojo-list dojo-saved-list dojo-r6-track-list">{props.progressions.map(p=><SavedProgressionCard key={p.key} progression={p}
+    listening={audition.isActive(p.key)} onListen={()=>audition.play(p.key,savedDojoPreview(p))} {...props}/>)}</div>
+ </>;
 }
-function SavedProgressionCard({progression:p,stateLabel,themeBusy,onPractice,onTheme}:Props&{progression:VaultProgression}){
+function secondarySectionName(label:string|undefined,title:string,from:number,to:number){
+ const name=label?.trim();
+ if(!name||name===title)return undefined;
+ const duplicateRange=(value:string)=>{
+  const normalized=value.replace(/\s/g,'').replace(/[～–-]/g,'〜');
+  return [`${from}〜${to}小節`,`保存内${from}〜${to}小節`,`${to-from+1}小節`,`全${to-from+1}小節`].includes(normalized);
+ };
+ if(duplicateRange(name))return undefined;
+ const trailing=name.match(/^(.*?)[（(]([^（）()]+)[）)]$/);
+ const section=trailing&&duplicateRange(trailing[2])?trailing[1].trim():name;
+ return section&&section!==title?section:undefined;
+}
+function SavedProgressionCard({progression:p,stateLabel,themeBusy,onPractice,onTheme,onListen,listening}:Props&{progression:VaultProgression;onListen:()=>void;listening:boolean}){
  const id=useId(),[expanded,setExpanded]=useState(false);
  const from=p.range?.startBar??1,to=p.range?.endBar??Math.max(1,...p.chordBars);
+ const title=p.songTitle||p.displayName?.trim()||p.name;
+ const sectionName=secondarySectionName(p.savedSectionName,title,from,to);
  const [start,setStart]=useState(String(from)),[end,setEnd]=useState(String(to));
  const a=Number(start),b=Number(end);
  const reason=!start||!end||!Number.isInteger(a)||!Number.isInteger(b)?'開始・終了小節を整数で入力してください。':a<from||b>to||a>to||b<from?`${from}〜${to}小節の範囲で指定してください。`:a>b?'開始小節は終了小節以下にしてください。':!progressionInRange(p,{startBar:a,endBar:b}).length?'この区間には練習できるコードがありません。':undefined;
@@ -19,10 +39,10 @@ function SavedProgressionCard({progression:p,stateLabel,themeBusy,onPractice,onT
  const themeReason=themeBusy?'今日のレッスンを終了すると選べます。':undefined;
  return <article className="dojo-card dojo-saved-card dojo-card-whole">
   {/* P22-01 §3-2: the name is the primary (still named 「全体を練習する」), widened to the whole card. */}
-  <CardHeading className="dojo-saved-title" name={p.displayName??p.name} label="全体を練習する" focusKey={`practice:${p.key}`} onPress={()=>onPractice(task)}/>
-  <p className="dojo-saved-size">全{to-from+1}小節 <span>・ 自分の進行</span></p>
+  <CardHeading className="dojo-saved-title" name={title} label="全体を練習する" focusKey={`practice:${p.key}`} onPress={()=>onPractice(task)}/>
+  <p className="dojo-saved-size">{sectionName?<><span className="dojo-saved-section">{sectionName}</span>{' ・ '}</>:null}全{to-from+1}小節 <span>・ 自分の進行</span></p>
   <p className="dojo-saved-state">練習状況：<span className="dojo-badge">{stateLabel(p.key)}</span></p>
-  <div className="dojo-saved-secondary"><button type="button" aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(!expanded)}>区間を選んで練習</button><details className="dojo-saved-details"><summary>詳細</summary><div>
+  <div className="dojo-saved-secondary"><button type="button" aria-label={`${p.displayName??p.name}を試聴`} aria-pressed={listening} onClick={onListen}>{listening?'止める':'試聴'}</button><button type="button" aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(!expanded)}>区間を選んで練習</button><details className="dojo-saved-details"><summary>詳細</summary><div>
    <p>進行名：{p.displayName??p.name}</p>
    <p>保存した進行：全{to-from+1}小節（保存内{from}〜{to}小節）</p>
    {p.sourceBarRange?<p>{p.sourceIsMidi?'元MIDI':'元の座標'}：{p.sourceBarRange.startBar}〜{p.sourceBarRange.endBar}小節</p>:null}

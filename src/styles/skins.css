@@ -1,0 +1,178 @@
+/* The adopted palettes. Piano black/white notes and the left/right hand tokens are independent. */
+:root[data-app-skin="mono"] {
+  --lv-bg: #1d1c1f;
+  --lv-text: #f4f0eb;
+  --lv-accent: #f1eae3;
+  --lv-line: #3b393c;
+  --lv-text-secondary: #bbb6b5;
+  --lv-text-on-accent: #211e20;
+  --lv-skin-black: #111012;
+}
+
+:root[data-app-skin="rose"] {
+  --lv-bg: #251f25;
+  --lv-text: #f7eeee;
+  --lv-accent: #e8bacb;
+  --lv-line: #463940;
+  --lv-text-secondary: #c7b9c0;
+  --lv-text-on-accent: #32232b;
+  --lv-skin-black: #151015;
+}
+
+:root[data-app-skin="paper"] {
+  color-scheme: light;
+  --lv-bg: #f4efe5;
+  --lv-text: #262422;
+  --lv-accent: #355942;
+  --lv-line: #ccc4b8;
+  --lv-text-secondary: #635d55;
+  --lv-text-on-accent: #f4efe5;
+  --lv-skin-black: #fffaf2;
+  --lv-focus: #254c3e;
+  --lv-info: #20576d;
+  --lv-info-soft: #e1edf0;
+  --lv-success: #266242;
+  --lv-success-soft: #e1ecdf;
+  --lv-warning: #754a13;
+  --lv-warning-soft: #f0e5ce;
+  --lv-danger: #9a3443;
+  --lv-danger-strong: #862937;
+  --lv-danger-soft: #f5e2e5;
+  --lv-stop-bg: var(--lv-danger-soft);
+  --lv-stop-hover: color-mix(in srgb, var(--lv-danger-soft) 80%, var(--lv-bg));
+  --lv-stop-ink: var(--lv-danger);
+  --lv-stop-border: var(--lv-danger);
+  --lv-record: #795415;
+  --lv-record-soft: #f0e5ce;
+  --lv-practice-bass: var(--lv-accent);
+  --lv-practice-bass-soft: var(--lv-accent-soft);
+  --lv-practice-drill: var(--lv-accent);
+  --lv-practice-drill-soft: var(--lv-accent-soft);
+  --lv-accent-secondary: #50449d;
+  --lv-accent-secondary-soft: #eae5f3;
+  --lv-fn-t: #235689;
+  --lv-fn-sd: #766014;
+  --lv-fn-sdm: #775522;
+  --lv-fn-d: #9a3443;
+  --lv-text-muted: #635d55;
+  --lv-border-strong: #81786b;
+  --lv-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 65%), 0 8px 24px rgb(28 24 17 / 10%);
+  --lv-float-shadow: 0 10px 30px rgb(28 24 17 / 23%), 0 0 0 1px var(--lv-line);
+  --lv-modal-shadow: 0 24px 70px rgb(28 24 17 / 30%), 0 0 0 1px var(--lv-line);
+  --lv-primary-glow: 0 4px 14px rgb(53 89 66 / 18%);
+  --lv-primary-glow-hover: 0 7px 20px rgb(53 89 66 / 28%);
+  --lv-legacy-ink: var(--lv-text);
+  --lv-legacy-accent-ink: var(--lv-accent);
+  --lv-legacy-on-accent: var(--lv-text-on-accent);
+}
+
+/* Derive the planes and control colors together, so a pane never uses light text on a light surface. */
+:root[data-app-skin]:not([data-app-skin="moss"]) {
+  --lv-bg-subtle: color-mix(in srgb, var(--lv-bg) 93%, var(--lv-skin-black));
+  --lv-sidebar: var(--lv-bg-subtle);
+  --lv-topbar: var(--lv-bg-subtle);
+  --lv-surface: color-mix(in srgb, var(--lv-bg) 82%, var(--lv-skin-black));
+  --lv-surface-raised: color-mix(in srgb, var(--lv-bg) 58%, var(--lv-skin-black));
+  --lv-surface-overlay: color-mix(in srgb, var(--lv-bg) 35%, var(--lv-skin-black));
+  --lv-border: var(--lv-line);
+  --lv-well: var(--lv-skin-black);
+  --lv-well-hover: color-mix(in srgb, var(--lv-bg) 87%, var(--lv-accent));
+  --lv-accent-strong: var(--lv-accent);
+  --lv-accent-soft: color-mix(in srgb, var(--lv-bg) 88%, var(--lv-accent));
+  --lv-bpm-active-text: var(--lv-accent);
+  --lv-toast-surface: var(--lv-surface-overlay);
+  --lv-toast-border: var(--lv-line);
+  --lv-primary-bg: var(--lv-accent);
+  --lv-primary-hover-bg: var(--lv-accent-soft);
+  --lv-primary-hover-text: var(--lv-text);
+  --lv-bg-glow: radial-gradient(700px 320px at 85% -20%, var(--lv-accent-soft), transparent 60%);
+}
+
+:root:is([data-app-skin="mono"], [data-app-skin="rose"]) {
+  --lv-focus: var(--lv-accent);
+  --lv-text-muted: var(--lv-text-secondary);
+  --lv-border-strong: color-mix(in srgb, var(--lv-text-secondary) 52%, var(--lv-bg));
+  --lv-legacy-accent-ink: var(--lv-accent);
+}
+
+:root[data-app-skin]:not([data-app-skin="moss"]) .dojo {
+  --dojo-bg: var(--lv-bg);
+  --dojo-bg-2: var(--lv-bg-subtle);
+  --dojo-surface: var(--lv-surface);
+  --dojo-raised: var(--lv-surface-raised);
+  --dojo-border: var(--lv-border);
+  --dojo-border-strong: var(--lv-border-strong);
+  --dojo-accent: var(--lv-accent);
+  --dojo-accent-soft: var(--lv-accent-soft);
+  --dojo-muted: var(--lv-text-muted);
+  --dojo-secondary: var(--lv-text-secondary);
+  --dojo-warn: var(--lv-warning);
+  --dojo-warn-soft: var(--lv-warning-soft);
+}
+
+:root[data-app-skin] {
+  --lv-legacy-ink: var(--lv-text);
+  --lv-legacy-accent-ink: var(--lv-accent);
+  --lv-legacy-on-accent: var(--lv-text-on-accent);
+  --lv-legacy-ground: var(--lv-bg);
+  --lv-legacy-subtle: var(--lv-bg-subtle);
+  --lv-legacy-plane: var(--lv-surface);
+  --lv-legacy-raised: var(--lv-surface-raised);
+  --lv-legacy-accent-plane: var(--lv-accent-soft);
+  --lv-legacy-accent-fill: var(--lv-accent);
+  --lv-legacy-warning-plane: var(--lv-warning-soft);
+  --lv-legacy-danger-plane: var(--lv-danger-soft);
+  --lv-legacy-success-plane: var(--lv-success-soft);
+}
+:root[data-app-skin] {
+  --lv-legacy-secondary: var(--lv-text-secondary);
+  --lv-legacy-muted: var(--lv-text-muted);
+  --lv-legacy-danger-ink: var(--lv-danger);
+  --lv-legacy-success-ink: var(--lv-success);
+}
+
+:root[data-app-skin]:not([data-app-skin="moss"]) {
+  --lv-segment-on-text: var(--lv-accent);
+}
+
+:root[data-app-skin]:not([data-app-skin="moss"]) .lv-titlebar {
+  background: var(--lv-topbar);
+  border-color: var(--lv-border);
+}
+:root[data-app-skin]:not([data-app-skin="moss"]) :is(.lv-titlebar-brand, .lv-titlebar-button) {
+  color: var(--lv-text);
+}
+:root[data-app-skin]:not([data-app-skin="moss"]) .lv-titlebar-search {
+  background: var(--lv-well);
+  border-color: var(--lv-border);
+  color: var(--lv-text-secondary);
+}
+/* The shared Switch uses the same Paper treatment in Settings, MIDI and Voicing. */
+:root[data-app-skin="paper"] .lv-switch {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--lv-border-strong);
+}
+:root[data-app-skin="paper"] .lv-switch::after {
+  background: var(--lv-text-muted);
+}
+:root[data-app-skin="paper"] .lv-switch[aria-checked="true"] {
+  background: var(--lv-accent);
+  box-shadow: none;
+}
+:root[data-app-skin="paper"] .lv-switch[aria-checked="true"]::after {
+  background: var(--lv-text-on-accent);
+}
+:root[data-app-skin="paper"] .lv-switch:disabled {
+  opacity: 0.85;
+}
+:root[data-app-skin="paper"] .lv-vl-shape-popup {
+  /* The switch itself is dimmed when locked; leave its explanation readable. */
+  --lv-shape-locked-label-opacity: 1;
+}
+
+:root[data-app-skin="paper"] .lv-titlebar-close:hover:not(:disabled) { color: white; }
+:root[data-app-skin="paper"] .lv-home-chips { background: var(--lv-accent-soft); }
+:root[data-app-skin="paper"] .lv-home-roll {
+  background: repeating-linear-gradient(180deg, var(--lv-well) 0 9px, var(--lv-accent-soft) 9px 18px);
+}
+:root[data-app-skin="paper"] .lv-home-roll-head { background: var(--lv-accent); }

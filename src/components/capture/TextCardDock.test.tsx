@@ -4,11 +4,6 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
-/** P25-16 N3 / P26 C7g: the content fades (90ms), then the band sinks out (140ms) before it is removed; jsdom sends no transitionend (fallback 230+80ms). */
-async function settleMotion() {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)); });
-}
-
 const pianoMonitor = vi.hoisted(() => {
   const updateNotes = vi.fn();
   const stop = vi.fn();
@@ -94,7 +89,7 @@ async function hold(notes: readonly number[]) {
 const MOCK = "| Fmaj7 | Em7 A7 | Dm7 G7 | Cmaj7 |\n| Fmaj7 G7 | Em7 Am7 |";
 
 describe("P25-03 C1: where the band appears", () => {
-  it("shows the closed line with no card chosen, the band once one is, and nothing without cards", async () => {
+  it("keeps the selected card and note editor mounted on close, and returns focus", async () => {
     const h = await mount();
     try {
       expect(q(h, "text-card-dock")).toBeNull();
@@ -105,15 +100,36 @@ describe("P25-03 C1: where the band appears", () => {
       expect(dock(h)).not.toBeNull();
       expect(q(h, "text-dock-name")?.textContent).toBe("Em7");
       expect(dock(h)!.textContent).toContain("2 小節 · 1–2 拍");
+      const editor = dock(h);
+      const textarea = q<HTMLTextAreaElement>(h, "text-progression-input")!;
+      const raw = textarea.value;
+      const slot = q(h, "text-card-dock-slot")!;
+      expect(slot.dataset.open).toBe("true");
       await click(q(h, "text-dock-close"));
-      await settleMotion();
-      expect(dock(h)).toBeNull();
-      expect(q(h, "text-card-dock-closed")).not.toBeNull();
-      // 「鍵盤で入れる」 on: neither the band nor the line.
+      expect(dock(h)).toBe(editor);
+      expect(slot.dataset.open).toBe("false");
+      expect(slot.hasAttribute("inert")).toBe(true);
+      expect(slot.getAttribute("aria-hidden")).toBe("true");
+      expect(document.activeElement).toBe(cards(h)[1]);
+      expect(cards(h)[1]!.getAttribute("aria-pressed")).toBe("true");
+      expect(textarea.value).toBe(raw);
       await click(q(h, "text-keyboard-toggle"));
-      await settleMotion();
-      expect(q(h, "text-card-dock")).toBeNull();
-      expect(q(h, "text-card-dock-closed")).toBeNull();
+      expect(q(h, "text-keyboard-toggle")?.getAttribute("aria-expanded")).toBe("true");
+      expect(slot.dataset.open).toBe("false");
+      const liveEntry = q(h, "keyboard-entry-band");
+      await click(cards(h)[1]!);
+      expect(q(h, "keyboard-entry-band")).toBe(liveEntry);
+      expect(slot.dataset.open).toBe("true");
+      expect(slot.hasAttribute("inert")).toBe(false);
+      expect(dock(h)).toBe(editor);
+      expect((q(h, "text-dock-midi") as HTMLButtonElement).disabled).toBe(true);
+      const key = q(h, "text-dock-key")!;
+      key.focus();
+      await press("Escape", {}, key);
+      expect(slot.dataset.open).toBe("false");
+      expect(document.activeElement).toBe(cards(h)[1]);
+      expect(q(h, "text-keyboard-toggle")?.getAttribute("aria-expanded")).toBe("true");
+      expect(textarea.value).toBe(raw);
     } finally { await h.unmount(); }
   });
 
@@ -288,8 +304,8 @@ describe("P25-03 C9: the band's keys", () => {
       await press("ArrowRight", {}, q(h, "text-progression-input")!);
       expect(q(h, "text-dock-name")?.textContent).toBe("Fmaj7");
       await press("Escape");
-      await settleMotion();
-      expect(dock(h)).toBeNull();
+      expect(q(h, "text-card-dock-slot")?.getAttribute("data-open")).toBe("false");
+      expect(q(h, "text-card-dock-slot")?.hasAttribute("inert")).toBe(true);
     } finally { await h.unmount(); }
   });
 });

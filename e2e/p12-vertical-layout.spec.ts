@@ -82,7 +82,7 @@ for(const [width,height] of [[1440,900],[1366,768],[1280,720]])test(`vertical Ma
  expect(map.horizontal).toBe(0);expect(map.matrix).toBeLessThanOrEqual(1);expect(map.scrollTop).toBe(0);
  await page.getByTestId('master251-matrix-A:0').click();
  await expect(page.getByTestId('master251-test-beats')).toBeVisible();
- await expect(page.getByTestId('master251-test-title')).toContainText('Form A');
+ await expect(page.getByTestId('master251-test-title')).toContainText('Side A');
  const top=await masterLayout(page);
  await page.getByTestId('master251-test-cancel').click();
  await expect(page.locator('.p29-cell')).toHaveCount(48);
@@ -99,7 +99,7 @@ test('Master ためす map and its one-key test are reachable with the keyboard 
  await page.keyboard.press('Enter');
  await expect(root(page)).toHaveAttribute('data-cell','B:4');
  await expect(root(page)).toHaveAttribute('data-phase','test');
- await expect(page.getByTestId('master251-test-title')).toContainText('Form B');
+ await expect(page.getByTestId('master251-test-title')).toContainText('Side B');
  // Cancelling returns to the same map without touching the record or the まわす settings.
  const before=await page.evaluate(()=>localStorage.getItem('loop-vault:master251-prefs:v1'));
  await page.getByTestId('master251-test-cancel').click();
@@ -117,11 +117,17 @@ for(const [width,height] of [[1440,900],[1366,768],[1280,720]])test(`vertical Te
 // Navigation owns scroll restoration. No test resets the scroll before measuring.
 test('Dojo restores the initial practice and home position after a scrolled lesson and record',async({page})=>{
  await page.setViewportSize({width:1280,height:720});const f=homeFixture('many');await page.addInitScript(f=>localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(f)),f);await page.goto('/?p12=no-midi&p104=theme');await waitForP104Fixture(page);await page.locator('[data-nav="chord-dojo"]').click();await page.getByTestId('home-today-details').click();
- const main=page.locator('#main-content');await main.hover({position:{x:300,y:300}});await page.mouse.wheel(0,900);await expect.poll(()=>main.evaluate(e=>e.scrollTop)).toBeGreaterThan(100);
+ const main=page.locator('#main-content');
+ // The current Home packs the opened record more tightly. Start from a real scroll, then
+ // reach all the way to the available end rather than require 100px even when just 94px exists.
+ const homeOverflow=await main.evaluate(e=>e.scrollHeight-e.clientHeight);
+ expect(homeOverflow).toBeGreaterThan(0);
+ await main.hover({position:{x:300,y:300}});await page.mouse.wheel(0,900);
+ await expect.poll(()=>main.evaluate(e=>e.scrollTop)).toBeGreaterThanOrEqual(homeOverflow-1);
  await page.getByTestId('practice-start').click();await expect(page.locator('[data-dojo-screen=practice]')).toBeVisible();await layout(page);
  await page.setViewportSize({width:480,height:720});await page.locator('.dojo-practice-records>summary').click();await main.hover({position:{x:120,y:300}});await page.mouse.wheel(0,1200);await expect.poll(()=>main.evaluate(e=>e.scrollTop)).toBeGreaterThan(100);await page.locator('body').evaluate(e=>e.focus({preventScroll:true}));await page.keyboard.press('Escape');await page.keyboard.press('Escape');/* P12.4-01: the first Esc closes the open record panel, the next goes back */await expect(page.getByTestId('practice-start')).toBeVisible();await expect.poll(()=>main.evaluate(e=>e.scrollTop)).toBe(0);
  // P29-01: the 2-5-1 Master has no record panel, so its one way out of the practice is the first Escape.
- await page.setViewportSize({width:768,height:640});await page.evaluate(async()=>{await (window as typeof window&{__p12Midi:MidiControl}).__p12Midi.connect();});await page.getByRole('button',{name:'2-5-1 Master 続きから'}).click();await expect(page.getByTestId('master251')).toBeVisible();
+ await page.setViewportSize({width:768,height:640});await page.evaluate(async()=>{await (window as typeof window&{__p12Midi:MidiControl}).__p12Midi.connect();});await page.getByRole('button',{name:'2-5-1 Master'}).click();await expect(page.getByTestId('master251')).toBeVisible();
  await page.locator('body').evaluate(e=>e.focus({preventScroll:true}));await page.keyboard.press('Escape');
  await expect(page.getByTestId('master251')).toHaveCount(0);await expect(page.getByTestId('practice-start')).toBeVisible();await expect.poll(()=>main.evaluate(e=>e.scrollTop)).toBe(0);await page.setViewportSize({width:1280,height:720});await page.getByTestId('practice-start').click();await layout(page);
 });

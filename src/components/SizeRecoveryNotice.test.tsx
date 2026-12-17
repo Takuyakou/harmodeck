@@ -31,6 +31,10 @@ describe("SizeRecoveryNotice", () => {
   it("explains the allowed shrink/delete recovery in Japanese and opens Vault", async () => {
     const onOpenVault = vi.fn();
     const root = await render("ja", { error: "縮小が必要です。", onOpenVault });
+    expect([...host.querySelectorAll("dt")].map((element) => element.textContent))
+      .toEqual(["何が起きたか", "データは", "次にすること"]);
+    expect(host.textContent).toContain("16 MiB上限");
+    expect(host.textContent).toContain("新規追加・書き出し・読み込みは停止中");
     expect(host.textContent).toContain("既存内容を短くするか、曲／進行を削除");
     expect(host.textContent).toContain("縮小が必要です。");
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("縮小が必要です。");

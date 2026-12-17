@@ -75,7 +75,7 @@ test.describe("V411-02 shots", () => {
       await shot(page, "text-intake-heads", width, height);
     });
 
-    test(`vault rows and dates at ${width}x${height}`, async ({ page }) => {
+    test(`vault rows and editor at ${width}x${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
       await page.goto("/?p104=normal");
       await page.evaluate(() => document.fonts.ready);
@@ -83,10 +83,10 @@ test.describe("V411-02 shots", () => {
       const row = page.locator(".lv-vault-row").first();
       await expect(row).toBeVisible();
       // The first row is chosen when the Vault opens, so the preview is already there.
-      await expect(page.getByTestId("vault-preview-dates")).toContainText("保存");
+      await expect(page.getByTestId("vault-preview-dates")).toHaveCount(0);
       await shot(page, "vault-list", width, height);
 
-      // An overwrite on another day writes 「保存 … · 更新 …」.
+      // Overwrite remains available; Deck preview omits dates.
       await row.getByRole("button", { name: /開いて編集/ }).click();
       const workspace = page.getByTestId("correction-workspace");
       await expect(workspace).toBeVisible();
@@ -96,7 +96,7 @@ test.describe("V411-02 shots", () => {
       await page.getByRole("button", { name: "上書き保存", exact: true }).click();
       await openVault(page);
       await expect(page.locator(".lv-vault-row").first()).toBeVisible();
-      await expect(page.getByTestId("vault-preview-dates")).toContainText("更新");
+      await expect(page.getByTestId("vault-preview-dates")).toHaveCount(0);
       await shot(page, "vault-preview-updated", width, height);
     });
 

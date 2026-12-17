@@ -1,28 +1,37 @@
+@font-face {
+  font-family: "Fraunces";
+  src: url("../assets/fonts/fraunces-latin-variable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+2000-206F;
+}
+
 :root {
-  --font-sans: "LV Symbols", "Inter", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  --font-sans: "LV Symbols", "HarmoDeck Sans", "HarmoDeck Sans JP", "Noto Sans JP", "Inter", "Yu Gothic UI", sans-serif;
+  --lv-font-display: "Fraunces", "HarmoDeck Sans JP", "Noto Sans JP", "Yu Gothic UI", Georgia, serif;
   --font-mono: "LV Symbols", "IBM Plex Mono", ui-monospace, monospace;
   --lv-fn-t: #6aa8ff;    /* tonic: blue */
   --lv-fn-sd: #f5dc4a;   /* subdominant: yellow */
   --lv-fn-sdm: #b9a03a;  /* subdominant minor: dark yellow */
   --lv-fn-d: #ff6b7d;    /* dominant: red */
-  --lv-bg: #0a1019;
-  --lv-bg-subtle: #0d1522;
-  --lv-sidebar: #0d1522;
-  --lv-topbar: #0b121d;
-  --lv-surface: #111b2a;
-  --lv-surface-raised: #162338;
-  --lv-surface-overlay: #1b2b43;
-  --lv-border: rgb(150 170 195 / 14%);
-  --lv-border-strong: rgb(150 170 195 / 28%);
-  --lv-accent: #42d8c6;
-  --lv-accent-strong: #27c6b4;
-  --lv-accent-soft: #123b3a;
+  --lv-bg: #1c2320;
+  --lv-bg-subtle: #1a201d;
+  --lv-sidebar: #191f1c;
+  --lv-topbar: #191f1c;
+  --lv-surface: #222b26;
+  --lv-surface-raised: #28322c;
+  --lv-surface-overlay: #303d34;
+  --lv-border: #39443e;
+  --lv-border-strong: #68776e;
+  --lv-accent: #b7ceac;
+  --lv-accent-strong: #d0e0c7;
+  --lv-accent-soft: #29392d;
   --lv-accent-secondary: #746df4;
   --lv-accent-secondary-soft: #25234d;
-  --lv-practice-bass: #a79cff;
-  --lv-practice-bass-soft: #2a2550;
-  --lv-practice-drill: #f2c14e;
-  --lv-practice-drill-soft: #3b2b11;
+  --lv-practice-bass: var(--lv-accent);
+  --lv-practice-bass-soft: var(--lv-accent-soft);
+  --lv-practice-drill: var(--lv-accent);
+  --lv-practice-drill-soft: var(--lv-accent-soft);
   --lv-info: #78c8f5;
   --lv-info-soft: #102d40;
   --lv-success: #36c990;
@@ -32,11 +41,15 @@
   --lv-danger: #ee6b73;
   --lv-danger-strong: #d95761;
   --lv-danger-soft: #421b22;
-  --lv-focus: #8bd7ff;
-  --lv-text: #f2f6fc;
-  --lv-text-secondary: #a5b2c6;
-  --lv-text-muted: #7f90aa;
-  --lv-text-on-accent: #06110f;
+  --lv-stop-bg: #2b1d28;
+  --lv-stop-hover: #382433;
+  --lv-stop-ink: #fecdd3;
+  --lv-stop-border: rgba(251, 113, 133, 0.68);
+  --lv-focus: #e6efd8;
+  --lv-text: #f1f2ea;
+  --lv-text-secondary: #b8c3ba;
+  --lv-text-muted: #a2b0a5;
+  --lv-text-on-accent: #202721;
   --lv-muted: var(--lv-text-muted);
   --lv-space-1: 4px;
   --lv-space-2: 8px;
@@ -94,26 +107,26 @@
   --lv-sidebar-wide: 232px;
   --lv-sidebar-narrow: 64px;
   --lv-toast-offset-bottom: 24px;
-  --lv-toast-surface: rgb(22 35 56 / 96%);
+  --lv-toast-surface: #303d34;
   --lv-toast-border: rgb(150 170 195 / 18%);
   --lv-toast-shadow: 0 16px 40px rgb(0 0 0 / 45%);
   /* P23-03: surfaces without outlines, unified part shapes. */
   --lv-radius-panel: 14px;
-  --lv-radius-control: 10px;
+  --lv-radius-control: 7px;
   --lv-radius-tag: 7px;
-  --lv-line: #2b3c50;
-  --lv-well: #0c141e;
-  --lv-well-hover: #142130;
-  --lv-panel-bg: linear-gradient(180deg, #131f2d, #101a26);
+  --lv-line: #39443e;
+  --lv-well: #171d19;
+  --lv-well-hover: #2c392f;
+  --lv-panel-bg: var(--lv-surface);
   --lv-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 4.5%), 0 8px 24px rgb(0 0 0 / 18%);
   --lv-float-shadow: 0 16px 40px rgb(0 0 0 / 45%), 0 0 0 1px var(--lv-line);
   --lv-modal-shadow: 0 24px 70px rgb(0 0 0 / 65%), 0 0 0 1px var(--lv-line);
-  --lv-primary-bg: linear-gradient(180deg, #52e3d1, #36cdbb);
-  --lv-primary-glow: 0 4px 14px rgb(66 216 198 / 22%);
-  --lv-primary-glow-hover: 0 6px 20px rgb(66 216 198 / 32%);
+  --lv-primary-bg: var(--lv-accent);
+  --lv-primary-glow: none;
+  --lv-primary-glow-hover: none;
   /* V432-1 U13: the hover face and text of every filled button (the --dojo-raised face and the light text). */
-  --lv-primary-hover-bg: #162338;
-  --lv-primary-hover-text: #f2f6fc;
+  --lv-primary-hover-bg: var(--lv-accent-soft);
+  --lv-primary-hover-text: var(--lv-text);
   --lv-bg-glow:
     radial-gradient(700px 320px at 85% -20%, rgb(66 216 198 / 10%), transparent 60%),
     radial-gradient(520px 300px at -10% 110%, rgb(116 109 244 / 9%), transparent 60%);
@@ -389,5 +402,5 @@
   color: var(--lv-primary-hover-text) !important;
   filter: none !important;
 }
-button.lv-resume-go.lv-resume-go { --lv-primary-frame: var(--lv-resume-accent); }
+
 .dojo .guided-course .gc-btn-warn { --lv-primary-frame: var(--lv-warning); }

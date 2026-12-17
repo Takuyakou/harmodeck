@@ -141,7 +141,9 @@ describe("V420 1-3 applyLap: the same-day block", () => {
 
   it("does not change passes for a guide lap", () => {
     const guided = applyLap(emptyHarmonyLabFile(), { ...DRILL, phase: "same-day-guide", key: KEYS2[0], mode: "guided", passed: true, completedAt: localTime(12, 3, 20) });
-    expect(guided.units[DRILL.unitId]!.drills[DRILL.drillId]!.passes).toEqual([]);
+    const replay = applyLap(guided, { ...DRILL, phase: "same-day-guide", key: KEYS2[0], mode: "guided", passed: true, completedAt: localTime(12, 3, 21) });
+    expect(replay.units[DRILL.unitId]!.drills[DRILL.drillId]!.guidedDoneKeys).toEqual([KEYS2[0]]);
+    expect(replay.units[DRILL.unitId]!.drills[DRILL.drillId]!.passes).toEqual([]);
     expect(guided.lastResume).toMatchObject({ unitId: DRILL.unitId, drillId: DRILL.drillId, key: KEYS2[0], mode: "guided" });
   });
 });

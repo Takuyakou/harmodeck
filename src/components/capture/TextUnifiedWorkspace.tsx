@@ -50,6 +50,9 @@ interface Props {
   readonly selectedSourceStart?: number;
   /** P25-03 C1: the card the band shows (its own characters); no card is chosen when undefined. */
   readonly selectedCardStart?: number;
+  readonly dockBand?: ReactNode;
+  readonly dockId?: string;
+  readonly dockOpen?: boolean;
   /** P25-03: any card that is pressed, rests included. */
   readonly onSelectCardStart?: (start: number) => void;
   /** `# Key:` / `# BPM:` lines: the proposals the person can apply, and what is applied now. */
@@ -68,6 +71,7 @@ interface Props {
   /** P24-06: 「鍵盤で入れる」 — the toggle, its band, the open bar and the held chord. */
   readonly keyboardOn?: boolean;
   readonly onToggleKeyboard?: () => void;
+  readonly keyboardEntryId?: string;
   /** V410-01: リセット beside 「鍵盤で入れる」 — the panel owns the confirmation and the state. */
   readonly onReset?: () => void;
   /** V410-01: bumped by リセット, so the left/right split returns to its first ratio. */
@@ -85,7 +89,7 @@ interface Props {
     readonly pending: readonly { readonly label: string; readonly beats: number; readonly rest?: boolean }[];
     readonly selectedPending?: number;
     readonly onSelectPending?: (index: number) => void;
-    readonly onOpen: (rect: DOMRect) => void;
+    readonly onOpen: (rect: DOMRect, trigger?: HTMLElement) => void;
     readonly onContextMenu: (event: React.MouseEvent) => void;
   };
   readonly heldCard?: HeldPreviewCard;
@@ -114,10 +118,10 @@ export interface HeldPreviewCard {
  */
 export function TextUnifiedWorkspace({
   input, result, unified, disabled, meter = "4/4", emptyFaceDelay = false, editorSelection, editorRef, onEditorSelection,
-  onInput, onSelectEvent, onSeekBar, transport, transportState, harmonyFor, selectedSourceStart, selectedCardStart, onSelectCardStart, onCardHover, onCardMenu,
+  onInput, onSelectEvent, onSeekBar, transport, transportState, harmonyFor, selectedSourceStart, selectedCardStart, dockBand, dockId, dockOpen, onSelectCardStart, onCardHover, onCardMenu,
   hints, appliedKey, appliedBpm, onApplyKey, onApplyBpm, onReadAsCode, hiddenLines,
   onMoveDiagnostic, onFixDiagnostic, fixOf, locationOf,
-  keyboardOn = false, onToggleKeyboard, onReset, resetLayoutKey = 0, keyboardBand, pendingText, pendingCards = [], selectedPendingIndex,
+  keyboardOn = false, onToggleKeyboard, onReset, resetLayoutKey = 0, keyboardBand, keyboardEntryId, pendingText, pendingCards = [], selectedPendingIndex,
   onSelectPending, heldCard, followTick = 0, suggestion,
 }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -192,7 +196,10 @@ export function TextUnifiedWorkspace({
       editorNode.setSelectionRange(span.start, span.end);
       onEditorSelection(span.start, span.end);
       const line = input.slice(0, span.start).split(/\r\n|\r|\n/).length - 1;
-      editorNode.scrollTop = Math.max(0, line * 28 - editorNode.clientHeight / 3);
+      const wrappedRow = getComputedStyle(editorNode).whiteSpace === "pre-wrap"
+        ? editorNode.parentElement?.querySelector<HTMLElement>(`.lv-text-editor-layer[data-layer="over"] [data-line="${line + 1}"]`)
+        : undefined;
+      editorNode.scrollTop = Math.max(0, (wrappedRow?.offsetTop ?? line * 28) - editorNode.clientHeight / 3);
       editorNode.dispatchEvent(new Event("scroll"));
     }
     const event = result.events.find((item) => item.range.start === span.start)
@@ -226,7 +233,7 @@ export function TextUnifiedWorkspace({
         return event === undefined ? { start: selectedSourceStart, end: selectedSourceStart } : { start: event.range.start, end: event.range.end };
       })());
   const showLegend = skipped.length > 0 || changes.length > 0;
-  // P25-03 C1: closing the band clears the ring in the input too.
+  // Clear the token mark when selection is actually reset, not when the right editor is folded.
   useEffect(() => { if (selectedCardStart === undefined) setSelectedToken(undefined); }, [selectedCardStart]);
 
   return (
@@ -247,10 +254,10 @@ export function TextUnifiedWorkspace({
           aria-label={"元テキストの入力"}>
           <div className="lv-text-unified-head flex items-center gap-2.5 border-b border-[var(--lv-border)] px-3.5"
             style={{ flex: "none", height: 38 }}>
-            <h2 style={{ margin: 0, flex: "none", whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, color: "#a5b2c6" }}>{"入力"}</h2>
+            <h2 className="lv-r6-text-pane-title">{"入力"}</h2>
             <span data-testid="text-input-hint"  style={{
               flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis",
-              whiteSpace: "nowrap", fontSize: 11, color: "#7f90aa",
+              whiteSpace: "nowrap", fontSize: 11, color: "var(--lv-text-secondary)",
             }}>
               {"小節は | で区切る。貼ったコード譜もそのまま読めます"}
             </span>
@@ -272,11 +279,12 @@ export function TextUnifiedWorkspace({
               </button>
             )}
             {onToggleKeyboard === undefined ? null : (
-              <button type="button" data-testid="text-keyboard-toggle" aria-pressed={keyboardOn}
+              <button type="button" data-testid="text-keyboard-toggle" data-text-keyboard-toggle
+                aria-pressed={keyboardOn} aria-expanded={keyboardOn} aria-controls={keyboardOn ? keyboardEntryId : undefined}
                 onClick={onToggleKeyboard} style={{
                   display: "flex", flex: "none", alignItems: "center", gap: 7, height: 28, padding: "0 10px",
-                  border: `1px solid ${keyboardOn ? "#42d8c6" : "rgb(150 170 195 / 28%)"}`, borderRadius: 8,
-                  background: keyboardOn ? "#123b3a" : "transparent", color: keyboardOn ? "#42d8c6" : "#a5b2c6",
+                  border: `1px solid ${keyboardOn ? "var(--lv-accent)" : "rgb(150 170 195 / 28%)"}`, borderRadius: 8,
+                  background: keyboardOn ? "var(--lv-accent-soft)" : "transparent", color: keyboardOn ? "var(--lv-accent)" : "var(--lv-text-muted)",
                   fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
                 }}>
                 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor"
@@ -284,7 +292,7 @@ export function TextUnifiedWorkspace({
                   <rect x="1.5" y="3.5" width="13" height="9" rx="1.5" />
                   <path d="M5.5 3.5v5M10.5 3.5v5M8 8.5v4" />
                 </svg>
-                {"鍵盤で入れる"}
+                {"鍵盤入力"}
               </button>
             )}
             {onReset === undefined ? null : (
@@ -310,10 +318,10 @@ export function TextUnifiedWorkspace({
           {pendingText === undefined ? null : (
             <div aria-hidden="true" data-testid="text-pending-bar" style={{
               flex: "none", display: "flex", alignItems: "center", gap: 8, minHeight: 28, padding: "0 10px 0 0",
-              fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: "28px", color: "#7f90aa",
+              fontFamily: "var(--font-mono)", fontSize: 13, lineHeight: "28px", color: "var(--lv-text-secondary)",
             }}>
               <span style={{ flex: "none", width: 40, textAlign: "right", fontSize: 11 }}>{input.split("\n").length + 1}</span>
-              <span aria-hidden="true" style={{ flex: "none", width: 3, height: 18, borderRadius: 2, background: "#42d8c6" }} />
+              <span aria-hidden="true" style={{ flex: "none", width: 3, height: 18, borderRadius: 2, background: "var(--lv-accent)" }} />
               <span style={{ whiteSpace: "pre" }}>{pendingText}</span>
             </div>
           )}
@@ -329,13 +337,13 @@ export function TextUnifiedWorkspace({
             <div className="lv-text-deco-legend flex items-center gap-3.5 px-3.5 text-[11px] text-[var(--lv-text-secondary)]"
               data-testid="text-intake-legend" style={{ flex: "none", height: 30, borderTop: "1px solid var(--lv-border)" }}>
               <span className="inline-flex items-center gap-1.5">
-                <span style={{ width: 3, height: 12, borderRadius: 2, background: "#42d8c6" }} />{"コードの行"}
+                <span style={{ width: 3, height: 12, borderRadius: 2, background: "var(--lv-accent)" }} />{"コードの行"}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span style={{ width: 3, height: 12, borderRadius: 2, background: "#3a4a60" }} />{"読み飛ばした行"}
+                <span style={{ width: 3, height: 12, borderRadius: 2, background: "var(--lv-border-strong)" }} />{"読み飛ばした行"}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <u style={{ textDecoration: "underline dotted #78c8f5", textUnderlineOffset: 3 }}>{"A"}</u>{"表記をそろえた所"}
+                <u style={{ textDecoration: "underline dotted var(--lv-accent)", textUnderlineOffset: 3 }}>{"A"}</u>{"表記をそろえた所"}
               </span>
             </div>
           ) : null}
@@ -394,14 +402,21 @@ export function TextUnifiedWorkspace({
           data-testid="standard-text-preview">
           <div className="lv-text-unified-head flex items-center gap-2.5 border-b border-[var(--lv-border)] px-3.5"
             style={{ flex: "none", height: 38 }}>
-            <h2 style={{ margin: 0, flex: "none", whiteSpace: "nowrap", fontSize: 12, fontWeight: 700, color: "#a5b2c6" }}>{"プレビュー"}</h2>
-            <span style={{ flex: "none", whiteSpace: "nowrap", fontSize: 11, color: "#7f90aa" }}><CardPreviewSoundSwitch /></span>
+            <h2 className="lv-r6-text-pane-title">{"プレビュー"}</h2>
+            <span style={{ flex: "none", whiteSpace: "nowrap", fontSize: 11, color: "var(--lv-text-secondary)" }}><CardPreviewSoundSwitch /></span>
             <span style={{ flex: 1 }} />
-            <span style={{ flex: "none", whiteSpace: "nowrap", fontSize: 12, color: "#a5b2c6" }} data-testid="text-preview-count">
+            <span style={{ flex: "none", whiteSpace: "nowrap", fontSize: 12, color: "var(--lv-text-muted)" }} data-testid="text-preview-count">
               {errors.length > 0
                 ? `${unified.bars.length} 小節のうち ${readableBars} 小節は読めています`
                 : `${unified.bars.length} 小節 · ${codeCount} コード${meter === "4/4" ? "" : ` · ${meter}`}`}
             </span>
+            {suggestion ? (
+              <button type="button" className="lv-r6-suggestion-trigger" data-testid="text-suggestion-toolbar" data-text-suggestion-anchor
+                aria-expanded={suggestion.open} aria-haspopup="dialog"
+                onClick={event => suggestion.onOpen(event.currentTarget.getBoundingClientRect(), event.currentTarget)}>
+                ＋ 次のコード
+              </button>
+            ) : null}
           </div>
           <div className="lv-text-preview-scroll" data-testid="standard-text-preview-scroll"
             ref={previewScrollRef} onScroll={() => setPreviewAway(bottomOf(previewScrollRef.current))}
@@ -428,7 +443,7 @@ export function TextUnifiedWorkspace({
                       {chunk(item.group.bars, 4).map((row, rowIndex, rows) => (
                         <div key={rowIndex} className="lv-text-intake-bars" data-testid="text-preview-row">
                           {row.map((bar) => <PreviewBarCard key={bar.number} bar={bar}
-                            selectedCardStart={selectedCardStart} disabled={disabled} beatsPerBar={unified.beatsPerBar}
+                            selectedCardStart={selectedCardStart} dockId={dockId} dockOpen={dockOpen} disabled={disabled} beatsPerBar={unified.beatsPerBar}
                             {...(harmonyFor === undefined ? {} : { harmonyFor })}
                             onSelect={selectCard} onBarSelect={(span) => { selectSource(span, false); onSeekBar(bar.number); }}
                             {...(onCardHover === undefined ? {} : { onHover: onCardHover })}
@@ -454,6 +469,7 @@ export function TextUnifiedWorkspace({
               setPreviewAway(false);
             }} style={FOLLOW_LATEST}>{"最新へ"}</button>
           ) : null}
+          {dockBand}
         </section>
       </div>
     </div>
@@ -462,8 +478,8 @@ export function TextUnifiedWorkspace({
 
 const FOLLOW_LATEST = {
   position: "absolute", right: 10, bottom: 10, zIndex: 5, height: 26, padding: "0 10px",
-  border: "1px solid rgb(150 170 195 / 28%)", borderRadius: 8, background: "#111b2a",
-  color: "#a5b2c6", fontSize: 11, whiteSpace: "nowrap",
+  border: "1px solid rgb(150 170 195 / 28%)", borderRadius: 8, background: "var(--lv-bg-subtle)",
+  color: "var(--lv-text-muted)", fontSize: 11, whiteSpace: "nowrap",
 } as const;
 
 /** P24-06: the open bar at the end of the preview (its chords are not in the text yet) and the held chord. */
@@ -471,20 +487,20 @@ const FOLLOW_LATEST = {
 function SuggestionCell({ suggestion }: { readonly suggestion: NonNullable<Props["suggestion"]> }) {
   const ref = useRef<HTMLButtonElement>(null);
   const rectOf = () => ref.current?.getBoundingClientRect();
-  const open = () => { const rect = rectOf(); if (rect !== undefined) suggestion.onOpen(rect); };
+  const open = () => { const rect = rectOf(); if (rect !== undefined) suggestion.onOpen(rect, ref.current ?? undefined); };
   const openFromMenu = (event: React.MouseEvent) => { event.preventDefault(); open(); };
   if (suggestion.pending.length > 0) {
     const filled = suggestion.pending.reduce((total, card) => total + card.beats, 0);
     const remaining = Math.max(0, suggestion.beatsPerBar - filled);
     return <div data-testid="text-suggestion-ghost" style={{
       minHeight: 112, height: "100%", boxSizing: "border-box", display: "flex", gap: 4, padding: 6,
-      border: "1.5px dashed rgba(66,216,198,.4)", borderRadius: 10, background: "transparent",
+      border: "1.5px dashed var(--lv-accent)", borderRadius: 10, background: "transparent",
     }}>
       {suggestion.pending.map((card, index) => (
         <div key={index} data-pending="true" data-testid={card.rest ? "text-preview-rest" : "text-preview-card"} style={{
           flex: `${card.beats} 1 0`, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center",
-          border: "1px solid rgba(150,170,195,.2)", borderTop: "2px solid #42d8c6", borderRadius: 8, background: "#111b2b",
-          color: "#f2f6fc", padding: "0 4px",
+          border: "1px solid rgba(150,170,195,.2)", borderTop: "2px solid var(--lv-accent)", borderRadius: 8, background: "var(--lv-surface)",
+          color: "var(--lv-text)", padding: "0 4px",
         }}>
           <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {card.rest ? "休符" : displayChordLabel(card.label)}
@@ -493,19 +509,19 @@ function SuggestionCell({ suggestion }: { readonly suggestion: NonNullable<Props
       ))}
       <button ref={ref} type="button" aria-label="次のコードを足す" aria-expanded={suggestion.open} onClick={open} onContextMenu={openFromMenu}
         className="lv-suggestion-ghost" style={{
-          flex: `${Math.max(0.5, remaining)} 1 0`, minWidth: 24, padding: 0, border: "1.5px dashed rgba(66,216,198,.4)",
-          borderRadius: 8, background: "rgba(66,216,198,.04)", color: "#42d8c6", fontSize: 20, fontWeight: 400, cursor: "pointer",
+          flex: `${Math.max(0.5, remaining)} 1 0`, minWidth: 24, padding: 0, border: "1.5px dashed var(--lv-accent)",
+          borderRadius: 8, background: "rgba(66,216,198,.04)", color: "var(--lv-accent)", fontSize: 20, fontWeight: 400, cursor: "pointer",
         }}>{"+"}</button>
     </div>;
   }
   return <button ref={ref} type="button" data-testid="text-suggestion-ghost" aria-label="次のコードを足す" aria-expanded={suggestion.open}
     onClick={open} onContextMenu={openFromMenu} className="lv-suggestion-ghost" style={{
       minHeight: 104, height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "stretch",
-      padding: "6px 8px 8px", border: "1.5px dashed rgba(66,216,198,.4)", borderRadius: 10, background: "transparent",
-      color: "#9fb0c6", cursor: "pointer", font: "inherit",
+      padding: "6px 8px 8px", border: "1.5px dashed var(--lv-accent)", borderRadius: 10, background: "transparent",
+      color: "var(--lv-text-secondary)", cursor: "pointer", font: "inherit",
     }}>
     <span style={{ fontSize: 15, alignSelf: "flex-start" }}>{suggestion.number}</span>
-    <span style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "#42d8c6", fontSize: 26, fontWeight: 400 }}>{"+"}</span>
+    <span style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--lv-accent)", fontSize: 26, fontWeight: 400 }}>{"+"}</span>
   </button>;
 }
 
@@ -518,9 +534,9 @@ function PendingBarCard({ number, cards, selectedIndex, onSelect, held }: {
 }) {
   return <article data-testid="extended-text-bar" data-bar={number} data-pending="true" style={{
     position: "relative", display: "flex", flexDirection: "column", gap: 5, minHeight: 112,
-    boxSizing: "border-box", padding: 6, border: "solid 1px rgb(150 170 195 / 14%)", borderRadius: 10, background: "#0d1522",
+    boxSizing: "border-box", padding: 6, border: "solid 1px rgb(150 170 195 / 14%)", borderRadius: 10, background: "var(--lv-surface)",
   }}>
-    <span style={{ alignSelf: "flex-start", fontSize: 11, lineHeight: "14px", color: "#7f90aa" }}>{String(number)}</span>
+    <span style={{ alignSelf: "flex-start", fontSize: 11, lineHeight: "14px", color: "var(--lv-text-secondary)" }}>{String(number)}</span>
     <div style={{ flex: 1, display: "flex", gap: 4 }}>
       {cards.map((card, index) => {
         const split = splitShownChord(card.label);
@@ -528,9 +544,9 @@ function PendingBarCard({ number, cards, selectedIndex, onSelect, held }: {
         if (card.rest) {
           return <button key={index} type="button" data-testid="text-preview-rest" data-pending="true"
             data-selected={selected} aria-label={"休符"} onClick={() => onSelect?.(index)} style={{
-              flex: 1, minWidth: 0, border: `1px ${selected ? "solid #42d8c6" : "dashed rgb(150 170 195 / 28%)"}`,
-              borderRadius: 8, background: "transparent", color: "#7f90aa", fontSize: 12,
-              boxShadow: selected ? "0 0 0 2px #42d8c6" : "none",
+              flex: 1, minWidth: 0, border: `1px ${selected ? "solid var(--lv-accent)" : "dashed rgb(150 170 195 / 28%)"}`,
+              borderRadius: 8, background: "transparent", color: "var(--lv-text-secondary)", fontSize: 12,
+              boxShadow: selected ? "0 0 0 2px var(--lv-accent)" : "none",
             }}>{"休"}</button>;
         }
         return <button key={index} type="button" data-testid="text-preview-band" data-pending="true"
@@ -538,16 +554,16 @@ function PendingBarCard({ number, cards, selectedIndex, onSelect, held }: {
           onClick={() => onSelect?.(index)} style={{
             flex: 1, minWidth: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "flex-start",
             gap: 4, padding: "4px 8px", textAlign: "left",
-            border: `1px solid ${selected ? "#42d8c6" : "#2b3c50"}`, borderTop: `2px solid ${roleColor(card.role)}`,
-            borderRadius: 8, background: selected ? "#16403f" : "#141f2c", color: "#f2f6fc",
-            boxShadow: selected ? "0 0 0 2px #42d8c6" : "none",
+            border: `1px solid ${selected ? "var(--lv-accent)" : "#2b3c50"}`, borderTop: `2px solid ${roleColor(card.role)}`,
+            borderRadius: 8, background: selected ? "#16403f" : "#141f2c", color: "var(--lv-text)",
+            boxShadow: selected ? "0 0 0 2px var(--lv-accent)" : "none",
           }}>
           <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", fontWeight: 700, lineHeight: 1.1, whiteSpace: "nowrap" }}>
             <span style={{ fontSize: 19 }}>{split.root}</span>
-            <span style={{ fontSize: 12, color: "#c9d3e2" }}>{split.quality}</span>
+            <span style={{ fontSize: 12, color: "var(--lv-text-secondary)" }}>{split.quality}</span>
           </span>
           {card.voicing === undefined ? null : (
-            <span style={{ fontSize: 9.5, lineHeight: "11px", color: "#a5b2c6", whiteSpace: "nowrap" }}>{card.voicing}</span>
+            <span style={{ fontSize: 9.5, lineHeight: "11px", color: "var(--lv-text-muted)", whiteSpace: "nowrap" }}>{card.voicing}</span>
           )}
         </button>;
       })}
@@ -555,7 +571,7 @@ function PendingBarCard({ number, cards, selectedIndex, onSelect, held }: {
         const split = splitShownChord(held.label);
         return <div data-testid="text-preview-held-card" data-chord={held.label} style={{
           flex: 1, minWidth: 0, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "flex-start",
-          justifyContent: "center", gap: 3, padding: "4px 8px", border: "1px dashed #42d8c6", borderRadius: 8,
+          justifyContent: "center", gap: 3, padding: "4px 8px", border: "1px dashed var(--lv-accent)", borderRadius: 8,
           background: "transparent", opacity: 0.75,
         }}>
           {held.degree === undefined ? null : (
@@ -563,9 +579,9 @@ function PendingBarCard({ number, cards, selectedIndex, onSelect, held }: {
           )}
           <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", fontWeight: 700, lineHeight: 1.1, whiteSpace: "nowrap" }}>
             <span style={{ fontSize: 19 }}>{split.root}</span>
-            <span style={{ fontSize: 12, color: "#c9d3e2" }}>{split.quality}</span>
+            <span style={{ fontSize: 12, color: "var(--lv-text-secondary)" }}>{split.quality}</span>
           </span>
-          <span style={{ fontSize: 10, color: "#7f90aa", whiteSpace: "nowrap" }}>{"離すと入ります"}</span>
+          <span style={{ fontSize: 10, color: "var(--lv-text-secondary)", whiteSpace: "nowrap" }}>{"離すと入ります"}</span>
         </div>;
       })()}
     </div>
@@ -579,9 +595,11 @@ function chunk<T>(items: readonly T[], size: number): readonly (readonly T[])[] 
 }
 
 /** One bar's face: the bar number, then a card per chord (a rest card for `_`, a red one for unreadable text). */
-function PreviewBarCard({ bar, selectedCardStart, disabled, beatsPerBar, harmonyFor, onSelect, onBarSelect, onHover, onMenu }: {
+function PreviewBarCard({ bar, selectedCardStart, dockId, dockOpen, disabled, beatsPerBar, harmonyFor, onSelect, onBarSelect, onHover, onMenu }: {
   readonly bar: UnifiedPreviewBar;
   readonly selectedCardStart?: number;
+  readonly dockId?: string;
+  readonly dockOpen?: boolean;
   readonly disabled: boolean;
   /** V430-C2: the bar's beats, to turn each card's `data-width` into its length in beats. */
   readonly beatsPerBar: number;
@@ -597,17 +615,18 @@ function PreviewBarCard({ bar, selectedCardStart, disabled, beatsPerBar, harmony
     style={{
       position: "relative",
       display: "flex", flexDirection: "column", gap: 5, minHeight: 112, boxSizing: "border-box", padding: 6,
-      border: `${bar.wholeError === undefined ? "solid" : "dashed"} 1px ${bar.wholeError === undefined ? (errorBar ? "#6a2a33" : "rgb(150 170 195 / 14%)") : "#ee6b73"}`,
-      borderRadius: 10, background: bar.wholeError === undefined ? "#0d1522" : "#2a141a",
+      border: `${bar.wholeError === undefined ? "solid" : "dashed"} 1px ${bar.wholeError === undefined ? (errorBar ? "var(--lv-capture-preview-error-edge, #6a2a33)" : "rgb(150 170 195 / 14%)") : "var(--lv-capture-preview-error-edge, #ee6b73)"}`,
+      borderRadius: 10, background: bar.wholeError === undefined ? "var(--lv-capture-preview-bar, #0d1522)" : "var(--lv-capture-preview-danger, #2a141a)",
     }}>
     <button type="button" data-testid="text-preview-bar-select" onClick={() => onBarSelect(bar.sourceSpan)} style={{
-      alignSelf: "flex-start", fontSize: 11, lineHeight: "14px", color: errorBar ? "#ffb3b8" : "#7f90aa",
+      alignSelf: "flex-start", fontSize: 11, lineHeight: "14px", color: errorBar ? "var(--lv-capture-preview-error-ink, #ffb3b8)" : "var(--lv-capture-preview-muted, var(--lv-text-secondary))",
       background: "transparent", border: 0, padding: 0, cursor: "pointer", font: "inherit",
     }}>{String(bar.number)}</button>
     {bar.wholeError === undefined ? (
       <div style={{ flex: 1, display: "flex", gap: 4 }}>
         {bar.cards.map((card, index) => <CardFace key={index} card={card} beatsPerBar={beatsPerBar}
           selected={selectedCardStart !== undefined && card.span.start === selectedCardStart}
+          dockId={dockId} dockOpen={dockOpen}
           harmony={card.rest || card.error !== undefined ? undefined : harmonyFor?.(card.spanStart, card.beat)}
           disabled={disabled} onSelect={onSelect} {...(onHover === undefined ? {} : { onHover })}
           {...(onMenu === undefined ? {} : { onMenu })} />)}
@@ -617,10 +636,10 @@ function PreviewBarCard({ bar, selectedCardStart, disabled, beatsPerBar, harmony
         className="w-full"
         style={{ flex: 1, display: "block", width: "100%", border: 0, background: "transparent", textAlign: "left", cursor: "pointer" }}>
         <span className="break-words [overflow-wrap:anywhere]" style={{
-          display: "block", fontSize: 12, color: "#c9d3e2", fontFamily: "var(--font-mono)", whiteSpace: "pre-wrap",
+          display: "block", fontSize: 12, color: "var(--lv-capture-preview-muted, #c9d3e2)", fontFamily: "var(--font-mono)", whiteSpace: "pre-wrap",
         }}>{bar.wholeError.raw}</span>
-        <span style={{ display: "block", marginTop: 8, fontSize: 11, color: "#ffb3b8" }}>{"読めません"}</span>
-        <span role="note" style={{ display: "block", marginTop: 2, fontSize: 11, color: "#c9d3e2" }}>{bar.wholeError.message}</span>
+        <span style={{ display: "block", marginTop: 8, fontSize: 11, color: "var(--lv-capture-preview-error-ink, #ffb3b8)" }}>{"読めません"}</span>
+        <span role="note" style={{ display: "block", marginTop: 2, fontSize: 11, color: "var(--lv-capture-preview-muted, #c9d3e2)" }}>{bar.wholeError.message}</span>
       </button>
     )}
     <span aria-hidden="true" data-testid="text-smooth-playhead" className="lv-text-smooth-playhead" />
@@ -633,9 +652,11 @@ const CARD_NAME_FIT_TIERS = [
   { root: 13, quality: 9.5 },
 ] as const;
 
-function CardFace({ card, selected, beatsPerBar, harmony, disabled, onSelect, onHover, onMenu }: {
+function CardFace({ card, selected, dockId, dockOpen, beatsPerBar, harmony, disabled, onSelect, onHover, onMenu }: {
   readonly card: UnifiedPreviewCard;
   readonly selected: boolean;
+  readonly dockId?: string;
+  readonly dockOpen?: boolean;
   /** V430-C2: the bar's beats, so the card's `data-width` becomes its length in beats. */
   readonly beatsPerBar: number;
   readonly harmony?: PreviewHarmony;
@@ -693,10 +714,11 @@ function CardFace({ card, selected, beatsPerBar, harmony, disabled, onSelect, on
   };
   if (card.rest) {
     return <button type="button" data-testid="text-preview-rest" data-card-start={card.span.start} aria-label={"休符"} disabled={disabled}
+      aria-pressed={selected} aria-controls={dockId} aria-expanded={dockId ? selected && dockOpen === true : undefined}
       data-left={String(card.left)} data-width={String(card.width)}
       onClick={() => onSelect(card)} onContextMenu={cardMenu} onKeyDown={cardKeys} {...hover} style={{
         position: "relative", flex: 1, minWidth: 0, border: "1px dashed rgb(150 170 195 / 28%)", borderRadius: 8,
-        background: "transparent", color: "#7f90aa", fontSize: 12,
+        background: "transparent", color: "var(--lv-text-secondary)", fontSize: 12,
       }}>{"休"}<BeatDots width={card.width} beatsPerBar={beatsPerBar} /></button>;
   }
   if (card.error !== undefined) {
@@ -705,12 +727,12 @@ function CardFace({ card, selected, beatsPerBar, harmony, disabled, onSelect, on
       disabled={disabled} onClick={() => onSelect(card)} onContextMenu={cardMenu} onKeyDown={cardKeys} {...hover} style={{
         flex: 1, minWidth: 0, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "flex-start",
         justifyContent: "center", gap: 4, padding: "4px 8px", textAlign: "left",
-        border: "1px dashed #ee6b73", borderTop: "2px dashed #ee6b73", borderRadius: 8, background: "#2a141a",
+        border: "1px dashed var(--lv-capture-preview-error-edge, #ee6b73)", borderTop: "2px dashed var(--lv-capture-preview-error-edge, #ee6b73)", borderRadius: 8, background: "var(--lv-capture-preview-danger, #2a141a)",
       }}>
-      <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", fontSize: 11, fontWeight: 700, lineHeight: "13px", whiteSpace: "nowrap", color: "#ffb3b8" }}>{"読めません"}</span>
+      <span style={{ maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", fontSize: 11, fontWeight: 700, lineHeight: "13px", whiteSpace: "nowrap", color: "var(--lv-capture-preview-error-ink, #ffb3b8)" }}>{"読めません"}</span>
       <span style={{ display: "block", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", fontWeight: 700, lineHeight: 1.1, whiteSpace: "nowrap" }}>
-        <span style={{ fontSize: 19, color: "#ffb3b8" }}>{split.root}</span>
-        <span style={{ fontSize: 12, color: "#c9d3e2" }}>{split.quality}</span>
+        <span style={{ fontSize: 19, color: "var(--lv-capture-preview-error-ink, #ffb3b8)" }}>{split.root}</span>
+        <span style={{ fontSize: 12, color: "var(--lv-capture-preview-muted, #c9d3e2)" }}>{split.quality}</span>
       </span>
       <HoverTip>{card.error}</HoverTip>
     </button>;
@@ -724,15 +746,15 @@ function CardFace({ card, selected, beatsPerBar, harmony, disabled, onSelect, on
     data-chord={card.written} data-source-start={card.span.start} data-source-end={card.span.end}
     data-selected={selected} data-role={role || undefined}
     data-left={String(card.left)} data-width={String(card.width)}
-    aria-pressed={selected}  disabled={disabled}
+    aria-pressed={selected} aria-controls={dockId} aria-expanded={dockId ? selected && dockOpen === true : undefined} disabled={disabled}
     onClick={() => onSelect(card)} style={{
       position: "relative",
       flex: 1, minWidth: 0, overflow: "hidden", display: "flex", flexDirection: "column", alignItems: "flex-start",
       justifyContent: "center", gap: 4, padding: "4px 8px", textAlign: "left",
-      border: `1px solid ${selected || harmony?.inScope ? "#42d8c6" : "#2b3c50"}`,
+      border: `1px solid ${selected || harmony?.inScope ? "var(--lv-capture-preview-emphasis, #42d8c6)" : "var(--lv-capture-preview-edge, #2b3c50)"}`,
       borderTop: `2px solid ${roleColor(role)}`,
-      borderRadius: 8, background: selected ? "#16403f" : harmony?.inScope ? "#11292c" : "#141f2c",
-      boxShadow: selected ? "0 0 0 2px #42d8c6" : "none", color: "#f2f6fc",
+      borderRadius: 8, background: selected ? "var(--lv-capture-preview-active, #16403f)" : harmony?.inScope ? "var(--lv-capture-preview-bar, #11292c)" : "var(--lv-capture-preview-face, #141f2c)",
+      boxShadow: selected ? "0 0 0 2px var(--lv-capture-preview-emphasis, #42d8c6)" : "none", color: "var(--lv-capture-preview-ink, #f2f6fc)",
     }}>
     {harmony?.fallback ? <span data-testid="text-preview-fallback" role="img" aria-label={harmony.fallback} className="lv-tip-host absolute top-0.5 rounded bg-amber-400/20 px-1 text-[9px] text-amber-200" style={{ right: 4 }}>{narrow ? "代" : "代わり"}<HoverTip>{harmony.fallback}</HoverTip></span> : null}
     <span data-testid="text-preview-degree" className="lv-text-card-degree" style={{
@@ -744,7 +766,7 @@ function CardFace({ card, selected, beatsPerBar, harmony, disabled, onSelect, on
       fontWeight: 700, lineHeight: "21px", whiteSpace: "nowrap",
     }}>
       <span className="lv-text-card-root" style={{ fontSize: fontSize.root }}>{split.root}</span>
-      <span className="lv-text-card-quality" style={{ fontSize: fontSize.quality, color: "#c9d3e2" }}>{split.quality}</span>
+      <span className="lv-text-card-quality" style={{ fontSize: fontSize.quality, color: "var(--lv-capture-preview-muted, #c9d3e2)" }}>{split.quality}</span>
     </span>
     {harmony === undefined ? null : (
       // P25-03 C10: the sounding notes as dots (8px band + 3px gap = the old 11px line, so the card keeps its size).
@@ -799,7 +821,7 @@ export function roleColor(role: string | undefined): string {
     case "SD": return "#f5dc4a";
     case "SDm": return "#c9b7ff";
     case "D": return "#ff6b7d";
-    default: return "#42d8c6";
+    default: return "var(--lv-accent)";
   }
 }
 
@@ -830,8 +852,8 @@ function DiagnosticList({ diagnostics, locationOf, fixOf, onMove, onFix }: {
         flex: "0 1 auto", display: "flex", flexDirection: "column", gap: 8, overflow: "auto",
         padding: "12px 14px 14px", borderTop: "1px solid var(--lv-border)",
       }}>
-      <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, color: "#ffb3b8" }}>
-        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#ee6b73"
+      <h3 style={{ margin: 0, display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, color: "var(--lv-capture-preview-error-ink, #ffb3b8)" }}>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--lv-capture-preview-error-edge, #ee6b73)"
           strokeWidth="1.6" strokeLinecap="round">
           <circle cx="7" cy="7" r="5.6" /><path d="M7 4v3.6M7 9.9v.1" />
         </svg>
@@ -845,21 +867,21 @@ function DiagnosticList({ diagnostics, locationOf, fixOf, onMove, onFix }: {
             className="min-w-0 [overflow-wrap:anywhere]"
             style={{
               display: "flex", alignItems: "center", gap: 10, padding: "8px 10px",
-              border: "1px solid #6a2a33", borderRadius: 10, background: "#2a141a",
+              border: "1px solid var(--lv-capture-preview-error-edge, #6a2a33)", borderRadius: 10, background: "var(--lv-capture-preview-danger, #2a141a)",
             }}>
-            <span style={{ flex: "none", fontSize: 11, color: "#ffb3b8", whiteSpace: "nowrap" }}>{locationOf(diagnostic)}</span>
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" style={{ fontSize: 12, color: "#f2f6fc" }}>
+            <span style={{ flex: "none", fontSize: 11, color: "var(--lv-capture-preview-error-ink, #ffb3b8)", whiteSpace: "nowrap" }}>{locationOf(diagnostic)}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]" style={{ fontSize: 12, color: "var(--lv-capture-preview-ink, #f2f6fc)" }}>
               {diagnostic.message}
             </span>
             {fix === undefined ? null : (
               <button type="button" data-testid="text-diagnostic-fix" onClick={() => onFix(diagnostic, fix)} style={{
-                flex: "none", height: 26, padding: "0 10px", border: "1px solid #42d8c6", borderRadius: 7,
-                background: "#123b3a", color: "#42d8c6", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap",
+                flex: "none", height: 26, padding: "0 10px", border: "1px solid var(--lv-legacy-accent-ink, #42d8c6)", borderRadius: 7,
+                background: "var(--lv-legacy-accent-plane, #123b3a)", color: "var(--lv-legacy-accent-ink, #42d8c6)", fontSize: 11, fontWeight: 700, whiteSpace: "nowrap",
               }}>{`${fix} に直す`}</button>
             )}
             <button type="button" data-testid="text-diagnostic-move" onClick={() => onMove(diagnostic)} style={{
               flex: "none", height: 26, padding: "0 10px", border: "1px solid rgb(150 170 195 / 34%)", borderRadius: 7,
-              background: "transparent", color: "#c9d3e2", fontSize: 11, whiteSpace: "nowrap",
+              background: "transparent", color: "var(--lv-capture-preview-muted, #c9d3e2)", fontSize: 11, whiteSpace: "nowrap",
             }}>{"ここへ移動"}</button>
           </li>
         );
@@ -875,7 +897,7 @@ function EmptyPreview() {
     <div aria-hidden="true" className="lv-text-intake-bars" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 8 }}>
       {[1, 2, 3, 4].map((number) => <div key={number} data-testid="text-empty-bar" style={{
         height: 112, boxSizing: "border-box", padding: 6, border: "1px dashed rgb(150 170 195 / 28%)",
-        borderRadius: 10, fontSize: 11, color: "#7f90aa",
+        borderRadius: 10, fontSize: 11, color: "var(--lv-text-secondary)",
       }}>{number}</div>)}
     </div>
   </div>;

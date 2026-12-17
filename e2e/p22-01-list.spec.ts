@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openDojo } from "./helpers/p12";
+import { openDojo, selectDojoCategory } from "./helpers/p12";
 
 /**
  * P22-01 §3 (step D): the list of 定番の進行. A card starts its practice when pressed (the list's key, or the random key
@@ -20,10 +20,16 @@ async function openList(page: Page) {
 
 test("pressing the card starts ① in the list's key, once (click, Enter, Space, and the card's free part)", async ({ page }) => {
   await openList(page);
-  await page.getByRole("combobox", { name: "定番のキー" }).selectOption("2");
+  await selectDojoCategory(page, "jpop");
+  await page.getByTestId("dojo-key-choice-2").check();
   for (const how of ["click", "Enter", "Space", "blank"] as const) {
     if (how === "click") await primary(page, "王道進行").click();
-    else if (how === "blank") { const box = (await card(page, "王道進行").locator(".dojo-builtin-chords").boundingBox())!; await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); }
+    else if (how === "blank") {
+      const chordLine = card(page, "王道進行").locator(".dojo-builtin-chords");
+      await chordLine.scrollIntoViewIfNeeded();
+      const box = (await chordLine.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    }
     else { await primary(page, "王道進行").focus(); await page.keyboard.press(how); }
     await expect(practice(page), how).toBeVisible();
     // ① 見て弾く, the first chord: it started once and did not move on by itself.
@@ -36,6 +42,7 @@ test("pressing the card starts ① in the list's key, once (click, Enter, Space,
 
 test("「ランダム」 on: pressing a card opens the random-key practice; off: the list's key again", async ({ page }) => {
   await openList(page);
+  await selectDojoCategory(page, "jpop");
   const toggle = page.getByTestId("dojo-random-toggle");
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
@@ -59,6 +66,7 @@ test("「ランダム」 on: pressing a card opens the random-key practice; off:
 
 test("「…」 → 今日のテーマにする sets today's theme as before; Esc and a press outside close the menu", async ({ page }) => {
   await openList(page);
+  await selectDojoCategory(page, "jpop");
   const more = card(page, "王道進行").getByRole("button", { name: "そのほかの操作" });
   const menu = card(page, "王道進行").getByRole("menu");
   for (const how of ["click", "Enter", "Space"] as const) {
@@ -81,6 +89,7 @@ test("「…」 → 今日のテーマにする sets today's theme as before; Es
 
 test("the card's own key controls (a long progression) and 「…」 never start the practice", async ({ page }) => {
   await openList(page);
+  await selectDojoCategory(page, "jazz-form");
   const blues = card(page, "ジャズブルース");
   const select = blues.getByRole("combobox");
   await select.selectOption({ index: 1 });
@@ -94,24 +103,29 @@ test("the card's own key controls (a long progression) and 「…」 never start
   await expect(practice(page)).toHaveCount(0);
 });
 
-test("the group row stays in view while the list scrolls; its buttons still jump", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+test("the category row stays in view while its cards scroll; switching replaces the list at the top", async ({ page }) => {
+  // Jazz Progressions can fit in two columns on a wide display. Use a short, single-column view to exercise scroll.
+  await page.setViewportSize({ width: 600, height: 520 });
   await openList(page);
-  const jump = page.locator(".dojo-builtin-jump");
-  await page.locator("#dojo-builtin-jazz-progressions").scrollIntoViewIfNeeded();
+  const rail = page.locator(".dojo-builtin-jump");
+  const main = page.locator("#main-content");
+  await selectDojoCategory(page, "jazz-progressions");
   await page.locator("[data-jazz-item]").last().scrollIntoViewIfNeeded();
-  const box = await jump.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box!.y).toBeGreaterThanOrEqual(0);
-  expect(box!.y + box!.height).toBeLessThan(900);
-  await expect(jump).toBeInViewport();
-  // A jump puts the group's heading just under the sticky row, not under it.
-  for (const [button, group] of [[1, "#dojo-builtin-jpop"], [0, "#dojo-builtin-basics"]] as const) {
-    await jump.getByRole("button").nth(button).click();
-    await expect.poll(async () => {
-      const [bar, heading] = await Promise.all([jump.boundingBox(), page.locator(`${group}>h2`).boundingBox()]);
-      return heading!.y >= bar!.y + bar!.height - 1 && heading!.y < bar!.y + bar!.height + 40;
-    }).toBe(true);
+  expect(await main.evaluate(e => e.scrollTop)).toBeGreaterThan(0);
+  const box = (await rail.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThan(520);
+  await expect(rail).toBeInViewport();
+  for (const [category, excluded, count] of [["jpop", "jazz-progressions", 8], ["basics", "jpop", 6]] as const) {
+    await selectDojoCategory(page, category);
+    await expect(page.locator("#dojo-builtin-" + excluded)).toHaveCount(0);
+    const group = page.locator("#dojo-builtin-" + category);
+    await expect(group.locator("article")).toHaveCount(count);
+    const heading = group.locator(":scope > h2");
+    await expect(heading).toBeInViewport();
+    await expect.poll(() => main.evaluate(e => e.scrollTop)).toBe(0);
+    const [bar, label] = await Promise.all([rail.boundingBox(), heading.boundingBox()]);
+    expect(label!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height - 1);
   }
 });
 
@@ -147,6 +161,7 @@ test("「最近やった」: the standard progressions practised last, on top; n
 test("Jazz and the drill: the free part of a card opens it; a Jazz version button does not", async ({ page }) => {
   const clickMiddle = async (target: ReturnType<Page["locator"]>) => { const box = (await target.boundingBox())!; await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); };
   await openList(page);
+  await selectDojoCategory(page, "jazz-progressions");
   const jazz = page.locator("[data-jazz-item]").filter({ has: page.getByTestId("jazz-list-version") }).first();
   await jazz.scrollIntoViewIfNeeded();
   await jazz.getByTestId("jazz-list-version").last().click();
@@ -163,7 +178,7 @@ test("Jazz and the drill: the free part of a card opens it; a Jazz version butto
   await expect(page.locator("[data-dojo-screen=voicing-drill]")).toBeVisible();
 });
 
-// Five sizes: the top of the list (with 「最近やった」) and a group jump; nothing sticks out sideways. (The photos are taken apart.)
+// Five sizes: the top of the list (with 「最近やった」) and a category change; nothing sticks out sideways. (The photos are taken apart.)
 const SIZES = [[1280, 720], [1366, 768], [1440, 900], [1920, 1080], [768, 640]] as const;
 test.describe("P22-01 §3 five sizes", () => {
   for (const [width, height] of SIZES) {
@@ -178,7 +193,7 @@ test.describe("P22-01 §3 five sizes", () => {
       const wide = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".dojo-builtin-page, .dojo-builtin-page *")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflowX !== "visible").map((e) => e.className));
       expect(wide).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-      await page.locator(".dojo-builtin-jump").getByRole("button").nth(1).click();
+      await selectDojoCategory(page, "jpop");
       await expect(page.locator("#dojo-builtin-jpop>h2")).toBeInViewport();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });

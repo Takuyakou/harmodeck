@@ -18,6 +18,7 @@ import { useGlobalBpm } from "./GlobalBpmProvider";
 import { PlayToggle } from "./PlayToggle";
 import { usePreviewSound } from "./PreviewSoundProvider";
 import { Button, HoverTip, IconButton, Select, StatusMessage } from "./ui";
+import { ChordName } from "./ChordName";
 import { LiveMidiKeyStrip } from "./LiveMidiKeyStrip";
 import { TruncText } from "./ui/TruncText";
 
@@ -76,6 +77,9 @@ export function LiveMidiMiniMode({
   const history = snapshot?.history ?? localHistory;
   const displayedChord = provisionalChord ?? confirmedChord;
   const waiting = displayedChord.label === "—";
+  // Keep only a visual reference. No held keys or detector state survive release.
+  const previous = waiting && instant.notes.length === 0 && connection.kind === "connected"
+    ? history[history.length - 1] : undefined;
   const detectionState = provisionalChord
     ? copy.provisional
     : waiting
@@ -198,7 +202,8 @@ export function LiveMidiMiniMode({
   }, [playhead]);
 
   return (
-    <main className="lv-live-mini">
+    <main className="lv-live-mini" data-live-midi-frame>
+      <div className="lv-live-mini-layout">
       <header className="lv-live-mini-head">
         <Button className="lv-tip-host" variant="ghost" size="sm" aria-label={copy.showMain} onClick={onShowMain ?? onBack}>
           <ArrowLeft aria-hidden="true" size={16} />
@@ -252,13 +257,15 @@ export function LiveMidiMiniMode({
           </div>
         ) : (
           <>
-            <span className="lv-live-mini-badge" data-detection-state={detectionState}>{detectionState}</span>
+            <span className="lv-live-mini-badge" data-detection-state={detectionState}>{previous ? "直前" : detectionState}</span>
             <div className="lv-live-mini-label-row" aria-live="polite" aria-atomic="true">
               <svg className="lv-live-mini-piano" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
                 <rect x="3" y="5" width="18" height="14" rx="2" />
                 <path d="M8 5v8M12 5v8M16 5v8M6 13v6M10 13v6M14 13v6M18 13v6" />
               </svg>
-              <strong className="lv-live-mini-label" data-waiting={waiting || undefined}>{displayedChord.label}</strong>
+              <strong className="lv-live-mini-label" data-waiting={(waiting && !previous) || undefined} data-previous={previous ? "true" : undefined}>
+                <ChordName label={previous?.label ?? displayedChord.label} />
+              </strong>
             </div>
             {instant.noteNames.length > 0 ? (
               <p className="lv-live-mini-notes">
@@ -268,7 +275,7 @@ export function LiveMidiMiniMode({
               </p>
             ) : (
               <p className="lv-live-mini-notes" data-testid="live-midi-mini-hint">
-                {waiting ? "鍵盤を弾くと、コード名が出ます。" : "鍵盤から手を離しています。"}
+                {waiting && !previous ? "鍵盤を弾くと、コード名が出ます。" : "鍵盤から手を離しています。"}
               </p>
             )}
           </>
@@ -355,6 +362,7 @@ export function LiveMidiMiniMode({
       </section>
 
       <LiveMidiKeyStrip pressed={instant.notes} testId="live-midi-mini-keys" />
+      </div>
     </main>
   );
 }

@@ -75,8 +75,8 @@ export async function openMaster(page: Page, options: OpenMasterOptions = {}) {
   const card = page.getByTestId('home-master');
   await expect(card).toBeVisible();
   if (options.homeOnly) return file.master251;
-  if (options.link) await card.getByRole('button', { name: options.link === 'turn' ? 'まわす' : options.link === 'grab' ? 'つかむ' : 'ためす', exact: true }).click();
-  else await page.getByRole('button', { name: '2-5-1 Master 続きから' }).click();
+  await card.getByRole('button', { name: '2-5-1 Master', exact: true }).click();
+  if (options.link) await page.getByTestId(`master251-tab-${options.link}`).click();
   await expect(page.getByTestId('master251')).toBeVisible();
   return file.master251;
 }

@@ -1,7 +1,7 @@
 /** P27-01: the Harmony Lab's own file (namespace `harmony-lab`), never the Vault or the Dojo record. */
 import { isTauri } from "@tauri-apps/api/core";
 import { z } from "zod";
-import { applyLap, type HarmonyLapInput } from "./progress";
+import { applyLap, delayTestOpen, drillState, freePracticedToday, sameDayKeys, type HarmonyLapInput } from "./progress";
 import { BrowserPracticeStorage, TauriPracticeStorage } from "../../features/bass-practice/infra/repository/practiceStorage";
 import type { PracticeStorage, PracticeStoredDocument } from "../../features/bass-practice/infra/repository/practiceRepository";
 import {
@@ -149,6 +149,19 @@ export function parseHarmonyLab(raw: string): ParseHarmonyLab {
   return parsed.success ? { ok: true, file: parsed.data as unknown as HarmonyLabFile } : { ok: false, error: "invalid-shape" };
 }
 
+export class HarmonyTestSaveConflict extends Error {}
+
+interface CompletedTestLap {
+  readonly unitId: string;
+  readonly drillId: string;
+  readonly key: HarmonyKey;
+  readonly completedAt: string;
+  readonly phase: "delay" | "check";
+  readonly passed: boolean;
+  readonly expectedDelayFrom?: string;
+  readonly expectedCheckedAt?: string;
+}
+
 const timestampToken = () => new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 
 /** Own canonical/backups/CAS; never reads or writes another practice file. */
@@ -195,11 +208,12 @@ export class HarmonyLabRepository {
     throw new Error("和声ラボの記録を読めません。この記録を保持しています。");
   }
 
-  private async persist(file: HarmonyLabFile): Promise<HarmonyLabFile> {
+  private async persist(file: HarmonyLabFile, prepared?: (next: HarmonyLabFile) => void): Promise<HarmonyLabFile> {
     // V440: another repository instance may have restored the file between the quarantine and this write; read
     // the current revision again so the next revision is always the committed one plus one.
     if (this.current === undefined) this.current = await this.storage.readCommitted();
     const next = harmonyLabFileSchema.parse({ ...file, revision: (this.current?.revision ?? 0) + 1 }) as unknown as HarmonyLabFile;
+    prepared?.(next);
     await this.storage.commit(JSON.stringify(next, null, 2) + "\n", timestampToken(), this.current?.revision, this.current?.token);
     this.current = await this.storage.readCommitted();
     return next;
@@ -220,6 +234,59 @@ export class HarmonyLabRepository {
   /** V420: one finished lap (see `applyLap`). The record is written as v2 from the next save on. */
   recordLap(input: HarmonyLapInput): Promise<HarmonyLabFile> {
     return this.mutate((file) => applyLap(file, input));
+  }
+
+  /** One completed test writes once even if the client initially lost the acknowledgement.
+   * Other practice phases still use recordLap, including an actual unfinished test abandonment. */
+  prepareCompletedTestLap(input: CompletedTestLap): () => Promise<HarmonyLabFile> {
+    const identify = (file: HarmonyLabFile) => drillRecordOf(file, input.unitId, input.drillId);
+    let base: { readonly revision: number; readonly record: string } | undefined;
+    let receipt: { readonly revision: number; readonly record: string } | undefined;
+    const inspect = (committed: PracticeStoredDocument | undefined): HarmonyLabFile => {
+      if (!committed) throw new HarmonyTestSaveConflict("確認に使った元の記録が見つかりません。");
+      const parsed = parseHarmonyLab(committed.contents);
+      if (!parsed.ok) throw new HarmonyTestSaveConflict("テストの記録を確認できません。");
+      return parsed.file;
+    };
+    const matches = (file: HarmonyLabFile): boolean =>
+      receipt !== undefined && file.revision >= receipt.revision && JSON.stringify(identify(file)) === receipt.record;
+    return () => {
+      const result = this.queue.then(async () => {
+        const committed = await this.storage.readCommitted();
+        const file = inspect(committed);
+        // The prior request might have committed even though it could not read its acknowledgement.
+        // Comparing its actual projected record also allows changes to other drills in the meantime.
+        if (matches(file)) return file;
+        const record = identify(file);
+        const at = Date.parse(input.completedAt);
+        if (!record || !Number.isFinite(at) || record.review) throw new HarmonyTestSaveConflict("このテストの予定が変わりました。");
+        const eligible = input.phase === "delay"
+          ? record.delayFrom !== undefined && record.delayKey === input.key &&
+            (input.expectedDelayFrom === undefined || record.delayFrom === input.expectedDelayFrom) && delayTestOpen(record, at)
+          : (input.expectedCheckedAt === undefined || (record.checkedAt ?? record.masteredAt) === input.expectedCheckedAt) &&
+            drillState(record, at, sameDayKeys(input.unitId, input.drillId)).id === "mastered" && !freePracticedToday(record, at);
+        if (!eligible) throw new HarmonyTestSaveConflict("このテストの予定が変わりました。");
+        const recordBytes = JSON.stringify(record);
+        if (base && (file.revision < base.revision || base.record !== recordBytes)) {
+          throw new HarmonyTestSaveConflict("この小課題の記録が更新されました。");
+        }
+        base ??= { revision: file.revision, record: recordBytes };
+        this.current = committed;
+        await this.persist(applyLap(file, {
+          unitId: input.unitId, drillId: input.drillId, key: input.key,
+          phase: input.phase, mode: "recall", passed: input.passed, completedAt: input.completedAt,
+        }), (next) => {
+          const outcome = identify(next);
+          if (!outcome) throw new HarmonyTestSaveConflict("テストの結果を確認できません。");
+          receipt = { revision: next.revision, record: JSON.stringify(outcome) };
+        });
+        const verified = inspect(this.current);
+        if (!matches(verified)) throw new HarmonyTestSaveConflict("保存したテストの結果を確認できません。");
+        return verified;
+      });
+      this.queue = result.catch(() => undefined);
+      return result;
+    };
   }
 
   /** One count per session: the same sessionId sent twice is an idempotent no-op. */

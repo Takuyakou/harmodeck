@@ -1,0 +1,5 @@
+.dojo-registered-search,.dojo-registered-pagination{display:flex;align-items:center;flex-wrap:wrap;gap:.55rem}
+.dojo-registered-search input{flex:1 1 12rem;min-width:0;max-width:22rem;width:100%;min-height:2rem;padding:.24rem .55rem;border:1px solid var(--dojo-border-strong);border-radius:6px;background:var(--lv-surface);color:inherit}
+.dojo-registered-search input:focus-visible{outline:2px solid var(--lv-focus);outline-offset:2px}
+.dojo-registered-count{margin:.65rem 0;color:var(--dojo-muted)}
+.dojo-registered-pagination{margin-top:.7rem;justify-content:flex-end}

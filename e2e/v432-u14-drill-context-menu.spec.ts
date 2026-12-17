@@ -40,7 +40,7 @@ test("U14 right-click → 消す → the confirm window → 消す removes the c
   const items = menu(page).getByRole("menuitem");
   await expect(items).toHaveText(["JSON をコピーAI に直させる時に", "消す"]);
   await expect(items.nth(1)).toHaveAttribute("data-danger", "true");
-  await expect(items.nth(1)).toHaveCSS("color", "rgb(255, 153, 164)");
+  await expect(items.nth(1)).toHaveCSS("color", "rgb(238, 107, 115)");
   await page.screenshot({ path: "p89-generated/v432-run/u14-drill-context-menu.png" });
   await items.nth(1).click();
   const dialog = page.locator("[role='dialog']");

@@ -31,6 +31,7 @@ import {
   type StageStep,
   type StageVerdict,
 } from "../stage/Stage";
+import { stageRecordingAction, stageRecordingHint } from "../stage/recordingShortcut";
 import { suggestedRating, takeNotes, useJudgedTake } from "../stage/useJudgedTake";
 
 type Status = "ready" | "listening" | "heard";
@@ -203,7 +204,15 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
   const heard = listenCount > 0 && status !== "listening";
   const takeRunning = take.phase === "preparing" || take.phase === "counting" || take.phase === "recording" || take.phase === "analyzing";
   const step: StageStep = answer ? 2 : takeRunning || selfPlaying || take.phase === "failed" ? 1 : 0;
-  const record = useCallback(() => { if (!heard || takeRunning) return; setSelfPlaying(false); setAnswer(undefined); take.start(); }, [heard, take, takeRunning]);
+  const recordingAction = stageRecordingAction({
+    step, phase: take.phase, unavailable: take.unavailable,
+    running: takeRunning || take.recorderStatus === "requesting-permission", selfPlaying,
+    canStartTake: heard, recordedAnswer: answer === "take",
+  });
+  const record = useCallback(() => {
+    if (!recordingAction) return;
+    setSelfPlaying(false); setAnswer(undefined); take.start();
+  }, [recordingAction, take]);
   const playWithoutTake = useCallback(() => { if (!heard || takeRunning) return; take.reset(); setSelfPlaying(true); }, [heard, take, takeRunning]);
   const showAnswer = useCallback(() => { setSelfPlaying(false); take.reset(); setAnswer("self"); setRating(undefined); }, [take]);
   const openHint = useCallback(() => { if (heard && !answer) setChipsOpen((value) => Math.min(3, value + 1)); }, [answer, heard]);
@@ -219,7 +228,7 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
       else if (takeRunning) handled = false;
       else if (key === " ") { if (selfPlaying) showAnswer(); else if (step === 0) void listen(); else if (step === 2) take.playTarget(); else handled = false; }
       else if (key === "h" && step === 0) openHint();
-      else if (key === "r" && (step === 0 || answer === "take")) record();
+      else if (key === "r" && recordingAction) record();
       else if (key === "n" && step === 2) void nextRhythm();
       else if (["1", "2", "3", "4"].includes(key) && step === 2) setRating(STAGE_RATINGS[Number(key) - 1]);
       else handled = false;
@@ -227,7 +236,7 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, answer, listen, nextRhythm, openHint, record, selfPlaying, showAnswer, step, stopListening, take, takeRunning]);
+  }, [active, listen, nextRhythm, openHint, record, recordingAction, selfPlaying, showAnswer, step, stopListening, take, takeRunning]);
 
   const meta = `${meter} · ${exercise.tempo} BPM · 1 小節`;
   const refNotes: LaneNote[] = exercise.targetEvents.map((event, index) => ({
@@ -269,9 +278,8 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
 
   if (step === 1) {
     return (
-      <StageFrame step={1} keys={takeRunning ? "Esc 止める" : selfPlaying ? "Space 答えを見る" : "R もう一度録る"} testId="rhythm-echo-view" state={take.phase}>
+      <StageFrame step={1} meta={meta} keys={takeRunning ? "Esc 止める" : selfPlaying ? "Space 答えを見る" : stageRecordingHint(recordingAction)} testId="rhythm-echo-view" state={take.phase}>
         {tools}{take.recorder}
-        <p className="bp-meta">{meta}</p>
         {take.phase === "counting" ? <StageCount beats={beatsPerBar * countInBars} current={take.count} /> : null}
         <p className="bp-say">{take.phase === "analyzing" ? "判定しています…" : take.phase === "failed" ? "うまく録れませんでした" : selfPlaying ? "ベースで弾いてください" : take.phase === "recording" ? "クリックに合わせて弾いてください" : "カウントのあとに弾き始めます"}</p>
         {selfPlaying ? <p className="bp-sub">録音はしません。弾き終えたら答えを見て、自分で評価します。</p> : null}
@@ -283,7 +291,7 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
           {selfPlaying ? <StageButton tone="primary" keyHint="Space" onClick={showAnswer}>弾けた・答えを見る</StageButton> : null}
           {take.phase === "failed" ? <>
             <StageButton onClick={showAnswer}>録らずに評価する</StageButton>
-            {!take.unavailable ? <StageButton tone="primary" keyHint="R" onClick={record}>● もう一度録る</StageButton> : null}
+            {recordingAction === "retry" ? <StageButton tone="primary" keyHint="R" onClick={record}>● もう一度録る</StageButton> : null}
           </> : null}
         </div>
       </StageFrame>
@@ -293,12 +301,13 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
   if (step === 2) {
     const result = answer === "take" ? take.result : undefined;
     const counts = result?.counts;
+    const roundedMean = result ? Math.round(result.meanOffsetMs) : 0;
     const facts: ResultFact[] = counts ? [
       { text: `合った ${counts.correct}`, tone: "ok" },
       { text: `早い・遅い ${counts.timing}`, tone: "warn" },
       ...(counts.missed ? [{ text: `抜け ${counts.missed}`, tone: "mute" as const }] : []),
       ...(counts.extra ? [{ text: `余分な音 ${counts.extra}`, tone: "ng" as const }] : []),
-      { text: `平均 ${result.meanOffsetMs >= 0 ? "+" : ""}${Math.round(result.meanOffsetMs)}ms` },
+      { text: counts.correct ? `合った音の平均 ${roundedMean > 0 ? "+" : ""}${roundedMean}ms` : "合った音の平均 —" },
       { text: "音の高さは見ません" },
     ] : [{ text: "録音なし・自分で評価" }, { text: chipsOpen ? `ヒント ${chipsOpen} 段` : "ヒントなし" }];
     const perfect = Boolean(counts && counts.total > 0 && counts.correct === counts.total && counts.extra === 0);
@@ -306,10 +315,10 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
     const verdict: StageVerdict | undefined = perfect ? "perfect" : good ? "good" : undefined;
     const kept = take.recorderStatus === "saved";
     return (
-      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次のリズム" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="rhythm-echo-view" state="review">
+      <StageFrame step={2} meta={meta} keys={["Space お手本", stageRecordingHint(recordingAction), "1–4 評価", "N 次のリズム"].filter(Boolean).join(" · ")} tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="rhythm-echo-view" state="review">
         {tools}{take.recorder}
         {counts ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="タイミングが合いました" facts={facts} verdict={verdict} /> : <StageResultHead big="答え" label="お手本と比べて、自分で評価してください" facts={facts} />}
-        <StageLane lengthBeats={phraseBeats} beatsPerBar={beatsPerBar} rows={result ? [{ label: "お手本", notes: refNotes }, { label: "自分", notes: takeNotes(result, exercise.tempo, phraseBeats + 1, exercise.targetEvents).map((note) => note.kind === "ok" ? { ...note, sub: undefined } : note.kind === "pitch" ? { ...note, kind: "ok" as const, text: "✓", sub: undefined } : note) }] : [{ label: "お手本", notes: refNotes }]} {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})} />
+        <StageLane lengthBeats={phraseBeats} beatsPerBar={beatsPerBar} fitJudgmentLabels={Boolean(result)} rows={result ? [{ label: "お手本", notes: refNotes }, { label: "自分", notes: takeNotes(result, exercise.tempo, phraseBeats + 1, exercise.targetEvents, "rhythm") }] : [{ label: "お手本", notes: refNotes }]} {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})} />
         <StageRatingChoice value={rating} onChange={setRating} prompt={result ? "評価（判定は目安。変えられます）" : "評価"} />
         <div className="bp-actions">
           <StageButton onClick={take.playTarget} aria-pressed={take.playing === "target"}>▶ お手本</StageButton>
@@ -319,7 +328,7 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
             <StageButton onClick={take.keep} disabled={kept}>{kept ? "残しました" : "録音を残す"}</StageButton>
           </> : null}
           <span className="bp-actions-gap" aria-hidden="true" />
-          {answer === "take" ? <StageButton keyHint="R" onClick={record}>● 録り直す</StageButton> : null}
+          {recordingAction === "retake" ? <StageButton keyHint="R" onClick={record}>● 録り直す</StageButton> : null}
           <StageButton tone="primary" keyHint="N" disabled={!rating || saving} onClick={() => void nextRhythm()} data-testid="rhythm-next">次のリズム</StageButton>
         </div>
         {error ? <p className="bp-note-line" role="alert">{error}</p> : null}
@@ -329,9 +338,8 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
 
   const listensLeft = Math.max(0, LISTEN_LIMIT - listenCount);
   return (
-    <StageFrame step={0} keys="Space 聴く · H ヒント · R 録って弾く" testId="rhythm-echo-view" state={status}>
+    <StageFrame step={0} meta={meta} keys={["Space 聴く", "H ヒント", stageRecordingHint(recordingAction)].filter(Boolean).join(" · ")} testId="rhythm-echo-view" state={status}>
       {tools}{take.recorder}
-      <p className="bp-meta">{meta}</p>
       <p className="bp-say">聴いて、同じリズムを弾きます</p>
       <StageLane lengthBeats={phraseBeats} beatsPerBar={beatsPerBar} rows={[{ label: "お手本", notes: hiddenNotes }]} {...(status === "listening" && playhead !== undefined ? { playhead } : {})} />
       <div className="bp-playrow">
@@ -342,7 +350,7 @@ export function RhythmPracticeView({ onAttemptCompleted, playbackController }: R
       <StageHints chips={chips} open={chipsOpen} disabled={!heard} onOpen={openHint} />
       <div className="bp-actions">
         <StageButton disabled={!heard} onClick={playWithoutTake}>録らずに弾く</StageButton>
-        <StageButton tone="primary" keyHint="R" disabled={!heard} onClick={record} data-testid="rhythm-record">● 録って弾く</StageButton>
+        <StageButton tone="primary" keyHint={recordingAction === "record" ? "R" : undefined} disabled={recordingAction !== "record"} onClick={record} data-testid="rhythm-record">● 録って弾く</StageButton>
       </div>
       {!heard && status !== "listening" ? <p className="bp-note-line">まず ▶ でお手本を聴きます（{LISTEN_LIMIT} 回まで）。音の高さは何でもかまいません</p> : null}
       {error ? <p className="bp-note-line" role="alert">{error}</p> : null}

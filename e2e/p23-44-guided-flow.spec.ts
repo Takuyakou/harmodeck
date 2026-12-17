@@ -141,7 +141,7 @@ test("P23-44 Lv1 MIDI can say わからない, sees the example, and records a w
   expect(stored.trials[0].result).toBe("wrong");
 });
 
-test("P23-44 card and keyboard: 760px card, real white-key width/height at 1440 and 768", async ({ page }) => {
+test("P23-44 card and keyboard: stage card, real white-key width/height at 1440 and 768", async ({ page }) => {
   test.setTimeout(90_000);
   for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 640 }]) {
     await page.setViewportSize(size);
@@ -164,7 +164,7 @@ test("P23-44 card and keyboard: 760px card, real white-key width/height at 1440 
       };
     });
     // P23-49: the stage replaces the 760px card; the keyboard keeps the value table's width and height.
-    expect(Math.round(geometry.svg!.width), `${size.width}: stage keyboard width`).toBe(size.width === 1440 ? 1088 : 672);
+    expect(Math.round(geometry.svg!.width), `${size.width}: stage keyboard width`).toBe(size.width === 1440 ? 1088 : 736);
     expect(Math.round(geometry.svg!.height), `${size.width}: stage keyboard height`).toBe(size.width === 1440 ? 176 : 132);
     expect(geometry.svg!.width).toBeGreaterThanOrEqual(size.width > 800 ? 650 : 600);
     expect(geometry.overflow).toBeLessThanOrEqual(1);

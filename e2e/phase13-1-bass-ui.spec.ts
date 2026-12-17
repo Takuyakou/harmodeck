@@ -75,6 +75,31 @@ test("P13.1 §2 §3 §9 compact bar, adjacent actions and three equal steps", as
   await expect(page.getByLabel("開始小節")).toHaveValue("1");
 });
 
+test("v5 R6: long MIDI overview maps partial bar bins, and instrument settings leave practice intact", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 720 });
+  await openSyntheticBass(page, true, 1, 256);
+  const practice = page.getByTestId("midi-bass-practice");
+  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("練習する区間 · 1〜2 小節");
+  await practice.getByLabel("開始小節").selectOption("4");
+  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("練習する区間 · 4〜5 小節");
+  await expect(practice.getByRole("button", { name: "3〜4小節の枠、3小節から練習", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(practice.getByRole("button", { name: "5〜6小節の枠、5小節から練習", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await practice.locator(".bass-midi-map-scroll").evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await assertNoHorizontalOverflow(page);
+  const control = page.getByTestId("bass-instrument-settings");
+  await control.click();
+  const panel = page.getByRole("dialog", { name: "共通の設定" });
+  const preview = panel.getByTestId("bass-instrument-preview");
+  await expect(preview.locator(".bp-fret-string")).toHaveCount(4);
+  await panel.getByRole("radio", { name: "5 弦" }).click();
+  await expect(preview.locator(".bp-fret-string")).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(control).toBeFocused();
+  await expect(control).toContainText("5弦");
+  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("練習する区間 · 4〜5 小節");
+});
+
 test("P13.1 §5 §11 readable beat widths, note titles and last bar reachability", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openSyntheticBass(page);
@@ -157,6 +182,27 @@ test("P13.1 §6 §8 Japanese import and accompaniment defaults preserve source s
   await dialog.getByRole("button",{name:"保存して練習する",exact:true}).click();
   await expect(page.getByTestId("midi-bass-practice")).toBeVisible();
   expect(await page.locator('[data-testid="midi-bass-practice"] select').evaluateAll(els=>els.every(el=>!el.classList.contains("lv-input")))).toBe(true);
+});
+
+test("v5 R6: low MIDI import explains range and requires the selected octave shift", async ({ page }) => {
+  await openSyntheticBass(page, true, 0);
+  await page.getByRole("button", { name: "＋ MIDI を読み込む", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "MIDI を読み込む" });
+  await dialog.getByLabel("MIDIファイル", { exact: true }).setInputFiles({
+    name: "public-low.mid", mimeType: "audio/midi", buffer: syntheticBassMidi(26),
+  });
+  await expect(dialog.getByTestId("bass-import-range")).toContainText("4弦の最低音");
+  const shift = dialog.getByRole("checkbox", { name: "1オクターブ上げて練習する" });
+  const save = dialog.getByRole("button", { name: "保存して練習する" });
+  await expect(shift).toBeChecked();
+  await expect(dialog.getByTestId("bass-import-practice-range")).toBeVisible();
+  await shift.uncheck();
+  await expect(dialog.getByRole("status")).toContainText("より低い音があります");
+  await expect(save).toBeDisabled();
+  await shift.check();
+  await expect(save).toBeEnabled();
+  await save.click();
+  await expect(page.getByTestId("midi-bass-practice")).toBeVisible();
 });
 
 test("P13.1 §12 settings and keyboard shortcuts below tabs remain operable", async ({page}) => {

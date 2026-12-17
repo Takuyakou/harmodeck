@@ -41,7 +41,7 @@ test("P17-01 capture: Delete with notes selected only excludes the notes", async
 
 test("P17-01 capture: the card menu opens with right-click and Shift+F10 and closes with Esc", async ({ page }) => {
   await importScenario(page, "plain-8");
-  await cards(page).nth(1).click({ button: "right" });
+  await cards(page).nth(1).click({ button: "right", modifiers: ["Alt"] });
   await expect(menu(page)).toBeVisible();
   await expect(menu(page).getByRole("menuitem", { name: /前のカードと結合/ })).toBeEnabled();
   await expect(menu(page).getByRole("menuitem", { name: /消して前を伸ばす/ })).toBeVisible();
@@ -57,19 +57,19 @@ test("P17-01 capture: the card menu opens with right-click and Shift+F10 and clo
 
 test("P17-01 capture: merge and split work from the menu", async ({ page }) => {
   await importScenario(page, "plain-8");
-  await cards(page).nth(1).click({ button: "right" });
+  await cards(page).nth(1).click({ button: "right", modifiers: ["Alt"] });
   await menu(page).getByRole("menuitem", { name: /次のカードと結合/ }).click();
   await expect(cards(page)).toHaveCount(7);
   await page.keyboard.press("Control+z");
   await expect(cards(page)).toHaveCount(8);
-  await cards(page).nth(1).click({ button: "right" });
+  await cards(page).nth(1).click({ button: "right", modifiers: ["Alt"] });
   await menu(page).getByRole("menuitem", { name: /分ける/ }).click();
   await expect(cards(page)).toHaveCount(9);
 });
 
 test("V430-W5 save range: the card menu has no range items; the bar row draws the range and the save row says it", async ({ page }) => {
   await importScenario(page, "plain-8");
-  await cards(page).nth(1).click({ button: "right" });
+  await cards(page).nth(1).click({ button: "right", modifiers: ["Alt"] });
   await expect(menu(page)).toBeVisible();
   await expect(menu(page).getByRole("menuitem", { name: /保存する範囲/ })).toHaveCount(0);
   await expect(menu(page).getByRole("menuitem", { name: "範囲の選択をやめる" })).toHaveCount(0);
@@ -117,7 +117,7 @@ test("P17-01 progression page: the menu offers the four delete modes and deletes
   await openProgression(page);
   const cards = page.getByTestId("correction-card");
   await expect(cards).toHaveCount(8);
-  await cards.nth(1).click({ button: "right" });
+  await cards.nth(1).click({ button: "right", modifiers: ["Alt"] });
   await expect(menu(page).getByRole("menuitem", { name: /消して詰める/ })).toBeVisible();
   await expect(menu(page).getByRole("menuitem", { name: /無音（N.C.）にする/ })).toBeVisible();
   await menu(page).getByRole("menuitem", { name: /消して前を伸ばす/ }).click();
@@ -131,7 +131,7 @@ test("P17-01 notes and cards: the menu delete removes card B without touching th
   await expect(workspace(page).getByTestId("correction-selection-clear")).toBeVisible();
   const rows = workspace(page).getByTestId("correction-note-list").locator(".lv-cw-nrow[data-used]");
   const before = await rows.count();
-  await cards(page).nth(1).click({ button: "right" });
+  await cards(page).nth(1).click({ button: "right", modifiers: ["Alt"] });
   await menu(page).getByRole("menuitem", { name: /消して前を伸ばす/ }).click();
   await expect(cards(page)).toHaveCount(7);
   await expect(cards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
@@ -148,7 +148,7 @@ test("P17-01 progression page: each menu delete mode matches the right panel's r
     const viaPanel = await labels();
 
     await openProgression(page);
-    await page.getByTestId("correction-card").nth(1).click({ button: "right" });
+    await page.getByTestId("correction-card").nth(1).click({ button: "right", modifiers: ["Alt"] });
     await menu(page).getByRole("menuitem", { name: new RegExp(name) }).click();
     const viaMenu = await labels();
 

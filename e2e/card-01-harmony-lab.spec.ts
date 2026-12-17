@@ -25,6 +25,7 @@ async function start(page: Page, size: { width: number; height: number }): Promi
 }
 async function openDrill(page: Page, unitId: string, drillId: string): Promise<void> {
   if (!(await page.getByTestId("harmony-lab-map").isVisible().catch(() => false))) await page.getByTestId("dojo-back").click();
+  if (!await page.getByTestId(`harmony-lab-unit-${unitId}`).isVisible()) await page.getByRole("radiogroup", { name: "トラックを表示" }).getByRole("radio", { name: "全体", exact: true }).click();
   await page.getByTestId(`harmony-lab-unit-${unitId}`).click();
   await expect(page.getByTestId("harmony-lab-view")).toBeVisible();
   const drill = page.getByTestId(`harmony-lab-drill-${drillId}`);
@@ -174,15 +175,15 @@ test("CARD-01: the row slides to the chord to play and back to the start for the
 });
 
 for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }]) {
-  test(`CARD-01: the A/B title and the principle share one baseline (${size.width}×${size.height})`, async ({ page }) => {
+  test(`CARD-01: the A/B title and the principle stack without overlap (${size.width}×${size.height})`, async ({ page }) => {
     await start(page, size);
     await openDrill(page, "triad-foundation", "i-iv-v-i");
+    await page.getByTestId("harmony-lab-compare-open").click();
     const tops = await page.locator(".hl-compare-head").evaluate((head) => [".hl-compare-kicker", ".hl-compare-principle"].map((selector) => {
       const range = document.createRange(); range.selectNodeContents(head.querySelector(selector)!);
       const rect = range.getClientRects()[0]!;
       return { top: rect.top, bottom: rect.bottom };
     }));
-    expect(Math.abs(tops[0]!.bottom - tops[1]!.bottom)).toBeLessThanOrEqual(0.5);
-    expect(Math.abs(tops[0]!.top - tops[1]!.top)).toBeLessThanOrEqual(0.5);
+    expect(tops[1]!.top).toBeGreaterThanOrEqual(tops[0]!.bottom);
   });
 }

@@ -73,17 +73,16 @@ test("C1 P1/P4 + C2: the home comes first and all five practices open and come b
   await openBassHome(page);
 
   // P1: the home is the screen; the practices are mounted but out of sight behind it.
-  // P23-26 X1 (B): the page name is the top band's title only — the home starts at h2 and skips no level.
-  // P23-47-fix-4 #4: the explanation line is gone. P23-67: 「聴いてまねる」 is gone too — the home starts with the cards;
-  // 「弾いて確かめる」 (over the MIDI card) stays.
+  // R6 gives the index its own heading and captions each practice.
   await expect(page.locator(HOME)).not.toContainText("聴いて、歌って、ベースで弾く練習です。");
   await expect(page.locator(HOME).locator(".lv-bh-heading, .lv-bh-top")).toHaveCount(0);
-  await expect(page.locator(HOME)).not.toContainText("聴いてまねる");
+  await expect(page.locator(HOME)).toContainText("聴いてまねる");
   await expect(page.locator(HOME).locator(".lv-bh-group")).toHaveText(["弾いて確かめる"]);
   const headings = await page.locator(HOME).evaluate((home) => (
     [...home.querySelectorAll("h1,h2,h3,h4,h5,h6")].map((element) => ({ level: Number(element.tagName.slice(1)), text: element.textContent }))
   ));
   expect(headings).toEqual([
+    { level: 1, text: "Bass Practice" },
     { level: 2, text: "楽器どの練習にも同じ設定を使います" },
     { level: 2, text: "この 7 日弾き終えた回数" },
   ]);
@@ -132,7 +131,7 @@ test("C5: with no record the home has no 続きから and shows the empty week",
   await expect(page.getByTestId("bass-home-week-sum")).toHaveText("この 7 日は、まだ弾いていません");
   expect(await page.getByTestId("bass-home-week").locator(".lv-bh-week-day").count()).toBe(7);
   for (const { mode } of MODES) {
-    await expect(card(page, mode)).toContainText("まだ弾いていません");
+    await expect(card(page, mode)).toContainText("未演奏");
     await expect(card(page, mode).getByTestId("bass-home-card-week").locator("i[data-on='true']")).toHaveCount(0);
   }
   // Looking at the home is not a practice: no record appears from it.
@@ -169,7 +168,7 @@ test("C1 P5 + C4: one attempt feeds 続きから/最後/この 7 日, and the Ho
   await page.locator('[data-nav="home"]').click();
   const resume = page.locator("[data-testid='home-continue'][data-continue-kind='bass-practice']");
   await expect(resume).toBeVisible();
-  await resume.getByRole("button", { name: "続きをやる" }).click();
+  await resume.getByRole("button", { name: "続ける" }).click();
   await expect(view).toBeVisible();
   await expect(modebar(page).locator(".bass-mode-name")).toHaveText("度数");
   await expect(page.locator(HOME)).toBeHidden();
@@ -240,7 +239,7 @@ test("C6: four widths stay inside the window, axe is clean and the keys are the 
         const bounds = element.getBoundingClientRect();
         return { x: bounds.x, y: bounds.y, right: bounds.right, bottom: bounds.bottom, width: bounds.width, height: bounds.height };
       };
-      const columns = [...home.querySelectorAll<HTMLElement>(":scope > .lv-bh-column")].map(rect);
+      const columns = [...home.querySelectorAll<HTMLElement>(".lv-bh-column")].map(rect);
       const cards = [...home.querySelectorAll<HTMLElement>("[data-testid='bass-home-card']")].map(rect);
       const week = home.querySelector<HTMLElement>("[data-testid='bass-home-week']")!;
       return { home: rect(home), columns, cards, week: rect(week), body: { client: document.body.clientWidth, scroll: document.body.scrollWidth } };
@@ -287,6 +286,7 @@ test("C6: four widths stay inside the window, axe is clean and the keys are the 
   await card(page, "degree").click();
   await page.locator(".bass-mode-tools").getByRole("button", { name: "キー操作" }).click();
   const practiceKeys = await page.getByRole("dialog", { name: "キー操作" }).innerText();
-  expect(practiceKeys).toBe("Space 聴く・止める · H ヒント · R 録って弾く・録り直す · Esc 止める · 1–4 評価を変える · N 次へ · T 別のキーで");
-  expect(practiceKeys).not.toContain("S 歌う");
+  expect(practiceKeys.trim().split(/\s+/)).toEqual([
+    "キー操作", "Space", "聴く・止める", "R", "録って弾く・録り直す", "Esc", "止める", "N", "次のフレーズ", "H", "ヒント", "1–4", "評価を変える", "T", "別のキーで",
+  ]);
 });

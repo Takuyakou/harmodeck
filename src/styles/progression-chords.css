@@ -22,7 +22,7 @@
   border: 1px solid rgb(30 41 59 / 100%);
   border-top: 2px solid var(--lv-border-strong);
   border-radius: 8px;
-  background: #0a1019;
+  background: var(--lv-legacy-ground, #0a1019);
   text-align: left;
 }
 .lv-progression-chord:hover { border-color: rgb(66 216 198 / 45%); background: #111e30; }
@@ -30,7 +30,7 @@
 .lv-progression-chord small {
   max-width: 100%;
   overflow: hidden;
-  color: #94a3b8;
+  color: var(--lv-legacy-secondary, #94a3b8);
   font-size: 9.5px;
   font-weight: 600;
   text-overflow: ellipsis;
@@ -50,10 +50,10 @@
 
 /* P26 C12k: the right pane's 再生/停止 button, shared by the Vault and Voicing Loop (values from vault.css). */
 .lv-vault-preview-play { display: flex; align-items: center; gap: 8px; }
-.lv-vault-preview-play-button { display: inline-flex; height: 32px; align-items: center; gap: 6px; padding: 0 14px; border: 1px solid rgba(66,216,198,.55); border-radius: 8px; background: #123b3a; color: #42d8c6; font-size: 12px; font-weight: 700; }
+.lv-vault-preview-play-button { display: inline-flex; height: 32px; align-items: center; gap: 6px; padding: 0 14px; border: 1px solid rgba(66,216,198,.55); border-radius: 8px; background: var(--lv-legacy-accent-plane, #123b3a); color: var(--lv-legacy-accent-ink, #42d8c6); font-size: 12px; font-weight: 700; }
 .lv-vault-preview-play-button:hover { background: #164947; }
-.lv-vault-preview-play-button[aria-pressed="true"] { border-color: rgba(251,113,133,.55); background: #2b1d28; color: #fecdd3; }
-.lv-vault-preview-play-button[aria-pressed="true"]:hover { background: #382433; }
+.lv-vault-preview-play-button[aria-pressed="true"] { border-color: var(--lv-stop-border); background: var(--lv-stop-bg); color: var(--lv-stop-ink); }
+.lv-vault-preview-play-button[aria-pressed="true"]:hover { background: var(--lv-stop-hover); }
 .lv-vault-preview-play-button { width: auto; flex: none; justify-content: center; white-space: nowrap; }
 .lv-vault-preview-play-button .lv-vault-play-icon { width: 14px; height: 14px; }
 

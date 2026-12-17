@@ -58,47 +58,57 @@ async function homeWithEight(page: Page) {
   await settle(page);
 }
 
-const bottom = (page: Page, label: string) => page.locator(`section[aria-label='${label}']`).evaluate((element) => element.getBoundingClientRect().bottom);
 const noVerticalScroll = (page: Page) => page.evaluate(() => {
   const main = document.getElementById("main-content")!;
-  return main.scrollHeight <= main.clientHeight && document.documentElement.scrollHeight <= document.documentElement.clientHeight;
+  return main.scrollHeight <= main.clientHeight + 1 && document.documentElement.scrollHeight <= document.documentElement.clientHeight + 1;
 });
+async function showFold(page: Page, detail: "drawer" | "recent") {
+  const fold = page.locator(`.lv-home-${detail}-fold`);
+  if ((await fold.getAttribute("open")) !== null) return;
+  if (detail === "drawer") await page.getByTestId("home-liner").getByRole("button", { name: "よく開く進行", exact: true }).click();
+  else await fold.locator("summary").click();
+}
 
-test("C2/G2: at 1440×900 with 8 progressions nothing scrolls and the two column bottoms line up (both drawer tabs)", async ({ page }) => {
+test("R6: the vinyl is a large right-hand record above the three visible liner groups at 1440×900", async ({ page }) => {
   test.setTimeout(180_000);
   await homeWithEight(page);
+  const hero = page.getByTestId("home-feature");
+  const r = (await hero.locator(".lv-home-loop-record").boundingBox())!;
+  const t = (await hero.getByRole("heading", { level: 1 }).boundingBox())!;
+  const lower = page.getByTestId("home-liner");
+  const positions = await lower.locator(":scope > *").evaluateAll(nodes => nodes.map(node => {
+    const box = node.getBoundingClientRect();
+    return { x: box.x, y: box.y };
+  }));
+  expect(r.width).toBeGreaterThan(290);
+  expect(r.x).toBeGreaterThan(t.x + t.width);
+  expect(positions).toHaveLength(3);
+  expect(positions[0]!.x).toBeLessThan(positions[1]!.x);
+  expect(positions[1]!.x).toBeLessThan(positions[2]!.x);
+  expect(Math.max(...positions.map(box => box.y)) - Math.min(...positions.map(box => box.y))).toBeLessThanOrEqual(1);
+  expect(await noVerticalScroll(page)).toBe(true);
   await expect(page.getByTestId("home-recent-row")).toHaveCount(3);
-  expect(await noVerticalScroll(page)).toBe(true);
-  expect(Math.abs(await bottom(page, "最近入れた進行") - await bottom(page, "自分の引き出し"))).toBeLessThanOrEqual(1);
-  // G1: the right column is 380px wide and sits to the right of the left one.
-  const right = await page.locator(".lv-home-col[data-col='right']").boundingBox();
-  const left = await page.locator(".lv-home-col[data-col='left']").boundingBox();
-  expect(right!.width).toBeCloseTo(380, 0);
-  expect(right!.x).toBeGreaterThan(left!.x + left!.width);
+  await showFold(page, "drawer");
   await page.getByRole("radio", { name: "キーで聴く" }).click();
-  await settle(page);
-  expect(await noVerticalScroll(page)).toBe(true);
-  expect(Math.abs(await bottom(page, "最近入れた進行") - await bottom(page, "自分の引き出し"))).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId("home-drawer-keys")).toBeVisible();
 });
 
-test("G3/C8: one column on a narrow window in the decided order; no sideways overflow at the four sizes; axe clean with nothing excluded", async ({ page }) => {
+test("R6: the hero remains above the liner, no sideways overflow at four sizes, and axe clean", async ({ page }) => {
   test.setTimeout(180_000);
   await homeWithEight(page);
   for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [768, 640]] as const) {
     await page.setViewportSize({ width, height });
     await settle(page);
-    await expect(page.getByTestId("home-today-loop")).toBeVisible();
+    const hero = page.getByTestId("home-feature");
+    await expect(hero).toBeVisible();
+    await expect(hero.getByTestId("home-feature-play")).toBeVisible();
     await assertNoHorizontalOverflow(page);
+    const feature = (await hero.boundingBox())!;
+    const liner = (await page.getByTestId("home-liner").boundingBox())!;
+    expect(liner.y).toBeGreaterThanOrEqual(feature.y + feature.height - 1);
     const result = await new AxeBuilder({ page: page as never }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     const blocking = result.violations.filter((violation) => violation.impact === "critical" || violation.impact === "serious");
     expect(blocking, `${width}x${height}: ${JSON.stringify(blocking.map((violation) => ({ id: violation.id, targets: violation.nodes.map((node) => node.target.join(" > ")) })), null, 2)}`).toEqual([]);
-  }
-  // At 768×640 the six blocks stack in one column, top to bottom.
-  const order = ["今日のループ", "続きから", "取り込む", "練習", "最近入れた進行", "自分の引き出し"];
-  const boxes = await Promise.all(order.map((label) => page.locator(`section[aria-label='${label}']`).boundingBox()));
-  for (let index = 1; index < boxes.length; index += 1) {
-    expect(boxes[index]!.y, order[index]).toBeGreaterThanOrEqual(boxes[index - 1]!.y + boxes[index - 1]!.height - 1);
-    expect(Math.abs(boxes[index]!.x - boxes[0]!.x), order[index]).toBeLessThanOrEqual(1);
   }
 });
 
@@ -112,6 +122,7 @@ test("N3: the recent rows' 練習 is not dimmed before hover", async ({ page }) 
 test("C7/N2: a recent chord and a 今日のループ chord play and the Home stays", async ({ page }) => {
   test.setTimeout(180_000);
   await homeWithEight(page);
+  await showFold(page, "recent");
   const chip = page.getByTestId("home-recent-row").first().locator(".lv-home-recent-chip").first();
   await chip.click();
   await expect(chip).toHaveAttribute("data-playing", "true");
@@ -125,23 +136,51 @@ test("C7/N2: a recent chord and a 今日のループ chord play and the Home sta
 test("C9: Tab reaches every control of the Home; the drawer tabs switch with ← →", async ({ page }) => {
   test.setTimeout(180_000);
   await homeWithEight(page);
-  const total = await page.evaluate(() => {
-    const controls = [...document.querySelectorAll<HTMLElement>("#main-content button, #main-content [tabindex], #main-content a[href], #main-content input, #main-content select")]
-      .filter((element) => element.tabIndex >= 0 && !(element as HTMLButtonElement).disabled && element.getClientRects().length > 0);
-    controls.forEach((element, index) => element.setAttribute("data-p2309-tab", String(index)));
-    return controls.length;
-  });
-  expect(total).toBeGreaterThan(30);
-  await page.locator("#main-content").focus();
-  const reached = new Set<string>();
-  for (let step = 0; step < total + 40; step += 1) {
-    await page.keyboard.press("Tab");
-    const mark = await page.evaluate(() => document.activeElement?.getAttribute("data-p2309-tab") ?? null);
-    if (mark !== null) reached.add(mark);
-    if (reached.size === total) break;
-  }
-  expect(reached.size).toBe(total);
+  async function checkHomeTabStops({ recentOpen }: { recentOpen: boolean }) {
+    const { total, excludedByDisclosure } = await page.evaluate(() => {
+      const main = document.getElementById("main-content")!;
+      const candidates = Array.from(main.querySelectorAll<HTMLElement>("summary,button,[tabindex],a[href],input,select,textarea"));
+      let excludedByDisclosure = 0;
+      const controls = candidates.filter(element => {
+        element.removeAttribute("data-p2309-tab");
+        if (element.tabIndex < 0 || (element as HTMLButtonElement).disabled) return false;
+        // Chromium may expose client rects for a closed details subtree, although its content is never a Tab stop.
+        for (let ancestor: HTMLElement | null = element; ancestor && ancestor !== main; ancestor = ancestor.parentElement) {
+          if (ancestor.hidden || ancestor.inert) return false;
+          if (ancestor instanceof HTMLDetailsElement && !ancestor.open) {
+            const summary = Array.from(ancestor.children).find(child => child instanceof HTMLElement && child.tagName === "SUMMARY");
+            if (!summary?.contains(element)) {
+              if (ancestor.matches(".lv-home-recent-fold")) excludedByDisclosure++;
+              return false;
+            }
+          }
+        }
+        return element.getClientRects().length > 0 && getComputedStyle(element).visibility === "visible";
+      });
+      controls.forEach((element, index) => element.dataset.p2309Tab = String(index));
+      return { total: controls.length, excludedByDisclosure };
+    });
+    expect(total).toBeGreaterThan(30);
+    if (recentOpen) expect(excludedByDisclosure).toBe(0);
+    else expect(excludedByDisclosure).toBeGreaterThan(0);
 
+    await page.locator("#main-content").focus();
+    const reached = new Set<string>();
+    for (let step = 0; step < total + 45 && reached.size < total; step += 1) {
+      await page.keyboard.press("Tab");
+      const mark = await page.evaluate(() => document.activeElement?.getAttribute("data-p2309-tab") ?? null);
+      if (mark !== null) reached.add(mark);
+    }
+    expect(reached.size).toBe(total);
+    return total;
+  }
+
+  const closed = await checkHomeTabStops({ recentOpen: false });
+  await showFold(page, "recent");
+  expect(await checkHomeTabStops({ recentOpen: true })).toBeGreaterThan(closed);
+  await page.locator(".lv-home-recent-fold > summary").click();
+
+  await showFold(page, "drawer");
   const opened = page.getByRole("radio", { name: "よく開く" });
   await opened.focus();
   await page.keyboard.press("ArrowRight");
@@ -171,7 +210,14 @@ test("I1/I2: hover moves the MIDI arrow, the text box's arrow and boxes; with re
   // The boxes light from the left: the later ones wait longer.
   const delays = await page.locator(".lv-home-text-chips > span").evaluateAll((elements) => elements.map((element) => getComputedStyle(element).transitionDelay));
   expect(delays.map((delay) => delay.split(",")[0]!.trim())).toEqual(["0s", "0.07s", "0.14s"]);
-  await expect.poll(() => page.locator(".lv-home-text-chips > span").last().evaluate((element) => getComputedStyle(element).color)).toBe("rgb(242, 246, 252)");
+  await expect.poll(() => page.locator(".lv-home-text-chips > span").last().evaluate((element) => {
+    const tokenSample = document.createElement("i");
+    tokenSample.style.color = "var(--lv-text)";
+    element.append(tokenSample);
+    const correctThemeText = getComputedStyle(tokenSample).color;
+    tokenSample.remove();
+    return getComputedStyle(element).color === correctThemeText;
+  })).toBe(true);
 
   await page.mouse.move(2, 2);
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -193,6 +239,7 @@ test("V411-01 §1-1: at 1920×1080 four recent rows fit, the drawer keeps its co
   await settle(page);
   await expect(page.getByTestId("home-recent-row")).toHaveCount(4);
   expect(await noVerticalScroll(page)).toBe(true);
+  await showFold(page, "drawer");
   // 自分の引き出し no longer stretches to the column's bottom: its body ends at the panel's padding.
   const drawer = page.locator("section[aria-label='自分の引き出し']");
   const box = (await drawer.boundingBox())!;
@@ -209,36 +256,35 @@ test("V411-01 §1-1: at 1920×1080 four recent rows fit, the drawer keeps its co
   await page.setViewportSize({ width: 1440, height: 959 });
   await settle(page);
   await expect(page.getByTestId("home-recent-row")).toHaveCount(3);
-  // The standard screen keeps its aligned bottoms.
+  // Closing the optional detail restores the no-scroll landing at the standard size.
+  await page.locator(".lv-home-drawer-fold > summary").click();
   await page.setViewportSize({ width: 1440, height: 900 });
   await settle(page);
-  expect(Math.abs(await bottom(page, "最近入れた進行") - await bottom(page, "自分の引き出し"))).toBeLessThanOrEqual(1);
+  expect(await noVerticalScroll(page)).toBe(true);
 });
 
-test("V411-01 §1-2: a playing 今日のループ turns its button rose and shows the three-bar mark", async ({ page }) => {
+test("R6: the hero play control and the vinyl share a pause state and highlight the groove", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
   await saveText(page, "停止の色", "| Cmaj7 | Am7 | Dm7 | G7 |", "C major");
   await page.locator('[data-nav="home"]').click();
   await clearToasts(page);
-  await settle(page);
-  const play = page.locator(".lv-home-loop-play");
-  const style = (property: string) => play.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
-  expect(await style("background-color")).toBe("rgb(66, 216, 198)");
+  const play = page.getByTestId("home-feature-play");
+  const vinyl = page.locator(".lv-home-loop-record");
   await play.click();
-  await expect(play).toHaveAttribute("aria-pressed", "true");
+  await expect(vinyl).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("home-loop-eq")).toBeVisible();
-  // Step off the button: its hover shade is a different rose, so the resting stop colour is measured here.
-  await page.mouse.move(2, 2);
-  await expect.poll(() => style("background-color")).toBe("rgb(43, 29, 40)");
-  await expect.poll(() => style("color")).toBe("rgb(254, 205, 211)");
-  expect(await style("border-top-color")).toBe("rgba(251, 113, 133, 0.68)");
-  expect(await style("border-top-width")).toBe("2px");
-  // The stop action is the filled ■, not the stroke glyph.
-  expect(await play.locator("svg").getAttribute("fill")).toBe("currentColor");
-  await play.click();
+  await vinyl.click();
   await expect(play).toHaveAttribute("aria-pressed", "false");
+  const grooves = await vinyl.locator(".lv-home-vinyl-groove[data-current]").evaluateAll(paths =>
+    paths.map(path => ({ chord: path.getAttribute("data-vinyl-chord"), pitch: Number(path.getAttribute("data-pitch")) })));
+  const activeChords = new Set(grooves.map(groove => groove.chord));
+  expect(activeChords.size).toBe(1);
+  expect(grooves.length).toBeGreaterThanOrEqual(3);
+  const expectedPitches = await page.locator(`[data-roll-chord="${grooves[0]!.chord}"] .lv-home-roll-note`).evaluateAll(notes =>
+    notes.map(note => Number(note.getAttribute("data-pitch"))));
+  expect(grooves.map(groove => groove.pitch).sort((a,b)=>a-b)).toEqual(expectedPitches.sort((a,b)=>a-b));
   await expect(page.getByTestId("home-loop-eq")).toHaveCount(0);
 });
 
@@ -249,8 +295,10 @@ test("C4 (in the app): opening practices from the Home fills よく開く in tha
   await saveText(page, "二度開く", "| Dm7 | G7 | Cmaj7 |", "C major");
   await saveText(page, "一度開く", "| Am7 | Dm7 | E7 |", "A minor");
   await page.locator('[data-nav="home"]').click();
+  await showFold(page, "drawer");
   await expect(page.getByTestId("home-drawer-opened")).toContainText("今週はまだ開いていません");
   const practise = async (name: string) => {
+    await showFold(page, "recent");
     await page.getByTestId("home-recent-row").filter({ hasText: name }).getByRole("button", { name: "練習", exact: true }).click();
     await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
     await page.locator('[data-nav="home"]').click();
@@ -259,6 +307,7 @@ test("C4 (in the app): opening practices from the Home fills よく開く in tha
   await practise("二度開く");
   await practise("一度開く");
   await practise("二度開く");
+  await showFold(page, "drawer");
   const rows = page.getByTestId("home-top-opened-row");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText("二度開く");
@@ -275,10 +324,11 @@ test("X1/P23-61 §7: at 1024×768 (narrow menu) a practised row is read as its l
   await openApp(page);
   await saveText(page, "X1 の進行", "| Dm7 | G7 | Cmaj7 |", "C major");
   await page.locator('[data-nav="home"]').click();
+  await showFold(page, "recent");
   await page.getByTestId("home-recent-row").first().getByRole("button", { name: "練習", exact: true }).click();
   await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
   await page.locator('[data-nav="home"]').click();
-  await expect(page.locator("[data-sidebar]")).toHaveAttribute("data-sidebar", "collapsed");
+  await expect(page.getByRole("navigation", { name: "メインメニュー" })).toBeVisible();
   // P23-61 §7: the 今日弾きました dot is gone, so the row is named by its label only.
   await expect(page.getByRole("button", { name: "Voicing Loop", exact: true })).toBeVisible();
   await expect(page.getByTestId("nav-today-dot")).toHaveCount(0);

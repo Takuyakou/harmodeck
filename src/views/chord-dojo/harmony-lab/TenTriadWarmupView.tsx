@@ -1,3 +1,5 @@
+import { KeysStudioCover } from "../KeysStudioArt";
+import { nextExtraRoundKey } from "./warmupExtraRound";
 import { tallMarkScale } from "../tallKeyHeight";
 import { useWarmupLayout, WarmupHeader, WarmupProgress, WarmupPhrase, WarmupNext } from "./WarmupLayout";
 import { setHarmonyLabFile, useHarmonyLabFile } from "./harmonyLabFileStore";
@@ -24,7 +26,7 @@ import {
 import { harmonyKeyName, formatNoteNameWithOctave } from "../../../domain/harmonyLab/spelling";
 import { flowStreak, flowStreakHit, flowStreakMiss, readFlowAuto, writeFlowAuto, FLOW_AUTO_MS } from "./harmonyLabFlow";
 import { triadModel } from "./warmupModelPlayback";
-import { WarmupCompleteDialog } from "./WarmupCompleteDialog";
+import { WarmupCompleteDialog, WarmupKeyStamp } from "./WarmupCompleteDialog";
 import { DojoBackButton } from "../DojoBackButton";
 import "./harmonyLab.css";
 import "./warmupLayout.css";
@@ -103,6 +105,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
   const [streak, setStreak] = useState(() => flowStreak());
   const [heldCount, setHeldCount] = useState(() => heldNotes(defaultLiveMidiStore.getState().notes).length);
   const [tip, setTip] = useState<string>();
+  const extraRound = useRef<Set<HarmonyKey>>();
   const [dialog, setDialog] = useState(false);
   const [autoWaiting, setAutoWaiting] = useState(false);
 
@@ -125,7 +128,10 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
   const expected = tenTriadExpected(session);
   const currentNotes = tenTriadCurrentNotes(session);
   const todayKeys = useMemo(() => tenTriadTodayClearKeys(records, today), [records, today]);
-  const recommended = useMemo(() => nextTenTriadKey(key, order, records, today), [key, order, records, today]);
+  const nextTarget = useCallback(() => extraRound.current
+    ? nextExtraRoundKey(key, tenTriadOrder(order), extraRound.current)
+    : nextTenTriadKey(key, order, records, today), [key, order, records, today]);
+  const recommended = nextTarget();
 
   useEffect(() => {
     const onVisibility = () => { if (document.visibilityState === "visible") setToday(todayKey()); };
@@ -234,30 +240,34 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
     completedRef.current = true;
     const before = tenTriadTodayClearKeys(records, today);
     const after = new Set(before).add(key);
-    const reachedTwelve = tenTriadReachedTwelve(before, after);
-    setDialog(reachedTwelve);
+    const extra = extraRound.current;
+    if (extra) {
+      const wasIncomplete = extra.size < TEN_TRIAD_KEYS.length;
+      extra.add(key);
+      setDialog(wasIncomplete && extra.size === TEN_TRIAD_KEYS.length);
+    } else setDialog(tenTriadReachedTwelve(before, after));
     runtimeHarmonyLabRepository().recordTenTriadCompletion({ key, sessionId: session.sessionId })
       .then((loaded) => {
         setHarmonyLabFile(loaded);
         onRecordedRef.current?.(loaded);
         setToday(todayKey());
         const nowCleared = tenTriadTodayClearKeys(loaded.tenTriadKeys, todayKey());
-        if (tenTriadReachedTwelve(before, nowCleared)) setDialog(true);
+        if (!extra && !extraRound.current && tenTriadReachedTwelve(before, nowCleared)) setDialog(true);
       })
       .catch(() => setTip("記録を保存できませんでした。弾いた内容はこの画面のまま残ります。"));
   }, [completed, records, today, key, session.sessionId]);
 
   useEffect(() => {
     if (!completed || dialog || !auto) return undefined;
-    const next = nextTenTriadKey(key, order, records, today);
+    const next = nextTarget();
     if (!next.due) return undefined;
     setAutoWaiting(true);
     return () => setAutoWaiting(false);
-  }, [completed, dialog, auto, key, order, records, today]);
+  }, [completed, dialog, auto, nextTarget]);
 
   useEffect(() => {
-    if (!autoWaiting) return undefined;
-    const next = nextTenTriadKey(key, order, records, today);
+    if (!autoWaiting || dialog) return undefined;
+    const next = nextTarget();
     if (!next.due) { setAutoWaiting(false); return undefined; }
     const timer = globalThis.setTimeout(() => {
       setAutoWaiting(false);
@@ -271,7 +281,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
       window.removeEventListener("pointerdown", stop);
       window.removeEventListener("keydown", stop);
     };
-  }, [autoWaiting, completed, dialog, auto, key, order, records, today, restart]);
+  }, [autoWaiting, dialog, nextTarget, restart]);
 
   useEffect(() => {
     if (!completed || dialog) return undefined;
@@ -328,7 +338,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
   return (
     <section ref={stage} className="dojo hl wu tt-warmup" data-preview={preview || undefined} data-testid="ten-triad-warmup" data-key={key} data-mode={mode} data-hand={hand}>
       <WarmupHeader kind="tt" onBack={props.onBack}
-        heading={<h1>10トライアドウォームアップ</h1>}
+        heading={<h1><KeysStudioCover family="lab" /> 10トライアドウォームアップ</h1>}
         restart={() => restart()}>
         <SegmentedControl size="compact" label="弾き方" options={modeOptions} value={mode} onChange={(value) => startWith({ mode: value })} />
         <SegmentedControl size="compact" label="手" options={handOptions} value={hand} onChange={(value) => startWith({ hand: value })} />
@@ -371,7 +381,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
       </ol>
 
       {completed && !model ? <div className="tt-clear" data-show="true" data-testid="tt-clear-band">
-        <b>{clean ? "ノーミスで完走" : "完走"}</b>
+        <b className="wu-completed-caption"><WarmupKeyStamp />{clean ? "ノーミスで完走" : "完走"}</b>
         <span className="hl-muted">{`${keyName} の 10 個`}</span>
         <span className="tt-clear-space" />
         <Button variant="secondary" size="sm" onClick={() => restart()}>もう一度</Button>
@@ -383,7 +393,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
           <strong data-long={current.symbol.length > 5 || undefined}>{current.symbol}</strong>
           <span>{displayTenTriadDegree(current.degreeLabel)} {current.inversion === "基本" ? "基本形" : current.inversion === "1転" ? "第1転回形" : "第2転回形"}</span>
         </div>
-        <WarmupPhrase triads notes={sequenceIndices.map(i => current.noteNames[i]!.replace(/-?\d+$/, ""))}
+        <WarmupPhrase triads notes={sequenceIndices.map(i => i === 0 || i === 3 ? keyName : current.noteNames[i]!.replace(/-?\d+$/, ""))}
           hand={hand} active={noteInCard} chord={chord && noteInCard >= 0} fingering={fingeringOn}
           left={sequenceIndices.map(i => current.leftFingers[i]!)} right={sequenceIndices.map(i => current.rightFingers[i]!)} />
         {preview
@@ -411,7 +421,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
         </div>
         <div data-key-bed>
           <PracticeKeyboard
-            appearance="dojo"
+            appearance="dojo" studioGuideFill
             hideLegend
             compactSummary
             octaveConvention="scientific"
@@ -437,7 +447,14 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
         </div>
       </div>
 
-      {dialog ? <WarmupCompleteDialog kind="ten-triads" title="全部のキーで、10 個のトライアドを弾き切りました" count={120} unit="トライアド" keys={TEN_TRIAD_KEYS.map((item) => harmonyKeyName(item))} onClose={() => setDialog(false)} onAgain={() => { setDialog(false); restart({ key: TEN_TRIAD_KEYS[0]! }); }} onNext={() => { setDialog(false); props.onBack(); }} /> : null}
+      {dialog ? <WarmupCompleteDialog kind="ten-triads"
+        count={triads.length * TEN_TRIAD_KEYS.length} unit="トライアド"
+        summary={`${triads.length} の形 × ${TEN_TRIAD_KEYS.length} キー`}
+        entries={TEN_TRIAD_KEYS.map((item) => ({ label: harmonyKeyName(item) }))}
+        onClose={() => setDialog(false)}
+        onAgain={() => { extraRound.current = new Set(); setDialog(false); restart({ key: TEN_TRIAD_KEYS[0]! }); }}
+        onNext={() => { setDialog(false); props.onBack(); }}
+      /> : null}
     </section>
   );
 }

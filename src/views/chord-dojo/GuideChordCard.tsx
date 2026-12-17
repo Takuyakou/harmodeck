@@ -2,6 +2,7 @@ import { Volume2 } from "lucide-react";
 import { ChordName } from "../../components/ChordName";
 import { PlayingMark } from "../../components/ui";
 import "./guidedCourse.css";
+import "./guidedPromptR6.css";
 
 /**
  * P23-47-fix-3: the visible chord name is also the audition button. The whole face is one button, the

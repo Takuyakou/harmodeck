@@ -335,7 +335,7 @@ test("28 cards stay on one scrolling row; the 1st, 14th and 28th card are fully 
       return {
         stripLeft: s.left, stripRight: s.right, stripTop: s.top,
         left: c.left, right: c.right, top: c.top, bottom: c.bottom,
-        staffTop: staff.top, viewportWidth: innerWidth, viewportHeight: innerHeight,
+        staffTop: staff.top, staffLeft: staff.left, viewportWidth: innerWidth, viewportHeight: innerHeight,
         cardOverflow: card.scrollWidth - card.clientWidth,
         chordOverflow: chord.scrollWidth - chord.clientWidth,
         notesHeight: notes.clientHeight,
@@ -353,7 +353,7 @@ test("28 cards stay on one scrolling row; the 1st, 14th and 28th card are fully 
       expect(box.left, `card ${index + 1} left at ${width}x${height}`).toBeGreaterThanOrEqual(box.stripLeft - 1);
       expect(box.right, `card ${index + 1} right at ${width}x${height}`).toBeLessThanOrEqual(box.stripRight + 1);
       expect(box.top).toBeGreaterThanOrEqual(box.stripTop - 1);
-      expect(box.bottom, `card ${index + 1} is above the staff at ${width}x${height}`).toBeLessThanOrEqual(box.staffTop + 1);
+      expect(box.bottom <= box.staffTop + 1 || box.right <= box.staffLeft + 1, `card ${index + 1} stays clear of the staff at ${width}x${height}`).toBe(true);
       expect(box.bottom).toBeLessThanOrEqual(box.viewportHeight - 16);
       expect(box.right).toBeLessThanOrEqual(box.viewportWidth);
       expect(box.cardOverflow, `card ${index + 1} text stays inside at ${width}x${height}`).toBeLessThanOrEqual(1);

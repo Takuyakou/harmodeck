@@ -54,7 +54,7 @@ test("V430-FIX1c §2: the Bass home's 楽器 and the practice's 共通の設定 
   await bassCard(page, "degree").click();
   await expect(page.getByTestId("degree-echo-view")).toBeVisible();
   await page.locator(".bass-mode-tools").getByRole("button", { name: /弦・右利き/ }).click();
-  const settings = page.locator("fieldset").filter({ hasText: "共通の設定" }).first();
+  const settings = page.locator("fieldset.bass-instrument-options");
   await expect(settings).toBeVisible();
   await expectSharedSwitch(settings, "共通の弦数", 2, 1);
   await expectSharedSwitch(settings, "共通の利き手", 2, 1);
@@ -245,7 +245,7 @@ async function expectStageRowOneLine(page: Page, label: string, heading?: Locato
   expect(box.x + box.width, `${label}: the row ends inside the window`).toBeLessThanOrEqual(viewport.width + 0.5);
   if (heading) {
     const head = (await heading.boundingBox())!;
-    expect(head.x + head.width, `${label}: the heading keeps its room`).toBeLessThanOrEqual(box.x + 0.5);
+    expect(head.x + head.width <= box.x + 0.5 || head.y + head.height <= box.y + 0.5, label + " clears the heading").toBe(true);
   }
   return group;
 }
@@ -263,8 +263,9 @@ test("V430-REL2c §1: the Harmony Lab's stage row and 長調｜短調 are the sh
   await page.getByTestId("harmony-lab-stage-2").click();
   await expect(page.getByTestId("harmony-lab-stage-2")).toHaveAttribute("aria-checked", "true");
   await expect(page.getByTestId("harmony-lab-stage-2")).toHaveAttribute("data-state", "current");
-  await expect(page.getByTestId("harmony-lab-stage-1")).toHaveAttribute("data-state", "done");
-  await expect(stages.locator(".lv-stage-n").first()).toHaveText("✓");
+  // Switching tabs without hearing the example is not completion.
+  await expect(page.getByTestId("harmony-lab-stage-1")).toHaveAttribute("data-state", "todo");
+  await expect(stages.locator(".lv-stage-n").first()).not.toHaveText("✓");
 
   const tonality = await expectSharedSwitch(page, "調性", 2, 1);
   await expect(page.getByTestId("harmony-lab-tonality-major")).toHaveAttribute("aria-checked", "true");

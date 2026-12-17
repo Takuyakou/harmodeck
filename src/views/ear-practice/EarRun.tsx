@@ -1,8 +1,10 @@
+import { KeysStudioCover } from "../chord-dojo/KeysStudioArt";
 import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type CSSProperties } from "react";
 import { useStore } from "zustand";
 import { usePreviewSound } from "../../components/PreviewSoundProvider";
 import { PracticeKeyboard } from "../../components/practice/PracticeKeyboard";
+import { GUIDE_HAND_COLORS } from "../../components/music-keyboard/handColors";
 import {
   EarAnswerTaker, EarSession, answerSpecOf, FEW_CHORDS, functionKind, keySignatureOf, questionInfos, recentComparison, recentPlaySeries,
   type EarChordInfo, type EarChordRecord, type EarFigures, type EarMark, type EarQuestion, type EarSummary,
@@ -17,7 +19,7 @@ import { useDojoMidi } from "../chord-dojo/useDojoMidi";
 import { createEarPlayback, playAnswerListen, type EarPlayback, type EarPlayHandle } from "./earPlayback";
 import { earKeyboardRange } from "./earRange";
 import { keyboardKeyHeight, whiteKeysIn } from "./earKeyboardHeight";
-import { chordSnapshot, heldSnapshot } from "./earStaff";
+import { chordSnapshot, earAnswerSnapshot, earScoreCaption, heldSnapshot } from "./earStaff";
 import { diffRate, diffSeconds, pct, secText } from "./earFormat";
 import { displayChordLabel } from "./label";
 import type { EarSettings } from "./earSettings";
@@ -30,6 +32,11 @@ const noteName = (note: number) => `${NAMES[((note % 12) + 12) % 12]}${Math.floo
 /** How long a single chord is sounded when it is played by itself (seconds). */
 const CHORD_SECONDS = 1.6;
 const perfNow = () => globalThis.performance.now();
+const ANSWER_PALETTE = {
+  "--ear-answer-bass": GUIDE_HAND_COLORS.left,
+  "--ear-answer-upper": GUIDE_HAND_COLORS.right,
+  "--ear-answer-unassigned": GUIDE_HAND_COLORS.unknown,
+} as CSSProperties;
 
 /** The room between the two staves: four lines apart, so the treble clef does not reach into the bass staff. */
 const EAR_STAFF_GAP = 48;
@@ -65,11 +72,12 @@ export interface EarRunProps {
   onExit: () => void;
   onAgain: () => void;
   onNext: () => void;
+  onRecords?: () => void;
   onShiftKeyboard: (octaves: number) => void;
 }
 
 /** One run through one question: listening to the lap, playing chord by chord, the result. */
-export function EarRun({ question, settings, resultName, playback: injected, records = [], playId = "", onFinished, benchmarkStep, onShowDegrees, onExit, onAgain, onNext, onShiftKeyboard }: EarRunProps) {
+export function EarRun({ question, settings, resultName, playback: injected, records = [], playId = "", onFinished, benchmarkStep, onShowDegrees, onExit, onAgain, onNext, onRecords, onShiftKeyboard }: EarRunProps) {
   const sessionRef = useRef<EarSession>();
   if (!sessionRef.current) sessionRef.current = new EarSession({ question, showFirstName: settings.showFirstName });
   const session = sessionRef.current;
@@ -86,6 +94,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
   /** S11-S15: the last judgement of this card, with the shape that was played (to leave that shape out of さっき試した形). */
   const [last, setLast] = useState<{ notes: readonly number[]; verdict: EarJudgement }>();
   const [lapIndex, setLapIndex] = useState<number>();
+  const [lapBar, setLapBar] = useState(1);
   /** S3: the wheel of the big listen button runs for as long as the sound does; nothing is measured here. */
   const [ring, setRing] = useState<{ ms: number; token: number }>();
   const ringToken = useRef(0);
@@ -134,7 +143,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
     const svg = wrapper.querySelector("svg");
     if (svg) observer.observe(svg);
     return () => observer.disconnect();
-  }, [whiteKeys]);
+  }, [whiteKeys, session.phase]);
 
   // ---- degrees and functions ----------------------------------------------------------------------
   const infos = useMemo(() => questionInfos(question), [question]);
@@ -191,6 +200,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
     const token = (tokenRef.current += 1);
     const notes = question.chords.flatMap((chord) =>
       chord.notes.map((pitch) => ({ pitch, startBeat: chord.startBeat, durationBeats: chord.durationBeats * 0.92, velocity: 90 })));
+    setLapBar(1);
     const handle = play("ear:lap", notes, question.length * question.beatsPerBar);
     const ringId = startRing(question.length * question.beatsPerBar * 60000 / question.bpm);
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -200,7 +210,10 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
         const beat = (perfNow() - info.startPerfMs) / 1000 * question.bpm / 60;
         let at: number | undefined;
         question.chords.forEach((chord, index) => { if (beat >= chord.startBeat) at = index; });
-        setLapIndex(beat >= 0 && beat < question.length * question.beatsPerBar ? at : undefined);
+        const inLap = beat >= 0 && beat < question.length * question.beatsPerBar;
+        setLapIndex(inLap ? at : undefined);
+        // Cards can share a bar or span several. The listening counter follows the meter.
+        if (inLap) setLapBar(Math.floor(beat / question.beatsPerBar) + 1);
       }, 40);
     });
     void handle.ended.then((reason) => {
@@ -405,8 +418,8 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
   const signature = keyKnown ? keySignatureOf(question.tonic, question.mode) : undefined;
   const heldNow = useMemo(() => heldSnapshot(held, key.tonic, key.mode), [held, key.tonic, key.mode]);
   const staffAnswer = useMemo(
-    () => (showAnswer ? chordSnapshot(`ear:answer:${session.index}`, chord.symbol, chord.notes, key.tonic, key.mode) : undefined),
-    [showAnswer, chord, session.index, key.tonic, key.mode],
+    () => (showAnswer ? earAnswerSnapshot(`ear:answer:${session.index}`, chord, question.source, key.tonic, key.mode) : undefined),
+    [showAnswer, chord, question.source, session.index, key.tonic, key.mode],
   );
   const staffSounded = useMemo(() => {
     if (soundedIndex === undefined || held.length) return undefined;
@@ -414,6 +427,10 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
     return chordSnapshot(`ear:sounded:${soundedIndex}`, done.symbol, done.notes, key.tonic, key.mode);
   }, [soundedIndex, held.length, question, key.tonic, key.mode]);
   const soundedLabel = soundedIndex === undefined ? undefined : question.chords[soundedIndex]!.label;
+  const staffInput = heldNow ?? staffSounded;
+  const scoreCaption = earScoreCaption(Boolean(heldNow), staffSounded ? soundedLabel : undefined, Boolean(staffAnswer));
+  const answerBass = staffAnswer?.notes.filter((note) => note.hand === "left").map((note) => note.midi) ?? [];
+  const answerUpper = staffAnswer?.notes.filter((note) => note.hand === "right").map((note) => note.midi) ?? [];
   const heldNames = heldNow?.notes.map((note) => `${note.spelling.step}${note.spelling.alter < 0 ? "♭".repeat(-note.spelling.alter) : "♯".repeat(note.spelling.alter)}`) ?? [];
   const title = question.source === "bank" ? `耳の課題 ${String(question.displayNumber ?? 0).padStart(3, "0")}`
     : question.source === "builtin" ? "定番の進行" : "自分の進行";
@@ -470,6 +487,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
         resultName={resultName}
         onAgain={onAgain}
         onNext={onNext}
+        onRecords={onRecords}
         onExit={onExit}
         clock={clock}
         play={play}
@@ -480,13 +498,14 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
   }
 
   return (
-    <div className="ear-run" data-testid="ear-run" data-phase={phase} data-question-id={question.id} data-tonic={question.tonic} data-sounded={soundedIndex} data-clock-spread-ms={clock?.spreadMs.toFixed(1)} data-output-latency-ms={clock?.outputLatencyMs.toFixed(1)}>
+    <div className="ear-run" data-testid="ear-run" style={ANSWER_PALETTE} data-phase={phase} data-question-id={question.id} data-tonic={question.tonic} data-sounded={soundedIndex} data-clock-spread-ms={clock?.spreadMs.toFixed(1)} data-output-latency-ms={clock?.outputLatencyMs.toFixed(1)}>
       <div className="ear-head">
         <button type="button" className="ear-back" data-testid="ear-back" onClick={onExit} aria-label="耳で弾くに戻る">
           <span aria-hidden="true">‹</span> 耳で弾く
         </button>
+        <KeysStudioCover family="ear" />
         <h1 data-testid="ear-title">
-          <span className="ear-title-main">{title}</span>
+          <span className="ear-title-main">{benchmarkStep ? "腕試し" : title}</span>
           <span className="ear-title-fact">・レベル{question.level}</span>
           <span className="ear-title-fact">・{question.length}小節</span>
         </h1>
@@ -513,66 +532,6 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
             <b className="ear-step-label">結果</b>
           </span>
         </div>
-      </div>
-
-      <div className="ear-cards" ref={ref} data-testid="ear-cards" data-windowed={windowed || undefined}>
-        {shown.map((index) => {
-          const card = session.cards[index]!;
-          const isCurrent = phase === "play" && index === session.index;
-          const visible = session.nameVisible(index);
-          const info = infos[index];
-          const showInfo = info !== undefined && (card.done || card.shownFromStart || degreesOn);
-          return (
-            <div
-              key={index}
-              className="ear-card"
-              data-testid={`ear-card-${index}`}
-              role="button"
-              aria-label={`${index + 1}つ目のコードを鳴らす${phase === "play" ? "、押すと鳴ります" : ""}`}
-              aria-disabled={phase !== "play" ? "true" : undefined}
-              data-pressable={phase === "play" || undefined}
-              data-pressed={pressed === index || undefined}
-              data-degree={showInfo || undefined}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => pressCard(index)}
-              data-current={isCurrent || undefined}
-              data-done={card.done || undefined}
-              data-lap={lapIndex === index || undefined}
-              data-retry={card.mistakes > 0 && !card.done || undefined}
-            >
-              <span className="ear-card-top"><span className="ear-card-no">{index + 1}</span><span className="ear-marks">{session.marks(card).map((mark) => <i key={mark} className="ear-mark" data-mark={mark}>{MARK_TEXT[mark]}</i>)}</span></span>
-              <b className="ear-card-name" data-testid={`ear-card-name-${index}`}>{visible ? displayChordLabel(card.label) : "?"}</b>
-              {showInfo ? <DegreeLines info={info} index={index} /> : null}
-              <small className="ear-card-sub">
-                {card.done && card.sec !== undefined ? `${card.sec.toFixed(1)}s`
-                  : card.shownFromStart ? "最初から表示"
-                    : isCurrent ? (card.mistakes > 0 ? "♪ 今のコード・弾き直し中" : "♪ 今のコード")
-                      : lapIndex === index ? "♪" : ""}
-              </small>
-              <i className="ear-card-bar" data-kind={card.done && showInfo && info ? functionKind(info.fn) : undefined} aria-hidden="true" />
-            </div>
-          );
-        })}
-      </div>
-      <div className="ear-under">
-        <div className="ear-legend" aria-label="印の意味">
-          {(["ok", "retry", "name", "key"] as EarMark[]).map((mark) => (
-            <span key={mark}><i className="ear-mark" data-mark={mark}>{MARK_TEXT[mark]}</i>{MARK_LABEL[mark]}</span>
-          ))}
-        </div>
-        <div className="ear-position" aria-label="全体の位置" data-testid="ear-position">
-          <span>{Math.min(session.index + 1, cardCount)} / {cardCount}</span>
-          {session.cards.map((card, index) => (
-            <i key={index} className="ear-dot" data-current={(phase === "play" && index === session.index) || undefined}
-              data-state={card.done ? (card.mistakes > 0 || card.hint > 0 ? "help" : "ok") : card.mistakes > 0 ? "retry" : "todo"} />
-          ))}
-        </div>
-        {onShowDegrees && !benchmarkStep && known ? (
-          <label className="ear-toggle">
-            <input type="checkbox" data-testid="ear-degree-toggle" checked={settings.showDegrees} onChange={(event) => onShowDegrees(event.target.checked)} />
-            度数と機能を見せる
-          </label>
-        ) : <span className="ear-under-fill" aria-hidden="true" />}
       </div>
 
       <div className="ear-stage">
@@ -604,13 +563,104 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
           </div>
         </section>
 
+        <div className="ear-under">
+          <div className="ear-legend" aria-label="印の意味">
+            {(["ok", "retry", "name", "key"] as EarMark[]).map((mark) => (
+              <span key={mark}><i className="ear-mark" data-mark={mark}>{MARK_TEXT[mark]}</i>{MARK_LABEL[mark]}</span>
+            ))}
+          </div>
+          <div className="ear-position" aria-label="全体の位置" data-testid="ear-position">
+            <span>{Math.min(session.index + 1, cardCount)} / {cardCount}</span>
+            {session.cards.map((card, index) => (
+              <i key={index} className="ear-dot" data-current={(phase === "play" && index === session.index) || undefined}
+                data-state={card.done ? (card.mistakes > 0 || card.hint > 0 ? "help" : "ok") : card.mistakes > 0 ? "retry" : "todo"} />
+            ))}
+          </div>
+          {onShowDegrees && !benchmarkStep && known ? (
+            <label className="ear-toggle">
+              <input type="checkbox" data-testid="ear-degree-toggle" checked={settings.showDegrees} onChange={(event) => onShowDegrees(event.target.checked)} />
+              度数と機能を見せる
+            </label>
+          ) : <span className="ear-under-fill" aria-hidden="true" />}
+        </div>
+
+        <div className="ear-cards" ref={ref} data-testid="ear-cards" data-windowed={windowed || undefined}>
+          {shown.map((index) => {
+            const card = session.cards[index]!;
+            const isCurrent = phase === "play" && index === session.index;
+            const visible = session.nameVisible(index);
+            const info = infos[index];
+            const showInfo = info !== undefined && (card.done || card.shownFromStart || degreesOn);
+            return (
+              <button
+                type="button"
+                key={index}
+                className="ear-card"
+                data-testid={`ear-card-${index}`}
+                aria-label={`${index + 1}つ目のコードを鳴らす${phase === "play" ? "、押すと鳴ります" : ""}`}
+                disabled={phase !== "play"}
+                data-pressable={phase === "play" || undefined}
+                data-pressed={pressed === index || undefined}
+                data-degree={showInfo || undefined}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => pressCard(index)}
+                data-current={isCurrent || undefined}
+                data-done={card.done || undefined}
+                data-lap={lapIndex === index || undefined}
+                data-retry={card.mistakes > 0 && !card.done || undefined}
+              >
+                <span className="ear-card-top">
+                  <span className="ear-card-no">{String(index + 1).padStart(2, "0")}</span>
+                  <span className="ear-marks">{session.marks(card).map((mark) => <i key={mark} className="ear-mark" data-mark={mark}>{MARK_TEXT[mark]}</i>)}<span className="ear-card-beats">{question.chords[index]!.durationBeats}拍</span></span>
+                </span>
+                <b className="ear-card-name" data-testid={`ear-card-name-${index}`}>{visible ? displayChordLabel(card.label) : "?"}</b>
+                {showInfo ? <DegreeLines info={info} index={index} /> : null}
+                <small className="ear-card-sub">
+                  {card.done && card.sec !== undefined ? `${card.sec.toFixed(1)}s`
+                    : card.shownFromStart ? "最初から表示"
+                      : isCurrent ? (card.mistakes > 0 ? "♪ 今のコード・弾き直し中" : "♪ 今のコード")
+                        : lapIndex === index ? "♪" : ""}
+                </small>
+                <i className="ear-card-bar" data-kind={card.done && showInfo && info ? functionKind(info.fn) : undefined} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="ear-score" data-testid="ear-score" data-open={scoreOpen || undefined} data-ear-score-input={heldNow ? "held" : staffSounded ? "sounded" : undefined}>
+          <div className="ear-score-head">
+            <b>楽譜</b>
+            <button type="button" className="ear-zoom" data-testid="ear-score-zoom" onClick={() => setScoreOpen((open) => !open)}>
+              {scoreOpen ? "閉じる" : "拡大"}
+            </button>
+          </div>
+          <div className="ear-score-body">
+            <GrandStaff
+              compact
+              staffGap={EAR_STAFF_GAP}
+              showFingering={false}
+              cropX={{ x: 58, width: 366 }}
+              alwaysStaff
+              {...(signature ? { keySignature: signature } : {})}
+              snapshot={staffInput ?? staffAnswer}
+              tone={heldNow ? "held" : staffSounded ? "sounded" : staffAnswer ? "answer" : undefined}
+              caption={scoreCaption}
+              {...(staffInput && staffAnswer ? { answerSnapshot: staffAnswer } : {})}
+            />
+          </div>
+          <p className="ear-score-foot" data-testid="ear-score-foot">
+            {staffSounded ? `${soundedLabel} の鳴った音: ${staffSounded.notes.map((note) => noteName(note.midi)).join(" ")}`
+              : heldNames.length ? `${heldNames.join("・")} を押しています${signature ? `(調号 ${displayChordLabel(question.keyName)})` : ""}` : ""}
+          </p>
+        </div>
+
         <section className="ear-zone ear-answer" aria-label={phase === "listen" ? "まず聴く" : "答える"}>
           {phase === "listen" ? (
             <>
               <div className="ear-zone-head"><b>まず聴く</b></div>
               <div className="ear-listen-big">
                 <p className="ear-listening" data-testid="ear-listening">進行を聴いています… {settings.showFirstName ? "(1つ目のコード名は見えています)" : ""}</p>
-                <p className="ear-lap-count"><b>{Math.min(cardCount, (lapIndex ?? 0) + 1)}</b> / {cardCount} 小節</p>
+                <p className="ear-lap-count"><b>{lapBar}</b> / {question.length} 小節</p>
                 <button type="button" className="dojo-primary ear-primary" data-testid="ear-start-playing" onClick={beginPlay}>弾き始める <kbd>Enter</kbd></button>
               </div>
             </>
@@ -701,42 +751,24 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
             </>
           )}
         </section>
-
-        <div className="ear-score" data-testid="ear-score" data-open={scoreOpen || undefined}>
-          <div className="ear-score-head">
-            <b><span className="ear-score-long">楽譜(押している音・答えは合ってから)</span><span className="ear-score-short">楽譜</span></b>
-            <button type="button" className="ear-zoom" data-testid="ear-score-zoom" onClick={() => setScoreOpen((open) => !open)}>
-              {scoreOpen ? "閉じる" : "拡大"}
-            </button>
-          </div>
-          <div className="ear-score-body">
-            <GrandStaff
-              compact
-              staffGap={EAR_STAFF_GAP}
-              showFingering={false}
-              cropX={{ x: 58, width: 366 }}
-              alwaysStaff
-              {...(signature ? { keySignature: signature } : {})}
-              {...(staffSounded ? { snapshot: staffSounded, tone: "sounded" as const, caption: `${soundedLabel} · 鳴った音` }
-                : heldNow ? { snapshot: heldNow, tone: "held" as const, caption: "押している音" }
-                  : { caption: "押している音" })}
-              {...(staffAnswer ? { answerSnapshot: staffAnswer } : {})}
-            />
-          </div>
-          <p className="ear-score-foot" data-testid="ear-score-foot">
-            {staffSounded ? `${soundedLabel} の鳴った音: ${staffSounded.notes.map((note) => noteName(note.midi)).join(" ")}`
-              : heldNames.length ? `${heldNames.join("・")} を押しています${signature ? `(調号 ${displayChordLabel(question.keyName)})` : ""}` : ""}
-          </p>
-        </div>
       </div>
 
       <div className="ear-keyboard dojo-keyboard" data-testid="ear-keyboard" data-range-min={range.minMidiNote} data-range-max={range.maxMidiNote} data-key-height={keyHeight}
-        ref={keyboardRef} style={keyHeight === undefined ? undefined : ({ "--ear-key-h": `${keyHeight}px` } as CSSProperties)}>
+        ref={keyboardRef} style={keyHeight === undefined ? undefined : ({ "--ear-key-h": `${keyHeight}px`, "--ear-key-span": `${Math.floor(keyHeight * whiteKeys / 3.55)}px` } as CSSProperties)}>
         <div className="dojo-keyboard-head">
           <b>鍵盤</b>
-          <span><i className="dojo-held-swatch" />押している音</span>
-          <span><i className="dojo-extra-swatch" />余分な音</span>
-          <span><i className="dojo-answer-swatch" />答え(ヒントの2段目で出る)</span>
+          {connected ? <>
+            <span><i className="dojo-held-swatch" />押している音</span>
+            <span><i className="dojo-extra-swatch" />余分な音</span>
+          </> : null}
+          {staffAnswer ? <>
+            <span className="ear-key-answer" data-testid="ear-key-answer">
+              {!answerBass.length && !answerUpper.length ? <i className="ear-answer-swatch" data-role="unassigned" /> : null}
+              <b>答え</b> {displayChordLabel(chord.label)}
+            </span>
+            {answerBass.length ? <span className="ear-answer-legend"><i className="ear-answer-swatch" data-role="bass" />低音</span> : null}
+            {answerUpper.length ? <span className="ear-answer-legend"><i className="ear-answer-swatch" data-role="upper" />上の音</span> : null}
+          </> : null}
           <span className="ear-range">
             <button type="button" aria-label="1オクターブ下げる" data-testid="ear-range-down" onClick={() => onShiftKeyboard(-1)}>◀</button>
             <button type="button" aria-label="1オクターブ上げる" data-testid="ear-range-up" onClick={() => onShiftKeyboard(1)}>▶</button>
@@ -745,12 +777,15 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
           {outsideHigh.length ? <span className="ear-outside" data-testid="ear-outside-high">{noteName(Math.max(...outsideHigh))} ▶</span> : null}
         </div>
         <PracticeKeyboard
-          appearance="dojo"
+          appearance="dojo" studioGuideFill
           hideLegend
           compactSummary
           octaveConvention="scientific"
           range={range}
           guideNotes={answerNotes}
+          leftHandGuideNotes={answerBass}
+          rightHandGuideNotes={answerUpper}
+          colorGuideHands
           allowedPitchClasses={answerPcs}
           requiredPitchClasses={answerPcs}
           interactionMode={showAnswer ? undefined : "neutral-monitor"}
@@ -806,13 +841,14 @@ function figuresFromSession(session: EarSession, summary: EarSummary): EarFigure
   };
 }
 
-function EarResult({ session, records, playId, resultName, onAgain, onNext, onExit, clock, play, stop, infos }: {
+function EarResult({ session, records, playId, resultName, onAgain, onNext, onRecords, onExit, clock, play, stop, infos }: {
   session: EarSession;
   records: readonly EarChordRecord[];
   playId: string;
   resultName: string | undefined;
   onAgain: () => void;
   onNext: () => void;
+  onRecords: (() => void) | undefined;
   onExit: () => void;
   clock: { spreadMs: number; outputLatencyMs: number } | undefined;
   play: (id: string, notes: MidiPreviewNote[], endBeat: number) => EarPlayHandle;
@@ -871,46 +907,41 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
   const rateLabel = `一発の割合。直近 ${series.length} 問。今回 ${pct(rateNow)}${rateMean === undefined ? "" : `、これまでの平均 ${pct(rateMean)}`}`;
   const secLabel = `秒数の中央値。直近 ${series.length} 問。今回 ${secText(summary.medianSec)}${secMean === undefined ? "" : `、これまでの平均 ${secText(secMean)}`}`;
   const ring = 2 * Math.PI * 50;
-  // P23-58-fix-1 B6: at >= 1200px wide, move 「これまでとの比べ」 into the top band's 3rd column so the score takes full width.
-  const [wideTrend, setWideTrend] = useState(() => (typeof window !== "undefined" ? window.innerWidth >= 1200 : false));
   const [shortWide, setShortWide] = useState(() => (typeof window !== "undefined" ? window.innerWidth >= 1200 && window.innerHeight <= 800 : false));
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mqWide = window.matchMedia("(min-width: 1200px)");
     const mqShort = window.matchMedia("(min-width: 1200px) and (max-height: 800px)");
     const sync = () => {
-      setWideTrend(mqWide.matches);
       setShortWide(mqShort.matches);
     };
     sync();
-    mqWide.addEventListener("change", sync);
     mqShort.addEventListener("change", sync);
     return () => {
-      mqWide.removeEventListener("change", sync);
       mqShort.removeEventListener("change", sync);
     };
   }, []);
   const trendAside = (
-    <aside className={`ear-result-trend${wideTrend ? " ear-result-trend-top" : ""}`} data-testid="ear-result-trend">
-      <div className="ear-trend-head"><b>これまでとの比べ</b><small>同じレベル・長さの直近 12 問</small></div>
+    <aside className="ear-result-trend ear-result-trend-main" data-testid="ear-result-trend">
       <figure className="ear-trend-chart" data-testid="ear-trend-rate" role="img" aria-label={rateLabel}>
-        <figcaption>一発の割合</figcaption>
+        <figcaption><span>一発の割合</span><small>ヒントなし・最初の答えで合ったコード</small></figcaption>
+        <strong className="ear-r6-result-figure">{summary.counted ? `${summary.firstTry} / ${summary.counted}` : "—"}</strong>
         <div className="ear-trend-bars">
           {series.map((point, index) => (
             <i key={point.play || index} className="ear-trend-bar" data-current={index === currentIndex || undefined}
               data-empty={point.figures.firstTryRate === undefined || undefined}
-              style={{ "--ear-trend": point.figures.firstTryRate ?? 0 } as CSSProperties} />
+              style={{ "--ear-trend": point.figures.firstTryRate ?? 0, gridColumn: 13 - series.length + index } as CSSProperties} />
           ))}
         </div>
         <div className="ear-trend-axis"><span>{series.length - 1} 問前</span><span>今回 {pct(rateNow)}</span></div>
       </figure>
       <figure className="ear-trend-chart" data-testid="ear-trend-seconds" role="img" aria-label={secLabel}>
-        <figcaption>秒数の中央値</figcaption>
+        <figcaption><span>これまでとの比べ</span><small>同じレベル・長さの直近 12 問・秒数の中央値</small></figcaption>
+        <strong className="ear-r6-result-figure">{summary.medianSec === undefined ? "—" : <>{summary.medianSec.toFixed(1)} <span>秒</span></>}</strong>
         <div className="ear-trend-bars">
           {series.map((point, index) => (
             <i key={point.play || index} className="ear-trend-bar" data-current={index === currentIndex || undefined}
               data-empty={point.figures.medianSec === undefined || undefined}
-              style={{ "--ear-trend": (point.figures.medianSec ?? 0) / maxTrendSec } as CSSProperties} />
+              style={{ "--ear-trend": (point.figures.medianSec ?? 0) / maxTrendSec, gridColumn: 13 - series.length + index } as CSSProperties} />
           ))}
         </div>
         <div className="ear-trend-axis"><span>{series.length - 1} 問前</span><span>今回 {secText(summary.medianSec)}</span></div>
@@ -924,6 +955,7 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
         <button type="button" className="ear-back" data-testid="ear-back" onClick={onExit} aria-label="耳で弾くに戻る">
           <span aria-hidden="true">‹</span> 耳で弾く
         </button>
+        <KeysStudioCover family="ear" />
         <h1>
           <span className="ear-title-main">{title}</span>
           <span className="ear-title-fact">・レベル{question.level}</span>
@@ -941,8 +973,8 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
       </div>
 
       <div className="ear-result-body">
-        {/* X2-X6: one face — the first-try wheel, the question's name and key, the four figures (and trend at >=1200px). */}
-        <div className="ear-result-top" data-wide-trend={wideTrend || undefined}>
+        {/* The result shows only actual measured values and keeps the comparable history with them. */}
+        <div className="ear-result-top">
           <div className="ear-rate">
             <svg className="ear-rate-ring" viewBox="0 0 110 110" aria-hidden="true">
               <circle className="ear-rate-track" cx="55" cy="55" r="50" />
@@ -978,8 +1010,8 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
               </div>
             </dl>
           </div>
-          {wideTrend ? trendAside : null}
         </div>
+        {trendAside}
         <p className="ear-line ear-compare-line" data-testid="ear-compare">
           {compared.plays === 0 ? "前回までとの比べ: 同じレベル・長さの記録がまだありません。" : (
             <>前回までとの比べ({compared.plays}問と比べて): 一発 {pct(rateNow)}(これまで {pct(compared.figures.firstTryRate)}){rateDiff ? ` ${rateDiff.text}` : ""}
@@ -997,10 +1029,10 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
           {names.map((card) => {
             const line = lines[card.index];
             return (
-              <div
+              <button
                 className="ear-card ear-result-card"
                 key={card.index}
-                role="button"
+                type="button"
                 aria-label={`${card.index + 1}つ目のコードを鳴らす、押すと鳴ります`}
                 data-pressable
                 data-pressed={pressed === card.index || undefined}
@@ -1016,13 +1048,13 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
                 <small className="ear-card-sub">{card.self ? "自分で判定" : card.shownFromStart ? "最初から表示" : card.sec !== undefined ? `${card.sec.toFixed(1)}s` : ""}</small>
                 <i className="ear-card-bar" data-kind={infos[card.index] ? functionKind(infos[card.index]!.fn) : undefined} aria-hidden="true" />
                 {line ? <i className="ear-result-sec" data-slow={line.slow || undefined} style={{ "--ear-sec": line.ratio } as CSSProperties} aria-hidden="true" /> : null}
-              </div>
+              </button>
             );
           })}
         </div>
 
-        {/* X9/X10: the score and, beside it (under it when narrow; in top band when >=1200px), the last twelve questions. */}
-        <div className="ear-result-row" data-wide-trend={wideTrend || undefined}>
+        {/* The full real score remains independently available below the summaries. */}
+        <div className="ear-result-row" data-wide-trend="true">
           <div className="ear-result-score-face">
             <ResultScore
               session={session}
@@ -1033,7 +1065,6 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
             />
             {anyInfo && !shortWide ? <p className="ear-help" data-testid="ear-function-note">機能はコードの並びから自動で推定したものです。</p> : null}
           </div>
-          {wideTrend ? null : trendAside}
         </div>
       </div>
 
@@ -1041,6 +1072,7 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onEx
         <button type="button" data-testid="ear-to-choose" onClick={onExit}>選ぶ画面へ <kbd>Esc</kbd></button>
         <p className="ear-help">「一発」は、最初の答えで合った(聴き直しは何度でも可・ヒントなし)コードの数です。最初から名前が見えていたコードと、自分で判定したコードは数えません。</p>
         <div className="ear-result-foot-actions">
+          {onRecords ? <button type="button" data-testid="ear-result-records" onClick={onRecords}>記録を見る</button> : null}
           <button type="button" data-testid="ear-again" onClick={onAgain}>同じ進行をもう一度</button>
           <button type="button" className="dojo-primary" data-testid="ear-next" onClick={onNext}>次の問題 <kbd>Enter</kbd></button>
         </div>

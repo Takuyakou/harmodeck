@@ -1,6 +1,6 @@
 import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { Select } from "../../../components/ui/controls";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Check, X } from "lucide-react";
 import { Chip, Popover, SegmentedControl } from "../../../components/ui";
 import { previewMidiNotes, stopPreview, type PreviewEndReason } from "../../../audio/chordPreview";
@@ -44,10 +44,12 @@ import {
   type StageStep,
   type StageVerdict,
 } from "../stage/Stage";
+import { stageRecordingAction, stageRecordingHint } from "../stage/recordingShortcut";
 import { suggestedRating, takeNotes, useJudgedTake } from "../stage/useJudgedTake";
 
 const DIRECTIONS: readonly RootMotionDirection[] = ["same", "up", "down"];
 const CATEGORIES: readonly RootMotionCategory[] = ["same", "second", "third", "fourth", "tritone", "fifth"];
+type RootReviewSave = { readonly owner: RootMotionPracticeSession; readonly entry: RootMotionHistoryEntry; submitting: boolean };
 const NOTE_COUNTS: readonly RootMotionNoteCount[] = [2, 3, 4, 5, 6, 7, 8];
 const DIRECTION_LABELS: Readonly<Record<RootMotionDirection, string>> = { same: "同じ", up: "上がる", down: "下がる" };
 const CATEGORY_LABELS: Readonly<Record<RootMotionCategory, string>> = { same: "同じ音", second: "2度", third: "3度", fourth: "4度", tritone: "増4度", fifth: "5度" };
@@ -74,6 +76,7 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   const configuredNoteCount = initialSettings?.rootMotionNoteCount ?? 2;
   const [noteCount, setNoteCount] = useState<RootMotionNoteCount>(configuredNoteCount);
   const [round, setRound] = useState(1);
+  const [deckRepeat, setDeckRepeat] = useState<"saved" | "ready">();
   const [sourceKind, setSourceKind] = useState<"generated" | "vault-root-path">("generated");
   const [selectedVaultSignature, setSelectedVaultSignature] = useState<string>();
   const [transfer, setTransfer] = useState<RootMotionExercise>();
@@ -86,7 +89,9 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   const [selfPlaying, setSelfPlaying] = useState(false);
   const [answer, setAnswer] = useState<"take" | "self">();
   const [rating, setRating] = useState<StageRating>();
-  const savedHistoryIds = useRef(new Set<string>());
+  const [historyStatus, setHistoryStatus] = useState<"saving" | "error">();
+  const historyDraft = useRef<RootReviewSave>();
+  const currentReview = useRef<RootMotionPracticeSession>();
   const [, forceRender] = useReducer((value: number) => value + 1, 0);
   // Parent persistence publishes a fresh settings object. Keep semantically equal
   // settings stable so History saves never reset an active Root Motion session.
@@ -124,14 +129,25 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
     ? vaultGenerated?.ok ? vaultGenerated.exercise : undefined
     : generated.ok ? generated.exercise : undefined;
   const exercise = transfer ?? baseExercise;
-  const session = useMemo(() => exercise ? new RootMotionPracticeSession(exercise) : undefined, [exercise]);
+  // The Deck path is deliberately deterministic. A second attempt keeps the
+  // exercise signature but needs a fresh judge, response and recording.
+  const session = useMemo(() => exercise ? new RootMotionPracticeSession(exercise) : undefined, [exercise, round]);
   const snapshot = session?.getSnapshot();
+  useLayoutEffect(() => {
+    currentReview.current = session;
+    return () => {
+      currentReview.current = undefined;
+      historyDraft.current = undefined;
+    };
+  }, [session]);
+  useEffect(() => { setHistoryStatus(undefined); }, [session]);
 
   const target = useMemo(() => (exercise?.targetEvents ?? []).map((event) => ({ pitch: event.midiNote, startBeat: event.startBeat, durationBeats: event.durationBeats, velocity: event.velocity })), [exercise]);
   const phraseBeats = Math.max(1, ...target.map((note) => note.startBeat + note.durationBeats));
   const take = useJudgedTake({
     mode: "root-motion",
     resetKey: `root-motion:${exercise?.id ?? "none"}`,
+    attemptKey: round,
     practiceSessionId: `root-motion:${exercise?.id ?? "none"}`,
     target,
     bpm: exercise?.tempo ?? 96,
@@ -142,7 +158,7 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   });
 
   // A source, level, or transfer change replaces the exercise; release its preview before the replacement is usable.
-  useEffect(() => () => stopPreview(), [exercise?.id]);
+  useEffect(() => () => stopPreview(), [exercise?.id, round]);
   useEffect(() => {
     if (!vaultSnapshots.length) { if (sourceKind === "vault-root-path") setSourceKind("generated"); return; }
     if (!selectedVaultSignature || !vaultSnapshots.some((candidate) => candidate.signature === selectedVaultSignature)) setSelectedVaultSignature(vaultSnapshots[0]!.signature);
@@ -151,7 +167,7 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   useEffect(() => {
     setSelectedDirection(undefined); setSelectedCategory(undefined); setSelectedSemitones(undefined);
     setRetainedTakeReference(undefined); setMessage(undefined); setSelfPlaying(false); setAnswer(undefined); setRating(undefined);
-  }, [exercise?.id]);
+  }, [session]);
   useEffect(() => { setNoteCount(configuredNoteCount); }, [configuredNoteCount]);
 
   const mutate = useCallback((operation: () => { readonly ok: boolean; readonly message?: string }) => {
@@ -166,9 +182,13 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
     if (!session || !exercise) return;
     if (session.getSnapshot().status === "listening") { stopPreview(); mutate(() => session.cancelListen()); return; }
     if (!mutate(() => session.startListen())) return;
+    setDeckRepeat(undefined);
     const notes = exercise.targetEvents.map((event) => ({ pitch: event.midiNote, startBeat: event.startBeat, durationBeats: event.durationBeats, velocity: event.velocity }));
     const play = playback ?? ((targetNotes, bpm, callbacks) => previewMidiNotes(targetNotes, bpm, "freepats-finger-bass", { onEnded: callbacks.onEnded }));
-    void play(notes, exercise.tempo, { onEnded: (reason) => { if (reason === "completed") mutate(() => session.completeListen()); } }).catch((error: unknown) => {
+    void play(notes, exercise.tempo, { onEnded: (reason) => {
+      if (reason === "completed" && currentReview.current === session) mutate(() => session.completeListen());
+    } }).catch((error: unknown) => {
+      if (currentReview.current !== session) return;
       mutate(() => session.cancelListen());
       setMessage(error instanceof Error ? error.message : "再生を開始できませんでした。");
     });
@@ -189,21 +209,9 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
     // The hint level is read at the moment the take ends, on purpose.
   }, [take.phase, take.result]);
 
-  const saveHistory = useCallback((value: StageRating) => {
-    if (!exercise || !session || !onHistoryRecorded) return;
-    const firstAnswer = session.getSnapshot().firstAnswer;
-    if (!firstAnswer) return;
-    const entry = createRootMotionHistoryEntry({ completedAt: new Date().toISOString(), exercise, firstAnswer, selfRating: value, transferOfExerciseId, retainedTakeReference });
-    if (savedHistoryIds.current.has(entry.id)) return;
-    savedHistoryIds.current.add(entry.id);
-    void onHistoryRecorded(entry).catch((error: unknown) => {
-      savedHistoryIds.current.delete(entry.id);
-      setMessage(error instanceof Error ? error.message : "練習の記録を保存できませんでした。");
-    });
-  }, [exercise, onHistoryRecorded, retainedTakeReference, session, transferOfExerciseId]);
-
-  const beginNewExercise = useCallback(() => {
+  const beginNewExercise = useCallback((repeat?: "saved" | "ready") => {
     stopPreview(); take.reset();
+    setDeckRepeat(repeat);
     setTransfer(undefined); setTransferOfExerciseId(undefined);
     setRound((value) => value + 1);
   }, [take]);
@@ -216,24 +224,60 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
     });
   };
 
-  const commit = useCallback((then: "next" | "transfer") => {
-    if (!session || !exercise || !rating) return;
-    take.stopPlayback();
-    if (!mutate(() => session.rate(rating))) return;
-    saveHistory(rating);
-    if (then === "transfer") {
+  const commit = useCallback(async (destination: "next" | "transfer") => {
+    const review = session?.getSnapshot();
+    if (!session || !exercise || !rating || currentReview.current !== session || review?.status !== "review" || !review.firstAnswer) return;
+    if (destination === "transfer" && transfer) return;
+    const prior = historyDraft.current;
+    if (prior?.submitting) return;
+    // The outcome of a write failure can be unknown. Retrying the same review
+    // keeps the first submitted payload, including the rating, ID and date.
+    const draft = prior?.owner === session ? prior : {
+      owner: session,
+      entry: createRootMotionHistoryEntry({ completedAt: new Date().toISOString(), exercise, firstAnswer: review.firstAnswer, selfRating: rating, transferOfExerciseId, retainedTakeReference }),
+      submitting: false,
+    };
+    if (onHistoryRecorded) {
+      draft.submitting = true;
+      historyDraft.current = draft;
+      take.stopPlayback();
+      setHistoryStatus("saving");
+      try {
+        await onHistoryRecorded(draft.entry);
+      } catch {
+        if (currentReview.current === session && historyDraft.current === draft) setHistoryStatus("error");
+        return;
+      } finally {
+        draft.submitting = false;
+      }
+      if (currentReview.current !== session || historyDraft.current !== draft) return;
+      setHistoryStatus(undefined);
+      historyDraft.current = undefined;
+    } else take.stopPlayback();
+    if (!mutate(() => session.rate(draft.entry.selfRating))) return;
+    if (destination === "transfer") {
       const result = deriveRootMotionTransfer(exercise);
       if (result.ok) { setTransferOfExerciseId(exercise.id); setTransfer(result.exercise); return; }
       setMessage("別の音から始める問題を作れませんでした。次の動きへ進みます。");
     }
-    beginNewExercise();
-  }, [beginNewExercise, exercise, mutate, rating, saveHistory, session, take]);
+    beginNewExercise(sourceKind === "vault-root-path" ? (onHistoryRecorded ? "saved" : "ready") : undefined);
+  }, [beginNewExercise, exercise, mutate, onHistoryRecorded, rating, retainedTakeReference, session, sourceKind, take, transfer, transferOfExerciseId]);
+  const chooseRating = useCallback((next: StageRating) => { if (!historyDraft.current) setRating(next); }, []);
 
   const status = snapshot?.status;
   const identified = status === "sing" || status === "play" || (status === "listening" && Boolean(snapshot?.firstAnswer));
   const takeRunning = take.phase === "preparing" || take.phase === "counting" || take.phase === "recording" || take.phase === "analyzing";
   const step: StageStep = answer ? 2 : takeRunning || selfPlaying || take.phase === "failed" ? 1 : 0;
-  const record = useCallback(() => { if ((!identified && !answer) || takeRunning) return; setSelfPlaying(false); setAnswer(undefined); take.start(); }, [answer, identified, take, takeRunning]);
+  const recordingAction = stageRecordingAction({
+    step, phase: take.phase, unavailable: take.unavailable,
+    running: takeRunning || take.recorderStatus === "requesting-permission", selfPlaying,
+    canStartTake: historyStatus === undefined && !listening && (identified || answer === "take"),
+    recordedAnswer: answer === "take",
+  });
+  const record = useCallback(() => {
+    if (!recordingAction || historyDraft.current) return;
+    setSelfPlaying(false); setAnswer(undefined); take.start();
+  }, [recordingAction, take]);
   const playWithoutTake = useCallback(() => { if (!identified || takeRunning) return; take.reset(); setSelfPlaying(true); }, [identified, take, takeRunning]);
   const showAnswer = useCallback(() => { setSelfPlaying(false); take.reset(); finishPlaying(); setAnswer("self"); setRating(undefined); }, [finishPlaying, take]);
   const canHint = (status === "identify" || status === "sing" || status === "play") && (snapshot?.hintLevel ?? 0) < 4;
@@ -255,15 +299,16 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
       else if (takeRunning) handled = false;
       else if (key === " ") { if (selfPlaying) showAnswer(); else if (step === 0) listen(); else if (step === 2) take.playTarget(); else handled = false; }
       else if (key === "h" && step === 0) openHint();
-      else if (key === "r" && (step === 0 || answer === "take")) record();
-      else if (key === "n" && step === 2) commit("next");
-      else if (["1", "2", "3", "4"].includes(key) && step === 2) setRating(STAGE_RATINGS[Number(key) - 1]);
+      else if (key === "r" && recordingAction) record();
+      else if (key === "n" && step === 2) void commit("next");
+      else if (["1", "2", "3", "4"].includes(key) && step === 2) chooseRating(STAGE_RATINGS[Number(key) - 1]);
       else handled = false;
       if (handled) event.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, answer, commit, listen, listening, openHint, record, selfPlaying, showAnswer, step, take, takeRunning]);
+  }, [active, chooseRating, commit, listen, listening, openHint, record, recordingAction, selfPlaying, showAnswer, step, take, takeRunning]);
+  const savingHistory = historyStatus === "saving";
 
   const selectedVaultRootCount = selectedVaultSnapshot?.section.chords.length ?? 0;
   const tools = (
@@ -271,23 +316,23 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
       <Popover label="ルートの動きの条件" trigger={(props) => <Chip {...props} data-testid="root-motion-conditions">{sourceKind === "vault-root-path" ? "Deck の進行" : "おまかせ"} · {LEVEL_LABELS[level]} · {noteCount} 音</Chip>}>
         <div className="bp-tools-panel">
           <label>ルートの出どころ
-            <Select id="root-motion-source" data-testid="root-motion-source" aria-label="ルートの出どころ" value={sourceKind} disabled={takeRunning} onChange={(event) => { setSourceKind(event.target.value as "generated" | "vault-root-path"); beginNewExercise(); }}>
+            <Select id="root-motion-source" data-testid="root-motion-source" aria-label="ルートの出どころ" value={sourceKind} disabled={takeRunning || savingHistory} onChange={(event) => { setSourceKind(event.target.value as "generated" | "vault-root-path"); beginNewExercise(); }}>
               <option value="generated">おまかせ（作る）</option>
               <option value="vault-root-path" disabled={!selectedVaultSnapshot}>Deck の進行のルート</option>
             </Select>
           </label>
           {sourceKind === "vault-root-path" && vaultSnapshots.length > 1 ? <label>進行
-            <Select id="root-motion-vault-section" aria-label="Deck の進行" value={selectedVaultSnapshot?.signature ?? ""} disabled={takeRunning} onChange={(event) => { setSelectedVaultSignature(event.target.value); beginNewExercise(); }}>
+            <Select id="root-motion-vault-section" aria-label="Deck の進行" value={selectedVaultSnapshot?.signature ?? ""} disabled={takeRunning || savingHistory} onChange={(event) => { setSelectedVaultSignature(event.target.value); beginNewExercise(); }}>
               {vaultSnapshots.map((candidate) => <option key={candidate.signature} value={candidate.signature}>{candidate.source.safeLabel}</option>)}
             </Select>
           </label> : null}
           <label>答えること
-            <Select id="root-motion-level" aria-label="ルートの動きのレベル" value={level} disabled={takeRunning} onChange={(event) => { setLevel(Number(event.target.value) as RootMotionLevel); beginNewExercise(); }}>
+            <Select id="root-motion-level" aria-label="ルートの動きのレベル" value={level} disabled={takeRunning || savingHistory} onChange={(event) => { setLevel(Number(event.target.value) as RootMotionLevel); beginNewExercise(); }}>
               {([1, 2, 3, 4, 5] as const).map((value) => <option key={value} value={value}>{value} · {LEVEL_LABELS[value]}</option>)}
             </Select>
           </label>
           <label>音の数
-            <Select id="root-motion-note-count" data-testid="root-motion-note-count" aria-label="ルートの音の数" value={noteCount} disabled={takeRunning} onChange={(event) => chooseNoteCount(Number(event.target.value) as RootMotionNoteCount)}>
+            <Select id="root-motion-note-count" data-testid="root-motion-note-count" aria-label="ルートの音の数" value={noteCount} disabled={takeRunning || savingHistory} onChange={(event) => chooseNoteCount(Number(event.target.value) as RootMotionNoteCount)}>
               {NOTE_COUNTS.map((candidate) => <option key={candidate} value={candidate} disabled={sourceKind === "vault-root-path" && candidate > selectedVaultRootCount}>{`${candidate} 音・${rootMotionPhraseLengthBeats(candidate)} 拍`}</option>)}
             </Select>
           </label>
@@ -298,8 +343,13 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   );
 
   if (!exercise || !session || !snapshot) {
+    // Even when the section is too short, these are the actual chosen tempo and note count.
+    const requestedMeta = sourceKind === "vault-root-path" && vaultGenerated?.ok === false
+      && vaultGenerated.error.code === "source-unavailable" && selectedVaultSnapshot
+      ? `${Math.round(selectedVaultSnapshot.originalBpm)} BPM · ${noteCount} 音`
+      : undefined;
     return (
-      <StageFrame step={0} testId="root-motion-echo-view">
+      <StageFrame step={0} meta={requestedMeta} testId="root-motion-echo-view">
         {tools}
         <p className="bp-say">この条件では問題を作れませんでした</p>
         <p className="bp-sub" role="alert">{sourceKind === "vault-root-path" ? (vaultGenerated?.ok === false ? vaultGenerated.error.message : "Deck から作れるルートの流れを選んでください。") : (generated.ok ? "練習を始められません。" : generated.error.message)}</p>
@@ -336,9 +386,8 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
 
   if (step === 1) {
     return (
-      <StageFrame step={1} keys={takeRunning ? "Esc 止める" : selfPlaying ? "Space 答えを見る" : "R もう一度録る"} testId="root-motion-echo-view" state={status}>
+      <StageFrame step={1} meta={meta} keys={takeRunning ? "Esc 止める" : selfPlaying ? "Space 答えを見る" : stageRecordingHint(recordingAction)} testId="root-motion-echo-view" state={status}>
         {tools}{take.recorder}
-        <p className="bp-meta">{meta}</p>
         {take.phase === "counting" ? <StageCount beats={4} current={take.count} /> : null}
         <p className="bp-say">{take.phase === "analyzing" ? "判定しています…" : take.phase === "failed" ? "うまく録れませんでした" : selfPlaying ? "ベースで弾いてください" : take.phase === "recording" ? "クリックに合わせて弾いてください" : "カウントのあとに弾き始めます"}</p>
         {selfPlaying ? <p className="bp-sub">録音はしません。弾き終えたら答えを見て、自分で評価します。</p> : null}
@@ -350,7 +399,7 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
           {selfPlaying ? <StageButton tone="primary" keyHint="Space" onClick={showAnswer}>弾けた・答えを見る</StageButton> : null}
           {take.phase === "failed" ? <>
             <StageButton onClick={showAnswer}>録らずに評価する</StageButton>
-            {!take.unavailable ? <StageButton tone="primary" keyHint="R" onClick={record}>● もう一度録る</StageButton> : null}
+            {recordingAction === "retry" ? <StageButton tone="primary" keyHint="R" onClick={record}>● もう一度録る</StageButton> : null}
           </> : null}
         </div>
       </StageFrame>
@@ -375,24 +424,29 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
     const verdict: StageVerdict | undefined = perfect ? "perfect" : good ? "good" : undefined;
     const kept = take.recorderStatus === "saved";
     return (
-      <StageFrame step={2} keys="Space お手本 · R 録り直す · 1–4 評価 · N 次の動き" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="root-motion-echo-view" state={status}>
+      <StageFrame step={2} meta={meta} keys={historyStatus === "saving" ? "Space お手本" : historyStatus === "error" ? "Space お手本 · N 再試行" : ["Space お手本", stageRecordingHint(recordingAction), "1–4 評価", "N 次の動き"].filter(Boolean).join(" · ")} tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="root-motion-echo-view" state={status}>
         {tools}{take.recorder}
         {transferBanner}
         {counts ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="ルートが合いました" facts={facts} verdict={verdict} /> : <StageResultHead big="答え" label="お手本と比べて、自分で評価してください" facts={facts} />}
-        <StageLane lengthBeats={phraseBeats} beatsPerBar={4} rows={result ? [{ label: "お手本", notes: refNotes }, { label: "自分", notes: takeNotes(result, exercise.tempo, phraseBeats + 1, exercise.targetEvents) }] : [{ label: "お手本", notes: refNotes }]} {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})} />
+        <StageLane lengthBeats={phraseBeats} beatsPerBar={4} fitJudgmentLabels={Boolean(result)} rows={result ? [{ label: "お手本", notes: refNotes }, { label: "自分", notes: takeNotes(result, exercise.tempo, phraseBeats + 1, exercise.targetEvents) }] : [{ label: "お手本", notes: refNotes }]} {...(take.beat !== undefined && take.playing ? { playhead: take.beat } : {})} />
         {fretboard}
-        <StageRatingChoice value={rating} onChange={setRating} prompt={result ? "評価（判定は目安。変えられます）" : "評価"} />
-        <div className="bp-actions">
+        <div className="bp-root-rating">
+          <StageRatingChoice value={rating} onChange={chooseRating} disabled={historyStatus !== undefined}
+            prompt={historyStatus ? "評価（固定）" : result ? "評価（判定は目安。変えられます）" : "評価"} />
+          {savingHistory ? <p className="bp-note-line" role="status" data-testid="root-motion-history-saving">練習の記録を保存しています…</p> : null}
+          {historyStatus === "error" ? <p className="bp-note-line" role="alert" data-testid="root-motion-history-error">練習の記録を保存できませんでした。再試行できます。</p> : null}
+        </div>
+        <div className="bp-actions" data-root-recorded={result ? "" : undefined}>
           <StageButton onClick={take.playTarget} aria-pressed={take.playing === "target"}>▶ お手本</StageButton>
           {result ? <>
             <StageButton onClick={take.playTake} aria-pressed={take.playing === "take"}>▶ 自分</StageButton>
             <StageButton onClick={take.playOverlay} aria-pressed={take.playing === "overlay"}>▶ 重ねて</StageButton>
-            <StageButton onClick={take.keep} disabled={kept}>{kept ? "残しました" : "録音を残す"}</StageButton>
+            <StageButton onClick={() => { if (!historyDraft.current) take.keep(); }} disabled={kept || historyStatus !== undefined}>{kept ? "残しました" : "録音を残す"}</StageButton>
           </> : null}
           <span className="bp-actions-gap" aria-hidden="true" />
-          {!transfer ? <StageButton disabled={!rating} onClick={() => commit("transfer")} data-testid="root-motion-transfer">別の音から</StageButton> : null}
-          {answer === "take" ? <StageButton keyHint="R" onClick={record}>● 録り直す</StageButton> : null}
-          <StageButton tone="primary" keyHint="N" disabled={!rating} onClick={() => commit("next")} data-testid="root-motion-next">次の動き</StageButton>
+          {!transfer ? <StageButton disabled={!rating || savingHistory} onClick={() => void commit("transfer")} data-testid="root-motion-transfer">別の音から</StageButton> : null}
+          {answer === "take" ? <StageButton keyHint={recordingAction === "retake" ? "R" : undefined} disabled={recordingAction !== "retake"} onClick={record}>● 録り直す</StageButton> : null}
+          <StageButton tone="primary" keyHint="N" disabled={!rating || savingHistory} onClick={() => void commit("next")} data-testid="root-motion-next">次の動き</StageButton>
         </div>
         {message ? <p className="bp-note-line" role="alert">{message}</p> : null}
       </StageFrame>
@@ -402,11 +456,13 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
   // ── 1 聴く: listen, then answer how the first move went ──
   const ready = Boolean(selectedDirection && (!needsCategory || selectedCategory) && (!needsSemitones || selectedSemitones !== undefined));
   return (
-    <StageFrame step={0} keys="Space 聴く · H ヒント · R 録って弾く" testId="root-motion-echo-view" state={status}>
+    <StageFrame step={0} meta={meta} keys={["Space 聴く", "H ヒント", stageRecordingHint(recordingAction)].filter(Boolean).join(" · ")} testId="root-motion-echo-view" state={status}>
       {tools}{take.recorder}
-      <p className="bp-meta">{meta}</p>
       {transferBanner}
       <p className="bp-say">{status === "identify" ? "1 つめから 2 つめへ、ルートはどう動きましたか？" : identified ? "同じルートの流れを弾きます" : "聴いて、ルートの動きを見分けます"}</p>
+      {status === "ready" && sourceKind === "vault-root-path" && deckRepeat ? <p className="bp-note-line" role="status" data-testid="root-motion-repeat-ready">
+        {deckRepeat === "saved" ? "練習を記録しました。" : ""}同じ区間をもう一度聴けます。別の動きは、条件から選び直せます。
+      </p> : null}
       <StageLane lengthBeats={phraseBeats} beatsPerBar={4} rows={[{ label: "お手本", notes: hiddenNotes }]} />
       <div className="bp-playrow">
         <span style={{ width: 96 }} aria-hidden="true" />
@@ -432,7 +488,7 @@ export function RootMotionPracticeView({ playback, initialSettings, onHistoryRec
       {hint >= 4 ? fretboard : null}
       <div className="bp-actions">
         <StageButton disabled={!identified || listening} onClick={playWithoutTake}>録らずに弾く</StageButton>
-        <StageButton tone="primary" keyHint="R" disabled={!identified || listening} onClick={record} data-testid="root-motion-record">● 録って弾く</StageButton>
+        <StageButton tone="primary" keyHint={recordingAction === "record" ? "R" : undefined} disabled={recordingAction !== "record"} onClick={record} data-testid="root-motion-record">● 録って弾く</StageButton>
       </div>
       {status === "ready" ? <p className="bp-note-line">まず ▶ で聴いて、最初の動きを答えます</p> : null}
       {message ? <p className="bp-note-line" role="alert">{message}</p> : null}

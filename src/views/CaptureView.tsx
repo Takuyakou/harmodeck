@@ -3,6 +3,7 @@ import { useOptionalNotify, type ToastFn } from "../components/notifications";
 import { textPreviewNotes } from "../domain/textVoicingAvailability";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { useEdition } from "../components/AppShell";
 import { createPortal } from "react-dom";
 import {
   beatsPerBar as beatsPerBarFor,
@@ -18,7 +19,7 @@ import type {
   SongIdea,
   Status,
 } from "../domain/types";
-import type { AnalysisState, ProgressionSaveMetadata, TextBatchSavedIdea, TextBatchSaveResult, TextProgressionIdeaDraft } from "../store/vaultStore";
+import type { AnalysisState, CaptureIdeaCommitResult, ProgressionSaveMetadata, SongIdeaDraft, TextBatchSavedIdea, TextBatchSaveResult, TextProgressionIdeaDraft } from "../store/vaultStore";
 import type { TextProgressionEvent } from "../domain/textProgression";
 import type { ExtendedTextResult } from "../domain/extendedTextProgression";
 import { extendedTextSaveData } from "../domain/extendedTextSave";
@@ -86,6 +87,11 @@ interface CaptureViewProps {
   }, options?: { stayOnCapture?: boolean }) => string | undefined;
   /** P10.0-06/07: operations in the correction workspace not saved yet (App's leave guard). */
   onWorkspaceDirtyChange?: (unsavedCount: number) => void;
+  leaveSave?: {
+    commit: (draft: SongIdeaDraft) => Promise<CaptureIdeaCommitResult>;
+    cancel: (restoreFocus?: boolean) => boolean;
+    acknowledge: (whole: boolean) => void;
+  };
   appendBlockToIdea: (
     ideaId: string,
     block: ProgressionBlockCandidate,
@@ -238,6 +244,7 @@ export function CaptureView(props: CaptureViewProps) {
     setCompletedAnalysisSummary,
     intakeError,
     analysisProgress,
+    cancelInitialMidiRead,
     analysisRunGeneration,
     analyzeMidiBytesWithToast,
     chooseMidi,
@@ -278,7 +285,7 @@ export function CaptureView(props: CaptureViewProps) {
       onCancel={() => void resolveDropAsk("cancel")}
     />
   );
-  const { persistenceError, saveNew, appendExisting } = useCaptureSave({
+  const { persistenceError, saveNew, saveNewDurable, appendExisting } = useCaptureSave({
     analysis,
     createIdeaFromDraft,
     appendBlockToIdea,
@@ -302,7 +309,7 @@ export function CaptureView(props: CaptureViewProps) {
     () => (preAnalysisSession ? deriveSplitSession(preAnalysisSession, partSplits).session : undefined),
     [preAnalysisSession, partSplits],
   );
-  const workspaceBassline = useWorkspaceBassline(analysisSession, result?.sourceFingerprint, beatsPerBarFor(result?.timeSignature));
+  const workspaceBassline = useWorkspaceBassline(analysisSession, result?.sourceFingerprint, beatsPerBarFor(result?.timeSignature), controller);
   const workspaceDatasetKey = result ? `${captureAnalysisIdentity(result)}:${analysisRunGeneration}` : undefined;
   const correctionModel = useMemo(() => {
     if (!result || !analysis.sourceData || !analysis.sourceVoices) return undefined;
@@ -471,7 +478,8 @@ export function CaptureView(props: CaptureViewProps) {
   }, [controller]);
 
   function changeCaptureInputMode(nextMode: CaptureInputMode) {
-    if (nextMode === captureInputMode) return;
+    if (nextMode === captureInputMode || (props.leaveSave && !props.leaveSave.cancel(false))) return;
+    if (nextMode === "text" && !result && !quickSave) cancelInitialMidiRead();
     stopTextPlayback();
     setCaptureInputMode(nextMode);
   }
@@ -612,30 +620,34 @@ export function CaptureView(props: CaptureViewProps) {
         </CaptureModeFrame>
       );
     }
+    const initialRead = analysisProgress === "reading" && !sourcePath && !quickSave && !result;
+    const blockingProgress = initialRead ? undefined : analysisProgress;
     return (
       <CaptureModeFrame stage="empty" value={captureInputMode}
         disabled={false} onChange={changeCaptureInputMode}>
-        {dropDialog}<div data-capture-midi-drop-zone {...dropHandlers} className={analysisProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={analysisProgress ? true : undefined}>
+        {dropDialog}<div data-capture-midi-drop-zone {...dropHandlers} className={blockingProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={blockingProgress ? true : undefined}>
         <CaptureEntry
-          state={isDraggingMidi
+          state={isDraggingMidi && !initialRead
             ? "over"
             : analysis.status === "analyzing" || analysisProgress
               ? "loading"
               : intakeError || analysis.status === "error" ? "error" : "idle"}
           error={intakeError ?? analysis.error}
           progressStage={analysisProgress}
+          onCancelReading={initialRead ? cancelInitialMidiRead : undefined}
           textDisabled={false}
           onChooseMidi={() => void chooseMidi(false)}
           onOpenText={() => changeCaptureInputMode("text")}
           onOpenLiveMidi={props.onOpenLiveMidi}
         />
         </div>
-        {analysisProgress ? <CaptureAnalysisProgress stage={analysisProgress} copy={copy} /> : null}
+        {blockingProgress ? <CaptureAnalysisProgress stage={blockingProgress} copy={copy} /> : null}
       </CaptureModeFrame>
     );
   }
 
   if (correctionModel) {
+    const leave = props.leaveSave;
     return (
       <CaptureModeFrame stage="result" value={captureInputMode}
         disabled={false} onChange={changeCaptureInputMode}>
@@ -661,7 +673,10 @@ export function CaptureView(props: CaptureViewProps) {
             controller={controller}
             fullSource={captureFullTimelineSource(result)}
             onPlaybackError={(error) => setToast(error instanceof Error ? error.message : copy.toast.chordPreviewFailed, "error")}
-            onChooseAnotherMidi={() => void chooseMidi(false)}
+            onChooseAnotherMidi={() => {
+              if (leave && !leave.cancel(false)) return;
+              void chooseMidi(false);
+            }}
             blockCandidates={result.blockCandidates}
             harmonyKey={result.detectedKey}
             showDegrees={showRomanNumerals}
@@ -670,6 +685,17 @@ export function CaptureView(props: CaptureViewProps) {
             {...(props.onWorkspaceDirtyChange ? { onDirtyChange: props.onWorkspaceDirtyChange } : {})}
             {...(quickSaveProblems ? { initialSaveProblems: quickSaveProblems } : {})}
             onSaveByShortcut={saveByShortcut}
+            {...(leave ? { leaveSave: {
+              cancel: leave.cancel,
+              acknowledge: leave.acknowledge,
+              commit: (ready, title) => {
+                const sourceBassline = workspaceBassline.forSave(ready.candidate, ready.crossesCut ? null : ready.sourceBars, false);
+                if (sourceBassline === null) return Promise.resolve({ ok: false, message: "元のベースラインの範囲を確認してください。" });
+                return saveNewDurable(leave.commit, ready.candidate, title, copy.capture.defaultNextAction,
+                  false, ready.original, ready.editable, [], ready.userEdited, sourceBassline,
+                  { ...(ready.bpm !== undefined ? { bpm: ready.bpm } : {}), ...(ready.removedBars.length ? { removedBars: ready.removedBars } : {}) });
+              },
+            } } : {})}
             save={{
               ideas,
               defaultNextAction: copy.capture.defaultNextAction,
@@ -687,11 +713,12 @@ export function CaptureView(props: CaptureViewProps) {
                 return appendExisting(ready.candidate, ready.original, ready.editable, ideaId, userVerified, [], ready.userEdited, sourceBassline, Object.keys(options).length ? options : undefined);
               },
               onCopyMemo: copyMemo,
-              renderBassline: (ready) => workspaceBassline.panel(ready.candidate),
+              renderBassline: (ready, scope) => workspaceBassline.panel(ready.candidate, ready.crossesCut ? null : ready.sourceBars, scope),
               basslineOn: (ready) => workspaceBassline.optedIn(ready.candidate),
             }}
             {...(preAnalysisSession ? {
               onPartSettings: () => {
+                if (leave && !leave.cancel(false)) return;
                 stopCapturePlayback(controller);
                 clearAnalysis();
               },
@@ -728,6 +755,7 @@ function CaptureModeFrame({ stage, value, disabled, onChange, children }: {
   onChange: (mode: CaptureInputMode) => void;
   children: ReactNode;
 }) {
+  useEdition(stage === "result" ? "HD–01　/　解析結果" : undefined);
   const [headerHost, setHeaderHost] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => { setHeaderHost(document.getElementById("capture-mode-tabs-host")); }, []);
   const selector = <CaptureInputModeSelector value={value}

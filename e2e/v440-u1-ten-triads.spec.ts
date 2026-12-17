@@ -1,7 +1,9 @@
+import { openHarmonyWarmupProgress } from "./helpers/harmonyLabProgress";
 import { expect, test, type Page } from "@playwright/test";
 import { openDojo, type MidiControl } from "./helpers/p12";
-import { tenTriadsForKey } from "../src/domain/harmonyLab/tenTriads";
+import { TEN_TRIAD_KEYS, tenTriadsForKey } from "../src/domain/harmonyLab/tenTriads";
 import type { HarmonyKey } from "../src/domain/harmonyLab/types";
+import { harmonyKeyName } from "../src/domain/harmonyLab/spelling";
 import { cofStep1Guide, cofStep2Chords, cofStep3Cadence, startCofSession } from "../src/domain/harmonyLab/circleOfFifths";
 
 const SHOTS = "p89-generated/V440-U1";
@@ -202,7 +204,7 @@ test("V440 U1: both hands clear a chord lap with the shared C4", async ({ page }
   await expect(page.getByTestId("tt-clear-band")).toContainText("完走");
 });
 
-test("V440 U1: 5度圏 11 -> 12 opens the same dialog with 228 inputs", async ({ page }) => {
+test("V440 U1: 5度圏 11 -> 12 shows 12 finished keys and 228 inputs, then restores focus", async ({ page }) => {
   await page.addInitScript(() => {
     const at = new Date().toISOString();
     const circleOfFifthsKeys = Object.fromEntries(Array.from({ length: 11 }, (_, key) => [String(key), { count: 1, lastPracticedAt: at, lastSessionId: `seed-${key}` }]));
@@ -213,8 +215,12 @@ test("V440 U1: 5度圏 11 -> 12 opens the same dialog with 228 inputs", async ({
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   await openMap(page);
+  await openHarmonyWarmupProgress(page, "cof");
   await page.getByTestId("map-cof-key-11").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
+  const restart = page.getByTestId("cof-step1-restart");
+  await restart.focus();
+  await expect(restart).toBeFocused();
   for (const note of cofStep1Guide(startCofSession(11, "e2e"))) {
     await emit(page, [note]);
     await page.waitForTimeout(60);
@@ -229,10 +235,18 @@ test("V440 U1: 5度圏 11 -> 12 opens the same dialog with 228 inputs", async ({
   }
   await expect(page.getByTestId("warmup-complete-count")).toBeVisible();
   await expect(page.getByTestId("warmup-complete-count")).toHaveText("228", { timeout: 5_000 });
+  const dialog = page.getByRole("dialog", { name: /12 キー.*コンプリート/ });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId("cof-completed-keys").getByRole("listitem")).toHaveText(
+    ["C", "G", "D", "A", "E", "B", "F♯", "D♭", "A♭", "E♭", "B♭", "F"],
+  );
+  await expect(dialog).toContainText("3 ステップ × 12 キー");
+  await expect(dialog.getByTestId("warmup-back")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("warmup-complete-count")).toHaveCount(0);
   await expect(page.locator("[data-modal-backdrop]")).toHaveCount(0);
-  await page.getByRole("button", { name: "最初から通し練習", exact: true }).click();
+  await expect(restart).toBeFocused();
+  await restart.click();
   for (const note of cofStep1Guide(startCofSession(11, "e2e"))) {
     await emit(page, [note]);
     await page.waitForTimeout(40);
@@ -261,11 +275,16 @@ test("V440 U1: 10 triads 11 -> 12 opens the complete dialog", async ({ page }) =
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   await openMap(page);
+  await openHarmonyWarmupProgress(page, "tt");
   await page.getByTestId("map-tt-key-11").click();
   await page.getByRole("radio", { name: "右手", exact: true }).click();
   await playArpeggio(page, 11);
   await expect(page.getByTestId("warmup-complete-count")).toBeVisible();
   await expect(page.getByTestId("warmup-complete-count")).toHaveText("120", { timeout: 5_000 });
+  const completion = page.getByRole("dialog", { name: /12 キー.*コンプリート/ });
+  await expect(completion.getByTestId("ten-triads-completed-keys").getByRole("listitem")).toHaveText(TEN_TRIAD_KEYS.map(key => harmonyKeyName(key)));
+  await expect(completion).toContainText("10 の形 × 12 キー");
+  await expect(completion.getByTestId("warmup-back")).toBeFocused();
   await page.screenshot({ path: `${SHOTS}/complete-1280.png` });
   for (const [width, height] of [[1440, 900], [1920, 1080]] as const) {
     await page.setViewportSize({ width, height });
@@ -293,6 +312,7 @@ test("V440 U1: もう 1 周する returns to the first key of the order", async 
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   await openMap(page);
+  await openHarmonyWarmupProgress(page, "tt");
   await page.getByTestId("map-tt-key-11").click();
   await page.getByRole("radio", { name: "右手", exact: true }).click();
   await playArpeggio(page, 11);
@@ -313,9 +333,41 @@ test("V440 U1: reduced motion shows no confetti and starts at 120", async ({ pag
   });
   await page.setViewportSize({ width: 1280, height: 720 });
   await openMap(page);
+  await openHarmonyWarmupProgress(page, "tt");
   await page.getByTestId("map-tt-key-11").click();
   await page.getByRole("radio", { name: "右手", exact: true }).click();
   await playArpeggio(page, 11);
   await expect(page.getByTestId("warmup-complete-count")).toHaveText("120");
   expect(await page.locator(".tt-confetti").count()).toBe(0);
+});
+
+test("R6 Paper ten-triad degrees keep their musical roles readable at both approved sizes", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
+  await page.setViewportSize({width:1440,height:900});
+  await openMap(page);
+  await page.getByTestId("harmony-lab-map-ten-triads").click({position:{x:18,y:18}});
+  await expect(page.locator(".tt-card-degree")).toHaveText(["Ⅰ","Ⅰm","Ⅳ","Ⅳm","Ⅵm","♭Ⅵ","Ⅰdim","Ⅰaug","Ⅵdim","♯Ⅳdim"]);
+  for (const [width,height] of [[1440,900],[768,640]] as const) {
+    await page.setViewportSize({width,height});
+    const record=await page.locator(".tt-card-degree").evaluateAll(degrees=>{
+      const context=document.createElement("canvas").getContext("2d")!;
+      const pixel=(color:string)=>{
+        context.clearRect(0,0,1,1);context.fillStyle=color;context.fillRect(0,0,1,1);
+        return context.getImageData(0,0,1,1).data;
+      };
+      const light=(values:Uint8ClampedArray)=>[.2126,.7152,.0722].reduce((n,k,i)=>{
+        const x=values[i]!/255;
+        return n+k*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4);
+      },0);
+      return degrees.map(degree=>{
+        const card=degree.closest(".tt-card")!;
+        const ink=light(pixel(getComputedStyle(degree).color)),bg=light(pixel(getComputedStyle(card).backgroundColor));
+        const rect=degree.getBoundingClientRect(), bounds=card.getBoundingClientRect();
+        return {role:card.getAttribute("data-role"),contrast:(Math.max(ink,bg)+.05)/(Math.min(ink,bg)+.05),
+         fit:rect.left>=bounds.left-1&&rect.right<=bounds.right+1&&rect.top>=bounds.top-1&&rect.bottom<=bounds.bottom+1&&rect.bottom<=innerHeight};
+      });
+    });
+    expect(new Set(record.map(r=>r.role)).size).toBeGreaterThan(3);
+    expect(record.filter(r=>r.contrast<4.5 || !r.fit)).toEqual([]);
+  }
 });

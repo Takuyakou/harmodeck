@@ -45,4 +45,24 @@ describe("useAppNavigation", () => {
     expect(nav.onNavigate).toHaveBeenCalledWith("library", "progression-detail");
     nav.unmount();
   });
+  it("only opens the requested data section after an authorized leave", () => {
+    const nav = mount();
+    const openData = vi.fn();
+    act(() => nav.api().openProgression("idea-1", "block-1"));
+    act(() => nav.api().setProgressionDetailDirty(true));
+    act(() => nav.api().navigateTo("settings", openData));
+    expect(openData).not.toHaveBeenCalled();
+    act(() => nav.api().setPendingProgressionLeave(undefined));
+    expect(nav.api().view).toBe("progression-detail");
+    expect(openData).not.toHaveBeenCalled();
+
+    act(() => nav.api().navigateTo("settings", openData));
+    const proceed = nav.api().pendingProgressionLeave;
+    expect(proceed).toBeTypeOf("function");
+    act(() => proceed?.());
+    expect(openData).toHaveBeenCalledOnce();
+    expect(nav.api().view).toBe("settings");
+    nav.unmount();
+  });
+
 });

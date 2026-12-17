@@ -1,6 +1,7 @@
 import {GUIDE_HAND_COLORS} from "../../components/music-keyboard/handColors";
-import {memo,useMemo,type ReactNode} from 'react';
+import {memo,useMemo,type CSSProperties,type ReactNode} from 'react';
 import type {SnapshotNote,TargetSnapshot} from '../../domain/chordDojo/targetSnapshot';
+import { spreadCompactStaffFingers } from './grandStaffCompactFingers';
 import './grand-staff.css';
 const STEPS=['C','D','E','F','G','A','B'];
 const STAFF={treble:{bottom:104,step:30},bass:{bottom:208,step:18}};
@@ -75,8 +76,24 @@ function GrandStaffRenderer({quiet=false,snapshot,compact=false,viewportSnapshot
  const placedAnswer=useMemo(()=>answerSnapshot?layout(answerSnapshot.notes,staves,fingerLayout==='aligned'):[],[answerSnapshot,staves,fingerLayout]);
  const range=useMemo(()=>[...(viewportSnapshots?viewportSnapshots.flatMap(s=>layout(s.notes,staves,fingerLayout==='aligned')):placed),...placedAnswer],[viewportSnapshots,placed,placedAnswer,staves,fingerLayout]);
   const own=extentOf(range,compact,bassBottom,showFingering),minY=fixedExtent?Math.min(fixedExtent.minY,own.minY):own.minY,maxY=fixedExtent?Math.max(fixedExtent.maxY,own.maxY):own.maxY,height=Math.max(viewportSnapshots?188:0,maxY-minY+(compact?8:16));
+ const viewTop=minY-(compact?4:8);
+ const compactFingers=new Map<typeof placed[number],number>();
+ if(showFingering&&fingerLayout==='aligned'&&!tone&&!cropX)for(const hand of ['left','right'] as const){
+  const group=placed.filter(p=>p.n.hand===hand).sort((a,b)=>a.fingerY-b.fingerY);
+  const rows=spreadCompactStaffFingers(group.map(p=>p.fingerY),viewTop,viewTop+height);
+  if(rows)group.forEach((p,i)=>compactFingers.set(p,rows[i]!));
+ }
  const signature=keySignature&&keySignature.count>0?keySignature:undefined;
- const drawNote=(p:ReturnType<typeof layout>[number],noteTone?:StaffTone)=>{const bottom=staves[p.staff].bottom,top=bottom-48,ledgers=[];if(p.y<top)for(let y=top-12;y>=p.y;y-=12)ledgers.push(y);if(p.y>bottom)for(let y=bottom+12;y<=p.y;y+=12)ledgers.push(y);return <g key={`${noteTone??'hand'}:${p.n.id}`} className="dojo-score-note" data-tone={noteTone} style={noteTone||p.n.hand==='unknown'?undefined:{color:GUIDE_HAND_COLORS[p.n.hand]}} data-score-midi={p.n.midi} data-score-note-id={p.n.id} data-score-hand={p.n.hand} data-score-finger={p.n.finger} data-score-step={p.n.spelling.step} data-score-alter={p.n.spelling.alter} data-score-octave={p.n.spelling.octave}>
+ const drawNote=(p:ReturnType<typeof layout>[number],noteTone?:StaffTone)=>{const bottom=staves[p.staff].bottom,top=bottom-48,ledgers=[];if(p.y<top)for(let y=top-12;y>=p.y;y-=12)ledgers.push(y);if(p.y>bottom)for(let y=bottom+12;y<=p.y;y+=12)ledgers.push(y);
+   const compactY=compactFingers.get(p),left=p.n.hand==='left';
+   const style=noteTone||p.n.hand==='unknown'?undefined:{
+    color:GUIDE_HAND_COLORS[p.n.hand],
+    ...(compactY===undefined?{}:{
+     '--dojo-compact-finger-shift':`${compactY-p.fingerY-5}px`,
+     '--dojo-compact-finger-leader':`path("M ${p.x+(left?-13:13)} ${p.y} L ${p.fingerX+(left?49:-10)} ${compactY}")`,
+    }),
+   } as CSSProperties;
+   return <g key={`${noteTone??'hand'}:${p.n.id}`} className="dojo-score-note" data-tone={noteTone} data-paper-compact-finger={compactY!==undefined||undefined} style={style} data-score-midi={p.n.midi} data-score-note-id={p.n.id} data-score-hand={p.n.hand} data-score-finger={p.n.finger} data-score-step={p.n.spelling.step} data-score-alter={p.n.spelling.alter} data-score-octave={p.n.spelling.octave}>
     <title>{showFingering?`${p.n.spelling.step}${accidental(p.n.spelling.alter)}${p.n.spelling.octave}・${handName[p.n.hand]}${p.n.finger?`手 指${p.n.finger}`:'・運指候補なし'}`:`${p.n.spelling.step}${accidental(p.n.spelling.alter)}${p.n.spelling.octave}`}</title>
     {ledgers.map(y=><line className="dojo-score-ledger" key={y} x1={p.x-13} x2={p.x+13} y1={y} y2={y}/>)}
     {p.n.spelling.alter?<text className="dojo-score-accidental" data-double={p.n.spelling.alter===2||undefined} x={p.accidentalX} y={p.y+5}>{accidental(p.n.spelling.alter)}</text>:null}
@@ -86,7 +103,7 @@ function GrandStaffRenderer({quiet=false,snapshot,compact=false,viewportSnapshot
    </g>;};
  return <section className="dojo-score" aria-label="構成音表示" data-testid="dojo-score" data-score-visible={Boolean(snapshot)} data-score-compact={compact||undefined} data-score-quiet={quiet||undefined} >
   <div className="dojo-score-caption">{captionNode??(caption?<b>{caption}</b>:null)}</div>
-  <div className="dojo-score-scroll" tabIndex={0} role="region" aria-label="譜面のスクロール">{snapshot||viewportSnapshots||answerSnapshot||alwaysStaff?<svg className="dojo-grand-staff" role="img" aria-label={snapshot?`${snapshot.chordSymbol} の構成音${showFingering?'と運指':''}${snapshot.representative?'（高さは代表例）':''}`:'譜表・答えは弾いた後に表示します'} viewBox={`${cropX?.x??0} ${minY-(compact?4:8)} ${cropX?.width??640} ${height}`} style={{height:viewportSnapshots?188:fixedExtent?'100%':height}} data-target-id={snapshot?.targetId} data-target-revision={snapshot?.revision}>
+  <div className="dojo-score-scroll" tabIndex={0} role="region" aria-label="譜面のスクロール">{snapshot||viewportSnapshots||answerSnapshot||alwaysStaff?<svg className="dojo-grand-staff" role="img" aria-label={snapshot?`${snapshot.chordSymbol} の構成音${showFingering?'と運指':''}${snapshot.representative?'（高さは代表例）':''}`:'譜表・答えは弾いた後に表示します'} viewBox={`${cropX?.x??0} ${viewTop} ${cropX?.width??640} ${height}`} style={{height:viewportSnapshots?188:fixedExtent?'100%':height}} data-target-id={snapshot?.targetId} data-target-revision={snapshot?.revision}>
    <title>{snapshot?`${snapshot.chordSymbol}・構成音表示`:hiddenText??"答えは弾いた後に表示します"}</title>
    {(['treble','bass'] as const).map(staff=><g key={staff} className="dojo-score-staff" data-score-staff={staff}>{Array.from({length:5},(_,i)=><line key={i} x1="78" x2="608" y1={staves[staff].bottom-i*12} y2={staves[staff].bottom-i*12}/>)}<text x="12" y={staves[staff].bottom-18} className="dojo-score-clef-label">{staff==='treble'?'高音':'低音'}</text></g>)}
    <path className="dojo-score-clef" transform={compact&&bassBottom===undefined?"translate(101 84) scale(0.78) translate(-101 -84)":undefined} d="M 101 118 C 87 106 82 92 99 84 C 117 76 129 88 120 99 C 109 112 93 101 96 90 M 108 125 C 112 113 103 90 101 72 C 99 51 113 39 116 49 C 125 63 97 75 91 90"/>

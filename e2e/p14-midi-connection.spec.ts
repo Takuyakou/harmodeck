@@ -45,7 +45,9 @@ async function openApp(page: Page, options: { saved?: boolean; autoConnect?: boo
   await expect(chip(page)).toBeVisible();
 }
 async function openPanel(page: Page) {
-  if (!(await panel(page).isVisible())) await chip(page).click();
+  // The previous panel can still be fading out, but is already inert.
+  if (await chip(page).getAttribute("aria-expanded") !== "true") await chip(page).click();
+  await expect(chip(page)).toHaveAttribute("aria-expanded", "true");
   await expect(panel(page)).toBeVisible();
 }
 const panelButton = (page: Page, name: string) => panel(page).getByRole("button", { name, exact: true });
@@ -142,7 +144,7 @@ test("7 disconnecting while connecting closes the late input and it never become
   await panelButton(page, "接続").click();
   await expect.poll(async () => (await midi(page).stats()).opens).toBe(1);
   const before = await midi(page).stats();
-  await panelButton(page, "切断").click();
+  await panelButton(page, "中止").click();
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
   await expect(chip(page)).toHaveText("MIDI に接続");
   await midi(page).resumeOpen();
@@ -217,7 +219,7 @@ test.describe("MIDI panel", () => {
     expect(await names()).toEqual(["切断"]);
     await midi(page).unplug();
     await expect(chip(page)).toHaveAttribute("data-midi-kind", "lost");
-    expect(await names()).toEqual(["切断"]);
+    expect(await names()).toEqual(["接続待ちを停止"]);
     await expect(panel(page)).toContainText("USB をつなぎ直すと、自動でもう一度つなぎます");
   });
 
@@ -267,7 +269,7 @@ async function startPractice(page: Page) {
 }
 async function startMaster(page: Page) {
   await openDojo(page, masterFile());
-  await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click();
+  await page.getByTestId("home-master").getByRole("button").click();
   await expect(page.getByTestId("master251")).toHaveAttribute("data-cell", "A:0");
 }
 
@@ -327,7 +329,7 @@ test.describe("modes follow the shared state", () => {
     const notice = page.getByTestId("home-midi-banner");
     await expect(notice).toHaveAttribute("data-midi-kind", "off", { timeout: 1000 });
     await expect(notice.getByRole("button", { name: "MIDI 設定" })).toBeVisible();
-    await page.getByRole("button", { name: "2-5-1 Master 続きから" }).click();
+    await page.getByTestId("home-master").getByRole("button").click();
     const masterNotice = page.getByTestId("master251").getByTestId("midi-required-notice");
     await expect(masterNotice).toHaveAttribute("data-midi-kind", "off");
     await masterNotice.getByRole("button", { name: "MIDI に接続" }).click();
@@ -485,4 +487,30 @@ test.describe("real input reaches the screens (7)", () => {
     await emit(page, [60]);
     await expect(page.locator('[data-midi-note="60"]').first()).toHaveAttribute("data-visual-state", /held/);
   });
+});
+
+test("MIDI input shows played notes, velocity and the full range on demand", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 640 });
+  await openApp(page);
+  await expect(chip(page)).toHaveAttribute("data-midi-kind", "connected");
+  await openPanel(page);
+  const keys = panel(page).getByTestId("midi-input-keys");
+  await expect(keys.locator("[data-midi]")).toHaveCount(37);
+  await expect(keys.locator('[data-midi="60"]')).toHaveCSS("background-color", await keys.locator('[data-midi="62"]').evaluate(el => getComputedStyle(el).backgroundColor));
+  await emit(page, [60, 64, 67]);
+  await expect(keys.locator("[data-key-state]")).toHaveCount(3);
+  await expect(panel(page).getByRole("meter")).not.toHaveAttribute("aria-valuenow", "0");
+  await emit(page, [60, 64, 67], false);
+  await expect(keys.locator("[data-key-state]")).toHaveCount(0);
+  await expect(panel(page).getByRole("meter")).toHaveAttribute("aria-valuenow", "0");
+  await emit(page, [21, 108]);
+  await expect(keys.locator("[data-midi]")).toHaveCount(88);
+  await expect(keys.locator('[data-midi="21"][data-key-state],[data-midi="108"][data-key-state]')).toHaveCount(2);
+  await expect(keys.locator("[data-key-state]")).toHaveCount(2);
+  await emit(page, [21, 108], false);
+  await page.keyboard.press("Escape");
+  await expect(chip(page)).toBeFocused();
+  await openPanel(page);
+  await panelButton(page, "閉じる").click();
+  await expect(panel(page)).toHaveCount(0);
 });

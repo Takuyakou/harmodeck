@@ -22,21 +22,23 @@ function useStageHeight(stage: boolean): number {
 }
 
 /** The shared guide-course keyboard: a neutral monitor whose legend can be hidden for ear questions. */
-export function CourseKeyboard({ guideNotes, showNames, stage = false, marks }: {
+export function CourseKeyboard({ guideNotes, showNames, stage = false, sightRange = false, marks }: {
   readonly guideNotes: readonly number[];
   readonly showNames: boolean;
   readonly stage?: boolean;
+  /** Sight reading keeps the approved C2–C7 range fixed, even while the answer is hidden. */
+  readonly sightRange?: boolean;
   /** P23-51: after a wrong answer, the played notes and the missing tones (mock ⑤). The guide circles are not drawn then. */
   readonly marks?: ReadonlyMap<number, ResultMark> | undefined;
 }) {
   const height = useStageHeight(stage);
   return <div className="gc-keyboard-body" data-stage-height={stage ? height : undefined}>
     <PracticeKeyboard
-      appearance="dojo"
+      appearance="dojo" studioGuideFill
       hideLegend
       compactSummary
       octaveConvention="scientific"
-      range={answerKeyboardRange([], false)}
+      range={sightRange ? {minMidiNote:36,maxMidiNote:96} : answerKeyboardRange([], false)}
       guideNotes={marks === undefined ? [...guideNotes] : []}
       allowedPitchClasses={[]}
       requiredPitchClasses={[]}

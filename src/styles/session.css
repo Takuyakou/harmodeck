@@ -1,0 +1,161 @@
+/* Home exports share the secondary action ink, including the drag affordance. */
+:root .lv-home-feature .lv-home-loop-actions .lv-midi-export-button.lv-button-secondary {
+  color:var(--lv-text-secondary); border:1px solid var(--lv-border); box-shadow:none;
+  border-radius:3px; background:transparent; font-weight:600;
+}
+:root .lv-home-feature .lv-home-loop-actions .lv-midi-export-button.lv-button-secondary:is(:hover,:focus-visible):enabled {
+  color:var(--lv-text); background:var(--press-hover); border-color:var(--lv-border-strong);
+}
+:root .lv-home-loop-actions .lv-midi-export-button :is(span,svg) { color:inherit; }
+:root .lv-home-feature .lv-home-loop-record:active { scale:1; transform:none; }
+
+/* Three shared rows: sleeves, captions and the two progress rails. */
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto auto;
+  row-gap:8px; align-items:stretch;
+}
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair > article.dojo-home-p20-card {
+  display:grid; grid-row:span 3; grid-template-columns:minmax(0,1fr); grid-template-rows:subgrid; align-items:start;
+  min-width:0; row-gap:inherit; padding-bottom:10px;
+}
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair :is(.dojo-home-guide-head,.dojo-home-guide-line,.dojo-home-harmony-line,.dojo-home-guide-rail,.dojo-home-harmony-tracks) {
+  margin:0; padding-block:0; min-height:0; align-self:start;
+}
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair :is(.dojo-home-guide-level,.dojo-home-harmony-track-head) {
+  display:block; min-height:17px; line-height:17px; font-size:clamp(10px,.88vw,13px);
+}
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair :is(.dojo-home-guide-bar,.dojo-home-harmony-track-bar) { margin-top:3px; }
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-home-harmony-tracks > li { padding:0; gap:0; }
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-home-harmony-track-name { display:block; margin-top:4px; }
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair .dojo-home-guide-level > span { margin-top:8px; }
+
+/* Keep calibration and its value on one baseline even with a saved offset. */
+:root .dojo.cd[data-testid=cd-list] .hl-map-head { display:flex; align-items:center;flex-wrap:wrap;gap:8px; }
+:root .dojo.cd[data-testid=cd-list] :is(.hl-map-pills,.hl-map-title) {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+:root .dojo.cd[data-testid=cd-list] .hl-map-pills {margin-inline-start:auto}
+:root .dojo.cd[data-testid=cd-list] .hl-map-pills > button {
+  display:inline-flex; align-items:center; justify-content:center; height:34px; min-width:max-content;
+  gap:9px; padding:0 12px; line-height:1.2; border-radius:4px; white-space:nowrap;
+}
+:root .dojo.cd[data-testid=cd-list] .cd-pill-button .cd-pill-sub {
+  align-self:center; margin:0; padding:0 0 0 9px; border-inline-start:var(--hd-rule);
+  display:inline-flex; align-items:center; line-height:16px; height:auto; color:var(--lv-text-secondary);
+}
+:root .dojo.cd[data-testid=cd-list] .hl-map-title h1 { color:var(--lv-text);font-size:clamp(17px,1.35vw,22px) }
+:root .lv-vl-picker-preview .lv-vl-picker-jacket { padding:0; overflow:hidden;display:block;border:0;letter-spacing:0;background:transparent }
+:root .lv-vl-picker-preview .lv-vl-picker-jacket svg { display:block;width:100%;height:100% }
+
+/* Keep the selector mounted while replacing its content. */
+:root .dojo .dojo-builtin-jump.lv-motion-pick[data-pick=on]::before {
+  background:var(--lv-accent-soft);box-shadow:inset 0 -2px var(--lv-accent);border-radius:1px;
+}
+:root .dojo .dojo-builtin-jump.lv-motion-pick[data-pick=on] > .lv-choice {
+  background:transparent; box-shadow:none; border-color:transparent; color:var(--lv-text-secondary);
+}
+:root .dojo .dojo-builtin-jump.lv-motion-pick > .lv-choice:is(:hover,[aria-pressed=true]) { color:var(--lv-accent) }
+:root .dojo .dojo-builtin-jump.lv-motion-pick > .lv-choice[aria-pressed=true]::after { opacity:0 }
+:root .dojo .practice-sleeve {
+  display:block; padding:0; border:0; flex:none; background:none; width:clamp(58px,6vw,94px); height:auto; line-height:0;
+}
+:root .dojo .practice-sleeve .dojo-home-resume-record {width:100%;height:auto;overflow:visible}
+:root .dojo .practice-sleeve .dojo-home-resume-vinyl {transition:translate .25s var(--press-out)}
+:root .dojo :is(.ear-choose-head,.dojo-drill-sticky):is(:hover,:focus-within) .dojo-home-resume-vinyl { translate:6px }
+:root .dojo :is(.ear-choose-head,.dojo-drill-sticky .dojo-page-head) {align-items:center;gap:12px;padding-block:6px}
+:root .dojo :is(.ear-choose-head,.dojo-drill-sticky) :is(h1,h1 button.dojo-r6-guide-title) {
+  font:740 clamp(19px,1.8vw,29px)/1.18 var(--lv-font-display); color:var(--lv-text); letter-spacing:.01em;
+}
+:root .dojo .ear-choose-head .ear-head-note {color:var(--lv-text-secondary);font-size:clamp(11px,.92vw,14px);margin-left:6px}
+:root .dojo.ear[data-screen=choose] .ear-levels { gap:0 }
+:root .dojo.ear[data-screen=choose] .ear-levels button {
+  display:grid; grid-template-columns:32px 54px 1fr auto; align-items:center; column-gap:12px;
+  min-height:clamp(36px,5.6vh,60px); padding-inline:8px; border:none; border-bottom:var(--hd-rule); border-radius:0;
+  background:none; text-align:left; transition:background-color .16s var(--press-out), color .16s var(--press-out);
+}
+:root .dojo.ear[data-screen=choose] .ear-levels button:is(:hover,:focus-visible) {background:var(--press-hover)}
+:root .dojo.ear[data-screen=choose] .ear-levels button[data-on] {
+  color:var(--lv-accent); box-shadow:inset 2px 0 var(--lv-accent);background:var(--lv-accent-soft);
+}
+:root .dojo.ear[data-screen=choose] .ear-levels .ear-level-no {
+  font:400 20px/1 var(--hd-chord); color:var(--lv-text-secondary); width:auto; height:auto; background:none;
+}
+.ear-engraving {width:100%;height:auto;color:#90afa0;opacity:.62;transition:opacity .18s,scale .2s}
+.ear-levels :is([data-on],button:hover) .ear-engraving {opacity:1;scale:1 1.15;color:var(--lv-accent)}
+:root .dojo.ear[data-screen=choose] .ear-side {border-inline-start:var(--hd-rule);padding-inline-start:clamp(12px,1.75vw,28px)}
+:root .dojo.ear[data-screen=choose] .ear-side .dojo-card h2 {font:700 clamp(15px,1.3vw,21px)/1.3 var(--lv-font-display)}
+:root .dojo.ear[data-screen=choose] .ear-side .ear-startband { border-top:1px solid var(--lv-accent); background:transparent; padding-block:12px }
+:root .dojo.ear[data-screen=choose] .ear-face-title {color:var(--lv-text-secondary);letter-spacing:.05em}
+:root .dojo.ear[data-screen=choose] .ear-face .lv-segmented { border-radius:4px; --lv-segment-on-text:var(--lv-accent) }
+:root .dojo .dojo-drill-page .dojo-drill-lead { font-size:clamp(11px,.95vw,15px);color:var(--lv-text-secondary);margin:6px 0 12px }
+:root .dojo .dojo-drill-page .dojo-drill-stage > h2 {font-size:14px;color:var(--lv-accent);letter-spacing:.04em}
+:root .dojo .dojo-drill-page .dojo-drill-sets {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,490px),1fr)); column-gap:26px;row-gap:0;
+}
+:root .dojo .dojo-drill-page .dojo-drill-sets article.dojo-drill-set {
+  position:relative; display:grid; grid-template-columns:48px 1fr auto; grid-template-rows:auto auto;
+  gap:5px 12px; padding:14px 8px; min-height:0; align-items:center; margin:0;
+  background:transparent; border-radius:0; transition:background-color .16s ease;
+}
+:root .dojo .dojo-drill-page .dojo-drill-sets article.dojo-drill-set:is(:hover,:focus-within) {background:var(--press-hover)}
+.drill-track-number { font:400 22px/1 var(--hd-chord);color:var(--lv-text-muted);grid-row:1/3;transition:translate .2s,color .2s }
+.dojo-drill-set:is(:hover,:focus-within) .drill-track-number {translate:3px;color:var(--lv-accent)}
+:root .dojo .dojo-drill-page .dojo-drill-set :is(h3,.dojo-drill-degrees) {grid-column:2;margin:0}
+:root .dojo .dojo-drill-page .dojo-drill-set .dojo-drill-meta {grid-column:3;grid-row:1/3;display:grid; gap:4px; text-align:right;font-size:12px}
+:root .dojo .dojo-drill-page .dojo-drill-set .dojo-drill-prior {grid-column:2/-1}
+@media (max-width:1060px), (max-height:720px) {
+  :root .dojo.ear[data-screen=choose] .ear-levels button {grid-template-columns:22px 36px 1fr auto; column-gap:7px; min-height:29px}
+  :root .dojo.ear[data-screen=choose] .ear-levels .ear-level-no { font-size:15px }
+  :root .dojo.ear[data-screen=choose] .ear-choose-head .ear-head-note {margin:0; font-size:11px}
+  :root .dojo.ear[data-screen=choose][data-advanced-open] .ear-levels button {min-height:24px}
+  :root .dojo .dojo-drill-page .dojo-drill-sets article.dojo-drill-set { padding-block:9px }
+}
+@keyframes hd-panel-in { from {opacity:.45;translate:0 4px} }
+@media(prefers-reduced-motion:no-preference) {
+  .dojo-drill-stage,.ear-advanced,.lv-vl-picker-jacket svg,.hd-song .songWelcome,.hd-song .pageTurn [data-return] {animation:hd-panel-in .21s var(--press-out)}
+  :root .lv-motion-pick[data-pick=on]::before {transition:transform .22s var(--press-out),width .22s var(--press-out),height .22s var(--press-out)}
+}
+
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair > article > :is(.dojo-home-guide-rail,.dojo-home-harmony-tracks) {
+  place-self:start stretch; grid-column:1; align-items:start; margin:0; padding:0; gap:3px;
+}
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair > article > :is(.dojo-home-guide-rail,.dojo-home-harmony-tracks) > li {
+  margin:0; padding:0; gap:0; justify-content:flex-start;
+}
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair > article > :is(.dojo-home-harmony-line,.dojo-home-guide-line) {
+  font-size:clamp(10px,.9vw,13px);line-height:1.45;align-items:baseline;
+}
+:root .dojo .dojo-home-p20 .dojo-home-learn-pair > article > ol > li > :first-child {line-height:18px; height:18px; display:block}
+:root .lv-motion-pick.hd-track > button {position:relative;z-index:1}
+:root .lv-motion-pick.hd-track[data-pick=on]::before {
+  background:var(--lv-accent-soft);box-shadow:inset 0 -2px var(--lv-accent);border-radius:3px;
+}
+:root[data-app-skin] .lv-motion-pick.hd-track[data-pick=on] > button:is([aria-pressed=true],[aria-checked=true]) {
+  background:transparent;color:var(--lv-accent);box-shadow:none;border-color:transparent;
+}
+:root .dojo .ear-levels.hd-track.lv-motion-pick[data-pick=on]::before {box-shadow:inset 2px 0 var(--lv-accent);border-radius:0}
+:root .dojo.ear[data-screen=choose] .ear-levels.hd-track button[data-on] {background:none;box-shadow:none}
+:root .dojo .ear-levels.hd-track .ear-engraving {color:var(--lv-accent)}
+:root .dojo .dojo-drill-page .dojo-r6-choose-controls .lv-segment:not(:hover,:focus-visible) {border-color:transparent;box-shadow:none;background:transparent}
+:root .dojo .dojo-drill-page .dojo-r6-choose-controls .lv-segmented {--lv-segment-on-bg:var(--lv-accent-soft);--lv-segment-on-text:var(--lv-accent)}
+:root[data-app-skin] .lv-segmented[data-has-pill=true] > button.lv-segment[aria-checked=true]:not(:hover,:focus-visible) {
+  background-color:transparent;
+}
+@media(prefers-reduced-motion:reduce) {
+  :root .dojo .practice-sleeve .dojo-home-resume-vinyl, .drill-track-number, .ear-engraving {transition:none;translate:none!important;scale:none!important}
+}
+
+/* A single chapter fits as a two-column index at the minimum window width. */
+@media(max-width:1100px) {
+  :root .dojo .dojo-drill-page:not([data-drill-chapter=all]) .dojo-drill-sets {
+    grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;
+  }
+  :root .dojo .dojo-drill-page:not([data-drill-chapter=all]) .dojo-drill-sets article.dojo-drill-set {
+    grid-template-columns:32px minmax(0,1fr) max-content;grid-template-rows:auto auto;gap:5px 6px;
+    height:auto; padding:10px 3px; min-height:63px;
+  }
+  :root .dojo .dojo-drill-page:not([data-drill-chapter=all]) .drill-track-number {font-size:16px;grid-area:1/1}
+  :root .dojo .dojo-drill-page:not([data-drill-chapter=all]) .dojo-drill-set h3 {grid-area:1/2;font-size:13px}
+  :root .dojo .dojo-drill-page:not([data-drill-chapter=all]) .dojo-drill-meta {display:contents}
+  :root .dojo .dojo-drill-page:not([data-drill-chapter=all]) .dojo-drill-meta > span:last-child {grid-area:1/3;font-size:10px}
+  :root .dojo .dojo-drill-page:not([data-drill-chapter=all]) .dojo-drill-meta > span:first-child {grid-area:2/1;font-size:11px}
+  :root .dojo .dojo-drill-page:not([data-drill-chapter=all]) .dojo-drill-degrees {grid-area:2/2/3/-1;font-size:11px;line-height:1.4}
+}

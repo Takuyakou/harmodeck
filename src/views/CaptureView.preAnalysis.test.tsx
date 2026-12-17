@@ -76,6 +76,31 @@ describe("Phase 5.12 Capture product path", () => {
     ])).toBe("Piano");
   });
 
+  it("shows malformed MIDI once in Japanese, keeps the entry jacket, and retries without saving", async () => {
+    const toasts = vi.fn();
+    const analyzerCalls: AnalyzeMidiOptions[] = [];
+    const mounted = await renderCaptureProduct(analyzerCalls, toasts);
+    try {
+      await dropMidi(mounted.container, "bad-fixture.mid", new TextEncoder().encode("synthetic unreadable MIDI"));
+      const alert = () => mounted.container.querySelector('[data-testid="capture-midi-read-error"]');
+      await waitFor(() => alert() !== null);
+      expect(alert()?.textContent).toContain("別のファイルで試してください。");
+      expect(alert()?.textContent).not.toContain("MIDI could not be read");
+      expect(mounted.container.querySelector(".lv-capture-album .lv-capture-jacket")).not.toBeNull();
+      expect(mounted.container.querySelector('[data-testid="capture-retry-midi"]')).not.toBeNull();
+      expect(toasts).not.toHaveBeenCalled();
+      expect(analyzerCalls).toHaveLength(0);
+      await dropMidi(mounted.container, "replacement-fixture.mid", allInstrumentsMidi());
+      await waitFor(() => mounted.container.querySelector('[data-capture-stage="pre-analysis"]') !== null);
+      expect(alert()).toBeNull();
+      expect(analyzerCalls).toHaveLength(0);
+      expect(mounted.container.querySelector('[data-capture-stage="result"]')).toBeNull();
+      expect(toasts).not.toHaveBeenCalled();
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
   it("keeps an all-in-one drop inline until its only Analyze button is pressed", async () => {
     const analyzerCalls: AnalyzeMidiOptions[] = [];
     const mounted = await renderCaptureProduct(analyzerCalls);

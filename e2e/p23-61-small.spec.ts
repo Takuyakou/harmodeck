@@ -119,7 +119,7 @@ test("P23-61 §5: the keyboard stops growing at a piano's key shape and leaves t
     await captureReportShot(page, `p23-61-assets/vl-${size.width}.png`);
   }
   // 1440×900: 147px after P25-16 N7 moved なめらかにつなぐ out of the row (was 141px); P25 V6 keeps the current panel's
-  // explanation row and 運指を編集 in place even when empty, so 128px now. The row, the keyboard and the bottom stay
+  // explanation row and 運指を編集 in place even when empty, so the R6 keyboard is about 110px. The row, the keyboard and the bottom stay
   // inside the window with no overflow and no overlap. 1280×720 keeps its drawn 80px box.
   await page.setViewportSize({ width: 1440, height: 900 });
   const keys1440 = (await keyboardMetrics(page)).height;
@@ -150,7 +150,7 @@ test("P23-61 §5: the keyboard stops growing at a piano's key shape and leaves t
   expect(layout.keysBottom, "the keys stay above the transport").toBeLessThanOrEqual(layout.transportTop + 0.5);
   expect(layout.frameBottom, "the keyboard ends inside the window").toBeLessThanOrEqual(layout.windowHeight + 0.5);
   expect(layout.transportBottom, "the transport ends inside the window").toBeLessThanOrEqual(layout.windowHeight + 0.5);
-  expect(Math.abs(keys1440 - 128.36)).toBeLessThanOrEqual(1.5);
+  expect(Math.abs(keys1440 - 109.89)).toBeLessThanOrEqual(1.5);
   await closeToasts(page);
   await captureReportShot(page, "p23-61-assets/vl-1440.png");
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -171,7 +171,7 @@ test("P23-61 §6: the mini window's device field has one frame over its own", as
   await expect(select).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   const framed = await field.evaluate((element) => [element, ...element.querySelectorAll("*")].filter((node) => {
     const style = getComputedStyle(node);
-    const border = ["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"]
+    const border = ["border-top-width", "border-right-width", "border-bottom-width", "border-left-width"]
       .some((name) => Number.parseFloat(style.getPropertyValue(name)) > 0);
     return border || (style.boxShadow !== "none" && style.boxShadow !== "");
   }).length);
@@ -254,7 +254,7 @@ test("P23-61 §1/§7: the home's Chord Dojo 続きから has no empty strip and 
   await expect(page.getByTestId("nav-today-dot")).toHaveCount(0);
   await closeToasts(page);
   await captureReportShot(page, "p23-61-assets/home-continue-1440.png", { fullPage: true });
-  const sidebar = (await page.locator("[data-sidebar]").boundingBox())!;
+  const sidebar = (await page.locator(".lv-top-nav").boundingBox())!;
   await captureReportShot(page, "p23-61-assets/nav-1440.png", {
     clip: { x: sidebar.x, y: sidebar.y, width: sidebar.width, height: Math.min(560, sidebar.height) },
   });

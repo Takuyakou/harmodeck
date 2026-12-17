@@ -16,7 +16,7 @@ import {
  */
 
 /** What kind of operation an edit was, for the local metrics (spec v2.5 §13). */
-export type EditKind = "exclude" | "restore" | "add" | "delete" | "pitch" | "merge" | "merge-all" | "split" | "boundary" | "name" | "reviewed" | "tempo" | "segment" | "bar-cut";
+export type EditKind = "exclude" | "restore" | "add" | "delete" | "pitch" | "merge" | "merge-all" | "split" | "boundary" | "name" | "reviewed" | "tempo" | "segment" | "bar-cut" | "reorder";
 
 export interface EditResult {
   model: CorrectionModel;

@@ -7,12 +7,13 @@ const midi = (page: Page, notes: number[], on = true, spread = 30) =>
   page.evaluate(({ notes, on, spread }) => (window as unknown as { __p12Midi: Midi }).__p12Midi.emit(notes, on, spread), { notes, on, spread });
 
 /** Opens 「耳で弾く」 from the Chord Dojo home and starts level 1, 4 bars. */
-async function start(page: Page, options: { level?: number; length?: 4 | 8 | 16; mode?: string; includeExtra?: boolean } = {}) {
+async function start(page: Page, options: { level?: number; length?: 4 | 8 | 16; mode?: string; includeExtra?: boolean; tonic?: number } = {}) {
   await openDojo(page, options.mode ?? "midi");
   await page.getByTestId("ear-open").click();
   await expect(page.getByTestId("ear-start")).toBeVisible();
   if (options.level) await page.getByTestId(`ear-level-${options.level}`).click();
   if (options.length) await page.getByTestId(`ear-length-${options.length}`).click();
+  if (options.tonic !== undefined) await page.getByTestId("ear-tonic").selectOption(String(options.tonic));
   if (options.includeExtra !== undefined) {
     await page.getByText("詳しい設定", { exact: true }).click();
     await page.getByTestId("ear-extra").setChecked(options.includeExtra);
@@ -275,8 +276,8 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, 
     });
     expect(head.zoomHeight).toBeLessThanOrEqual(30);
     if (size.width <= 1023) expect(head.titleText).toBe("楽譜");
-    // the staff frame follows the width of the window
-    expect(before.scoreHeight).toBeGreaterThanOrEqual(size.width >= 1280 ? 235 : size.width >= 1024 ? 195 : 125);
+    // The staff shares the cards row and scales with the viewport height.
+    expect(Math.round(before.scoreHeight)).toBe(Math.round(Math.max(138, Math.min(205, size.height * 0.22))));
     await page.screenshot({ path: `p89-generated/P16-02/practice-${size.width}x${size.height}.png` });
   });
 }
@@ -332,6 +333,90 @@ test("P16-02: 楽譜の「拡大」を開いて閉じても、今のカードと
   await expect(page.getByTestId("ear-run")).toBeVisible();
   await expect(page.getByTestId("ear-card-1").locator(".ear-mark")).toHaveCount(1);
 });
+
+for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 640 }]) {
+  test(`R6 Ear without MIDI: score and keyboard distinguish the revealed answer at ${size.width}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
+    // F major and F minor both put flats on the real key signature.
+    await start(page, { mode: "no-midi", level: 1, length: 4, tonic: 5 });
+    await toPlay(page);
+    const score = page.getByTestId("ear-score");
+    const keyboard = page.getByTestId("ear-keyboard");
+    const answers = score.locator('[data-tone="answer"]');
+    const signature = score.getByTestId("dojo-score-key");
+    await expect(signature).toHaveAttribute("data-key-accidental", "flat");
+    const flats = signature.locator(".dojo-score-accidental");
+    const clefDots = score.locator('[data-score-clef="bass"] circle');
+    const flatCount = Number(await signature.getAttribute("data-key-count"));
+    expect([1, 4]).toContain(flatCount);
+    await expect(flats).toHaveCount(2 * flatCount);
+    await expect(flats).toHaveText(Array.from({ length: 2 * flatCount }, () => "♭"));
+    await expect(clefDots).toHaveCount(2);
+
+    const expectReadableGlyphs = async () => {
+      const glyphs = score.locator('.dojo-score-key .dojo-score-accidental, [data-score-clef="bass"] circle');
+      const contrast = await glyphs.evaluateAll((elements) => {
+        const ctx = document.createElement("canvas").getContext("2d")!;
+        const sample = (color: string) => {
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.fillStyle = color;
+          ctx.fillRect(0, 0, 1, 1);
+          return ctx.getImageData(0, 0, 1, 1).data;
+        };
+        const light = (rgba: Uint8ClampedArray) => [0.2126, 0.7152, 0.0722].reduce((total, weight, i) => {
+          const channel = rgba[i]! / 255;
+          return total + weight * (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+        }, 0);
+        return elements.map((glyph) => {
+          const foreground = getComputedStyle(glyph).fill;
+          const fg = sample(foreground);
+          if (fg[3] !== 255) throw Error("Score glyph should have opaque ink");
+          for (let host = glyph.parentElement; host; host = host.parentElement) {
+            const background = getComputedStyle(host).backgroundColor;
+            const bg = sample(background);
+            if (bg[3] !== 255) continue;
+            const a = light(fg), b = light(bg);
+            return { foreground, background, ratio: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) };
+          }
+          throw Error("No opaque Paper score surface");
+        });
+      });
+      expect(contrast).toHaveLength(2 * flatCount + 2);
+      for (const ink of contrast) expect(ink.ratio, JSON.stringify(ink)).toBeGreaterThanOrEqual(4.5);
+    };
+
+    await expect(answers).toHaveCount(0);
+    await expect(keyboard.locator('[data-answer-marker]')).toHaveCount(0);
+    await expect(score).not.toContainText("押している音");
+    await page.getByTestId("ear-reveal").click();
+    await expect(score.locator(".dojo-score-caption")).toHaveText("答えの音");
+    await expect(keyboard.getByTestId("ear-key-answer")).toContainText("答え");
+    await expectReadableGlyphs();
+    const exact = await answerOf(page, 0);
+    await expect(answers).toHaveCount(exact.length);
+    const actual = () => answers.evaluateAll((notes) => notes.map((note) => Number(note.getAttribute("data-score-midi"))).sort((a,b) => a-b));
+    expect(await actual()).toEqual([...exact].sort((a,b) => a-b));
+    await expect(score.locator("[data-score-finger]")).toHaveCount(0);
+    await expect(score.locator('[data-tone="answer"][data-score-hand="left"]')).toHaveCSS("color", "rgb(245, 158, 11)");
+    await expect(score.locator('[data-tone="answer"][data-score-hand="right"]').first()).toHaveCSS("color", "rgb(34, 211, 238)");
+    await expect(keyboard.locator(`[data-midi-note="${exact[0]}"][data-studio-guide="left"] > rect`)).toHaveAttribute("fill", "#f59e0b");
+    await expect(keyboard.locator('[data-studio-guide="right"] > rect').first()).toHaveAttribute("fill", "#22d3ee");
+
+    await page.getByTestId("ear-score-zoom").click();
+    await expect(score).toHaveAttribute("data-open", "true");
+    await expect(score.locator(".dojo-score-caption")).toHaveText("答えの音");
+    await expectReadableGlyphs();
+    expect(await actual()).toEqual([...exact].sort((a,b) => a-b));
+    await page.keyboard.press("Escape");
+    await expect(score).not.toHaveAttribute("data-open", "true");
+    await page.getByTestId("ear-self-yes").click();
+    await expect(page.getByTestId("ear-card-1")).toHaveAttribute("data-current", "true");
+    await expect(answers).toHaveCount(0);
+    await expect(keyboard.getByTestId("ear-key-answer")).toHaveCount(0);
+    await expect(keyboard.locator("[data-answer-marker]")).toHaveCount(0);
+  });
+}
 
 // ---- P16-02 accessibility and P25 V1-V4: moved here from their own spec files (P26 B3). ----
 
@@ -405,7 +490,7 @@ test("V2: a pressable card lifts 2px with the teal edge and a shadow; no hover w
   expect(over.y).toBeCloseTo(-2, 1);
   expect(over.border).toBe("rgba(66, 216, 198, 0.55)");
   expect(over.shadow).toContain("0px 6px 14px");
-  expect(over.after === "none" || over.after === "normal").toBe(true);
+  expect(over.after === '""').toBe(true);
   // The current card keeps its own edge (it only lifts).
   const currentBorder = (await ear25CardLook(page, "ear-card-0")).border;
   await page.getByTestId("ear-card-0").hover();

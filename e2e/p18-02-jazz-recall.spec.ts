@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,selectDojoCategory,type MidiControl} from './helpers/p12';
 import {emptyStore,type DojoStore} from '../src/domain/chordDojo/store';
 
 /**
@@ -40,6 +40,7 @@ async function openJazz(page:Page,{hintSec,hinted=false}:{hintSec?:number;hinted
  await page.addInitScript(file=>localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(file)),f);
  await openDojo(page);
  await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+ await selectDojoCategory(page, "jazz-progressions");
  await page.locator('[data-jazz-item=jazz-progressions-001]').getByTestId('jazz-open').click();
  await expect(page.getByTestId('dojo-jazz')).toBeVisible();
  if(hinted)await page.getByTestId('dojo-stage-2').click();

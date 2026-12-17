@@ -33,7 +33,7 @@ describe("P23-30 P1-P8: the problem panels", () => {
     expect(values(container)).toEqual([
       "保存したデータのファイルを開けませんでした。",
       "書き換えていません。",
-      "アプリを開き直してください。直らなければ「詳しい情報」を控えておいてください。",
+      "もう一度読み込んでください。直らなければ「詳しい情報」を控えておいてください。",
     ]);
     // The intact-data sentence takes the success colour; the details start folded.
     expect(element.querySelector<HTMLElement>("dd[data-safe='true']")?.textContent).toBe("書き換えていません。");
@@ -43,14 +43,32 @@ describe("P23-30 P1-P8: the problem panels", () => {
     expect(details.querySelector("p")?.textContent).toBe("ENOENT data.json");
   });
 
-  test("P2: the loading screen keeps the logo and the live region and adds the thin bar", async () => {
+  test("only a generic read error offers the actual retry action", async () => {
+    const retryLoad = vi.fn();
+    const props = { readonly:undefined, requestRestoreBackup:vi.fn(), copy:appCopy.ja, retryLoad };
+    const container = await mount(<StartupState {...props} loadStatus="error" recovery={undefined} />);
+    const retry = container.querySelector<HTMLButtonElement>('[data-testid="startup-retry-load"]')!;
+    expect(retry.textContent).toBe("再試行");
+    await act(async () => retry.click());
+    expect(retryLoad).toHaveBeenCalledOnce();
+    await act(async () => root?.render(<StartupState {...props} loadStatus="recovery"
+      recovery={{kind:"corrupt-json",message:"Synthetic",backups:[]}} />));
+    expect(container.querySelector('[data-testid="startup-retry-load"]')).toBeNull();
+    await act(async () => root?.render(<StartupState {...props} loadStatus="loading" recovery={undefined} />));
+    expect(container.querySelector('[data-testid="startup-retry-load"]')).toBeNull();
+  });
+
+  test("R6: the Deck loader keeps one accessible live announcement next to a decorative record and a thin bar", async () => {
     const container = await mount(
       <StartupState loadStatus="loading" recovery={undefined} readonly={undefined} requestRestoreBackup={() => undefined} copy={appCopy.ja} />,
     );
     expect(container.querySelector("[data-testid='startup-loading']")).not.toBeNull();
     expect(container.querySelector("[role='status'][aria-live='polite']")?.textContent).toContain("Deck を読み込んでいます"); // V432-2 U16: the screen word is Deck now (was Vault)
     expect(container.textContent).toContain("この PC に保存した進行を読んでいます。");
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("/loop-vault-icon.svg");
+    expect(container.querySelectorAll("[role='status']")).toHaveLength(1);
+    expect(container.querySelector(".lv-startup-loading-copy h2")?.textContent).toBe("Deck を読み込んでいます");
+    expect(container.querySelector(".lv-startup-record")?.getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelector(".lv-startup-loading-bar")?.getAttribute("aria-hidden")).toBe("true");
     expect(container.querySelector(".lv-startup-loading-bar i")).not.toBeNull();
   });
 
@@ -75,7 +93,30 @@ describe("P23-30 P1-P8: the problem panels", () => {
     expect(element.querySelector("details p")?.textContent).toBe("C:/vault/data.corrupt-20260928.json");
   });
 
-  test("P3: a migration recovery keeps its own sentence", async () => {
+  test("a recovery without backups opens data settings; it does not request a restore", async () => {
+    const openDataSettings = vi.fn();
+    const requestRestoreBackup = vi.fn();
+    const container = await mount(
+      <StartupState
+        loadStatus="recovery"
+        recovery={{ kind: "corrupt-json", message: "Synthetic recovery", backups: [] }}
+        readonly={undefined}
+        requestRestoreBackup={requestRestoreBackup}
+        openDataSettings={openDataSettings}
+        copy={appCopy.ja}
+      />,
+    );
+    const button = panel(container).querySelector("button")!;
+    expect(button.textContent).toBe("設定のデータを開く");
+    const contents = panel(container).textContent ?? "";
+    expect(contents.split("利用できるバックアップはまだありません。")).toHaveLength(2);
+    expect(contents).not.toContain("バックアップから戻すと、続きから使えます。");
+    await act(async () => button.click());
+    expect(openDataSettings).toHaveBeenCalledOnce();
+    expect(requestRestoreBackup).not.toHaveBeenCalled();
+  });
+
+  test("P3: a migration recovery says the original remains without claiming a move", async () => {
     const container = await mount(
       <StartupState
         loadStatus="recovery"
@@ -85,7 +126,11 @@ describe("P23-30 P1-P8: the problem panels", () => {
         copy={appCopy.ja}
       />,
     );
-    expect(values(container)[0]).toBe("古い形のファイルでした。");
+    expect(values(container).slice(0, 2)).toEqual([
+      "古い形のファイルでした。",
+      "元の記録はそのまま保持しています。",
+    ]);
+    expect(panel(container).textContent).not.toContain("別の場所に移して");
   });
 
   test("P4/C2: three backups come newest first, one filled button, and the unreadable name stays as it is", async () => {
@@ -178,7 +223,7 @@ describe("P23-30 P1-P8: the problem panels", () => {
     expect(values(container)).toEqual([
       "練習の記録のファイルを読めませんでした。",
       "消えていません。元のファイルは残してあります。バックアップは置き換える前にすべて検証します。",
-      "バックアップに戻すか、記録を空にして新しく始めます。",
+      "まずは読み込み直せます。必要なら、検証済みのバックアップや新規開始を選べます。",
     ]);
     expect(element.querySelector("details p")?.textContent).toBe("Practice file is newer than this app supports.");
     expect(element.querySelector(".problem-backup-date")?.textContent).toBe("11月11日 9:30");

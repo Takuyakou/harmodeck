@@ -42,6 +42,9 @@ export interface TextCardDockOptions {
   readonly result: { readonly events: readonly TextProgressionEvent[] };
   readonly selectedCardStart?: number | undefined;
   readonly setSelectedCardStart: Dispatch<SetStateAction<number | undefined>>;
+  readonly dockOpen: boolean;
+  readonly setDockOpen: (open: boolean) => void;
+  readonly onReturnToCard: (start: number) => void;
   readonly selectedEventKey?: string | undefined;
   readonly setSelectedEventKey: Dispatch<SetStateAction<string | undefined>>;
   readonly selectedAttackBeat?: number | undefined;
@@ -77,7 +80,7 @@ export interface TextCardDockOptions {
 export function useTextCardDock(options: TextCardDockOptions) {
   const {
     input, setInput, setReplacedFrom, unified, result, selectedCardStart, setSelectedCardStart,
-    selectedEventKey, setSelectedEventKey, selectedAttackBeat, setSelectedAttackBeat, attackVoicing,
+    dockOpen, setDockOpen, onReturnToCard, selectedEventKey, setSelectedEventKey, selectedAttackBeat, setSelectedAttackBeat, attackVoicing,
     setAttackVoicing, voicingOverrides, setVoicingOverrides, memoryForAttack, selectEvent, transportState, onStop, onPreview,
     playbackBpm, saveBtn, setSaved, setSaveFailed, notify, midiView, harmony, confirmed, showRomanNumerals,
     keyDecision, held, keyboardOn, keyboardLatch, suggestionOpenRef, helpOpen, cardMenu, draftActive,
@@ -142,8 +145,9 @@ export function useTextCardDock(options: TextCardDockOptions) {
     return cardShapeMarkOf(snapshot, card.event.chord).options.shape !== "basic";
   }
 
-  function selectDockCardStart(start: number | undefined) {
+  function selectDockCardStart(start: number) {
     setSelectedCardStart(start);
+    setDockOpen(true);
   }
   function chooseDockCard(card: DockCard, audition = true) {
     if (card.event !== undefined && audition) { selectEvent(card.event, card.beat, card.start); return; }
@@ -156,8 +160,9 @@ export function useTextCardDock(options: TextCardDockOptions) {
     if (next !== undefined) chooseDockCard(next);
   }
   function closeDock() {
+    if (dockCard !== undefined) onReturnToCard(dockCard.start);
     setDockMidiOn(false);
-    setSelectedCardStart(undefined);
+    setDockOpen(false);
   }
 
   function auditionDock(card: DockCard, snapshot: VoicingSnapshot | undefined) {
@@ -375,7 +380,7 @@ export function useTextCardDock(options: TextCardDockOptions) {
     if (next.event !== undefined) setSelectedEventKey(textProgressionEventKey(next.event));
   }
   function toggleDockMidi() {
-    if (dockCard?.event === undefined) return;
+    if (keyboardOn || !dockOpen || dockCard?.event === undefined) return;
     keyboardLatch.current.reset();
     setDockMidiOn((on) => !on);
   }
@@ -383,13 +388,19 @@ export function useTextCardDock(options: TextCardDockOptions) {
   // C9: the band's keys, only outside text fields and while no dialog or menu is open. P25 V23: the panel's
   // history still answers Ctrl+Z outside the fields when the band is closed (the proposal's §6.3).
   useEffect(() => {
-    if (keyboardOn || draftActive || suggestionOpenRef.current) return undefined;
+    if (draftActive || suggestionOpenRef.current) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isBackgroundKeyBlocked(event) || event.altKey) return;
       const target = event.target instanceof HTMLElement ? event.target : null;
-      if (target?.closest("textarea, input, select, [contenteditable='true']")) return;
+      // Selecting a preview card also selects its span in the source textarea.
+      // Let Esc return to that card without taking editing/IME shortcuts.
+      const leavePreview = event.key === "Escape" && !event.isComposing && !suggestionOpenRef.current
+        && target?.matches('[data-testid="text-progression-input"]') && !document.querySelector("[role='menu']");
+      if (!leavePreview && target?.closest("textarea, input, select, [contenteditable='true']")) return;
+      // Existing shortcuts belong to the left entry while it is listening, unless focus is in the right note editor.
+      if (keyboardOn && !target?.closest("[data-note-dock]")) return;
       if (event.key === "Escape") {
-        if (dockCard === undefined || helpOpen || cardMenu !== undefined) return;
+        if (!dockOpen || dockCard === undefined || helpOpen || cardMenu !== undefined) return;
         event.preventDefault();
         if (dockMidiOn) setDockMidiOn(false); else closeDock();
         return;
@@ -401,7 +412,7 @@ export function useTextCardDock(options: TextCardDockOptions) {
         return;
       }
       const key = event.key;
-      if (dockCard === undefined) return;
+      if (!dockOpen || dockCard === undefined) return;
       if (key === "ArrowLeft" || key === "ArrowRight") { event.preventDefault(); moveDock(key === "ArrowLeft" ? -1 : 1); return; }
       if (dockCard.rest) return;
       if (key === "ArrowUp" || key === "ArrowDown") {
@@ -526,7 +537,7 @@ export function useTextCardDock(options: TextCardDockOptions) {
         { id: "all" as const, label: `ぜんぶ · ${chordCards.length} 枚`, shortLabel: "ぜんぶ", title: `形・転回・高さが ${chordCards.length} 枚ぜんぶに効きます(1 枚ずつ、今の音から動きます)。鍵盤での足し引きは、このカードだけです` },
       ],
       undoEnabled: dockHistorySize > 0,
-      midiOn: dockMidiOn, midiConnected: midiView.connected,
+      midiOn: dockMidiOn, midiConnected: midiView.connected, midiInputBusy: keyboardOn,
       notes: [] as number[], heldNotes: [] as number[], previousNotes: [] as number[],
       sourceText: "", sourceColor: "#a5b2c6",
       shapes: [] as DockShapeButton[],

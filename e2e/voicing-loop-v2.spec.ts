@@ -8,6 +8,9 @@ async function openLoop(page: Page, status = "both-hands-long") {
   return page.getByTestId("voicing-loop-workspace");
 }
 
+const minimumChordSize = ({width, height}: {width: number; height: number}) =>
+  height <= 740 ? 25 : Math.max(29, Math.min(50, width * 0.033)) - 0.01;
+
 test("VL-03 seeks by card, overview, ruler, and shortcuts without previewing", async ({ page }) => {
   const workspace = await openLoop(page);
   const cards = workspace.getByTestId("voicing-loop-event");
@@ -31,7 +34,8 @@ test("VL-03 seeks by card, overview, ruler, and shortcuts without previewing", a
   const ruler = workspace.getByTestId("voicing-loop-ruler");
   await ruler.click({ position: { x: (await cards.first().boundingBox())!.width * 2.2, y: 8 } });
   await expect(cards.nth(2)).toHaveAttribute("aria-current", "step");
-  await expect(workspace.getByTestId("voicing-loop-event-preview")).toHaveCount(0);
+  await expect(workspace.getByTestId("voicing-loop-event-preview")).toHaveCount(await cards.count());
+  await expect(workspace.locator('[data-testid="voicing-loop-event"][aria-pressed="true"]')).toHaveCount(0);
   const metronome = page.getByTestId("global-metronome");
   const previousMetronome = await metronome.getAttribute("aria-pressed");
   await page.keyboard.press("m");
@@ -93,10 +97,10 @@ test("VL-05 preserves the C v3 hierarchy across desktop sizes without a height c
       keyboardHeight: element.querySelector("[data-keyboard-layout='wide-88'] svg")!.getBoundingClientRect().height,
     }));
     expect(metrics.overflowY).toBe("auto");
-    // P23-32 P2/K2: the chord is 52px (34 in a low window) and the keys take the panel's rest — at least 85px
+    // P23-32 P2/K2: the chord is fluid (25 in low windows) and the keys take the panel's rest — at least 85px
     // in a normal window and the 70px floor the low window keeps while the workspace scrolls.
     const lowWindow = viewport.height <= 760;
-    expect(metrics.currentFontSize, `${viewport.width}x${viewport.height} chord`).toBeGreaterThanOrEqual(lowWindow ? 34 : 52);
+    expect(metrics.currentFontSize, `${viewport.width}x${viewport.height} chord`).toBeGreaterThanOrEqual(minimumChordSize(viewport));
     expect(metrics.keyboardHeight, `${viewport.width}x${viewport.height} keys`).toBeGreaterThanOrEqual(lowWindow ? 70 : 85);
     await transport.scrollIntoViewIfNeeded();
     await expect(transport).toBeVisible();
@@ -105,23 +109,19 @@ test("VL-05 preserves the C v3 hierarchy across desktop sizes without a height c
 });
 
 
-test("VL-06 selector heading stays inside its content area across sidebar and scaled layouts", async ({ page }) => {
+test("VL-06 selector heading stays inside its content area across scaled layouts", async ({ page }) => {
   for (const viewport of [
     { width: 1024, height: 720 }, { width: 1280, height: 720 },
     { width: 1600, height: 900 }, { width: 1920, height: 1080 },
   ]) {
     await page.setViewportSize(viewport);
     await page.goto("/?p527Status=selector");
-    const expand = page.getByRole("button", { name: "サイドバーを広げる" });
-    if (await expand.isVisible()) await expand.click();
     await waitForSidebarSettled(page);
     await page.locator('[data-nav="voicing-loop"]').click();
     // P23-29 L2: the picker's own heading is not drawn (the tool row names the screen); the tool row is what
     // has to stay inside the content area now.
     const band = page.getByTestId("voicing-loop-picker-tools");
-    for (const collapsed of [false, true]) {
-      if (collapsed) await page.getByRole("button", { name: "サイドバーを狭める" }).click();
-      await waitForSidebarSettled(page);
+    {
       const bounds = await band.boundingBox();
       const main = await page.getByRole("main").boundingBox();
       expect(bounds && main).toBeTruthy();
@@ -129,13 +129,13 @@ test("VL-06 selector heading stays inside its content area across sidebar and sc
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
       await assertNoHorizontalOverflow(page);
-      if (viewport.width === 1280 && !collapsed) await page.screenshot({ path: ".local-evaluation/vl06/selector.png", fullPage: true });
+      if (viewport.width === 1280) await page.screenshot({ path: ".local-evaluation/vl06/selector.png", fullPage: true });
     }
   }
   await page.setViewportSize({ width: 640, height: 720 });
   await page.goto("/?p527Status=selector");
   await page.locator('[data-nav="chord-dojo"]').click();
-  await page.getByRole("tab", { name: "Voicing Loop" }).click();
+  await page.getByRole("navigation", { name: "メインメニュー" }).getByRole("button", { name: "Voicing Loop" }).click();
   await page.evaluate(() => { document.documentElement.style.zoom = "2"; });
   const band = page.getByTestId("voicing-loop-picker-tools");
   const bounds = await band.boundingBox();
@@ -300,8 +300,8 @@ test("VL-07 the bar is the pane's last thing at every size and Windows scaling",
       expect(measured.lastChild, `${viewport.width}x${viewport.height} last child`).toBe(true);
       expect(measured.barVisible, `${viewport.width}x${viewport.height} bar at the end of the scroll`).toBe(true);
       expect(measured.barHeight, `${viewport.width}x${viewport.height} bar height`).toBeGreaterThanOrEqual(41);
-      // VL-07 / P23-32 P2: the chord name follows the window (52 / 34) and the keys keep a drawn height.
-      expect(measured.headingFont, `${viewport.width}x${viewport.height} chord`).toBeGreaterThanOrEqual(viewport.height <= 760 ? 34 : 52);
+      // VL-07 / P23-32 P2: the chord name follows the window (3.3vw / 25) and the keys keep a drawn height.
+      expect(measured.headingFont, `${viewport.width}x${viewport.height} chord`).toBeGreaterThanOrEqual(minimumChordSize(viewport));
       expect(measured.keyboardHeight, `${viewport.width}x${viewport.height} keys`).toBeGreaterThan(0);
       await assertNoHorizontalOverflow(page);
       if (viewport.width === 1280 && viewport.height === 720) {

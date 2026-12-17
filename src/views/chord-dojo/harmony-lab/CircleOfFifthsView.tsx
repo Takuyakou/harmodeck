@@ -1,3 +1,5 @@
+import { KeysStudioCover } from "../KeysStudioArt";
+import { nextExtraRoundKey } from "./warmupExtraRound";
 import { setHarmonyLabFile, useHarmonyLabFile } from "./harmonyLabFileStore";
 /**
  * P27-01: the 5度圏 warm-up. One session is 19 inputs (8 scale notes, 7 diatonic chords, the I–IV–V7–I cadence); only
@@ -12,6 +14,7 @@ import { setHarmonyLabFile, useHarmonyLabFile } from "./harmonyLabFileStore";
 import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { MidiRequiredNotice } from "../../../components/MidiRequiredNotice";
+import { Modal } from "../../../components/Modal";
 import { ChordCardMark, cardResult } from "../../../components/practice/ChordCardResult";
 import { PracticeKeyboard } from "../../../components/practice/PracticeKeyboard";
 import {
@@ -38,7 +41,8 @@ import { PracticeCard } from "../PracticeFrame";
 import { Button, HoverTip } from "../../../components/ui";
 import { tallMarkScale, useStageFit } from "../tallKeyHeight";
 import { cofTodayClearKeys, nextCofTodayKey } from "./cofFlow";
-import { WarmupCompleteDialog } from "./WarmupCompleteDialog";
+import { WarmupKeyStamp } from "./WarmupCompleteDialog";
+import { CircleCompleteDialog } from "./CircleCompleteDialog";
 import { useHarmonyLabAudio } from "./harmonyLabAudio";
 import { useGlobalBpm } from "../../../components/GlobalBpmProvider";
 import {
@@ -87,7 +91,10 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const [miss, setMiss] = useState(0);
   const [tip, setTip] = useState<string>();
   const [auto, setAuto] = useState(() => readFlowAuto());
+  const extraRound = useRef<Set<HarmonyKey>>();
   const [twelveDialog, setTwelveDialog] = useState(false);
+  const [wheelOpen, setWheelOpen] = useState(false);
+  const wheelFocus = useRef<HTMLButtonElement>(null);
   const [todayKey, setTodayKey] = useState(() => new Date().toDateString());
   const [countdown, setCountdown] = useState<"idle" | "running" | "stopped">("idle");
   const countdownStopped = useRef(false);
@@ -111,7 +118,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const step1Notes = cofStep1Guide(session);
   const step2 = useMemo(() => cofStep2Chords(key), [key]);
   const step3 = useMemo(() => cofStep3Cadence(key), [key]);
-  const activeChords = session.step === 2 ? step2 : session.step === 3 ? step3 : step3;
+  const activeChords = session.step === 2 ? step2 : step3;
   const nowCount = records[String(key)]?.count ?? 0;
   const freshness = cofKeyFreshness(records[String(key)]);
 
@@ -171,13 +178,18 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
     recordedRef.current = true;
     const before = cofTodayClearKeys(recordsRef.current);
     const after = new Set(before).add(completion.key);
-    if (before.size === 11 && after.size === 12) setTwelveDialog(true);
+    const extra = extraRound.current;
+    if (extra) {
+      const wasIncomplete = extra.size < COF_ORDER.length;
+      extra.add(completion.key);
+      if (wasIncomplete && extra.size === COF_ORDER.length) setTwelveDialog(true);
+    } else if (before.size === 11 && after.size === 12) setTwelveDialog(true);
     runtimeHarmonyLabRepository().recordCofCompletion({ key: completion.key, sessionId: completion.sessionId })
       .then((next) => {
         setHarmonyLabFile(next);
         setTodayKey(new Date().toDateString());
         const loaded = cofTodayClearKeys(next.circleOfFifthsKeys);
-        if (before.size === 11 && loaded.size === 12) setTwelveDialog(true);
+        if (!extra && !extraRound.current && before.size === 11 && loaded.size === 12) setTwelveDialog(true);
         setSaved(true);
         setError(undefined);
         onRecordedRef.current?.(next);
@@ -299,30 +311,30 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
     gateRef.current = false;
   }, [props.connected]);
 
+  // The completed cadence advances past its last input; keep that same final chord on the display.
+  const chordGuideIndex = session.step === 3 ? Math.min(session.subIndex, step3.length - 1) : session.subIndex;
+  const guideChord = session.step === 1 ? undefined : activeChords[chordGuideIndex];
   const rootMidi = session.scaleRootMidi ?? step1Notes[0]!;
   const fingeringLabels = useMemo(() => {
     if (session.step === 1) return cofScaleFingerLabels(key, rootMidi, hand);
-    if (!chordFingeringOn) return undefined;
-    const plan = chordFingerPlans[session.subIndex];
+    if (!chordFingeringOn || !guideChord) return undefined;
+    const plan = chordFingerPlans[chordGuideIndex];
     if (!plan) return undefined;
     // V410-01: keep the chord's right-hand labels, but give the left-hand bass the musical fingering instead of L5.
-    if (session.step === 2 || session.step === 3) {
-      const chord = session.step === 2 ? step2[session.subIndex] : step3[session.subIndex];
-      const bass = chord?.lhNotes[0];
-      const finger = session.step === 2 ? cofStep2BassFinger(key, session.subIndex) : cofStep3BassFinger(key, session.subIndex);
-      const labels = new Map(plan.labels);
-      if (bass !== undefined) labels.set(bass, `L${finger}`);
-      return labels;
-    }
-    return plan.labels;
-  }, [chordFingeringOn, chordFingerPlans, hand, key, rootMidi, session.step, session.subIndex, step2, step3]);
+    const bass = guideChord.lhNotes[0];
+    const finger = session.step === 2 ? cofStep2BassFinger(key, chordGuideIndex) : cofStep3BassFinger(key, chordGuideIndex);
+    const labels = new Map(plan.labels);
+    if (bass !== undefined) labels.set(bass, `L${finger}`);
+    return labels;
+  }, [chordFingeringOn, chordFingerPlans, chordGuideIndex, guideChord, hand, key, rootMidi, session.step]);
 
   const guideNotes = session.step === 1
     ? step1Notes
-    : session.step === 2
-      ? [...(step2[session.subIndex]?.lhNotes ?? []), ...(step2[session.subIndex]?.rhNotes ?? [])]
-      : [...(step3[Math.min(session.subIndex, 3)]?.lhNotes ?? []), ...(step3[Math.min(session.subIndex, 3)]?.rhNotes ?? [])];
-  const guideChord = session.step === 2 ? step2[session.subIndex] : session.step === 3 ? step3[Math.min(session.subIndex, 3)] : undefined;
+    : guideChord ? [...guideChord.lhNotes, ...guideChord.rhNotes] : [];
+  // Keep the full scale and its finger numbers visible. Only the outline
+  // follows the next note of the connected scale exercise.
+  const nextScaleNote = props.connected && session.step === 1 && !completed
+    ? step1Notes[session.subIndex] : undefined;
 
   const waitingText = session.step === 1
     ? "主音から順に、8音を1音ずつ弾きます"
@@ -364,9 +376,9 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   const keyHeight = low ? 132 : 150 + keyExtra;
 
   // ---- WARM-01: what a finished pass goes on to ---------------------------------------------------------------------
-  const next = useMemo(() => nextCofTodayKey(key, records), [key, records]);
+  const next = extraRound.current ? nextExtraRoundKey(key, COF_ORDER, extraRound.current) : nextCofTodayKey(key, records);
   const partialPass = completed && !saved && !session.sessionEligible;
-  const autoStep = completed && saved && next.due;
+  const autoStep = completed && saved && next.due && !twelveDialog;
   const goNextRef = useRef<() => void>(() => undefined);
   goNextRef.current = () => { if (partialPass) startSession(key); else startSession(next.key); };
   useEffect(() => {
@@ -436,6 +448,62 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
     />;
   });
 
+  const renderWheel = (dialog: boolean) => (
+    <div className="hl-wheel" data-testid={dialog ? "cof-wheel-modal" : "cof-wheel"}>
+      {/* Control 2-a: the dashed outer ring under the 12 keys and the central disc behind the key name. */}
+      {!dialog && <svg className="hl-wheel-rings" viewBox="0 0 280 280" data-testid="cof-wheel-rings" aria-hidden="true" focusable="false">
+        <circle className="hl-wheel-ring-outer" cx="140" cy="140" r="104" strokeDasharray="4 4" />
+        <circle className="hl-wheel-ring-inner" cx="140" cy="140" r="54" />
+      </svg>}
+      {COF_ORDER.map((wheelKey) => {
+        const wheelFreshness = cofKeyFreshness(records[String(wheelKey)]);
+        const selected = wheelKey === key;
+        return <button
+          key={wheelKey}
+          type="button"
+          className="hl-wheel-key"
+          data-testid={`cof-wheel-${dialog ? "modal-" : ""}key-${wheelKey}`}
+          data-wheel-key={wheelKey}
+          data-freshness={wheelFreshness}
+          data-next={!dialog && completed && !partialPass && wheelKey === next.key ? "true" : undefined}
+          aria-pressed={selected}
+          aria-label={`${harmonyKeyName(wheelKey)} メジャー・${FRESHNESS_TEXT[wheelFreshness]}`}
+          tabIndex={selected ? 0 : -1}
+          ref={dialog && selected ? wheelFocus : undefined}
+          onClick={() => {
+            if (!selected) startSession(wheelKey);
+            if (dialog) setWheelOpen(false);
+          }}
+          onKeyDown={(event) => {
+            const index = COF_ORDER.indexOf(wheelKey);
+            const move = (delta: number) => {
+              event.preventDefault();
+              const nextKey = COF_ORDER[(index + delta + 12) % 12]!;
+              const target = event.currentTarget.closest(".hl-wheel")?.querySelector<HTMLElement>(`[data-wheel-key="${nextKey}"]`);
+              target?.focus();
+            };
+            if (event.key === "ArrowRight" || event.key === "ArrowDown") move(1);
+            else if (event.key === "ArrowLeft" || event.key === "ArrowUp") move(-1);
+            else if (event.key === "Home") { event.preventDefault(); event.currentTarget.closest(".hl-wheel")?.querySelector<HTMLElement>('[data-wheel-key="0"]')?.focus(); }
+          }}
+          style={dialog
+            ? { left: `${50 + 42 * Math.sin(COF_ORDER.indexOf(wheelKey) * Math.PI / 6)}%`, top: `${50 - 42 * Math.cos(COF_ORDER.indexOf(wheelKey) * Math.PI / 6)}%` }
+            : { "--wheel-angle": `${COF_ORDER.indexOf(wheelKey) * 30}deg` } as CSSProperties}
+        >
+          <span className="hl-wheel-name">{harmonyKeyTonicName(wheelKey)}</span>
+          {!dialog && <span className="hl-wheel-mark" aria-hidden="true">{COF_FRESHNESS_MARK[wheelFreshness]}</span>}
+        </button>;
+      })}
+      <div className="hl-wheel-center" aria-hidden="true">
+        <b>{harmonyKeyTonicName(key)}</b>
+        {!dialog && <>
+          <span>メジャー</span>
+          <i className="hl-wheel-progress" style={{ "--cof-done": inputsDone(session) / 19 } as CSSProperties} />
+        </>}
+      </div>
+    </div>
+  );
+
   if (!file) return <section className="dojo hl">
     <DojoBackButton label="和声ラボ" onBack={props.onBack} />
     {error && <p role="status" className="hl-error">{error}</p>}
@@ -445,7 +513,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
       <DojoBackButton label="和声ラボ" onBack={props.onBack} />
       <div className="hl-head-main">
         <span className="hl-kicker">5度圏ウォームアップ · 今日の1キー</span>
-        <h1>{harmonyKeyName(key)} メジャー</h1>
+        <h1><KeysStudioCover family="lab" /> {harmonyKeyName(key)} メジャー</h1>
         <span className="hl-cof-sig" data-testid="cof-sig-badge">
           {signature.sig}{signature.detail === undefined ? "" : `（${signature.detail}）`}
         </span>
@@ -461,7 +529,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
       </div>
     </header>
 
-    {!props.connected ? <MidiRequiredNotice view={props.midiView} compact description="実技判定と記録には MIDI 接続が必要です。試聴と確認はこのまま使えます。" /> : null}
+    {!props.connected ? <MidiRequiredNotice view={props.midiView} settingsInHeader compact description="実技判定と記録には MIDI 接続が必要です。試聴と確認はこのまま使えます。" /> : null}
     {error ? <p className="hl-error" role="status">{error}</p> : null}
 
     {/* P27-03-fix-2 F10: narrow windows drop the wheel and start a key from the map's own 12-key strip. */}
@@ -520,7 +588,12 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
             <Button variant="secondary" size="sm" data-testid="cof-step1-restart" onClick={() => startSession(key)}>最初から通し練習</Button>
           </div>
         </div>
-        <p className="hl-cof-rule" data-testid="cof-sig-rule">{signature.rule}</p>
+        <div className="hl-cof-rule-row">
+          <p className="hl-cof-rule" data-testid="cof-sig-rule">{signature.rule}</p>
+          <button type="button" className="hl-toggle hl-cof-wheel-trigger"
+            data-testid="cof-wheel-trigger" aria-haspopup="dialog" aria-expanded={wheelOpen}
+            onClick={() => setWheelOpen(true)}>5度圏ホイール</button>
+        </div>
         <div className="hl-strip" ref={strip.frameRef} data-testid="cof-cards" data-kind={session.step === 1 ? "scale" : "chords"} style={{ "--hl-lap": stepDone / stepCount, "--hl-n": stepCount } as CSSProperties}>
           <div className="hl-strip-viewport" ref={strip.viewportRef}>
             <div key={session.step} className="hl-cards dojo-endless-cards" role="group" aria-label={session.step === 1 ? "メジャースケールの8音" : session.step === 2 ? "ダイアトニック7和音" : "基本進行の4和音"} data-count={stepCount}>
@@ -549,8 +622,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
           </div>
         </div>
         {completed ? <div className="hl-clear" data-testid="cof-clear" data-clean={clean || undefined}>
-          <span className="hl-clear-burst" aria-hidden="true">{Array.from({ length: 10 }, (_, index) => <i key={index} style={{ "--i": index } as CSSProperties} />)}</span>
-          <b className="hl-clear-title">{clean ? "ノーミスで完走" : "完走"}</b>
+          <b className="hl-clear-title wu-completed-caption"><WarmupKeyStamp />{clean ? "ノーミスで完走" : "完走"}</b>
           <span className="hl-clear-detail" data-testid="cof-clear-detail">
             {harmonyKeyName(key)} メジャー ・ {saved ? `通算 ${nowCount} 回` : partialPass ? "部分練習なので記録しません" : "記録しています"}
           </span>
@@ -576,7 +648,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
           ><span>{partialPass ? "最初から通しで弾く" : `次は ${harmonyKeyName(next.key)} メジャー →`}</span><kbd>Enter</kbd></button>
         </div> : <div className="hl-hands" data-testid="cof-hands">
           {session.step === 1 ? <>
-            <span><i data-hand="right" aria-hidden="true" />次の音<b>{formatNoteNameWithOctave(step1Notes[Math.min(7, stepDone)]!, key)}</b></span>
+            <span><i data-hand={hand} aria-hidden="true" />次の音<b>{formatNoteNameWithOctave(step1Notes[Math.min(7, stepDone)]!, key)}</b></span>
             <span>{COF_SCALE_DEGREE_LABELS[Math.min(7, stepDone)]} ・ {hand === "right" ? "右手" : "左手"}の指<b>{COF_SCALE_FINGERINGS[key][hand][Math.min(7, stepDone)]}</b></span>
           </> : guideChord ? <>
             <span><i data-hand="left" aria-hidden="true" />左手（最低音）<b>{guideChord.noteNames[0]}</b></span>
@@ -594,51 +666,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
 
       <section className="hl-cof-wheel-panel" aria-label="5度圏ホイール">
         <p className="hl-cof-axis"><span>♭系</span><span>12キー（時計回りに♯系）</span><span>♯系</span></p>
-        <div className="hl-wheel" data-testid="cof-wheel">
-          {/* Control 2-a: the dashed outer ring under the 12 keys and the central disc behind the key name. */}
-          <svg className="hl-wheel-rings" viewBox="0 0 280 280" data-testid="cof-wheel-rings" aria-hidden="true" focusable="false">
-            <circle className="hl-wheel-ring-outer" cx="140" cy="140" r="104" strokeDasharray="4 4" />
-            <circle className="hl-wheel-ring-inner" cx="140" cy="140" r="54" />
-          </svg>
-          {COF_ORDER.map((wheelKey) => {
-            const wheelFreshness = cofKeyFreshness(records[String(wheelKey)]);
-            const selected = wheelKey === key;
-            return <button
-              key={wheelKey}
-              type="button"
-              className="hl-wheel-key"
-              data-testid={`cof-wheel-key-${wheelKey}`}
-              data-wheel-key={wheelKey}
-              data-freshness={wheelFreshness}
-              data-next={completed && !partialPass && wheelKey === next.key ? "true" : undefined}
-              aria-pressed={selected}
-              aria-label={`${harmonyKeyName(wheelKey)} メジャー・${FRESHNESS_TEXT[wheelFreshness]}`}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => { if (!selected) startSession(wheelKey); }}
-              onKeyDown={(event) => {
-                const index = COF_ORDER.indexOf(wheelKey);
-                const move = (delta: number) => {
-                  event.preventDefault();
-                  const nextKey = COF_ORDER[(index + delta + 12) % 12]!;
-                  const target = event.currentTarget.closest(".hl-wheel")?.querySelector<HTMLElement>(`[data-wheel-key="${nextKey}"]`);
-                  target?.focus();
-                };
-                if (event.key === "ArrowRight" || event.key === "ArrowDown") move(1);
-                else if (event.key === "ArrowLeft" || event.key === "ArrowUp") move(-1);
-                else if (event.key === "Home") { event.preventDefault(); event.currentTarget.closest(".hl-wheel")?.querySelector<HTMLElement>('[data-wheel-key="0"]')?.focus(); }
-              }}
-              style={{ "--wheel-angle": `${COF_ORDER.indexOf(wheelKey) * 30}deg` } as CSSProperties}
-            >
-              <span className="hl-wheel-name">{harmonyKeyTonicName(wheelKey)}</span>
-              <span className="hl-wheel-mark" aria-hidden="true">{COF_FRESHNESS_MARK[wheelFreshness]}</span>
-            </button>;
-          })}
-          <div className="hl-wheel-center" aria-hidden="true">
-            <b>{harmonyKeyTonicName(key)}</b>
-            <span>メジャー</span>
-            <i className="hl-wheel-progress" style={{ "--cof-done": inputsDone(session) / 19 } as CSSProperties} />
-          </div>
-        </div>
+        {renderWheel(false)}
         <p className="hl-legend">
           <span data-freshness="fresh">◎ 7日以内</span>
           <span data-freshness="stale">↻ 8日以上</span>
@@ -646,6 +674,16 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         </p>
       </section>
     </div>
+
+    {wheelOpen ? <Modal ariaLabel="5度圏ホイール" initialFocusRef={wheelFocus} onClose={() => setWheelOpen(false)} panelClassName="hl-cof-wheel-dialog">
+      <div className="hl-cof-wheel-dialog-head">
+        <h2>5度圏ホイール</h2>
+        <button type="button" className="hl-cof-wheel-dismiss" aria-label="ホイールを閉じる" onClick={() => setWheelOpen(false)}>×</button>
+      </div>
+      {renderWheel(true)}
+      <p>{signature.rule}</p>
+      <Button variant="secondary" size="sm" onClick={() => setWheelOpen(false)}>閉じる</Button>
+    </Modal> : null}
 
     <div className="hl-keyboard" data-testid="harmony-lab-cof-keyboard" data-stage-fit-end="true" style={{ "--hl-key-height": `${keyHeight}px` } as CSSProperties}>
       {hit ? <span key={hit.n} className="hl-kb-flash" aria-hidden="true" /> : null}
@@ -662,15 +700,16 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         </Button>
       </div>
       <PracticeKeyboard
-        appearance="dojo"
+        appearance="dojo" studioGuideFill
         hideLegend
         compactSummary
         octaveConvention="scientific"
-        colorGuideHands={session.step !== 1}
+        colorGuideHands
         range={range}
         guideNotes={guideNotes}
-        leftHandGuideNotes={guideChord ? [...guideChord.lhNotes] : []}
-        rightHandGuideNotes={guideChord ? [...guideChord.rhNotes] : []}
+        nextGuideNotes={nextScaleNote === undefined ? [] : [nextScaleNote]}
+        leftHandGuideNotes={session.step === 1 && hand === "left" ? step1Notes : guideChord ? [...guideChord.lhNotes] : []}
+        rightHandGuideNotes={session.step === 1 && hand === "right" ? step1Notes : guideChord ? [...guideChord.rhNotes] : []}
         allowedPitchClasses={[]}
         requiredPitchClasses={[]}
         interactionMode="neutral-monitor"
@@ -681,14 +720,11 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         {...(keyExtra > 0 ? { markScale: tallMarkScale(keyHeight * 128 / 150) } : {})}
       />
     </div>
-    {twelveDialog ? <WarmupCompleteDialog
-      kind="circle-of-fifths"
-      title="全部のキーで、音階・7和音・基本進行を1周しました"
-      count={228}
-      unit="入力"
+    {twelveDialog ? <CircleCompleteDialog
       keys={COF_ORDER.map((item) => harmonyKeyTonicName(item))}
+      stepInputCounts={[step1Notes.length, step2.length, step3.length]}
       onClose={() => setTwelveDialog(false)}
-      onAgain={() => { setTwelveDialog(false); startSession(COF_ORDER[0]!); }}
+      onAgain={() => { extraRound.current = new Set(); setTwelveDialog(false); startSession(COF_ORDER[0]!); }}
       onNext={() => { setTwelveDialog(false); props.onBack(); }}
     /> : null}
   </section>;

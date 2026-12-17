@@ -16,6 +16,13 @@
 @import "./styles/pre-analysis.css";
 @import "./styles/capture-entry.css";
 @import "./styles/motion.css";
+@import "./styles/skins.css";
+@import "./styles/record-motion.css";
+@import "./styles/studio.css";
+@import "./styles/midi-input.css";
+@import "./styles/press.css";
+@import "./styles/practice-edition.css";
+@import "./styles/session.css";
 
 @tailwind base;
 @tailwind components;
@@ -239,10 +246,9 @@ button {
   }
 }
 
-/* The expanded sidebar is the canonical desktop Practice navigation. */
-[data-sidebar-collapsed="false"] [data-practice-workspace-tabs] {
-  display: none;
-}
+/* The same reachable mode shortcuts are already in the R6 top navigation, including at 768px. */
+.lv-app-frame [data-practice-workspace-tabs],
+.lv-app-frame .lv-header-practice-tabs { display: none; }
 
 /* P23-31b O1: the work area is a tabIndex=-1 container, not a keyboard stop, so it never draws a frame. */
 #main-content { outline: none; }

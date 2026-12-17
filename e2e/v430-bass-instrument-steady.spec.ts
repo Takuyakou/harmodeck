@@ -98,6 +98,6 @@ for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }])
     const pill = page.locator(".lv-bh-option [data-segment-pill]").first();
     await expect(pill).toBeVisible();
     await expect.poll(() => pill.evaluate((element) => getComputedStyle(element).backgroundColor))
-      .toBe("rgb(42, 37, 80)");
+      .toBe("rgb(41, 57, 45)");
   });
 }

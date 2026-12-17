@@ -2,11 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { openApp, chooseTextSetting } from "./helpers/app";
 import { openDojo, type MidiControl } from "./helpers/p12";
 
-/** P23-48: one key press sounds once in Chord Dojo. P23-48-fix-1: Voicing Loop keeps the base teal; Bass Practice's entry is purple. */
+/** P23-48: one key press sounds once in Chord Dojo. P23-48-fix-1: Voicing Loop uses Moss; Bass Practice's entry is purple. */
 
-const TEAL = "rgb(66, 216, 198)";
-const TEAL_SOFT = "rgb(18, 59, 58)";
-const BP = "rgb(167, 156, 255)";
+const MOSS = "rgb(183, 206, 172)";
 const RIGHT_HAND = "rgb(34, 211, 238)";
 
 test.beforeEach(async ({ page }) => {
@@ -68,27 +66,30 @@ test("the guided course sounds a key once, and a list screen sounds it once too"
   }, { message: "the app-wide piano answers on the list screen" }).toBe(1);
 });
 
-test("the sidebar: Voicing Loop and Chord Dojo are teal, Bass Practice is purple", async ({ page }) => {
+test("the horizontal underline follows the active skin across modes", async ({ page }) => {
   await openApp(page);
-  // V432-1 U6 (author's decision): the bar is the one sidebar marker; it takes the current entry's colour in 0.22 s.
-  const bar = (nav: string) => page.locator(`[data-nav="${nav}"]`).evaluate((element) => {
-    const marker = document.querySelector(".lv-nav-marker")!;
-    if (Math.abs(marker.getBoundingClientRect().top - element.getBoundingClientRect().top) > 0.5) return "not on the entry";
-    return getComputedStyle(marker, "::before").backgroundColor;
-  });
-  const mark = (nav: string) => page.locator(`[data-nav="${nav}"] .lv-nav-mark rect`).evaluate((element) => getComputedStyle(element).fill);
-  await expect.poll(() => mark("voicing-loop")).toBe(TEAL_SOFT);
-  await page.locator('[data-nav="voicing-loop"]').click();
-  await expect(page.locator('[data-nav="voicing-loop"]')).toHaveAttribute("aria-current", "page");
-  await expect.poll(() => bar("voicing-loop")).toBe(TEAL);
-  expect(await mark("voicing-loop")).toBe(TEAL);
-  await page.locator('[data-nav="chord-dojo"]').click();
-  await expect.poll(() => bar("chord-dojo")).toBe(TEAL);
-  await page.locator('[data-nav="bass-practice"]').click();
-  await expect.poll(() => bar("bass-practice")).toBe(BP);
+  const marker = page.locator(".lv-nav-marker");
+  for (const [route, accent] of [
+    ["voicing-loop", "--lv-accent"],
+    ["chord-dojo", "--lv-accent"],
+    ["bass-practice", "--lv-accent"],
+    ["custom-drill", "--lv-accent"],
+  ]) {
+    await page.locator(`[data-nav="${route}"]`).click();
+    await expect(marker).toHaveAttribute("data-marker-nav", route);
+    const expected = await marker.evaluate((element, token) => {
+      const probe = document.createElement("span");
+      probe.style.color = `var(${token})`;
+      element.parentElement!.append(probe);
+      const rgb = getComputedStyle(probe).color;
+      probe.remove();
+      return rgb;
+    }, accent);
+    await expect(marker).toHaveCSS("background-color", expected);
+  }
 });
 
-test("Voicing Loop keeps the base teal and the right hand is the keyboard's cyan", async ({ page }) => {
+test("Voicing Loop uses Moss and the right hand is the keyboard's cyan", async ({ page }) => {
   // P23-48: the real picker with this saved progression, not the fixture's practice snapshot (P23-29's p528Direct).
   await page.goto("/?p528Direct=1");
   await page.evaluate(() => document.fonts.ready);
@@ -104,18 +105,18 @@ test("Voicing Loop keeps the base teal and the right hand is the keyboard's cyan
   const workspace = page.getByTestId("voicing-loop-workspace");
   await expect(workspace).toBeVisible();
   const accent = () => workspace.evaluate((element) => getComputedStyle(element).getPropertyValue("--lv-accent").trim());
-  expect(await accent()).toBe("#42d8c6");
+  expect(await accent()).toBe("#b7ceac");
   const primary = workspace.locator(".lv-button-primary").first();
   await expect(primary).toBeVisible();
-  expect(await primary.evaluate((element) => getComputedStyle(element).backgroundImage)).toContain("rgb(82, 227, 209)");
+  expect(await primary.evaluate((element) => getComputedStyle(element).backgroundImage)).toBe("none");
   await page.keyboard.press("Enter");
   await expect(page.locator(".voicing-hand-right .voicing-hand-name").first()).toHaveCSS("color", RIGHT_HAND);
   await expect(page.locator(".voicing-hand-left .voicing-hand-name").first()).toHaveCSS("color", "rgb(245, 158, 11)");
   const topbarAccent = await page.locator(".lv-app-header").evaluate((element) => getComputedStyle(element).getPropertyValue("--lv-accent").trim());
-  expect(topbarAccent).toBe("#42d8c6");
+  expect(topbarAccent).toBe("#b7ceac");
 });
 
-test("the Vault marks: VL and CD are both teal (CD is no longer Bass purple)", async ({ page }) => {
+test("the Deck launch marks share one skin accent", async ({ page }) => {
   await openApp(page);
   await page.locator('[data-nav="capture"]').click();
   await page.getByTestId("capture-input-mode").getByRole("button", { name: /テキスト/ }).click();
@@ -125,7 +126,8 @@ test("the Vault marks: VL and CD are both teal (CD is no longer Bass purple)", a
   await capture.getByTestId("text-progression-name").fill("ツーファイブ");
   await capture.getByTestId("text-progression-save").click();
   await page.locator('[data-nav="vault"]').click();
-  await page.locator(".lv-vault-row").first().click();
-  await expect(page.locator('.lv-vault-go-mark[data-kind="vl"]')).toHaveCSS("color", TEAL);
-  await expect(page.locator('.lv-vault-go-mark[data-kind="cd"]')).toHaveCSS("color", TEAL);
+  // The new entry is selected after save. A second click opens the editor.
+  await expect(page.locator(".lv-vault-preview-head")).toContainText("ツーファイブ");
+  await expect(page.locator('.lv-vault-go-mark[data-kind="vl"]')).toHaveCSS("color", MOSS);
+  await expect(page.locator('.lv-vault-go-mark[data-kind="cd"]')).toHaveCSS("color", MOSS);
 });

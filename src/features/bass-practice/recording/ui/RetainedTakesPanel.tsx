@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../../../../components/ui";
 import { isBassPracticeRecordCompareEnabled } from "../../application/featureFlag";
 import { TOTAL_QUOTA_BYTES, type StoredRecordingMetadata } from "../domain/persistence";
@@ -24,8 +24,9 @@ export interface RetainedTakesPanelProps {
 const RETAINED_TAKES_COPY = {
   ja: {
     sectionLabel: "保存した録音", heading: "保存した録音（ローカルのみ）", empty: "保存した録音はありません。「録音を残す」を押したものだけがここに残ります。",
-    playedBefore: " · レビュー前に試聴済み", notPlayedBefore: " · レビュー前は未試聴", unavailable: "録音を利用できません。削除は可能です。",
-    playing: "再生中…", play: "再生", confirmDelete: "削除を確定", cancel: "やめる", remove: "削除",
+    playedBefore: "レビュー前に試聴済み", notPlayedBefore: "レビュー前は未試聴", unavailable: "録音を利用できません。削除は可能です。",
+    readFailed: "録音を読み込めませんでした。もう一度お試しください。",
+    playing: "停止", play: "再生", confirmDelete: "削除を確定", cancel: "やめる", remove: "削除",
     privacy: "ローカルのみ・クラウド送信なし。残した録音はここで管理できます。機能をOFFにしても保存済みデータは自動削除されません。",
   },
 } as const;
@@ -50,10 +51,14 @@ export function RetainedTakesPanel({
   if (!repoRef.current) repoRef.current = repository ?? createPersistentTakeRepository();
   const playerRef = useRef<TakePlayer>(takePlayer ?? new BrowserTakePlayer());
   const activePlaybackRef = useRef<PlaybackHandle | null>(null);
+  const playRequest = useRef(0);
+  const loadingPlaybackId = useRef<string>();
 
   const [takes, setTakes] = useState<readonly StoredRecordingMetadata[]>([]);
   const [usedBytes, setUsedBytes] = useState(0);
-  const [unavailableId, setUnavailableId] = useState<string>();
+  const [unavailableIds, setUnavailableIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [readFailedId, setReadFailedId] = useState<string>();
+  const playAlertId = useId();
   const [confirmingId, setConfirmingId] = useState<string>();
   const [playingId, setPlayingId] = useState<string>();
 
@@ -68,6 +73,7 @@ export function RetainedTakesPanel({
     if (!enabled) return undefined;
     void refresh();
     return () => {
+      playRequest.current += 1;
       activePlaybackRef.current?.stop();
       activePlaybackRef.current = null;
     };
@@ -78,16 +84,33 @@ export function RetainedTakesPanel({
 
   const play = async (id: string) => {
     const repo = repoRef.current;
-    if (!repo) return;
-    const take = await repo.load(id);
-    if (!take) {
-      setUnavailableId(id);
+    if (!repo || unavailableIds.has(id)) return;
+    const request = ++playRequest.current;
+    setReadFailedId(undefined);
+    activePlaybackRef.current?.stop();
+    activePlaybackRef.current = null;
+    setPlayingId(undefined);
+    loadingPlaybackId.current = undefined;
+    if (playingId === id) return; // The same button stops the playing take.
+    loadingPlaybackId.current = id;
+    let take: Awaited<ReturnType<typeof repo.load>>;
+    try {
+      take = await repo.load(id);
+    } catch {
+      if (request !== playRequest.current) return;
+      loadingPlaybackId.current = undefined;
+      setReadFailedId(id);
       return;
     }
-    setUnavailableId(undefined);
-    activePlaybackRef.current?.stop();
+    if (request !== playRequest.current) return;
+    loadingPlaybackId.current = undefined;
+    if (!take) {
+      setUnavailableIds((current) => new Set(current).add(id));
+      return;
+    }
     setPlayingId(id);
     activePlaybackRef.current = playerRef.current.play(take, () => {
+      if (request !== playRequest.current) return;
       activePlaybackRef.current = null;
       setPlayingId(undefined);
     });
@@ -96,7 +119,21 @@ export function RetainedTakesPanel({
   const remove = async (id: string) => {
     const repo = repoRef.current;
     if (!repo) return;
+    if (id === playingId || id === loadingPlaybackId.current) {
+      playRequest.current += 1;
+      loadingPlaybackId.current = undefined;
+      activePlaybackRef.current?.stop();
+      activePlaybackRef.current = null;
+      setPlayingId(undefined);
+    }
     await repo.remove(id);
+    setUnavailableIds((current) => {
+      if (!current.has(id)) return current;
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+    setReadFailedId((current) => current === id ? undefined : current);
     setConfirmingId(undefined);
     await refresh();
   };
@@ -115,39 +152,46 @@ export function RetainedTakesPanel({
         </p>
       ) : (
         <ul className="mt-2 space-y-2">
-          {takes.map((take) => (
+          {takes.map((take, index) => (
             <li key={take.recordingId} data-testid="retained-take" data-recording-id={take.recordingId}
               className="rounded-[var(--lv-radius-sm)] border border-[var(--lv-border)] p-2 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-[var(--lv-text)]">{MODE_LABELS[take.mode]}</span>
-                <span className="text-[var(--lv-text-muted)]">{formatDate(take.createdAt)}</span>
+              <div className="bass-take-row">
+                <div className="bass-take-facts">
+                  <span className="font-semibold text-[var(--lv-text)]">{MODE_LABELS[take.mode]}</span>
+                  <time dateTime={take.createdAt} className="text-[var(--lv-text-muted)]">{formatDate(take.createdAt)}</time>
+                  <span className="text-[var(--lv-text-secondary)]">{(take.durationMs / 1000).toFixed(1)}s · {formatKb(take.byteSize)} · {take.channelMode}</span>
+                  <span className="text-[var(--lv-text-secondary)]">{take.playedBackBeforeReview ? copy.playedBefore : copy.notPlayedBefore}</span>
+                </div>
+                <div className="bass-take-actions">
+                  <Button variant="secondary" size="sm" data-testid="retained-take-play" aria-pressed={playingId === take.recordingId}
+                    disabled={unavailableIds.has(take.recordingId)}
+                    aria-describedby={unavailableIds.has(take.recordingId) || readFailedId === take.recordingId ? `${playAlertId}-${index}` : undefined}
+                    onClick={() => void play(take.recordingId)}>
+                    {playingId === take.recordingId ? copy.playing : copy.play}
+                  </Button>
+                  {confirmingId === take.recordingId ? (
+                    <>
+                      <Button variant="danger" size="sm" data-testid="retained-take-confirm-delete" onClick={() => void remove(take.recordingId)}>
+                        {copy.confirmDelete}
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => setConfirmingId(undefined)}>{copy.cancel}</Button>
+                    </>
+                  ) : (
+                    <Button variant="ghost" size="sm" data-testid="retained-take-delete" onClick={() => setConfirmingId(take.recordingId)}>
+                      {copy.remove}
+                    </Button>
+                  )}
+                </div>
               </div>
-              <p className="mt-1 text-[var(--lv-text-secondary)]">
-                {(take.durationMs / 1000).toFixed(1)}s · {formatKb(take.byteSize)} · {take.channelMode} ·
-                {take.playedBackBeforeReview ? copy.playedBefore : copy.notPlayedBefore}
-              </p>
-              {unavailableId === take.recordingId ? (
-                <p role="alert" data-testid="retained-take-unavailable" className="mt-1 text-[var(--lv-text-secondary)]">
+              {unavailableIds.has(take.recordingId) ? (
+                <p id={`${playAlertId}-${index}`} role="alert" data-testid="retained-take-unavailable" className="mt-1 text-[var(--lv-text-secondary)]">
                   {copy.unavailable}
                 </p>
+              ) : readFailedId === take.recordingId ? (
+                <p id={`${playAlertId}-${index}`} role="alert" data-testid="retained-take-read-error" className="mt-1 text-[var(--lv-text-secondary)]">
+                  {copy.readFailed}
+                </p>
               ) : null}
-              <div className="mt-2 flex gap-2">
-                <Button variant="secondary" size="sm" data-testid="retained-take-play" onClick={() => void play(take.recordingId)}>
-                  {playingId === take.recordingId ? copy.playing : copy.play}
-                </Button>
-                {confirmingId === take.recordingId ? (
-                  <>
-                    <Button variant="danger" size="sm" data-testid="retained-take-confirm-delete" onClick={() => void remove(take.recordingId)}>
-                      {copy.confirmDelete}
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => setConfirmingId(undefined)}>{copy.cancel}</Button>
-                  </>
-                ) : (
-                  <Button variant="ghost" size="sm" data-testid="retained-take-delete" onClick={() => setConfirmingId(take.recordingId)}>
-                    {copy.remove}
-                  </Button>
-                )}
-              </div>
             </li>
           ))}
         </ul>

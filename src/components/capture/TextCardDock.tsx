@@ -9,7 +9,6 @@ import { dockNoteName } from "../../domain/dockNoteSpelling";
 import type { ChordSymbol } from "../../domain/types";
 import type { GeneratedShapeChoice } from "../../domain/voicingShapes";
 import { KeyCap } from "./TextHelpKeyList";
-import type { PresenceRender } from "../motion/Presence";
 import { HoverTip } from "../ui";
 
 export type DockScope = "one" | "same" | "all";
@@ -44,6 +43,7 @@ export interface TextCardDockProps {
   readonly undoEnabled: boolean;
   readonly midiOn: boolean;
   readonly midiConnected: boolean;
+  readonly midiInputBusy?: boolean;
   readonly notes: readonly number[];
   readonly heldNotes: readonly number[];
   readonly previousNotes: readonly number[];
@@ -83,14 +83,14 @@ export interface TextCardDockProps {
   readonly onOctave: (direction: 1 | -1) => void;
   readonly onApproach: () => void;
   readonly onReset: () => void;
-  /** P25-16 N3: set by the panel's `Presence` (the band rises in and sinks out). */
-  readonly presence?: PresenceRender;
 }
 
 const LINE = "rgb(150 170 195 / 28%)";
 const LINE_SOFT = "rgb(150 170 195 / 14%)";
-const KIND_COLOR = { tone: "#42d8c6", tension: "#8bd7ff", other: "#ffd166" } as const;
+const KIND_COLOR = { tone: "var(--lv-accent)", tension: "#8bd7ff", other: "#ffd166" } as const;
 const WHITE_PITCHES = new Set([0, 2, 4, 5, 7, 9, 11]);
+const WHITE_COUNT = Array.from({ length: CARD_KEY_HIGH - CARD_KEY_LOW + 1 }, (_, index) => CARD_KEY_LOW + index)
+  .filter((note) => WHITE_PITCHES.has(note % 12)).length;
 
 /**
  * V15: how far the band squeezes so the five shapes stay whole inside it, tried in this order until they fit:
@@ -103,11 +103,11 @@ export function dockSqueeze(step: number): { readonly white: number; readonly ke
 }
 
 /** V16: the right side's word column (形・部品・位置). */
-const ROW_LABEL: CSSProperties = { fontSize: 11, color: "#7f90aa", whiteSpace: "nowrap" };
+const ROW_LABEL: CSSProperties = { fontSize: 11, color: "var(--lv-text-muted)", whiteSpace: "nowrap" };
 
 const ghostButton: CSSProperties = {
   display: "flex", alignItems: "center", justifyContent: "center", height: 32, padding: 0,
-  border: `1px solid ${LINE}`, borderRadius: 8, background: "transparent", color: "#c9d3e2", fontSize: 12, whiteSpace: "nowrap",
+  border: `1px solid ${LINE}`, borderRadius: 8, background: "transparent", color: "var(--lv-text-secondary)", fontSize: 12, whiteSpace: "nowrap",
 };
 
 function Arrow({ left }: { readonly left: boolean }) {
@@ -126,14 +126,14 @@ function pct(note: number): number {
 
 function StepGroup({ label, children, extra }: { readonly label: string; readonly children: ReactNode; readonly extra?: ReactNode }) {
   return <div role="group" aria-label={label} style={{ display: "flex", alignItems: "center", height: 30, border: `1px solid ${LINE}`, borderRadius: 8, overflow: "hidden" }}>
-    <span style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 9px", fontSize: 11, color: "#a5b2c6" }}>{label}{extra}</span>
+    <span style={{ display: "flex", alignItems: "center", gap: 6, padding: "0 9px", fontSize: 11, color: "var(--lv-text-muted)" }}>{label}{extra}</span>
     {children}
   </div>;
 }
 
 function StepButton({ label, title, onClick, text }: { readonly label: string; readonly title: string; readonly onClick: () => void; readonly text: string }) {
   return <button type="button" className="lv-dock-step lv-tip-host" aria-label={label} onClick={onClick} style={{
-    width: 30, height: 30, padding: 0, border: 0, borderLeft: "1px solid rgb(150 170 195 / 20%)", background: "transparent", color: "#f2f6fc", fontSize: 13,
+    width: 30, height: 30, padding: 0, border: 0, borderLeft: "1px solid rgb(150 170 195 / 20%)", background: "transparent", color: "var(--lv-text)", fontSize: 13,
   }}>{text}<HoverTip>{title}</HoverTip></button>;
 }
 
@@ -161,10 +161,10 @@ export function TextCardDock(props: TextCardDockProps) {
     if (over) setStep(step + 1);
   });
   const squeeze = dockSqueeze(step);
-  const white = squeeze.white;
+  // Fit the full existing piano range in a right pane without hiding keys when the splitter moves.
+  const white = Math.max(12, Math.min(squeeze.white, Math.floor((width - 36) / WHITE_COUNT)));
   const black = Math.round(white * 0.62);
   const wide = width >= 1160;
-  const roomy = width >= 1000;
   const { rest, midiOn } = props;
   // V24-10: the note names use the chord's degrees and the screen key's direction.
   const chordTones = props.roles?.tonePitchClasses;
@@ -187,12 +187,12 @@ export function TextCardDock(props: TextCardDockProps) {
     if (WHITE_PITCHES.has(((note % 12) + 12) % 12)) {
       whites.push(<button key={note} {...common} data-testid="text-dock-key" style={{
         position: "absolute", top: 0, left: whiteIndex * white, width: white, height: 78, padding: 0, border: 0,
-        borderRight: "1px solid #0a1019", borderRadius: "0 0 4px 4px", background: on ? fill : "#e6ebf2",
+        borderRight: "1px solid var(--hd-key-well)", borderRadius: "0 0 4px 4px", background: on ? fill : "var(--hd-key-white)",
       }}>
         <span aria-hidden="true" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 5, background: tick }} />
         <span aria-hidden="true" data-ghost={ghost || undefined} style={{ position: "absolute", left: Math.round((white - 8) / 2), bottom: 20, width: 5, height: 5,
           border: `1.5px solid ${ghost ? "#1a8f83" : "transparent"}`, borderRadius: "50%" }} />
-        <span style={{ position: "absolute", left: 0, right: 0, bottom: 4, textAlign: "center", fontSize: 10, fontWeight: 700, lineHeight: "12px",
+        <span style={{ position: "absolute", left: 0, right: 0, bottom: 4, textAlign: "center", fontSize: white < 18 ? 8 : 10, fontWeight: 700, lineHeight: "12px",
           color: on ? "#06110f" : "#56657a" }}>{on ? label : note % 12 === 0 ? `C${Math.floor(note / 12) - 1}` : ""}</span>
       </button>);
       whiteIndex += 1;
@@ -203,7 +203,7 @@ export function TextCardDock(props: TextCardDockProps) {
       }}>
         <span aria-hidden="true" style={{ position: "absolute", top: 0, left: 0, right: 0, height: 5, background: tick }} />
         <span aria-hidden="true" data-ghost={ghost || undefined} style={{ position: "absolute", left: Math.max(1, Math.round((black - 8) / 2)), bottom: 16, width: 5, height: 5,
-          border: `1.5px solid ${ghost ? "#42d8c6" : "transparent"}`, borderRadius: "50%" }} />
+          border: `1.5px solid ${ghost ? "var(--lv-accent)" : "transparent"}`, borderRadius: "50%" }} />
         <span style={{ position: "absolute", left: 0, right: 0, bottom: 3, textAlign: "center", fontSize: 9, fontWeight: 700, lineHeight: "11px", color: "#06110f" }}>{label}</span>
       </button>);
     }
@@ -215,9 +215,9 @@ export function TextCardDock(props: TextCardDockProps) {
   const listed = [...new Set([...shown, ...(midiOn ? [] : outside)])].sort((a, b) => a - b);
   return (
     <section ref={ref} aria-label="選んだカードの音" data-testid="text-card-dock" data-midi={midiOn || undefined}
-      className={props.presence ? "lv-motion-rise" : undefined} data-presence={props.presence?.state} style={{
+      className="lv-text-note-editor" data-compact={width < 960 || undefined} style={{
       flex: "none", display: "flex", flexDirection: "column", gap: 10, padding: "8px 16px 10px",
-      borderTop: `1px solid ${lineColor}`, background: "#0d1522", minWidth: 0, overflow: "hidden",
+      borderTop: `1px solid ${lineColor}`, background: "var(--lv-surface)", minWidth: 0, overflow: "hidden",
     }}>
       <div data-testid="text-dock-head" style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 36, minWidth: 0 }}>
         <div style={{ display: "flex", gap: 4 }}>
@@ -225,23 +225,23 @@ export function TextCardDock(props: TextCardDockProps) {
           <button type="button" className="lv-dock-ghost" aria-label="次のカード" onClick={props.onNext} style={{ ...ghostButton, width: 30, height: 30 }}><Arrow left={false} /></button>
         </div>
         <div style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
-          {rest ? <span data-testid="text-dock-name" style={{ fontWeight: 700, fontSize: 15, color: "#c9d3e2" }}>{"休符"}</span> : <>
-            {props.degree ? <span style={{ fontSize: 12, fontWeight: 700, color: props.degreeColor }}>{props.degree}</span> : null}
+          {rest ? <span data-testid="text-dock-name" style={{ fontWeight: 700, fontSize: 15, color: "var(--lv-text-secondary)" }}>{"休符"}</span> : <>
+            {props.degree ? <span className="lv-text-dock-degree" style={{ fontSize: 12, fontWeight: 700, color: props.degreeColor }}>{props.degree}</span> : null}
             <span data-testid="text-dock-name" style={{ fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap" }}>
-              <span style={{ fontSize: 24 }}>{props.root}</span><span style={{ fontSize: 15, color: "#c9d3e2" }}>{props.quality}</span>
+              <span style={{ fontSize: 24 }}>{props.root}</span><span style={{ fontSize: 15, color: "var(--lv-text-secondary)" }}>{props.quality}</span>
             </span>
           </>}
-          {roomy ? <span style={{ fontSize: 12, color: "#a5b2c6", whiteSpace: "nowrap" }}>{props.position}</span> : null}
+          <span className="lv-text-dock-position" style={{ fontSize: 12, color: "var(--lv-text-muted)", whiteSpace: "nowrap" }}>{props.position}</span>
         </div>
         {rest ? null : (
           <div role="group" aria-label="直す範囲" style={{ display: "flex", alignItems: "center", gap: 2, marginLeft: 6, padding: 3,
-            border: `1px solid ${LINE_SOFT}`, borderRadius: 10, background: "#0a1019" }}>
+            border: `1px solid ${LINE_SOFT}`, borderRadius: 10, background: "var(--hd-key-well)" }}>
             {props.scopes.map((scope) => {
               const on = scope.id === props.scope;
               return <button key={scope.id} type="button" className="lv-tip-host" aria-pressed={on} data-scope={scope.id}
                 onClick={() => props.onScope(scope.id)} style={{
-                  height: 28, padding: "0 12px", border: 0, borderRadius: 7, background: on ? "#123b3a" : "transparent",
-                  boxShadow: on ? "inset 0 0 0 1px #42d8c6" : "none", color: on ? "#42d8c6" : "#a5b2c6", fontSize: 12,
+                  height: 28, padding: "0 12px", border: 0, borderRadius: 7, background: on ? "var(--lv-accent-soft)" : "transparent",
+                  boxShadow: on ? "inset 0 0 0 1px var(--lv-accent)" : "none", color: on ? "var(--lv-accent)" : "var(--lv-text-muted)", fontSize: 12,
                   fontWeight: on ? 700 : 500, whiteSpace: "nowrap",
                 }}>{wide ? scope.label : (scope.shortLabel ?? scope.label)}<HoverTip>{scope.title}</HoverTip></button>;
             })}
@@ -256,22 +256,23 @@ export function TextCardDock(props: TextCardDockProps) {
           </button>
           {/* V17: right of the undo button, always there; faded and off while nothing was changed. */}
           <button type="button" className="lv-dock-ghost lv-tip-host" data-testid="text-dock-reset" onClick={props.onReset} disabled={!props.resetEnabled}
-            style={{ ...ghostButton, padding: "0 10px", color: "#a5b2c6", opacity: props.resetEnabled ? 1 : 0.4 }}>{"最初から"}<HoverTip>最初の音に戻す</HoverTip></button>
+            style={{ ...ghostButton, padding: "0 10px", color: "var(--lv-text-muted)", opacity: props.resetEnabled ? 1 : 0.4 }}>{"最初から"}<HoverTip>最初の音に戻す</HoverTip></button>
         </div>}
         <span style={{ flex: 1 }} />
         {rest ? null : <>
-          <button type="button" aria-pressed={midiOn} data-testid="text-dock-midi" onClick={props.onToggleMidi} style={{
+          <button type="button" aria-pressed={midiOn} data-testid="text-dock-midi" onClick={props.onToggleMidi}
+            disabled={props.midiInputBusy} className={props.midiInputBusy ? "lv-tip-host" : undefined} style={{
             display: "flex", alignItems: "center", gap: 7, height: 32, padding: "0 10px", borderRadius: 8, fontSize: 12, whiteSpace: "nowrap",
-            border: `1px solid ${midiOn ? "#ffd166" : LINE}`, background: midiOn ? "#2a2410" : "transparent", color: midiOn ? "#ffd166" : "#c9d3e2",
-          }}><KeyboardIcon />{wide ? "MIDI 鍵盤で弾いて入れる" : "MIDI で入れる"}<KeyCap>{"M"}</KeyCap></button>
+            border: `1px solid ${midiOn ? "#ffd166" : LINE}`, background: midiOn ? "#2a2410" : "transparent", color: midiOn ? "#ffd166" : "var(--lv-text-secondary)",
+          }}><KeyboardIcon />{wide ? "MIDI 鍵盤で弾いて入れる" : "MIDI で入れる"}<KeyCap>{"M"}</KeyCap>{props.midiInputBusy ? <HoverTip>左側の鍵盤入力を閉じると使えます</HoverTip> : null}</button>
           <button type="button" data-testid="text-dock-play" onClick={props.onPlay} disabled={props.notes.length === 0} style={{
-            display: "flex", alignItems: "center", gap: 7, height: 32, padding: "0 12px", border: "1px solid #42d8c6", borderRadius: 8,
-            background: "#123b3a", color: "#42d8c6", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
+            display: "flex", alignItems: "center", gap: 7, height: 32, padding: "0 12px", border: "1px solid var(--lv-accent)", borderRadius: 8,
+            background: "var(--lv-accent-soft)", color: "var(--lv-accent)", fontSize: 12, fontWeight: 700, whiteSpace: "nowrap",
           }}><svg aria-hidden="true" width="11" height="12" viewBox="0 0 11 12" fill="currentColor"><path d="M1 1v10l9-5z" /></svg>{"鳴らす"}
-            <kbd className="lv-text-kbd" style={{ color: "#42d8c6", borderColor: "rgb(66 216 198 / 45%)" }}>{"Enter"}</kbd></button>
+            <kbd className="lv-text-kbd" style={{ color: "var(--lv-accent)", borderColor: "rgb(66 216 198 / 45%)" }}>{"Enter"}</kbd></button>
         </>}
         <button type="button" className="lv-dock-ghost lv-tip-host" aria-label="閉じる" data-testid="text-dock-close" onClick={props.onClose}
-          style={{ ...ghostButton, width: 28, border: 0, color: "#a5b2c6" }}>
+          style={{ ...ghostButton, width: 28, border: 0, color: "var(--lv-text-muted)" }}>
           <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M2 2l8 8M10 2l-8 8" /></svg>
 
         </button>
@@ -284,21 +285,21 @@ export function TextCardDock(props: TextCardDockProps) {
               <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: midiOn ? "#ffd166" : props.sourceColor }} />
               {midiOn ? "鍵盤から入れています" : props.sourceText}
             </span>
-            <span data-testid="text-dock-notes" style={{ fontFamily: "'Cascadia Mono', Consolas, ui-monospace, monospace", fontSize: 13, color: "#f2f6fc" }}>
+            <span data-testid="text-dock-notes" style={{ fontFamily: "'Cascadia Mono', Consolas, ui-monospace, monospace", fontSize: 13, color: "var(--lv-text)" }}>
               {listed.map(noteName).join(" · ")}
             </span>
             {/* P26 §5: the legend sits at the right end of the 「● 手で直した音」 row; with MIDI on it keeps its place, empty. */}
-            <span data-testid="text-dock-legend" style={{ flex: "none", visibility: midiOn ? "hidden" : undefined, marginLeft: "auto", display: "flex", alignItems: "center", gap: 12, fontSize: 11, color: "#a5b2c6", whiteSpace: "nowrap" }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: "#42d8c6" }} />{"コードの音"}</span>
+            <span data-testid="text-dock-legend" style={{ flex: "none", visibility: midiOn ? "hidden" : undefined, marginLeft: "auto", display: "flex", alignItems: "center", gap: 12, fontSize: 11, color: "var(--lv-text-muted)", whiteSpace: "nowrap" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: "var(--lv-accent)" }} />{"コードの音"}</span>
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: "#8bd7ff" }} />{"テンション"}</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 5, height: 5, border: "1.5px solid #42d8c6", borderRadius: "50%" }} />{"足せる音"}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 5, height: 5, border: "1.5px solid var(--lv-accent)", borderRadius: "50%" }} />{"足せる音"}</span>
               {props.previousName ? <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><span aria-hidden="true" style={{ width: 12, height: 4, background: "#a48bff" }} />{`前の ${props.previousName}`}</span> : null}
             </span>
           </div>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 20, minWidth: 0 }}>
+          <div className="lv-text-dock-controls" style={{ display: "flex", alignItems: "flex-start", gap: 20, minWidth: 0 }}>
             <div data-testid="text-dock-left" style={{ flex: "none", width: keyboardWidth, display: "flex", flexDirection: "column", gap: 6 }}>
               <div aria-label="鳴らす音。押すと足す・外す" data-testid="text-dock-keyboard" style={{
-                position: "relative", width: keyboardWidth, height: 78, borderRadius: 6, overflow: "hidden", background: "#0a1019",
+                position: "relative", width: keyboardWidth, height: 78, borderRadius: 6, overflow: "hidden", background: "var(--hd-key-well)",
                 boxShadow: `0 0 0 1px ${midiOn ? "#ffd166" : "rgb(150 170 195 / 22%)"}`,
               }}>{whites}{blacks}</div>
               {/* P25-16 review 2: the notice sits under the keyboard, so it is not clipped by the right column.
@@ -324,15 +325,15 @@ export function TextCardDock(props: TextCardDockProps) {
                     <button type="button" className="lv-dock-card" aria-pressed={shape.on} data-shape={shape.id} data-direct={shape.direct}
                       onClick={() => props.onShape(shape.id)} style={{
                         opacity: shape.direct ? 1 : 0.55, display: "flex", flexDirection: "column", justifyContent: "space-between", height: 52,
-                        boxSizing: "border-box", padding: "9px 8px 6px", border: `1px solid ${shape.on ? "#42d8c6" : LINE}`, borderRadius: 8,
-                        background: shape.on ? "#123b3a" : "#111b2a", color: "#f2f6fc", textAlign: "left",
+                        boxSizing: "border-box", padding: "9px 8px 6px", border: `1px solid ${shape.on ? "var(--lv-accent)" : LINE}`, borderRadius: 8,
+                        background: shape.on ? "var(--lv-accent-soft)" : "var(--lv-bg-subtle)", color: "var(--lv-text)", textAlign: "left",
                       }}>
                       <span aria-hidden="true" style={{ position: "relative", display: "block", height: 10, borderRadius: 5, background: "rgb(150 170 195 / 13%)" }}>
                         {shape.notes.map((note) => <span key={note} style={{ position: "absolute", top: 2, left: `${pct(note)}%`, width: 6, height: 6, marginLeft: -3,
-                          borderRadius: "50%", background: shape.on ? "#42d8c6" : "#8fa1b8" }} />)}
+                          borderRadius: "50%", background: shape.on ? "var(--lv-accent)" : "#8fa1b8" }} />)}
                       </span>
                       <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: shapeFont, lineHeight: "15px" }}>
-                        <span data-testid="text-dock-shape-name" style={{ flex: 1, whiteSpace: "nowrap", color: shape.on ? "#f2f6fc" : "#c9d3e2" }}>{shape.label}</span>
+                        <span data-testid="text-dock-shape-name" style={{ flex: 1, whiteSpace: "nowrap", color: shape.on ? "var(--lv-text)" : "var(--lv-text-secondary)" }}>{shape.label}</span>
                         {shapeKeys ? <KeyCap>{shape.key}</KeyCap> : null}
                       </span>
                     </button>
@@ -343,14 +344,14 @@ export function TextCardDock(props: TextCardDockProps) {
                 <span style={ROW_LABEL}>{"部品"}</span>
                 <div role="group" aria-label="部品" style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                   <ChipButton label="テンションを足す" chip={props.tension} onColor="#8bd7ff" onBg="#10314a" onClick={props.onTension} testId="text-dock-tension" />
-                  <ChipButton label="広げる" chip={props.spread} onColor="#42d8c6" onBg="#123b3a" onClick={props.onSpread} testId="text-dock-spread" />
+                  <ChipButton label="広げる" chip={props.spread} onColor="var(--lv-accent)" onBg="var(--lv-accent-soft)" onClick={props.onSpread} testId="text-dock-spread" />
                   {props.forms ? <>
-                    <span style={{ marginLeft: 6, fontSize: 11, color: "#7f90aa", whiteSpace: "nowrap" }}>{"並び"}</span>
+                    <span style={{ marginLeft: 6, fontSize: 11, color: "var(--lv-text-muted)", whiteSpace: "nowrap" }}>{"並び"}</span>
                     {props.forms.map((form) => (
                       <button key={form.form} type="button" aria-pressed={form.on} disabled={form.disabled} data-form={form.form}
                         {...(form.title === undefined ? {} : { title: form.title })} onClick={() => props.onForm(form.form)} style={{
-                          width: 30, height: 28, padding: 0, border: `1px solid ${form.on ? "#42d8c6" : LINE}`, borderRadius: 7,
-                          background: form.on ? "#123b3a" : "transparent", color: form.on ? "#42d8c6" : "#a5b2c6", fontSize: 12, fontWeight: 700,
+                          width: 30, height: 28, padding: 0, border: `1px solid ${form.on ? "var(--lv-accent)" : LINE}`, borderRadius: 7,
+                          background: form.on ? "var(--lv-accent-soft)" : "transparent", color: form.on ? "var(--lv-accent)" : "var(--lv-text-muted)", fontSize: 12, fontWeight: 700,
                           opacity: form.disabled ? 0.4 : 1,
                         }}>{form.form}</button>
                     ))}
@@ -401,16 +402,16 @@ function ChipButton({ label, chip, onColor, onBg, onClick, testId }: {
   return <button type="button" className="lv-dock-ghost" aria-pressed={chip.on} disabled={chip.disabled}  data-testid={testId}
     onClick={onClick} style={{
       height: 28, padding: "0 12px", border: `1px solid ${chip.on ? onColor : LINE}`, borderRadius: 14, background: chip.on ? onBg : "transparent",
-      color: chip.on ? onColor : "#c9d3e2", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", opacity: chip.disabled ? 0.45 : 1,
+      color: chip.on ? onColor : "var(--lv-text-secondary)", fontSize: 12, fontWeight: 600, whiteSpace: "nowrap", opacity: chip.disabled ? 0.45 : 1,
       display: "flex", alignItems: "center", gap: 7,
-    }}>{label}<span style={{ fontSize: 11, fontWeight: 700, color: chip.on ? onColor : "#7f90aa" }}>{chip.sub}</span></button>;
+    }}>{label}<span style={{ fontSize: 11, fontWeight: 700, color: chip.on ? onColor : "var(--lv-text-muted)" }}>{chip.sub}</span></button>;
 }
 
 /** C1: the one line shown when cards exist but none is chosen. */
 export function TextCardDockClosed() {
   return <div data-testid="text-card-dock-closed" style={{
     flex: "none", display: "flex", alignItems: "center", gap: 10, height: 44, padding: "0 16px", borderTop: `1px solid ${LINE_SOFT}`,
-    background: "#0d1522", fontSize: 12, color: "#a5b2c6",
+    background: "var(--lv-surface)", fontSize: 12, color: "var(--lv-text-muted)",
   }}>
     <svg aria-hidden="true" width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="1.4">
       <rect x="1" y="1" width="14" height="10" rx="1.5" /><path d="M5 1v6M8 1v6M11 1v6" /></svg>

@@ -36,9 +36,74 @@ test("offers honest retry and selected validated-backup recovery controls", asyn
 test("shows future-version as read-only without restore or Start Fresh actions", async () => {
   const container = document.createElement("div"); document.body.append(container); root = createRoot(container);
   await act(async () => root?.render(
-    <PracticeRecoveryPanel backups={[]} error="Practice fileVersion 2 is newer." onRetry={async () => undefined} readOnly />,
+    <PracticeRecoveryPanel
+      backups={[{ name: "practice-20260802-123456-000000.json", revision: 7, token: `sha256-${"a".repeat(64)}` }]}
+      error="Practice fileVersion 2 is newer."
+      onRetry={async () => undefined} onRestore={async () => undefined} onStartFresh={async () => undefined} readOnly />,
   ));
   expect(container.textContent).toContain("元のファイルは置き換えも非表示もしません");
-  expect(container.textContent).not.toContain("を復元");
+  expect(container.querySelector("button[aria-label*='に戻す']")).toBeNull();
   expect(container.textContent).not.toContain("新しく始める");
+  expect(container.textContent).toContain("もう一度読み込む");
+});
+
+test("puts a rejected restore in the backup section without changing the explicit choices", async () => {
+  const name = "practice-20260802-123456-000000.json";
+  const restore = vi.fn(async (_name: string) => undefined).mockRejectedValueOnce(new Error("test write denied"));
+  const retry = vi.fn(async () => undefined);
+  const startFresh = vi.fn(async () => undefined);
+  const container = document.createElement("div"); document.body.append(container); root = createRoot(container);
+  await act(async () => root?.render(
+    <PracticeRecoveryPanel backups={[{ name, revision: 7, token: `sha256-${"a".repeat(64)}` }]}
+      error="could not read" onRestore={restore} onRetry={retry} onStartFresh={startFresh} />,
+  ));
+  const box = container.querySelector(".bass-recovery-page")!;
+  const backup = box.querySelector<HTMLButtonElement>('button[aria-label="バックアップ r7 に戻す"]')!;
+  const reload = [...box.querySelectorAll("button")].find((button) => button.textContent === "もう一度読み込む")!;
+  expect(box.querySelector('[role="alert"]')).toBeNull();
+  await act(async () => backup.click());
+
+  const alert = box.querySelector('[role="alert"]')!;
+  expect(box.getAttribute("data-restore-failed")).toBe("true");
+  expect(alert.textContent).toBe("練習データを復旧できませんでした。");
+  expect(alert.nextElementSibling?.contains(backup)).toBe(true);
+  expect(backup.disabled).toBe(false);
+  expect(reload.disabled).toBe(false);
+  const details = box.querySelector("details")!;
+  expect(details.open).toBe(false);
+  expect(details.querySelector("p")?.textContent).toBe("test write denied");
+  expect(restore.mock.calls).toEqual([[name]]);
+  expect(retry).not.toHaveBeenCalled();
+  expect(startFresh).not.toHaveBeenCalled();
+
+  await act(async () => backup.click());
+  expect(restore.mock.calls).toEqual([[name], [name]]);
+  expect(box.querySelector('[role="alert"]')).toBeNull();
+  expect(box.hasAttribute("data-restore-failed")).toBe(false);
+  await act(async () => reload.click());
+  expect(retry).toHaveBeenCalledOnce();
+  expect(startFresh).not.toHaveBeenCalled();
+});
+
+
+test("an explicit deferred retry keeps its recovery sheet, not previous diagnostics or actionable retries", async () => {
+  let finish!: () => void;
+  const retry = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+  const container = document.createElement("div"); document.body.append(container); root = createRoot(container);
+  await act(async () => root?.render(
+    <PracticeRecoveryPanel
+      backups={[{ name: "practice-20260802-123456-000000.json", revision: 1, token: `sha256-${"a".repeat(64)}` }]}
+      error="prior synthetic diagnostic" onRetry={retry} onRestore={async () => undefined} onStartFresh={async () => undefined} />,
+  ));
+  const open = [...container.querySelectorAll("button")].find(x => x.textContent === "もう一度読み込む")!;
+  expect(container.querySelector("details p")?.textContent).toBe("prior synthetic diagnostic");
+  await act(async () => open.click());
+  expect(container.querySelector(".bass-recovery-page")?.getAttribute("data-reloading")).toBe("true");
+  expect(container.querySelector("h2")?.textContent).toBe("練習の記録を読み込めませんでした");
+  expect(container.querySelector('[role="status"]')?.textContent).toBe("再読み込み中…");
+  expect(container.querySelector("button")).toBeNull();
+  expect(container.querySelector("details")).toBeNull();
+  expect(retry).toHaveBeenCalledOnce();
+  await act(async () => finish());
+  expect([...container.querySelectorAll("button")].some(x => x.textContent === "もう一度読み込む")).toBe(true);
 });

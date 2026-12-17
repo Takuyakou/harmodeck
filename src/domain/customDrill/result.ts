@@ -135,7 +135,7 @@ export function resultSentence(result: DrillLapResult, slotsPerBeat: SlotsPerBea
 
 const pct = (ratio: number) => Math.floor(ratio * 100);
 
-/** The six tiles under the band, in the mock's order. */
+/** The tiles under the band, with both timing and hand-gap measures when available. */
 export function resultTiles(result: DrillLapResult, kind: DrillKind): ResultTile[] {
   const tiles: ResultTile[] = [
     { title: "打点", value: `${pct(result.timingRatio)}%`, note: `合った ${result.inWindow} / ${result.targets}`, bad: result.timingRatio < DRILL_RULES.timingPassRatio },
@@ -153,6 +153,7 @@ export function resultTiles(result: DrillLapResult, kind: DrillKind): ResultTile
     const gap = Math.round(result.handGapMs);
     const gapNote = Math.abs(gap) <= 10 ? "ほぼ同時" : gap > 10 ? "右手が左手より遅い" : "右手が左手より早い";
     tiles.push({ title: "左右の差", value: `右 ${signedMs(result.handGapMs)}ms`, note: gapNote, bad: Math.abs(gap) > DRILL_RULES.justMs });
+    tiles.push({ title: "ぴったり", value: `${result.just} 回`, note: `±${DRILL_RULES.justMs} ms 以内`, bad: false });
   } else {
     tiles.push({ title: "ぴったり", value: `${result.just}`, note: `±${DRILL_RULES.justMs}ms 以内で打った数`, bad: false });
   }

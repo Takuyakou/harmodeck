@@ -67,8 +67,8 @@ afterEach(() => {
 const button = (label: string) => container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 
 describe("TitleBar", () => {
-  it("draws the brand, search and window buttons with drag regions only on empty areas", async () => {
-    await act(async () => root.render(<TitleBar onSearch={vi.fn()} />));
+  it("draws the brand and window buttons with drag regions only on empty areas", async () => {
+    await act(async () => root.render(<TitleBar />));
     const bar = container.querySelector("[data-titlebar]")!;
     expect(bar.hasAttribute("data-tauri-drag-region")).toBe(true);
     expect(bar.textContent).toContain("HarmoDeck");
@@ -83,7 +83,7 @@ describe("TitleBar", () => {
 
   it("shows the restore icon while maximized", async () => {
     tauri.isMaximized.mockResolvedValue(true);
-    await act(async () => root.render(<TitleBar onSearch={vi.fn()} />));
+    await act(async () => root.render(<TitleBar />));
     expect(button("元に戻す").dataset.titlebarMaximize).toBe("restore");
     tauri.isMaximized.mockResolvedValue(false);
   });
@@ -92,7 +92,7 @@ describe("TitleBar", () => {
     const flush = vi.fn(async () => { throw new Error("disk full"); });
     const store = { getState: () => ({ unsaved: true, flush }) as unknown as VaultStoreState } as StoreApi<VaultStoreState>;
     await registerTauriCloseGuard(store);
-    await act(async () => root.render(<TitleBar onSearch={vi.fn()} />));
+    await act(async () => root.render(<TitleBar />));
 
     await act(async () => button("閉じる").click());
 
@@ -104,11 +104,11 @@ describe("TitleBar", () => {
 
   it("keeps the same look in the browser but disables the window buttons", async () => {
     tauri.isTauri.mockReturnValue(false);
-    await act(async () => root.render(<TitleBar onSearch={vi.fn()} />));
+    await act(async () => root.render(<TitleBar />));
     for (const label of ["最小化", "最大化", "閉じる"]) {
       expect(button(label).disabled).toBe(true);
     }
-    expect(container.querySelector<HTMLButtonElement>("[data-titlebar-search]")?.disabled).toBe(false);
+    expect(container.querySelector("[data-titlebar-search]")).toBeNull();
   });
 });
 

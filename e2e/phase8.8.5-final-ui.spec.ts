@@ -12,7 +12,7 @@ test("Final Capture empty and populated states follow the single-toolbar contrac
   await expect(header).not.toContainText("MIDIやテキストからコード進行を採集");
   await expect(header.getByTestId("capture-input-mode")).toHaveCount(1);
   // P8.9-08 / V410-01: icon-only; the name is in the shared hover chip.
-  await expect(header.getByTestId("global-metronome").locator(".lv-tip")).toHaveAttribute("data-tip", /メトロノーム/);
+  await expect(header.getByTestId("global-metronome").locator(".lv-tip")).toHaveAttribute("data-tip", /クリック音/);
   await page.getByTestId("capture-input-mode").getByRole("button", { name: "テキスト" }).click();
   const capture = page.getByTestId("text-progression-capture");
   const toolbar = capture.getByTestId("text-capture-toolbar");
@@ -46,7 +46,8 @@ test("Final Capture empty and populated states follow the single-toolbar contrac
   expect(fontFaces.body).toContain("LV Symbols");
   expect(fontFaces.body).toContain("Inter");
   expect(fontFaces.body).toContain("Noto Sans JP");
-  expect(fontFaces.body).not.toContain("IBM Plex Sans JP");
+  // V5.0-REL: the renamed IBM Plex Sans JP subset (OFL Reserved Font Name "Plex").
+  expect(fontFaces.body).toContain("HarmoDeck Sans JP");
   await capture.getByTestId("text-progression-input").fill("| Cmaj7 Dm7 | G7 Cmaj7 |");
   await expect(capture.getByTestId("text-progression-save")).toBeEnabled();
   await expect(capture.getByTestId("text-preview-band")).toHaveCount(4);
@@ -102,7 +103,7 @@ test("Final Capture keeps transport states, BPM provenance and offline font acce
   const metro = page.getByTestId("global-metronome");
   await metro.click();
   await expect(metro).toHaveAttribute("aria-pressed", "true");
-  await expect(metro.locator(".lv-tip")).toHaveAttribute("data-tip", "練習中メトロノーム音を再生します ON");
+  await expect(metro.locator(".lv-tip")).toHaveAttribute("data-tip", "今日のループ・練習中にクリック音を再生します ON");
   const audit = await new AxeBuilder({ page: page as never }).include("[data-testid='text-progression-capture']").analyze();
   expect(audit.violations.filter(item => item.impact === "critical" || item.impact === "serious")).toEqual([]);
 });

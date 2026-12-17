@@ -1,0 +1,362 @@
+/* The adopted Lab map is a shelf of shallow warmup entries above its real track grid. */
+.dojo.hl.hl-map-r6 {
+  width: min(100%, 1516px);
+  min-height: 100%;
+  height: auto;
+  margin-inline: auto;
+  padding: 9px clamp(12px, 3.05vw, 44px) 14px;
+  gap: 8px;
+}
+.dojo.hl-map-r6 .hl-map-head {
+  position: static;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0 0 6px;
+  gap: 6px 12px;
+}
+.dojo.hl-map-r6 .hl-map-title { display: flex; align-items: center; gap: 9px; flex: 1 1 230px; }
+.dojo.hl-map-r6 .hl-map-title .keys-studio-cover { display: block; width: clamp(46px, 5vw, 67px); height: auto; flex: none; }
+.dojo.hl-map-r6 .hl-map-title h1 { font-size: clamp(18px, 2vw, 27px); margin: 0; }
+.dojo.hl-map-r6 .hl-map-title p { color: var(--lv-text-secondary); }
+.dojo.hl-map-r6 .hl-map-head .hl-map-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.dojo.hl-map-r6 .hl-map-head .hl-pill {
+  min-height: 26px;
+  border-radius: 3px;
+  padding: 3px 6px;
+  background: transparent;
+  color: var(--lv-text-secondary);
+  border-color: var(--lv-border);
+}
+.dojo.hl-map-r6 .hl-map-head .hl-map-start { color: var(--lv-accent); border-color: var(--lv-accent); }
+.dojo.hl-map-r6 .hl-map-r6-warmup-total { color: var(--lv-text-secondary); white-space: nowrap; font-size: 11px; }
+.dojo.hl-map-r6 .hl-map-body { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+.dojo.hl-map-r6 .hl-map-rail {
+  position: static; order: -1;
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: start;
+  gap: clamp(6px, 1.2vw, 18px);
+}
+.dojo.hl-map-r6 .hl-map-progress { display: none; } /* All per-track totals are already on their respective headers. */
+.dojo.hl-map-r6 .hl-warmup-card {
+  border: 0; border-block-start: 1px solid var(--lv-border-strong);
+  border-radius: 0; box-shadow: none;
+  background: transparent; padding: 5px 2px;
+  min-width: 0;
+}
+.dojo.hl-map-r6 .hl-warmup-card:hover { background: var(--lv-well-hover); }
+.dojo.hl-map-r6 .hl-warmup-inner { gap: 4px; }
+.dojo.hl-map-r6 .hl-warmup-head { align-items: center; gap: 3px; }
+.dojo.hl-map-r6 .hl-warmup-kicker { gap: 3px 6px; min-height: 0; }
+.dojo.hl-map-r6 .hl-warmup-kicker b { color: var(--lv-accent); font: 700 17px/1 var(--lv-font-display,serif); }
+.dojo.hl-map-r6 .hl-warmup-today { flex: 0 1 auto; }
+.dojo.hl-map-r6 .hl-warmup-today b { font-size: clamp(10px,1.1vw,14px); white-space: normal; }
+.dojo.hl-map-r6 .hl-warmup-clear { color: var(--lv-text-secondary); }
+.dojo.hl-map-r6 .hl-warmup-card h2 { color: var(--lv-text); font-size: clamp(12px,1.25vw,17px); }
+.dojo.hl-map-r6 .hl-warmup-card h2::before { display: none; }
+.dojo.hl-map-r6 .hl-warmup-card p:not(.hl-legend) { min-height: 2.75em; color: var(--lv-text-secondary); font-size: clamp(10px,1.1vw,13px); line-height: 1.4; }
+.dojo.hl-map-r6 .hl-map-warmup-details { pointer-events: auto; min-width: 0; }
+.dojo.hl-map-r6 .hl-map-warmup-details summary {
+  width: max-content; max-width: 100%; min-height: 24px; display: flex; align-items: center;
+  gap: 4px; cursor: pointer; color: var(--lv-text); font-size: 11px;
+}
+.dojo.hl-map-r6 .hl-map-warmup-details summary::after { content: "›"; color: var(--lv-text-secondary); }
+.dojo.hl-map-r6 .hl-map-warmup-details[open] summary::after { transform: rotate(90deg); }
+.dojo.hl-map-r6 .hl-map-warmup-details summary:focus-visible { outline: 2px solid var(--lv-focus); outline-offset: -1px; }
+.dojo.hl-map-r6 .hl-map-warmup-keys .hl-cof-strip { margin: 0; }
+.dojo.hl-map-r6 .hl-map-warmup-keys .hl-legend { color: var(--lv-text-secondary); }
+/* Overview shows all four tracks/real counts; selected tracks add their teaching explanation. */
+.dojo.hl-map-r6 .hl-map-tracks { display: grid; gap: 5px; }
+.dojo.hl-map-r6 .hl-map-track-list { min-width: 0; display: grid; gap: 8px; }
+.dojo.hl-map-r6 .hl-map-track-list[data-overview="true"] { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.dojo.hl-map-r6 .hl-map-track { padding: 0; min-width: 0; border: 0; border-block-start: 1px solid var(--lv-border); border-radius: 0; background: transparent; }
+.dojo.hl-map-r6 .hl-map-track-head { margin: 0; padding: 3px 0; gap: 4px 8px; min-width: 0; }
+.dojo.hl-map-r6 .hl-map-track-head .hl-track-name { font-size: 13px; color: var(--lv-text); }
+.dojo.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-map-track-head .hl-track-meta { display: none; }
+.dojo.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-track-progress { margin-inline-start: 0; }
+.dojo.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-track-progress .hl-bar { display: none; }
+.dojo.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-track-grid { grid-template-columns: minmax(0,1fr); gap: 0; }
+.dojo.hl-map-r6 .hl-track-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px 16px; }
+.dojo.hl-map-r6 .hl-unit-card {
+  min-width: 0; min-height: 0; height: auto; padding: 4px 0;
+  gap: 3px; border: 0; border-bottom: 1px solid var(--lv-border); border-radius: 0;
+  box-shadow: none; background: transparent; color: var(--lv-text);
+}
+.dojo.hl-map-r6 .hl-unit-card:is(:hover,:focus-visible) { background: var(--lv-well-hover); }
+/* Keep completion visible under the shared hover ring in every skin. */
+:root[data-app-skin] .dojo.hl-map-r6 .hl-unit-card[data-status="mastered"] {
+  background: var(--lv-success-soft);
+}
+.dojo.hl-map-r6 .hl-unit-card-head .hl-unit-num { color: var(--lv-text-secondary); }
+.dojo.hl-map-r6 .hl-unit-card-title { font-size: clamp(11px,1.15vw,15px); line-height: 1.35; color: var(--lv-text); }
+.dojo.hl-map-r6 .hl-unit-card-summary, .dojo.hl-map-r6 .hl-unit-card-ab { color: var(--lv-text-secondary); min-height: 0; }
+.dojo.hl-map-r6 .hl-unit-card-foot { margin: 0; padding: 0; border: 0; min-height: 0; }
+.dojo.hl-map-r6 .hl-unit-card-foot .hl-bar { display: none; }
+.dojo.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card-keys { display: none; }
+.dojo.hl-map-r6 .hl-map-foot { margin: 0; font-size: 11px; }
+@media (max-width: 900px) {
+  .dojo.hl-map-r6 .hl-map-head .hl-map-pills { gap: 3px; }
+  .dojo.hl-map-r6 .hl-map-r6-warmup-total { display: none; }
+  .dojo.hl-map-r6 .hl-map-track-list[data-overview="true"] { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .dojo.hl-map-r6 .hl-map-head .hl-pill { min-height: 23px; font-size: 11px; }
+}
+@media (max-width: 680px) {
+  .dojo.hl-map-r6 .hl-map-rail, .dojo.hl-map-r6 .hl-track-grid { grid-template-columns: minmax(0,1fr); }
+}
+
+@media (min-width: 681px) and (max-width: 900px) and (max-height: 720px) {
+  .dojo.hl.hl-map-r6 { gap: 4px; padding-block: 6px 7px; }
+  .dojo.hl.hl-map-r6 .hl-map-body, .dojo.hl.hl-map-r6 .hl-map-track-list { gap: 4px; }
+  .dojo.hl.hl-map-r6 .hl-map-rail .hl-warmup-card {
+    border-width: 1px 0 0;
+    border-radius: 0;
+    padding: 4px 1px;
+  }
+  .dojo.hl.hl-map-r6 .hl-warmup-inner { gap: 2px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-card p:not(.hl-legend) { min-height: 0; margin-block: 1px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-head { flex-wrap: wrap; gap: 1px 4px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-today { flex: 0 1 auto; margin-inline-start: 0; }
+  .dojo.hl.hl-map-r6 .hl-warmup-today b { white-space: nowrap; }
+  .dojo.hl.hl-map-r6 .hl-map-warmup-details summary { min-height: 21px; }
+  .dojo.hl.hl-map-r6 .hl-track-grid { gap: 3px 13px; }
+  .dojo.hl.hl-map-r6 .hl-unit-card { padding-block: 3px; gap: 2px; }
+}
+
+@media (min-width:681px) and (max-width:900px) and (max-height:720px) {
+  .dojo.hl.hl-map-r6 { gap:3px; padding-bottom:4px; }
+  .dojo.hl.hl-map-r6 .hl-map-rail .hl-warmup-card { padding:2px 1px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-head { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-kicker { min-width:0; gap:2px 4px; font-size:10.5px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-kicker b { font-size:16px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-kicker .hl-warmup-clear { padding-inline:4px; line-height:15px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-today { gap:0; text-align:right; }
+  .dojo.hl.hl-map-r6 .hl-warmup-today b { white-space:normal; }
+  .dojo.hl.hl-map-r6 .hl-map-body, .dojo.hl.hl-map-r6 .hl-map-track-list { gap:3px; }
+  .dojo.hl.hl-map-r6 .hl-map-tracks { gap:3px; }
+}
+
+/* All tracks is a separate overview state. Keep all four real groups in the
+   viewport at the product minimum; selecting a track reveals its longer copy. */
+@media (min-width:681px) and (max-width:900px) and (max-height:720px) {
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:6px;
+  }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-map-track-head {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    min-width:0;
+    gap:1px 3px;
+    padding-block:2px;
+  }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-track-name {
+    font-size:11px;
+    line-height:1.25;
+  }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-track-progress {
+    grid-column:1/-1; justify-self:start; font-size:10px;
+  }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card { padding-block:1px; gap:1px; }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-state { padding-inline:3px; }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card-title { line-height:1.2; }
+}
+
+/* The legacy overview sets a 106px card minimum. At the compact Paper
+   viewport it produces large blank rows; title below status/count fits all
+   real rows without removing their status, count or full accessible text. */
+@media (min-width:681px) and (max-width:900px) and (max-height:720px) {
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] { align-items:start; }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-track-grid { grid-auto-rows:max-content; align-content:start; }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card {
+    display:grid;
+    min-height:38px;
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"head foot" "title title";
+    align-content:center;
+    align-items:center;
+    gap:0 2px;
+  }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card-head { grid-area:head; min-width:0; gap:1px; }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card-foot { grid-area:foot; font-size:10px; }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card-title { grid-area:title; font-size:11px; line-height:1.21; }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] :is(.hl-unit-num,.hl-unit-state) { font-size:10px; }
+  .dojo.hl.hl-map-r6 .hl-warmup-head { padding-inline-end:3px; }
+}
+
+
+/* The same 19-card overview must fit at actual desktop height too. Keep
+   larger typography than the supported minimum and never stretch a short
+   track to the seven-row track's height. Scoped to All, not Track 1. */
+@media (min-width:901px) {
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] { align-items:start; }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-track-grid {
+    align-content:start; grid-auto-rows:max-content; gap:4px;
+  }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card {
+    min-height:clamp(42px,6.55vh,66px); padding-block:3px; gap:1px; justify-content:center;
+  }
+  .dojo.hl.hl-map-r6 .hl-map-track-list[data-overview="true"] .hl-unit-card-title {
+    font-size:clamp(12px,1.04vw,15px); line-height:1.2;
+  }
+}
+
+
+/* The genuine history failure stays below the existing cover and leaves the stored record intact. */
+.hl-map-r6 .hl-map-recovery {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding-block: 12px 8px;
+}
+.hl-map-recovery h2 { margin: 0; font-size: 15px; font-weight: 750; color: var(--lv-text); }
+.hl-map-recovery p { margin: 2px 0 0; color: var(--lv-text-secondary); font-size: 12px; }
+.hl-map-r6 .hl-map-recovery button {
+  padding: 4px 9px;
+  min-height: 28px;
+  border: 1px solid var(--lv-border-strong);
+  color: var(--lv-text);
+  background: var(--lv-surface);
+  border-radius: 4px;
+  font-size: 11px;
+}
+.hl-map-r6 .hl-map-recovery button:focus-visible { outline: 2px solid var(--lv-focus); outline-offset: 2px; }
+
+/* The Lab's own history uses Paper ink/surfaces without changing ResumeBand on other screens. */
+:root[data-app-skin="paper"] .hl-map-r6 .hl-map-today {
+  border-color: color-mix(in srgb, var(--lv-warning) 40%, var(--lv-border));
+  background: var(--lv-warning-soft);
+}
+:root[data-app-skin="paper"] .hl-map-r6 .hl-map-today b { color: var(--lv-warning); }
+:root[data-app-skin="paper"] .hl-map-r6 .lv-resume-band {
+  border-color: var(--lv-border);
+  background: var(--lv-surface);
+}
+:root[data-app-skin="paper"] .hl-map-r6 .lv-resume-band:is(:hover, :focus-within) {
+  border-color: var(--lv-accent);
+  background: var(--lv-accent-soft);
+  box-shadow: none;
+  transform: none;
+}
+:root[data-app-skin="paper"] .hl-map-r6 .lv-resume-band::before,
+:root[data-app-skin="paper"] .hl-map-r6 .lv-resume-band-rule { background: var(--lv-border-strong); }
+:root[data-app-skin="paper"] .hl-map-r6 .lv-resume-band-title { color: var(--lv-text); }
+:root[data-app-skin="paper"] .hl-map-r6 :is(.lv-resume-band-tag, .lv-resume-band-when) { color: var(--lv-text-secondary); }
+:root[data-app-skin="paper"] .hl-map-r6 .lv-resume-band-label { color: var(--lv-accent); }
+:root[data-app-skin="paper"] .hl-map-r6 .lv-resume-band-mark {
+  border-color: var(--lv-border);
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent);
+}
+/* At a short window, when both history sections exist, place them in one row.
+   Each action, progression title, status and helpful explanation remains available. */
+@media (min-width: 700px) and (max-width: 900px) and (max-height: 720px) {
+  :root[data-app-skin="paper"] .dojo.hl-map-r6:has(> .lv-resume-band):has(> .hl-map-today) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    column-gap: 8px;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .lv-resume-band):has(> .hl-map-today) > * { grid-column: 1 / -1; }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) > .lv-resume-band {
+    grid-column: 1;
+    display: grid;
+    height: auto;
+    min-height: 0;
+    grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
+    grid-template-areas: "mark main main action" "mark tags when when";
+    gap: 2px 5px;
+    padding: 4px 7px;
+    border-radius: 7px;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .lv-resume-band) > .hl-map-today {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px 7px;
+    min-width: 0;
+    padding: 4px 7px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .lv-resume-band) .hl-map-today .hl-muted {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 11.5px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .lv-resume-band) .hl-map-today .hl-primary {
+    grid-column: 3;
+    grid-row: 1;
+    min-height: 26px;
+    padding: 2px 9px;
+    white-space: nowrap;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-mark {
+    grid-area: mark;
+    width: 23px;
+    height: 25px;
+    border-radius: 5px;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-main {
+    grid-area: main;
+    min-width: 0;
+    gap: 4px;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-label { letter-spacing: 0; }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-title {
+    font-size: 12px;
+    line-height: 1.25;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-tags {
+    grid-area: tags;
+    overflow: visible;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-tag {
+    height: auto;
+    padding-inline: 4px;
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-rule { display: none; }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-when {
+    grid-area: when;
+    font-size: 11.5px;
+    white-space: normal;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-action { grid-area: action; }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-band-action .lv-resume-go {
+    height: 26px;
+    min-height: 26px;
+    padding-inline: 7px;
+    font-size: 11px;
+    border-radius: 5px;
+  }
+  :root[data-app-skin="paper"] .hl-map-r6:has(> .hl-map-today) .lv-resume-go .lv-resume-go-key {
+    margin-inline-start: 4px;
+    padding-inline: 3px;
+    line-height: 14px;
+  }
+
+  :root[data-app-skin="paper"] .dojo.hl-map-r6:has(> .lv-resume-band):has(> .hl-map-today) .hl-warmup-card h2 { margin-block: 0; }
+  :root[data-app-skin="paper"] .dojo.hl-map-r6:has(> .lv-resume-band):has(> .hl-map-today) .hl-map-track-list:not([data-overview]) .hl-unit-card {
+    padding-block: 1px;
+    gap: 1px;
+  }
+  :root[data-app-skin="paper"] .dojo.hl-map-r6:has(> .lv-resume-band):has(> .hl-map-today) .hl-map-track-list:not([data-overview]) .hl-unit-state {
+    padding-block: 0;
+    line-height: 16px;
+  }
+  :root[data-app-skin="paper"] .dojo.hl-map-r6:has(> .lv-resume-band):has(> .hl-map-today) .hl-map-track-list:not([data-overview]) .hl-unit-card-summary {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  :root[data-app-skin="paper"] .dojo.hl-map-r6:has(> .lv-resume-band):has(> .hl-map-today) .hl-map-track-list:not([data-overview]) .hl-unit-card-ab-tag { line-height: 14px; }
+  :root[data-app-skin="paper"] .dojo.hl-map-r6:has(> .lv-resume-band):has(> .hl-map-today) .hl-map-track-list:not([data-overview]) .hl-unit-card-foot { line-height: 1.25; }
+}

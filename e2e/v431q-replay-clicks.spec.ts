@@ -204,8 +204,8 @@ test("V431q A: ▶/■/▶ clicks nothing, home today loop", async ({ page }) =>
     await expect(page.getByTestId("home-today-loop")).toBeVisible({ timeout: 30_000 });
     const metronome = page.getByTestId("global-metronome");
     if (await metronome.getAttribute("aria-pressed") === "true") await metronome.click();
-    const play = page.locator('[data-testid="home-today-loop"] button[aria-label="今日のループを再生"]');
-    const stop = page.locator('[data-testid="home-today-loop"] button[aria-label="停止"]').first();
+    const play = page.locator('[data-testid="home-today-loop"] button.lv-home-loop-record[aria-pressed="false"]');
+    const stop = page.locator('[data-testid="home-today-loop"] button[aria-label="一時停止"]').first();
     for (const interval of INTERVALS) {
       for (let trial = 0; trial < TRIALS; trial += 1) {
         // V431-B: record from the silence before the first ▶, through ■ and the next ▶, in one take. A recording
@@ -217,12 +217,12 @@ test("V431q A: ▶/■/▶ clicks nothing, home today loop", async ({ page }) =>
           const taken = await measure(page, async () => {
             await play.click();
             await expect(stop).toBeVisible({ timeout: 5_000 });
-            await stop.click();
+            await stop.press("Escape");
             await page.waitForTimeout(interval);
             await play.click();
           });
           await expect(stop).toBeVisible({ timeout: 5_000 });
-          await stop.click();
+          await stop.press("Escape");
           const head = await page.evaluate(() => window.__lvPcmTap!.raw().slice(0, 1_024).reduce((max, value) => Math.max(max, Math.abs(value)), 0));
           if (taken.quanta.gap !== "") {
             invalid += 1;

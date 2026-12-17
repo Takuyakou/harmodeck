@@ -9,6 +9,20 @@ const at='2026-10-04T00:00:00.000Z';
 const block=(id:string):SavedProgressionBlock=>({id,summaryText:'',memo:'区切り',tags:[],capturedAt:at,analyzerVersion:'synthetic',chords:[{eventId:'c',confidence:1,alternatives:[],warnings:[],bar:1,beat:1,durationBeats:4,chord:{root:0,quality:'maj',tensions:[],label:'C'},voicingMemory:{practiceVoicingOverride:{schemaVersion:1,source:'manual',representation:'simultaneous-voicing',capturedForChordKey:'0:maj:-:-',midiNotes:[48,60,64,67]}}}]});
 const idea=(blocks:SavedProgressionBlock[])=>({id:'i',title:'合成',progressionBlocks:blocks} as SongIdea);
 describe('P12 Vault projection',()=>{
+ it('projects song and section labels separately without replacing shared saved names or keys',()=>{
+  const a={...block('a'),memo:'区切り1（1〜4小節）; 余白のメモ'};
+  const b={...block('b'),memo:'区切り1（1〜4小節）'};
+  const c={...block('c'),memo:undefined};
+  const items=[{...idea([a,b,c]),title:'  夜の合成曲  '},{...idea([block('d')]),id:'untitled',title:'  '}];
+  const before=JSON.stringify(items);
+  const projected=collectVault(items,at).progressions;
+  expect(projected.slice(0,3).map(p=>p.songTitle)).toEqual(['夜の合成曲','夜の合成曲','夜の合成曲']);
+  expect(projected.map(p=>p.savedSectionName)).toEqual(['区切り1（1〜4小節）','区切り1（1〜4小節）','保存進行3','区切り']);
+  expect(projected.map(p=>p.displayName)).toEqual(['区切り1（1〜4小節）','区切り1（1〜4小節）','夜の合成曲・保存進行3','区切り']);
+  expect(projected[3].songTitle).toBeUndefined();
+  expect(new Set(projected.map(p=>p.key)).size).toBe(projected.length);
+  expect(JSON.stringify(items)).toBe(before);
+ });
  it('shows degrees in the original key, preferring the block key, without transposing saved pitches',()=>{const b=block('a'),i=idea([b]);i.key='F major';const projected=collectVault([i],at).progressions[0].chords[0];expect(projected.degree).toBe('V');expect(projected.notes).toEqual([48,60,64,67]);b.detectedKey='D major';expect(collectVault([i],at).progressions[0].chords[0].degree).toBe('♭VII');expect(b.chords[0].chord.root).toBe(0);});
  it('deduplicates identical pitches while retaining different harmonies and occurrences without editing Vault',()=>{const a=block('a'),b=block('b');b.chords[0].chord={root:9,quality:'min7',bass:0,tensions:[],label:'Am7/C'};const ideas=[idea([a,b])],before=JSON.stringify(ideas);const c=collectVault(ideas,at);expect(Object.values(c.voicings)).toHaveLength(1);expect(Object.values(c.voicings)[0].occurrences.map(o=>o.harmony.symbol)).toEqual(['C','C','Am7/C','Am7/C']);expect(JSON.stringify(ideas)).toBe(before);});
  it('keeps a saved block whole instead of splitting it into eight-bar passages',()=>{const b=block('a');b.chords[0].durationBeats=68;const c=collectVault([idea([b])],at);expect(c.progressions).toHaveLength(1);expect(c.progressions[0].chords.reduce((n,c)=>n+c.beats,0)).toBe(68);expect(c.progressions[0].name).toContain('区切り');});

@@ -23,8 +23,9 @@ import { buildMetricsRecord, type CorrectionMetricsSession } from "../../domain/
 import { appendCorrectionMetrics } from "../../storage/correctionMetricsStorage";
 import { registerClosePreparation } from "../../store/closePreparation";
 import { beatsPerBar as beatsPerBarFor } from "../../domain/midi/timing";
+import { displayKey } from "../../domain/displayLabels";
 import type { ChordSymbol, ChordTimelineItem, ProgressionBlockCandidate } from "../../domain/types";
-import { cardsInRange, type SaveProblem, type SaveRange } from "../../domain/correction/saveCandidate";
+import { buildSaveCandidate, cardsInRange, type SaveProblem, type SaveRange } from "../../domain/correction/saveCandidate";
 import { registerCloseBlocker } from "../../store/closeBlocker";
 import { wholeSongRange } from "../../domain/correction/sectionSave";
 import type { SaveKind } from "../../domain/correction/metrics";
@@ -36,12 +37,15 @@ import { preferredScrollBehavior } from "../../ui/motion";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { QuickChordEditor } from "../progression-editing/QuickChordEditor";
 import { CorrectionInspector } from "./CorrectionInspector";
+import { CorrectionCandidateDialog } from "./CorrectionCandidateDialog";
 import { CardContextMenu, BarContextMenu } from "./CardContextMenu";
-import { NoSaveRange, RecommendedRanges, rangeKey, useRecommendedOpen, WorkspaceSaveForm, type WorkspaceSaveActions } from "./WorkspaceSaveForm";
+import { NoSaveRange, RecommendedRanges, rangeKey, useRecommendedOpen, WorkspaceSaveForm, type WorkspaceLeaveSave, type WorkspaceSaveActions } from "./WorkspaceSaveForm";
 import { PianoRoll, ROW_PX } from "./PianoRoll";
 import { ChordCard } from "./ChordCard";
 import { cardHarmony } from "./cardHarmony";
 import { HoverTip, Popover, SegmentedControl } from "../ui";
+import { TruncText } from "../ui/TruncText";
+import { ProgressionArtwork } from "../ProgressionArtwork";
 import { PlaybackRow } from "../PlaybackRow";
 import { bestInitialCardZoom, cardSize, overlaps, playheadBeatFromElapsed, visibleBeatRange } from "./workspaceGeometry";
 import { useAudibleElapsed } from "../../audio/useAudibleElapsed";
@@ -50,6 +54,8 @@ import { useCardPreviewSound } from "../useCardPreviewSound";
 import { CardPreviewSoundSwitch } from "../CardPreviewSoundSwitch";
 import { getLegendVisible, setLegendVisible as storeLegendVisible } from "../../storage/workspaceLegendSettings";
 import { usedNotes, guardProgressionNotes, replaceProgressionName, changedProgressionCards, progressionChanges, deleteProgressionCard, resetProgressionCard, progressionStartCard, restoreProgressionStartCard, startNameWouldRestoreStart } from "../../domain/progressionWorkspace/progressionWorkspace";
+import { insertProgressionChord, progressionInsertionKeepsLength, progressionInsertionLimit, reorderProgressionChords } from "../../domain/progressionWorkspace/structureEdits";
+import { ProgressionInsertDialog } from "./ProgressionInsertDialog";
 import { getAlignProgressionNotes, setAlignProgressionNotes } from "../../storage/progressionWorkspaceSettings";
 import { UNSAVED_TITLE, unsavedMessage } from "./unsavedText";
 import { TempoField } from "./CorrectionTempoField";
@@ -102,6 +108,7 @@ export interface CorrectionWorkspaceProps {
   blockCandidates: readonly ProgressionBlockCandidate[];
   /** Operations not yet saved (0 = nothing to lose); the leave guard and its text use it. */
   onDirtyChange?: (unsavedCount: number) => void;
+  leaveSave?: WorkspaceLeaveSave;
   /** The MIDI has no tempo of its own (P10.1 §12.1). */
   tempoMissing?: boolean;
   /** P23-14: the key the cards' degrees and role colours are read in. Without it none are drawn. */
@@ -188,21 +195,33 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   const [melodyLine, setMelodyLine] = useState<number>();
   // P10.3 §1: deciding and dropping the save range is said to screen readers only.
   const [announcement, setAnnouncement] = useState("");
-  const [zoom, setZoom] = useState<Zoom>(() => progression ? (durationBars<=8?"8":"16") : totalBars <= 16 ? "all" : "16");
+  const [zoom, setZoom] = useState<Zoom>(() => {
+    if (!progression) return totalBars <= 16 ? "all" : "16";
+    // Start a long saved chart where the qualities remain readable. The user
+    // can still pick 16 or 全体; a resize never overrides that selection.
+    if (durationBars > 8 && typeof window !== "undefined" && window.matchMedia?.("(max-width: 899px)").matches) return "4";
+    return "8";
+  });
   const [customPx, setCustomPx] = useState(24);
   const [viewportWidth, setViewportWidth] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
   const [follow, setFollow] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const [closedSuggestions, setClosedSuggestions] = useState<ReadonlySet<string>>(() => new Set());
+  const suggestion = progression ? undefined : present.suggestions.find((entry) => !closedSuggestions.has(entry.kind));
   const [confirm, setConfirm] = useState<"runs" | "same-fix" | "restart">();
   const [nameEditor, setNameEditor] = useState<{ cardId: string; anchor: HTMLElement }>();
   const [rename, setRename] = useState<{ cardId: string; before: string }>();
+  const [candidateDialog, setCandidateDialog] = useState<{ cardId: string; choices: readonly ChordSymbol[] }>();
   const [boundaryTip, setBoundaryTip] = useState<{ x: number; text: string }>();
   const boundaryDrag = useRef<{ leftId: string; pointerId: number; result?: EditResult }>();
   const [segmentsOpen, setSegmentsOpen] = useState(() => typeof window === "undefined" || !window.matchMedia?.("(max-width: 959px)").matches);
   const [panelOpen, setPanelOpen] = useState(false);
   const [saveRange, setSaveRange] = useState<SaveRange>();
+  const [reopenBassline, setReopenBassline] = useState(false);
+  const [rangeAnchor, setRangeAnchor] = useState<number>();
+  const saveRangeRef = useRef(saveRange);
+  saveRangeRef.current = saveRange;
   const keyboardMenuRef = useRef<{ cardId: string; at: number }>();
   const [hoverBar, setHoverBar] = useState<number>();
   const segmentDrag = useRef<{ segment: CorrectionSegment; edge: SegmentEdge; pointerId: number; x: number; moved: boolean; result?: EditResult }>();
@@ -325,13 +344,42 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     return () => observer.disconnect();
   }, []);
 
+  const savedWorkspace = Boolean(progression);
+  const [dockedSelectionLane, setDockedSelectionLane] = useState(false);
   useLayoutEffect(() => {
     const body = bodyRef.current;
+    const workspace = rootRef.current;
     if (!body || typeof ResizeObserver === "undefined") return undefined;
     const media = window.matchMedia?.("(min-width: 1220px)");
+    const dockWidth = window.matchMedia?.("(min-width: 720px)");
+    const compact = window.matchMedia?.("(min-width: 720px) and (max-width: 899px) and (min-height: 580px) and (max-height: 780px)");
+    const focusedWorkspace = savedWorkspace || body.closest("[data-capture-stage='result']") !== null;
+    const main = focusedWorkspace ? body.closest("#main-content") : null;
+    const skinRoot = body.ownerDocument.documentElement;
     const update = () => {
+      const skin = skinRoot.dataset.appSkin;
+      const fitWorkspace = skin === "paper" || (focusedWorkspace && skin === "moss" && compact?.matches === true);
+      setDockedSelectionLane((savedWorkspace ? fitWorkspace : focusedWorkspace) && (dockWidth?.matches ?? window.innerWidth >= 720));
       const roll = body.querySelector<HTMLElement>(".lv-cw-roll");
       const scroll = scrollRef.current;
+      if (main && roll && scroll && fitWorkspace) {
+        // Measure both relative to the same scrollport; offsetTop can be relative to the canvas, not the body.
+        const bodyBox = body.getBoundingClientRect();
+        const mainBox = main.getBoundingClientRect();
+        const bodyTop = bodyBox.top + main.scrollTop;
+        const bottom = Math.min(window.innerHeight, mainBox.top + main.clientTop + main.clientHeight);
+        const keys = body.querySelector<HTMLElement>(".lv-cw-keys");
+        const contentTop = Math.max(roll.getBoundingClientRect().top,
+          keys?.getBoundingClientRect().top ?? 0) + body.scrollTop + main.scrollTop;
+        const scrollbar = scroll.offsetHeight - scroll.clientHeight;
+        const edgeSpace = 4; // Both pitch columns have 1px borders; preserve the lowest key after subpixel rounding.
+        if (compact?.matches || media?.matches) {
+          const bodyBottom = bodyTop + body.clientTop + body.clientHeight;
+          setRollRoom(Math.max(0, Math.floor(Math.min(bodyBottom, bottom) - contentTop - scrollbar - edgeSpace)));
+          return;
+        }
+      }
+
       // Only where the workspace has a fixed height; elsewhere the page grows with the roll.
       if (!media?.matches || !roll || !scroll) { setRollRoom(0); return; }
       setRollRoom(body.clientHeight - roll.offsetTop - (scroll.offsetHeight - scroll.clientHeight));
@@ -339,9 +387,29 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     update();
     const observer = new ResizeObserver(update);
     observer.observe(body);
+    if (main && workspace) {
+      observer.observe(main);
+      observer.observe(workspace);
+      // A warning or card/range row can shift the roll while the outer body retains the same fixed height.
+      for (const region of workspace.querySelectorAll(".lv-cw-file, .lv-cw-suggestion, .lv-cw-bar, .lv-cw-ruler, .lv-cw-segments, .lv-cw-cards, .lv-cw-chips")) {
+        observer.observe(region);
+      }
+    }
+    const settle = main ? requestAnimationFrame(update) : undefined;
+    const skinObserver = main && typeof MutationObserver !== "undefined" ? new MutationObserver(update) : undefined;
+    skinObserver?.observe(skinRoot, { attributes: true, attributeFilter: ["data-app-skin"] });
     media?.addEventListener?.("change", update);
-    return () => { observer.disconnect(); media?.removeEventListener?.("change", update); };
-  }, [segmentsOpen]);
+    dockWidth?.addEventListener?.("change", update);
+    compact?.addEventListener?.("change", update);
+    return () => {
+      observer.disconnect();
+      if (settle !== undefined) cancelAnimationFrame(settle);
+      skinObserver?.disconnect();
+      media?.removeEventListener?.("change", update);
+      dockWidth?.removeEventListener?.("change", update);
+      compact?.removeEventListener?.("change", update);
+    };
+  }, [savedWorkspace, segmentsOpen, selectedId, suggestion?.kind]);
 
   // ---- editing ---------------------------------------------------------------------------
   /** V430-W6: this screen's notices are the app's toast; the control bar no longer grows for them. */
@@ -406,8 +474,17 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       ["undo", <><kbd>Ctrl</kbd>+<kbd>Z</kbd> 元に戻す</>, true],
       ["sheet", <><kbd>?</kbd> ショートカット一覧</>, false],
     ];
+    const compactLine: Readonly<Record<string, ReactNode>> = progression && mode === "edit" ? {
+      add: <>空白で足す</>,
+      remove: <>右押し・なぞる：外す</>,
+      pitch: <>上下にドラッグ・<kbd>↑</kbd><kbd>↓</kbd>：高さ</>,
+      delete: <><kbd>Delete</kbd> 外す</>,
+      done: <><kbd>Enter</kbd> 終了</>,
+      undo: <><kbd>Ctrl</kbd>+<kbd>Z</kbd> 戻す</>,
+    } : {};
     return {
-      line: entries.filter(([, , inLine]) => inLine).map(([key, node]) => <span key={key}>{node}</span>),
+      line: entries.filter(([, , inLine]) => inLine).map(([key, node]) => <span key={key} data-key-help={key}>{compactLine[key]
+        ? <><span className="lv-cw-key-help-full">{node}</span><span className="lv-cw-key-help-compact">{compactLine[key]}</span></> : node}</span>),
       all: entries.map(([key, node]) => <span key={key}>{node}</span>),
     };
   })();
@@ -501,6 +578,31 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     setSelectedNotes(new Set());
     selectCard(card, reveal);
   }, [selectCard]);
+  const [insertAfter, setInsertAfter] = useState<string>();
+  const dragCardId = useRef<string>();
+  const [dragTarget, setDragTarget] = useState<string>();
+  const clearDrag = () => { dragCardId.current = undefined; setDragTarget(undefined); };
+  const insertAnchor = present.cards.find(card => card.id === insertAfter);
+  const structureAnchor = selected ?? present.cards[0];
+  const structureIndex = structureAnchor ? present.cards.indexOf(structureAnchor) : -1;
+  const moveCard = (id: string, targetId: string) => {
+    if (!progression || playingRef.current) return;
+    const result = guardProgressionNotes(reorderProgressionChords(progression.base, historyRef.current.present, id, targetId));
+    apply(result);
+    const moved = result.changed ? result.model.cards.find(card => card.id === id) : undefined;
+    if (moved) selectCardRow(moved, false);
+  };
+  const addProgressionChord = (id: string, name: string, beats: number) => {
+    if (!progression || playingRef.current) return "再生を止めてから追加してください。";
+    const current = historyRef.current.present;
+    const result = guardProgressionNotes(insertProgressionChord(progression.base, current, id, name, beats));
+    if (!result.changed) return result.message ?? "この位置にコードを追加できません。";
+    apply(result);
+    const added = result.model.cards.find(card => !current.cards.some(before => before.id === card.id));
+    if (added) selectCardRow(added, false);
+    setInsertAfter(undefined);
+    return undefined;
+  };
   const [cardMenu, setCardMenu] = useState<{ card: CorrectionCard; x: number; y: number }>();
   const cardMenuReturn = useRef<HTMLElement | null>(null);
   const closeCardMenu = useCallback((restoreFocus = false) => {
@@ -568,10 +670,19 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
   });
   const {
     songPlaying, startedAt, spanAudioStartTime, hasSongBpm, playBpm, playStartBeat,
-    loop, setLoop, playFrom, stopPlayback, stopFollow, toggleSong, goToStart, playNotes,
-    playCard, auditionCard, cardNotesOf, cardPlaying, playingRef, playBeatRef, cueCard,
+    loop, setLoop, nextPlayFrom, completedBeat, stopPlayback, stopFollow, toggleSong, goToStart, playNotes,
+    playCard, auditionCard, candidateNotes, auditionCandidate, isCandidatePlaying, stopCandidateAudition,
+    cardNotesOf, cardPlaying, playingRef, playBeatRef, cueCard,
     spanEndBeatRef, clearRewindToStart, playRangeStart,
   } = playbackState;
+  const candidateCard = candidateDialog ? present.cards.find(card => card.id === candidateDialog.cardId) : undefined;
+  const closeCandidateDialog = () => { stopCandidateAudition(); setCandidateDialog(undefined); };
+  useEffect(() => {
+    if (candidateDialog && !candidateCard) {
+      stopCandidateAudition();
+      setCandidateDialog(undefined);
+    }
+  }, [candidateDialog, candidateCard, stopCandidateAudition]);
   clearRewindRef.current = clearRewindToStart;
   // V431h: the one shared clock — ms since the first note reached the ear, 0 until then.
   const audibleElapsed = useAudibleElapsed(startedAt, spanAudioStartTime);
@@ -592,10 +703,25 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
    */
   const decideRange = useCallback((next: SaveRange, options: { scroll?: boolean } = {}) => {
     clearRewindToStart();
+    setRangeAnchor(undefined);
     setSaveRange(next);
     if (options.scroll) scrollRangeHead(next);
     if (playingRef.current) playRangeStart(next);
   }, [clearRewindToStart, playRangeStart, playingRef, scrollRangeHead]);
+
+  function chooseRangeEnd(bar: number) {
+    if (saveRange && bar >= saveRange.startBar && bar <= saveRange.endBar) {
+      setRangeAnchor(undefined);
+      setSaveRange(undefined);
+      return;
+    }
+    if (rangeAnchor === undefined) {
+      setRangeAnchor(bar);
+      setAnnouncement(`範囲の始まりを ${bar} 小節にしました。終わりを選んでください。`);
+      return;
+    }
+    decideRange({ startBar: Math.min(rangeAnchor, bar), endBar: Math.max(rangeAnchor, bar) });
+  }
 
   const enterEdit = useCallback(() => {
     setMode("edit");
@@ -689,7 +815,6 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     return () => observer.disconnect();
   }, [shown.segments, present.totalBeats]);
 
-  const suggestion = progression ? undefined : present.suggestions.find((entry) => !closedSuggestions.has(entry.kind));
   const closeSuggestion = (kind: string) => setClosedSuggestions((current) => new Set([...current, kind]));
   const barStep = pxPerBeat * meter < 18 ? 8 : pxPerBeat * meter < 36 ? 4 : 1;
   const viewStart = scrollLeft / pxPerBeat;
@@ -699,7 +824,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     const card = cardAt(beat);
     return card ? `${card.bar}.${card.beat}` : `${Math.floor(beat / meter) + 1}.1`;
   };
-  const position = positionOf(playFrom);
+  const position = positionOf(nextPlayFrom);
   // Spec v2.5 §7.3: the playhead moves every frame (transform only; the workspace is not
   // re-rendered), and following scrolls in the same frame. Reduced motion keeps it moving:
   // it is position information, and following animates the pane for 250ms (instant under reduced motion).
@@ -717,18 +842,23 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     let followCard: string | undefined;
     const canvas = scrollRef.current;
     const unmark = () => canvas?.querySelectorAll("[data-playing]").forEach((element) => element.removeAttribute("data-playing"));
-    const step = () => {
+    let frameElapsed = 0;
+    const step = (frameTime: number) => {
       // V431f A-3: the cards and the line follow the clock the ear hears. Until the first note leaves the
       // speakers (15 ms of lead plus the device's delay) they hold at the start, then move with the sound.
       const at = audibleElapsed();
-      const sounding = at.sounding;
+      // The audio clock describes callback time. Project it back to the frame timestamp
+      // so a busy render does not advance the playhead before the first audible chord.
+      const frameDelay = Math.max(0, performance.now() - frameTime);
+      frameElapsed = Math.max(frameElapsed, at.ms - frameDelay);
+      const sounding = at.sounding && (frameElapsed > 0 || at.ms >= frameDelay);
       // V431o: `at.ms` is milliseconds; the old line counted it as seconds, so 8ms at 240 BPM became 32
       // beats and the line jumped to the span's end on the first frame. An impossible value (a start time
       // from another playback) falls back to the press clock, which is what the editor used before V431h.
       const spanMs = Math.max(0, (spanEndBeatRef.current - playStartBeat) * 60_000 / Math.max(1, playBpm));
-      const elapsedMs = at.ms >= 0 && at.ms <= spanMs + 1_000
-        ? at.ms
-        : Math.max(0, performance.now() - startedAt);
+      const elapsedMs = frameElapsed <= spanMs + 1_000
+        ? frameElapsed
+        : Math.max(0, frameTime - startedAt);
       const beat = !sounding
         ? playStartBeat
         : playheadBeatFromElapsed(elapsedMs, playBpm, playStartBeat, spanEndBeatRef.current);
@@ -774,7 +904,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       const overviewWidth = overview?.parentElement?.clientWidth ?? 0;
       if (overview) overview.style.transform = `translateX(${(Math.min(beat, present.totalBeats) / Math.max(1, present.totalBeats)) * overviewWidth}px)`;
       const element = scrollRef.current;
-      if (followRef.current && element && followFrameRef.current === undefined) {
+      const activeRange = saveRangeRef.current;
+      const rangeFitsView = activeRange && element
+        && (activeRange.startBar - 1) * meter * pxPerBeat >= element.scrollLeft - 1
+        && Math.min(activeRange.endBar * meter, present.totalBeats) * pxPerBeat <= element.scrollLeft + element.clientWidth + 1;
+      if (followRef.current && element && !rangeFitsView && followFrameRef.current === undefined) {
         // V411-01 §3-4: a new sounding card pages the view to it; otherwise the playhead alone may leave the safe
         // area. Both use the Voicing Loop's 250ms easeOutCubic turn instead of jumping.
         // V430-W2: the content ends with the song, not with the padding the screen's labels leave behind.
@@ -803,7 +937,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     };
     frame = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(frame); unmark(); };
-  }, [audibleElapsed, playStartBeat, pxPerBeat, present.totalBeats, playBpm, startedAt, spanAudioStartTime, spanEndBeatRef, startFollowScroll]);
+  }, [audibleElapsed, playStartBeat, pxPerBeat, meter, present.totalBeats, playBpm, startedAt, spanAudioStartTime, spanEndBeatRef, startFollowScroll]);
   // P10.2 §10.2: the bars and the tempo are in the control bar, not repeated here.
   const fileMeta = [present.timeSignature ?? "4/4", props.analysisModeLabel, props.analysisTargetLabel]
     .filter(Boolean).join("・");
@@ -902,8 +1036,10 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       <button type="button" className="lv-cw-btn" onClick={() => setSelectedNotes(new Set())} data-testid="correction-selection-clear">選択をやめる <kbd>Esc</kbd></button>
     </>
   ) : undefined;
+  const dockedSelection = dockedSelectionLane && mode === "edit" ? selectionBar : undefined;
   // P10.2 addendum 2 §1: with no range chosen, the whole song (first card's bar to last card's bar).
-  const formRange = saveRange ?? wholeSongRange(present);
+  const wholeRange = wholeSongRange(present);
+  const formRange = saveRange ?? wholeRange;
   // V433 U19: with no card to save, Ctrl+Enter says so instead of doing nothing.
   const noSaveRange = !progression && formRange === undefined;
   useEffect(() => {
@@ -1022,7 +1158,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
     event.currentTarget.setPointerCapture?.(event.pointerId);
     rangeDrag.current={end,pointer:event.pointerId};
   };
-  const cardsRowHeight = progression ? 76 : 80;
+  const roomyCards = viewportWidth >= 660;
+  const cardsRowHeight = roomyCards ? 108 : progression ? 76 : 80;
   const barNumbers = Array.from({ length: totalBars }, (_, index) => index + 1)
     .filter((bar) => (bar - 1) % barStep === 0 && overlaps((bar - 1) * meter, meter * barStep, range));
   // P17-02: the bars a card covers (the card menu's 「◯小節を消して詰める」).
@@ -1043,18 +1180,46 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
       data-zoom={zoom}
       aria-label="進行エディタ"
       onPointerDownCapture={() => { pointerUsedRef.current = true; }}
+      onKeyDownCapture={(event) => {
+        if (event.key === "Escape" && rangeAnchor !== undefined && !cardMenu && !helpOpen && !settingsOpen && !confirm && !nameEditor) {
+          event.preventDefault();
+          setRangeAnchor(undefined);
+          setAnnouncement("範囲の始まりを外しました");
+        }
+      }}
     >
-      {progression ? progression.header(present, apply) : <div className="lv-cw-file">
-        <span className="lv-cw-file-name">{props.fileName}</span>
-        <span className="lv-cw-file-meta" data-testid="capture-analysis-preset-summary">{fileMeta}</span>
-        <span className="lv-cw-spacer" />
-        <button type="button" className="lv-cw-stat" data-kind="warn" onClick={() => nextReview(1)} disabled={!reviewCards.length} data-testid="correction-review-count">
-          要確認 <b>{reviewCards.length}</b>
-        </button>
-        <span className="lv-cw-stat" data-testid="correction-edit-count">直した回数 <b>{count}</b></span>
-        {props.onPartSettings ? <button type="button" className="lv-cw-btn" onClick={guarded(props.onPartSettings)} data-testid="correction-part-settings">パートの再設定</button> : null}
-        <button type="button" className="lv-cw-btn" onClick={guarded(props.onChooseAnotherMidi)} data-testid="correction-another-midi">別の MIDI</button>
-      </div>}
+      {progression ? progression.header(present, apply) : (
+        <div className="lv-cw-file lv-r6-review-file">
+          <div className="lv-r6-review-nav">
+            {props.onPartSettings ? <button type="button" className="lv-cw-btn" onClick={guarded(props.onPartSettings)} data-testid="correction-part-settings">パートの再設定</button> : null}
+            <span className="lv-r6-session-label">解析結果</span>
+            <span className="lv-cw-spacer" />
+            <button type="button" className="lv-cw-btn" onClick={guarded(props.onChooseAnotherMidi)} data-testid="correction-another-midi">別の MIDI</button>
+          </div>
+          <div className="lv-r6-editor-hero" data-testid="capture-record-hero">
+            <ProgressionArtwork />
+            <div className="lv-r6-hero-identity">
+              <TruncText as="h2" className="lv-cw-file-name" text={props.fileName} />
+              <div className="lv-r6-review-facts">
+                <span className="lv-r6-review-song-facts" aria-label="曲の情報">
+                  {props.harmonyKey ? `${displayKey(props.harmonyKey) ?? props.harmonyKey}・` : ""}
+                  {totalBars} 小節
+                </span>
+                <span className="lv-cw-file-meta lv-tip-host" data-testid="capture-analysis-preset-summary">
+                  <span className="lv-cw-file-summary">{fileMeta}</span>
+                  <HoverTip start>{fileMeta}</HoverTip>
+                </span>
+                <span className="lv-cw-file-meta">{present.cards.length} コード</span>
+                <button type="button" className="lv-cw-stat" data-kind="warn" onClick={() => nextReview(1)} disabled={!reviewCards.length} data-testid="correction-review-count">
+                  要確認 <b>{reviewCards.length}</b>
+                </button>
+                <span className="lv-cw-stat" data-testid="correction-edit-count">直した回数 <b>{count}</b></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
 
       {suggestion?.kind === "melody-voice" ? (
         <div className="lv-cw-suggestion" role="status" data-testid="correction-suggestion" data-kind={suggestion.kind}>
@@ -1122,6 +1287,27 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               ]}
             />
             <small aria-hidden="true" className="lv-cw-zoom-unit">小節</small>
+            {progression ? (
+              <button type="button" className="lv-cw-btn lv-cw-section-toggle"
+                aria-pressed={Boolean(saveRange || rangeAnchor !== undefined)} data-testid="correction-section-toggle"
+                onClick={() => {
+                  if (rangeAnchor !== undefined || saveRange) { setRangeAnchor(undefined); setSaveRange(undefined); }
+                  else chooseRangeEnd(selected?.bar ?? cueCard?.bar ?? Math.floor(firstBeat / meter) + 1);
+                }}>
+                区切り・範囲
+              </button>
+            ) : (
+              <button type="button" className="lv-cw-btn lv-cw-section-toggle"
+                data-testid="correction-section-toggle" aria-expanded={segmentsOpen}
+                aria-controls="correction-section-track" onClick={() => setSegmentsOpen((value) => !value)}>
+                区切り・範囲
+              </button>
+            )}
+            {rangeAnchor !== undefined || saveRange ? (
+              <span className="lv-cw-range-state" data-testid="correction-range-state">
+                {rangeAnchor !== undefined ? `A ${rangeAnchor}小節 · B を右クリック` : `A–B ${barRangeLabel(saveRange!.startBar, saveRange!.endBar)}`}
+              </span>
+            ) : null}
           </div>
           </div>
           {/* P10.2 §1: no review buttons when there is nothing to review (the file bar still says 0). */}
@@ -1157,6 +1343,18 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
             />
             <span id="lv-cw-mode-help" className="sr-only">{progression ? "N で音を編集・Enter でコードに戻る" : "N で音を直す・Enter で確かめるに戻る"}</span>
           </div>
+          {progression && structureAnchor ? (
+            <div className="lv-cw-group lv-cw-structure" role="group" aria-label="カードの並べ替えと追加">
+              <button type="button" className="lv-cw-btn" disabled={songPlaying} data-testid="progression-insert-chord"
+                onClick={() => setInsertAfter(structureAnchor.id)}>＋ コード追加</button>
+              <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" disabled={songPlaying || structureIndex <= 0}
+                aria-label="選択したカードを前に移動"
+                onClick={() => moveCard(structureAnchor.id, present.cards[structureIndex - 1]!.id)}>←<HoverTip>選択したカードを前に移動</HoverTip></button>
+              <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" disabled={songPlaying || structureIndex >= present.cards.length - 1}
+                aria-label="選択したカードを後ろに移動"
+                onClick={() => moveCard(structureAnchor.id, present.cards[structureIndex + 1]!.id)}>→<HoverTip end>選択したカードを後ろに移動</HoverTip></button>
+            </div>
+          ) : null}
           <div className="lv-cw-group" role="group" aria-label="履歴">
             <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={undoOnce} disabled={!history.past.length} aria-label={last ? `元に戻す：${last}（Ctrl+Z）` : "元に戻す（Ctrl+Z）"} data-testid="correction-undo"><UndoIcon size={15} /><HoverTip>元に戻す（Ctrl+Z）</HoverTip></button>
             <button type="button" className="lv-cw-btn lv-cw-icon lv-tip-host" onClick={() => setHistory(redo)} disabled={!history.future.length} aria-label={next ? `やり直す：${next}（Ctrl+Y）` : "やり直す（Ctrl+Y）"} data-testid="correction-redo"><UndoIcon size={15} className="lv-cw-mirror" /><HoverTip>やり直す（Ctrl+Y）</HoverTip></button>
@@ -1210,14 +1408,16 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               ))}
               {saveRange ? <span className="lv-cw-ov-range" data-testid="correction-overview-range" style={{ left: pct((saveRange.startBar - 1) * meter, present.totalBeats), width: pct((saveRange.endBar - saveRange.startBar + 1) * meter, present.totalBeats) }} /> : null}
               <span className="lv-cw-ov-view" style={{ left: pct(viewStart, present.totalBeats), width: pct(Math.min(present.totalBeats, viewEnd) - viewStart, present.totalBeats) }} />
-              {startedAt !== undefined ? <span ref={overviewPlayheadRef} className="lv-cw-ov-ph" data-testid="correction-overview-playhead" /> : null}
+              {startedAt !== undefined || completedBeat !== undefined ? <span ref={overviewPlayheadRef}
+                className="lv-cw-ov-ph" data-testid="correction-overview-playhead"
+                style={completedBeat === undefined ? undefined : { transform: "none", left: pct(completedBeat, present.totalBeats) }} /> : null}
             </div>
           </div>
 
           <div ref={bodyRef} className="lv-cw-body">
             <div className="lv-cw-left">
               <span className="lv-cw-label" style={{ height: 26 }}>小節</span>
-              {!progression ? <button type="button" className="lv-cw-label lv-cw-seg-toggle" style={{ height: segmentsOpen ? 30 : 20 }} aria-expanded={segmentsOpen} onClick={() => setSegmentsOpen((value) => !value)}>区切り</button> : null}
+              {!progression ? <span className="lv-cw-label" style={{ height: segmentsOpen ? 30 : 20 }}>区切り</span> : null}
               <span className="lv-cw-label" style={{ height: cardsRowHeight }}>コード</span>
               <span className="lv-cw-label lv-cw-chips-spacer" aria-hidden="true" />
               <div className="lv-cw-keys" style={{ height: rollHeight }}>
@@ -1287,7 +1487,8 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                     );
                   })() : null}
                 </div>
-                <div className="lv-cw-segments" hidden={Boolean(progression)} data-open={segmentsOpen || undefined}>
+                <div id={progression ? undefined : "correction-section-track"} className="lv-cw-segments"
+                  hidden={Boolean(progression)} data-open={segmentsOpen || undefined}>
                   {segmentsOpen ? shown.segments.map((segment, index, segments) => {
                     const width = (segment.endBar - segment.startBar + 1) * meter * pxPerBeat - 2;
                     const segmentLeft = (segment.startBar - 1) * meter * pxPerBeat + 1;
@@ -1352,6 +1553,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                       key={card.id}
                       card={card}
                       pxPerBeat={pxPerBeat}
+                      presentation={roomyCards ? "roomy" : undefined}
                       meter={meter}
                       harmony={harmonyByCard.get(card.id)}
                       showDegree={props.showDegrees ?? true}
@@ -1361,6 +1563,33 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                       outOfRange={!inSaveRange(card)}
                       inRange={Boolean(saveRange && inSaveRange(card))}
                       startCue={!songPlaying && card.id === cueCard?.id}
+                      reorder={progression && !songPlaying && present.cards.length > 1 ? {
+                        dropTarget: dragTarget === card.id,
+                        onDragStart: (event) => {
+                          event.dataTransfer.setData("text/plain", card.name.label);
+                          event.dataTransfer.effectAllowed = "move";
+                          dragCardId.current = card.id;
+                        },
+                        onDragOver: (event) => {
+                          if (!dragCardId.current || dragCardId.current === card.id) return;
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = "move";
+                          setDragTarget(card.id);
+                        },
+                        onDragLeave: (event) => {
+                          if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return;
+                          setDragTarget(value => value === card.id ? undefined : value);
+                        },
+                        onDrop: (event) => {
+                          const from = dragCardId.current;
+                          if (!from) return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          clearDrag();
+                          moveCard(from, card.id);
+                        },
+                        onDragEnd: clearDrag,
+                      } : undefined}
                       onPointerEnter={() => undefined}
                       onContextMenu={(event) => {
                         // P17-01 §3.2: the card's menu.
@@ -1368,6 +1597,10 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                         const keyboard = keyboardMenuRef.current;
                         keyboardMenuRef.current = undefined;
                         if (event.detail === 0 && keyboard?.cardId === card.id && performance.now() - keyboard.at < 500) return;
+                        if (event.button === 2 && !event.altKey) {
+                          chooseRangeEnd(card.bar);
+                          return;
+                        }
                         openCardMenu(card, event.clientX, event.clientY, event.currentTarget);
                       }}
                       onKeyDown={(event) => {
@@ -1419,6 +1652,12 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                   {boundaryTip ? <span className="lv-cw-pitch-tip" style={{ left: boundaryTip.x, top: 12 }}>{boundaryTip.text}</span> : null}
                 </div>
                 <div className="lv-cw-chips">
+                  {dockedSelection ? (
+                    <div className="lv-cw-selbar" data-docked role="group" aria-label="選んだ音"
+                      data-testid="correction-selection-bar" style={{ left: scrollLeft + 8 }}>
+                      {dockedSelection}
+                    </div>
+                  ) : null}
                   {present.cards.filter((card) => overlaps(card.start, card.duration, range) && card.reviewReasons.some((reason) => reason.kind === "same-chord-split")).map((card) => (
                     <button
                       key={card.id}
@@ -1432,8 +1671,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                     </button>
                   ))}
                 </div>
-                {startedAt !== undefined ? (
-                  <span ref={playheadRef} className="lv-cw-playline" data-testid="correction-playhead" style={{ background: PLAYHEAD_COLOR }} />
+                {startedAt !== undefined || completedBeat !== undefined ? (
+                  <span ref={playheadRef} className="lv-cw-playline" data-testid="correction-playhead"
+                    data-completed-beat={completedBeat} style={{ background: PLAYHEAD_COLOR,
+                      ...(completedBeat === undefined ? {} : { transform: `translateX(${Math.max(0, completedBeat * pxPerBeat - 2)}px)` }),
+                    }} />
                 ) : null}
                 <PianoRoll
                   present={present}
@@ -1452,7 +1694,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                   warnNoteIds={warnNoteIds}
                   {...(melodyLine !== undefined ? { melodyLine } : {})}
                   onClearCard={() => { if (mode === "check") setSelectedId(undefined); }}
-                  selectionBar={selectionBar}
+                  selectionBar={dockedSelection ? undefined : selectionBar}
                   leftEdge={scrollLeft}
                   onPreview={(model) => setPreview(model && progression && model.cards.some(c=>c.name.label!=="N.C."&&usedNotes(model,c.id).length<2) ? undefined : model)}
                   onCommit={apply}
@@ -1530,6 +1772,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                 canUndo={history.past.length > 0}
                 onUndo={undoOnce}
                 onChooseName={(name) => pickName(name, selected.id)}
+                {...(!progression ? { onOpenCandidates: (choices: readonly ChordSymbol[]) => setCandidateDialog({ cardId: selected.id, choices }) } : {})}
                 onUseSuggestedName={(name) => pickName(name, selected.id, "auto")}
                 onTypeName={() => openNameEditor(selected.id)}
                 onReviewed={markAndNext}
@@ -1537,6 +1780,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
                 {...(selectedIndex < present.cards.length - 1 ? { onMergeNext: () => edit((model) => mergeWithNext(model, selected.id)) } : {})}
                 onSplit={() => edit((model) => splitCard(model, selected.id))}
                 cardCount={present.cards.length}
+                cardPosition={selectedIndex + 1}
                 {...(progression ? {} : { onDeleteCard: (mode: "extend-previous" | "extend-next") => edit((model) => deleteCard(model, selected.id, mode)) })}
                 {...(sameFix.length ? { sameFix: { count: sameFix.length, onApply: () => setConfirm("same-fix") } } : {})}
               />
@@ -1558,8 +1802,38 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               whole={!saveRange}
               saved={savedRanges.has(rangeKey(formRange))}
               actions={props.save}
+              {...(wholeRange && props.save.renderBassline ? {
+                basslineRangeControls: {
+                  bounds: wholeRange,
+                  currentBar: selected?.bar ?? cueCard?.bar ?? wholeRange.startBar,
+                  whole: !saveRange,
+                  reopen: reopenBassline,
+                  changeRange: (next) => {
+                    const target = next ?? wholeRange;
+                    if (!Number.isSafeInteger(target.startBar) || !Number.isSafeInteger(target.endBar)
+                      || target.startBar < wholeRange.startBar || target.endBar > wholeRange.endBar || target.startBar > target.endBar) {
+                      return "開始と終了の小節を正しい順に指定してください。";
+                    }
+                    const result = buildSaveCandidate(present, target, timeline);
+                    if (!result.ok) return result.problems[0]?.text ?? "この範囲は保存できません。";
+                    if (result.crossesCut) return "詰めた所をまたぐため、元のベースラインを保存できません。別の範囲を選んでください。";
+                    setReopenBassline(true);
+                    if (next) decideRange(next, { scroll: true });
+                    else { setRangeAnchor(undefined); setSaveRange(undefined); }
+                    return undefined;
+                  },
+                  close: () => setReopenBassline(false),
+                },
+              } : {})}
               onGoToCard={(cardId) => selectCard(present.cards.find((card) => card.id === cardId))}
-              onSaved={() => markSaved([formRange], saveRange ? "range" : "whole")}
+              {...(props.leaveSave ? { leaveSave: props.leaveSave } : {})}
+              onSaved={(kind) => {
+                if (kind === "durable-range") {
+                  // A saved excerpt is not a snapshot of the whole editor. Keep its undo and any other edits.
+                  setSavedRanges((current) => new Set([...current, rangeKey(formRange)]));
+                  metricsRef.current.saves.push({ atMs: Date.now(), reviewMarks: reviewCards.length, kind: "range" });
+                } else markSaved([formRange], saveRange ? "range" : "whole");
+              }}
               {...(props.initialSaveProblems ? { initialProblems: props.initialSaveProblems } : {})}
               {...(props.onSaveByShortcut ? { onSavedByShortcut: props.onSaveByShortcut } : {})}
             />
@@ -1582,6 +1856,14 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
         <span className="lv-cw-keys-line">{keyHelp.line}</span>
       </div>
 
+      {candidateDialog && candidateCard ? <CorrectionCandidateDialog
+        card={candidateCard}
+        choices={candidateDialog.choices.map(chord => ({ chord, notes: candidateNotes(candidateCard, chord) }))}
+        playing={chord => isCandidatePlaying(candidateCard, chord)}
+        onPreview={(chord, notes) => auditionCandidate(candidateCard, chord, notes)}
+        onApply={chord => { closeCandidateDialog(); pickName(chord, candidateCard.id); }}
+        onClose={closeCandidateDialog}
+      /> : null}
       {helpOpen ? <ShortcutSheet onClose={() => setHelpOpen(false)} /> : null}
       <ConfirmDialog
         open={Boolean(pendingLeave)}
@@ -1624,6 +1906,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
         onConfirm={runConfirm}
         onCancel={() => setConfirm(undefined)}
       />
+      {progression && insertAnchor ? (
+        <ProgressionInsertDialog anchorName={insertAnchor.name.label} maxBeats={progressionInsertionLimit(progression.base, insertAnchor)}
+          keepsLength={progressionInsertionKeepsLength(progression.base)}
+          onAdd={(name, beats) => addProgressionChord(insertAnchor.id, name, beats)} onClose={() => setInsertAfter(undefined)} />
+      ) : null}
       {nameEditor && editorCard ? (
         <QuickChordEditor
           key={editorCard.id}
@@ -1634,7 +1921,11 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
           resetLabel="自動の名前に戻す"
           onPreview={(chord) => auditionCard(editorCard, chord)}
           onApply={(chord, source) => { pickName(chord, editorCard.id, source === "alternative" ? "chosen" : "typed"); setNameEditor(undefined); }}
-          onReset={() => { edit((model) => chooseName(model, editorCard.id, timeline[editorCard.timelineIndex]!.chord, "auto")); setNameEditor(undefined); }}
+          onReset={() => {
+            const originalName = timeline[editorCard.timelineIndex]?.chord;
+            if (originalName) edit((model) => chooseName(model, editorCard.id, originalName, "auto"));
+            setNameEditor(undefined);
+          }}
           onClose={() => setNameEditor(undefined)}
         />
       ) : null}

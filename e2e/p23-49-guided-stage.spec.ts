@@ -94,10 +94,10 @@ test("the demo and the question are a stage, and a key press sounds once", async
 
 for (const size of [
   { width: 1440, height: 900, head: 60, name: 112, widthPx: 1088, heightPx: 176, bottom: 76 },
-  { width: 1366, height: 768, head: 60, name: 112, widthPx: 1014, heightPx: 176, bottom: 76 },
-  { width: 1280, height: 720, head: 52, name: 84, widthPx: 928, heightPx: 132, bottom: 64 },
-  { width: 1024, height: 768, head: 60, name: 112, widthPx: 840, heightPx: 176, bottom: 76 },
-  { width: 768, height: 640, head: 88, name: 72, widthPx: 672, heightPx: 132, bottom: 64 },
+  { width: 1366, height: 768, head: 60, name: 112, widthPx: 1088, heightPx: 176, bottom: 76 },
+  { width: 1280, height: 720, head: 52, name: 84, widthPx: 1088, heightPx: 132, bottom: 64 },
+  { width: 1024, height: 768, head: 60, name: 112, widthPx: 904, heightPx: 176, bottom: 76 },
+  { width: 768, height: 640, head: 88, name: 72, widthPx: 736, heightPx: 132, bottom: 64 },
 ] as const) {
   test(`the stage keeps the value table at ${size.width}x${size.height}`, async ({ page }) => {
     test.setTimeout(90_000);

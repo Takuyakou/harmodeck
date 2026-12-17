@@ -3,9 +3,9 @@ import { assertNoHorizontalOverflow, openApp } from "./helpers/app";
 import { homeFixture } from "./helpers/p12DojoHome";
 import { reportShot } from "./helpers/reportShots";
 
-const CD_ACCENT = "rgb(66, 216, 198)";
-/** P25 V13: hover lights the border in the mode's accent at 45% (Resume.dc.html). */
-const LIT = /0\.45\)$/;
+const CD_ACCENT = "rgb(183, 206, 172)";
+/** P25 V13: hover mixes the skin accent into the border. */
+const LIT = /^color\(srgb /;
 const HOME = "[data-testid='bass-practice-home']";
 
 async function openBass(page: Page): Promise<void> {
@@ -91,14 +91,14 @@ test("Bass 続きから reaches the instrument panel's right edge and fits one c
     const box = await metrics(page);
     expect(Math.abs(box.resume!.left - box.main!.left), `${size.width}: narrow left`).toBeLessThanOrEqual(1);
     expect(Math.abs(box.resume!.right - box.aside!.right), `${size.width}: narrow right`).toBeLessThanOrEqual(1);
-    expect(box.resume!.width).toBeCloseTo(box.main!.width, 0);
-    expect(box.instrument!.top, `${size.width}: instrument follows the cards`).toBeGreaterThanOrEqual(box.card!.bottom - 1);
+    expect(box.aside!.left).toBeGreaterThanOrEqual(box.main!.right);
+    expect(box.instrument!.top).toBeLessThan(box.card!.bottom);
     expect(box.overflow).toBeLessThanOrEqual(1);
     await assertNoHorizontalOverflow(page);
     await page.screenshot({ path: reportShot(`p23-43-assets/bass-resume-${size.width}.png`), fullPage: true });
   }
 
-  // The purple hover stays on the full-width band and returns after the pointer leaves.
+  // The accent hover stays on the full-width band and returns after the pointer leaves.
   await page.setViewportSize({ width: 1440, height: 900 });
   const normal = await metrics(page);
   expect(normal.resume!.height).toBeCloseTo(56, 1);
@@ -145,12 +145,12 @@ test("CD/VL normal bands are calm; hover uses the mode accent and leaves cleanly
   });
   const cdNormal = await cdCss();
   expect(cdNormal.border).not.toBe(CD_ACCENT);
-  await expect(page.getByTestId("home-resume")).toHaveCSS("height", "56px");
+  await expect(page.getByTestId("home-resume")).toHaveCSS("flex-direction", "column");
   await page.getByTestId("home-resume").hover();
   await page.waitForTimeout(260);
   await expect(page.getByTestId("home-resume")).toHaveCSS("border-top-color", LIT);
-  // P25 V13: hover lifts the band 1px instead of tinting it.
-  expect((await cdCss()).transform).toBe("matrix(1, 0, 0, 1, 0, -1)");
+  // R6 hover keeps the band still.
+  expect((await cdCss()).transform).toBe("none");
   await page.mouse.move(5, 5);
   await page.waitForTimeout(260);
   expect((await cdCss()).border).toBe(cdNormal.border);
@@ -184,8 +184,8 @@ test("CD/VL normal bands are calm; hover uses the mode accent and leaves cleanly
   await page.getByTestId("voicing-loop-resume").hover();
   await page.waitForTimeout(260);
   await expect(page.getByTestId("voicing-loop-resume")).toHaveCSS("border-top-color", LIT);
-  // P25 V13: hover lifts the band 1px instead of tinting it.
-  expect((await vlCss()).transform).toBe("matrix(1, 0, 0, 1, 0, -1)");
+  // R6 hover keeps the band still.
+  expect((await vlCss()).transform).toBe("none");
   await page.screenshot({ path: reportShot("p23-43-assets/vl-resume-hover-1440.png") });
   await page.mouse.move(5, 5);
   await page.waitForTimeout(260);

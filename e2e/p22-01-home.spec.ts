@@ -1,13 +1,7 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { openDojo } from "./helpers/p12";
+import { openDojo, dojoCategory } from "./helpers/p12";
 
-/**
- * P22-01 §2: the Chord Dojo home. One filled primary (the resume band, or the "start the guide" button when there is
- * nothing to resume), eight cards that are each one hit area, and the small links inside a card that must go to their
- * own screen without pressing the card.
- * P23-47-fix-4: 今日のおまかせ's 始める is filled too (the adopted mock; it starts a practice at once). The other seven
- * cards' primaries are their names and stay unfilled.
- */
+/** R6: practice cards open their menus as a single target. The plan retains its detail control. */
 const at = "2026-11-08T00:00:00.000Z";
 const RECENT_KEY = "loop-vault:dojo-recent:v1";
 const seedRecent = (page: Page, entries: readonly unknown[]) =>
@@ -45,7 +39,7 @@ const primaryOf = (page: Page, card: CardSpec) => card.id === "home-today" ? pag
 const background = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
 
 test.describe("P22-01 §2: one filled primary", () => {
-  test("with 続きから the resume band is the only filled primary", async ({ page }) => {
+  test("with 続きから the resume band is the only marked primary", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await seedRecent(page, [{ kind: "standard", id: "ii-v-i-major", key: 0, random: false, at }]);
     await openDojo(page, "no-midi");
@@ -53,28 +47,26 @@ test.describe("P22-01 §2: one filled primary", () => {
     await expect(page.locator('[data-primary="true"]')).toHaveCount(1);
     await expect(page.getByTestId("home-resume-go")).toHaveAttribute("data-primary", "true");
     const filled = await background(page.getByTestId("home-resume-go"));
-    expect(filled).not.toBe("rgba(0, 0, 0, 0)");
+    expect(filled).toBe("rgba(0, 0, 0, 0)");
     for (const card of cards) {
       await expect(primaryOf(page, card), `${card.name}: the card's primary is not filled`).toHaveCount(1);
-      if (card.id === "home-today") expect(await background(primaryOf(page, card)), "始める is filled (P23-47-fix-4)").toBe(filled);
-      else expect(await background(primaryOf(page, card)), `${card.name}: the card's primary is not filled`).not.toBe(filled);
+      expect(await background(primaryOf(page, card))).toBe(filled);
     }
   });
 
   test("without 続きから the band's 「ガイド練習を始める」 is the only data-primary", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openDojo(page, "no-midi");
-    await expect(page.getByTestId("home-resume")).toContainText("まずは");
+    await expect(page.getByTestId("home-resume")).toContainText("最初の練習");
     await expect(page.locator('[data-primary="true"]')).toHaveCount(1);
     // P23-47-fix-4: with nothing to resume, the band starts the guide (a newcomer's first step).
     await expect(page.locator('[data-primary="true"]')).toHaveText("ガイド練習を始める");
     const filled = await background(page.locator('[data-primary="true"]'));
-    expect(filled).not.toBe("rgba(0, 0, 0, 0)");
+    expect(filled).toBe("rgba(0, 0, 0, 0)");
     for (const card of cards) {
       const primary = primaryOf(page, card);
       await expect(primary, `${card.name}: the card has one primary`).toHaveCount(1);
-      if (card.id === "home-today") expect(await background(primary), "始める is filled (P23-47-fix-4)").toBe(filled);
-      else expect(await background(primary), `${card.name}: the card's primary is not filled`).not.toBe(filled);
+      expect(await background(primary)).toBe(filled);
     }
     await page.locator('[data-primary="true"]').click();
     await expect(page.getByTestId("guided-course")).toBeVisible();
@@ -125,23 +117,30 @@ test.describe("P22-01 §2: every card is one hit area", () => {
 });
 
 test.describe("P22-01 §2: the small links in a card", () => {
+  for (const [id, retired, indicator] of [
+    ["home-standard", "home-open-jazz", '[data-testid="home-jazz-count"]'],
+    ["home-ear", "home-ear-records", ".dojo-home-p20-scale"],
+  ] as const) {
+    test(`${retired} is now part of the card and opens its practice menu`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openDojo(page, "no-midi");
+      const card = page.getByTestId(id);
+      await expect(card.getByTestId(retired)).toHaveCount(0);
+      await expect(card.getByRole("button")).toHaveCount(1);
+      const part = card.locator(indicator);
+      await part.scrollIntoViewIfNeeded();
+      const box = (await part.boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      if (id === "home-standard") {
+        await expect(dojoCategory(page, "basics")).toHaveAttribute("aria-pressed", "true");
+      } else {
+        await expect(page.getByTestId("ear-practice")).toBeVisible();
+        await expect(page.getByTestId("ear-records")).toHaveCount(0);
+      }
+    });
+  }
+
   const links = [
-    {
-      id: "home-open-jazz",
-      name: "Jazz Progressions",
-      check: async (page: Page) => {
-        await expect(page.locator(".dojo-builtin-page")).toBeVisible();
-        // The card's own primary opens this list at the top; this link opens it at the Jazz group.
-        await expect(page.locator("#dojo-builtin-jazz-progressions")).toBeInViewport();
-      },
-    },
-    {
-      id: "home-ear-records",
-      name: "記録を見る",
-      check: async (page: Page) => {
-        await expect(page.getByTestId("ear-records")).toBeVisible();
-      },
-    },
     {
       id: "home-today-details",
       name: "中身を見る",
@@ -169,12 +168,14 @@ test.describe("P22-01 §2: the small links in a card", () => {
     });
   }
 
-  test("the card's own primary opens the standard list at the top, unlike the Jazz link", async ({ page }) => {
+  test("the card's primary opens the standard catalogue with Basic selected", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openDojo(page, "no-midi");
     await primaryOf(page, cards[0]!).click();
     await expect(page.locator(".dojo-builtin-page")).toBeVisible();
-    await expect(page.locator("#dojo-builtin-jazz-progressions")).not.toBeInViewport();
+    await expect(dojoCategory(page,"basics")).toHaveAttribute("aria-pressed","true");
+    await expect(page.locator("#dojo-builtin-basics > h2")).toBeInViewport();
+    await expect(page.locator("#dojo-builtin-jazz-progressions")).toHaveCount(0);
   });
 });
 
@@ -182,11 +183,13 @@ test("P23-47-fix-4: a bar has the shape of its number (segments for a count, a 1
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "no-midi");
   // 定番の進行: one segment for each progression of the list, in each of its two rows.
-  for (const [row, count] of [["home-open-jazz", "home-jazz-count"], ["home-open-original", "home-original-count"]] as const) {
+  for (const count of ["home-jazz-count", "home-original-count"]) {
+    const row = page.locator(".dojo-home-p20-row").filter({ has: page.getByTestId(count) });
+    await expect(row.getByRole("button")).toHaveCount(0);
     await expect(page.getByTestId(count)).toHaveText(/^\d+ \/ \d+$/);
     const [done, total] = (await page.getByTestId(count).innerText()).split("/").map((part) => Number(part.trim()));
-    await expect(page.getByTestId(row).locator(".dojo-home-p20-pips i")).toHaveCount(total!);
-    await expect(page.getByTestId(row).locator(".dojo-home-p20-pips i[data-on]")).toHaveCount(done!);
+    await expect(row.locator(".dojo-home-p20-pips i")).toHaveCount(total!);
+    await expect(row.locator(".dojo-home-p20-pips i[data-on]")).toHaveCount(done!);
   }
   // The plain percentage bars are gone: 2-5-1 Master's 48 cells are its picture, and the drill's seconds have no full length.
   await expect(page.getByTestId("dojo-home").locator(".dojo-home-p20-bar")).toHaveCount(0);
@@ -215,7 +218,7 @@ test("P22-01 §2: the four practice cards make two rows", async ({ page }) => {
   expect(tops, "the cards make two rows").toHaveLength(2);
 });
 
-test("P22-01 §2: the eight card names are two sizes (the four big 17px, the four small 14px)", async ({ page }) => {
+test("P22-01 §2: practice and plan headings are 17px, secondary headings 15px", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "no-midi");
   await page.evaluate(async () => {
@@ -232,13 +235,13 @@ test("P22-01 §2: the eight card names are two sizes (the four big 17px, the fou
     });
   });
   expect(headings, "eight card names").toHaveLength(8);
-  // P23-27 H4/H8: the four big cards' titles are 17px; the four small cards keep 14px.
+  // P23-27 H4/H8: the four big cards' titles are 17px; the four small cards keep 15px.
   const bigIds = new Set(["home-standard", "home-master", "home-ear", "home-drill"]);
   const big = headings.filter((item) => bigIds.has(item.id));
   const small = headings.filter((item) => !bigIds.has(item.id));
   expect(big.every((item) => item.fontSize === "17px"), `17px for the big cards ${JSON.stringify(big)}`).toBe(true);
-  expect(small.every((item) => item.fontSize === "14px"), `14px for the small cards ${JSON.stringify(small)}`).toBe(true);
-  // P23-31b: the four big card names are bold 17px; the four small ones stay regular 14px.
+  expect(small.every((item) => item.fontSize === (item.id === "home-today" ? "17px" : "15px")), `15px for the small cards ${JSON.stringify(small)}`).toBe(true);
+  // P23-31b: the four big card names are bold 17px; the four small ones stay regular 15px.
   expect(big.every((item) => item.fontWeight === "700"), `700 for the big cards ${JSON.stringify(big)}`).toBe(true);
   expect(small.every((item) => item.fontWeight === "400"), `400 for the small cards ${JSON.stringify(small)}`).toBe(true);
 });

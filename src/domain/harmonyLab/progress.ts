@@ -202,6 +202,12 @@ export function applyLap(file: HarmonyLabFile, input: HarmonyLapInput): HarmonyL
   });
   const addPass = (kind: HarmonyPass["kind"]) => { record.passes = [...record.passes, { key: input.key, at, kind }]; };
   switch (input.phase) {
+    case "same-day-guide":
+      // Show the completed model lap on the stage rail without awarding a recall pass.
+      if (input.passed && !record.guidedDoneKeys.includes(input.key)) {
+        record.guidedDoneKeys = [...record.guidedDoneKeys, input.key];
+      }
+      break;
     case "same-day-recall":
       if (!input.passed) break;
       if (keys.includes(input.key) && !record.passes.some((pass) => pass.kind === "same-day" && pass.key === input.key)) addPass("same-day");

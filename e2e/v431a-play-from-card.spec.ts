@@ -38,8 +38,9 @@ async function play(page: Page): Promise<{ fromBeat: number; first: PlayFrame }>
   return { fromBeat, first };
 }
 
-async function waitForEnd(page: Page): Promise<void> {
-  await expect(playhead(page)).toHaveCount(0, { timeout: 40_000 });
+async function waitForEnd(page: Page, capture: boolean): Promise<void> {
+  if (capture) await expect(playhead(page)).toHaveCount(0, { timeout: 40_000 });
+  else await expect(playhead(page)).toHaveAttribute("data-completed-beat", /^\d+(?:\.\d+)?$/, { timeout: 40_000 });
 }
 
 /** The line starts at the request's start and the first sounding card is the expected one. */
@@ -50,11 +51,11 @@ async function expectStartsAt(page: Page, run: { fromBeat: number; first: PlayFr
   expect(run.first.card).toBe(id);
 }
 
-async function checkOrder(page: Page): Promise<void> {
+async function checkOrder(page: Page, capture = false): Promise<void> {
   await keepStarts(page);
   // 2. Nothing chosen: play to the end, then ▶ starts where the finished playback started.
   const fresh = await play(page);
-  await waitForEnd(page);
+  await waitForEnd(page, capture);
   const again = await play(page);
   expect(again.fromBeat).toBe(fresh.fromBeat);
   await expectStartsAt(page, again, 0);
@@ -64,21 +65,21 @@ async function checkOrder(page: Page): Promise<void> {
   // 1. Play to the end, then choose the third card: ▶ starts at the third card, the line too.
   const toEnd = await play(page);
   expect(toEnd.fromBeat).toBe(fresh.fromBeat);
-  await waitForEnd(page);
+  await waitForEnd(page, capture);
   await cards(page).nth(2).click();
   const third = await play(page);
   expect(third.fromBeat).toBeGreaterThan(fresh.fromBeat);
   await expectStartsAt(page, third, 2);
   await page.getByTestId("correction-play-song").click();
   await expect(playhead(page)).toHaveCount(0);
-  // 3. Choose the second card, play to the end, ▶ again: the second card again (it is still chosen).
+  // Capture keeps the chosen card. A saved progression replays from its head.
   await cards(page).nth(1).click();
   const second = await play(page);
   await expectStartsAt(page, second, 1);
-  await waitForEnd(page);
+  await waitForEnd(page, capture);
   const secondAgain = await play(page);
-  expect(secondAgain.fromBeat).toBe(second.fromBeat);
-  await expectStartsAt(page, secondAgain, 1);
+  expect(secondAgain.fromBeat).toBe(capture ? second.fromBeat : fresh.fromBeat);
+  await expectStartsAt(page, secondAgain, capture ? 1 : 0);
   await page.getByTestId("correction-play-song").click();
   await expect(playhead(page)).toHaveCount(0);
 }
@@ -92,7 +93,7 @@ test("V431-A §2: the Vault editor's ▶ starts at the chosen card, even after p
   await expect(page.getByTestId("correction-piano-roll")).toBeVisible();
   await checkOrder(page);
   // The four one-bar cards start at beats 0, 4, 8, 12.
-  expect((await starts(page)).slice(-2)).toEqual([4, 4]);
+  expect((await starts(page)).slice(-2)).toEqual([4, 0]);
   expect(await starts(page)).toContain(8);
 });
 
@@ -104,5 +105,5 @@ test("V431-A §2: the capture's ▶ starts at the chosen card, even after playin
   await page.getByTestId("pre-analysis-analyze").click();
   await expect(page.locator('[data-capture-stage="result"]')).toBeVisible();
   await page.getByTestId("correction-zoom-all").click();
-  await checkOrder(page);
+  await checkOrder(page, true);
 });

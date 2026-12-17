@@ -40,7 +40,7 @@ const windowParts = (page: Page) => leaveDialog(page).evaluate((element) => ({
   title: element.querySelector(".lv-confirm-title")?.textContent,
   description: element.querySelector(".lv-confirm-desc")?.textContent,
   changeCount: element.querySelector("[data-testid='confirm-change-count']")?.textContent,
-  actions: [...element.querySelectorAll<HTMLElement>(".lv-confirm-actions > button")].map((button) => ({
+  actions: [...element.querySelectorAll<HTMLElement>(".lv-confirm-actions button")].map((button) => ({
     text: button.textContent,
     variant: [...button.classList].find((name) => name.startsWith("lv-button-")) ?? "",
     x: Math.round(button.getBoundingClientRect().x),
@@ -72,35 +72,35 @@ test("C3/C1 D1-D5: the progression page's leave window — one shape, one order,
 
   const parts = await windowParts(page);
   expect(parts.title).toBe("変更を保存しますか？");
+  await expect(leaveDialog(page).locator(".lv-confirm-head")).toHaveCSS("border-top-width", "2px");
+  await expect(leaveDialog(page).locator(".lv-confirm-actions")).toHaveCSS("border-top-width", "1px");
   expect(parts.description).toBe("この進行には、まだ保存していない変更があります。保存しないで移ると、その変更は消えます。");
-  // P26 C12w: every button sits at the right end, 8px apart (the spacer is gone).
+  // R6: the alternative stands apart; cancel and proceed keep the same 8px pair.
   expect(parts.spacers).toBe(0);
   const geometry = await leaveDialog(page).evaluate((element) => {
     const box = element.getBoundingClientRect();
-    const buttons = [...element.querySelectorAll<HTMLElement>(".lv-confirm-actions > button")].map((button) => button.getBoundingClientRect());
+    const buttons = [...element.querySelectorAll<HTMLElement>(".lv-confirm-actions button")].map((button) => button.getBoundingClientRect());
     return {
       rightGap: box.right - 20 - buttons[buttons.length - 1]!.right,
       gaps: buttons.slice(1).map((rect, index) => rect.left - buttons[index]!.right),
     };
   });
   expect(Math.abs(geometry.rightGap), "right end").toBeLessThanOrEqual(1);
-  for (const gap of geometry.gaps) expect(Math.abs(gap - 8), "8px gap").toBeLessThanOrEqual(0.5);
+  expect(geometry.gaps[0], "alternative group spacing").toBeGreaterThan(8);
+  expect(Math.abs(geometry.gaps[1]! - 8), "8px gap between back and proceed").toBeLessThanOrEqual(0.5);
   expect(await page.evaluate(() => document.activeElement?.textContent ?? "")).toContain("戻る");
-  expect(parts.actions.map((action) => action.text)).toEqual(["戻るEsc", "保存しない", "保存して移る"]);
-  expect(parts.actions[1]!.variant).toBe("lv-button-danger");
+  expect(parts.actions.map((action) => action.text)).toEqual(["保存しない", "戻るEsc", "保存して移る"]);
+  expect(parts.actions[0]!.variant).toBe("lv-button-danger");
   expect(parts.actions[2]!.variant).toBe("lv-button-primary");
   expect(parts.actions[0]!.x).toBeLessThan(parts.actions[1]!.x);
   expect(parts.actions[1]!.x).toBeLessThan(parts.actions[2]!.x);
   // P26 C9d: every button shows a border or a fill (戻る and 保存しない outlined, 保存して移る filled teal).
   const looks = await dialogButtons(leaveDialog(page));
-  expect(looks.map((look) => look.text)).toEqual(["戻るEsc", "保存しない", "保存して移る"]);
+  expect(looks.map((look) => look.text)).toEqual(["保存しない", "戻るEsc", "保存して移る"]);
   for (const look of looks) expect(look.visible, look.text).toBe(true);
-  for (const look of looks) expect(look.weight, look.text).toBe("700");
-  expect(looks.map((look) => [look.border, look.background])).toEqual([
-    ["rgba(150, 170, 195, 0.28)", "rgba(0, 0, 0, 0)"],
-    ["rgba(238, 107, 115, 0.55)", "rgba(0, 0, 0, 0)"],
-    ["rgb(66, 216, 198)", "rgb(66, 216, 198)"],
-  ]);
+  expect(looks.map(look => look.weight)).toEqual(["700", "700", "650"]);
+  expect(looks.map(look => look.background)).toEqual(Array(3).fill("rgba(0, 0, 0, 0)"));
+  await expect(leaveDialog(page).getByRole("button", { name: "保存して移る" })).toHaveCSS("box-shadow", /inset/);
 
   const sized = await shape(page);
   expect(sized.width).toBe(480);

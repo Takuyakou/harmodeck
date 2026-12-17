@@ -12,6 +12,8 @@ export interface ProgressionSelection {
 export interface UseAppNavigationOptions {
   /** Runs inside the leave guard just before the view changes (e.g. clear transient practice state). */
   onNavigate?: (nextView: AppView, previousView: AppView) => void;
+  /** While Capture is committing, do not replace the already confirmed route. */
+  beforeCaptureNavigation?: () => boolean;
 }
 
 export function useAppNavigation(options: UseAppNavigationOptions = {}) {
@@ -22,8 +24,9 @@ export function useAppNavigation(options: UseAppNavigationOptions = {}) {
   // P10.0-06: the correction workspace keeps its edits only while it is shown (count of unsaved operations).
   const [captureWorkspaceDirty, setCaptureWorkspaceDirty] = useState(0);
   const [pendingProgressionLeave, setPendingProgressionLeave] = useState<(() => void)>();
-  const progressionSaveRef = useRef<(() => boolean) | undefined>();
-  const setProgressionSave = useCallback((save: (() => boolean) | undefined) => { progressionSaveRef.current=save; },[]);
+  const progressionLeaveInvoker = useRef<HTMLElement | null>(null);
+  const progressionSaveRef = useRef<(() => Promise<boolean>) | undefined>();
+  const setProgressionSave = useCallback((save: (() => Promise<boolean>) | undefined) => { progressionSaveRef.current=save; },[]);
   const saveProgression = () => progressionSaveRef.current?.() ?? false;
   const onNavigateRef = useRef(options.onNavigate);
   onNavigateRef.current = options.onNavigate;
@@ -36,15 +39,18 @@ export function useAppNavigation(options: UseAppNavigationOptions = {}) {
   }, [view]);
 
   function requestProgressionLeave(action: () => void) {
+    if (view === "capture" && options.beforeCaptureNavigation?.() === false) return;
     if ((view === "progression-detail" && progressionDetailDirty) || (view === "capture" && captureWorkspaceDirty > 0)) {
+      progressionLeaveInvoker.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setPendingProgressionLeave(() => action);
       return;
     }
     action();
   }
 
-  function navigateTo(nextView: AppView) {
+  function navigateTo(nextView: AppView, beforeNavigate?: () => void) {
     requestProgressionLeave(() => {
+      beforeNavigate?.();
       onNavigateRef.current?.(nextView, view);
       setView(nextView);
     });
@@ -77,6 +83,7 @@ export function useAppNavigation(options: UseAppNavigationOptions = {}) {
     setCaptureWorkspaceDirty,
     pendingProgressionLeave,
     setPendingProgressionLeave,
+    progressionLeaveInvoker,
     requestProgressionLeave,
     navigateTo,
     openVaultFromNav,

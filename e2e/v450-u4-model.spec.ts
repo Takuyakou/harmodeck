@@ -1,3 +1,4 @@
+import { openHarmonyWarmupProgress } from "./helpers/harmonyLabProgress";
 import { expect, test, type Page } from "@playwright/test";
 import { openDojo, type MidiControl } from "./helpers/p12";
 
@@ -5,6 +6,7 @@ type Screen = "tt" | "lp";
 async function open(page: Page, screen: Screen) {
   await openDojo(page);
   await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await openHarmonyWarmupProgress(page, screen === "tt" ? "tt" : "lp");
   await page.getByTestId(screen === "tt" ? "map-tt-key-0" : "map-lp-pair-0").click();
   await expect(page.locator(".hl-model")).toHaveAttribute("aria-pressed", "false");
 }
@@ -14,7 +16,7 @@ async function tempo(page: Page, bpm: number) {
   const input = page.getByTestId("global-bpm-input");
   await input.fill(String(bpm));
   await input.press("Enter");
-  await expect(page.getByTestId("global-bpm-value")).toHaveText("BPM" + bpm);
+  await expect(page.getByTestId("global-bpm-value")).toHaveText(bpm + "BPM");
 }
 
 // First transient from raw PCM as in v431-playhead-audit. For overlapping notes, compare
@@ -116,8 +118,16 @@ for (const screen of ["tt", "lp"] as const) {
     const box = await button.boundingBox();
     await button.click();
     await expect(button).toHaveAccessibleName("止める");
-    const pressed = page.getByTestId(screen + "-key-0");
-    await expect(button).toHaveCSS("background-color", await pressed.evaluate(el => getComputedStyle(el).backgroundColor));
+    const hover = await button.evaluate(el => {
+      const probe = document.createElement("span");
+      probe.style.backgroundColor = "var(--press-hover)";
+      el.appendChild(probe);
+      const color = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return color;
+    });
+    expect(hover).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(button).toHaveCSS("background-color", hover);
     await expect(button).toHaveAttribute("aria-pressed", "true");
     expect(await button.boundingBox()).toEqual(box);
     await button.click();

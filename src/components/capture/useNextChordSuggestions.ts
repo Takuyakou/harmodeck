@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { paletteBounds, type SuggestionAnchor, type SuggestionLength } from "./NextChordPalette";
 import { estimateKeyForSuggestions } from "../../domain/nextChordSuggestions/estimateKey";
 import { keyChordsFor, textureOfChords } from "../../domain/nextChordSuggestions/harmonyTables";
@@ -96,7 +96,10 @@ export function useNextChordSuggestions(options: NextChordSuggestionsOptions) {
   }, [suggestionOpen, suggestionChords, suggestionKey, vaultTasteBlocks, unified.bars.length, unified.beatsPerBar, suggestionBar.filled, suggestionLengthBeats]);
   const suggestionVisible = unified.canConvert && unified.spans.length > 0 && !keyboardOn && !draftActive;
 
-  function openSuggestions(rect: DOMRect) {
+  const suggestionTrigger = useRef<HTMLElement>();
+
+  function openSuggestions(rect: DOMRect, trigger?: HTMLElement) {
+    suggestionTrigger.current = trigger;
     // V24-5/V26-1: the palette's sides are the preview's frame; its height is the whole working area.
     const frame = paletteBounds();
     setSuggestionAnchor({
@@ -114,7 +117,13 @@ export function useNextChordSuggestions(options: NextChordSuggestionsOptions) {
     setSuggestionOpen(false);
     setSuggestionBar(emptyKeyboardBar());
     setSuggestionRejected(false);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-testid='text-suggestion-ghost']")?.focus());
+    const trigger = suggestionTrigger.current;
+    suggestionTrigger.current = undefined;
+    requestAnimationFrame(() => {
+      const fallback = document.querySelector<HTMLElement>("[data-testid='text-suggestion-ghost']");
+      const target = trigger?.isConnected ? trigger : fallback;
+      target?.focus({ preventScroll: true });
+    });
   }
   /** Closes: the open bar (its remaining beats held with `=`) goes into the text through the same five checks. */
   function flushSuggestionBar() {

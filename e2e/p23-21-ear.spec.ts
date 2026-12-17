@@ -69,21 +69,21 @@ test("C1/C2/C5/C10: the choosing screen keeps its items and its sizes", async ({
   await expect(page.getByRole("button", { name: "初期値に戻す" })).toBeVisible();
   await page.getByText("詳しい設定").click();
 
-  // C2/E3: five level rows of 46px each.
+  // C2/E3: five level rows at 5.6vh each.
   const heights: number[] = [];
   for (const level of [1, 2, 3, 4, 5]) {
     const rect = await box(page, `ear-level-${level}`);
     heights.push(Math.round(rect?.height ?? 0));
   }
-  for (const height of heights) expect(Math.abs(height - 46)).toBeLessThanOrEqual(1);
+  for (const height of heights) expect(Math.abs(height - 50)).toBeLessThanOrEqual(1);
 
-  // C2/E7: the start button is 48 high and 170 wide, and the band stays under 80.
+  // C2/E7: the start button is 34 high and fits the summary column.
   const start = await box(page, "ear-start");
-  expect(Math.abs((start?.height ?? 0) - 48)).toBeLessThanOrEqual(1);
-  expect((start?.width ?? 0)).toBeGreaterThanOrEqual(160);
-  expect((start?.width ?? 0)).toBeLessThanOrEqual(180);
+  expect(Math.abs((start?.height ?? 0) - 34)).toBeLessThanOrEqual(1);
+  expect((start?.width ?? 0)).toBeGreaterThanOrEqual(100);
+  expect((start?.width ?? 0)).toBeLessThanOrEqual(120);
   const band = await page.locator(".ear-startband").boundingBox();
-  expect((band?.height ?? 999)).toBeLessThanOrEqual(80);
+  expect((band?.height ?? 999)).toBeLessThanOrEqual(108);
 
   // C5/E14: no scrolling needed to see it at either size.
   for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
@@ -201,6 +201,10 @@ test("C9: four widths, axe and the keys on both screens", async ({ page }) => {
         return { id, y: Math.round(rect?.y ?? -1), x: Math.round(rect?.x ?? -1) };
       });
     });
+    // R6 places Start at the end of the separate history column.
+    const launch = order.pop()!;
+    expect(launch.x).toBeGreaterThan(Math.max(...order.map(item => item.x)));
+    await expect(page.getByTestId("ear-start")).toBeInViewport({ ratio: 1 });
     for (let index = 1; index < order.length; index += 1) {
       const before = order[index - 1]!;
       const current = order[index]!;
@@ -253,4 +257,26 @@ test("P23-31b C11: the ear choosing screen never overlaps and the records button
     expect(measured.recordsHeight, `${size.width}: the records button is one line`).toBeLessThanOrEqual(32);
     await page.screenshot({ path: `p89-generated/p23-31b/ear-choose-${size.width}x${size.height}.png` });
   }
+});
+
+
+test("R6 advanced settings expose all seven controls and the inline tempo without clipping at 768", async ({page})=>{
+  await page.setViewportSize({width:768,height:640});
+  await page.addInitScript(()=>localStorage.setItem("loop-vault:app-skin:v1","paper"));
+  await openDojo(page);
+  await page.getByTestId("ear-open").click();
+  const tempo=page.getByTestId("ear-bpm");
+  await expect(tempo).toHaveValue("90");
+  await page.getByRole("button",{name:"耳で弾くテンポを上げる",exact:true}).click();
+  await expect(tempo).toHaveValue("91");
+  await page.getByRole("button",{name:"耳で弾くテンポを下げる",exact:true}).click();
+  await expect(tempo).toHaveValue("90");
+  await page.getByRole("button",{name:"詳しい設定",exact:true}).click();
+  for(const id of ["ear-show-degrees","ear-first-name","ear-autoplay","ear-extra","ear-settle","ear-show-clock","ear-start"]){
+    await expect(page.getByTestId(id)).toBeInViewport({ratio:1});
+  }
+  await expect(page.getByRole("button",{name:"初期値に戻す",exact:true})).toBeInViewport({ratio:1});
+  await expect(page.getByTestId("ear-chooser-benchmark-trend")).toBeInViewport({ratio:1});
+  await expect(page.getByTestId("ear-chooser-benchmark-point")).toHaveCount(0);
+  expect(await page.locator("#main-content").evaluate(e=>e.scrollTop)).toBe(0);
 });

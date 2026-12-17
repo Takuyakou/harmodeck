@@ -84,6 +84,7 @@ test("E3 Bassline Echo follows the same BPM, and +4 moves the header too", async
   await setGlobalBpm(page, 132);
   await openBassTab(page, "コード進行のベース");
   await page.getByTestId("bassline-conditions").click();
+  await page.getByTestId("bassline-sound-fold").click();
   const field = page.getByTestId("chord-context-effective-bpm");
   await expect(field).toHaveValue("132");
   await page.getByTestId("chord-context-bpm-plus-four").click();
@@ -98,6 +99,7 @@ test("E4 choosing a preset announces its BPM and keeps the app-wide one", async 
   await openBassTab(page, "コード進行のベース");
   await page.getByTestId("bassline-conditions").click();
   await page.getByTestId("bassline-progression-select").selectOption("pop-four-chords");
+  await page.getByTestId("bassline-sound-fold").click();
   const field = page.getByTestId("chord-context-effective-bpm");
   await expect(field).toHaveValue("132");
   const song = page.getByTestId("global-bpm-song");

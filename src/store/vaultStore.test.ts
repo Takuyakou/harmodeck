@@ -1,3 +1,4 @@
+import { appCopy } from "../i18n";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createEmptyVault,
@@ -38,7 +39,7 @@ import {
   progressionBlockAnchor,
 } from "../domain/undoDeletion";
 import { progressionSourceKind, progressionSourceLabels } from "../views/vault/progressionFacts";
-import { createVaultStore } from "./vaultStore";
+import { createVaultStore, VAULT_AUTOSAVE_FAILURE_MESSAGE } from "./vaultStore";
 
 class FakeRepository implements VaultRepository {
   loadResult: VaultLoadResult = {
@@ -692,7 +693,7 @@ describe("vault store", () => {
     await vi.advanceTimersByTimeAsync(500);
 
     expect(store.getState().unsaved).toBe(true);
-    expect(store.getState().error).toBe("Disk full");
+    expect(store.getState().error).toBe(VAULT_AUTOSAVE_FAILURE_MESSAGE);
     expect(repository.saved).toHaveLength(0);
   });
 
@@ -711,7 +712,7 @@ describe("vault store", () => {
 
     expect(store.getState().ideas).toEqual([currentIdea]);
     expect(store.getState().loadStatus).toBe("ready");
-    expect(store.getState().error).toBe("Not implemented");
+    expect(store.getState().error).toBe(appCopy.ja.settingsUi.importFailed);
   });
 
   it("review #15 stops an export when the unsaved edits could not be saved first", async () => {
@@ -763,7 +764,7 @@ describe("vault store", () => {
     expect(await store.getState().importVault("C:/broken.json", "replace")).toBe(false);
 
     expect(store.getState().loadStatus).toBe(status);
-    expect(store.getState().error).toBe("Not implemented");
+    expect(store.getState().error).toBe(appCopy.ja.settingsUi.importFailed);
     expect(store.getState().createIdeaFromDraft({ title: "Must not save" })).toBeUndefined();
     await vi.advanceTimersByTimeAsync(500);
     expect(repository.saved).toHaveLength(0);
@@ -1596,13 +1597,13 @@ describe("V434-R1 H-19 the text BPM copied to an idea", () => {
 
 /** V434-R1 H-21: a failed restore keeps the load status the app had (ready / readonly), not "recovery". */
 describe("V434-R1 H-21 a failed restore", () => {
-  it("keeps a ready vault ready and says why", async () => {
+  it("keeps a ready vault ready and reports a fixed restore failure", async () => {
     const repository = new FakeRepository();
     const store = createVaultStore({ repository });
     await store.getState().initialize();
     expect(store.getState().loadStatus).toBe("ready");
-    await store.getState().restoreBackup("2026-07-19");
+    expect(await store.getState().restoreBackup("2026-07-19")).toBe(false);
     expect(store.getState().loadStatus).toBe("ready");
-    expect(store.getState().error).toContain("Not implemented");
+    expect(store.getState().error).toBe("バックアップを復元できませんでした。");
   });
 });

@@ -1,14 +1,14 @@
 /**
  * P27-01: the Harmony Lab's playback ownership. `playbackController` is shared by every screen, so this module keeps
- * its own run id: a late `onEnded` of an older run is ignored, and leaving the screen stops the sound only while the
- * controller still plays a `harmony-lab:` source (another screen's sound is never stopped).
+ * its own run id: late lifecycle events from an older run are ignored, and the Lab stops only its own sound while the
+ * controller plays a `harmony-lab:` source (another screen's sound is never stopped).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePreviewSound } from "../../../components/PreviewSoundProvider";
 import {
   playbackController,
   type PlaybackController,
-  type PlaybackEndReason,
+  type PlaybackLifecycleCallbacks,
 } from "../../../audio/playbackController";
 import type { PreviewSound } from "../../../audio/chordPreview";
 import { symbol } from "../../../domain/chordDojo/recipes";
@@ -17,7 +17,7 @@ export const HARMONY_LAB_SOURCE_PREFIX = "harmony-lab:";
 
 export const harmonyLabSourceId = (id: string): string => `${HARMONY_LAB_SOURCE_PREFIX}${id}`;
 
-/** True only for this screen's own sound: the one test before leaving calls `stop()`. */
+/** True only for the Harmony Lab's own audio sources. */
 export function ownsHarmonyLabSource(source: { readonly id: string } | undefined): boolean {
   return Boolean(source && source.id.startsWith(HARMONY_LAB_SOURCE_PREFIX));
 }
@@ -25,9 +25,9 @@ export function ownsHarmonyLabSource(source: { readonly id: string } | undefined
 const pitchClass = (midi: number) => ((midi % 12) + 12) % 12;
 
 export interface HarmonyLabPlayOptions {
-  /** The silence between two chords of a sequence (default 420ms). */
+  /** How long to wait before booking the next chord in a sequence (default 420ms). */
   readonly gapMs?: number;
-  /** Called before each chord sounds, so the screen can light the chord. */
+  /** Called when each chord is booked to sound. */
   readonly onStep?: (index: number) => void;
 }
 
@@ -41,13 +41,26 @@ export class HarmonyLabPlayback {
   constructor(
     private readonly controller: PlaybackController = playbackController,
     private readonly wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    private readonly onPlayingChange: (id: string | undefined) => void = () => {},
   ) {}
 
   get playingId(): string | undefined {
     return this.playing;
   }
 
-  private playChord(id: string, notes: readonly number[], sound: PreviewSound, run: number): Promise<void> {
+  private setPlaying(id: string | undefined): void {
+    if (this.playing === id) return;
+    this.playing = id;
+    this.onPlayingChange(id);
+  }
+
+  private finish(run: number): void {
+    if (run !== this.run) return;
+    this.run += 1;
+    this.setPlaying(undefined);
+  }
+
+  private playChord(id: string, notes: readonly number[], sound: PreviewSound, lifecycle: PlaybackLifecycleCallbacks): Promise<void> {
     return this.controller.play(
       { kind: "practice", id: harmonyLabSourceId(id) },
       {
@@ -56,53 +69,70 @@ export class HarmonyLabPlayback {
         sound,
         explicitMidiNotes: [...notes],
       },
-      {
-        onEnded: (_reason: PlaybackEndReason) => {
-          if (run !== this.run) return;
-          this.playing = undefined;
-        },
-      },
+      lifecycle,
     );
   }
 
-  /** One chord. A newer call (or `stop`) wins over this one. */
+  /** The controller's Promise reports booking; only lifecycle callbacks report sounding and ending. */
   async play(id: string, notes: readonly number[], sound: PreviewSound): Promise<void> {
     const run = ++this.run;
-    this.playing = id;
+    this.setPlaying(undefined);
     try {
-      await this.playChord(id, notes, sound, run);
+      await this.playChord(id, notes, sound, {
+        onStarted: () => { if (run === this.run) this.setPlaying(id); },
+        onEnded: () => this.finish(run),
+      });
     } catch (error) {
-      if (run === this.run) this.playing = undefined;
+      this.finish(run);
       throw error;
     }
   }
 
-  /** Chords one after another, with a short silence between them. */
+  /** Preserve the preview cadence; wait for the final chord's lifecycle to clear the model's mark. */
   async playSequence(id: string, steps: readonly (readonly number[])[], sound: PreviewSound, options: HarmonyLabPlayOptions = {}): Promise<void> {
+    if (steps.length === 0) return;
     const run = ++this.run;
     const gapMs = options.gapMs ?? 420;
-    for (let index = 0; index < steps.length; index += 1) {
+    this.setPlaying(id);
+    let activeIndex = -1;
+    for (const [index, notes] of steps.entries()) {
       if (run !== this.run) return;
-      this.playing = `${id}:${index}`;
-      options.onStep?.(index);
-      try {
-        await this.playChord(id, steps[index]!, sound, run);
-      } catch {
-        if (run === this.run) this.playing = undefined;
+      const currentSource = this.controller.getState().source;
+      if (index > 0 && currentSource && currentSource.id !== harmonyLabSourceId(id)) {
+        this.finish(run);
         return;
       }
+      // Booking the next chord replaces the preceding chord on the shared controller. Its late end is not ours.
+      activeIndex = index;
+      const isCurrent = () => run === this.run && activeIndex === index;
+      try {
+        await this.playChord(id, notes, sound, {
+          onStarted: () => {
+            if (!isCurrent()) return;
+            this.setPlaying(`${id}:${index}`);
+            options.onStep?.(index);
+          },
+          onEnded: (reason) => {
+            if (!isCurrent()) return;
+            if (reason === "completed" && index < steps.length - 1) this.setPlaying(id);
+            else this.finish(run);
+          },
+        });
+      } catch {
+        this.finish(run);
+        return;
+      }
+      if (run !== this.run) return;
       if (index < steps.length - 1) await this.wait(gapMs);
     }
-    if (run === this.run) this.playing = undefined;
   }
 
   stop(): void {
-    this.run += 1;
-    this.playing = undefined;
-    this.controller.stop();
+    this.finish(this.run);
+    if (ownsHarmonyLabSource(this.controller.getState().source)) this.controller.stop();
   }
 
-  /** Leaving the screen: only this screen's own sound is stopped, never another screen's. */
+  /** Leaving the screen: no later callback can touch this view or stop another screen's sound. */
   dispose(): void {
     this.run += 1;
     this.playing = undefined;
@@ -123,46 +153,25 @@ export interface HarmonyLabAudio {
 /** The stage's one playback seam: a chord, a sequence, and the marks that go with them. */
 export function useHarmonyLabAudio(): HarmonyLabAudio {
   const { sound } = usePreviewSound();
-  const player = useRef<HarmonyLabPlayback>();
-  if (!player.current) player.current = new HarmonyLabPlayback();
-  const uiRun = useRef(0);
   const [playingId, setPlayingId] = useState<string>();
+  const player = useRef<HarmonyLabPlayback>();
+  if (!player.current) player.current = new HarmonyLabPlayback(playbackController, undefined, setPlayingId);
 
   const play = useCallback(async (id: string, notes: readonly number[]) => {
-    const run = ++uiRun.current;
-    setPlayingId(id);
     try {
       await player.current!.play(id, notes, sound);
     } catch {
-      /* the screen keeps its words; a silent failure is not a crash */
+      /* an audio start failure should not crash the practice screen */
     }
-    if (uiRun.current === run) setPlayingId(undefined);
   }, [sound]);
 
-  const playSequence = useCallback(async (id: string, steps: readonly (readonly number[])[], options: HarmonyLabPlayOptions = {}) => {
-    const run = ++uiRun.current;
-    setPlayingId(id);
-    try {
-      await player.current!.playSequence(id, steps, sound, {
-        ...options,
-        onStep: (index) => {
-          if (uiRun.current !== run) return;
-          setPlayingId(`${id}:${index}`);
-          options.onStep?.(index);
-        },
-      });
-    } catch {
-      /* as above */
-    }
-    if (uiRun.current === run) setPlayingId(undefined);
-  }, [sound]);
+  const playSequence = useCallback(
+    (id: string, steps: readonly (readonly number[])[], options: HarmonyLabPlayOptions = {}) =>
+      player.current!.playSequence(id, steps, sound, options),
+    [sound],
+  );
 
-  const stop = useCallback(() => {
-    uiRun.current += 1;
-    setPlayingId(undefined);
-    player.current!.stop();
-  }, []);
-
+  const stop = useCallback(() => { player.current!.stop(); }, []);
   const isPlaying = useCallback((id: string) => playingId === id || Boolean(playingId?.startsWith(`${id}:`)), [playingId]);
 
   useEffect(() => () => { player.current?.dispose(); }, []);

@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,selectDojoCategory,type MidiControl} from './helpers/p12';
 
 /**
  * Jazz Progressions: recommended voicings (not a transcription of anyone's playing), played like Original Practice cards:
@@ -26,6 +26,7 @@ const record=(page:Page)=>page.evaluate(key=>JSON.parse(localStorage.getItem(key
 async function openList(page:Page,mode='midi'){
  await openDojo(page,mode);
  await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+ await selectDojoCategory(page, "jazz-progressions");
 }
 async function openJazz(page:Page,item='001',mode='midi'){
  await openList(page,mode);
@@ -48,9 +49,9 @@ async function playCard(page:Page,id:string,i:number,extra:number[]=[]){
 
 test('the list has the Jazz Progressions group after Original Practice: 12 items, with the main progression and a choice of versions',async({page})=>{
  await openList(page);
- const jump=page.getByRole('navigation',{name:'まとまりへ移る'}).getByRole('button');
- await expect(jump.last()).toHaveText('Jazz Progressions 12');
- await jump.last().click();
+ const categories=page.getByRole('navigation',{name:'まとまりへ移る'}).getByRole('button');
+ await expect(categories.nth(-2)).toHaveText('Original Practice 2');
+ await expect(categories.last()).toHaveText('Jazz Progressions 12');
  const cards=page.locator('.dojo-jazz-card');
  await expect(cards).toHaveCount(12);
  await expect(page.locator('#dojo-builtin-jazz-progressions')).toContainText('ジャズのオシャレなコード進行');
@@ -66,9 +67,12 @@ test('the list has the Jazz Progressions group after Original Practice: 12 items
  await expect(four.locator('.dojo-builtin-chords')).toHaveText('D：Em9 → A13');
  await four.getByTestId('jazz-open').click();
  await expect(page.getByTestId('dojo-jazz')).toHaveAttribute('data-jazz-id','jazz-progressions-004-a');
- // the standard progressions above are as they were
+ // Returning keeps the selected category and version, with no other category mounted.
  await page.getByTestId('dojo-back').click();
- await expect(page.locator('.dojo-builtin-card')).toHaveCount(49);
+ await expect(categories.last()).toHaveAttribute('aria-pressed','true');
+ await expect(cards).toHaveCount(12);
+ await expect(four.getByTestId('jazz-list-version').nth(1)).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('.dojo-builtin-group:not(.dojo-builtin-recent)')).toHaveCount(0);
 });
 
 test('001 played through goes round, counts one 完奏 in the Jazz record only, and the right hand of B♭13 is kept down',async({page})=>{
@@ -90,6 +94,7 @@ test('001 played through goes round, counts one 完奏 in the Jazz record only, 
  expect(JSON.stringify(dojo?.progressions??{})).not.toContain('jazz-progressions');
  expect(await page.evaluate(()=>localStorage.getItem('loop-vault:original-practice-v1:data'))).toBeNull();
  await page.reload();await page.locator('[data-nav=chord-dojo]').click();await page.getByRole('button',{name:'定番の進行',exact:true}).click();
+ await selectDojoCategory(page, "jazz-progressions");
  await expect(page.locator(`[data-jazz-item=${ID}] [data-testid=jazz-item-laps]`)).toHaveText('完奏 1周');
 });
 
@@ -336,7 +341,7 @@ for(const [w,h] of SIZES){
      blackBottom:Math.max(...[...document.querySelectorAll('.dojo-keyboard g[data-key-kind=black] rect')].map(e=>e.getBoundingClientRect().bottom)),
      barRows:new Set([...document.querySelectorAll('.dojo-jazz-bar>*')].map(e=>Math.round(e.getBoundingClientRect().top/6))).size,
      column:(()=>{const rects=['.dojo-jazz-bar','.dojo-jazz-cards','[data-testid=jazz-seek]','[data-testid=jazz-hint]'].map(s=>document.querySelector(s)!.getBoundingClientRect());return rects.every((r,i)=>i===0||r.top>=rects[i-1]!.bottom-1);})(),
-     bpm:(()=>{const e=document.querySelector('[data-testid=jazz-bpm-input]');if(!e)return null;const b=e.getBoundingClientRect(),c=document.querySelector('.dojo-endless-center')!.getBoundingClientRect();return {inside:b.left>=c.left&&b.right<=c.right+1&&b.top>=c.top&&b.bottom<=c.bottom+1,value:(e as HTMLInputElement).value};})(),
+     bpm:(()=>{const e=document.querySelector('[data-testid=jazz-bpm-value]');if(!e)return null;const b=e.getBoundingClientRect(),c=document.querySelector('.dojo-endless-center')!.getBoundingClientRect();return {inside:b.left>=c.left&&b.right<=c.right+1&&b.top>=c.top&&b.bottom<=c.bottom+1,value:e.getAttribute('aria-valuenow')};})(),
      whiteLabelGap:Math.min(...[...document.querySelectorAll('.dojo-keyboard g[data-key-kind=white]')].filter(g=>g.querySelector('[data-finger-label]')).map(g=>g.querySelector('circle')!.getBoundingClientRect().top-g.querySelector('[data-finger-label]')!.getBoundingClientRect().bottom)),
      whiteLabelTop:Math.min(...[...document.querySelectorAll('.dojo-keyboard g[data-key-kind=white] [data-finger-label]')].map(e=>e.getBoundingClientRect().top))};
    });
@@ -444,11 +449,21 @@ test('the names of the notes on a card are not broken in the middle: a line brea
 
 test('続き is shown only when the two lines do not hold what is taught',async({page})=>{
  await page.setViewportSize({width:1440,height:900});
- // at this size every progression is seen whole in two lines: no button
+ // At 1440 the longer R6 lesson can spill into a third line beside the staff.
  for(const item of ['001','009','002']){
   await openJazz(page,item);
   await expect(page.getByTestId('jazz-focus')).toBeVisible();
-  expect(await page.locator('.dojo-jazz-focus-more').count(),`${item}: no 続き when all of it is seen`).toBe(0);
+  const paragraph=page.getByTestId('jazz-focus').locator('p');
+  await paragraph.evaluate(async()=>{await document.fonts.ready;});
+  const clipped=await paragraph.evaluate(p=>p.scrollHeight>p.clientHeight+1);
+  const more=page.locator('.dojo-jazz-focus-more');
+  await expect(more,`${item}: 続き reflects actual clipping`).toHaveCount(clipped?1:0);
+  if(clipped){
+   await expect(more).toHaveText('続き');
+   await more.click();
+   await expect(more).toHaveText('閉じる');
+   await expect.poll(()=>paragraph.evaluate(p=>p.scrollHeight-p.clientHeight)).toBeLessThanOrEqual(1);
+  }
   await page.getByTestId('dojo-back').click();
  }
  // a narrower column cuts the text: the button appears, opens all of it, and closes it again
@@ -462,26 +477,28 @@ test('続き is shown only when the two lines do not hold what is taught',async(
  await expect(page.locator('.dojo-jazz-focus-more')).toHaveText('続き');
 });
 
-test('the tempo of the listening: a BPM field next to 通して聴く, the first value is the app-wide BPM, it stays on the next progression, the seek bar and the ring go at that speed, and changing it while listening stops',async({page})=>{
+test('the tempo of the listening: a BPM field next to 通して聴く, the first value is the app-wide BPM, it stays on the next progression, the seek bar and the ring go at that speed, and changing it while listening preserves position',async({page})=>{
  test.setTimeout(90000);
  await openJazz(page,'001');
- const field=page.getByTestId('jazz-bpm-input'),button=page.getByTestId('jazz-listen-all'),seek=page.getByTestId('jazz-seek');
+ const field=page.getByTestId('jazz-bpm-value'),button=page.getByTestId('jazz-listen-all'),seek=page.getByTestId('jazz-seek');
  // P23-06: the listening is at the app-wide BPM (120 at first); the progression's 72 is offered in the header as the song's BPM
- await expect(field).toBeVisible();await expect(field).toHaveValue('120');
+ await expect(field).toBeVisible();await expect(field).toHaveAttribute('aria-valuenow','120');
  await expect(page.getByTestId('global-bpm-song')).toHaveText('曲 72');
  // in the row of the settings; 通して聴く is in the row of the buttons under the cards (P18-01: the same place on every practice screen)
  const box=async(id:string)=>(await page.getByTestId(id).boundingBox())!;
- const f=await box('jazz-bpm-field'),l=await box('jazz-listen-all');
+ const f=await box('jazz-bpm-value'),l=await box('jazz-listen-all');
  expect(l.y).toBeGreaterThan(f.y);
- await field.fill('240');await field.press('Enter');
- await expect(field).toHaveValue('240');
+ await field.dblclick();
+ const input240=page.getByTestId('jazz-bpm-input');
+ await input240.fill('240');await input240.press('Enter');
+ await expect(field).toHaveAttribute('aria-valuenow','240');
  await expect(page.getByTestId('global-bpm-value')).toHaveAttribute('aria-valuenow','240');
  // the next progression opens at the tempo that was chosen
  const openInApp=async(item:string)=>{await page.getByTestId('dojo-back').click();await page.locator(`[data-jazz-item=jazz-progressions-${item}]`).getByTestId('jazz-open').click();await expect(page.getByTestId('dojo-jazz')).toBeVisible();};
  await openInApp('002');
- await expect(page.getByTestId('jazz-bpm-input')).toHaveValue('240');
+ await expect(page.getByTestId('jazz-bpm-value')).toHaveAttribute('aria-valuenow','240');
  await openInApp('001');
- await expect(page.getByTestId('jazz-bpm-input')).toHaveValue('240');
+ await expect(page.getByTestId('jazz-bpm-value')).toHaveAttribute('aria-valuenow','240');
  // at 240 a card (4 beats) is 1 s: the ring is on the second card in under two seconds (at 72 it takes 3.3 s)
  await button.click();
  await expect(page.getByTestId('jazz-card').nth(0)).toHaveAttribute('data-listening','true');
@@ -490,33 +507,47 @@ test('the tempo of the listening: a BPM field next to 通して聴く, the first
  expect(Date.now()-began).toBeLessThan(2400);
  // the seek bar runs over the whole in about 3 s (3 cards, 4 beats each, at 240)
  await expect.poll(async()=>Number(await seek.getAttribute('aria-valuenow')),{timeout:6000}).toBeGreaterThanOrEqual(60);
- // changing the tempo while it sounds stops it
+ // A change in the local field keeps the audible card, seek position and practice step.
  await button.click();
  await expect(button).toHaveText('通して聴く');
  await button.click();
+ await expect(page.getByTestId('jazz-card').nth(1)).toHaveAttribute('data-listening','true');
+ const before=Number(await seek.getAttribute('aria-valuenow'));
+ const stage=page.getByTestId('dojo-jazz');
+ const gradingCard=await stage.getAttribute('data-jazz-card');
+ const version=await stage.getAttribute('data-jazz-id');
+ await field.dblclick();
+ const input120=page.getByTestId('jazz-bpm-input');
+ await input120.fill('120');await input120.press('Enter');
+ await expect(field).toHaveAttribute('aria-valuenow','120');
  await expect(button).toHaveText('止める');
- await field.fill('120');await field.press('Enter');
+ await expect(seek).toBeVisible();
+ expect(Number(await seek.getAttribute('aria-valuenow'))).toBeGreaterThanOrEqual(before);
+ await expect(stage).toHaveAttribute('data-jazz-card',gradingCard!);
+ await expect(stage).toHaveAttribute('data-jazz-id',version!);
+ await expect(page.getByTestId('jazz-card').nth(2)).toHaveAttribute('data-listening','true',{timeout:5000});
+ await button.click();
  await expect(button).toHaveText('通して聴く');
- await expect(seek).toBeHidden();
- await expect(field).toHaveValue('120');
  // the card played alone and the practice do not depend on it: a card sounds and the judging works as before
  await page.getByTestId('jazz-card').nth(0).click();
  await expect(page.getByTestId('jazz-card').nth(0)).toHaveAttribute('data-playing','true');
 });
 
-test('P23-06: changing the app-wide BPM in the header while the whole progression sounds stops it, and the field shows the new value',async({page})=>{
+test('R6: changing app-wide BPM in the header during Jazz listening preserves the same playing session',async({page})=>{
  test.setTimeout(60000);
  await openJazz(page,'001');
- const field=page.getByTestId('jazz-bpm-input'),button=page.getByTestId('jazz-listen-all'),header=page.getByTestId('global-bpm-value');
- await expect(field).toHaveValue('120');
+ const field=page.getByTestId('jazz-bpm-value'),button=page.getByTestId('jazz-listen-all'),header=page.getByTestId('global-bpm-value');
+ await expect(field).toHaveAttribute('aria-valuenow','120');
  await button.click();
  await expect(page.getByTestId('jazz-card').nth(0)).toHaveAttribute('data-listening','true');
  await header.focus();
  await page.keyboard.press('ArrowUp');
  await expect(header).toHaveAttribute('aria-valuenow','121');
- await expect(page.locator('[data-testid=jazz-card][data-listening=true]')).toHaveCount(0);
+ await expect(button).toHaveText('止める');
+ await expect(field).toHaveAttribute('aria-valuenow','121');
+ await expect(page.getByTestId('jazz-card').nth(1)).toHaveAttribute('data-listening','true',{timeout:5000});
+ await button.click();
  await expect(button).toHaveText('通して聴く');
- await expect(field).toHaveValue('121');
 });
 
 test('after a card is played, the heading of the staff goes back from 〜を聴いています',async({page})=>{

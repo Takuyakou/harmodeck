@@ -1,3 +1,4 @@
+import { KeysStudioCover } from "./KeysStudioArt";
 import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -13,9 +14,12 @@ import { advancedLevelSpec, type AdvancedCourseLevel } from "../../domain/chordD
 import { advancedPlan, evaluateAdvancedLevel, latestAdvancedAttemptId, restartAdvancedLevel, weakAdvancedItemIdsFor } from "../../domain/chordDojo/guidedCourse/advanced/review";
 import type { AdvancedStore } from "../../domain/chordDojo/guidedCourse/advanced/types";
 import { DojoBackButton } from "./DojoBackButton";
+import { GuidedCapstoneAudition, stopCapstoneMapAudition } from "./GuidedCapstoneAudition";
+import { GuidedLevelThreePreview, LEVEL_THREE_EXAMPLES } from "./GuidedLevelThreePreview";
 import { roundState } from "./guidedRounds";
 import { LevelRestartDialog } from "./LevelRestartDialog";
 import "./guidedMap.css";
+import "./guidedMapShelf.css";
 
 /**
  * P23-52 (mock ①): the course map entry screen for all nine stations (Lv1–Lv8 and 総合確認).
@@ -66,9 +70,9 @@ export const STATION_META: readonly StationMeta[] = [
     group: 0,
     shortLabel: "Lv3",
     name: "12キーで引き出す",
-    glyph: [61, 65, 68, 72],
+    glyph: LEVEL_THREE_EXAMPLES[0]!.notes,
     asks: ["12 の根音すべてで、6 種類のコードを弾く", "コード名を見てから 3 秒以内に押さえる"],
-    hear: [["D♭maj7", [61, 65, 68, 72]], ["F♯m7", [66, 69, 73, 76]]],
+    hear: LEVEL_THREE_EXAMPLES.slice(0, 2).map(({ chord, notes }) => [chord.label, notes] as const),
   },
   {
     id: 4,
@@ -442,6 +446,8 @@ export interface GuidedCourseMapProps {
   readonly onRestartAdvanced: (next: AdvancedStore) => Promise<void>;
 }
 
+type DemoEntrance = "top" | "tile" | "detail";
+
 export function GuidedCourseMap(props: GuidedCourseMapProps) {
   const { basicStore, advancedStore, frontier, now } = props;
   const { sound } = usePreviewSound();
@@ -462,17 +468,40 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
   const [restartOpen, setRestartOpen] = useState(false);
   const [restartBusy, setRestartBusy] = useState(false);
   const [restartError, setRestartError] = useState<string | undefined>();
+  const [levelThreePreview, setLevelThreePreview] = useState(false);
+  const levelThreeButtons = useRef<Partial<Record<DemoEntrance, HTMLButtonElement | null>>>({});
+  const returnFromPreview = useRef<DemoEntrance>();
   const playToken = useRef(0);
 
   useEffect(() => () => { playToken.current += 1; playbackController.stop(); }, []);
+  useEffect(() => {
+    if (levelThreePreview || returnFromPreview.current === undefined) return;
+    const button = levelThreeButtons.current[returnFromPreview.current] ?? levelThreeButtons.current.tile;
+    returnFromPreview.current = undefined;
+    button?.focus();
+  }, [levelThreePreview]);
+
+  const openDemo = (station: StationId, from: DemoEntrance) => {
+    if (station !== 3) {
+      props.onOpenDemo(station);
+      return;
+    }
+    playToken.current += 1;
+    playbackController.stop();
+    setSelected(3);
+    setHearIndex(0);
+    returnFromPreview.current = from;
+    setLevelThreePreview(true);
+  };
 
   const meta = useMemo(() => STATION_META.find((entry) => entry.id === selected) ?? STATION_META[0]!, [selected]);
   const state: StationState = frontier.states.get(selected) ?? "locked";
-  const hasDemo = useMemo(() => {
-    if (props.demoLevels !== undefined) return props.demoLevels.includes(selected);
-    if (isBasicStation(selected)) return selected === 1 || selected === 2;
-    return advancedDemoItems(selected).length > 0;
-  }, [props.demoLevels, selected]);
+  const hasDemoFor = useCallback((station: StationId) => {
+    if (props.demoLevels !== undefined) return props.demoLevels.includes(station);
+    if (isBasicStation(station)) return true;
+    return advancedDemoItems(station).length > 0;
+  }, [props.demoLevels]);
+  const hasDemo = hasDemoFor(selected);
 
   const progress = useMemo(() => inProgressInfo(selected, basicStore, advancedStore), [advancedStore, basicStore, selected]);
   const steps = useMemo(() => stepsFor(selected, state, basicStore, advancedStore), [advancedStore, basicStore, selected, state]);
@@ -493,9 +522,9 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
     return pendingCount >= 2 ? first : undefined;
   }, [frontier.states, selected]);
 
-  const playHear = useCallback(async (idx: number) => {
+  const playHear = useCallback(async (idx: number, station = meta) => {
     setHearIndex(idx);
-    const entry = meta.hear[idx];
+    const entry = station.hear[idx];
     if (entry === undefined) return;
     const token = ++playToken.current;
     playbackController.stop();
@@ -507,7 +536,7 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
       if (token !== playToken.current) return;
       try {
         await playbackController.play(
-          { kind: "practice", id: `course-map:${String(meta.id)}:${idx}` },
+          { kind: "practice", id: `course-map:${String(station.id)}:${idx}` },
           { type: "chord", chord: symbol(0, "maj"), sound, explicitMidiNotes: [...chord] },
         );
       } catch {
@@ -545,7 +574,7 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
   }, [progress, props, resumeHere, selected, state]);
 
   useEffect(() => {
-    if (primaryAction === undefined || restartOpen) return;
+    if (primaryAction === undefined || restartOpen || levelThreePreview) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
       if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
@@ -556,7 +585,7 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [primaryAction, restartOpen]);
+  }, [primaryAction, restartOpen, levelThreePreview]);
 
   const confirmRestart = async () => {
     if (restartBusy) return;
@@ -589,11 +618,15 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
   const waitAt = state === "waiting" ? localTimeText(waitingAvailableAt(selected, basicStore, advancedStore)) : "";
   const freshCount = sameDayQuestionCount(selected, advancedStore, now);
 
+  if (levelThreePreview) return <GuidedLevelThreePreview onBack={() => {
+    setLevelThreePreview(false);
+  }} />;
+
   return <div className="guided-course gc-map-screen" data-testid="guided-course">
     <div className="gc-map" data-testid="course-map">
       <div className="gc-map-head">
         <DojoBackButton label="Chord Dojo" onBack={props.onExit} />
-        <h2>ガイド練習</h2>
+        <h2><KeysStudioCover family="guide" /> ガイド練習</h2>
         <p>コードを、名前から・耳から・進行の中で弾けるようにする 8 つの段</p>
       </div>
 
@@ -619,26 +652,50 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
         </div>
       </div> : null}
 
+      <div className="gc-r6-map-next">
+        <p><b>次はこれ</b> {meta.shortLabel} · {meta.name}</p>
+        {hasDemo ? <button type="button" className="gc-btn gc-btn-sec"
+          ref={selected === 3 ? (node) => { levelThreeButtons.current.top = node; } : undefined}
+          onClick={() => openDemo(selected, "top")}>弾き方を見る</button> : null}
+        {primaryAction ? <button type="button" className={`gc-btn ${primaryAction.warn ? "gc-btn-warn" : "gc-btn-pri"}`} data-testid="course-map-top-go" onClick={primaryAction.onClick}>{primaryAction.label}</button> : null}
+      </div>
       <div className="gc-rail">
         {GROUPS.map(([gTitle, gSub], groupIndex) => <section key={gTitle} className="gc-grp">
           <header><b>{gTitle}</b><span>{gSub}</span></header>
           <div className="gc-stations">
             {STATION_META.filter((entry) => entry.group === groupIndex).map((entry) => {
               const st = frontier.states.get(entry.id) ?? "locked";
-              return <button
-                key={String(entry.id)}
+              return <article className="gc-r6-station" key={String(entry.id)}>
+                <button
                 type="button"
                 className="gc-st"
                 data-testid={`course-station-${String(entry.id)}`}
                 data-state={st}
                 aria-pressed={entry.id === selected}
-                onClick={() => { setSelected(entry.id); setHearIndex(0); }}
+                onClick={() => {
+                  if (entry.id !== "capstone") stopCapstoneMapAudition();
+                  setSelected(entry.id);
+                  setHearIndex(0);
+                }}
               >
                 <span className="gc-st-lv">{entry.shortLabel}</span>
                 <StationGlyph meta={entry} />
                 <span className="gc-st-nm">{namePhrases(entry.name).map((phrase, index) => <span key={index}>{phrase}</span>)}</span>
                 <span className="gc-tag" data-kind={st}>{STATE_TAG[st]}</span>
-              </button>;
+              </button>
+              <p className="gc-r6-station-purpose">{entry.asks[0]}</p>
+              <div className="gc-r6-station-actions">
+                {entry.id === "capstone" ? <GuidedCapstoneAudition icon={<SpeakerSvg />} onStart={() => {
+                  playToken.current += 1; // Don't let the previous map sample queue another note.
+                  setSelected(entry.id);
+                  setHearIndex(0);
+                }} /> : entry.hear.length > 0 ? <button type="button" className="gc-btn gc-btn-quiet"
+                  aria-label={`${stationLabel(entry.id)} の例を聴く`} onClick={() => { setSelected(entry.id); void playHear(0, entry); }}><SpeakerSvg />例を聴く</button> : null}
+                {hasDemoFor(entry.id) ? <button type="button" className="gc-btn gc-btn-sec"
+                  ref={entry.id === 3 ? (node) => { levelThreeButtons.current.tile = node; } : undefined}
+                  aria-label={`${stationLabel(entry.id)} の弾き方を見る`} onClick={() => openDemo(entry.id, "tile")}>弾き方を見る</button> : null}
+              </div>
+              </article>;
             })}
           </div>
         </section>)}
@@ -681,7 +738,9 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
                   </>
                   : <span>{freshCount}問。途中でやめても続きから始められます</span>}
               </div>
-              {hasDemo ? <button type="button" className="gc-btn gc-btn-sec" data-testid="course-map-demo" onClick={() => props.onOpenDemo(selected)}>見本を見る</button> : null}
+              {hasDemo ? <button type="button" className="gc-btn gc-btn-sec" data-testid="course-map-demo"
+                ref={selected === 3 ? (node) => { levelThreeButtons.current.detail = node; } : undefined}
+                onClick={() => openDemo(selected, "detail")}>弾き方を見る</button> : null}
               <button type="button" className="gc-btn gc-btn-pri gc-btn-lg" data-testid="course-map-go" onClick={() => props.onStartOfficial(selected, "sameDay")}>
                 {progress !== undefined ? "続きから弾く" : "始める"} <kbd className="gc-kbd">Enter</kbd>
               </button>
@@ -706,7 +765,9 @@ export function GuidedCourseMap(props: GuidedCourseMapProps) {
                   ? `${stationLabel(firstPendingBefore)} の別の日の確認が終わると始められます`
                   : "前の段の同じ日の確認に受かると始められます"}
               </div>
-              {hasDemo ? <button type="button" className="gc-btn gc-btn-sec" data-testid="course-map-demo" onClick={() => props.onOpenDemo(selected)}>見本だけ見る</button> : null}
+              {hasDemo ? <button type="button" className="gc-btn gc-btn-sec" data-testid="course-map-demo"
+                ref={selected === 3 ? (node) => { levelThreeButtons.current.detail = node; } : undefined}
+                onClick={() => openDemo(selected, "detail")}>弾き方を見る</button> : null}
               <button type="button" className="gc-btn gc-btn-sec" data-testid="course-map-practice" onClick={() => props.onOpenPractice(selected)}>自由に練習する</button>
               {resumeHere !== undefined ? <button type="button" className="gc-btn gc-btn-pri gc-btn-lg" data-testid="course-map-go" onClick={() => props.onStartOfficial(selected, resumeHere.block)}>{progress !== undefined ? "続きから弾く" : "結果を見る"}</button> : null}
             </>}

@@ -133,22 +133,29 @@ describe("playbackController", () => {
     expect(controller.getState()).toEqual({ status: "idle" });
   });
 
-  it("routes opt-in Text tempo updates without replacing the active note session", async () => {
+  it("routes the live tempo and clock only to the active dynamic-note source", async () => {
     const { driver, sessions } = makeDriver();
     driver.updateNotesBpm = vi.fn(() => true);
+    driver.getNotesBeatAt = vi.fn((time) => time * 2);
     const controller = createPlaybackController(driver);
     const textSource = { kind: "capture" as const, id: "text-live" };
     await controller.play(textSource, { type: "notes", notes: [
       { pitch: 60, startBeat: 0, durationBeats: 4, velocity: 88 },
     ], bpm: 120, sound: "electric-piano", dynamicTempo: true });
+    expect(controller.getNotesBeatAt?.(textSource, 2)).toBeUndefined();
     sessions[0]!.onStarted?.();
+    expect(controller.getNotesBeatAt?.(textSource, 1.5)).toBe(3);
+    expect(controller.getNotesBeatAt?.(sourceB, 1.5)).toBeUndefined();
     const stopCount = vi.mocked(driver.stop).mock.calls.length;
     expect(controller.updateNotesBpm?.(textSource, 90)).toBe(true);
     expect(driver.updateNotesBpm).toHaveBeenCalledWith(90);
     expect(vi.mocked(driver.stop).mock.calls.length).toBe(stopCount);
     expect(controller.getState().request).toMatchObject({ bpm: 90, dynamicTempo: true });
+    expect(controller.updateNotesBpm?.(textSource, 90)).toBe(true);
+    expect(driver.updateNotesBpm).toHaveBeenCalledTimes(1);
     expect(controller.updateNotesBpm?.(sourceB, 100)).toBe(false);
     controller.stop();
+    expect(controller.getNotesBeatAt?.(textSource, 2)).toBeUndefined();
   });
 
   it("reports Top Bar stop once and suppresses stale natural completion", async () => {

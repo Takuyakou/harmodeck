@@ -120,6 +120,11 @@ describe("Capture source bassline snapshot", () => {
     );
     expect(partial.reason).toBe("range-ineligible");
     expect(partial.snapshot).toBeUndefined();
+    const nonFourFour = assessManualSourceBasslineCapture(
+      value, candidate, { startBeat: 1, endBeat: 3 }, 3, "bass-voice", authority(value),
+    );
+    expect(nonFourFour.reason).toBe("meter-ineligible");
+    expect(nonFourFour.snapshot).toBeUndefined();
   });
 
   it("never silently selects a Voice", () => {

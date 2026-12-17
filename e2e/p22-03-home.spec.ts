@@ -27,6 +27,8 @@ async function saveTextProgression(page: Page, name = "P22-03 Home Fixture") {
 }
 
 async function openVoicingLoopFromHome(page: Page) {
+  const fold = page.locator(".lv-home-recent-fold");
+  if ((await fold.getAttribute("open")) === null) await fold.locator("summary").click();
   await page.getByTestId("home-recent-row").first().getByRole("button", { name: "練習", exact: true }).click();
   await expect(page.locator("[data-testid='voicing-loop-workspace']")).toBeVisible();
 }
@@ -43,7 +45,7 @@ async function practiceOnceInDojo(page: Page) {
   await expect(page.getByTestId("home-continue")).toBeVisible();
 }
 
-test("P22-03: the newest Voicing Loop practice becomes 続きから and 続きをやる reopens it", async ({ page }) => {
+test("P22-03: the newest Voicing Loop practice becomes 続きから and 続ける reopens it", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveTextProgression(page);
@@ -55,12 +57,12 @@ test("P22-03: the newest Voicing Loop practice becomes 続きから and 続き�
   await expect(card).toContainText("Voicing Loop");
   await expect(card).toHaveAttribute("data-continue-kind", "voicing-loop");
   await expect(card.getByRole("button", { name: "試聴", exact: true })).toBeVisible();
-  await card.getByRole("button", { name: "続きをやる" }).click();
+  await card.getByRole("button", { name: "続ける" }).click();
   await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
   await expect(page.locator("[data-testid='voicing-loop-workspace']")).not.toContainText("まだ進行がありません");
 });
 
-test("P22-03: the newest Chord Dojo practice becomes 続きから and 続きをやる resumes it", async ({ page }) => {
+test("P22-03: the newest Chord Dojo practice becomes 続きから and 続ける resumes it", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveTextProgression(page);
@@ -76,7 +78,7 @@ test("P22-03: the newest Chord Dojo practice becomes 続きから and 続きを�
   // P23-61 §1: no empty strip under the row (the card is one row tall).
   await expect(card.locator(".lv-home-strip")).toHaveCount(0);
   await expect(card.getByRole("button", { name: "試聴", exact: true })).toHaveCount(0);
-  await card.getByRole("button", { name: "続きをやる" }).click();
+  await card.getByRole("button", { name: "続ける" }).click();
   // The Dojo home's own 「続きから」 resumes into the practice: the same mechanism, not the home.
   await expect(page.locator("[data-dojo-screen='practice']")).toBeVisible();
   await expect(page.getByTestId("dojo-home")).toHaveCount(0);
@@ -128,16 +130,16 @@ test("P22-03: 今日の練習 has three rows; the Voicing Loop row has no count"
   const practice = page.locator("section[aria-label='練習']");
   const rows = practice.getByTestId("home-practice-row");
   await expect(rows).toHaveCount(3);
-  await expect(rows.nth(0)).toContainText("Voicing Loop");
-  await expect(rows.nth(1)).toContainText("Chord Dojo");
+  await expect(rows.nth(0)).toContainText("Chord Dojo");
+  await expect(rows.nth(1)).toContainText("Voicing Loop");
   await expect(rows.nth(2)).toContainText("Bass Practice");
   // No round number on the Voicing Loop row (nothing counts its times).
-  expect(await rows.nth(0).locator("[role='img']").count()).toBe(0);
+  expect(await rows.nth(1).locator("[role='img']").count()).toBe(0);
   // Nothing practised today: both counted rows say the same words.
-  await expect(rows.nth(1)).toContainText("今日はまだ");
+  await expect(rows.nth(0)).toContainText("今日はまだ");
   await expect(rows.nth(2)).toContainText("今日はまだ");
   // The two explanations are on the number and the dot row.
-  await expect(rows.nth(1).getByTestId("home-practice-week").locator("i")).toHaveCount(7);
+  await expect(practice.locator(".lv-home-sessions i")).toHaveCount(7);
   await expect(practice.getByText("この 7 日", { exact: true })).toBeVisible();
 });
 
@@ -146,7 +148,7 @@ test("P22-03: a practised day says 今日 n 回", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveTextProgression(page);
   await practiceOnceInDojo(page);
-  const row = page.getByTestId("home-practice-row").nth(1);
+  const row = page.getByTestId("home-practice-row").filter({ hasText: "Chord Dojo" });
   await expect(row).toContainText(/今日 [1-9]\d* 回/);
 });
 
@@ -155,7 +157,7 @@ test("P22-03: the Voicing Loop row shows 前回 when the note is there, and noth
   await saveTextProgression(page);
   await openVoicingLoopFromHome(page);
   await page.locator('[data-nav="home"]').click();
-  const row = page.getByTestId("home-practice-row").nth(0);
+  const row = page.getByTestId("home-practice-row").filter({ hasText: "Voicing Loop" });
   await expect(row).toContainText(/前回 .+ ・ (今日|昨日|\d+\/\d+)/);
   // The row opens the Voicing Loop itself (the picker).
   await row.click();
@@ -174,18 +176,18 @@ test("P22-03: the home has no sideways overflow at the five sizes", async ({ pag
   }
 });
 
-test("P22-03 直し 1: coming back to the Chord Dojo tab shows the Dojo home, not the resumed practice", async ({ page }) => {
+test("P22-03 直し 1: coming back to Chord Dojo in the top navigation shows the Dojo home, not the resumed practice", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 900, height: 700 });
   await saveTextProgression(page);
   await practiceOnceInDojo(page);
-  await page.getByTestId("home-continue").getByRole("button", { name: "続きをやる" }).click();
+  await page.getByTestId("home-continue").getByRole("button", { name: "続ける" }).click();
   await expect(page.locator("[data-dojo-screen='practice']")).toBeVisible();
-  const tabs = page.locator("[data-practice-workspace-tabs]");
-  await tabs.getByRole("tab", { name: "Voicing Loop" }).click();
+  const tabs = page.getByRole("navigation", { name: "メインメニュー" });
+  await tabs.getByRole("button", { name: "Voicing Loop" }).click();
   await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
-  await tabs.getByRole("tab", { name: "Chord Dojo" }).click();
-  // The resumed practice must not start a second time: the tab shows the Dojo home.
+  await tabs.getByRole("button", { name: "Chord Dojo" }).click();
+  // The resumed practice must not start a second time: the global destination shows the Dojo home.
   await expect(page.getByTestId("dojo-home")).toBeVisible();
   await expect(page.locator("[data-dojo-screen='practice']")).toHaveCount(0);
 });

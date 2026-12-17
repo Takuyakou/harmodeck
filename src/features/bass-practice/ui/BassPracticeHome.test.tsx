@@ -80,10 +80,12 @@ describe("the Bass Practice home (P23-25a)", () => {
     expect(midiOnly.container.textContent).not.toContain("聴いてまねる");
   });
 
-  it("H3b has no 「聴いてまねる」 heading and no empty top box; 「弾いて確かめる」 stays, with every practice on", async () => {
+  it("H3b shows the adopted index title and category kickers without an empty group box", async () => {
     const { container } = await mount({ modes: ["degree", "rhythm", "root-motion", "bassline", "midi"] });
     expect(cards(container)).toHaveLength(5);
-    expect(container.textContent).not.toContain("聴いてまねる");
+    expect(container.querySelector("#bass-index-title")?.textContent).toBe("Bass Practice");
+    expect(container.querySelector(".lv-bh-index-head small")?.textContent).toBe("低音を弾く");
+    expect(cards(container).slice(0, 4).every((entry) => entry.querySelector(".lv-bh-index")?.textContent?.includes("聴いてまねる"))).toBe(true);
     expect(container.querySelectorAll(".lv-bh-top, .lv-bh-heading")).toHaveLength(0);
     expect([...container.querySelectorAll(".lv-bh-group")].map((element) => element.textContent)).toEqual(["弾いて確かめる"]);
   });
@@ -104,7 +106,7 @@ describe("the Bass Practice home (P23-25a)", () => {
     const { container } = await mount();
     const days = [...card(container, "degree").querySelectorAll("[data-testid='bass-home-card-week'] i")];
     expect(days.filter((day) => day.hasAttribute("data-on"))).toHaveLength(0);
-    expect(card(container, "degree").textContent).toContain("まだ弾いていません");
+    expect(card(container, "degree").textContent).toContain("未演奏");
   });
 
   it("H6 offers the practice that was played last", async () => {
@@ -154,16 +156,22 @@ describe("the Bass Practice home (P23-25a)", () => {
     expect(onInstrumentChange).toHaveBeenLastCalledWith({ stringCount: 4, handedness: "right", fretRange: { min: 5, max: 17 } });
   });
 
-  it("H10 draws the fretboard for the instrument", async () => {
+  it("H10 draws the actual tuning, note positions and labels for the selected fret range", async () => {
     const { container } = await mount();
     expect(container.querySelectorAll(".lv-bh-string")).toHaveLength(4);
     expect(container.querySelector(".lv-bh-fretboard")?.getAttribute("data-handedness")).toBe("right");
-    expect([...container.querySelectorAll(".lv-bh-fret-number")].map((node) => node.textContent)).toEqual(["0", "12"]);
+    expect([...container.querySelectorAll(".lv-bh-fret-number")].map((node) => node.textContent)).toEqual(["0", "3", "5", "7", "9", "12"]);
+    expect([...container.querySelectorAll("[data-open-note]")].map((node) => node.textContent)).toEqual(["E1", "A1", "D2", "G2"]);
+    expect([...container.querySelectorAll("[data-preview-pitch]")].map((node) => node.textContent)).toEqual(["E1", "B1", "E2"]);
     await act(async () => root?.unmount());
     root = undefined;
     host?.remove();
-    const five = await mount({ instrument: { stringCount: 5, handedness: "right", fretRange: { min: 0, max: 12 } } });
+    const five = await mount({ instrument: { stringCount: 5, handedness: "left", fretRange: { min: 5, max: 17 } } });
     expect(five.container.querySelectorAll(".lv-bh-string")).toHaveLength(5);
+    expect(five.container.querySelector('[data-open-note="23"]')?.textContent).toBe("B0");
+    expect([...five.container.querySelectorAll("[data-fret-label]")].map(node => node.textContent)).toEqual(["5", "7", "9", "12", "15", "17"]);
+    expect(Number(five.container.querySelector('[data-fret-label="5"]')?.getAttribute("x")))
+      .toBeGreaterThan(Number(five.container.querySelector('[data-fret-label="17"]')?.getAttribute("x")));
   });
 
   it("H11 draws the week as bars", async () => {

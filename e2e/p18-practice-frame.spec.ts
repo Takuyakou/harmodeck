@@ -1,5 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,selectDojoCategory,type DojoCatalogueCategory,type MidiControl} from './helpers/p12';
 
 /**
  * P18-01 Stage 1: the practice screens of 定番の進行 (A the standard progressions: ① and ②, B the random key, C Original Practice, D Jazz Progressions)
@@ -11,19 +11,19 @@ const connect=(page:Page)=>page.evaluate(async()=>(window as typeof window&{__p1
 const settle=async(page:Page)=>page.evaluate(async()=>{await document.fonts.ready;await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));});
 const emit=(page:Page,notes:readonly number[],on=true)=>page.evaluate(({notes,on})=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.emit(notes,on),{notes:[...notes],on});
 const answer=(page:Page)=>page.locator('.dojo-keyboard [data-midi-note]:has([data-answer-marker])').evaluateAll(es=>es.map(e=>Number(e.getAttribute('data-midi-note'))).sort((a,b)=>a-b));
-async function list(page:Page){await openDojo(page,'midi');await page.getByRole('button',{name:'定番の進行',exact:true}).click();await expect(page.locator('.dojo-builtin-jump')).toBeVisible();}
+async function list(page:Page,category:DojoCatalogueCategory){await openDojo(page,'midi');await page.getByRole('button',{name:'定番の進行',exact:true}).click();await selectDojoCategory(page, category);await expect(page.locator('.dojo-builtin-jump')).toBeVisible();}
 const builtinCard=(page:Page)=>page.locator('.dojo-builtin-card').filter({has:page.getByRole('heading',{name:'王道進行',exact:true})});
 
 const OPEN:Record<string,(page:Page)=>Promise<void>>={
- async 'A ① 見て弾く'(page){await list(page);await builtinCard(page).getByRole('button', { name: / を練習する$/ }).click();await expect(page.locator('[data-dojo-screen=practice]')).toBeVisible();await connect(page);await expect(page.locator('.dojo-chord-cards>button').first()).toBeVisible();},
+ async 'A ① 見て弾く'(page){await list(page, "jpop");await builtinCard(page).getByRole('button', { name: / を練習する$/ }).click();await expect(page.locator('[data-dojo-screen=practice]')).toBeVisible();await connect(page);await expect(page.locator('.dojo-chord-cards>button').first()).toBeVisible();},
  async 'A ② 覚えて弾く'(page){
   await OPEN['A ① 見て弾く']!(page);
   for(let i=0;i<4;i+=1){const notes=await answer(page);await emit(page,notes);await emit(page,notes,false);if(i<3)await expect(page.locator('.dojo')).toHaveAttribute('data-dojo-cursor',new RegExp(`:see:0:${i+1}$`),{timeout:10000});}
   await page.getByRole('button',{name:'② 覚えて弾くへ（Enter）'}).click();await expect(page.locator('.dojo')).toHaveAttribute('data-dojo-cursor',/:recall:0:0$/,{timeout:10000});
  },
- async 'B ランダムキー'(page){await list(page);await page.getByTestId('dojo-random-toggle').click();await builtinCard(page).getByRole('button',{name:/ を練習する$/}).click();await expect(page.getByTestId('dojo-endless')).toBeVisible();await connect(page);await expect(page.getByTestId('dojo-endless')).toHaveAttribute('data-endless-phase','active',{timeout:10000});},
- async 'C Original Practice'(page){await list(page);await page.locator('.dojo-original-card[data-original=op-traditional-passing]').getByRole('button', { name: / を練習する$/ }).click();await expect(page.getByTestId('dojo-original')).toBeVisible();await connect(page);},
- async 'D Jazz Progressions'(page){await list(page);await page.locator('[data-jazz-item=jazz-progressions-001]').getByTestId('jazz-open').click();await expect(page.getByTestId('dojo-jazz')).toBeVisible();await connect(page);},
+ async 'B ランダムキー'(page){await list(page, "jpop");await page.getByTestId('dojo-random-toggle').click();await builtinCard(page).getByRole('button',{name:/ を練習する$/}).click();await expect(page.getByTestId('dojo-endless')).toBeVisible();await connect(page);await expect(page.getByTestId('dojo-endless')).toHaveAttribute('data-endless-phase','active',{timeout:10000});},
+ async 'C Original Practice'(page){await list(page, "original");await page.locator('.dojo-original-card[data-original=op-traditional-passing]').getByRole('button', { name: / を練習する$/ }).click();await expect(page.getByTestId('dojo-original')).toBeVisible();await connect(page);},
+ async 'D Jazz Progressions'(page){await list(page, "jazz-progressions");await page.locator('[data-jazz-item=jazz-progressions-001]').getByTestId('jazz-open').click();await expect(page.getByTestId('dojo-jazz')).toBeVisible();await connect(page);},
  async 'D ② 覚えて弾く'(page){await OPEN['D Jazz Progressions']!(page);await page.getByTestId('dojo-stage-2').click();await expect(page.getByTestId('dojo-jazz')).toHaveAttribute('data-jazz-stage','recall');},
 };
 
@@ -46,7 +46,7 @@ for(const [name,open] of Object.entries(OPEN))for(const [w,h] of SIZES)test(`${n
   return {overflowX:document.documentElement.scrollWidth-innerWidth,headRows:tops.size,headTitleVisible:title.getBoundingClientRect().width>20&&getComputedStyle(title).visibility!=='hidden',
    centreScroll:center.scrollHeight-center.clientHeight,cardsInside:cards.every(b=>{const r=b.getBoundingClientRect();return r.bottom<=c.bottom+1&&r.top>=c.top-1&&r.right<=innerWidth+1;}),cardCount:cards.length,
    notesInside:notes.every(x=>x.n.bottom<=x.card.bottom+1),buttonsInside:buttons.length>0&&buttons.every(b=>b.bottom<=c.bottom+1&&b.top>=c.top-1),msgInside:msg?rect(msg)!.bottom<=c.bottom+1:false,
-   actionsAboveStaff:buttons.every(b=>b.bottom<=s.top+1),staffAboveKeys:s.bottom<=k.top+1,keyboardBottom:k.bottom,safeHeight:safe.getBoundingClientRect().height,safeBottom:safe.getBoundingClientRect().bottom,
+   buttonsClearOfStaff:buttons.every(b=>b.bottom<=s.top+1||b.right<=s.left+1),staffAboveKeys:s.bottom<=k.top+1,keyboardBottom:k.bottom,safeHeight:safe.getBoundingClientRect().height,safeBottom:safe.getBoundingClientRect().bottom,
    viewportBottom:innerHeight,mainScrollable:main.scrollHeight>main.clientHeight+1,mainBottom:main.getBoundingClientRect().bottom,docScroll:document.documentElement.scrollHeight-innerHeight};
  });
  expect(m.overflowX,'no sideways overflow').toBe(0);
@@ -57,7 +57,7 @@ for(const [name,open] of Object.entries(OPEN))for(const [w,h] of SIZES)test(`${n
   expect(m.centreScroll,'no vertical scroll in the centre').toBe(0);
   expect(m.cardsInside,'every card is seen').toBe(true);expect(m.notesInside,'the second line of the notes is seen').toBe(true);
   expect(m.buttonsInside,'the buttons are seen').toBe(true);expect(m.msgInside,'the message is seen').toBe(true);
-  expect(m.actionsAboveStaff,'the buttons do not touch the staff').toBe(true);expect(m.staffAboveKeys).toBe(true);
+  expect(m.buttonsClearOfStaff,'the buttons do not touch the staff').toBe(true);expect(m.staffAboveKeys).toBe(true);
   // the keyboard is not at the bottom of the window: the strip is under it
   expect(m.viewportBottom-m.keyboardBottom,'the keyboard is clear of the bottom of the window').toBeGreaterThanOrEqual(16);
  }else{
@@ -82,11 +82,11 @@ for(const [w,h] of [[1280,720],[1366,768],[1440,900]] as const)test(`D ② with 
   const buttons=[...document.querySelectorAll('.dojo-endless-actions button, .dojo-practice-say button, .dojo-response button')].map(b=>rect(b)!);
   const heights=cards.map(b=>Math.round(b.getBoundingClientRect().height));
   return {overflowX:document.documentElement.scrollWidth-innerWidth,centreScroll:center.scrollHeight-center.clientHeight,
-   buttonsAboveStaff:buttons.every(b=>b.bottom<=staff.getBoundingClientRect().top+1),
+   buttonsClearOfStaff:buttons.every(b=>b.bottom<=staff.getBoundingClientRect().top+1||b.right<=staff.getBoundingClientRect().left+1),
    equalCardHeights:new Set(heights).size===1,marks:true};
  });
  expect(m.overflowX,'no sideways overflow').toBe(0);
  expect(m.centreScroll,'no vertical scroll in the centre').toBe(0);
- expect(m.buttonsAboveStaff,'the buttons do not touch the staff').toBe(true);
+ expect(m.buttonsClearOfStaff,'the buttons do not touch the staff').toBe(true);
  expect(m.equalCardHeights,'the hint mark does not change the height of the cards').toBe(true);
 });

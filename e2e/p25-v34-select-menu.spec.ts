@@ -94,8 +94,21 @@ test("V34 the settings list has the app's look", async ({ page }) => {
   await expect(menu(page)).toBeVisible();
   const look = await menu(page).evaluate((element) => {
     const style = getComputedStyle(element);
-    return { fontSize: getComputedStyle(element.querySelector('[role="option"]')!).fontSize, background: style.backgroundColor };
+    const surface = document.createElement("span");
+    surface.style.background = "var(--lv-surface-raised)";
+    element.parentElement!.append(surface);
+    const expectedSurface = getComputedStyle(surface).backgroundColor;
+    surface.remove();
+    const selected = element.querySelector('[role="option"][aria-selected="true"]')!;
+    return {
+      fontSize: getComputedStyle(element.querySelector('[role="option"]')!).fontSize,
+      background: style.backgroundColor,
+      expectedSurface,
+      selectedMarked: getComputedStyle(selected).boxShadow !== "none",
+    };
   });
   expect(look.fontSize).toBe("13px");
-  expect(look.background).toBe("rgb(22, 35, 56)");
+  expect(look.background).toBe(look.expectedSurface);
+  expect(look.background).not.toBe("rgba(0, 0, 0, 0)");
+  expect(look.selectedMarked).toBe(true);
 });

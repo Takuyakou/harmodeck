@@ -71,7 +71,7 @@ describe("SourceBasslineCapturePanel (V420-UI-1: one switch row)", () => {
     const toggle = host.querySelector<HTMLButtonElement>('[data-testid="source-bassline-switch"]')!;
     expect(toggle.disabled).toBe(true);
     expect(host.querySelector('[data-testid="source-bassline-sub"]')?.textContent)
-      .toBe("途中で拍子が変わる曲なので、保存できません");
+      .toBe("元のベースラインを保存できるのは、最初から最後まで 4/4 の MIDI です");
     expect(host.querySelector('[data-testid="source-bassline-summary"]')).toBeNull();
     expect(host.querySelector("section")?.hasAttribute("data-available")).toBe(false);
   });

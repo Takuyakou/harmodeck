@@ -75,7 +75,7 @@ test("E5 pointing at the box lights the three steps", async ({ page }) => {
   }
   await zone(page).hover();
   for (let index = 0; index < 3; index += 1) {
-    await expect(numbers.nth(index)).toHaveCSS("background-color", "rgb(66, 216, 198)");
+    await expect(numbers.nth(index)).toHaveCSS("background-color", "rgb(183, 206, 172)");
   }
 });
 
@@ -97,12 +97,13 @@ test("E6 the switch keeps its height and drops its pictures on a narrow window",
   await assertNoHorizontalOverflow(page);
 });
 
-test("E7 on a narrow window the box comes first", async ({ page }) => {
+test("E7 on a narrow window the steps and upload stay side by side", async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 640 });
   await openCaptureEntry(page);
   const storyBox = (await story(page).boundingBox())!;
   const zoneBox = (await zone(page).boundingBox())!;
-  expect(zoneBox.y).toBeLessThan(storyBox.y);
+  expect(storyBox.x + storyBox.width).toBeLessThanOrEqual(zoneBox.x);
+  expect(storyBox.y).toBeCloseTo(zoneBox.y, 0);
   await assertNoHorizontalOverflow(page);
 });
 

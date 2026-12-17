@@ -126,24 +126,21 @@ describe("VaultView", () => {
     await view.unmount();
   });
 
-  it("V411-02 §2-2: the preview writes 保存, and 更新 only when the overwrite fell on another day", async () => {
-    const saved = chordBlock("saved-only", ["C", "G"], { capturedAt: "2026-07-15T03:00:00.000Z" });
-    const view = await renderVault({ ideas: [makeIdea({ id: "i1", progressionBlocks: [saved] })] });
-    const dates = () => view.container.querySelector("[data-testid='vault-preview-dates']")!.textContent;
-    expect(dates()).toBe("保存 2026/7/15");
-    await view.unmount();
-
-    const updated = chordBlock("saved-and-updated", ["C", "G"], { capturedAt: "2026-07-15T03:00:00.000Z", updatedAt: "2026-07-20T03:00:00.000Z" });
-    const second = await renderVault({ ideas: [makeIdea({ id: "i2", progressionBlocks: [updated] })] });
-    expect(second.container.querySelector("[data-testid='vault-preview-dates']")!.textContent).toBe("保存 2026/7/15 · 更新 2026/7/20");
-    await second.unmount();
-
-    // The same day: one date, as before.
-    const sameDay = chordBlock("same-day", ["C", "G"], { capturedAt: "2026-07-15T03:00:00.000Z", updatedAt: "2026-07-15T09:00:00.000Z" });
-    const third = await renderVault({ ideas: [makeIdea({ id: "i3", progressionBlocks: [sameDay] })] });
-    expect(third.container.querySelector("[data-testid='vault-preview-dates']")!.textContent).toBe("保存 2026/7/15");
-    await third.unmount();
-  });
+  it.each([undefined, "2026-07-15T09:00:00.000Z", "2026-07-20T03:00:00.000Z"])(
+    "R6 preview shows weekly practice and chord count without save dates (updated %s)",
+    async (updatedAt) => {
+      const block = chordBlock("dated", ["C", "G"], {
+        capturedAt: "2026-07-15T03:00:00.000Z", ...(updatedAt ? { updatedAt } : {}),
+      });
+      const view = await renderVault({ ideas: [makeIdea({ id: "dated", progressionBlocks: [block] })] });
+      const preview = view.container.querySelector("[data-testid='vault-preview']")!;
+      expect(preview.querySelector("[data-testid='vault-preview-dates']")).toBeNull();
+      expect(preview.textContent).not.toMatch(/保存 2026|更新 2026/);
+      expect(preview.querySelector(".lv-vault-preview-week")?.textContent).toMatch(/^今週 [0-9]+回$/);
+      expect(preview.querySelector(".lv-vault-preview-meta")?.textContent).toContain("2 コード");
+      await view.unmount();
+    },
+  );
 
   it("lists progressions only — an Idea without a progression has no row of its own", async () => {
     const view = await renderVault({
@@ -393,7 +390,7 @@ describe("VaultView", () => {
     await view.unmount();
   });
 
-  it("V411-02 §2-2: 開いて編集 → ♥ の順で、鉛筆は行を選ばずに進行の詳細を開く", async () => {
+  it("R6: 開いて編集 → ♥ → メニュー の順で、鉛筆は行を選ばずに進行の詳細を開く", async () => {
     const first = makeIdea({ id: "idea-c9i-first", progressionBlocks: [{ ...progressionBlock, id: "block-c9i-first" }] });
     const second = makeIdea({ id: "idea-c9i-second", progressionBlocks: [{ ...progressionBlock, id: "block-c9i-second" }] });
     const openProgression = vi.fn();
@@ -401,7 +398,7 @@ describe("VaultView", () => {
     const row = view.container.querySelectorAll<HTMLElement>(".lv-vault-row")[1]!;
     const buttons = [...row.querySelectorAll<HTMLButtonElement>(".lv-vault-actions button")];
     expect(buttons.map((button) => button.getAttribute("aria-label")))
-      .toEqual(["開いて編集", appCopy.ja.library.addFavorite]);
+      .toEqual(["開いて編集", appCopy.ja.library.addFavorite, `「${row.querySelector(".lv-vault-progression-primary")!.textContent}」のメニュー`]);
     expect(row.getAttribute("data-selected")).not.toBe("true");
     await act(async () => buttons[0]!.click());
     expect(openProgression).toHaveBeenCalledTimes(1);
@@ -426,11 +423,11 @@ describe("VaultView", () => {
     // V410-01: the Windows title is gone; the shared hover chip carries the same words.
     expect(favorite.getAttribute("title")).toBeNull();
     expect(favorite.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe(appCopy.ja.library.addFavorite);
-    // P23-10 V3 + V411-02 §2-2: a row's right is 開いて編集 → ♥ (the date is in the preview); copying is the chosen progression's 「コードをコピー」 (and C).
+    // R6: a row has edit, favorite and the named menu; copying is the chosen progression's 「コードをコピー」 (and C).
     const rows = view.container.querySelectorAll<HTMLElement>(".lv-vault-row");
     for (const row of rows) {
       expect([...row.querySelectorAll(".lv-vault-actions button")].map((button) => button.getAttribute("aria-label")))
-        .toEqual(["開いて編集", appCopy.ja.library.addFavorite]);
+        .toEqual(["開いて編集", appCopy.ja.library.addFavorite, `「${row.querySelector(".lv-vault-progression-primary")!.textContent}」のメニュー`]);
     }
     const copyButton = buttonByText(view.container.querySelector("[data-testid='vault-preview']")!, "コードをコピー")!;
     await act(async () => {
@@ -447,7 +444,7 @@ describe("VaultView", () => {
     await view.unmount();
   });
 
-  it("shows name, key, BPM, bars, date, source and tags in the row", async () => {
+  it("shows the name, key, BPM, bars, source, chord count and tags across row and preview", async () => {
     const idea = makeIdea({
       id: "idea-metadata",
       title: "Night bridge",
@@ -460,10 +457,10 @@ describe("VaultView", () => {
     expect(row.getAttribute("data-selected")).toBe("true");
     expect(row.querySelector(".lv-vault-progression")?.getAttribute("aria-current")).toBe("true");
     expect(row.querySelector(".lv-vault-progression-primary")?.textContent).toBe("Night bridge");
-    // P23-10 V2: the 58px row keeps the source, key and bars; BPM, date and tags are in the chosen progression's contents.
+    // P23-10 V2: the 58px row keeps source, key, bars and BPM; chord count and tags are in the chosen progression's contents.
     expect(row.querySelector(".lv-vault-progression-secondary")?.textContent).toBe("MIDIDマイナー · 4小節 · 124 BPM");
     const preview = view.container.querySelector<HTMLElement>("[data-testid='vault-preview']")!;
-    expect(preview.querySelector(".lv-vault-preview-meta")?.textContent).toBe("Dマイナー · 124 BPM · 4小節 · MIDI");
+    expect(preview.querySelector(".lv-vault-preview-meta")?.textContent).toBe("Dマイナー · 124 BPM · 4小節 · 1 コード · MIDI");
     expect(preview.textContent).toContain("bridge");
     expect(preview.textContent).toContain("bright");
     expect(row.querySelector(".lv-vault-chip")?.textContent).toBe("Cmaj7♭Ⅶmaj7");

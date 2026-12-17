@@ -5,7 +5,7 @@ import { useAnnounceSongBpm, useGlobalBpm } from "../../../components/GlobalBpmP
 import type { DegreeUiSettings } from "./BassPracticeView";
 import { useEchoActive } from "./EchoPracticeFrame";
 import type { SavedChordNotes } from "../application/vaultSavedChordNotes";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { stopPreview, previewMidiNotes } from "../../../audio/chordPreview";
 import {
   BASSLINE_GENERATOR_VERSION,
@@ -72,7 +72,49 @@ import {
   type StageStep,
   type StageVerdict,
 } from "../stage/Stage";
+import { stageRecordingAction, stageRecordingHint } from "../stage/recordingShortcut";
 import { takeNotes, useJudgedTake } from "../stage/useJudgedTake";
+
+/** The condition sheet can scroll without moving the exercise or keyboard focus. */
+function revealBassConditionRow(pane: HTMLElement, row: HTMLElement): void {
+  const top = pane.getBoundingClientRect().top + pane.clientTop;
+  const bottom = top + pane.clientHeight;
+  const rect = row.getBoundingClientRect();
+  if (rect.top < top) pane.scrollTop += rect.top - top - 6;
+  else if (rect.bottom > bottom) pane.scrollTop += rect.bottom - bottom + 6;
+}
+
+/** Keep tempo and history mounted while their panels open and close, including older WebView2 builds. */
+function BassConditionFold({ label, caption, testId, panelTestId, revealFirstHistoryAction, children }: {
+  label: string;
+  caption: string;
+  testId: string;
+  panelTestId?: string;
+  revealFirstHistoryAction?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const contentId = useId();
+  const foldRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!open || !revealFirstHistoryAction) return;
+    const pane = foldRef.current?.closest<HTMLElement>(".bassline-conditions-panel");
+    const action = foldRef.current?.querySelector<HTMLElement>(".bassline-history-choice");
+    if (pane && action) revealBassConditionRow(pane, action);
+  }, [open, revealFirstHistoryAction]);
+  return (
+    <div ref={foldRef} className="bass-condition-fold" data-expanded={open} data-testid={panelTestId}
+      data-reveal-history={revealFirstHistoryAction || undefined}>
+      <button type="button" className="bass-condition-toggle" aria-expanded={open} aria-controls={contentId}
+        data-testid={testId} onClick={() => setOpen((current) => !current)}>
+        <span aria-hidden="true">›</span>{label}<small>{caption}</small>
+      </button>
+      <div id={contentId} className="bass-condition-fold-panel" aria-hidden={!open || undefined} {...(!open ? { inert: "" } : {})}>
+        <div>{children}</div>
+      </div>
+    </div>
+  );
+}
 
 const GENERATED_CONTEXT_CHORDS = [
   { id: "generated:0", root: 2, quality: "min7" as const, tensions: [] as const, label: "Dm7", startBeat: 0, durationBeats: 2 },
@@ -190,18 +232,57 @@ export function BasslinePracticeView({
   const [conditionsOpen, setConditionsOpen] = useState(false);
   const conditionsPanelRef = useRef<HTMLDivElement>(null);
   const conditionsChipRef = useRef<HTMLSpanElement>(null);
-  // V420-REL: the panel hangs under the chip, so its height is capped by the room below the chip. On a 320px
-  // screen the old fixed cap let it run past the window and its controls could not be reached.
-  const [conditionsMaxHeight, setConditionsMaxHeight] = useState<number>();
+  // Anchor to the progression control, not the far edge of the entire toolbar.
+  const [conditionsLayout, setConditionsLayout] = useState<{ left: number; top: number; width: number; maxHeight: number }>();
   useEffect(() => {
     if (!conditionsOpen) return;
     const measure = () => {
-      const bottom = conditionsChipRef.current?.getBoundingClientRect().bottom ?? 0;
-      setConditionsMaxHeight(Math.min(560, Math.max(200, window.innerHeight - bottom - 12)));
+      const control = conditionsChipRef.current;
+      const anchor = control?.getBoundingClientRect();
+      if (!anchor || !control) return;
+      // A fixed panel uses local CSS pixels. DOMRects and the viewport include CSS zoom.
+      const zoom = control.currentCSSZoom || 1;
+      const innerWidth = window.innerWidth / zoom;
+      const innerHeight = window.innerHeight / zoom;
+      const width = Math.min(560, Math.max(1, innerWidth - 24));
+      const left = Math.max(12, Math.min(anchor.right / zoom - width, innerWidth - width - 12));
+      // The short R6 source-program sheet starts at the mode bar, not under
+      // its wrapped chip. This keeps both the notice and all four span choices
+      // on the initial sheet without shrinking their hit areas.
+      const compactSource = innerWidth >= 700 && innerWidth <= 950 && innerHeight <= 740
+        && conditionsPanelRef.current?.hasAttribute("data-source-window");
+      const modeTop = compactSource ? control?.closest(".bass-modebar")?.getBoundingClientRect().top : undefined;
+      const top = Math.max(8, Math.min((modeTop ?? anchor.bottom) / zoom + 4, innerHeight - 120));
+      setConditionsLayout({ left, top, width, maxHeight: Math.min(560, innerHeight - top - 12) });
+      // A just-saved row can still be announcing success when opening this
+      // inspector. Keep that live region outside the controls it would cover.
+      const root = document.documentElement;
+      const leftRoom = left - 24;
+      const rightRoom = innerWidth - left - width - 24;
+      const widerRoom = Math.max(leftRoom, rightRoom);
+      root.dataset.bassConditionsToast = widerRoom < 126 ? "above" : rightRoom >= leftRoom ? "right" : "left";
+      root.style.setProperty("--lv-bass-conditions-toast-width", `${Math.min(360, widerRoom)}px`);
+      root.style.setProperty("--lv-bass-conditions-toast-top", `${Math.max(8, top - 104)}px`);
     };
     measure();
+    const onParentScroll = (event: Event) => {
+      if (event.target instanceof Node && conditionsPanelRef.current?.contains(event.target)) return;
+      measure();
+    };
+    const panel = conditionsPanelRef.current;
+    const watchSource = panel ? new MutationObserver(measure) : undefined;
+    if (panel && watchSource) watchSource.observe(panel, { attributes: true, attributeFilter: ["data-source-window"] });
     window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
+    window.addEventListener("scroll", onParentScroll, { capture: true });
+    return () => {
+      watchSource?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", onParentScroll, true);
+      const root = document.documentElement;
+      delete root.dataset.bassConditionsToast;
+      root.style.removeProperty("--lv-bass-conditions-toast-width");
+      root.style.removeProperty("--lv-bass-conditions-toast-top");
+    };
   }, [conditionsOpen]);
   const conditionsPanelId = useRef(`bassline-conditions-${Math.random().toString(36).slice(2)}`).current;
   const sessionRef = useRef<ActiveChordContextSession>();
@@ -304,7 +385,15 @@ export function BasslinePracticeView({
   const [recordingFacts, setRecordingFacts] = useState<RecordedChordContextFacts>();
   const [retainedTakeReference, setRetainedTakeReference] = useState<string>();
   const [historyStatus, setHistoryStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [historyRestartMessage, setHistoryRestartMessage] = useState<string>();
+  const [historyRestart, setHistoryRestart] = useState<{ entryId: string; message: string }>();
+  useLayoutEffect(() => {
+    if (!conditionsOpen || !historyRestart) return;
+    const pane = conditionsPanelRef.current;
+    const actions = pane?.querySelector<HTMLElement>(
+      '[data-reveal-history][data-expanded="true"] [data-testid="source-bassline-history-restart-status"]',
+    )?.parentElement;
+    if (pane && actions) revealBassConditionRow(pane, actions);
+  }, [conditionsOpen, historyRestart]);
   const historySavingRef = useRef(false);
   const historyGenerationRef = useRef(0);
   const historyEntryIdRef = useRef<string>();
@@ -319,7 +408,7 @@ export function BasslinePracticeView({
     historyGenerationRef.current += 1;
     historySavingRef.current = false;
     historyStatusRef.current = "idle";
-    setHistoryRestartMessage(undefined);
+    setHistoryRestart(undefined);
     setRecordCompareUsed(false);
     setMetronomeUsed(false);
     setRecordingFacts(undefined);
@@ -827,9 +916,10 @@ export function BasslinePracticeView({
   }, [level, onSourceBasslineHistoryRecorded, retainedTakeReference, sourceCandidate, sourceLevelResult, sourceWindow, takeRunning]);
 
   const restartSourceBasslineHistory = useCallback((entry: SourceBasslineHistoryEntry) => {
+    const announce = (message: string) => setHistoryRestart({ entryId: entry.id, message });
     const resolution = resolveSourceBasslineHistory(entry, vaultSourceBasslines ?? []);
     if (!resolution.available) {
-      setHistoryRestartMessage(resolution.reason === "snapshot-mismatch"
+      announce(resolution.reason === "snapshot-mismatch"
         ? ("保存元は変更されているため、この履歴を再開できません。別のソースへ置き換えません。")
         : ("保存元が削除または利用不可のため、この履歴を再開できません。別のソースへ置き換えません。"));
       return;
@@ -845,7 +935,7 @@ export function BasslinePracticeView({
       || restoredWindow.window.actualBars !== entry.window.actualBars
       || !restoredWindow.window.levels[entry.level].available
     ) {
-      setHistoryRestartMessage("保存済み条件を正確に復元できないため、この履歴を再開できません。");
+      announce("保存済み条件を正確に復元できないため、この履歴を再開できません。");
       return;
     }
     resetSourcePractice();
@@ -856,7 +946,7 @@ export function BasslinePracticeView({
     setSourceWindowBars(entry.window.requestedBars);
     setSourceWindowStartBar(entry.window.startBar);
     setLevel(entry.level);
-    setHistoryRestartMessage("履歴の元ベースライン条件を復元しました。");
+    announce("履歴の元ベースライン条件を復元しました。");
   }, [resetSourcePractice, vaultSourceBasslines]);
 
   const advancingRef = useRef(false);
@@ -920,8 +1010,14 @@ export function BasslinePracticeView({
     });
   };
   const openHint = () => setHint((value) => Math.min(2, value + 1));
+  const recordingAction = stageRecordingAction({
+    step, phase: take.phase, unavailable: take.unavailable,
+    running: takeRunning || take.recorderStatus === "requesting-permission", selfPlaying,
+    canStartTake: exercise.ok && heard && !listening && hasPracticeTarget && sourceRecordEligible,
+    recordedAnswer: !selfRated,
+  });
   const record = () => {
-    if (!heard || takeRunning || listening) return;
+    if (!recordingAction) return;
     setSelfPlaying(false);
     setSelfRated(false);
     setReview(false);
@@ -946,6 +1042,9 @@ export function BasslinePracticeView({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!active || event.repeat || isBackgroundKeyBlocked(event) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isEditableTarget(event.target)) return;
+      // Controls inside the non-modal conditions popover own their keys.
+      // Space on a fold must not start the exercise in the background.
+      if (conditionsOpen && event.target instanceof Node && conditionsChipRef.current?.contains(event.target)) return;
       const key = event.key.toLowerCase();
       let handled = true;
       if (key === "escape") {
@@ -954,7 +1053,7 @@ export function BasslinePracticeView({
       } else if (takeRunning) handled = false;
       else if (key === " ") { if (step === 0) listen(); else if (step === 2) take.playTarget(); else handled = false; }
       else if (key === "h" && step === 0) openHint();
-      else if (key === "r" && (step === 0 || (step === 2 && !selfRated))) record();
+      else if (key === "r" && recordingAction) record();
       else if (key === "n" && step === 2) void saveAndAdvance();
       else handled = false;
       if (handled) event.preventDefault();
@@ -978,7 +1077,7 @@ export function BasslinePracticeView({
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
       if (conditionsPanelRef.current?.contains(target)) return;
-      if (target?.closest?.("[data-modal-backdrop]")) return;
+      if (target?.closest?.("[data-modal-backdrop], .lv-toast-stack")) return;
       if (target?.closest?.("[data-testid='bassline-conditions']")) return;
       setConditionsOpen(false);
     };
@@ -1120,19 +1219,27 @@ export function BasslinePracticeView({
           ref={conditionsPanelRef}
           role="dialog"
           aria-label="コード進行のベースの条件"
-          className="lv-popover bp-tools-panel"
-          style={{ top: "100%", left: "auto", right: 0, width: "min(340px, calc(100vw - 48px))", maxHeight: conditionsMaxHeight === undefined ? "min(70vh, 560px)" : `${conditionsMaxHeight}px`, overflowY: "auto" }}
+          className="lv-popover bp-tools-panel bassline-conditions-panel"
+          data-source-window={sourceSelected && sourceWindow ? "" : undefined}
+          style={{ position: "fixed", right: "auto", ...conditionsLayout, visibility: conditionsLayout ? undefined : "hidden", overflowY: "auto" }}
           onKeyDown={(event) => {
             if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
             event.stopPropagation();
             setConditionsOpen(false);
+            conditionsChipRef.current?.querySelector("button")?.focus();
           }}
         >
+          <div className="bass-conditions-head">
+            <h2>コード進行のベースの条件</h2>
+            <Button variant="secondary" size="sm" aria-label="条件を閉じる"
+              onClick={() => { setConditionsOpen(false); conditionsChipRef.current?.querySelector("button")?.focus(); }}>×</Button>
+          </div>
           {chordContextEnabled ? <>
-          {/* 1 練習する進行 */}
-          <div className="grid gap-1">
+          <section className="bass-condition-group" aria-labelledby="bassline-progression-group">
+            <h3 id="bassline-progression-group"><span aria-hidden="true">01</span> 進行</h3>
+          <div className="bass-progression-fields">
             <p>練習する進行</p>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="bass-progression-choices">
               <Select
                 id="bassline-progression-select"
                 name="bassline-progression-select"
@@ -1171,7 +1278,7 @@ export function BasslinePracticeView({
           </div>
 
           {/* 2 プリセットのキー */}
-          {activePreset ? <div className="grid gap-1"><p>プリセットのキー</p>
+          {activePreset ? <div className="bass-condition-field bassline-preset-key"><p>プリセットのキー</p>
             <Select
               id="bassline-preset-key-select"
               name="bassline-preset-key-select"
@@ -1186,8 +1293,14 @@ export function BasslinePracticeView({
             </Select>
           </div> : null}
 
-          {/* 3 ベースライン */}
-          <div className="grid gap-1"><p>ベースライン</p>
+          </section>
+
+          </> : null}
+
+          <section className="bass-condition-group" aria-labelledby="bassline-line-group">
+            <h3 id="bassline-line-group"><span aria-hidden="true">{chordContextEnabled ? "02" : "01"}</span> ベースライン</h3>
+            {chordContextEnabled ? <>
+          <div className="bass-condition-field"><p>使うライン</p>
             <Select
               id="bassline-line-source"
               name="bassline-line-source"
@@ -1203,7 +1316,7 @@ export function BasslinePracticeView({
               <option value="source-bassline" disabled={!sourceCatalogAvailable && !sourceSelected}>{"元のベースライン"}</option>
             </Select>
           </div>
-          {sourceSelected ? <div className="grid gap-1"><p>保存済みの元ベースライン</p>
+          {sourceSelected ? <div className="bassline-saved-source grid gap-1"><p>保存済みの元ベースライン</p>
             <Select
               id="source-bassline-vault-select"
               data-testid="source-bassline-vault-select"
@@ -1225,7 +1338,7 @@ export function BasslinePracticeView({
           </> : null}
 
           {/* 4 レベル */}
-          <div className="grid gap-1"><p>レベル</p>
+          <div className="bass-condition-field"><p>レベル</p>
             <Select
               id="bassline-level"
               name="bassline-level"
@@ -1249,104 +1362,118 @@ export function BasslinePracticeView({
           </div>
           {sourceSelected ? <p id="bassline-level-description" aria-live="polite">{sourceLevelUnavailableReason ?? sourceSimplificationAvailabilityReason ?? "保存済み和声から決定的に導出し、元スナップショットは変更しません。"}</p> : null}
 
+          </section>
+
           {/* 5 区間 (元のベースライン) */}
-          {sourceSelected ? <section className="grid min-w-0 gap-2 rounded-[var(--lv-radius-md)] border border-[var(--lv-border)] p-2" aria-labelledby="source-bassline-window-heading" data-testid="source-bassline-window">
-            <h3 id="source-bassline-window-heading" className="text-xs font-semibold">{sourceLevelLabel(level)}</h3>
-            {sourceHarmonyComparisonLabel ? <p role="status" aria-live="polite" data-testid="source-bassline-harmony-comparison">{sourceHarmonyComparisonLabel}</p> : null}
-            <fieldset className="min-w-0" aria-describedby="source-bassline-window-selector-reason">
-              <legend className="text-xs text-[var(--lv-text-secondary)]">{"区間の長さ"}</legend>
-              <div role="group" aria-label={"元ベースラインの区間の長さ"} data-testid="source-bassline-window-bars" className="mt-1 grid w-full grid-cols-4 overflow-hidden rounded-[var(--lv-radius-sm)] border border-[var(--lv-border)]">
-                {([1, 2, 4, 8] as const).map((windowBars) => <button
-                  key={windowBars}
-                  type="button"
-                  aria-pressed={sourceWindowBars === windowBars}
-                  disabled={takeRunning || !sourceWindow}
-                  className={`min-h-10 border-r border-[var(--lv-border)] px-2 text-sm font-semibold last:border-r-0 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--lv-accent)] ${sourceWindowBars === windowBars ? "bg-[var(--lv-accent-soft)] text-[var(--lv-accent)]" : "bg-[var(--lv-surface)] text-[var(--lv-text-secondary)]"}`}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" && event.key !== " ") return;
-                    event.preventDefault();
-                    chooseSourceWindowBars(windowBars);
-                  }}
-                  onClick={() => chooseSourceWindowBars(windowBars)}
-                >{windowBars}</button>)}
-              </div>
-            </fieldset>
-            <div className="flex flex-wrap gap-2">
+          {sourceSelected ? <section className="bass-condition-group min-w-0" aria-labelledby="source-bassline-window-heading" data-testid="source-bassline-window">
+            <h3 id="source-bassline-window-heading"><span aria-hidden="true">03</span> 弾く区間</h3>
+            <div className="bassline-window-navigation">
               <Button type="button" variant="ghost" size="sm" className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50" data-testid="source-bassline-previous" aria-disabled={takeRunning || previousWindowStart === undefined || undefined} aria-describedby={previousWindowStart === undefined ? "source-bassline-previous-reason" : undefined} disabled={takeRunning} onClick={() => moveSourceWindow(previousWindowStart)}>{"前の区間"}</Button>
+              <p aria-live="polite" data-testid="source-bassline-range" className="font-medium">{sourceWindow ? (`${sourceWindow.startBar}〜${sourceWindow.endBar}小節${sourceWindow.actualBars < sourceWindow.requestedBars ? "（最終区間）" : ""}`) : sourceUnavailableReason}</p>
               <Button type="button" variant="ghost" size="sm" className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50" data-testid="source-bassline-next" aria-disabled={takeRunning || nextWindowStart === undefined || undefined} aria-describedby={nextWindowStart === undefined ? "source-bassline-next-reason" : undefined} disabled={takeRunning} onClick={() => moveSourceWindow(nextWindowStart)}>{"次の区間"}</Button>
             </div>
+            {sourceEmptyDescriptionId
+              ? <p id="source-bassline-empty" role="status" data-testid="source-bassline-empty" className="text-[var(--lv-warning)]">この区間にはベース音がありません。別の区間へ移動してください。</p>
+              : null}
+            {sourceHarmonyComparisonLabel ? <p role="status" aria-live="polite" data-testid="source-bassline-harmony-comparison">{sourceHarmonyComparisonLabel}</p> : null}
+            <fieldset className="min-w-0" aria-describedby="source-bassline-window-selector-reason">
+              <legend className="sr-only">{"区間の長さ"}</legend>
+              <div className="bassline-window-length-row">
+                <span aria-hidden="true" className="text-xs text-[var(--lv-text-secondary)]">{"区間の長さ"}</span>
+                <div role="group" aria-label={"元ベースラインの区間の長さ"} data-testid="source-bassline-window-bars" className="grid w-full grid-cols-4 overflow-hidden rounded-[var(--lv-radius-sm)] border border-[var(--lv-border)]">
+                  {([1, 2, 4, 8] as const).map((windowBars) => <button
+                    key={windowBars}
+                    type="button"
+                    aria-pressed={sourceWindowBars === windowBars}
+                    disabled={takeRunning || !sourceWindow}
+                    className={`min-h-10 border-r border-[var(--lv-border)] px-2 text-sm font-semibold last:border-r-0 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--lv-accent)] ${sourceWindowBars === windowBars ? "bg-[var(--lv-accent-soft)] text-[var(--lv-accent)]" : "bg-[var(--lv-surface)] text-[var(--lv-text-secondary)]"}`}
+                    onKeyDown={(event) => {
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
+                      chooseSourceWindowBars(windowBars);
+                    }}
+                    onClick={() => chooseSourceWindowBars(windowBars)}
+                  >{windowBars}</button>)}
+                </div>
+              </div>
+            </fieldset>
             <p id="source-bassline-window-selector-reason">{takeRunning
               ? ("録音中は区間の長さを変更できません。")
               : !sourceWindow ? sourceUnavailableReason : ("1、2、4、8小節から選べます。")}</p>
             {sourceWindowPreferenceError ? <p role="alert" className="text-[var(--lv-danger)]" data-testid="source-bassline-window-save-error">{sourceWindowPreferenceError}</p> : null}
             <p id="source-bassline-previous-reason" className="sr-only">{previousWindowStart === undefined ? ("最初の区間です。") : ""}</p>
             <p id="source-bassline-next-reason" className="sr-only">{nextWindowStart === undefined ? ("最後の区間です。") : ""}</p>
-            <p aria-live="polite" data-testid="source-bassline-range" className="font-medium">{sourceWindow ? (`${sourceWindow.startBar}〜${sourceWindow.endBar}小節${sourceWindow.actualBars < sourceWindow.requestedBars ? "（最終区間）" : ""}`) : sourceUnavailableReason}</p>
-            {sourceWindow ? <p data-testid="source-bassline-projection-facts">{`切り出しノート ${sourceWindow.croppedSourceNoteCount} / 単音投影 ${sourceWindow.targetEvents.length} / レベル対象 ${activeTargetEvents.length} / 同時発音の省略 ${sourceWindow.omittedSimultaneousNoteCount} / 境界clip ${sourceWindow.boundaryClippedNoteCount} / 重なりduration clip ${sourceWindow.overlapClippedNoteCount} / pitch置換 ${sourcePitchReplacementCount}`}</p> : null}
+            {sourceWindow ? <details className="bass-condition-detail"><summary>切り出しの内訳</summary><p data-testid="source-bassline-projection-facts">{`切り出しノート ${sourceWindow.croppedSourceNoteCount} / 単音投影 ${sourceWindow.targetEvents.length} / レベル対象 ${activeTargetEvents.length} / 同時発音の省略 ${sourceWindow.omittedSimultaneousNoteCount} / 境界clip ${sourceWindow.boundaryClippedNoteCount} / 重なりduration clip ${sourceWindow.overlapClippedNoteCount} / pitch置換 ${sourcePitchReplacementCount}`}</p></details> : null}
             {sourceLevelUnavailableReason ? <p id="source-bassline-level-unavailable" role="status" data-testid="source-bassline-level-unavailable" className="text-[var(--lv-warning)]">{sourceLevelUnavailableReason}</p> : null}
-            {sourceWindow && sourceLevelAvailable && !hasPracticeTarget ? <p id="source-bassline-empty" role="status" data-testid="source-bassline-empty" className="text-[var(--lv-warning)]">{"この区間にはベース音がありません。別の区間へ移動してください。"}</p> : null}
+
           </section> : null}
 
           {chordContextEnabled ? <>
-          {/* 6 テンポ */}
-          <fieldset data-testid="chord-context-tempo">
-            <legend className="text-xs text-[var(--lv-text-secondary)]">{"テンポ"}</legend>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <input id="chord-context-effective-bpm" data-testid="chord-context-effective-bpm" aria-label="BPM" type="number" min={30} max={240} step={1} value={effectiveBpm} disabled={takeRunning} onChange={(event) => chooseEffectiveBpm(event.currentTarget.valueAsNumber)} onBlur={(event) => chooseEffectiveBpm(event.currentTarget.valueAsNumber)} className="bass-input w-20" autoComplete="off" />
-              <Button type="button" variant="ghost" size="sm" data-testid="chord-context-bpm-plus-four" onClick={() => chooseEffectiveBpm(effectiveBpm + 4)} disabled={takeRunning || effectiveBpm >= 240}>+4 BPM</Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => chooseEffectiveBpm(tempoBaselineBpm)} disabled={takeRunning || effectiveBpm === tempoBaselineBpm}>{sourceSelected ? ("目安に戻す") : ("元のテンポに戻す")}</Button>
+          <BassConditionFold label="テンポと音" caption={`${effectiveBpm} BPM`} testId="bassline-sound-fold">
+            <div className="bass-condition-content">
+              <fieldset data-testid="chord-context-tempo">
+                <legend className="text-xs text-[var(--lv-text-secondary)]">{"テンポ"}</legend>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <input id="chord-context-effective-bpm" data-testid="chord-context-effective-bpm" aria-label="BPM" type="number" min={30} max={240} step={1} value={effectiveBpm} disabled={takeRunning} onChange={(event) => chooseEffectiveBpm(event.currentTarget.valueAsNumber)} onBlur={(event) => chooseEffectiveBpm(event.currentTarget.valueAsNumber)} className="bass-input w-20" autoComplete="off" />
+                  <Button type="button" variant="ghost" size="sm" data-testid="chord-context-bpm-plus-four" onClick={() => chooseEffectiveBpm(effectiveBpm + 4)} disabled={takeRunning || effectiveBpm >= 240}>+4 BPM</Button>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => chooseEffectiveBpm(tempoBaselineBpm)} disabled={takeRunning || effectiveBpm === tempoBaselineBpm}>{sourceSelected ? ("目安に戻す") : ("元のテンポに戻す")}</Button>
+                </div>
+                <p className="mt-1">{sourceSelected
+                  ? (`目安: ${SOURCE_SESSION_DEFAULT_BPM} BPM。ここで変えると、上の共通 BPM が変わります。Deck は変わりません。`)
+                  : (`元のテンポ: ${tempoBaselineBpm} BPM。ここで変えると、上の共通 BPM が変わります。Deck は変わりません。`)}</p>
+              </fieldset>
+
+              {/* 7 コードの音色 */}
+              <div className="grid gap-1"><p>コードの音色</p>
+                <Select id="chord-context-timbre" name="chord-context-timbre" data-testid="chord-context-timbre" aria-label="コードの音色" className="w-full" disabled={takeRunning} value={chordTimbre} onChange={(event) => chooseChordTimbre(event.currentTarget.value as ChordContextChordTimbre)}>
+                  <option value="electric">{"エレクトリック"}</option>
+                  <option value="piano">{"ピアノ"}</option>
+                </Select>
+              </div>
+
+              {/* 8 聴く時に鳴らす */}
+              <div className="grid gap-1"><p>聴く時に鳴らす</p>
+                <Select id="chord-context-listen-mode" data-testid="chord-context-listen-mode" aria-label="聴く時に鳴らす" className="w-full" disabled={takeRunning} value={listenMode} onChange={(event) => chooseListenMode(event.currentTarget.value as ChordContextListenMode)}>
+                  {listenModeOptions().map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </Select>
+              </div>
+
+              {/* 9 弾く時に鳴らす */}
+              {sourceSelected && !sourceContextPlayable ? <div className="grid gap-1">
+                <p>弾く時に鳴らす</p>
+                <p>{"伴奏なし(ヘッドホンで)"}</p>
+                {sourceContextReason ? <p id="source-bassline-context-reason" role="status" data-testid="source-bassline-context-reason">{sourceContextReason}</p> : null}
+              </div> : <div className="grid gap-1"><p>弾く時に鳴らす</p>
+                <Select id="chord-context-play-mode" data-testid="chord-context-play-mode" aria-label="弾く時に鳴らす" className="w-full" disabled={takeRunning} value={recordPlayMode} onChange={(event) => chooseRecordPlayMode(event.currentTarget.value as ChordContextPlayMode)}>
+                  {recordPlayModeOptions().map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </Select>
+              </div>}
+
             </div>
-            <p className="mt-1">{sourceSelected
-              ? (`目安: ${SOURCE_SESSION_DEFAULT_BPM} BPM。ここで変えると、上の共通 BPM が変わります。Deck は変わりません。`)
-              : (`元のテンポ: ${tempoBaselineBpm} BPM。ここで変えると、上の共通 BPM が変わります。Deck は変わりません。`)}</p>
-            {takeRunning && globalBpm !== effectiveBpm ? (
-              <p role="status" data-testid="chord-context-tempo-pending" className="mt-1">
-                {"録音中は "}{effectiveBpm}{" BPM のままです。終わると "}{globalBpm}{" BPM になります。残していない録音は消えます。"}
-              </p>
-            ) : null}
-          </fieldset>
+          </BassConditionFold>
+          {takeRunning && globalBpm !== effectiveBpm ? (
+            <p role="status" data-testid="chord-context-tempo-pending">
+              {"録音中は "}{effectiveBpm}{" BPM のままです。終わると "}{globalBpm}{" BPM になります。残していない録音は消えます。"}
+            </p>
+          ) : null}
 
-          {/* 7 コードの音色 */}
-          <div className="grid gap-1"><p>コードの音色</p>
-            <Select id="chord-context-timbre" name="chord-context-timbre" data-testid="chord-context-timbre" aria-label="コードの音色" className="w-full" disabled={takeRunning} value={chordTimbre} onChange={(event) => chooseChordTimbre(event.currentTarget.value as ChordContextChordTimbre)}>
-              <option value="electric">{"エレクトリック"}</option>
-              <option value="piano">{"ピアノ"}</option>
-            </Select>
-          </div>
-
-          {/* 8 聴く時に鳴らす */}
-          <div className="grid gap-1"><p>聴く時に鳴らす</p>
-            <Select id="chord-context-listen-mode" data-testid="chord-context-listen-mode" aria-label="聴く時に鳴らす" className="w-full" disabled={takeRunning} value={listenMode} onChange={(event) => chooseListenMode(event.currentTarget.value as ChordContextListenMode)}>
-              {listenModeOptions().map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </Select>
-          </div>
-
-          {/* 9 弾く時に鳴らす */}
-          {sourceSelected && !sourceContextPlayable ? <div className="grid gap-1">
-            <p>弾く時に鳴らす</p>
-            <p>{"伴奏なし(ヘッドホンで)"}</p>
-            {sourceContextReason ? <p id="source-bassline-context-reason" role="status" data-testid="source-bassline-context-reason">{sourceContextReason}</p> : null}
-          </div> : <div className="grid gap-1"><p>弾く時に鳴らす</p>
-            <Select id="chord-context-play-mode" data-testid="chord-context-play-mode" aria-label="弾く時に鳴らす" className="w-full" disabled={takeRunning} value={recordPlayMode} onChange={(event) => chooseRecordPlayMode(event.currentTarget.value as ChordContextPlayMode)}>
-              {recordPlayModeOptions().map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </Select>
-          </div>}
-
-          {/* 10 前の練習から */}
-          {sourceBasslineHistory.length ? <section className="grid gap-2 rounded-[var(--lv-radius-md)] border border-[var(--lv-border)] p-2" aria-labelledby="source-bassline-history-heading" data-testid="source-bassline-history">
-            <h3 id="source-bassline-history-heading" className="text-xs font-semibold">{"前の練習から"}</h3>
-            <ul className="grid min-w-0 gap-2">
+          {sourceBasslineHistory.length ? <BassConditionFold label="前の練習から" caption={`${Math.min(20, sourceBasslineHistory.length)} 件`}
+            testId="bassline-history-fold" panelTestId="source-bassline-history" revealFirstHistoryAction>
+            <ul className="bass-condition-content">
               {[...sourceBasslineHistory].reverse().slice(0, 20).map((entry) => {
                 const resolution = resolveSourceBasslineHistory(entry, vaultSourceBasslines ?? []);
+                const response = historyRestart?.entryId === entry.id ? historyRestart.message : undefined;
                 return <li key={entry.id} className="min-w-0">
                   <p className="break-words font-medium">{sourceLevelLabel(entry.level)} · {`${entry.window.startBar}〜${entry.window.endBar}小節`}</p>
                   <p className="break-words">{`単音投影 ${entry.facts.projectedNoteCount} / pitch置換 ${entry.facts.pitchReplacementCount} / 保存元 ${resolution.available ? "利用可能" : resolution.reason === "snapshot-mismatch" ? "変更済み" : "なし"}`}</p>
-                  <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={() => restartSourceBasslineHistory(entry)}>{"この条件を再開"}</Button>
+                  <div className="bassline-history-choice">
+                    <Button type="button" variant="ghost" size="sm" onClick={() => restartSourceBasslineHistory(entry)}>{"この条件を再開"}</Button>
+                    <p role="status" aria-atomic="true" data-testid={response ? "source-bassline-history-restart-status" : undefined}>{response}</p>
+                  </div>
                 </li>;
               })}
             </ul>
-            {historyRestartMessage ? <p aria-live="polite" data-testid="source-bassline-history-restart-status">{historyRestartMessage}</p> : null}
-          </section> : null}
+          </BassConditionFold> : null}
           </> : null}
         </div> : null}
       </span>
@@ -1357,9 +1484,8 @@ export function BasslinePracticeView({
   if (step === 1) {
     const recordingNow = take.phase === "recording";
     return (
-      <StageFrame step={1} keys={takeRunning ? "Esc 止める" : selfPlaying ? "Space 答えを見る" : "R もう一度録る"} testId="bassline-echo-view" state={practiceState}>
+      <StageFrame step={1} meta={meta} keys={takeRunning ? "Esc 止める" : selfPlaying ? "Space 答えを見る" : stageRecordingHint(recordingAction)} testId="bassline-echo-view" state={practiceState}>
         {tools}{take.recorder}
-        <p className="bp-meta">{meta}</p>
         {take.phase === "counting" ? <StageCount beats={4} current={take.count} /> : null}
         <p className="bp-say">{
           take.phase === "analyzing" ? "判定しています…"
@@ -1386,7 +1512,7 @@ export function BasslinePracticeView({
           {selfPlaying ? <StageButton tone="primary" keyHint="Space" onClick={showAnswer} data-testid="bassline-show-answer">弾けた・答えを見る</StageButton> : null}
           {take.phase === "failed" ? <>
             <StageButton onClick={showAnswer} data-testid="bassline-self-rate">答えを見る</StageButton>
-            {!take.unavailable ? <StageButton tone="primary" keyHint="R" onClick={record} data-testid="bassline-retry">● もう一度録る</StageButton> : null}
+            {recordingAction === "retry" ? <StageButton tone="primary" keyHint="R" onClick={record} data-testid="bassline-retry">● もう一度録る</StageButton> : null}
           </> : null}
         </div>
         {errorLine ? <p className="bp-note-line" role="alert">{errorLine}</p> : null}
@@ -1409,7 +1535,7 @@ export function BasslinePracticeView({
     const good = Boolean(counts && counts.total && counts.correct / counts.total >= 0.75);
     const verdict: StageVerdict | undefined = perfect ? "perfect" : good ? "good" : undefined;
     return (
-      <StageFrame step={2} keys="Space お手本 · R 録り直す · N 記録して次へ" tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="bassline-echo-view" state={practiceState}>
+      <StageFrame step={2} meta={meta} keys={["Space お手本", stageRecordingHint(recordingAction), "N 記録して次へ"].filter(Boolean).join(" · ")} tone={verdict === "perfect" ? "perfect" : verdict === "good" ? "good" : undefined} testId="bassline-echo-view" state={practiceState}>
         {tools}{take.recorder}
         {counts
           ? <StageResultHead big={`${counts.correct} / ${counts.total}`} label="音が合いました" facts={facts} verdict={verdict} />
@@ -1418,6 +1544,7 @@ export function BasslinePracticeView({
           lengthBeats={takeBeats}
           beatsPerBar={4}
           wide={takeBeats > 8}
+          fitJudgmentLabels={Boolean(result)}
           rows={result
             ? [{ label: "お手本", notes: answerNotes }, { label: "自分", notes: takeNotes(result, effectiveBpm, takeBeats + 1, activeTargetEvents) }]
             : [{ label: "お手本", notes: answerNotes }]}
@@ -1434,7 +1561,7 @@ export function BasslinePracticeView({
             <StageButton onClick={take.keep} disabled={take.recorderStatus === "saved"} data-testid="bassline-keep-take">{take.recorderStatus === "saved" ? "残しました" : "録音を残す"}</StageButton>
           </> : null}
           <span className="bp-actions-gap" aria-hidden="true" />
-          {!selfRated ? <StageButton keyHint="R" onClick={record} data-testid="bassline-record-again">● 録り直す</StageButton> : null}
+          {recordingAction === "retake" ? <StageButton keyHint="R" onClick={record} data-testid="bassline-record-again">● 録り直す</StageButton> : null}
           <StageButton tone="primary" keyHint="N" disabled={historyStatus === "saving"} onClick={() => void saveAndAdvance()} data-testid="bassline-next">
             {historyStatus === "saving" ? "記録しています…" : "記録して次へ"}
           </StageButton>
@@ -1446,11 +1573,9 @@ export function BasslinePracticeView({
   }
 
   // ── 1 聴く ──
-  const recordDisabled = !heard || listening || Boolean(recordBlockedReason);
   return (
-    <StageFrame step={0} keys="Space 聴く · H ヒント · R 録って弾く" testId="bassline-echo-view" state={practiceState}>
+    <StageFrame step={0} meta={meta} keys={["Space 聴く", "H ヒント", stageRecordingHint(recordingAction)].filter(Boolean).join(" · ")} testId="bassline-echo-view" state={practiceState}>
       {tools}{take.recorder}
-      <p className="bp-meta">{meta}</p>
       <p className="bp-say">{sourceSelected ? "元のベースラインを聴いて弾きます" : "コード進行の上で、ベースラインを聴いて弾きます"}</p>
       <StageLane
         lengthBeats={takeBeats}
@@ -1470,7 +1595,7 @@ export function BasslinePracticeView({
       {hint >= 2 ? fretboard() : null}
       <div className="bp-actions">
         <StageButton disabled={!heard || listening} onClick={playWithoutTake} data-testid="bassline-play-without-take">録らずに弾く</StageButton>
-        <StageButton tone="primary" keyHint="R" disabled={recordDisabled} aria-describedby={recordReasonId ?? recordDescriptionId} onClick={record} data-testid="bassline-record">● 録って弾く</StageButton>
+        <StageButton tone="primary" keyHint={recordingAction === "record" ? "R" : undefined} disabled={recordingAction !== "record"} aria-describedby={recordReasonId ?? recordDescriptionId} onClick={record} data-testid="bassline-record">● 録って弾く</StageButton>
       </div>
       {!heard ? <p className="bp-note-line">{"まず ▶ で聴きます"}</p> : null}
       {recordBlockedReason ? <p id="bassline-record-reason" data-testid="bassline-record-reason" className="bp-note-line">{recordBlockedReason}</p> : null}

@@ -1,6 +1,6 @@
 // P23-07: the search palette (Ctrl+K). It lists progressions, screens and actions; the model decides what is listed.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import {
   flattenPalette,
   movePaletteIndex,
@@ -54,6 +54,12 @@ function PaletteDialog({ onClose, rows, commands, onOpenProgression, onPracticeP
     }
   }
 
+  function clearQuery() {
+    setQuery("");
+    setIndex(0);
+    inputRef.current?.focus();
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -73,6 +79,7 @@ function PaletteDialog({ onClose, rows, commands, onOpenProgression, onPracticeP
         <input
           ref={inputRef}
           data-testid="command-palette-input"
+          type="search"
           role="combobox"
           aria-label="進行・画面・操作を探す"
           aria-autocomplete="list"
@@ -86,6 +93,11 @@ function PaletteDialog({ onClose, rows, commands, onOpenProgression, onPracticeP
           onChange={(event) => { setQuery(event.currentTarget.value); setIndex(0); }}
           onKeyDown={onKeyDown}
         />
+        {query !== "" ? (
+          <button type="button" className="lv-palette-clear" aria-label="検索語を消す" onClick={clearQuery}>
+            <X aria-hidden="true" size={16} />
+          </button>
+        ) : null}
         <Kbd>Esc</Kbd>
       </div>
       {items.length > 0 ? (

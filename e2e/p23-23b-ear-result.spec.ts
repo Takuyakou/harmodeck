@@ -305,3 +305,26 @@ test("P23-31b C12: the ring's count stays inside the ring", async ({ page }) => 
     await page.screenshot({ path: `p89-generated/p23-31b/ear-result-${size.width}x${size.height}.png` });
   }
 });
+
+
+test("R6 result shows earned trend only, and the record and chord actions remain real", async ({page}) => {
+  await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
+  await run(page, { size: { width: 768, height: 640 }, level: 1, length: 4, source: "bank", mode: "no-midi" });
+  const rate = page.getByTestId("ear-trend-rate");
+  const history = page.getByTestId("ear-trend-seconds");
+  await expect(rate.locator(".ear-r6-result-figure")).toHaveText("—");
+  await expect(history.locator(".ear-r6-result-figure")).toHaveText("—");
+  for (const chart of [rate, history]) {
+    const b = chart.locator(".ear-trend-bar");
+    await expect(b).toHaveCount(1);
+    await expect(b).toHaveAttribute("data-empty", "true");
+    expect(await b.evaluate(el => getComputedStyle(el).gridColumnStart)).toBe("12");
+  }
+  const chord = page.getByTestId("ear-result-card-0");
+  await chord.focus();
+  await page.keyboard.press("Enter");
+  await expect(chord).toHaveAttribute("data-pressed", "true");
+  await expect(page.getByTestId("ear-result")).toBeVisible();
+  await page.getByTestId("ear-result-records").click();
+  await expect(page.getByRole("heading", { name: "耳の記録", exact: true })).toBeVisible();
+});
