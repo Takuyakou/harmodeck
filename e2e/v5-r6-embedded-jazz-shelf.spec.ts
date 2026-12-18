@@ -128,10 +128,15 @@ for (const viewport of [{ width: 768, height: 640 }, { width: 1440, height: 900 
   });
 }
 
-test("returning from resumed Jazz at 768 does not use the embedded-only density rules", async ({ page }) => {
+test("returning from Jazz resumed via Home at 768 does not use the embedded-only density rules", async ({ page }) => {
   await page.setViewportSize({ width:768,height:640 });
   await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1","paper"));
   await openDojo(page,"midi");
+  // The shared Home shows its resume panel once there is a record in the Deck.
+  await page.locator('[data-nav="home"]').click();
+  await page.getByRole("button", { name: "サンプル 3 曲を入れる" }).click();
+  await expect(page.getByTestId("first-record-sample")).toHaveCount(0);
+  await page.locator('[data-nav="chord-dojo"]').click();
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
   await page.getByTestId("dojo-catalogue-category-jazz-progressions").click();
   await page.locator("[data-jazz-item]").first().getByTestId("jazz-open").click();
@@ -145,7 +150,11 @@ test("returning from resumed Jazz at 768 does not use the embedded-only density 
     JSON.parse(localStorage.getItem("loop-vault:dojo-recent:v1") ?? "{}").entries?.[0]?.kind)).toBe("jazz");
   await page.getByTestId("dojo-back").click();
   await page.getByTestId("dojo-back").click();
-  await page.getByTestId("home-resume-go").click();
+  await expect(page.getByTestId("home-standard-last")).toContainText("前回");
+  await page.locator('[data-nav="home"]').click();
+  const resume = page.getByTestId("home-continue");
+  await expect(resume).toHaveAttribute("data-continue-kind", "chord-dojo");
+  await resume.locator("[data-home-resume]").click();
   await expect(page.getByTestId("dojo-jazz")).toBeVisible();
   await page.getByTestId("dojo-back").click();
   const shelf=page.locator(".dojo-builtin-page");

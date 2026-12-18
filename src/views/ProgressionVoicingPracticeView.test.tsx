@@ -2667,7 +2667,12 @@ describe("P23-06 the app-wide BPM", () => {
     // L1: the 続きから band: the VL mark, the words, the title, the key/bars/day and the main 「続ける」+ Enter.
     const band = container.querySelector<HTMLElement>("[data-testid='voicing-loop-resume']")!;
     expect(band).not.toBeNull();
-    expect(band.querySelector("[aria-hidden='true']")?.textContent).toBe("VL");
+    // v5.1 (Progression-Menus.md, VL 続きから「ジャケット付き」): the round mark now holds the progression's jacket
+    // picture in place of the letters VL; the mark itself is unchanged.
+    const mark = band.querySelector<HTMLElement>(".lv-resume-band-mark")!;
+    expect(mark.getAttribute("aria-hidden")).toBe("true");
+    expect(mark.dataset.art).toBe("true");
+    expect(mark.querySelector("svg, img")).not.toBeNull();
     expect(band.textContent).toContain("続きから");
     expect(band.textContent).toContain("Progression 0");
     // P25 V13: the key and the bars are tags; the day sits on the right.

@@ -47,6 +47,15 @@ async function chordLabelsOf(page: Page, title: string): Promise<readonly (strin
   return labels;
 }
 
+/** A drop can lead directly to the parts or ask to replace a previous import. */
+async function acceptReplacementOrParts(page: Page) {
+  const replace = page.getByRole("button", { name: "入れ替える", exact: true });
+  const parts = stage(page, "pre-analysis");
+  await expect(replace.or(parts).first()).toBeVisible();
+  if (await replace.isVisible()) await replace.click();
+  await expect(parts).toBeVisible();
+}
+
 test("U19 Ctrl+Enter on the part screen saves the whole song and returns to the first screen", async ({ page }) => {
   await openParts(page);
   await page.keyboard.press("Control+Enter");
@@ -78,12 +87,7 @@ test("U19 the quick save and the result screen's 曲全体を保存 save the sam
   // The same MIDI again, saved from the result screen by the mouse with its own name.
   await openCapture(page);
   await dropMidi(page, buildScenarioMidi(p10Scenario("plain-8")), "plain-8.mid");
-  // A drop on a screen that has just saved may ask what to do with the file it still remembers; replace it.
-  const replace = page.getByRole("button", { name: "入れ替える" });
-  // The read of the dropped file finishes a moment later, so wait for either the dialog or the parts screen.
-  await Promise.race([replace.waitFor({ state: "visible", timeout: 3000 }).catch(() => undefined), page.waitForTimeout(2500)]);
-  if (await replace.count()) await replace.click();
-  await expect(stage(page, "pre-analysis")).toBeVisible();
+  await acceptReplacementOrParts(page);
   await openWorkspaceFromParts(page);
   await saveForm(page).getByTestId("correction-save-name").fill("U19 手で保存");
   await saveForm(page).getByTestId("correction-save-direct").click();
@@ -146,12 +150,7 @@ test("U19 Enter alone does not save, and a dialog over the screen takes Ctrl+Ent
   await page.goto("/");
   await openCapture(page);
   await dropMidi(page, buildScenarioMidi(p10Scenario("plain-8")), "plain-8.mid");
-  // A drop on a screen that has just saved may ask what to do with the file it still remembers; replace it.
-  const replace = page.getByRole("button", { name: "入れ替える" });
-  // The read of the dropped file finishes a moment later, so wait for either the dialog or the parts screen.
-  await Promise.race([replace.waitFor({ state: "visible", timeout: 3000 }).catch(() => undefined), page.waitForTimeout(2500)]);
-  if (await replace.count()) await replace.click();
-  await expect(stage(page, "pre-analysis")).toBeVisible();
+  await acceptReplacementOrParts(page);
   await dropMidi(page, buildScenarioMidi(p10Scenario("plain-8")), "plain-8.mid");
   const dialog = page.getByRole("dialog", { name: "MIDI を読み込みます" });
   await expect(dialog).toBeVisible();

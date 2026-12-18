@@ -251,6 +251,7 @@ test("P23-29 L10/C5: the right column's main button stays in the window and only
         previewWidth: preview.getBoundingClientRect().width,
         previewLeft: preview.getBoundingClientRect().left,
         listRight: list.getBoundingClientRect().right,
+        listWidth: list.getBoundingClientRect().width,
       };
     });
     // L10: the window itself does not scroll; the list's column is the one that scrolls.
@@ -258,9 +259,11 @@ test("P23-29 L10/C5: the right column's main button stays in the window and only
     expect(measured.workspaceScroll, `${width}x${height}: the workspace does not scroll`).toBeLessThanOrEqual(1);
     expect(measured.listOverflowY, `${width}x${height}: the list scrolls inside its column`).toBe("auto");
     expect(measured.listBottom).toBeLessThanOrEqual(height + 0.5);
-    // L4: the chosen progression is a ~400px column beside the list.
-    expect(measured.previewWidth).toBeGreaterThanOrEqual(380);
-    expect(measured.previewWidth).toBeLessThanOrEqual(420);
+    // v5.1 (Progression-Menus.md: list and detail 65:35): the chosen progression is about 35% of the two columns
+    // beside the list (was a fixed ~400px column).
+    const share = measured.previewWidth / (measured.previewWidth + measured.listWidth);
+    expect(share).toBeGreaterThanOrEqual(0.33);
+    expect(share).toBeLessThanOrEqual(0.37);
     expect(measured.previewLeft).toBeGreaterThanOrEqual(measured.listRight - 1);
     console.log("P2329-L10", width, height, JSON.stringify({
       mainTop: Math.round(box.y), mainBottom: Math.round(box.y + box.height), mainHeight: Math.round(box.height),

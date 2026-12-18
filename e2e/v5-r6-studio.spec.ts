@@ -2,12 +2,13 @@ import { expect, test } from "@playwright/test";
 import { openDojo, type MidiControl } from "./helpers/p12";
 
 for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 640 }]) {
-  test(`Dojo jacket opens the first guide and the tonic has a larger title at ${size.width}`, async ({ page }) => {
+  test(`Dojo guide card opens the first guide and the tonic has a larger title at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
     await openDojo(page, "midi");
-    const jacket = page.locator(".dojo-resume-sleeve");
-    await expect(jacket).toBeInViewport();
-    await jacket.click();
+    await expect(page.getByTestId("home-resume")).toHaveCount(0);
+    const guide = page.getByTestId("home-guide-levels");
+    await expect(guide).toBeInViewport();
+    await guide.click();
     await expect(page.getByTestId("course-map")).toBeVisible();
     await expect(page.getByTestId("course-map-go")).toHaveCSS("background-image", "none");
     await openDojo(page, "midi");

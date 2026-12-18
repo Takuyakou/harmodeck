@@ -15,15 +15,18 @@ import process from "node:process";
 const MIDI_ALLOWLIST = [/^test\/fixtures\//];
 
 const BLOCKED_PATHS = [
-  { pattern: /^\.local-evaluation\//, reason: "local evaluation input is never committed" },
-  { pattern: /^\.local\//, reason: "local-only material is never committed" },
-  { pattern: /^test\/private-midi\//, reason: "private MIDI is never committed" },
+  // V5.0.1 review D6-M03: a case-insensitive file system lets .LOCAL/ name the same folder.
+  { pattern: /^\.local-evaluation\//i, reason: "local evaluation input is never committed" },
+  { pattern: /^\.local\//i, reason: "local-only material is never committed" },
+  { pattern: /^test\/private-midi\//i, reason: "private MIDI is never committed" },
   { pattern: /^src-tauri\/gen\//, reason: "generated Tauri schemas are not committed" },
   { pattern: /^src-tauri\/target/, reason: "build output is not committed" },
   // V434-R1 H-45: recordings and secrets were outside the checked set.
   { pattern: /\.(wav|mp3|flac|ogg|m4a|aac|aiff|aif|wma|opus)$/i, reason: "audio is never committed" },
-  { pattern: /(^|\/)\.env(\.|$)/, reason: "an environment file is never committed" },
-  { pattern: /\.(pem|key|pfx|p12)$/i, reason: "a private key or certificate is never committed" },
+  { pattern: /(^|\/)\.env(\.|$)/i, reason: "an environment file is never committed" },
+  { pattern: /\.(pem|key|pfx|p12|p8|ppk)$/i, reason: "a private key or certificate is never committed" },
+  { pattern: /(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/i, reason: "an SSH private key is never committed" },
+  { pattern: /(^|\/)\.npmrc$/i, reason: "an npm settings file can carry a token and is never committed" },
 ];
 
 const MIDI_PATTERN = /\.(mid|midi)$/i;

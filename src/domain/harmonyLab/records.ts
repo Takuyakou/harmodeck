@@ -133,9 +133,11 @@ export function parseHarmonyLab(raw: string): ParseHarmonyLab {
   let value: unknown;
   try { value = JSON.parse(raw); } catch { return { ok: false, error: "not-json" }; }
   if (!value || typeof value !== "object") return { ok: false, error: "invalid-shape" };
-  const envelope = value as { fileVersion?: unknown; version?: unknown };
+  const envelope = value as { fileVersion?: unknown; version?: unknown; contentVersion?: unknown };
+  // V5.0.1 review D4-M01: a newer contentVersion is a future file too, not a broken one to replace from a backup.
   if ((typeof envelope.fileVersion === "number" && envelope.fileVersion > 3)
-    || (typeof envelope.version === "number" && envelope.version > 1)) return { ok: false, error: "future-version" };
+    || (typeof envelope.version === "number" && envelope.version > 1)
+    || (typeof envelope.contentVersion === "number" && envelope.contentVersion > 1)) return { ok: false, error: "future-version" };
   if (envelope.fileVersion === 1) {
     const parsed = harmonyLabFileSchemaV1.safeParse(value);
     return parsed.success ? { ok: true, file: migrateHarmonyLabV1(parsed.data) } : { ok: false, error: "invalid-shape" };

@@ -5,6 +5,7 @@ import { parseRawSmf } from "../../domain/midi/rawSmf";
 import { assertMidiByteLength, IntakeBudgetError, MIDI_INTAKE_LIMITS } from "../../security/intakeBudgets";
 import { hands, type Passage, type Song } from "./score";
 import { initialPlan, recordKey, type Plan } from "./Session";
+import { assignmentKey, barsIn, nextArt, progressOf, unitsOf, type SongMeta } from "./progress";
 
 const positive = z.number().positive();
 const sourceSchema = z.object({
@@ -158,7 +159,7 @@ export function assign(source:Source, assignment:Assignment):Song {
     }
   });
   if(!notes.length) throw new Error("少なくとも1つのパートを選んでください。");
-  return {...metadata, notes:notes.sort((a,b)=>a.t-b.t), assignment:JSON.stringify([assignment.roles,assignment.roles.includes("split")?assignment.split:null])};
+  return {...metadata, notes:notes.sort((a,b)=>a.t-b.t), assignment:assignmentKey(assignment)};
 }
 export function startAt(song:Song):Passage {
   const start=Math.floor(song.notes[0].t/song.m)*song.m;
@@ -172,25 +173,40 @@ function request<T>(r:IDBRequest<T>): Promise<T> {
 }
 const libraryName = "harmodeck-song-practice";
 
-// Home needs one label, never the imported MIDI or a new database.
-export async function activeSongTitle() {
-  if (!globalThis.indexedDB || !(await indexedDB.databases()).some(db => db.name === libraryName)) return;
-  const db = await request(indexedDB.open(libraryName));
-  try {
-    const positions = db.transaction("positions").objectStore("positions");
-    const active = await request(positions.get("active"));
-    if (typeof active?.id !== "string") return;
-    const item = await request(positions.get(active.id));
-    if (typeof item?.title === "string") return item.title.slice(0, 120);
-  } finally {
-    db.close();
-  }
+const progressSchema=z.object({units:z.array(z.int().nonnegative()),bars:z.array(z.int().nonnegative()),mastered:z.boolean().optional()});
+const metaSchema=z.object({
+  id:z.string(),title:z.string().max(120),m:z.int().min(1).max(12),denominator:z.number(),bars:z.int().positive(),
+  bpm:z.number().positive().optional(),added:z.number().optional(),played:z.number().optional(),
+  practiced:z.boolean().optional(),favorite:z.boolean().optional(),art:z.int().min(0).max(7).optional(),assign:z.string(),
+  progress:z.record(z.string(),progressSchema),
+});
+const parseMeta=(value:unknown)=>{const r=metaSchema.safeParse(value);return r.success?r.data as SongMeta:undefined;};
+export type Award="cleared"|"mastered"|"review";
+/** Everything one song owns, kept so a deletion can be undone without re-importing. */
+export interface Removed {
+  id:string; source:unknown; position:unknown; meta:unknown; active?:unknown; plans:[IDBValidKey,unknown][];
 }
+const stores=["sources","positions","plans","songs"] as const;
+function done(tx:IDBTransaction) {
+  return new Promise<void>((resolve,reject)=>{tx.oncomplete=()=>resolve();tx.onabort=tx.onerror=()=>reject(tx.error);});
+}
+function summary(source:Source,current:Current,song:Song,old?:SongMeta):SongMeta {
+  const key=song.assignment;
+  return {
+    ...old,id:source.id,title:old?.title??source.title,m:source.m,denominator:source.denominator,bars:source.bars,
+    bpm:source.tempos.length===1?source.tempos[0].bpm:undefined,assign:assignmentKey(current.assign),
+    progress:{...old?.progress,[key]:old?.progress[key]??{units:unitsOf(song),bars:[]}},
+  };
+}
+const planOwner=(key:IDBValidKey)=>{
+  try { const k=JSON.parse(String(key)); return Array.isArray(k)?k as unknown[]:undefined; } catch { return undefined; }
+};
 
 export async function openLibrary() {
-  const dbRequest=indexedDB.open(libraryName,1);
+  // V2 adds the song list's own record; sources, positions and plans are unchanged.
+  const dbRequest=indexedDB.open(libraryName,2);
   dbRequest.onupgradeneeded=()=>{
-    for(const name of ["sources","positions","plans"]) dbRequest.result.createObjectStore(name);
+    for(const name of stores) if(!dbRequest.result.objectStoreNames.contains(name)) dbRequest.result.createObjectStore(name);
   };
   const db=await request(dbRequest);
   db.onversionchange=()=>db.close();
@@ -202,6 +218,122 @@ export class SongLibrary {
   async list() {
     const items=await request(this.db.transaction("positions").objectStore("positions").getAll());
     return items.filter(x=>typeof x?.title==="string" && typeof x?.id==="string") as {id:string;title:string}[];
+  }
+  /** The list's rows without any notes. Songs saved before the list existed come back in `missing`. */
+  async shelf() {
+    const tx=this.db.transaction(["positions","songs"]);
+    const [items,metas]=await Promise.all([request(tx.objectStore("positions").getAll()),request(tx.objectStore("songs").getAll())]);
+    const byId=new Map(metas.map(parseMeta).filter(m=>m!==undefined).map(m=>[m.id,m]));
+    const rows:SongMeta[]=[], missing:{id:string;title:string}[]=[];
+    for(const item of items) {
+      if(typeof item?.title!=="string"||typeof item?.id!=="string") continue;
+      const meta=byId.get(item.id);
+      if(meta) rows.push(meta); else missing.push({id:item.id,title:item.title});
+    }
+    return {rows,missing};
+  }
+  /** Builds the row for a song saved before the list existed, from its own finished passages only. */
+  async describe(id:string) {
+    const entry=await this.read(id);
+    if(!entry) return;
+    const song=assign(entry.source,entry.current.assign);
+    const meta=summary(entry.source,entry.current,song);
+    const cleared=new Set<number>();
+    const tx=this.db.transaction(["plans","songs"],"readwrite");
+    const plans=tx.objectStore("plans");
+    const [keys,values,metas]=await Promise.all([request(plans.getAllKeys()),request(plans.getAll()),request(tx.objectStore("songs").getAll())]);
+    meta.art=nextArt(metas.map(parseMeta).filter(m=>m!==undefined));
+    keys.forEach((key,i)=>{
+      const k=planOwner(key), plan=values[i] as Partial<Plan>|undefined;
+      if(k?.[0]!==id||!plan) return;
+      if(plan.done?.length||plan.best) meta.practiced=true;
+      if(k[1]===song.assignment&&k[5]==="auto"&&plan.finished&&typeof k[2]==="number"&&typeof k[3]==="number")
+        for(const b of barsIn({start:k[2],end:k[3]},song.m)) cleared.add(b);
+    });
+    const p=meta.progress[song.assignment];
+    p.bars=[...cleared].sort((a,b)=>a-b);
+    if(p.units.length&&progressOf(meta).done===p.units.length) p.mastered=true;
+    tx.objectStore("songs").put(meta,id);
+    await done(tx);
+    return meta;
+  }
+  /** Adds or re-assigns a song without opening it: Home's resume and the practice records stay as they are. */
+  async register(entry:Entry,song:Song) {
+    const {source,current}=entry;
+    const tx=this.db.transaction(["sources","positions","songs"],"readwrite");
+    const songs=tx.objectStore("songs");
+    const old=parseMeta(await request(songs.get(source.id)));
+    const meta=summary(source,current,song,old);
+    if(!old) {
+      meta.added=Date.now();
+      meta.art=nextArt((await request(songs.getAll())).map(parseMeta).filter(m=>m!==undefined));
+    }
+    tx.objectStore("sources").put(source,source.id);
+    tx.objectStore("positions").put({...current,title:meta.title},source.id);
+    songs.put(meta,source.id);
+    await done(tx);
+    return meta;
+  }
+  /** Home's resume target, without reading its notes. */
+  async activeId() {
+    const active=await request(this.db.transaction("positions").objectStore("positions").get("active"));
+    return typeof active?.id==="string"?active.id as string:undefined;
+  }
+  async meta(id:string) { return parseMeta(await request(this.db.transaction("songs").objectStore("songs").get(id))); }
+  private async update(id:string,change:(meta:SongMeta)=>void) {
+    // A song from before the list (opened straight from Home) gets its row first, so nothing is dropped.
+    if(!await this.meta(id)) await this.describe(id);
+    const tx=this.db.transaction("songs","readwrite");
+    const songs=tx.objectStore("songs");
+    const meta=parseMeta(await request(songs.get(id)));
+    if(!meta) return;
+    change(meta);
+    songs.put(meta,id);
+    await done(tx);
+    return meta;
+  }
+  /** A real practice lap started. Listening, the judging demo and selecting a row never call this. */
+  played(id:string) { return this.update(id,m=>{m.played=Date.now();m.practiced=true;}); }
+  favorite(id:string,on:boolean) { return this.update(id,m=>{m.favorite=on;}); }
+  /** One guided passage finished every step. Only its whole bars count, in this assignment only. */
+  async clear(song:Song,p:Passage) {
+    let award:Award="cleared";
+    const meta=await this.update(song.id,m=>{
+      const progress=m.progress[song.assignment]??={units:unitsOf(song),bars:[]};
+      const before=progressOf({...m,assign:song.assignment});
+      progress.bars=[...new Set([...progress.bars,...barsIn(p,song.m)])].sort((a,b)=>a-b);
+      m.practiced=true;
+      const after=progressOf({...m,assign:song.assignment});
+      if(before.mastered) award="review";
+      else if(after.total&&after.done===after.total){progress.mastered=true;award="mastered";}
+    });
+    return meta&&award;
+  }
+  async remove(id:string):Promise<Removed> {
+    const tx=this.db.transaction([...stores],"readwrite");
+    const get=(store:string,key:IDBValidKey)=>request(tx.objectStore(store).get(key));
+    const plans=tx.objectStore("plans");
+    const [source,position,meta,active,keys,values]=await Promise.all([
+      get("sources",id),get("positions",id),get("songs",id),get("positions","active"),
+      request(plans.getAllKeys()),request(plans.getAll()),
+    ]);
+    const owned:[IDBValidKey,unknown][]=[];
+    keys.forEach((key,i)=>{if(planOwner(key)?.[0]===id)owned.push([key,values[i]]);});
+    for(const [key] of owned) plans.delete(key);
+    for(const store of ["sources","positions","songs"]) tx.objectStore(store).delete(id);
+    const own=(active as {id?:unknown}|undefined)?.id===id;
+    if(own) tx.objectStore("positions").delete("active");
+    await done(tx);
+    return {id,source,position,meta,active:own?active:undefined,plans:owned};
+  }
+  async restore(r:Removed) {
+    const tx=this.db.transaction([...stores],"readwrite");
+    tx.objectStore("sources").put(r.source,r.id);
+    tx.objectStore("positions").put(r.position,r.id);
+    if(r.meta!==undefined) tx.objectStore("songs").put(r.meta,r.id);
+    if(r.active!==undefined) tx.objectStore("positions").put(r.active,"active");
+    for(const [key,value] of r.plans) tx.objectStore("plans").put(value,key);
+    await done(tx);
   }
   async read(id?:string):Promise<Entry|undefined> {
     const tx=this.db.transaction(["sources","positions"]);
@@ -216,14 +348,14 @@ export class SongLibrary {
     const data=await request(this.db.transaction("plans").objectStore("plans").get(recordKey(song,p,guided)));
     return data===undefined ? initialPlan(hands(song,p)[0]) : planSchema.parse(data);
   }
-  save(entry:Entry, key:string, plan:Plan, register=false) {
+  /** Opening or practising a song: it also becomes Home's resume target. New songs go through `register` first. */
+  save(entry:Entry, key:string, plan:Plan) {
     const {source,current}=entry;
-    const tx=this.db.transaction(register?["positions","plans","sources"]:["positions","plans"],"readwrite");
+    const tx=this.db.transaction(["positions","plans"],"readwrite");
     const result=new Promise<void>((resolve,reject)=>{
       tx.oncomplete=()=>resolve();
       tx.onabort=()=>reject(tx.error);
     });
-    if(register) tx.objectStore("sources").put(source,source.id);
     tx.objectStore("positions").put({...current,title:source.title},source.id);
     tx.objectStore("positions").put(current,"active");
     tx.objectStore("plans").put(plan,key);

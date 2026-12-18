@@ -81,11 +81,16 @@ async function renderVault(overrides: Partial<Props> = {}) {
 
 const buttonByText = (scope: ParentNode, text: string) =>
   [...scope.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent?.includes(text));
-/** P23-10: the facet chips above the list (the left rail is gone); a facet's values open from its chip. */
-const facets = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-testid='vault-facets']")!;
+/** P23-10 / v5.1: the facet sections live in the 「絞り込み」 panel; open it to reach a facet's values. */
+async function openFilters(container: HTMLElement) {
+  if (!document.querySelector("[data-testid='vault-facets']")) await act(async () => container.querySelector<HTMLButtonElement>("[data-testid='vault-filter-open']")!.click());
+}
+/** v5.1: お気に入り is a tab beside すべて and 最近使った, no longer a facet chip. */
+const favoriteTab = (container: HTMLElement) => buttonByText(container.querySelector("[data-testid='vault-tabs']")!, "お気に入り")!;
 async function facetOption(container: HTMLElement, facet: string, label: string) {
-  const menu = () => [...container.querySelectorAll<HTMLElement>(".lv-vault-facet-menu")].find((node) => node.getAttribute("aria-label") === facet);
-  if (!menu()) await act(async () => buttonByText(facets(container), facet)!.click());
+  const menu = () => [...document.querySelectorAll<HTMLElement>(".lv-vault-facet-menu")].find((node) => node.getAttribute("aria-label") === facet);
+  // v5.1: the facets moved from chips above the list into the 「絞り込み」 panel, so open the panel first.
+  if (!menu()) await openFilters(container);
   return buttonByText(menu()!, label)!;
 }
 const rowNames = (container: HTMLElement) =>
@@ -196,11 +201,13 @@ describe("VaultView", () => {
     expect(view.container.querySelector("[role='status']")?.textContent).toBe("1 / 3件");
     expect((await option("長さ", "〜4小節")).disabled).toBe(true);
 
-    await act(async () => buttonByText(facets(view.container), "条件をリセット")!.click());
+    await openFilters(view.container);
+    // v5.1: 条件をリセット sits in the conditions row above the list (with a chip per condition).
+    await act(async () => buttonByText(document, "条件をリセット")!.click());
     expect(view.container.querySelectorAll(".lv-vault-row")).toHaveLength(3);
     expect(view.container.querySelector("[role='status']")?.textContent).toBe("3件");
 
-    await act(async () => buttonByText(facets(view.container), "お気に入り")!.click());
+    await act(async () => favoriteTab(view.container).click());
     expect(rowNames(view.container)).toEqual(["Alpha"]);
     await view.unmount();
   });
@@ -213,7 +220,8 @@ describe("VaultView", () => {
       ],
     });
     const search = view.container.querySelector<HTMLInputElement>("#vault-search")!;
-    expect(search.placeholder).toBe("コード名か度数（2-5-1）で探す");
+    // v5.1: the progression menu's search names everything it finds (title, chord and degree).
+    expect(search.placeholder).toBe("タイトル、コード、度数（2-5-1）で検索");
     await setInputValue(search, "2-5-1");
     expect(rowNames(view.container)).toEqual(["Two five"]);
     expect(view.container.querySelector("[data-testid='vault-degree-match']")?.textContent).toContain("Ⅱm7 → Ⅴ7 → Ⅰmaj7（2〜4番目のコード）");
@@ -240,7 +248,7 @@ describe("VaultView", () => {
     expect(rowNames(view.container)).toEqual(["Bee", "Ant"]);
     await setSelectValue(sort, "length");
     expect(rowNames(view.container)).toEqual(["Ant", "Bee"]);
-    await act(async () => buttonByText(facets(view.container), "お気に入り")!.click());
+    await act(async () => favoriteTab(view.container).click());
     await view.unmount();
 
     expect(JSON.parse(window.sessionStorage.getItem(VAULT_LIBRARY_SESSION_KEY)!)).toMatchObject({ filters: { favorite: true } });
@@ -457,8 +465,8 @@ describe("VaultView", () => {
     expect(row.getAttribute("data-selected")).toBe("true");
     expect(row.querySelector(".lv-vault-progression")?.getAttribute("aria-current")).toBe("true");
     expect(row.querySelector(".lv-vault-progression-primary")?.textContent).toBe("Night bridge");
-    // P23-10 V2: the 58px row keeps source, key, bars and BPM; chord count and tags are in the chosen progression's contents.
-    expect(row.querySelector(".lv-vault-progression-secondary")?.textContent).toBe("MIDIDマイナー · 4小節 · 124 BPM");
+    // v5.1: the row shows key, BPM and bars in the menu's order; the source (MIDI) moved to the detail's meta line below.
+    expect(row.querySelector(".lv-vault-progression-secondary")?.textContent).toBe("Dマイナー · 124 BPM · 4小節");
     const preview = view.container.querySelector<HTMLElement>("[data-testid='vault-preview']")!;
     expect(preview.querySelector(".lv-vault-preview-meta")?.textContent).toBe("Dマイナー · 124 BPM · 4小節 · 1 コード · MIDI");
     expect(preview.textContent).toContain("bridge");
@@ -560,10 +568,10 @@ describe("VaultView", () => {
   it("virtualizes 1000 progression rows without mounting every card", async () => {
     const blocks = Array.from({ length: 1000 }, (_, index) => ({ ...progressionBlock, id: `block-${index}` }));
     const view = await renderVault({ ideas: [makeIdea({ id: "idea-large", progressionBlocks: blocks })] });
-    // P23-10 V2: every row is 58px (a date heading 30px), so the window knows every offset.
-    expect(view.container.querySelector("[data-virtualized='true']")?.getAttribute("data-row-height")).toBe("58");
+    // v5.1: every row is 74px so the jacket fits (was 58px); still one fixed height, so the window knows every offset.
+    expect(view.container.querySelector("[data-virtualized='true']")?.getAttribute("data-row-height")).toBe("74");
     const compactRow = view.container.querySelector<HTMLElement>(".lv-vault-row")!;
-    expect(compactRow.parentElement?.style.height).toBe("58px");
+    expect(compactRow.parentElement?.style.height).toBe("74px");
     // V411-02 §2-2: the row's name no longer carries the chords as a native title.
     expect(compactRow.querySelector(".lv-vault-progression")?.hasAttribute("title")).toBe(false);
     expect(view.container.querySelectorAll(".lv-vault-row").length).toBeLessThan(100);

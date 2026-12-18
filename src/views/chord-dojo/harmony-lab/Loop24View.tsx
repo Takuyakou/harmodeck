@@ -173,8 +173,10 @@ export function Loop24View(props: Loop24ViewProps) {
 
   const recordKey = useCallback((keyIndex: number) => {
     const keyId = `${LOOP24_KEYS[keyIndex]!.keyPc}:${LOOP24_KEYS[keyIndex]!.tonality}`;
-    if (recordedRef.current === keyId) return;
-    recordedRef.current = keyId;
+    // V5.0.1 review D4-M03: one record per key and session; a restart of the same key is a new session.
+    const recorded = `${sessionRef.current.sessionId}:${keyId}`;
+    if (recordedRef.current === recorded) return;
+    recordedRef.current = recorded;
     const before = loop24TodayClearKeys(records, today);
     const extra = extraRound.current;
     if (extra) {
@@ -242,7 +244,7 @@ export function Loop24View(props: Loop24ViewProps) {
 
   const { stage, keyHeight } = useWarmupLayout(!!file, props.connected);
   if (!file) return <section className="dojo hl">
-    <DojoBackButton label="和声ラボ" onBack={props.onBack} />
+    <DojoBackButton label="Chord Dojo" onBack={props.onBack} />
     {error && <p role="status" className="hl-error">{error}</p>}
   </section>;
   return (

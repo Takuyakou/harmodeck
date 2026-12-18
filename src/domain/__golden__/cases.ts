@@ -1,5 +1,4 @@
 import { createEmptyPracticeFile } from "../../features/bass-practice/infra/repository/practiceRepository";
-import { emptyMidiBassLibrary } from "../../features/bass-practice/midi/model";
 import { emptyStore } from "../chordDojo/store";
 import { emptyDrillRecords } from "../chordDojo/voicingDrillRecords";
 import { sourceBasslineSignature } from "../sourceBassline/snapshot";
@@ -15,6 +14,15 @@ export interface GoldenCase {
   readonly case: string;
   readonly input: unknown;
 }
+
+// Preserve the input used for the Zod 3 snapshot, independent of new-library defaults.
+const legacyMidiBassLibrary = {
+  app: "loopvault-bass-midi-library", fileVersion: 1, revision: 1, version: 1, songs: [],
+  settings: {
+    timingToleranceMs: 70, octaveCountsAsCorrect: true, autoLatencyCorrection: true,
+    defaultWindowBars: 2, defaultTempoPercent: 100,
+  },
+};
 
 const at = "2026-07-04T00:00:00.000Z";
 
@@ -196,9 +204,9 @@ export const goldenCases: readonly GoldenCase[] = [
   { entry: "bass-practice-file", case: "wrong-app", input: { ...bassPracticeFile, app: "other" } },
   { entry: "bass-practice-file", case: "future-version", input: { ...bassPracticeFile, fileVersion: 3 } },
   { entry: "bass-practice-file", case: "empty-object", input: {} },
-  { entry: "midi-bass-library", case: "empty", input: emptyMidiBassLibrary() },
-  { entry: "midi-bass-library", case: "wrong-file-version", input: { ...emptyMidiBassLibrary(), fileVersion: 2 } },
-  { entry: "midi-bass-library", case: "extra-key", input: { ...emptyMidiBassLibrary(), extra: true } },
+  { entry: "midi-bass-library", case: "empty", input: legacyMidiBassLibrary },
+  { entry: "midi-bass-library", case: "wrong-file-version", input: { ...legacyMidiBassLibrary, fileVersion: 2 } },
+  { entry: "midi-bass-library", case: "extra-key", input: { ...legacyMidiBassLibrary, extra: true } },
 
   // --- the completion (lap) records: a partial set is the normal shape; an unknown id is not. ---
   { entry: "lap-records", case: "partial", input: { app: "loopvault-jazz-practice", fileVersion: 1, version: 1, revision: 1, laps: { "jazz-progressions-001": { "0": { count: 2, lastAt: at }, "5": { count: 1, lastAt: at } } }, operations: ["op-1"] } },

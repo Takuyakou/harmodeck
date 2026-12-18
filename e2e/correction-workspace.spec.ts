@@ -1316,17 +1316,17 @@ test("P10.3 other notices go to the toast and go away by themselves (V430-W6)", 
   await expect(toast).toHaveCount(0, { timeout: 7000 });
 });
 
-test("P10.3 the workspace menu is a gear named 「この画面の設定」; the sidebar's 設定 keeps its icon", async ({ page }) => {
+test("P10.3 the header and workspace share the gear with distinct settings labels", async ({ page }) => {
   await importScenario(page, "plain-8");
   const gear = page.getByTestId("correction-settings");
   await expect(gear).toHaveAttribute("aria-label", "この画面の設定");
   const gearIcon = await gear.locator("svg").innerHTML();
   await gear.click();
   await expect(page.getByTestId("correction-settings-menu")).toBeVisible();
-  // The sidebar's 設定 keeps its own icon: it is not the workspace gear.
-  const sidebar = await page.locator('[data-nav="settings"] svg').innerHTML();
-  expect(sidebar).not.toBe("");
-  expect(sidebar).not.toBe(gearIcon);
+  const header = page.locator('[data-nav="settings"]');
+  await expect(header).toHaveAccessibleName("設定");
+  await expect(header.locator('svg circle[r="3"]')).toHaveCount(1);
+  expect(await header.locator("svg").innerHTML()).toBe(gearIcon);
 });
 
 // ---- P26-C7h (1-8): the 「曲全体」 strip names a segment only where the name fits whole -------------

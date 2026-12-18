@@ -1226,7 +1226,7 @@ section.hl .hl-card[data-hidden] .dojo-endless-chord { color: var(--dojo-muted);
   pointer-events: none;
 }
 .hl-wheel-ring-outer { fill: none; stroke: color-mix(in srgb, var(--dojo-accent) 62%, var(--dojo-border)); stroke-width: 1.4; }
-.hl-wheel-ring-inner { fill: #0d151f; stroke: color-mix(in srgb, var(--dojo-accent) 30%, var(--dojo-border-strong)); stroke-width: 1; }
+.hl-wheel-ring-inner { fill: var(--lv-bg); stroke: color-mix(in srgb, var(--dojo-accent) 30%, var(--dojo-border-strong)); stroke-width: 1; }
 .hl-wheel-center { z-index: 1; }
 
 /* ---- narrow / low window ---- */
@@ -2201,8 +2201,8 @@ section.hl .hl-map-today .hl-primary { margin-left: auto; margin-top: 0; backgro
 
 .tt-today-check,.hl-today-check{position:absolute;top:-5px;right:-4px;display:inline-grid;place-items:center;width:13px;height:13px;border-radius:50%;background:var(--lv-legacy-accent-fill, #42d8c6);color:var(--lv-legacy-on-accent, #06110f);font-size:9px;font-style:normal;font-weight:700}
 .hl-cof-strip li{position:relative}
-.hl-cof-today-legend{margin:4px 0 0;font-size:11px;color:var(--dojo-muted)}
-.hl-cof-today-legend span{color:var(--lv-legacy-accent-ink, #42d8c6);margin-right:3px}
+.hl-cof-today-legend{margin:4px 0 0;text-align:right;font-size:11px;color:var(--lv-text-secondary);font-variant-numeric:tabular-nums}
+.hl-cof-today-legend span{color:var(--lv-accent);margin-right:3px}
 
 /* V440: the current-step line keeps one height in every state (the completion note is clipped, never grows it). */
 .tt-now{height:38px;min-height:38px}
@@ -2633,8 +2633,8 @@ section.dojo.hl.hl-r6-finished > .hl-r6-result {
   color:#244b39;
 }
 
-/* Paper: retain the green accent on light surfaces for scale fingers and key signatures. */
-:root[data-app-skin="paper"] .hl-cof :is(.hl-cof-sig,.hl-cof-finger) {
+/* The signature and finger labels follow the selected skin. */
+:root[data-app-skin] .hl-cof :is(.hl-cof-sig,.hl-cof-finger) {
   background:var(--lv-accent-soft);
   color:var(--lv-accent);
 }
@@ -2726,4 +2726,115 @@ section.hl.hl-cof .hl-cof-rule-row .hl-cof-rule { flex:0 1 auto; }
 .hl-r6-delay-actions {
   align-items: start;
   justify-content: space-between;
+}
+
+/* Fifths practice uses the same flat score and quiet progress line as the other warm-ups. */
+:root[data-app-skin] .dojo.hl-cof .hl-cof-dots li .hl-cof-dot {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding-inline: 3px 7px;
+  background: transparent;
+  color: var(--lv-text-secondary);
+  transition: color 160ms ease, border-color 160ms ease;
+}
+:root[data-app-skin] .dojo.hl-cof .hl-cof-dots li .hl-cof-dot-n {
+  color: inherit;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-app-skin] .dojo.hl-cof .hl-cof-dots li:is([data-current], [data-done]) .hl-cof-dot,
+:root[data-app-skin] .dojo.hl-cof .hl-cof-dots li[data-done] .hl-cof-dot i {
+  color: var(--lv-accent);
+}
+:root[data-app-skin] .dojo.hl-cof .hl-cof-dots li[data-current] .hl-cof-dot,
+:root[data-app-skin] .dojo.hl-cof .hl-cof-dots li button.hl-cof-dot:is(:hover,:focus-visible) {
+  color: var(--lv-text);
+  border-bottom-color: var(--lv-accent);
+}
+:root[data-app-skin] .dojo.hl-cof .hl-cof-dots li + li::before { height: 1px; background: var(--lv-line); }
+:root[data-app-skin] .dojo.hl-cof .hl-cof-dots li[data-done] + li::before { background: var(--lv-accent); }
+.dojo.hl-cof .hl-strip::after { background: var(--lv-accent); box-shadow: none; }
+:root .dojo.hl-cof .hl-stage .hl-card[data-current]:not([data-miss]) { animation: none; }
+:root[data-app-skin] .dojo.hl-cof .hl-stage .hl-card[data-passed]:not([data-playing], :hover, :focus-visible) {
+  background: var(--lv-bg-subtle);
+  border-inline-color: transparent;
+  border-bottom-color: var(--lv-line);
+  box-shadow: none;
+}
+:root[data-app-skin] .dojo.hl-cof .hl-stage .hl-card[data-passed] .dojo-endless-chord {
+  color: var(--lv-text-secondary);
+}
+.dojo.hl-cof .hl-card-burst, .dojo.hl-cof .hl-kb-flash {
+  animation: none;
+  background: transparent;
+}
+:root .dojo.hl-cof .hl-feedback-row .hl-feedback {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--lv-line);
+  border-radius: 0;
+  padding-inline: 0;
+}
+.dojo.hl-cof .hl-feedback-badge:is([data-status="pass"],[data-status="complete"],[data-status="pass-with-hint"]) {
+  background: var(--lv-accent-soft);
+  color: var(--lv-accent);
+}
+.dojo.hl-cof .hl-streak, .dojo.hl-cof .hl-streak[data-milestone] {
+  color: var(--lv-accent);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.dojo.hl-cof .hl-keyboard-head [data-testid="cof-play-model"] { margin-inline-start: auto; }
+.dojo.hl-cof .hl-wheel-center b { color: var(--lv-text); }
+.dojo.hl-cof .hl-wheel-center span { color: var(--lv-text-secondary); }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-app-skin] .dojo.hl-cof .hl-cof-dots li .hl-cof-dot { transition: none; }
+}
+
+:root .dojo.hl-cof .hl-cof-head-right .hl-pill {
+  background: transparent;
+  border: 0;
+  border-inline-start: 1px solid var(--lv-line);
+  border-radius: 0;
+  color: var(--lv-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+:root .dojo.hl-cof .hl-cof-head-right .hl-assisted {
+  background: var(--lv-accent-soft);
+  border-color: transparent;
+  border-radius: 3px;
+  color: var(--lv-accent);
+}
+:root .dojo.hl-cof .hl-stage .hl-card .lv-card-mark[data-state="correct"] {
+  background: transparent;
+  box-shadow: none;
+  color: var(--lv-accent);
+  font-size: 14px;
+}
+:root .dojo.hl-cof .hl-stage .hl-card[data-fn] { border-top-width: 2px; }
+:root .dojo.hl-cof .hl-stage .hl-card .dojo-card-fn {
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+}
+:root .dojo.hl-cof .hl-stage .hl-card .dojo-endless-chord { letter-spacing: .01em; }
+:root .dojo.hl-cof .hl-stage .hl-card .dojo-original-notes { color: var(--lv-text-secondary); }
+:root .dojo.hl-cof .hl-cof-wheel-panel {
+  border-color: var(--lv-line);
+  border-radius: 4px;
+  background: var(--lv-library-panel, var(--lv-surface));
+}
+:root .dojo.hl-cof .hl-cof-wheel-panel .hl-wheel-key[data-next] {
+  border-color: var(--lv-accent);
+  animation: none;
+  outline: 1px dashed var(--lv-accent);
+  outline-offset: 2px;
+}
+:root .dojo.hl-cof .hl-keyboard-head [data-testid="cof-play-model"] {
+  min-height: 28px;
+  padding-inline: 12px;
+  color: var(--lv-accent);
+  border-color: var(--lv-accent);
 }

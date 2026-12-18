@@ -36,15 +36,20 @@ test("Home follows playback, BPM, pause, cue, reduced motion and stop", async ({
 test("Deck and Dojo open their record on hover, close on exit and keep layout", async ({ page }) => {
   await page.goto("/?p104=vault");
   for (const [route, hostClass, discClass, sleeveClass] of [
-    ["vault", ".lv-vault-preview-head", ".lv-r6-art-disc", ".lv-r6-art-sleeve"],
-    ["chord-dojo", ".dojo-r6-resume", ".dojo-home-resume-vinyl", ".dojo-home-resume-sleeve"],
+    // v5.1: the Deck's detail shows the progression's jacket (the same one in its row, Voicing Loop and Chord Dojo).
+    ["vault", ".lv-vault-preview-head", ".lv-pm-disc", ".lv-pm-sleeve"],
+    ["chord-dojo", "[data-testid=home-standard]", ".dojo-album-disc", ".dojo-album-sleeve"],
   ] as const) {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.locator(`[data-nav="${route}"]`).click();
     const host = page.locator(hostClass);
     const disc = host.locator(discClass);
     await expect(disc).toBeVisible();
-    const x = () => disc.evaluate(el => el.getBoundingClientRect().x);
+    // A rotated SVG group changes bounding width. Its centre tracks the actual slide.
+    const x = () => disc.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      return rect.x + rect.width / 2;
+    });
     const initial = await x();
     await host.hover();
     await expect.poll(x).toBeGreaterThan(initial + 2);

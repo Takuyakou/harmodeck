@@ -169,3 +169,19 @@ test("v5 Home uses the common BPM and does not go back to the first chord on a t
   await expect(at(2)).toBeVisible();
   await stop(page).click();
 });
+
+test("the roll and controls stay still across six, four and one chord pages", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await homeWithTwoFiveOne(page, "| C Am7 | F G7 | Dm7 | C | F | Dm | G7 | C | Cmaj7 |");
+  const today = page.getByTestId("home-today-loop");
+  const points = () => today.evaluate(el => [".lv-home-chips", ".lv-home-roll", ".lv-home-loop-actions"].map(selector =>
+    Math.round(el.querySelector(selector)!.getBoundingClientRect().y)));
+  await expect(today.locator(".lv-home-chip")).toHaveCount(6);
+  const first = await points();
+  for (const count of [4, 1]) {
+    await today.getByRole("button", { name: "次の4小節" }).click();
+    await expect(today.locator(".lv-home-chip")).toHaveCount(count);
+    await settle(page);
+    expect(await points()).toEqual(first);
+  }
+});

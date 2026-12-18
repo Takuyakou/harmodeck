@@ -9,14 +9,14 @@ import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
 import { ProgressionChordCards } from "../components/ProgressionChordCards";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
-import { Button, EmptyState, FavoriteDots, HoverTip, Popover, Select, useTransientFlag } from "../components/ui";
+import { Button, EmptyState, FavoriteDots, HoverTip, Popover, SegmentedControl, Select, useTransientFlag } from "../components/ui";
+import { MenuTabs, ProgressionJacket } from "../components/progression-menu/ProgressionMenuParts";
 import { TruncText } from "../components/ui/TruncText";
 import { useGlobalBpm } from "../components/GlobalBpmProvider";
 import { displayKey } from "../domain/displayLabels";
 import { LoopRoll } from "./home/LoopRoll";
 import { degreeOf } from "../domain/harmony/degrees";
 import { beatsPerBar } from "../domain/midi";
-import { ProgressionArtwork } from "../components/ProgressionArtwork";
 import { buildProgressionMidi } from "../domain/midiExport";
 import { ProgressionTagPills } from "../components/ProgressionTags";
 import { useOptionalNotify, type NotificationTone } from "../components/notifications";
@@ -29,11 +29,11 @@ import type { AppCopy } from "../i18n";
 import type { SavedProgressionBlock, SongIdea, VaultFolder } from "../domain/types";
 import { isProgressionMidiExportEnabled } from "../midiExport/featureFlag";
 import { buildVaultChordContextSnapshot } from "../features/bass-practice/domain";
-import { Check, ChevronDown, ChevronRight, Copy, Download, Folder, FolderOpen, MoreHorizontal, Pencil, SkipBack, Trash2 } from "lucide-react";
+import { ArrowDownWideNarrow, AudioLines, Check, ChevronRight, Copy, Download, Folder, FolderOpen, FolderPlus, ListFilter, MoreHorizontal, Music2, Pencil, Piano, SkipBack, Trash2, X } from "lucide-react";
 import { loadPracticeOpens } from "./home/practiceOpens";
 import { useTimelinePlayhead } from "./home/timelinePlayhead";
 import { auditionSavedChord } from "./chordAudition";
-import { groupChords, layoutChordBand, type ChordBandGroup } from "./vault/chordBand";
+import { groupChords, type ChordBandGroup } from "./vault/chordBand";
 import { previewRequestOf } from "./vault/progressionPreviewRequest";
 import { playbackKey, restartedFromChord, restartPlayingTimeline, type CommonBpmRestart } from "./vault/commonBpmRestart";
 import { progressionSourceLabels } from "./vault/progressionFacts";
@@ -59,7 +59,11 @@ type Entry = { row: VaultRow; match?: VaultMatch };
 /** Above this many rows only the rows in view are drawn. */
 const progressionVirtualizationThreshold = 50;
 /** P23-10 V2: one row is 58px. P23-59-fix-3 §1c: the date headings are gone, so every item is a row. */
-const ROW_HEIGHT = 58;
+const ROW_HEIGHT = 74;
+/** v5.1: the folder headings, the 未分類 heading and an empty folder's line are 40px. */
+const FOLDER_HEIGHT = 40;
+/** v5.1: the row shows the first four chord frames, then 「+n」. */
+const ROW_CHORD_GROUPS = 4;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** P26 C12a: a left-button press moves 6px before it becomes a drag. */
 const DRAG_START_DISTANCE = 6;
@@ -71,7 +75,7 @@ const GHOST_MARGIN_WIDTH = 176;
 const GHOST_MARGIN_HEIGHT = 52;
 
 export function VaultView({
-  ideas, storedIdeas = ideas, openProgression, openCapture, openTextCapture, updateProgressionBlock, setToast, copy, showRomanNumerals,
+  ideas, storedIdeas = ideas, openProgression, openCapture, openTextCapture, updateProgressionBlock, setToast, copy, showRomanNumerals, setShowRomanNumerals,
   openVoicingLoop, openChordDojo, openBassPractice, keyRequest, onKeyRequestDone, onAddSamples,
   folders = [], createFolder = () => ({ ok: false as const, reason: "readonly" as const }), renameFolder = () => ({ ok: false as const, reason: "readonly" as const }),
   deleteFolder = () => false, moveProgressionToFolder = () => false, placeProgression = () => false, chosenRowRef,
@@ -101,6 +105,8 @@ export function VaultView({
   setToast: (toast: string) => void;
   copy: AppCopy;
   showRomanNumerals: boolean;
+  /** v5.1: the list's コード／度数 switch writes the same display setting as Settings. */
+  setShowRomanNumerals?: (value: boolean) => void;
   /** V8: 「Voicing Loop で弾く」. */
   openVoicingLoop?: (reference: { ideaId: string; blockId: string }) => void;
   /** V8: 「Chord Dojo で覚える」. */
@@ -119,7 +125,19 @@ export function VaultView({
   const { bpm: commonBpm } = useGlobalBpm();
   const progressionIndex = useMemo(() => buildProgressionIndex(ideas), [ideas]);
   const library = useVaultLibraryFilters(ideas, progressionIndex);
-  const { visible, query, setQuery } = library;
+  const { query, setQuery } = library;
+  // v5.1: すべて・お気に入り・最近使った. お気に入り is the library's own favourite filter; 最近使った keeps the
+  // progressions opened in a practice (this PC's practice log), in the library's order.
+  const [recentOnly, setRecentOnly] = useState(false);
+  const recentIds = useMemo(() => new Set(loadPracticeOpens().map((open) => `${open.ideaId}:${open.blockId}`)), []);
+  const isRecent = useCallback((entry: Entry) => recentIds.has(`${entry.row.idea.id}:${entry.row.block.id}`), [recentIds]);
+  const visible = useMemo(() => recentOnly ? library.visible.filter(isRecent) : library.visible, [isRecent, library.visible, recentOnly]);
+  const recentCount = useMemo(() => library.rows.filter((row) => recentIds.has(`${row.idea.id}:${row.block.id}`)).length, [library.rows, recentIds]);
+  const tab: "all" | "favorites" | "recent" = recentOnly ? "recent" : library.filters.favorite ? "favorites" : "all";
+  const chooseTab = (next: "all" | "favorites" | "recent") => {
+    setRecentOnly(next === "recent");
+    library.setFavorite(next === "favorites");
+  };
   const [autoPlay, setAutoPlay] = useState(false);
 
   // P26 R13: leaving the Vault fades its own preview out (100ms) instead of leaving it sounding.
@@ -195,7 +213,7 @@ export function VaultView({
     }
   }, [copy.library.copiedProgression, copy.library.copyFailed, setToast]);
 
-  const filtered = library.activeCount > 0 || query.trim() !== "";
+  const filtered = library.activeCount > 0 || query.trim() !== "" || recentOnly;
   const [openFolders, setOpenFolders] = useState<ReadonlySet<string>>(loadOpenFolders);
   const [folderOrder, setFolderOrder] = useState(loadFolderOrder);
   const movedFolderFocus = useRef<string>();
@@ -296,13 +314,13 @@ export function VaultView({
       const children = byFolder.get(folder.id) ?? [];
       if (filtered && children.length === 0) continue;
       const open = filtered || openFolders.has(folder.id);
-      push({ kind: "folder", folder, open, count: children.length, height: 48 });
-      if (children.length === 0) push({ kind: "empty-folder", folder, height: ROW_HEIGHT }, open);
+      push({ kind: "folder", folder, open, count: children.length, height: FOLDER_HEIGHT });
+      if (children.length === 0) push({ kind: "empty-folder", folder, height: FOLDER_HEIGHT }, open);
       for (const entry of children) pushRow(entry, folder.id, open);
     }
     const unclassified = byFolder.get(undefined) ?? [];
     if (unclassified.length > 0 || (!filtered && library.total > 0) || draggingEntry !== undefined) {
-      push({ kind: "unclassified", count: unclassified.length, height: ROW_HEIGHT });
+      push({ kind: "unclassified", count: unclassified.length, height: FOLDER_HEIGHT });
       for (const entry of unclassified) pushRow(entry);
     }
     return { items: nextItems, groupedItems: nextGroupedItems };
@@ -430,6 +448,7 @@ export function VaultView({
 
   const clearAll = () => {
     library.clearFilters();
+    setRecentOnly(false);
     setQuery("");
   };
   useEffect(() => { saveOpenFolders(openFolders); }, [openFolders]);
@@ -747,7 +766,7 @@ export function VaultView({
   const keyCounts = useMemo(() => keyCellCounts(library.counts.keys), [library.counts.keys]);
   const keyCell = selectedKeyCell(library.filters.keys);
   const chooseKeyCell = (cell: string) => setKeys(cell === keyCell ? [] : keysInCell(cell, library.counts.keys.keys()));
-  const renderVaultItem = (item: VaultListItem, width: number | undefined) => {
+  const renderVaultItem = (item: VaultListItem) => {
     if (item.kind === "folder") {
       return (
         <FolderRow
@@ -789,7 +808,6 @@ export function VaultView({
       <ProgressionRow
         entry={item.entry}
         selected={item.index === selectedIndex && selectedFolder === undefined}
-        width={width}
         bpm={commonBpm}
         restart={bpmRestart}
         dragging={draggingEntry?.row.id === item.entry.row.id}
@@ -824,12 +842,20 @@ export function VaultView({
   const previewFolder = previewEntry?.row.folderId ? folders.find((folder) => folder.id === previewEntry.row.folderId) : undefined;
 
 
+  const conditionChips = [
+    ...(keyCell ? [{ id: "key", label: keyCellLabel(keyCell), clear: () => setKeys([]) }] : []),
+    ...library.filters.sources.map((source) => ({ id: `source:${source}`, label: progressionSourceLabels[source], clear: () => library.toggle("sources", source) })),
+    ...library.filters.lengths.map((length) => ({ id: `length:${length}`, label: lengthBucketLabels[length], clear: () => library.toggle("lengths", length) })),
+    ...library.filters.tags.map((tag) => ({ id: `tag:${tag}`, label: `#${tagLabel(tag)}`, clear: () => library.toggle("tags", tag) })),
+  ];
+  const narrowFilters = conditionChips.length;
+
   return (
-    <div ref={rootRef} className="lv-vault">
-      <div className="lv-vault-layout" data-preview={previewEntry ? "true" : undefined}>
-        <div className="lv-vault-main">
-          <div className="lv-vault-toolbar">
-            <label className="lv-vault-search" htmlFor="vault-search">
+    <div ref={rootRef} className="lv-vault lv-pm-deck lv-pm-screen">
+      <div className="lv-vault-layout lv-pm" data-preview={previewEntry ? "true" : undefined}>
+        <div className="lv-vault-main lv-pm-library">
+          <div className="lv-vault-toolbar lv-pm-tools">
+            <label className="lv-vault-search lv-pm-search" htmlFor="vault-search">
               <span className="sr-only">進行を検索</span>
               <SearchIcon size={16} className="lv-vault-search-icon" />
               <input
@@ -838,7 +864,6 @@ export function VaultView({
                 type="text"
                 autoComplete="off"
                 ref={searchRef}
-                className="lv-input"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
@@ -846,38 +871,55 @@ export function VaultView({
                   setQuery("");
                   event.currentTarget.blur();
                 }}
-                placeholder="コード名か度数（2-5-1）で探す"
+                placeholder="タイトル、コード、度数（2-5-1）で検索"
               />
               {/* P23-47-fix-4: the key that jumps to this box, while it is empty and not focused. */}
               <kbd className="lv-kbd lv-vault-search-key" aria-hidden="true">/</kbd>
             </label>
-            <button
-              type="button"
-              className="lv-vault-auto"
-              aria-pressed={autoPlay}
-              onClick={() => setAutoPlay((value) => !value)}
-            >
-              <span className="lv-vault-auto-mark" aria-hidden="true" />選ぶと鳴らす
-            </button>
-            <label className="lv-vault-sort" htmlFor="vault-sort">
-              <span className="sr-only">並び順</span>
-              <Select
-                id="vault-sort"
-                name="vault-sort"
-                className="lv-input"
-                value={library.sort}
-                onChange={(event) => library.setSort(event.target.value as VaultSort)}
+            {library.total ? (
+              <Popover
+                animateInline
+                label="絞り込み"
+                className="lv-pm-filter-panel"
+                trigger={(props) => (
+                  <button type="button" className="lv-pm-tool" data-testid="vault-filter-open" data-active={narrowFilters ? "" : undefined} {...props}>
+                    <ListFilter aria-hidden="true" size={16} />絞り込み{narrowFilters ? <b className="lv-pm-tool-count">{narrowFilters}</b> : null}
+                  </button>
+                )}
               >
-                {(Object.keys(vaultSortLabels) as VaultSort[]).map((sort) => (
-                  <option key={sort} value={sort}>{vaultSortLabels[sort]}</option>
-                ))}
-              </Select>
-            </label>
-            <button type="button" className="lv-vault-new-folder" onClick={() => { setCreatingFolder(true); setFolderError(undefined); setFolderDraft(""); }}>＋ フォルダ</button>
+                <KeyBand counts={keyCounts} active={keyCell} onChoose={chooseKeyCell} onClear={() => setKeys([])} />
+                <div className="lv-vault-facets lv-pm-facets" data-testid="vault-facets">
+                  <FacetOptions
+                    name="取り込み元"
+                    values={sourceKinds.map((source) => ({ value: source, label: progressionSourceLabels[source], count: library.counts.sources.get(source) ?? 0 }))}
+                    selected={library.filters.sources}
+                    onToggle={(value) => library.toggle("sources", value as (typeof sourceKinds)[number])}
+                  />
+                  <FacetOptions
+                    name="長さ"
+                    values={lengthBuckets.map((bucket) => ({ value: bucket, label: lengthBucketLabels[bucket], count: library.counts.lengths.get(bucket) ?? 0 }))}
+                    selected={library.filters.lengths}
+                    onToggle={(value) => library.toggle("lengths", value as (typeof lengthBuckets)[number])}
+                  />
+                  <FacetOptions
+                    name="タグ"
+                    values={[...library.counts.tags.entries()]
+                      .sort((left, right) => right[1] - left[1] || tagLabel(left[0]).localeCompare(tagLabel(right[0]), "ja"))
+                      .map(([tag, count]) => ({ value: tag, label: tagLabel(tag), count }))}
+                    selected={library.filters.tags}
+                    onToggle={(value) => library.toggle("tags", value)}
+                  />
+                </div>
+              </Popover>
+            ) : null}
+            <button type="button" className="lv-vault-new-folder lv-pm-tool" onClick={() => { setCreatingFolder(true); setFolderError(undefined); setFolderDraft(""); }}>
+              <FolderPlus aria-hidden="true" size={16} />フォルダを作る
+            </button>
             {/* V433 U18 §1: the toolbar's right end; a symbol only, the words ride on the hover chip. */}
             <button
               type="button"
-              className="lv-vault-export lv-tip-host"
+              className="lv-vault-export lv-pm-tool lv-tip-host"
+              data-icon-only=""
               data-testid="vault-export"
               aria-label="書き出す"
               aria-busy={exporting || undefined}
@@ -890,48 +932,60 @@ export function VaultView({
             </button>
           </div>
 
-          {library.total ? (
-            <KeyBand counts={keyCounts} active={keyCell} onChoose={chooseKeyCell} onClear={() => setKeys([])} />
-          ) : null}
-
-          {library.total ? (
-            <div className="lv-vault-facets" data-testid="vault-facets">
-              <button
-                type="button"
-                className="lv-vault-facet"
-                aria-pressed={library.filters.favorite}
-                onClick={() => library.setFavorite(!library.filters.favorite)}
-              >
-                <FavoriteIcon size={16} fill={library.filters.favorite ? "currentColor" : "none"} />
-                お気に入り <b>{library.counts.favorite}</b>
-              </button>
-              <FacetMenu
-                name="取り込み元"
-                values={sourceKinds.map((source) => ({ value: source, label: progressionSourceLabels[source], count: library.counts.sources.get(source) ?? 0 }))}
-                selected={library.filters.sources}
-                onToggle={(value) => library.toggle("sources", value as (typeof sourceKinds)[number])}
-              />
-              <FacetMenu
-                name="長さ"
-                values={lengthBuckets.map((bucket) => ({ value: bucket, label: lengthBucketLabels[bucket], count: library.counts.lengths.get(bucket) ?? 0 }))}
-                selected={library.filters.lengths}
-                onToggle={(value) => library.toggle("lengths", value as (typeof lengthBuckets)[number])}
-              />
-              <FacetMenu
-                name="タグ"
-                values={[...library.counts.tags.entries()]
-                  .sort((left, right) => right[1] - left[1] || tagLabel(left[0]).localeCompare(tagLabel(right[0]), "ja"))
-                  .map(([tag, count]) => ({ value: tag, label: tagLabel(tag), count }))}
-                selected={library.filters.tags}
-                onToggle={(value) => library.toggle("tags", value)}
-              />
-              {filtered ? (
-                <button type="button" className="lv-vault-facet-clear" onClick={clearAll}>条件をリセット</button>
+          {/* The tab line (and its order) stays while the Deck is empty, as the old order control did. */}
+          <div className="lv-pm-tabline">
+            <MenuTabs
+              label="一覧"
+              value={tab}
+              onChange={chooseTab}
+              testId="vault-tabs"
+              tabs={[
+                { value: "all", label: "すべて", count: library.total },
+                { value: "favorites", label: "お気に入り", count: library.counts.favorite },
+                { value: "recent", label: "最近使った", count: recentCount },
+              ]}
+            />
+            <div className="lv-pm-tabline-end">
+              {setShowRomanNumerals ? (
+                <SegmentedControl
+                  label="コードの表示"
+                  size="compact"
+                  value={showRomanNumerals ? "degree" : "chord"}
+                  onChange={(value) => setShowRomanNumerals(value === "degree")}
+                  options={[{ value: "chord", label: "コード" }, { value: "degree", label: "度数" }]}
+                />
               ) : null}
-              <span className="flex-1" />
-              <span className="lv-vault-count" role="status" aria-live="polite" aria-atomic="true">
-                {visible.length === library.total ? `${library.total}件` : `${visible.length} / ${library.total}件`}
-              </span>
+              <label className="lv-vault-sort lv-pm-sort" htmlFor="vault-sort">
+                <ArrowDownWideNarrow aria-hidden="true" size={16} />
+                <span className="sr-only">並び順</span>
+                <Select
+                  id="vault-sort"
+                  name="vault-sort"
+                  className="lv-input"
+                  value={library.sort}
+                  onChange={(event) => library.setSort(event.target.value as VaultSort)}
+                >
+                  {(Object.keys(vaultSortLabels) as VaultSort[]).map((sort) => (
+                    <option key={sort} value={sort}>{vaultSortLabels[sort]}</option>
+                  ))}
+                </Select>
+              </label>
+            </div>
+          </div>
+
+          {conditionChips.length || query.trim() ? (
+            <div className="lv-pm-chips" data-testid="vault-conditions">
+              {conditionChips.map((chip) => (
+                <button key={chip.id} type="button" className="lv-pm-chip" aria-label={`${chip.label} の条件を外す`} onClick={chip.clear}>
+                  {chip.label}<X aria-hidden="true" size={16} />
+                </button>
+              ))}
+              {query.trim() ? (
+                <button type="button" className="lv-pm-chip" aria-label="検索語を消す" onClick={() => setQuery("")}>
+                  「{query.trim()}」<X aria-hidden="true" size={16} />
+                </button>
+              ) : null}
+              <button type="button" className="lv-pm-chip lv-pm-chips-clear" onClick={clearAll}>条件をリセット</button>
             </div>
           ) : null}
 
@@ -946,6 +1000,8 @@ export function VaultView({
                 value={folderDraft}
                 onChange={(event) => { setFolderDraft(event.target.value); setFolderError(undefined); }}
                 onKeyDown={(event) => {
+                  // V5.0.1 review D5-M03: the Enter that confirms an IME conversion is not a submit.
+                  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                   if (event.key === "Enter") { event.preventDefault(); folderCreate(); }
                   else if (event.key === "Escape") { event.preventDefault(); setCreatingFolder(false); setFolderDraft(""); setFolderError(undefined); }
                 }} autoComplete="off" />
@@ -956,7 +1012,7 @@ export function VaultView({
           ) : null}
 
           {items.length ? (
-            <div ref={listZoneRef} className="lv-vault-list-zone" data-testid="vault-list-zone" onContextMenu={emptyMenu}>
+            <div ref={listZoneRef} className="lv-vault-list-zone lv-pm-rows" data-testid="vault-list-zone" onContextMenu={emptyMenu}>
               <VaultList items={virtualized ? items : groupedItems} selectedIndex={selectedIndex} selectedFolder={selectedFolder} viewportHeight={listViewportHeight} virtualized={virtualized} renderItem={renderVaultItem} onContextMenu={emptyMenu} />
             </div>
           ) : library.total ? (
@@ -970,9 +1026,24 @@ export function VaultView({
             <FirstCaptureGuide onMidi={openCapture} onText={openTextCapture} {...(onAddSamples ? { onSamples: onAddSamples } : {})} />
           )}
 
-          {filtered ? null : <p className="mt-3 text-xs text-[var(--lv-text-muted)]">{copy.library.shortcuts}</p>}
+          {/* The foot (count and 「選ぶと鳴らす」) stays while the Deck is empty, as the old toolbar switch did. */}
+          <div className="lv-pm-foot">
+            <span className="lv-vault-count" role="status" aria-live="polite" aria-atomic="true">
+              {visible.length === library.total ? `${library.total}件` : `${visible.length} / ${library.total}件`}
+            </span>
+            {folders.length ? <span aria-hidden="true">・ {folders.length}フォルダ</span> : null}
+            <span className="lv-pm-foot-spacer" />
+            {filtered || !library.total ? null : <span className="lv-pm-foot-hint">{copy.library.shortcuts}</span>}
+            <button
+              type="button"
+              className="lv-vault-auto lv-pm-auto"
+              aria-pressed={autoPlay}
+              onClick={() => setAutoPlay((value) => !value)}
+            >
+              選ぶと鳴らす<span className="lv-pm-auto-track" aria-hidden="true" />
+            </button>
+          </div>
         </div>
-
         {previewEntry ? (
           <ProgressionPreview
             key={previewEntry.row.id}
@@ -1084,25 +1155,16 @@ function KeyBand({ counts, active, onChoose, onClear }: {
   );
 }
 
-/** V1: one facet (取り込み元・長さ・タグ) as a chip that opens its values. */
-function FacetMenu({ name, values, selected, onToggle }: {
+/** v5.1: one facet (取り込み元・長さ・タグ) inside 「絞り込み」, its values listed with their counts. */
+function FacetOptions({ name, values, selected, onToggle }: {
   name: string;
   values: { value: string; label: string; count: number }[];
   selected: readonly string[];
   onToggle: (value: string) => void;
 }) {
-  const chosen = values.filter((entry) => selected.includes(entry.value)).map((entry) => entry.label);
   return (
-    <Popover
-      label={name}
-      className="lv-vault-facet-menu"
-      trigger={(props) => (
-        <button type="button" className="lv-vault-facet" aria-pressed={selected.length > 0} {...props}>
-          {name}{chosen.length ? `：${chosen.join("・")}` : ""}
-          <ChevronDown aria-hidden="true" size={16} />
-        </button>
-      )}
-    >
+    <section className="lv-pm-facet lv-vault-facet-menu" aria-label={name}>
+      <h3 className="lv-pm-facet-name">{name}</h3>
       <div className="lv-vault-facet-options">
         {values.length ? values.map((entry) => (
           <button
@@ -1119,10 +1181,14 @@ function FacetMenu({ name, values, selected, onToggle }: {
           </button>
         )) : <p className="px-2 py-1 text-xs text-[var(--lv-text-muted)]">まだありません</p>}
       </div>
-    </Popover>
+    </section>
   );
 }
 
+/** 「C メジャー」 for a key cell id (`major:0`). */
+function keyCellLabel(cell: string): string {
+  return [...KEY_BAND.major, ...KEY_BAND.minor].find((entry) => entry.id === cell)?.name ?? cell;
+}
 
 /** P26 C5 R18: the list mixes 48px folder rows, 58px progression rows and the 未分類 heading. */
 export type VaultListItem =
@@ -1323,6 +1389,7 @@ function FolderRow({ folder, open, count, selected, renaming, dropState, onToggl
               maxLength={40}
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
                 if (event.key === "Enter") { event.preventDefault(); onRename(event.currentTarget.value); }
                 else if (event.key === "Escape") { event.preventDefault(); onCancelRename(); }
               }}
@@ -1358,10 +1425,9 @@ function UnclassifiedHeader({ count, dropState, onContextMenu }: {
   );
 }
 
-function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEdge, showDegrees, copy, suppressClick, onSelect, onOpen, folderChosen, onPin, onPreviewError, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, onContextMenu, onOpenMenu }: {
+function ProgressionRow({ entry, selected, bpm, restart, dragging, dropEdge, showDegrees, copy, suppressClick, onSelect, onOpen, folderChosen, onPin, onPreviewError, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onLostPointerCapture, onContextMenu, onOpenMenu }: {
   entry: Entry;
   selected: boolean;
-  width?: number;
   /** V431s D: the screen's one BPM — the header's common BPM — for the ▶ and for this row's line. */
   bpm: number;
   /** V431s D: the playback a common-BPM change restarted, and the chord head it began at. */
@@ -1399,7 +1465,8 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
   const degrees = chords.map((item) => degreeOf(item.chord, row.key)?.label);
   const roles = useMemo(() => chordRoles(row.block, row.key), [row.block, row.key]);
   const allChords = chords.map((item) => item.chord.label).join(" · ");
-  const meta = [row.key ? keyName(row.key) : "キーなし", `${row.bars}小節`, row.bpm ? `${row.bpm} BPM` : undefined].filter(Boolean).join(" · ");
+  // v5.1: key · BPM · bars, the order the detail uses (the source moved to the detail's facts).
+  const meta = [row.key ? keyName(row.key) : "キーなし", row.bpm ? `${row.bpm} BPM` : undefined, `${row.bars}小節`].filter(Boolean).join(" · ");
   const pinned = Boolean(row.block.pinned);
   const [favPop, triggerFavPop, clearFavPop] = useTransientFlag(300);
   // V410-01-fix-2: the row's chips flip below when the row is at the top of the scrolled list zone.
@@ -1423,9 +1490,6 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
       onOpen();
     } else onSelect();
   };
-  const compact = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1439px)").matches;
-  const titleWidth = row.folderId ? (compact ? 150 : 187) : (compact ? 171 : 215);
-  const bandWidth = width ? Math.max(120, width - titleWidth - 197) : undefined;
   const degreeMatch = match?.kind === "degree" ? {
     sequence: "度数で一致：" + degrees.slice(match.start, match.end + 1).map(displayDegreeLabel).join(" → "),
     position: `（${match.start + 1}〜${match.end + 1}番目のコード）`,
@@ -1442,7 +1506,7 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
       data-folder={row.folderId ?? undefined}
       data-dragging={dragging || undefined}
       data-drop-edge={dropEdge}
-      className="lv-vault-row"
+      className="lv-vault-row lv-pm-row"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
@@ -1452,21 +1516,23 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
       onClick={press}
       onDoubleClick={onOpen}
     >
+      {/* The grip shows on hover; a press anywhere outside the row's buttons also starts a move. */}
       <span className="lv-vault-drag" aria-hidden="true">⋮⋮</span>
-      <div className="lv-vault-play" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+      <ProgressionJacket seed={row.block.id} playing={playing}>
         <button
           type="button"
-          className="lv-vault-play-button"
+          className="lv-vault-play-button lv-pm-listen"
           aria-label={playing ? copy.common.stop : copy.common.preview}
           aria-pressed={playing}
-          onClick={() => void playbackController.toggle(source, requestOf(row, previewSound, bpm)).catch(onPreviewError)}
+          onClick={(event) => { event.stopPropagation(); void playbackController.toggle(source, requestOf(row, previewSound, bpm)).catch(onPreviewError); }}
+          onDoubleClick={(event) => event.stopPropagation()}
         >
           {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
         </button>
-      </div>
+      </ProgressionJacket>
       <button
         type="button"
-        className="lv-vault-progression"
+        className="lv-vault-progression lv-pm-name"
         aria-current={selected ? "true" : undefined}
         onKeyDown={(event) => {
           if (event.key !== "Enter") return;
@@ -1475,15 +1541,14 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
           onOpen();
         }}
       >
-        <span className="lv-vault-progression-primary">{row.name}</span>
+        <TruncText className="lv-vault-progression-primary lv-pm-name-title" text={row.name} />
         {degreeMatch ? (
           <span className="lv-vault-match" data-testid="vault-degree-match">
             <span className="lv-vault-match-sequence">{degreeMatch.sequence}</span>
             <span className="lv-vault-match-position">{degreeMatch.position}</span>
           </span>
         ) : (
-          <span className="lv-vault-progression-secondary">
-            <span className="lv-vault-source" data-source={row.source}>{progressionSourceLabels[row.source]}</span>
+          <span className="lv-vault-progression-secondary lv-pm-name-facts">
             <span className="lv-vault-progression-facts">{meta}</span>
           </span>
         )}
@@ -1491,7 +1556,6 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
       <ChordBand
         row={row}
         match={match}
-        width={bandWidth}
         current={playing ? current : -1}
         degrees={showDegrees ? degrees : undefined}
         roles={roles}
@@ -1499,11 +1563,11 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
         sound={previewSound}
         onPreviewError={onPreviewError}
       />
-      <div className="lv-vault-actions" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
-        {/* Row actions stay separate from the selection and audition targets. */}
+      <div className="lv-vault-actions lv-pm-end" onClick={(event) => event.stopPropagation()} onDoubleClick={(event) => event.stopPropagation()}>
+        {/* Row actions stay separate from the selection and audition targets (R6: 開いて編集 → ♥ → メニュー). */}
         <button
           type="button"
-          className="lv-vault-edit"
+          className="lv-vault-edit lv-pm-icon"
           aria-label="開いて編集"
           onClick={(event) => {
             if (event.detail > 1) return;
@@ -1514,7 +1578,7 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
         </button>
         <button
           type="button"
-          className="lv-vault-fav lv-tip-host"
+          className="lv-vault-fav lv-pm-icon lv-tip-host"
           data-pop={favPop ? "true" : undefined}
           aria-pressed={pinned}
           aria-label={pinned ? copy.library.removeFavorite : copy.library.addFavorite}
@@ -1528,7 +1592,7 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
           <FavoriteDots />
           <HoverTip placement={tipPlacement} end>{pinned ? copy.library.removeFavorite : copy.library.addFavorite}</HoverTip>
         </button>
-        <button type="button" className="lv-deck-menu-button" aria-label={`「${row.name}」のメニュー`}
+        <button type="button" className="lv-deck-menu-button lv-pm-icon" aria-label={`「${row.name}」のメニュー`}
           aria-haspopup="menu" data-testid="vault-row-menu" onClick={onOpenMenu}>
           <MoreHorizontal size={16} aria-hidden="true" />
         </button>
@@ -1537,12 +1601,10 @@ function ProgressionRow({ entry, selected, width, bpm, restart, dragging, dropEd
   );
 }
 
-/** One line of chord frames: width follows the chord's length, repeats merge, a click auditions, the role colours the frame's mark. */
-function ChordBand({ row, match, width, current, degrees, roles, label, sound, onPreviewError }: {
+/** One line of chord frames (v5.1: the first four, then 「+n」 for the chords left); a click auditions, the role colours the frame's line. */
+function ChordBand({ row, match, current, degrees, roles, label, sound, onPreviewError }: {
   row: VaultRow;
   match?: VaultMatch;
-  /** P26 C4 R15: measured once by the list; no observer per row. */
-  width?: number;
   /** Index of the chord the row's timeline is on, -1 when it is not playing. */
   current: number;
   degrees?: (string | undefined)[];
@@ -1553,18 +1615,11 @@ function ChordBand({ row, match, width, current, degrees, roles, label, sound, o
 }) {
   const groups = useMemo(() => groupChords(row.block.chords), [row.block.chords]);
   const degreeOfGroup = (group: ChordBandGroup) => degrees?.[group.first];
-  // P26 R19: take the frames that fit the measured band, with the design's maximum of six; the remainder becomes
-  // +N bars, never a clipped chip.
-  const fitted = layoutChordBand(groups, width ?? 1200, row.bars, degreeOfGroup);
-  const shownCount = Math.min(fitted.shown, 6);
-  const shownGroups = groups.slice(0, shownCount);
-  const hidden = groups[shownCount];
-  const restBars = shownCount === fitted.shown
-    ? fitted.restBars
-    : hidden ? Math.max(1, row.bars - (hidden.bar - (groups[0]?.bar ?? 1))) : 0;
+  const shownGroups = groups.slice(0, ROW_CHORD_GROUPS);
+  const restChords = row.block.chords.length - shownGroups.reduce((sum, group) => sum + group.indices.length, 0);
   const playingKey = usePlayingSourceKey();
   return (
-    <div className="lv-vault-chips" aria-label={label} data-degrees={Boolean(degrees) || undefined} style={width ? { maxWidth: width } : undefined}>
+    <div className="lv-vault-chips lv-pm-strip" aria-label={label} data-degrees={Boolean(degrees) || undefined}>
       {shownGroups.map((group) => {
         const source: PlayingSource = { kind: "vault", id: `vault-chord:${row.id}:${group.first}` };
         const auditioning = playingKey === `${source.kind}:${source.id}`;
@@ -1573,7 +1628,7 @@ function ChordBand({ row, match, width, current, degrees, roles, label, sound, o
           <button
             key={group.first}
             type="button"
-            className="lv-vault-chip"
+            className="lv-vault-chip lv-pm-strip-chord"
             data-fn={roles[group.first] || undefined}
             data-current={group.indices.includes(current) || auditioning}
             data-match={Boolean(match && group.indices.some((index) => index >= match.start && index <= match.end))}
@@ -1584,13 +1639,16 @@ function ChordBand({ row, match, width, current, degrees, roles, label, sound, o
             }}
             onDoubleClick={(event) => event.stopPropagation()}
           >
-            <span className="lv-vault-chip-label">{displayChordLabel(group.label)}</span>
-            {degree ? <small className="lv-vault-chip-degree">{displayDegreeLabel(degree)}{group.indices.length > 1 ? ` ×${group.indices.length}` : ""}</small>
-              : group.indices.length > 1 ? <small className="lv-vault-chip-degree">×{group.indices.length}</small> : null}
+            <b className="lv-vault-chip-label">
+              {displayChordLabel(group.label)}
+              {group.indices.length > 1 ? <small className="lv-pm-strip-repeat">×{group.indices.length}</small> : null}
+            </b>
+            {/* The degree follows the name in the reading order (as before) and is drawn above it. */}
+            {degree ? <small className="lv-vault-chip-degree">{displayDegreeLabel(degree)}</small> : null}
           </button>
         );
       })}
-      {restBars ? <span className="lv-vault-chip-more">+{restBars}小節</span> : null}
+      {restChords > 0 ? <span className="lv-vault-chip-more lv-pm-strip-more" aria-label={`ほか ${restChords} コード`}>+{restChords}</span> : null}
     </div>
   );
 }
@@ -1673,45 +1731,50 @@ function ProgressionPreview({ entry, folder, bpm, restart, fading, showDegrees, 
   ].join(" · ");
   const pinned = Boolean(row.block.pinned);
   return (
-    <aside className="lv-vault-preview" aria-label="選んだ進行" data-testid="vault-preview" data-fading={fading || undefined}>
+    <aside className="lv-vault-preview lv-pm-detail" aria-label="選んだ進行" data-testid="vault-preview" data-fading={fading || undefined}>
       <div className="lv-vault-preview-body">
-        <div className="lv-vault-preview-head">
-          <ProgressionArtwork />
-          <div className="lv-r6-vault-identity">
-            <span className="lv-vault-preview-folder" data-none={folder ? undefined : true}>{folder?.name ?? "未分類"}</span>
-            <h2 className="lv-vault-preview-title">{row.name}</h2>
+        <div className="lv-vault-preview-head lv-pm-detail-head">
+          <ProgressionJacket seed={row.block.id} size="detail" playing={playing} />
+          <div className="lv-r6-vault-identity lv-pm-detail-info">
+            <div className="lv-pm-kicker">
+              <span className="lv-vault-preview-folder lv-pm-kicker-text" data-none={folder ? undefined : true}>{folder?.name ?? "未分類"}</span>
+              <span className="lv-pm-kicker-actions">
+                {onPin ? (
+                  <button
+                    type="button"
+                    className="lv-vault-preview-pin lv-pm-icon lv-tip-host"
+                    data-testid="vault-preview-pin"
+                    aria-pressed={pinned}
+                    aria-label={pinned ? "お気に入りを外す" : "お気に入りに追加"}
+                    onClick={onPin}
+                  >
+                    <FavoriteIcon size={16} fill={pinned ? "currentColor" : "none"} />
+                    <HoverTip end>{pinned ? "お気に入りを外す" : "お気に入りに追加"}</HoverTip>
+                  </button>
+                ) : null}
+                {onDelete ? (
+                  <button
+                    type="button"
+                    className="lv-vault-preview-delete lv-pm-icon lv-tip-host"
+                    data-testid="vault-preview-delete"
+                    aria-label="この進行を削除"
+                    onClick={onDelete}
+                  >
+                    <Trash2 aria-hidden="true" size={16} />
+                    {/* V410-01: the shared chip, right-aligned so it stays inside the pane. */}
+                    <HoverTip end>このコード進行を削除する</HoverTip>
+                  </button>
+                ) : null}
+              </span>
+            </div>
+            <h2 className="lv-vault-preview-title lv-pm-title">{row.name}</h2>
+            <p className="lv-vault-preview-meta-row lv-pm-facts">
+              <span className="lv-vault-preview-meta">{meta}</span>
+              <span className="lv-vault-preview-week">今週 {opens}回</span>
+            </p>
           </div>
-          {onPin ? (
-            <button
-              type="button"
-              className="lv-vault-preview-pin lv-tip-host"
-              data-testid="vault-preview-pin"
-              aria-pressed={pinned}
-              aria-label={pinned ? "お気に入りを外す" : "お気に入りに追加"}
-              onClick={onPin}
-            >
-              <FavoriteIcon size={16} fill={pinned ? "currentColor" : "none"} />
-              <HoverTip end>{pinned ? "お気に入りを外す" : "お気に入りに追加"}</HoverTip>
-            </button>
-          ) : null}
-          {onDelete ? (
-            <button
-              type="button"
-              className="lv-vault-preview-delete lv-tip-host"
-              data-testid="vault-preview-delete"
-              aria-label="この進行を削除"
-              onClick={onDelete}
-            >
-              <Trash2 aria-hidden="true" size={16} />
-              {/* V410-01: the shared chip, right-aligned so it stays inside the pane. */}
-              <HoverTip end>このコード進行を削除する</HoverTip>
-            </button>
-          ) : null}
         </div>
-        <div className="lv-vault-preview-meta-row">
-          <span className="lv-vault-preview-meta">{meta}</span>
-          <span className="lv-vault-preview-week">今週 {opens}回</span>
-        </div>
+        <div className="lv-pm-eyebrow"><span>コード進行 / <b>{row.bars} 小節</b></span></div>
         <ProgressionChordCards
           cards={row.block.chords.map((item, index) => {
             const degree = degreeOf(item.chord, row.key)?.label;
@@ -1731,28 +1794,51 @@ function ProgressionPreview({ entry, folder, bpm, restart, fading, showDegrees, 
         </div>
         <div className="lv-vault-preview-play lv-vault-preview-transport">
           <div className="lv-vault-preview-play-pair">
-          <button
-            type="button"
-            className="lv-vault-preview-play-button"
-            aria-label={playing ? "この進行を止める" : "この進行を試聴"}
-            aria-pressed={playing}
-            onClick={() => void playbackController.toggle(source, requestOf(row, sound, bpm)).catch(onPreviewError)}
-          >
-            {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
-            <span>{playing ? "停止" : "再生"}</span>
-          </button>
-          <button type="button" className="lv-vault-preview-play-button"
-            aria-label="先頭から再生" onClick={() => void playbackController.play(source, requestOf(row, sound, bpm)).catch(onPreviewError)}>
-            <SkipBack aria-hidden="true" size={16} className="lv-vault-play-icon" />
-            <span>先頭から</span>
-          </button>
+            <button
+              type="button"
+              className="lv-vault-preview-play-button"
+              aria-label={playing ? "この進行を止める" : "この進行を試聴"}
+              aria-pressed={playing}
+              onClick={() => void playbackController.toggle(source, requestOf(row, sound, bpm)).catch(onPreviewError)}
+            >
+              {playing ? <StopIcon size={16} className="lv-vault-play-icon" /> : <PlayIcon size={16} className="lv-vault-play-icon" />}
+              <span>{playing ? "停止" : "再生"}</span>
+            </button>
+            <button type="button" className="lv-vault-preview-play-button"
+              aria-label="先頭から再生" onClick={() => void playbackController.play(source, requestOf(row, sound, bpm)).catch(onPreviewError)}>
+              <SkipBack aria-hidden="true" size={16} className="lv-vault-play-icon" />
+              <span>先頭から</span>
+            </button>
           </div>
         </div>
-        <section aria-label="タグ">
+        <section aria-label="タグ" className="lv-pm-tags">
           <ProgressionTagPills tags={tagEntries} onRemove={removeTag} onAdd={addTag} testId="vault-preview-tags"/>
         </section>
       </div>
       <div className="lv-vault-preview-actions">
+        {onVoicingLoop || onChordDojo || (bassPracticeUsable && onBassPractice) ? (
+          <div className="lv-vault-go-group lv-pm-links" role="group" aria-label="練習で使う">
+            {onVoicingLoop ? (
+              <button type="button" className="lv-vault-go" aria-label="Voicing Loop で弾く" onClick={onVoicingLoop}>
+                <span className="lv-vault-go-mark" data-kind="vl" aria-hidden="true"><AudioLines size={16} /></span>
+                <span className="lv-vault-go-name">Voicing Loop</span><span className="lv-vault-go-verb">繰り返し弾く</span><ChevronRight aria-hidden="true" size={16} />
+              </button>
+            ) : null}
+            {onChordDojo ? (
+              <button type="button" className="lv-vault-go" aria-label="Chord Dojo で覚える" onClick={onChordDojo}>
+                <span className="lv-vault-go-mark" data-kind="cd" aria-hidden="true"><Piano size={16} /></span>
+                <span className="lv-vault-go-name">Chord Dojo</span><span className="lv-vault-go-verb">覚える</span><ChevronRight aria-hidden="true" size={16} />
+              </button>
+            ) : null}
+            {bassPracticeUsable && onBassPractice ? (
+              <button type="button" className="lv-vault-go" aria-label="Bass Practice でベースを弾く" data-testid="vault-go-bass" onClick={onBassPractice}>
+                <span className="lv-vault-go-mark" data-kind="bp" aria-hidden="true"><Music2 size={16} /></span>
+                <span className="lv-vault-go-name">Bass Practice</span><span className="lv-vault-go-verb">ベースを弾く</span><ChevronRight aria-hidden="true" size={16} />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {/* The DAW drag, 開いて編集 and コードをコピー keep the faces the Voicing Loop and the editor share. */}
         {midiExport ? (
           <ProgressionMidiControl
             label="MIDI を DAW へドラッグ"
@@ -1780,25 +1866,6 @@ function ProgressionPreview({ entry, folder, bpm, restart, fading, showDegrees, 
             コードをコピー
           </Button>
         </div>
-        {onVoicingLoop || onChordDojo || (bassPracticeUsable && onBassPractice) ? (
-          <div className="lv-vault-go-group" role="group" aria-label="練習で使う">
-            {onVoicingLoop ? (
-              <Button variant="neutral" className="lv-vault-go" aria-label="Voicing Loop で弾く" onClick={onVoicingLoop}>
-                <span className="lv-vault-go-mark" data-kind="vl" aria-hidden="true">VL</span><span className="lv-vault-go-name">Voicing Loop<span className="lv-vault-go-verb"> で弾く</span></span><ChevronRight aria-hidden="true" size={16} />
-              </Button>
-            ) : null}
-            {onChordDojo ? (
-              <Button variant="neutral" className="lv-vault-go" aria-label="Chord Dojo で覚える" onClick={onChordDojo}>
-                <span className="lv-vault-go-mark" data-kind="cd" aria-hidden="true">CD</span><span className="lv-vault-go-name">Chord Dojo<span className="lv-vault-go-verb"> で覚える</span></span><ChevronRight aria-hidden="true" size={16} />
-              </Button>
-            ) : null}
-            {bassPracticeUsable && onBassPractice ? (
-              <Button variant="neutral" className="lv-vault-go" aria-label="Bass Practice でベースを弾く" data-testid="vault-go-bass" onClick={onBassPractice}>
-                <span className="lv-vault-go-mark" data-kind="bp" aria-hidden="true">BP</span><span className="lv-vault-go-name">Bass Practice<span className="lv-vault-go-verb"> でベースを弾く</span></span><ChevronRight aria-hidden="true" size={16} />
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
       </div>
     </aside>
   );

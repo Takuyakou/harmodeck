@@ -1,6 +1,6 @@
 [package]
 name = "loop-vault"
-version = "5.0.0"
+version = "5.1.0"
 description = "HarmoDeck desktop app"
 authors = ["Takuyakou"]
 edition = "2021"

@@ -105,7 +105,7 @@ export async function syntheticMicrophone(page: Page, mistakes = false, failFirs
 }
 
 export async function recordSyntheticBass(page: Page) {
-  await page.getByTestId("midi-bass-practice").getByRole("button", { name: "● 録って弾く", exact: true }).click();
+  await page.getByTestId("midi-bass-practice").getByTestId("midi-record").click();
   await expect(page.getByTestId("midi-bass-result")).toBeVisible({ timeout: 15000 });
 }
 

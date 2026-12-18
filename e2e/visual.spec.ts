@@ -87,7 +87,8 @@ test.describe("Phase 5.13 visual evidence", () => {
     );
     await openVault(page);
     await evidence(page, testInfo, "vault");
-    await expect(page).toHaveScreenshot("vault.png", { fullPage: true });
+    // v5.1: a progression's jacket picture follows its block id, which each run creates anew, so it is masked.
+    await expect(page).toHaveScreenshot("vault.png", { fullPage: true, mask: [page.locator(".lv-pm-jacket")] });
 
     const row = page.locator(".lv-vault-row").first();
     await row.getByRole("button", { name: /開いて編集/ }).click();

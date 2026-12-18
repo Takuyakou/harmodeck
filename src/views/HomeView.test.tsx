@@ -39,11 +39,18 @@ describe("HomeView", () => {
   it("follows the Needle Drop section order with separate outlined play and resume", async () => {
     const { container } = await renderHome(homeIdeas());
     const sections = Array.from(container.querySelectorAll("section"), (section) => section.getAttribute("aria-label"));
-    expect(sections).toEqual(["今日のループ", "続きから", "練習", "最近入れた進行", "自分の引き出し", "取り込む"]);
+    // 最近入れた進行 (its detail fold), 自分の引き出し (よく開く) and the 取り込む row left the Home; so did 前へ戻す.
+    // Import is reached from the nav and the shelf's ＋取り込む; Song Practice only from the nav.
+    expect(sections).toEqual(["今日のループ", "続きから", "練習"]);
+    const buttons = Array.from(container.querySelectorAll("button"), (button) => button.textContent?.trim());
+    for (const gone of ["前へ戻す", "よく開く", "MIDI から取り込む", "コード譜のテキストを貼り付け"]) expect(buttons).not.toContain(gone);
+    expect(container.querySelector("summary")).toBeNull();
+    expect(container.textContent).not.toContain("最近入れた進行の詳細");
+    expect(container.textContent).not.toContain("Song Practice");
     const play = container.querySelector('[data-testid="home-feature-play"]');
     const resume = container.querySelector("[data-home-resume]");
     expect(play?.classList.contains("lv-button-neutral")).toBe(true);
-    expect(resume?.classList.contains("lv-button-neutral")).toBe(true);
+    expect(resume?.classList.contains("lv-resume-go")).toBe(true);
     expect(resume?.textContent).toBe("続けるEnter");
     expect(container.textContent).not.toContain("月間ゴール");
     expect(container.textContent).not.toContain("次の一手");
@@ -158,18 +165,7 @@ describe("HomeView", () => {
     );
   });
 
-  it("lists recent progressions newest first, opening the progression page and Voicing Loop", async () => {
-    const openProgression = vi.fn();
-    const openVoicingLoop = vi.fn();
-    const { container } = await renderHome(homeIdeas(6), { openProgression, openVoicingLoop });
-    const rows = Array.from(container.querySelectorAll("[data-testid='home-recent-row']"));
-    expect(rows).toHaveLength(3);
-    expect(rows[0].textContent).toContain("Idea · 6");
-    await act(async () => (rows[0] as HTMLElement).click());
-    expect(openProgression).toHaveBeenCalledWith("idea", "block-6");
-    await act(async () => findButton(rows[1], "練習").click());
-    expect(openVoicingLoop).toHaveBeenCalledWith({ ideaId: "idea", blockId: "block-5" });
-  });
+  // The 最近入れた進行 list (rows that open the page or Voicing Loop) is gone from the Home; the shelf lists the records.
 
 
   it("shows the newest Bass Practice in 続きから and opens that practice", async () => {

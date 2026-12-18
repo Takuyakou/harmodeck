@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import type { MidiControl } from "./helpers/p12";
+import { openRegistered, type MidiControl } from "./helpers/p12";
 
 // Independent pitch/octave expectation: G2 root, Eb4 b13, F4 b7, Bb4 #9, B4 third.
 const altNotes = [43, 63, 65, 70, 71];
@@ -48,7 +48,7 @@ test("TXT-JAZZ the one text screen keeps the alt exact pitches through Capture, 
   await expect(row).toContainText("G7alt");
   await page.locator('[data-nav="chord-dojo"]').click();
   await page.evaluate(async () => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.connect());
-  await page.getByRole("button", { name: "登録した音", exact: true }).click();
+  await openRegistered(page); // v5.1: 登録した音 opens from 自分の進行
   const list = page.locator(".dojo-list");
   await expect(list.locator(".dojo-card")).toHaveCount(3);
   await expect(list.getByRole("heading", { name: "G7alt/D", exact: true })).toHaveCount(0);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createProgressionPracticeClockState, projectProgressionPracticeClock, reduceProgressionPracticeClock,
   type ProgressionPracticeClockState } from "./clock";
 import type { ProgressionVoicingPracticeSnapshot } from "./types";
-import { cancelVoicingLoopRangePending, emptyVoicingLoopRangeSelection,
+import { cancelVoicingLoopRangePending, emptyVoicingLoopRangeSelection, rangeOfBars,
   rangeBeatBounds, rangeContainsCard, selectVoicingLoopRangeCard } from "./rangeLoop";
 
 describe("Voicing Loop range selection", () => {
@@ -80,5 +80,20 @@ describe("Range clock uses the original meter and full progression", () => {
     });
     state = reduceProgressionPracticeClock(snapshot, state, { type: "STOP_RESET" });
     expect(projectProgressionPracticeClock(snapshot, state).progressionBeat).toBe(startBeat);
+  });
+});
+
+describe("rangeOfBars (v5.1 picker range)", () => {
+  const events = [0, 4, 6, 8, 12].map((startBeat) => ({ startBeat }));
+  it("maps bars to the cards that start inside them", () => {
+    expect(rangeOfBars(events, 4, 2, 3)).toEqual({ first: 1, last: 3 });
+    expect(rangeOfBars(events, 4, 1, 1)).toEqual({ first: 0, last: 0 });
+    expect(rangeOfBars(events, 4, 4, 4)).toEqual({ first: 4, last: 4 });
+  });
+  it("refuses bars without cards and malformed input", () => {
+    expect(rangeOfBars(events, 4, 5, 6)).toBeUndefined();
+    expect(rangeOfBars(events, 4, 3, 2)).toBeUndefined();
+    expect(rangeOfBars(events, 0, 1, 1)).toBeUndefined();
+    expect(rangeOfBars(events, 4, 0, 1)).toBeUndefined();
   });
 });

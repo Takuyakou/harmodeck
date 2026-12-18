@@ -3,7 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, expect, it } from "vitest";
 import { TenTriadWarmupView } from "./TenTriadWarmupView";
-import { HarmonyLabMap } from "./HarmonyLabMap";
+import { DailyWarmups } from "./DailyWarmups";
+import { emptyHarmonyLabFile } from "../../../domain/harmonyLab/types";
 import type { MidiConnectionView } from "../../../liveMidi/connectionView";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -28,11 +29,17 @@ async function renderView() {
   return host;
 }
 
-it("V440: the practice starts at C with ten cards, 60 inputs and no nested buttons", async () => {
+it("V440: the practice starts at C with ten cards, 120 inputs and no nested buttons", async () => {
   const host = await renderView();
   const view = host.querySelector<HTMLElement>('[data-testid="ten-triad-warmup"]')!;
   expect(view.dataset.key).toBe("0");
   expect(host.querySelectorAll('[data-testid^="tt-card-"]')).toHaveLength(10);
+  expect(host.querySelector('[data-testid="tt-inputs"]')?.textContent).toContain("入力 0 / 120");
+  expect(host.querySelectorAll(".wu-note")).toHaveLength(12);
+  expect(host.querySelectorAll(".tt-card .tt-dots i")).toHaveLength(120);
+  expect(host.textContent).not.toContain("1·1");
+  const once = [...host.querySelectorAll<HTMLElement>('[role="radio"]')].find(el => el.textContent === "1往復")!;
+  await act(async () => once.click());
   expect(host.querySelector('[data-testid="tt-inputs"]')?.textContent).toContain("入力 0 / 60");
   expect(host.querySelector("button button")).toBeNull();
   expect(host.textContent).toContain("F♯dim/C");
@@ -59,22 +66,22 @@ it("V440: chord mode shows ten inputs and keeps the repeat switch disabled", asy
   expect(repeat?.querySelector<HTMLButtonElement>('[role="radio"]')?.disabled).toBe(true);
 });
 
-it("R6: the map offers the three numbered warm-up cards, real starts and no nested start button", async () => {
+it("R6: the home offers the three numbered warm-up cards, real starts and no nested start button", async () => {
   const opened: number[] = [];
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => root!.render(<HarmonyLabMap onBack={() => undefined} onOpenUnit={() => undefined} onOpenCof={() => undefined} onOpenTenTriads={(key) => opened.push(key)} onOpenLoop24={(key) => opened.push(100 + key)} />));
+  await act(async () => root!.render(<DailyWarmups file={emptyHarmonyLabFile()} onOpenCof={() => undefined} onOpenTenTriads={(key) => opened.push(key)} onOpenLoop24={(key) => opened.push(100 + key)} />));
   await settle(200);
-  expect(host.querySelectorAll(".hl-warmup-card")).toHaveLength(3);
+  expect(host.querySelectorAll(".daily-item")).toHaveLength(3);
   expect(host.querySelector('[data-testid="harmony-lab-map-loop24"]')).toBeTruthy();
   expect(host.querySelectorAll('[data-testid^="map-lp-pair-"]')).toHaveLength(12);
-  const warmups = [...host.querySelectorAll(".hl-warmup-card")];
-  expect(warmups.map((card) => card.querySelector(".hl-warmup-kicker b")?.textContent)).toEqual(["01","02","03"]);
-  expect(warmups.map((card) => card.querySelector("h2")?.textContent)).toEqual([
+  const warmups = [...host.querySelectorAll(".daily-item")];
+  expect(warmups.map((card) => card.querySelector(".daily-info b")?.textContent)).toEqual(["01","02","03"]);
+  expect(warmups.map((card) => card.querySelector("strong")?.textContent)).toEqual([
     "5度圏ウォームアップ","10トライアドウォームアップ","24調ループ",
   ]);
-  expect(warmups.every((card) => card.querySelector(".hl-card-hit")?.getAttribute("aria-label")?.includes("今日の1キー"))).toBe(true);
+  expect(warmups.every((card) => card.querySelector(".daily-start")?.getAttribute("aria-label")?.includes("今日の1キー"))).toBe(true);
   expect(host.querySelectorAll("button button")).toHaveLength(0);
   expect([...host.querySelectorAll("button")].some((button) => button.textContent === "続きから" || button.textContent === "今日の1キーを始める")).toBe(false);
   await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="harmony-lab-map-loop24"]')!.click());

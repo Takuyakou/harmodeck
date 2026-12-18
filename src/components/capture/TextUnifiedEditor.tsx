@@ -24,7 +24,7 @@ const GAP = 8;
 const TEXT_LEFT = GUTTER_WIDTH + GAP + BAR_WIDTH + GAP;
 
 /** The design's row colours: code, skipped (lyrics), heading, error, setting (V32). */
-const ROW_COLOR = { code: "#42d8c6", skipped: "#3a4a60", heading: "#4a4290", error: "var(--lv-capture-preview-error-edge, #ee6b73)", setting: "rgb(66 216 198 / 45%)" } as const;
+const ROW_COLOR = { code: "var(--lv-accent)", skipped: "var(--lv-border-strong)", heading: "var(--lv-accent-secondary)", error: "var(--lv-capture-preview-error-edge, #ee6b73)", setting: "color-mix(in srgb, var(--lv-accent) 45%, transparent)" } as const;
 
 interface Props {
   readonly input: string;
@@ -130,16 +130,16 @@ export function TextUnifiedEditor({
     const kind = rowKindOf(lineNumber);
     const hidden = hiddenLines.has(lineNumber);
     const isError = errorLines.has(lineNumber);
-    const numberColor = isError ? "var(--lv-capture-preview-error-ink, #ffb3b8)" : "#7f90aa";
+    const numberColor = isError ? "var(--lv-capture-preview-error-ink, #ffb3b8)" : "var(--lv-text-muted)";
     const bar = isError ? ROW_COLOR.error
       : kind === "skipped" ? ROW_COLOR.skipped
         : kind === "heading" ? ROW_COLOR.heading
           : kind === "setting" ? ROW_COLOR.setting
             : kind === "code" ? ROW_COLOR.code : "transparent";
     const textColor = isError ? "var(--lv-capture-preview-error-ink, #ffb3b8)"
-      : kind === "heading" ? "#c9b7ff"
-        : kind === "setting" ? "#a5b2c6"
-          : kind === "skipped" ? "#7f90aa" : "#f2f6fc";
+      : kind === "heading" ? "var(--lv-text)"
+        : kind === "setting" ? "var(--lv-text-secondary)"
+          : kind === "skipped" ? "var(--lv-text-muted)" : "var(--lv-text)";
     const marks = marksOfLine(lineNumber, raw);
     return (
       <div key={lineNumber} data-line={lineNumber} data-line-kind={kind} data-line-error={isError || undefined}
@@ -228,7 +228,7 @@ export function TextUnifiedEditor({
         style={{
           position: "absolute", inset: 0, zIndex: 1, width: "100%", height: "100%", resize: "none",
           padding: `${PAD_TOP}px ${PAD_RIGHT}px ${PAD_BOTTOM}px ${TEXT_LEFT}px`,
-          border: 0, outline: "none", background: "transparent", color: "transparent", caretColor: "#f2f6fc",
+          border: 0, outline: "none", background: "transparent", color: "transparent", caretColor: "var(--lv-text)",
           fontFamily: "var(--font-mono)", fontSize: FONT_SIZE, lineHeight: `${TEXT_EDITOR_LINE_HEIGHT}px`,
           whiteSpace: "pre", overflow: "auto", tabSize: 2,
         }} />
@@ -249,20 +249,20 @@ const LAYER_STYLE: CSSProperties = {
 };
 
 const READ_AS_CODE_STYLE: CSSProperties = {
-  flex: "none", height: 22, padding: "0 8px", border: "1px solid rgb(150 170 195 / 28%)", borderRadius: 6,
-  background: "#111b2a", color: "#a5b2c6", fontFamily: "var(--font-sans)", fontSize: 11, whiteSpace: "nowrap",
+  flex: "none", height: 22, padding: "0 8px", border: "1px solid var(--lv-border)", borderRadius: 6,
+  background: "var(--lv-surface)", color: "var(--lv-text-secondary)", fontFamily: "var(--font-sans)", fontSize: 11, whiteSpace: "nowrap",
   pointerEvents: "auto",
 };
 
 function RowTag({ kind }: { readonly kind: string }) {
   if (kind === "skipped") {
-    return <span style={TAG_STYLE("rgb(150 170 195 / 28%)", "#a5b2c6")}>{"歌詞"}</span>;
+    return <span style={TAG_STYLE("var(--lv-border)", "var(--lv-text-secondary)")}>{"歌詞"}</span>;
   }
   if (kind === "heading") {
-    return <span style={TAG_STYLE("#4a4290", "#c9b7ff")}>{"見出し"}</span>;
+    return <span style={TAG_STYLE("var(--lv-accent-secondary)", "var(--lv-text)")}>{"見出し"}</span>;
   }
   if (kind === "setting") {
-    return <span style={TAG_STYLE("rgb(66 216 198 / 45%)", "#42d8c6")}>{"設定"}</span>;
+    return <span style={TAG_STYLE("color-mix(in srgb, var(--lv-accent) 45%, transparent)", "var(--lv-accent)")}>{"設定"}</span>;
   }
   return null;
 }
@@ -288,7 +288,7 @@ function UnderMarks({ raw, marks, selectedRange }: {
         && mark.span.end <= selectedRange.end);
       return <span key={index} data-selected-token={selected ? "true" : undefined} style={{
         whiteSpace: "pre",
-        ...(selected ? { background: "#123b3a", boxShadow: "0 0 0 1px #42d8c6", borderRadius: 5 } : {}),
+        ...(selected ? { background: "var(--lv-accent-soft)", boxShadow: "0 0 0 1px var(--lv-accent)", borderRadius: 5 } : {}),
       }}>{raw.slice(segment.start, segment.end)}</span>;
     })}
   </>;
@@ -312,7 +312,7 @@ function OverMarks({ raw, marks, onRun }: {
       const run = token ?? error ?? change!;
       const decorations = [
         ...(error ? [`underline wavy var(--lv-capture-preview-error-edge, #ee6b73)`] : []),
-        ...(change ? [`underline dotted #78c8f5`] : []),
+        ...(change ? [`underline dotted var(--lv-info)`] : []),
       ];
       return <span key={index} data-mark={run.kind} data-span-start={run.span.start}
         data-token={token === undefined ? undefined : "true"}
@@ -348,15 +348,15 @@ function EmptyFace({ delay }: { readonly delay: boolean }) {
     position: "absolute", inset: 0, zIndex: 3, display: "flex", flexDirection: "column",
     alignItems: "center", justifyContent: "center", gap: 18, paddingBottom: 40, pointerEvents: "none",
   }}>
-    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="#42d8c6" strokeWidth="1.8"
+    <svg width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="var(--lv-accent)" strokeWidth="1.8"
       strokeLinecap="round" strokeLinejoin="round">
       <rect x="9" y="8" width="26" height="30" rx="4" />
       <path d="M16 8V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" />
       <path d="M15 18h14M15 24h14M15 30h8" />
     </svg>
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-      <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "#f2f6fc" }}>{"書く、または貼り付ける"}</p>
-      <p style={{ margin: 0, fontSize: 12, color: "#a5b2c6", textAlign: "center" }}>
+      <p style={{ margin: 0, fontSize: 17, fontWeight: 700, color: "var(--lv-text)" }}>{"書く、または貼り付ける"}</p>
+      <p style={{ margin: 0, fontSize: 12, color: "var(--lv-text-secondary)", textAlign: "center" }}>
         {"コード譜をそのまま貼っても読めます。歌詞の行は自動で読み飛ばします。"}
       </p>
     </div>

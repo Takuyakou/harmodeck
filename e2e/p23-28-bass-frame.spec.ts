@@ -37,7 +37,7 @@ const STAGE_KEYS = {
   rhythm: ["Space|聴く・止める", "R|録って弾く・録り直す", "Esc|止める", "N|次のリズム", "H|ヒント", "1–4|評価を変える"],
   "root-motion": ["Space|聴く・止める", "R|録って弾く・録り直す", "Esc|止める", "N|次の動き", "H|ヒント", "1–4|評価を変える"],
   bassline: ["Space|聴く・お手本", "R|録って弾く・録り直す", "Esc|止める", "N|記録して次へ", "H|ヒント"],
-  midi: ["Space|聴く・止める", "R|録って弾く・もう一度", "Esc|止める", "N|次の区間"],
+  midi: ["Space|練習開始・停止", "L|お手本を聴く・止める", "← →|前後の区間", "R|録って弾く・もう一度", "Esc|止める", "N|次の区間"],
 };
 /** The stage's foot at 段 1 (1 聴く), where every staged practice opens. */
 const STAGE_FOOT_KEYS = "Space 聴く · H ヒント";

@@ -406,13 +406,15 @@ test("S3: at 1280×720 and 1366×768 the six tags take two rows and the practice
     expect(new Set(short.buttons.map((button) => button.height)).size, `${size.width}: one height`).toBe(1);
     expect(short.buttons[0].height, `${size.width}: 40 px (R19)`).toBe(40);
     expect(new Set(short.buttons.map((button) => button.top)).size, `${size.width}: stacked`).toBe(3);
-    expect(short.buttons[1].top - short.buttons[0].top, `${size.width}: 6px gap`).toBe(46);
+    // v5.1: the entrances are ruled rows that touch (was 6px apart as separate buttons).
+    expect(short.buttons[1].top - short.buttons[0].top, `${size.width}: rows touch`).toBe(40);
     for (const button of short.buttons) expect(button.bottom, `${size.width}: the row is inside the column`).toBeLessThanOrEqual(short.aside.innerBottom + 1);
     // P23-59-fix-3 §1: every name fits (no 「Bass Practi…」) and its descenders stay inside the button.
     for (const button of short.buttons) {
       expect(button.nameScrollWidth, `${size.width}: ${button.name} is not cut`).toBeLessThanOrEqual(button.nameClientWidth);
       expect(button.nameBottom, `${size.width}: ${button.name}'s bottom`).toBeLessThanOrEqual(button.innerBottom);
-      expect(button.nameFontSize).toBe("12px");
+      // v5.1: the entrance rows name the screen at 14px beside a short verb (was 12px in a framed button).
+      expect(button.nameFontSize).toBe("14px");
     }
     expect(short.buttons[0].name.startsWith("Voicing Loop"), short.buttons[0].name).toBe(true);
     expect(short.buttons[1].name.startsWith("Chord Dojo"), short.buttons[1].name).toBe(true);
@@ -431,8 +433,9 @@ test("S3: at 1280×720 and 1366×768 the six tags take two rows and the practice
   console.log("S3_1440:", JSON.stringify(tall));
   expect(tall.buttons).toHaveLength(3);
   expect(tall.buttons.map((button) => button.height)).toEqual([40, 40, 40]);
-  expect(tall.buttons[1].top - tall.buttons[0].top).toBe(46);
-  expect(tall.buttons[2].top - tall.buttons[1].top).toBe(46);
+  // v5.1: ruled rows that touch (were 6px apart).
+  expect(tall.buttons[1].top - tall.buttons[0].top).toBe(40);
+  expect(tall.buttons[2].top - tall.buttons[1].top).toBe(40);
   expect(new Set(tall.buttons.map((button) => button.left)).size).toBe(1);
   expect(tall.buttons[0].width).toBe(tall.buttons[2].width);
   expect(tall.overflow).toBe(0);

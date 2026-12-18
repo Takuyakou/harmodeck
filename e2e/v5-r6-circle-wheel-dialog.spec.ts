@@ -6,7 +6,6 @@ for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 640 }]) 
     await page.setViewportSize(size);
     await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
     await openDojo(page, "no-midi");
-    await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
     await page.getByTestId("harmony-lab-map-cof").click();
     const stage = page.getByTestId("harmony-lab-cof");
     const keyboard = stage.getByTestId("harmony-lab-cof-keyboard").locator("svg").first();

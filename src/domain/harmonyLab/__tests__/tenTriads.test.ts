@@ -3,7 +3,7 @@ import {
   TEN_TRIAD_KEYS, createTenTriadSession, judgeTenTriadChord, judgeTenTriadNoteOn,
   localDateKey, recommendedTenTriadKey, tenTriadArpeggioIndices, tenTriadClearCount,
   tenTriadsForKey, tenTriadInputCount, tenTriadReachedTwelve, tenTriadTodayClearKeys, nextTenTriadKey,
-  displayTenTriadDegree,
+  displayTenTriadDegree, tenTriadGuideNotes, tenTriadExpected, tenTriadCurrentNotes,
 } from "../tenTriads";
 
 const C_TABLE = [
@@ -110,5 +110,31 @@ describe("V440 the ten triads", () => {
   it("recommends the first unplayed key and then the next not-cleared key in order", () => {
     expect(recommendedTenTriadKey({})).toBe(0);
     expect(nextTenTriadKey(0, "chromatic", {}).key).toBe(1);
+  });
+});
+
+describe("two-hand guide and judging", () => {
+  const base = createTenTriadSession({ key: 0, mode: "arpeggio", hand: "both", repeats: 2, sessionId: "guide" });
+  it.each(TEN_TRIAD_KEYS)("keeps both frames separate in key %i for all ten cards", key => {
+    const session = { ...base, key };
+    expect(tenTriadExpected(session)).toEqual({ lh: 36 + key, rh: 60 + key });
+    expect(tenTriadCurrentNotes({ ...session, hand: "left" })).toEqual([48 + key]);
+    expect(tenTriadCurrentNotes({ ...session, hand: "right" })).toEqual([60 + key]);
+    for (let triadIndex = 0; triadIndex < 10; triadIndex++) {
+      const chord = { ...session, triadIndex, mode: "chord" as const };
+      const { leftNotes, rightNotes } = tenTriadGuideNotes(chord);
+      expect([leftNotes[0], leftNotes[3], rightNotes[0], rightNotes[3]]).toEqual([36, 48, 60, 72].map(n => n + key));
+      const held = [...leftNotes, ...rightNotes];
+      expect(new Set(held).size).toBe(8);
+      expect(judgeTenTriadChord(chord, held.slice(1)).result).toBe("ignore");
+      expect(judgeTenTriadChord(chord, held).result).toBe("pass");
+    }
+  });
+  it("keeps the initial guide stable on the first tonic, then follows the locked pair", () => {
+    const first = judgeTenTriadNoteOn(base, 60).session;
+    expect(tenTriadCurrentNotes(first)).toEqual([36, 60]);
+    const second = judgeTenTriadNoteOn(first, 48).session;
+    expect(tenTriadCurrentNotes(second)).toEqual([52, 64]);
+    expect(tenTriadGuideNotes(second).leftNotes).toEqual([48, 52, 55, 60]);
   });
 });

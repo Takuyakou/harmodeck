@@ -133,7 +133,10 @@
 .lv-home-liner .lv-home-resume-actions > button {
   border:0; box-shadow:inset 0 -1px var(--lv-border-strong); border-radius:0; background:transparent;
 }
-.lv-home-liner .lv-home-resume-actions > button[data-home-resume] { box-shadow:inset 0 -2px var(--lv-accent); }
+.lv-home-liner .lv-home-resume-actions > button.lv-resume-go[data-home-resume] {
+  border:1px solid var(--lv-accent); box-shadow:none; color:var(--lv-accent);
+  height:32px; min-height:32px; padding:0 10px; font-size:13px;
+}
 .lv-home-liner .lv-home-resume-actions > button:hover { background:var(--press-hover); }
 @media(min-width:1050px) {
   .lv-home-liner .lv-home-shelf-head .lv-home-kicker { white-space:nowrap; }
@@ -159,13 +162,16 @@
   stroke:var(--lv-home-vinyl-groove-tint); opacity:.95;
   transition-duration:190ms;
 }
+.lv-home-vinyl-sweep {
+  fill:none; stroke:color-mix(in srgb, var(--lv-home-vinyl-groove-tint) 35%, #fffdeb); stroke-width:.96; stroke-linecap:round;
+}
 .lv-home-vinyl-trace {
-  fill:none; stroke:#fff8df; stroke-width:.89; stroke-linecap:round;
-  opacity:.96;
+  fill:none; stroke:#fff8df; stroke-width:.37; stroke-linecap:round;
+  opacity:.86;
 }
 .lv-home-feature .lv-home-vinyl-playhead { opacity:.34; }
 @media(prefers-reduced-motion:reduce) {
-  .lv-home-vinyl-trace { display:none; }
+  .lv-home-vinyl-sweep, .lv-home-vinyl-trace { display:none; }
   .lv-home-feature .lv-home-vinyl-groove { transition:none; }
 }
 

@@ -25,6 +25,8 @@ describe("V440 ten-triad records", () => {
 
   it("rejects a future version instead of rewriting it", () => {
     expect(parseHarmonyLab(JSON.stringify({ ...V2, fileVersion: 4 })).ok).toBe(false);
+    // V5.0.1 review D4-M01: a newer contentVersion alone is a future file, not invalid-shape (which restores a backup).
+    expect(parseHarmonyLab(JSON.stringify({ ...V2, fileVersion: 3, contentVersion: 2 }))).toEqual({ ok: false, error: "future-version" });
   });
 
   it("counts one ten-triad pass per session and stores the key", async () => {

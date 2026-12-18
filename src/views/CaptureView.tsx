@@ -1,3 +1,4 @@
+import { DropSleeve } from "../components/sleeves/DropSleeve";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useOptionalNotify, type ToastFn } from "../components/notifications";
 import { textPreviewNotes } from "../domain/textVoicingAvailability";
@@ -237,6 +238,7 @@ export function CaptureView(props: CaptureViewProps) {
   }, []);
   const {
     isDraggingMidi,
+    task,
     sourcePath,
     preAnalysisSession,
     setPreAnalysisSession,
@@ -268,6 +270,10 @@ export function CaptureView(props: CaptureViewProps) {
       setTextDropRequest({ ...request, nonce: textDropNonce.current });
     },
   });  // V431b §1: one window for every branch that takes a drop (the parts, the result, the empty screen).
+  const initialRead = analysisProgress === "reading" && !sourcePath && !quickSave && !analysis.result;
+  // Let the sleeve finish its entrance and reveal Cancel even if the initial file read stalls.
+  const sleeve = <DropSleeve over={isDraggingMidi} task={{ id: task.id, busy: (task.busy && !initialRead) || !!textDropRequest }}
+    scene={captureInputMode === "text" ? "text" : analysis.result ? "review" : preAnalysisSession ? "parts" : "midi"} />;
   const dropDialog = (
     <ConfirmDialog
       open={dropAsk !== undefined}
@@ -565,7 +571,7 @@ export function CaptureView(props: CaptureViewProps) {
 
   if (captureInputMode === "text") {
     return (
-      <CaptureModeFrame stage="text" value={captureInputMode}
+      <CaptureModeFrame sleeve={sleeve} stage="text" value={captureInputMode}
         disabled={false} onChange={changeCaptureInputMode}>
         <div className="lv-capture-content lv-capture-text-content grid gap-5" {...dropHandlers}>
           <TextProgressionCapturePanel
@@ -585,7 +591,6 @@ export function CaptureView(props: CaptureViewProps) {
             {...(textBatchRoom === undefined ? {} : { textBatchRoom })}
             {...(textDropRequest === undefined ? {} : { dropRequest: textDropRequest })}
             onDropRequestDone={() => setTextDropRequest(undefined)}
-            dropActive={isDraggingMidi}
           />
         </div>
       </CaptureModeFrame>
@@ -594,10 +599,9 @@ export function CaptureView(props: CaptureViewProps) {
   if (!result || quickSave) {
     if (preAnalysisSession) {
       return (
-        <CaptureModeFrame stage="pre-analysis" value={captureInputMode}
+        <CaptureModeFrame sleeve={sleeve} stage="pre-analysis" value={captureInputMode}
           disabled={false} onChange={changeCaptureInputMode}>
           {dropDialog}<div data-capture-midi-drop-zone {...dropHandlers} className={analysisProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={analysisProgress ? true : undefined}>
-          {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
           <PreAnalysisWorkspace
             session={preAnalysisSession}
             busy={analysisProgress !== undefined || quickSave !== undefined}
@@ -620,16 +624,13 @@ export function CaptureView(props: CaptureViewProps) {
         </CaptureModeFrame>
       );
     }
-    const initialRead = analysisProgress === "reading" && !sourcePath && !quickSave && !result;
     const blockingProgress = initialRead ? undefined : analysisProgress;
     return (
-      <CaptureModeFrame stage="empty" value={captureInputMode}
+      <CaptureModeFrame sleeve={sleeve} stage="empty" value={captureInputMode}
         disabled={false} onChange={changeCaptureInputMode}>
         {dropDialog}<div data-capture-midi-drop-zone {...dropHandlers} className={blockingProgress ? "lv-cw-analysis-blocked" : undefined} aria-hidden={blockingProgress ? true : undefined}>
         <CaptureEntry
-          state={isDraggingMidi && !initialRead
-            ? "over"
-            : analysis.status === "analyzing" || analysisProgress
+          state={analysis.status === "analyzing" || analysisProgress
               ? "loading"
               : intakeError || analysis.status === "error" ? "error" : "idle"}
           error={intakeError ?? analysis.error}
@@ -649,7 +650,7 @@ export function CaptureView(props: CaptureViewProps) {
   if (correctionModel) {
     const leave = props.leaveSave;
     return (
-      <CaptureModeFrame stage="result" value={captureInputMode}
+      <CaptureModeFrame sleeve={sleeve} stage="result" value={captureInputMode}
         disabled={false} onChange={changeCaptureInputMode}>
         {persistenceError ? (
           <p className="mb-4 border border-red-400/60 bg-red-950/20 p-3 text-sm text-red-100" role="alert">
@@ -661,7 +662,6 @@ export function CaptureView(props: CaptureViewProps) {
         ) : null}
         {dropDialog}
         <div className={`lv-capture-content grid gap-5${analysisProgress ? " lv-cw-analysis-blocked" : ""}`} data-capture-midi-drop-zone {...dropHandlers} aria-hidden={analysisProgress ? true : undefined}>
-          {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
           <CorrectionWorkspace
             key={workspaceDatasetKey}
             model={correctionModel}
@@ -732,10 +732,9 @@ export function CaptureView(props: CaptureViewProps) {
   // P10.0-07: the old result screen is gone. A result without its source notes (not
   // produced by the current intake) cannot open in the workspace; analyse the file again.
   return (
-    <CaptureModeFrame stage="result" value={captureInputMode}
+    <CaptureModeFrame sleeve={sleeve} stage="result" value={captureInputMode}
       disabled={false} onChange={changeCaptureInputMode}>
       <div className="lv-capture-content grid gap-5" data-capture-midi-drop-zone {...dropHandlers}>{dropDialog}
-        {isDraggingMidi ? <DropOverlay copy={copy} /> : null}
         <StatusMessage
           title="この解析結果は進行エディタで開けません"
           tone="warning"
@@ -748,7 +747,8 @@ export function CaptureView(props: CaptureViewProps) {
   );
 }
 
-function CaptureModeFrame({ stage, value, disabled, onChange, children }: {
+function CaptureModeFrame({ sleeve, stage, value, disabled, onChange, children }: {
+  sleeve: ReactNode;
   stage: string;
   value: CaptureInputMode;
   disabled: boolean;
@@ -761,6 +761,7 @@ function CaptureModeFrame({ stage, value, disabled, onChange, children }: {
   const selector = <CaptureInputModeSelector value={value}
     disabled={disabled} onChange={onChange} />;
   return <div className="lv-capture-mode-content" data-capture-view-root data-capture-stage={stage}>
+    {sleeve}
     {headerHost ? createPortal(selector, headerHost) : <div data-testid="capture-mode-tabs-fallback">{selector}</div>}
     {children}
   </div>;
@@ -796,16 +797,6 @@ function analysisProgressLabel(stage: CaptureAnalysisProgressStage, copy: AppCop
   return copy.capture.analyzing;
 }
 
-function DropOverlay({ copy }: { copy: AppCopy }) {
-  return (
-    <div className="pointer-events-none fixed inset-6 z-50 grid place-items-center border-2 border-dashed border-teal-300 bg-[var(--lv-bg)]/90 p-8 text-center text-teal-50 shadow-2xl">
-      <div>
-        <p className="text-2xl font-semibold">{copy.capture.dropActive}</p>
-        <p className="mt-2 text-sm text-[var(--lv-text-secondary)]">{copy.capture.dropHelp}</p>
-      </div>
-    </div>
-  );
-}
 
 export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
   const element = target instanceof HTMLElement ? target : null;

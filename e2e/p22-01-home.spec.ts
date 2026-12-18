@@ -28,7 +28,7 @@ const cards: readonly CardSpec[] = [
   { id: "home-ear", name: "耳で弾く", destination: (page) => page.getByTestId("ear-practice"), blank: (card) => card.locator(".dojo-home-p20-desc") },
   { id: "home-drill", name: "ボイシングドリル", destination: (page) => page.getByTestId("drill-list"), deeper: (page) => page.locator("[data-dojo-screen=voicing-drill]"), blank: (card) => card.locator(".dojo-home-p20-desc") },
   { id: "home-saved", name: "自分の進行", destination: (page) => page.getByRole("heading", { name: "自分の進行", exact: true }), blank: (card) => card.locator(".dojo-home-link-what") },
-  { id: "home-wanted", name: "登録した音", destination: (page) => page.getByRole("heading", { name: "登録した音", exact: true }), blank: (card) => card.locator(".dojo-home-link-what") },
+  // v5.1: the 登録した音 card (home-wanted) left the home; クイック練習 rows took its place and are covered in quick-practice.spec.ts.
   { id: "home-shape", name: "型の一覧", destination: (page) => page.getByRole("heading", { name: "型の一覧", exact: true }), blank: (card) => card.locator(".dojo-keys") },
   { id: "home-today", name: "始める", destination: (page) => page.locator("[data-dojo-screen=practice]"), blank: (card) => card.locator("[data-testid=dojo-theme]"), wholeCard: false },
 ];
@@ -38,40 +38,22 @@ const primaryOf = (page: Page, card: CardSpec) => card.id === "home-today" ? pag
 /** The filled background of an element (used to prove only one control is filled). */
 const background = (locator: Locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
 
-test.describe("P22-01 §2: one filled primary", () => {
-  test("with 続きから the resume band is the only marked primary", async ({ page }) => {
+for (const recent of [true, false]) {
+  test(`P22-01 §2: outlined card actions without a duplicate resume band (recent=${recent})`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await seedRecent(page, [{ kind: "standard", id: "ii-v-i-major", key: 0, random: false, at }]);
+    if (recent) await seedRecent(page, [{ kind: "standard", id: "ii-v-i-major", key: 0, random: false, at }]);
     await openDojo(page, "no-midi");
-    await expect(page.getByTestId("home-resume")).toContainText("定番の進行");
-    await expect(page.locator('[data-primary="true"]')).toHaveCount(1);
-    await expect(page.getByTestId("home-resume-go")).toHaveAttribute("data-primary", "true");
-    const filled = await background(page.getByTestId("home-resume-go"));
-    expect(filled).toBe("rgba(0, 0, 0, 0)");
-    for (const card of cards) {
-      await expect(primaryOf(page, card), `${card.name}: the card's primary is not filled`).toHaveCount(1);
-      expect(await background(primaryOf(page, card))).toBe(filled);
-    }
-  });
-
-  test("without 続きから the band's 「ガイド練習を始める」 is the only data-primary", async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await openDojo(page, "no-midi");
-    await expect(page.getByTestId("home-resume")).toContainText("最初の練習");
-    await expect(page.locator('[data-primary="true"]')).toHaveCount(1);
-    // P23-47-fix-4: with nothing to resume, the band starts the guide (a newcomer's first step).
-    await expect(page.locator('[data-primary="true"]')).toHaveText("ガイド練習を始める");
-    const filled = await background(page.locator('[data-primary="true"]'));
-    expect(filled).toBe("rgba(0, 0, 0, 0)");
+    await expect(page.getByTestId("home-resume")).toHaveCount(0);
+    await expect(page.getByTestId("home-standard-last")).toContainText(recent ? "ii–V–I" : "まだ記録がありません");
     for (const card of cards) {
       const primary = primaryOf(page, card);
       await expect(primary, `${card.name}: the card has one primary`).toHaveCount(1);
-      expect(await background(primary)).toBe(filled);
+      expect(await background(primary)).toBe("rgba(0, 0, 0, 0)");
     }
-    await page.locator('[data-primary="true"]').click();
+    await page.getByTestId("home-guide-levels").click();
     await expect(page.getByTestId("guided-course")).toBeVisible();
   });
-});
+}
 
 test.describe("P22-01 §2: every card is one hit area", () => {
   // P25 T3: click only. Every primary is a native <button>, so Enter and Space reach the same onClick.
@@ -118,7 +100,8 @@ test.describe("P22-01 §2: every card is one hit area", () => {
 
 test.describe("P22-01 §2: the small links in a card", () => {
   for (const [id, retired, indicator] of [
-    ["home-standard", "home-open-jazz", '[data-testid="home-jazz-count"]'],
+    // The jazz count row left the 定番の進行 card; its one stat line (the last progression) is the part to press now.
+    ["home-standard", "home-open-jazz", '[data-testid="home-standard-last"]'],
     ["home-ear", "home-ear-records", ".dojo-home-p20-scale"],
   ] as const) {
     test(`${retired} is now part of the card and opens its practice menu`, async ({ page }) => {
@@ -182,15 +165,9 @@ test.describe("P22-01 §2: the small links in a card", () => {
 test("P23-47-fix-4: a bar has the shape of its number (segments for a count, a 100-wide scale for the ear score)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openDojo(page, "no-midi");
-  // 定番の進行: one segment for each progression of the list, in each of its two rows.
-  for (const count of ["home-jazz-count", "home-original-count"]) {
-    const row = page.locator(".dojo-home-p20-row").filter({ has: page.getByTestId(count) });
-    await expect(row.getByRole("button")).toHaveCount(0);
-    await expect(page.getByTestId(count)).toHaveText(/^\d+ \/ \d+$/);
-    const [done, total] = (await page.getByTestId(count).innerText()).split("/").map((part) => Number(part.trim()));
-    await expect(row.locator(".dojo-home-p20-pips i")).toHaveCount(total!);
-    await expect(row.locator(".dojo-home-p20-pips i[data-on]")).toHaveCount(done!);
-  }
+  // 定番の進行 no longer has the Jazz Progressions / Original Practice rows with their segments: one stat line, no bar.
+  await expect(page.getByTestId("home-standard").locator(".dojo-home-p20-row, .dojo-home-p20-pips, .dojo-home-p20-scale")).toHaveCount(0);
+  await expect(page.getByTestId("home-standard-last")).toHaveClass(/dojo-home-p20-stat/);
   // The plain percentage bars are gone: 2-5-1 Master's 48 cells are its picture, and the drill's seconds have no full length.
   await expect(page.getByTestId("dojo-home").locator(".dojo-home-p20-bar")).toHaveCount(0);
   for (const id of ["home-master", "home-drill"]) await expect(page.getByTestId(id).locator(".dojo-home-p20-pips, .dojo-home-p20-scale")).toHaveCount(0);
@@ -226,7 +203,7 @@ test("P22-01 §2: practice and plan headings are 17px, secondary headings 15px",
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   });
   const headings = await page.evaluate(() => {
-    const ids = ["home-standard", "home-master", "home-ear", "home-drill", "home-saved", "home-wanted", "home-shape", "home-today"];
+    const ids = ["home-standard", "home-master", "home-ear", "home-drill", "home-saved", "home-shape", "home-today"]; // v5.1: home-wanted left the home
     return ids.map((id) => {
       const card = document.querySelector(`[data-testid=${id}]`) as HTMLElement;
       const heading = card.querySelector("h2,h3") as HTMLElement;
@@ -234,7 +211,7 @@ test("P22-01 §2: practice and plan headings are 17px, secondary headings 15px",
       return { id, fontSize: style.fontSize, fontWeight: style.fontWeight, y: Math.round(heading.getBoundingClientRect().y) };
     });
   });
-  expect(headings, "eight card names").toHaveLength(8);
+  expect(headings, "seven card names (v5.1: 登録した音 left the home)").toHaveLength(7);
   // P23-27 H4/H8: the four big cards' titles are 17px; the four small cards keep 15px.
   const bigIds = new Set(["home-standard", "home-master", "home-ear", "home-drill"]);
   const big = headings.filter((item) => bigIds.has(item.id));
@@ -243,5 +220,6 @@ test("P22-01 §2: practice and plan headings are 17px, secondary headings 15px",
   expect(small.every((item) => item.fontSize === (item.id === "home-today" ? "17px" : "15px")), `15px for the small cards ${JSON.stringify(small)}`).toBe(true);
   // P23-31b: the four big card names are bold 17px; the four small ones stay regular 15px.
   expect(big.every((item) => item.fontWeight === "700"), `700 for the big cards ${JSON.stringify(big)}`).toBe(true);
-  expect(small.every((item) => item.fontWeight === "400"), `400 for the small cards ${JSON.stringify(small)}`).toBe(true);
+  // v5.1: 自分の進行 is drawn like the クイック練習 rows under it (jacket and a bold 15px name); the other small cards stay regular.
+  expect(small.every((item) => item.fontWeight === (item.id === "home-saved" ? "700" : "400")), `weights for the small cards ${JSON.stringify(small)}`).toBe(true);
 });

@@ -155,7 +155,7 @@ test("without a resume, Enter does nothing", async ({ page }) => {
   await expect(modebar(page)).toBeHidden();
 });
 
-test("the hover ring is the Bass purple and nothing moves; focus-visible stays", async ({ page }) => {
+test("album hover uses the skin accent without shifting the target and keeps keyboard focus visible", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openHome(page);
   const target = card(page, "root-motion");
@@ -165,7 +165,7 @@ test("the hover ring is the Bass purple and nothing moves; focus-visible stays",
   const hovered = await target.evaluate((element) => {
     const style = getComputedStyle(element);
     return {
-      shadow: style.boxShadow,
+      background: style.backgroundColor,
       x: element.getBoundingClientRect().x,
       y: element.getBoundingClientRect().y,
       width: element.getBoundingClientRect().width,
@@ -173,18 +173,25 @@ test("the hover ring is the Bass purple and nothing moves; focus-visible stays",
       transform: style.transform,
     };
   });
-  expect(hovered.shadow).toContain("rgb(183, 206, 172)");
-  expect(hovered.shadow).not.toContain("rgb(51, 73, 106)");
+  const accent = await target.evaluate((element) => {
+    const probe = document.createElement("span");
+    probe.style.backgroundColor = "var(--lv-accent-soft)";
+    element.appendChild(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  expect(hovered.background).toBe(accent);
   expect({ x: hovered.x, y: hovered.y, width: hovered.width, height: hovered.height }).toEqual({
     x: before!.x, y: before!.y, width: before!.width, height: before!.height,
   });
   expect(hovered.transform === "none" || hovered.transform === "matrix(1, 0, 0, 1, 0, 0)").toBe(true);
 
-  // Reduced motion keeps the ring (the motion is what is reduced, not the cue).
+  // Reduced motion keeps the highlight (the motion is what is reduced, not the cue).
   await page.emulateMedia({ reducedMotion: "reduce" });
   await target.hover();
   await page.waitForTimeout(200);
-  expect(await target.evaluate((element) => getComputedStyle(element).boxShadow)).toContain("rgb(183, 206, 172)");
+  await expect(target).toHaveCSS("background-color", accent);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // focus-visible keeps its outline: reach a card with Tab, never the pointer.

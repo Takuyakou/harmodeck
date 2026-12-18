@@ -1,3 +1,4 @@
+import { ResumeGoButton } from "../components/ui/ResumeGoButton";
 import { BookOpen, ChevronDown, PanelsTopLeft, Piano, Play, RefreshCw } from "lucide-react";
 import { displayChordLabel, displayDegreeLabel } from "../ui/chordText";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -12,7 +13,6 @@ import {
   ChordDojoIcon,
   ChevronLeftIcon,
   FavoriteIcon,
-  ImportIcon,
   PlayFilledIcon,
   StopFilledIcon,
   VoicingLoopIcon,
@@ -23,8 +23,9 @@ import { useGlobalBpm } from "../components/GlobalBpmProvider";
 import { FirstCaptureGuide } from "../components/FirstCaptureGuide";
 import { ChordName } from "../components/ChordName";
 import { Modal } from "../components/Modal";
+import { Presence } from "../components/motion/Presence";
 import { ProgressionMidiControl } from "../components/ProgressionMidiControl";
-import { Button, IconButton, SegmentedControl, HoverTip } from "../components/ui";
+import { Button, IconButton, HoverTip } from "../components/ui";
 import { displayKey } from "../domain/displayLabels";
 import { degreeOf } from "../domain/harmony/degrees";
 import { progressionFunctions } from "../domain/harmony/chordFunction";
@@ -60,15 +61,13 @@ import {
   undoTodayLoopSwap,
   type TodayLoopState,
 } from "./home/todayLoop";
-import { formatWhen, useHomeSummary, HOME_RECENT_LARGE_LIMIT, HOME_RECENT_LIMIT, type HomeContinue, type HomeProgression, type HomeSummary } from "./home/useHomeSummary";
+import { formatWhen, useHomeSummary, type HomeContinue, type HomeProgression, type HomeSummary } from "./home/useHomeSummary";
 import { TruncText } from "./../components/ui/TruncText";
 import {
   progressionBars,
   progressionBpm,
   progressionKey,
   progressionName,
-  progressionSourceKind,
-  progressionSourceLabels,
 } from "./vault/progressionFacts";
 
 type ProgressionRef = { ideaId: string; blockId: string };
@@ -81,7 +80,6 @@ export interface HomeViewProps {
   bassPracticeAvailable: boolean;
   showRomanNumerals: boolean;
   openProgression: (ideaId: string, blockId: string) => void;
-  openSongPractice?: () => void;
   openCapture: (mode: "midi" | "text") => void;
   /** P23-10 V12: with a key band cell (`major:0` …), the Vault opens on that key. */
   openVault: (keyCell?: string) => void;
@@ -123,28 +121,9 @@ function Glyph({ d, size = 16, className }: { d: string; size?: 16 | 20; classNa
   );
 }
 const PENCIL = "M4 20h4L18 10l-4-4L4 16zM13 7l4 4";
-const ARROW = "M4 12h15M14 7l5 5-5 5";
-const CLIPBOARD = "M7 4H6a2 2 0 00-2 2v13a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1M9 2.5h6v3.5H9zM8.5 11h7M8.5 14.5h7M8.5 18h4";
 const CHEVRON = "M9.5 6l6 6-6 6";
 
 const refOf = (entry: HomeProgression): ProgressionRef => ({ ideaId: entry.idea.id, blockId: entry.block.id });
-
-/**
- * V411-01 §1-1: whether the window is at least 960px tall. A `matchMedia` listener (not a one-shot read) so the
- * 最近入れた進行 count follows a resize while the Home stays open; without `matchMedia` (jsdom) it stays at 3.
- */
-export function useTallViewport(): boolean {
-  const [tall, setTall] = useState(false);
-  useEffect(() => {
-    const query = typeof window === "undefined" ? undefined : window.matchMedia?.("(min-height: 960px)");
-    if (!query) return undefined;
-    const update = () => setTall(query.matches);
-    update();
-    query.addEventListener?.("change", update);
-    return () => query.removeEventListener?.("change", update);
-  }, []);
-  return tall;
-}
 
 /** A key as the Home shows it: 「F♯メジャー」, or 「キーなし」. */
 function keyLabel(key: string | undefined): string {
@@ -159,7 +138,6 @@ export function HomeView({
   showRomanNumerals,
   openProgression,
   openCapture,
-  openSongPractice,
   openVault,
   openChordDojo,
   openBassPractice,
@@ -172,7 +150,6 @@ export function HomeView({
   const notify = useNotify();
   const { sound } = usePreviewSound();
   const [now, setNow] = useState(() => new Date());
-  const [drawerTab, setDrawerTab] = useState<DrawerTab>("opened");
   const [keyDialog, setKeyDialog] = useState(false);
   const keyDialogClose = () => {
     const source = playbackController.getState().source;
@@ -183,18 +160,7 @@ export function HomeView({
   useLayoutEffect(() => () => {
     if (playbackController.getState().source?.kind === "home") playbackController.stop();
   }, []);
-  const [shelfDrawerOpen, setShelfDrawerOpen] = useState(false);
-  const drawerFold = useRef<HTMLDetailsElement>(null);
-  const drawerTrigger = useRef<HTMLButtonElement | null>(null);
-  const openDrawer = (tab: DrawerTab, trigger: HTMLButtonElement) => {
-    if (tab === "keys") { setKeyDialog(true); return; }
-    drawerTrigger.current = trigger;
-    setDrawerTab(tab);
-    if (drawerFold.current) drawerFold.current.open = true;
-    requestAnimationFrame(() => drawerFold.current?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus());
-  };
   const summary = useHomeSummary(ideas, practiceFile, now);
-  const recentLimit = useTallViewport() ? HOME_RECENT_LARGE_LIMIT : HOME_RECENT_LIMIT;
   const date = localDateKey(now);
   const [loopState, setLoopState] = useState<TodayLoopState>(() => loadTodayLoopState());
   const loopStateRef = useRef(loopState);
@@ -259,29 +225,9 @@ export function HomeView({
     });
   }, [date, notify, summary.loopCandidates]);
 
-  const songAvailable = Boolean(openSongPractice);
-  const [songTitle, setSongTitle] = useState<string>();
-  useEffect(() => {
-    if (!songAvailable || !globalThis.indexedDB) return;
-    let live = true;
-    void import("../features/song-practice/library")
-      .then(({ activeSongTitle }) => activeSongTitle())
-      .then(title => { if (live) setSongTitle(title); })
-      .catch(() => { /* Storage unavailable. Song Practice handles recovery on open. */ });
-    return () => { live = false; };
-  }, [songAvailable]);
-  const songResume = songTitle && openSongPractice ? (
-    <button type="button" className="lv-home-song-resume" onClick={openSongPractice}>
-      <span>Song Practice</span>
-      <strong className="truncate">{songTitle}</strong>
-      <span>続ける</span>
-    </button>
-  ) : null;
-
   if (!summary.progressions.length) {
     return (
       <div className="lv-home lv-home-first-record">
-        {songResume}
         <div className="lv-home-first-record-feature">
           <div className="lv-home-first-record-mark" aria-hidden="true">
             <VinylFace activeChord={-1} chordCount={4} side="—" musicalKey="NO RECORD" date={date.slice(5).replace("-", ".")} />
@@ -348,30 +294,6 @@ export function HomeView({
       />
     ) : null
   );
-  const recent = (
-    <section aria-label="最近入れた進行" className="lv-home-recent">
-      <div className="lv-home-head">
-        <span className="lv-home-title">最近入れた進行</span>
-        <span className="flex-1" />
-        <button type="button" className="lv-home-link lv-home-all" onClick={() => openVault()}>
-          Deck ですべて見る<Glyph d={CHEVRON} />
-        </button>
-      </div>
-      <div className="lv-home-recent-list">
-        {summary.recent.slice(0, recentLimit).map((entry) => (
-          <RecentRow
-            key={entry.id}
-            entry={entry}
-            now={now}
-            sound={sound}
-            onOpen={() => openProgression(entry.idea.id, entry.block.id)}
-            onPractice={() => openVoicingLoop(refOf(entry))}
-            onPlaybackError={playbackError}
-          />
-        ))}
-      </div>
-    </section>
-  );
   const practice = (
     <PracticePanel
       summary={summary}
@@ -382,33 +304,12 @@ export function HomeView({
       openBassPractice={() => openBassPractice()}
     />
   );
-  const renderDrawer = (chooseRecord?: (item: HomeProgression) => void) => (
-    <details className="lv-home-detail-fold lv-home-drawer-fold" id="home-record-drawer" ref={drawerFold}
-      onToggle={event => setShelfDrawerOpen(event.currentTarget.open)}
-      onKeyDown={event => {
-        if (event.key !== "Escape" || event.defaultPrevented) return;
-        event.preventDefault(); event.stopPropagation();
-        event.currentTarget.open = false;
-        drawerTrigger.current?.focus();
-      }}>
-      <summary>棚の詳細</summary>
-      <DrawerPanel
-        tab={drawerTab}
-        onTab={setDrawerTab}
-        chooseRecord={chooseRecord}
-        summary={summary}
-        sound={sound}
-        openProgression={openProgression}
-        openVault={openVault}
-        onPlaybackError={playbackError}
-      />
-    </details>
-  );
   return (
     <div className="lv-home lv-home-board">
-      {keyDialog ? (
+      <Presence show={keyDialog} exitMs={120}>{(presence) => (
         <Modal ariaLabelledBy="home-key-dialog-title" ariaDescribedBy="home-key-dialog-help" onClose={keyDialogClose}
-          panelClassName="lv-home-key-dialog" layerClassName="z-[60]">
+          panelClassName="lv-home-key-dialog" layerClassName="z-[60]"
+          presence={presence.state} onPresenceTransitionEnd={presence.onTransitionEnd}>
           <div className="lv-home-key-dialog-head">
             <div><span className="lv-home-kicker">Deck / 12 keys</span><h2 id="home-key-dialog-title">キーで聴く</h2></div>
             <button type="button" className="lv-home-key-dialog-close" aria-label="閉じる" data-autofocus onClick={keyDialogClose}>×</button>
@@ -420,7 +321,7 @@ export function HomeView({
             <p id="home-key-dialog-help">色の濃さは保存した進行の数です。中央で長調と短調を切り替え、曲名で試聴できます。</p>
           </div>
         </Modal>
-      ) : null}
+      )}</Presence>
       {loop ? (
         <TodayLoopCard
           now={now}
@@ -435,41 +336,16 @@ export function HomeView({
           onOpen={item => openProgression(item.idea.id, item.block.id)}
           onAdd={() => openCapture("midi")}
           onOpenDeck={() => openVault()}
-          onOpenDrawer={openDrawer}
-          onShowTranspose={() => { if (drawerFold.current) drawerFold.current.open = false; }}
-          shelfDrawerOpen={shelfDrawerOpen || keyDialog}
+          onOpenKeys={() => setKeyDialog(true)}
+          onShowTranspose={keyDialogClose}
+          shelfDrawerOpen={keyDialog}
           onPlaybackError={playbackError}
-          resume={songResume ? <>{resume}{songResume}</> : resume}
+          resume={resume}
           practice={practice}
-          recent={recent}
-          renderDrawer={renderDrawer}
         />
       ) : (
-        <div className="lv-home-liner" data-testid="home-liner">{resume}{practice}<div>{recent}{renderDrawer()}</div></div>
+        <div className="lv-home-liner" data-testid="home-liner">{resume}{practice}</div>
       )}
-      <div className="lv-home-explore">
-        <section aria-label="取り込む" className="lv-home-panel lv-home-import">
-          <span className="lv-home-kicker">取り込む</span>
-          <button type="button" className="lv-home-drop" onClick={() => openCapture("midi")}>
-            <ImportIcon size={20} className="text-[var(--lv-accent)]" />
-            <span className="text-[14px] font-semibold text-[var(--lv-text)]">MIDI から取り込む</span>
-            <span className="text-[12px] text-[var(--lv-text-muted)]">取り込むを開いてファイルを選ぶ</span>
-          </button>
-          <button type="button" className="lv-home-row-button" onClick={() => openCapture("text")}>
-            <span className="lv-home-text-icon"><Glyph d={CLIPBOARD} size={20} /></span>
-            <span className="flex min-w-0 flex-col">
-              <span className="text-[14px] font-semibold">コード譜のテキストを貼り付け</span>
-              <span className="lv-home-text-demo" aria-hidden="true">
-                <span className="lv-home-text-src">Dm7 | G7 | Cmaj7</span>
-                <Glyph d={ARROW} className="lv-home-text-arrow" />
-                <span className="lv-home-text-chips">
-                  <span data-fn="SD">Dm7</span><span data-fn="D">G7</span><span data-fn="T">Cmaj7</span>
-                </span>
-              </span>
-            </span>
-          </button>
-        </section>
-      </div>
     </div>
   );
 }
@@ -512,7 +388,7 @@ function ContinueCard({ entry, label, icon, continueKind, sound, onContinue, onP
             showLabel
             onError={onPlaybackError}
           />
-          <Button variant="neutral" data-home-resume aria-keyshortcuts="Enter" onClick={onContinue}>続ける<kbd aria-hidden="true">Enter</kbd></Button>
+          <ResumeGoButton label="続ける" data-home-resume aria-keyshortcuts="Enter" onClick={onContinue} />
         </div>
       </div>
       <div className="lv-home-strip" aria-label="進行の帯">
@@ -570,7 +446,7 @@ function RecentContinueCard({ kind, label, title, subtitle, master, sound, onPla
           </div>
         </div>
         <div className="lv-home-resume-actions">
-          <Button variant="neutral" data-home-resume aria-keyshortcuts="Enter" onClick={onContinue}>続ける<kbd aria-hidden="true">Enter</kbd></Button>
+          <ResumeGoButton label="続ける" data-home-resume aria-keyshortcuts="Enter" onClick={onContinue} />
           {master && sound && onPlaybackError ? (
             <button className="lv-button-neutral inline-flex items-center" type="button" aria-pressed={active}
               data-testid="home-master-resume-preview"
@@ -626,7 +502,7 @@ type HomeShelfChoice = { todayId: string; entryId: string; tonic?: number };
 type HomeShelfUndo = { choice: HomeShelfChoice; beat: number; playing: boolean };
 type DailyLoopHandoff = HomeShelfUndo & { parked: boolean; window: number };
 
-function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onPin, onVoicingLoop, onChordDojo, onOpen, onAdd, onOpenDeck, onOpenDrawer, onShowTranspose, shelfDrawerOpen, onPlaybackError, resume, practice, recent, renderDrawer }: {
+function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onPin, onVoicingLoop, onChordDojo, onOpen, onAdd, onOpenDeck, onOpenKeys, onShowTranspose, shelfDrawerOpen, onPlaybackError, resume, practice }: {
   now: Date;
   today: HomeProgression;
   collection: readonly HomeProgression[];
@@ -639,17 +515,14 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
   onOpen: (item: HomeProgression) => void;
   onAdd: () => void;
   onOpenDeck: () => void;
-  onOpenDrawer: (tab: DrawerTab, trigger: HTMLButtonElement) => void;
+  onOpenKeys: () => void;
   onShowTranspose: () => void;
   shelfDrawerOpen: boolean;
   resume: ReactNode;
   practice: ReactNode;
-  recent: ReactNode;
-  renderDrawer: (chooseRecord: (item: HomeProgression) => void) => ReactNode;
   onPlaybackError: (error: unknown) => void;
 }) {
   const [selected, setSelected] = useState<HomeShelfChoice>();
-  const [undo, setUndo] = useState<HomeShelfUndo[]>([]);
   const [handoff, setHandoff] = useState<DailyLoopHandoff>();
   const loopRef = useRef<HTMLElement>(null);
   const mounted = useRef(true);
@@ -687,32 +560,11 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
       previewChord(entry, index, { kind: "home", id: `chip:${entry.id}:${index}` }, sound, onPlaybackError);
     }
   };
-  const remember = () => {
-    const beat = Math.max(0, readBeatMs() / 1000);
-    setUndo(previous => [...previous.slice(-23), { choice, beat, playing }]);
-  };
   const candidates = useMemo(() => originalMode ? HOME_WHEEL_KEY_ORDER.map(pc => keyCatalogForMode(originalMode)[pc]!) : [], [originalMode]);
   const keyCounts = useMemo(() => originalMode ? homeKeyCounts(collection, originalMode) : [], [collection, originalMode]);
   const largestKeyCount = Math.max(1, ...keyCounts);
-  const prior = [...undo].reverse().find(item => item.choice.todayId === today.id);
-  const restore = () => {
-    if (!prior) return;
-    const item = collection.find(candidate => candidate.id === prior.choice.entryId);
-    if (!item) { setUndo(list => list.filter(value => value !== prior)); return; }
-    const tonic = keyTonic(progressionKey(item.idea, item.block));
-    const preview = tonic && prior.choice.tonic !== undefined
-      ? transposeTodayLoop(item.block, tonic.tonicPc, prior.choice.tonic, tonic.mode) ?? item.block : item.block;
-    setUndo(list => list.filter(value => value !== prior));
-    setSelected(prior.choice);
-    if (prior.playing) start(prior.beat, preview, item.id);
-    else {
-      stop();
-      if (prior.beat > 0) setCue(prior.beat, item.id);
-    }
-  };
   const chooseRecord = (item: HomeProgression) => {
     if (item.id === entry.id && choice.tonic === undefined) { pauseOrPlay(); return; }
-    remember();
     setSelected({ todayId: today.id, entryId: item.id });
     if (playing) start(0, item.block, item.id);
     else stop();
@@ -724,7 +576,6 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
       onPlaybackError(new Error("音域を保てないため、このキーでは試聴できません。"));
       return;
     }
-    remember();
     setSelected({ ...choice, tonic: tonic === originalPc ? undefined : tonic });
     start(0, preview, stored.id);
   };
@@ -899,7 +750,7 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
               onClick={() => { stop(); setManualWindow({ id: entry.id, index: windowIndex + 1 }); }}><ChevronLeftIcon size={16} className="rotate-180" /></button>
           </div>
         ) : null}
-        <div className="lv-home-loop-window" style={visibleChords.length > 4 ? { "--lv-home-window-width": `${visibleChords.length * 57}px` } as CSSProperties : undefined}>
+        <div className="lv-home-loop-window" data-paged={windows.length > 1 || undefined} style={visibleChords.length > 4 ? { "--lv-home-window-width": `${visibleChords.length * 57}px` } as CSSProperties : undefined}>
           {visibleChords.length ? (
             <>
               <div className="lv-home-chips" data-dense={visibleChords.length > 4 || undefined}>
@@ -986,7 +837,6 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
             <div className="lv-home-shelf-head">
               <span className="lv-home-kicker">棚{"\u3000"}—{"\u3000"}最近入れた進行</span><LinerCode>03 / SHELF</LinerCode>
               <span className="flex-1" />
-              {prior ? <Button variant="neutral" size="sm" onClick={restore}>前へ戻す</Button> : null}
               <button type="button" className="lv-home-link lv-home-all" onClick={onOpenDeck}><PanelsTopLeft size={16} aria-hidden="true" />Deck ですべて見る</button>
             </div>
             <div className="lv-home-shelf-records">
@@ -1009,8 +859,7 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
             <div className="lv-home-shelf-choices" role="group" aria-label="棚の見方">
               {candidates.length ? <button type="button" className="lv-home-link" aria-controls="home-key-distribution"
                 aria-pressed={!shelfDrawerOpen} onClick={onShowTranspose}>移調</button> : null}
-              <button type="button" className="lv-home-link" aria-controls="home-record-drawer" onClick={event => onOpenDrawer("opened", event.currentTarget)} aria-label="よく開く進行">よく開く</button>
-              <button type="button" className="lv-home-link" aria-haspopup="dialog" onClick={event => onOpenDrawer("keys", event.currentTarget)}>キーで聴く</button>
+              <button type="button" className="lv-home-link" aria-haspopup="dialog" onClick={onOpenKeys}>キーで聴く</button>
             </div>
             {candidates.length ? <div className="lv-home-transpose" id="home-key-distribution"
               hidden={shelfDrawerOpen} data-testid="home-key-distribution">
@@ -1029,14 +878,6 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
               </div>
             </div> : null}
           </div>
-          <details className="lv-home-detail-fold lv-home-recent-fold">
-            <summary>最近入れた進行の詳細</summary>
-            {recent}
-          </details>
-          {renderDrawer(item => {
-            chooseRecord(item);
-            loopRef.current?.querySelector<HTMLElement>(".lv-home-loop-record")?.focus();
-          })}
         </div>
       </div>
     </section>
@@ -1104,33 +945,6 @@ function StripChord({ entry, index, sound, onPlaybackError }: {
       data-playing={playing}
       aria-label={`試聴: ${label}`}
       onClick={() => previewChord(entry, index, source, sound, onPlaybackError)}
-    >
-      <ChordName label={label} />
-    </button>
-  );
-}
-
-/** 最近入れた進行 (N2): one small chord; it plays and the row does not open. */
-function RecentChord({ entry, index, sound, onPlaybackError }: {
-  entry: HomeProgression;
-  index: number;
-  sound: PreviewSound;
-  onPlaybackError: (error: unknown) => void;
-}) {
-  const label = entry.block.chords[index].chord.label;
-  const source: PlayingSource = { kind: "home", id: `recent-chord:${entry.id}:${index}` };
-  const playback = usePlaybackState();
-  const playing = playback.status !== "idle" && samePlaybackSource(playback.source, source);
-  return (
-    <button
-      type="button"
-      className="lv-home-recent-chip"
-      data-playing={playing}
-      aria-label={`試聴: ${label}`}
-      onClick={(event) => {
-        event.stopPropagation();
-        previewChord(entry, index, source, sound, onPlaybackError);
-      }}
     >
       <ChordName label={label} />
     </button>
@@ -1207,69 +1021,6 @@ function PracticeRow({ kind, title, sub, week, onOpen }: {
         {week.map((practised, index) => <i key={index} aria-hidden="true" data-practised={practised} />)}
       </span>
     </button>
-  );
-}
-
-type DrawerTab = "opened" | "keys";
-
-function DrawerPanel({ tab, onTab, summary, sound, chooseRecord, openProgression, openVault, onPlaybackError }: {
-  tab: DrawerTab;
-  onTab: (tab: DrawerTab) => void;
-  chooseRecord: ((item: HomeProgression) => void) | undefined;
-  summary: HomeSummary;
-  sound: PreviewSound;
-  openProgression: (ideaId: string, blockId: string) => void;
-  openVault: (keyCell?: string) => void;
-  onPlaybackError: (error: unknown) => void;
-}) {
-  const top = summary.topOpened;
-  const most = Math.max(1, ...top.map((entry) => entry.count));
-  return (
-    <section aria-label="自分の引き出し" className="lv-home-panel lv-home-drawer">
-      <div className="lv-home-head">
-        <span className="lv-home-title">自分の引き出し</span>
-        <span className="flex-1" />
-        <SegmentedControl<DrawerTab>
-          label="自分の引き出し"
-          value={tab}
-          onChange={onTab}
-          options={[{ value: "opened", label: "よく開く" }, { value: "keys", label: "キーで聴く" }]}
-        />
-      </div>
-      {tab === "opened" ? (
-        <div className="lv-home-drawer-body" data-testid="home-drawer-opened">
-          <span className="lv-home-hint">この 1 週間でよく開いた進行</span>
-          {top.length ? top.map(({ progression, count }, index) => (
-            <div key={progression.id} className="lv-home-ranked-line">
-              <button
-                type="button"
-                className="lv-home-rank"
-                data-testid="home-top-opened-row"
-                onClick={() => openProgression(progression.idea.id, progression.block.id)}
-              >
-                <span className="lv-home-rank-no">{index + 1}</span>
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-[14px] font-semibold">{progressionName(progression.idea, progression.block)}</span>
-                  <span className="lv-home-rank-chords">
-                    {progression.block.chords.slice(0, 4).map((event, chordIndex) => (
-                      <span key={event.eventId ?? chordIndex}>{displayChordLabel(event.chord.label)}</span>
-                    ))}
-                  </span>
-                </span>
-                <span className="lv-home-rank-bar" aria-hidden="true"><i style={{ width: `${Math.round((count / most) * 100)}%` }} /></span>
-                <span className="lv-home-mono text-[12px] text-[var(--lv-text-secondary)]">{count} 回</span>
-              </button>
-              {chooseRecord ? (
-                <Button type="button" variant="neutral" size="sm" aria-label={`棚で選ぶ：${progressionName(progression.idea, progression.block)}`}
-                  onClick={() => chooseRecord(progression)}>棚で選ぶ</Button>
-              ) : null}
-            </div>
-          )) : <p className="lv-home-empty">今週はまだ開いていません</p>}
-        </div>
-      ) : (
-        <KeyDrawer progressions={summary.progressions} sound={sound} openVault={openVault} onPlaybackError={onPlaybackError} />
-      )}
-    </section>
   );
 }
 
@@ -1404,47 +1155,6 @@ function KeyWheelSvg({ wheel, mode, slot, onPick, onToggleMode }: {
         <text x="75" y="104" textAnchor="middle" className="lv-home-wheel-swap">⇄</text>
       </g>
     </svg>
-  );
-}
-
-function RecentRow({ entry, now, sound, onOpen, onPractice, onPlaybackError }: {
-  entry: HomeProgression;
-  now: Date;
-  sound: PreviewSound;
-  onOpen: () => void;
-  onPractice: () => void;
-  onPlaybackError: (error: unknown) => void;
-}) {
-  const { idea, block } = entry;
-  return (
-    <div className="lv-home-recent-row" data-testid="home-recent-row" onClick={onOpen}>
-      <span onClick={(event) => event.stopPropagation()}>
-        <TimelinePlayButton
-          source={{ kind: "home", id: `recent:${entry.id}` }}
-          block={block}
-          idea={idea}
-          sound={sound}
-          className="lv-home-round-play"
-          playLabel={`${progressionName(idea, block)} を試聴`}
-          onError={onPlaybackError}
-        />
-      </span>
-      <button type="button" className="lv-home-recent-name" onClick={(event) => { event.stopPropagation(); onOpen(); }}>
-        <span className="truncate text-[14px] font-semibold">{progressionName(idea, block)}</span>
-        <span className="truncate text-[12px] text-[var(--lv-text-muted)]">
-          <i className="lv-home-src-mark" data-source={progressionSourceKind(block)}>{progressionSourceLabels[progressionSourceKind(block)]}</i>
-          {[keyLabel(progressionKey(idea, block)), `${progressionBars(block)}小節`, formatWhen(entry.touchedAt, now, false)].join(" ・ ")}
-        </span>
-      </button>
-      <span className="lv-home-recent-chips">
-        {block.chords.slice(0, 4).map((event, index) => (
-          <RecentChord key={event.eventId ?? index} entry={entry} index={index} sound={sound} onPlaybackError={onPlaybackError} />
-        ))}
-      </span>
-      <span className="lv-home-recent-actions" onClick={(event) => event.stopPropagation()}>
-        <Button variant="neutral" size="sm" className="!min-h-[30px]" onClick={onPractice}>練習</Button>
-      </span>
-    </div>
   );
 }
 

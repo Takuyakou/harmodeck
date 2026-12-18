@@ -281,8 +281,9 @@
     display: inline-flex;
     align-items: center;
     gap: 2px;
+    /* Keep the title on the menu baseline. The back affordance uses the header gutter. */
     margin-left: -4px;
-    padding: 2px 8px 2px 2px;
+    padding: 2px 8px 2px 3px;
     border: 1px solid transparent;
     border-radius: 8px;
     background: transparent;
@@ -298,7 +299,10 @@
   .lv-app-header-home[data-mode="chord-dojo"] { --lv-mode-color: var(--lv-accent); }
 
   .lv-app-header-home-chevron {
-    flex: none;
+    position: absolute;
+    right: 100%;
+    top: 50%;
+    transform: translateY(-50%);
     color: var(--lv-mode-color, var(--lv-accent));
     opacity: 0;
     transition: opacity 0.15s;

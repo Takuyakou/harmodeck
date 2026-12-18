@@ -951,6 +951,15 @@
 
 /* At desktop widths put both measured summaries on one line, ahead of the full score. */
 @media (min-width:1200px) {
+  /* Keep two changes per bar on one row in the eight-bar review. */
+  .ear-run.ear-result:not(.ear-bench-result) .ear-cards-result:has(> :nth-child(10)):not(:has(> :nth-child(17))) {
+    column-gap: 4px;
+  }
+  .ear-run.ear-result:not(.ear-bench-result) .ear-cards-result:has(> :nth-child(10)):not(:has(> :nth-child(17))) > .ear-result-card {
+    flex-basis: 0;
+    padding-inline: 3px;
+  }
+  .ear-run.ear-result:not(.ear-bench-result) .ear-cards-result:has(> :nth-child(12)) .ear-card-name { font-size: clamp(16px, 1.4vw, 21px); }
   .ear-result-body:has(> .ear-result-trend-main) {
     display:grid;
     grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);

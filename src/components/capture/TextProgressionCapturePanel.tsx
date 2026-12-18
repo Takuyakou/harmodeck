@@ -1124,7 +1124,7 @@ export function TextProgressionCapturePanel({
             onChange={chooseKeyChoice} />
           <div className="lv-text-toolbar-bpm">
             <BpmScrubField idPrefix="text-progression-bpm" inputTestId="text-progression-bpm"
-              label="BPM" labelStyle={{ fontSize: 11, fontWeight: 400, color: "#7f90aa" }}
+              label="BPM" labelStyle={{ fontSize: 11, fontWeight: 400, color: "var(--lv-text-muted)" }}
               disabled={disabled} emptyWhenUnset={explicitBpm === undefined}
               unsetPlaceholder={String(globalBpm)}
               dragLabel={"ドラッグ・ホイールで変える"}
@@ -1317,7 +1317,7 @@ export function TextProgressionCapturePanel({
                 </span>
               ) : null}
               {batch.skippedNoCode > 0 ? (
-                <span data-testid="text-batch-skipped" style={{ fontSize: 12, color: "#7f90aa", whiteSpace: "nowrap" }}>
+                <span data-testid="text-batch-skipped" style={{ fontSize: 12, color: "var(--lv-text-muted)", whiteSpace: "nowrap" }}>
                   {`コードが無いので飛ばしました ${batch.skippedNoCode} 件`}
                 </span>
               ) : null}

@@ -24,12 +24,8 @@ test("R6 Home: actual saved records, compact liner and accessible detail control
     const x = (await resume.boundingBox())!;
     expect(x.width).toBeGreaterThan(55);
     await assertNoHorizontalOverflow(page);
-    const recent=page.locator(".lv-home-recent-fold > summary");
-    await recent.focus();
-    await recent.press("Enter");
-    await expect(page.getByTestId("home-recent-row").first()).toBeVisible();
-    await recent.press("Enter");
-    await expect(page.getByTestId("home-recent-row").first()).toBeHidden();
+    // The 最近入れた進行の詳細 fold is gone from the liner; キーで聴く opens its dialog.
+    await expect(page.getByText("最近入れた進行の詳細")).toHaveCount(0);
     await liner.getByRole("button",{name:"キーで聴く",exact:true}).click();
     await expect(page.getByTestId("home-drawer-keys")).toBeVisible();
     await page.keyboard.press("Escape");

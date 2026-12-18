@@ -15,7 +15,7 @@ const SHORTCUTS: Readonly<Record<BassPracticeMode, readonly Shortcut[]>> = {
   rhythm: [LISTEN, RECORD, STOP, ["N", "次のリズム"], HINT, RATE],
   "root-motion": [LISTEN, RECORD, STOP, ["N", "次の動き"], HINT, RATE],
   bassline: [["Space", "聴く・お手本"], RECORD, STOP, ["N", "記録して次へ"], HINT],
-  midi: [LISTEN, ["R", "録って弾く・もう一度"], STOP, ["N", "次の区間"]],
+  midi: [["Space", "練習開始・停止"], ["L", "お手本を聴く・止める"], ["← →", "前後の区間"], ["R", "録って弾く・もう一度"], STOP, ["N", "次の区間"]],
 };
 
 export function BassKeyboardHelp({ mode }: { readonly mode: BassPracticeMode }) {

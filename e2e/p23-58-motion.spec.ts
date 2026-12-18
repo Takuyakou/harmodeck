@@ -127,7 +127,7 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     }
   });
 
-  test("A6/A7: CaptureEntry dragenter copy and GlobalBpmField wheel roll", async ({ page }) => {
+  test("A6/A7: CaptureEntry drop sleeve and GlobalBpmField wheel roll", async ({ page }) => {
     await openApp(page);
     await openCapture(page);
     const zone = page.getByTestId("capture-entry-zone");
@@ -138,9 +138,13 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
       dt.items.add(new File([new Uint8Array([1, 2, 3])], "demo.mid", { type: "audio/midi" }));
       zoneEl.dispatchEvent(new DragEvent("dragenter", { bubbles: true, cancelable: true, dataTransfer: dt }));
     });
-    await expect(zone).toContainText("放すと読み込みます");
-    await expect(zone).toContainText(".mid ・ .midi");
+    const sleeve = page.locator('[data-sleeve="open"]');
+    await expect(sleeve.getByRole("status", { name: "ここにドロップ" })).toBeVisible();
+    await expect(zone).toContainText(".mid / .midi");
     await captureReportShot(page, "p23-58-assets/a6-drop-over.png");
+
+    await zone.dispatchEvent("dragleave");
+    await expect(sleeve).toHaveCount(0);
 
     // A7: wheel on GlobalBpmField triggers data-roll="up"
     const bpmVal = page.getByTestId("global-bpm-value");
@@ -424,28 +428,10 @@ test.describe("P23-58 finishing: micro-interactions, carryover fixes, and polish
     console.log("E2_VL_RESUME:", JSON.stringify(vlResume));
     await captureReportShot(page, "p23-58-assets/e2-resume-vl.png");
 
-    // E2 Chord Dojo resume band + B11 (2-5-1 Master, Jazz Progressions, Drill)
+    // The standard card now carries Dojo history. Only VL and BP have the shared resume button.
     await openDojo(page, "midi");
-    await expect(page.getByTestId("home-resume")).toBeVisible();
-    const cdResume = await page.evaluate(() => {
-      const band = document.querySelector('[data-testid="home-resume"]')!;
-      const mark = band.querySelector(".lv-resume-band-mark")!;
-      const title = band.querySelector(".lv-resume-band-title")!;
-      const btn = band.querySelector('[data-testid="home-resume-go"], .dojo-home-p20-primary')!;
-      return {
-        bandH: Math.round(band.getBoundingClientRect().height),
-        markW: Math.round(mark.getBoundingClientRect().width),
-        markH: Math.round(mark.getBoundingClientRect().height),
-        titleFont: parseFloat(getComputedStyle(title).fontSize),
-        btnH: Math.round(btn.getBoundingClientRect().height),
-      };
-    });
-    console.log("E2_CD_RESUME:", JSON.stringify(cdResume));
-    expect(cdResume.bandH).toBeGreaterThan(vlResume.bandH);
-    expect(cdResume.markW).toBe(0);
-    expect(cdResume.markH).toBe(0);
-    expect(cdResume.titleFont).toBeGreaterThanOrEqual(13);
-    // The CD band in this flow may show the empty-state button; compare the shared Enter with the BP one.
+    await expect(page.getByTestId("home-standard-last")).toBeVisible();
+    await expect(page.getByTestId("home-resume")).toHaveCount(0);
     expect(Math.abs(vlResume.btnH - bpResume.btnH)).toBeLessThanOrEqual(1);
     await captureReportShot(page, "p23-58-assets/e2-resume-cd.png");
 

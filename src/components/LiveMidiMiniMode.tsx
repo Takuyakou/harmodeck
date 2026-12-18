@@ -1,4 +1,4 @@
-import { ArrowLeft, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowLeft, Piano, RefreshCw, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { playbackController, type PlayingSource } from "../audio/playbackController";
@@ -212,6 +212,7 @@ export function LiveMidiMiniMode({
         </Button>
         <label className="lv-live-mini-device" data-status={status} data-midi-kind={connection.kind}>
           <span className="lv-live-mini-dot" aria-hidden="true" />
+          <Piano className="lv-live-mini-device-icon" size={16} aria-hidden="true" />
           <span className="sr-only">{copy.chooseDevice}</span>
           <Select
             wrapperClassName="min-w-0 flex-1"

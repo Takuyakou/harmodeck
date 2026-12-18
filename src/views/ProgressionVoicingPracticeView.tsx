@@ -56,7 +56,7 @@ import {
   type VoicingLoopVaultCandidate,
 } from "../domain/progressionVoicingPractice";
 import { cancelVoicingLoopRangePending, emptyVoicingLoopRangeSelection, rangeBeatBounds,
-  rangeContainsCard, selectVoicingLoopRangeCard, type VoicingLoopRangeSelection } from "../domain/progressionVoicingPractice/rangeLoop";
+  rangeContainsCard, rangeOfBars, selectVoicingLoopRangeCard, type VoicingLoopRangeSelection } from "../domain/progressionVoicingPractice/rangeLoop";
 import { chordIndexAtTimelineBeat, timelineBeatAtPointer } from "../domain/progressionVoicingPractice/timelineNavigation";
 import { clampTimelineScale, compactTimelineCard, remainingBeatsLabel, timelinePixelsPerBeat as pixelsPerBeatForTimeline } from "../domain/progressionVoicingPractice/timelineLayout";
 import type {
@@ -338,6 +338,12 @@ const SHORTCUT_ROWS: readonly (readonly [string, string])[] = [
   ["Shift + 右クリック", "そのコード 1 つだけを範囲にする"],
 ];
 const SHORTCUT_FOOTER = "文字を入れる欄にいる時と、運指の編集・まとめて変える窓が開いている時は、キー操作は効きません。";
+
+/**
+ * v5.1: the bars chosen in the picker, handed to the practice of that progression. Module-level because choosing a
+ * progression can remount this view (a ref would be lost); it is consumed by the first matching source.
+ */
+let pendingPickerBars: { readonly identity: string; readonly start: number; readonly end: number } | undefined;
 
 // The device list refreshes every two seconds. Only a changed connection or audio
 // state needs to reach the practice screen; the MIDI subscription itself stays live.
@@ -800,6 +806,16 @@ const VoicingPracticeStage = memo(function VoicingPracticeStage({
       : state);
   }, [sourceIdentity, sourceSnapshot]);
 
+  // v5.1: the picker's chosen bars become this session's range once the chosen progression's cards are ready
+  // (after the reset above). Session-only, like a range chosen on the cards.
+  useEffect(() => {
+    const pending = pendingPickerBars;
+    if (!pending || !snapshot || pending.identity !== sourceIdentity) return;
+    pendingPickerBars = undefined;
+    const active = rangeOfBars(snapshot.events, snapshot.meter.numerator, pending.start, pending.end);
+    if (active) setRangeSelection(Object.freeze({ active }));
+  }, [snapshot, sourceIdentity]);
+
   useEffect(() => {
     if (!plan || !snapshot) return;
     const state = clockStateRef.current;
@@ -1202,8 +1218,13 @@ const VoicingPracticeStage = memo(function VoicingPracticeStage({
     setOctaveChoice({ sourceIdentity, value });
   }
 
-  function chooseProgression(candidate: VoicingLoopVaultCandidate) {
-    if (!onSelectProgression(candidate.sourceReference)) return;
+  function chooseProgression(candidate: VoicingLoopVaultCandidate, bars?: { readonly start: number; readonly end: number }) {
+    const { ideaId, blockId } = candidate.sourceReference;
+    pendingPickerBars = bars ? { identity: `${ideaId}:${blockId}`, ...bars } : undefined;
+    if (!onSelectProgression(candidate.sourceReference)) {
+      pendingPickerBars = undefined;
+      return;
+    }
     setRecentReferences(loadRecentVoicingLoopProgressions());
   }
 

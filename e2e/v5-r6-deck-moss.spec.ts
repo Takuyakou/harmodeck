@@ -22,7 +22,8 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 640 
     await openDeck(page);
     const row = page.locator(".lv-vault-row").first();
     const preview = page.getByTestId("vault-preview");
-    await expect(row).toHaveCSS("background-color", "rgb(34, 41, 38)");
+    // v5.1: rows lie on the page (transparent) and only the chosen one is lit; the detail keeps its surface.
+    await expect(row).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await expect(preview).toHaveCSS("background-color", "rgb(28, 35, 32)");
     const colors = new Set<string>();
     for (const fn of ["T", "SD", "D"]) {

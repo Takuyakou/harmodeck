@@ -155,6 +155,16 @@ export function PreAnalysisPianoRoll({
   const lineDragRef = useRef<{ pointerId: number; voiceId: string }>();
   const [skin, setSkin] = useState(() => typeof document === "undefined" ? undefined : document.documentElement.dataset.appSkin);
   const paper = skin === "paper";
+  const darkPlot = useMemo(() => {
+    if (skin !== "mono" && skin !== "rose") return undefined;
+    const style = getComputedStyle(document.documentElement);
+    const color = (name: string) => style.getPropertyValue("--lv-" + name).trim();
+    return {
+      base: color("bg"), keys: color("bg-subtle"), black: color("bg"), white: color("library-panel"),
+      bar: color("border-strong"), beat: color("line"), label: color("text-secondary"),
+      number: color("text-secondary"), split: color("bg-subtle"),
+    };
+  }, [skin]);
   useEffect(() => {
     const root = canvasRef.current?.ownerDocument.documentElement;
     if (!root) return undefined;
@@ -254,12 +264,12 @@ export function PreAnalysisPianoRoll({
       multipliers,
       splits,
       paper,
-      moss: skin === "moss",
+      darkPlot,
     }, hitAreasRef);
   }, [
     layout,
     paper,
-    skin,
+    darkPlot,
     multipliers,
     splits,
     pixelsPerBeat,
@@ -421,7 +431,7 @@ export interface PianoRollDrawOptions {
   viewportStartBeat: number;
   multipliers?: ReadonlyMap<PreAnalysisNote, number>;
   paper?: boolean;
-  moss?: boolean;
+  darkPlot?: Record<"base" | "keys" | "black" | "white" | "bar" | "beat" | "label" | "number" | "split", string>;
   splits?: Readonly<Record<string, { melodyFrom: number }>>;
 }
 
@@ -467,12 +477,10 @@ export function drawPianoRoll(
   const voiceById = new Map(session.voices.map((voice) => [voice.id, voice]));
   const anySolo = session.voices.some((voice) => voice.solo);
 
-  // Only the plot surface follows Moss; note roles, selection and the playhead remain data colours.
+  // Only the plot surface follows the skin; note roles, selection and the playhead remain data colours.
   const plot = paper
     ? { base: "#efebe2", keys: "#e5dfd4", black: "#eee8dc", white: "#faf7ef", bar: "#a29887", beat: "#d5cdbf", label: "#655c51", number: "#655c51", split: "#faf7ef" }
-    : options.moss
-      ? { base: "#1c2320", keys: "#1a201d", black: "#1c2320", white: "#222926", bar: "#68776e", beat: "#39443e", label: "#b8c3ba", number: "#b8c3ba", split: "#1a201d" }
-      : { base: "#0a111b", keys: "#111a27", black: "#0d1521", white: "#101b29", bar: "#50627a", beat: "#26364a", label: "#8da2bd", number: "#a8b8cc", split: "#0b1118" };
+    : options.darkPlot ?? { base: "#1c2320", keys: "#1a201d", black: "#1c2320", white: "#222926", bar: "#68776e", beat: "#39443e", label: "#b8c3ba", number: "#b8c3ba", split: "#1a201d" };
   const melodyColor = paper ? "#20576d" : ROLE_COLOR.melody;
   const paperRole = { chord: "#76531c", bass: "#524290", melody: melodyColor, off: "#776f64" };
   context.clearRect(0, 0, width, contentHeight);

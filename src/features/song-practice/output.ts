@@ -92,17 +92,22 @@ export class SongOutput implements Output {
       this.keys.delete(k);
     }
   }
+  private lastClickAt=-Infinity;
   click(accent:boolean, delay:number) {
     const click=this.clickVoice??=new Tone.Synth({volume:-18,envelope:{attack:.001,decay:.04,sustain:0,release:.01},
       oscillator:{type:"sine"}}).connect(getAppBus());
     const t=immediateAudioTime();
-    click.triggerAttackRelease(accent?1350:860,.04,t+Math.max(0,delay-audibleDelaySecondsFor(t)));
+    // V5.0.1 review D2-H02: one monophonic voice throws on a start time that is not later than the last.
+    const at=Math.max(t+Math.max(0,delay-audibleDelaySecondsFor(t)),this.lastClickAt+.001);
+    this.lastClickAt=at;
+    click.triggerAttackRelease(accent?1350:860,.04,at);
   }
   stop() {
     this.generation++;
     this.clickVoice?.dispose();
     this.clickVoice=undefined;
-    for(const voice of this.active) voice.stop();
+    // V5.0.1 review D2-M01: one voice that never started must not leave the others sounding.
+    for(const voice of this.active){try{voice.stop();}catch{/* never started */}}
     this.active.clear();
     this.keys.clear();
     this.keyTokens.clear();

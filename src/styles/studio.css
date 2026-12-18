@@ -130,7 +130,7 @@
 :root .cd .cd-lane-bar { border-radius:0; border-inline:none; background:var(--lv-bg-subtle); }
 
 @media(min-width:720px) and (max-width:900px) {
-  :root .lv-app-header:has(~ * .p29-master) .lv-app-header-home { padding-inline:0; gap:0; }
+  :root .lv-app-header:has(~ * .p29-master) .lv-app-header-home { padding-right:0; gap:0; }
   :root .lv-app-header:has(~ * .p29-master) .lv-app-header-home-chevron { width:12px; }
 }
 :root .dojo .dojo-practice[data-practice-layout=stacked] [data-r6-card-strip] > button .dojo-endless-chord {

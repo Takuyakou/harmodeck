@@ -33,8 +33,9 @@ afterEach(async () => {
 
 it.each([
   { entry: "home-saved", empty: ".dojo-saved-empty", message: "自分の進行はまだありません。" },
-  { entry: "home-wanted", empty: ".dojo-registered-empty", message: "登録した音はまだありません。" },
-])("opens the real empty Deck from Dojo $entry without saving practice or seeding Deck", async ({ entry, empty, message }) => {
+  // v5.1: 登録した音 left the home; it opens from 自分の進行 (also when there is no progression).
+  { entry: "home-saved", via: '[data-testid="saved-open-registered"]', empty: ".dojo-registered-empty", message: "登録した音はまだありません。" },
+])("opens the real empty Deck from Dojo $entry $via without saving practice or seeding Deck", async ({ entry, via, empty, message }: { entry: string; via?: string; empty: string; message: string }) => {
   const host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -58,6 +59,7 @@ it.each([
   const before = defaultVaultStore.getState().ideas;
   expect(before).toHaveLength(0);
   await press(entryButton);
+  if (via) await press(host.querySelector<HTMLButtonElement>(via));
   const action = host.querySelector<HTMLButtonElement>(`${empty} button`);
   expect(action?.textContent).toBe("Deck を開く");
   expect(host.querySelector(empty)?.textContent).toContain(message);

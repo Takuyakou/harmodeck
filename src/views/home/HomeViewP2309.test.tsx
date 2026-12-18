@@ -112,6 +112,11 @@ const buttonNamed = (scope: Element, text: string) => {
   return found;
 };
 const click = (element: Element) => act(async () => (element as HTMLElement).click());
+/** 「キーで聴く」 is the shelf link that opens the key dialog (the drawer and its tabs are gone); the dialog sits on document.body. */
+const openKeys = async (container: Element) => {
+  await click(buttonNamed(container.querySelector("[aria-label='レコード棚']")!, "キーで聴く"));
+  return document.querySelector<HTMLElement>("[role='dialog'] [data-testid='home-drawer-keys']")!;
+};
 
 function seedOpens(opens: { id: string; via?: string; at: Date }[]) {
   window.localStorage.setItem(PRACTICE_OPENS_KEY, JSON.stringify({
@@ -130,8 +135,9 @@ describe("R6 Needle Drop Home", () => {
     expect(liner.querySelector("[aria-label='続きから']")).not.toBeNull();
     expect(liner.querySelector("[aria-label='練習']")).not.toBeNull();
     expect(liner.querySelector("[aria-label='レコード棚'] button[data-side]")).not.toBeNull();
-    expect(liner.querySelector("[aria-label='最近入れた進行']")).not.toBeNull();
-    expect(liner.querySelector(".lv-home-drawer-fold [aria-label='自分の引き出し']")).not.toBeNull();
+    // The liner no longer folds 最近入れた進行の詳細 or the 自分の引き出し drawer (よく開く); the shelf is the record list.
+    expect(liner.querySelector("[aria-label='最近入れた進行']")).toBeNull();
+    expect(liner.querySelector("[aria-label='自分の引き出し']")).toBeNull();
   });
 
   it("uses the first-record cover without losing the actual capture entry points", async () => {
@@ -197,12 +203,12 @@ describe("P23-09 今日のループ (T1–T4)", () => {
     expect(openProgression).toHaveBeenCalledWith("idea-a", "a");
   });
 
-  it("T3: 「MIDI を DAW へ」 sits in 今日のループ only while the export is enabled; N4: never in 最近入れた進行", async () => {
+  it("T3: 「MIDI を DAW へ」 sits in 今日のループ only while the export is enabled; N4: nowhere else on the Home", async () => {
     const shown = await renderHome(eight());
     const control = section(shown, "今日のループ").querySelector("[data-midi-export-control]");
     expect(control?.textContent).toContain("MIDI を DAW へ");
     expect(control?.querySelector("button")?.getAttribute("aria-label")).toBe("このコード進行をMIDIとして保存。ドラッグするとDAWへ追加できます。");
-    expect(section(shown, "最近入れた進行").querySelector("[data-midi-export-control]")).toBeNull();
+    // The 最近入れた進行 list is gone from the Home; the single control below still keeps the export out of every other place.
     expect(shown.querySelectorAll("[data-midi-export-control]")).toHaveLength(1);
     await act(async () => roots.splice(0).forEach((root) => root.unmount()));
     window.localStorage.setItem(MIDI_EXPORT_FEATURE_STORAGE_KEY, "false");
@@ -222,35 +228,8 @@ describe("P23-09 続きから (R2)", () => {
   });
 });
 
-describe("P23-09 最近入れた進行 (N1–N3)", () => {
-  it("N1: three rows with where each came from", async () => {
-    const ideas = ideasOf(
-      block("midi", ["C"], {}, 9),
-      block("text", ["C"], { textSource: { schemaVersion: 1, originalText: "C", normalizedText: "C" } as never }, 8),
-      block("live", ["C"], { origin: "live-midi" } as Partial<SavedProgressionBlock>, 7),
-      block("x", ["C"], {}, 6),
-      block("y", ["C"], {}, 5),
-    );
-    const container = await renderHome(ideas);
-    const rows = [...section(container, "最近入れた進行").querySelectorAll("[data-testid='home-recent-row']")];
-    expect(rows).toHaveLength(3);
-    expect(rows.map((row) => row.querySelector(".lv-home-src-mark")?.textContent)).toEqual(["MIDI", "テキスト", "Live MIDI"]);
-  });
-
-  it("N2/C7: a small chord plays and the row does not open", async () => {
-    const toggle = vi.spyOn(playbackController, "toggle").mockResolvedValue();
-    const openProgression = vi.fn();
-    const container = await renderHome(eight(), { openProgression });
-    const row = section(container, "最近入れた進行").querySelector("[data-testid='home-recent-row']")!;
-    const chip = row.querySelector<HTMLButtonElement>(".lv-home-recent-chip")!;
-    expect(chip.getAttribute("aria-label")).toBe("試聴: Dm7");
-    await click(chip);
-    expect(toggle).toHaveBeenCalledWith(expect.objectContaining({ kind: "home" }), expect.objectContaining({ type: "chord", sound: "piano", explicitMidiNotes: expect.any(Array) }));
-    expect(openProgression).not.toHaveBeenCalled();
-    await click(row);
-    expect(openProgression).toHaveBeenCalledWith("idea-p8", "p8");
-  });
-
+// The Home's 最近入れた進行 list (N1/N2: source marks, small chords, row opens) is gone; only C7 for 今日のループ remains.
+describe("P23-09 chord preview (C7)", () => {
   it("C7: a 今日のループ chord plays and does not open the progression page", async () => {
     const toggle = vi.spyOn(playbackController, "toggle").mockResolvedValue();
     const openProgression = vi.fn();
@@ -261,26 +240,7 @@ describe("P23-09 最近入れた進行 (N1–N3)", () => {
   });
 });
 
-describe("P23-09 取り込む (I1/I2)", () => {
-  it("I1/I2: the MIDI box says 取り込む; the text box shows Dm7 | G7 | Cmaj7 → three coloured boxes", async () => {
-    const openCapture = vi.fn();
-    const container = await renderHome(eight(), { openCapture });
-    const panel = section(container, "取り込む");
-    const midi = panel.querySelector<HTMLButtonElement>(".lv-home-drop")!;
-    expect(midi.textContent).toContain("取り込むを開いてファイルを選ぶ");
-    expect(midi.textContent).not.toContain("コード採集");
-    const text = panel.querySelector<HTMLButtonElement>(".lv-home-row-button")!;
-    expect(text.querySelector(".lv-home-text-icon svg")).not.toBeNull();
-    expect(text.querySelector(".lv-home-text-src")?.textContent).toBe("Dm7 | G7 | Cmaj7");
-    expect([...text.querySelectorAll(".lv-home-text-chips > span")].map((item) => [item.textContent, item.getAttribute("data-fn")]))
-      .toEqual([["Dm7", "SD"], ["G7", "D"], ["Cmaj7", "T"]]);
-    await click(text);
-    expect(openCapture).toHaveBeenLastCalledWith("text");
-    await click(midi);
-    expect(openCapture).toHaveBeenLastCalledWith("midi");
-  });
-});
-
+// Home no longer has the 取り込む row (I1/I2); import is reached from the nav and the shelf's ＋取り込む.
 describe("P23-09 練習 (P1–P3)", () => {
   it("P1/C5: a Voicing Loop open 3 days ago marks only the 4th of the 7 days", async () => {
     const ideas = eight();
@@ -320,37 +280,9 @@ describe("P23-09 練習 (P1–P3)", () => {
   });
 });
 
-describe("P23-09 自分の引き出し (D1–D6)", () => {
-  it("D1/D2/C4: よく開く first; 3, 2 and 1 opens give three rows in that order with the counts, and a row opens the page", async () => {
-    const openProgression = vi.fn();
-    const day = (offset: number) => new Date(2026, 10, 13 - offset, 10);
-    seedOpens([
-      { id: "p2", at: day(1) }, { id: "p5", at: day(1) }, { id: "p5", at: day(2), via: "chord-dojo" },
-      { id: "p7", at: day(0) }, { id: "p7", at: day(3) }, { id: "p7", at: day(4), via: "chord-dojo" },
-    ]);
-    const container = await renderHome(eight(), { openProgression });
-    const drawer = section(container, "自分の引き出し");
-    expect(drawer.querySelector("[role='radio'][aria-checked='true']")?.textContent).toBe("よく開く");
-    const rows = [...drawer.querySelectorAll("[data-testid='home-top-opened-row']")];
-    expect(rows.map((row) => row.querySelector(".truncate")?.textContent)).toEqual(["進行 p7", "進行 p5", "進行 p2"]);
-    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual(["3 回", "2 回", "1 回"]);
-    expect(rows[0]!.querySelector(".lv-home-rank-chords")?.textContent).toBe("Dm7G7Cmaj7A7");
-    await click(rows[1]!);
-    expect(openProgression).toHaveBeenCalledWith("idea-p5", "p5");
-  });
-
-  it("C4/D2: one opened progression is one row; nothing opened says 今週はまだ開いていません", async () => {
-    seedOpens([{ id: "p3", at: new Date(2026, 10, 12) }]);
-    const one = await renderHome(eight());
-    expect(one.querySelectorAll("[data-testid='home-top-opened-row']")).toHaveLength(1);
-    expect(one.textContent).not.toContain("今週はまだ開いていません");
-    await act(async () => roots.splice(0).forEach((root) => root.unmount()));
-    window.localStorage.clear();
-    const none = await renderHome(eight());
-    expect(none.querySelectorAll("[data-testid='home-top-opened-row']")).toHaveLength(0);
-    expect(section(none, "自分の引き出し").textContent).toContain("今週はまだ開いていません");
-  });
-
+// The 自分の引き出し drawer is gone: よく開く (D1/D2/C4) and its tab keys (C9) were removed, and the key wheel (D3–D6)
+// is reached through the shelf's 「キーで聴く」 dialog.
+describe("P23-09 キーで聴く (D3–D6)", () => {
   it("D3–D6/C6: C major 3 and A minor 1 open on C; minor then A shows one row", async () => {
     const ideas = ideasOf(
       block("c1", ["C"], {}, 1), block("c2", ["C"], {}, 2), block("c3", ["C"], {}, 3),
@@ -358,9 +290,7 @@ describe("P23-09 自分の引き出し (D1–D6)", () => {
       block("none", ["C"], { detectedKey: undefined }, 5),
     );
     const container = await renderHome(ideas);
-    const drawer = section(container, "自分の引き出し");
-    await click(buttonNamed(drawer, "キーで聴く"));
-    const keys = drawer.querySelector("[data-testid='home-drawer-keys']")!;
+    const keys = await openKeys(container);
     const wheel = [...keys.querySelectorAll("[data-key-slot]")];
     expect(wheel).toHaveLength(12);
     expect(wheel.map((item) => item.querySelector("text")?.textContent)).toEqual(["C", "G", "D", "A", "E", "B", "F♯", "D♭", "A♭", "E♭", "B♭", "F"]);
@@ -387,9 +317,8 @@ describe("P23-09 自分の引き出し (D1–D6)", () => {
   it("D3: denser for more; the chosen key is filled; Enter on a key chooses it; a key with none says so", async () => {
     const ideas = ideasOf(block("c1", ["C"], {}, 1), block("c2", ["C"], {}, 2), block("g1", ["G"], { detectedKey: "G major" }, 3));
     const container = await renderHome(ideas);
-    await click(buttonNamed(section(container, "自分の引き出し"), "キーで聴く"));
-    const keys = container.querySelector("[data-testid='home-drawer-keys']")!;
-    const slot = (index: number) => keys.querySelector<SVGGElement>(`[data-key-slot='${index}']`)!;
+    const keys = await openKeys(container);
+    const slot =(index: number) => keys.querySelector<SVGGElement>(`[data-key-slot='${index}']`)!;
     expect(slot(0).getAttribute("data-selected")).toBe("true");
     expect(slot(0).querySelector("path")?.getAttribute("style")).toBeNull();
     expect(fillColor(slot(1).querySelector("path")?.getAttribute("style"))).toEqual({ r: 66, g: 216, b: 198, alpha: 0.51 });
@@ -407,8 +336,7 @@ describe("P23-09 自分の引き出し (D1–D6)", () => {
     const toggle = vi.spyOn(playbackController, "toggle").mockResolvedValue();
     const openVault = vi.fn();
     const container = await renderHome(eight(), { openVault });
-    await click(buttonNamed(section(container, "自分の引き出し"), "キーで聴く"));
-    const keys = container.querySelector("[data-testid='home-drawer-keys']")!;
+    const keys = await openKeys(container);
     expect(keys.querySelector("[data-testid='home-key-count']")?.textContent).toBe("C メジャーの進行 ・ 8 件");
     expect(keys.querySelectorAll(".lv-home-key-row")).toHaveLength(3);
     await click(keys.querySelector(".lv-home-key-row")!);
@@ -417,26 +345,32 @@ describe("P23-09 自分の引き出し (D1–D6)", () => {
     expect(openVault).toHaveBeenCalledOnce();
   });
 
-  it("C9: the drawer tabs switch with ← →", async () => {
+  it("the キーで聴く dialog comes in with the shared motion and goes on a backdrop click", async () => {
     const container = await renderHome(eight());
-    const drawer = section(container, "自分の引き出し");
-    const opened = buttonNamed(drawer, "よく開く");
-    await act(async () => opened.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
-    expect(drawer.querySelector("[data-testid='home-drawer-keys']")).not.toBeNull();
-    expect(document.activeElement?.textContent).toBe("キーで聴く");
-    await act(async () => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
-    expect(drawer.querySelector("[data-testid='home-drawer-opened']")).not.toBeNull();
+    const shelf = container.querySelector("[aria-label='レコード棚']")!;
+    const transpose = buttonNamed(shelf, "移調");
+    expect(buttonNamed(shelf, "キーで聴く").getAttribute("aria-haspopup")).toBe("dialog");
+    await openKeys(container);
+    const dialog = document.querySelector<HTMLElement>("[role='dialog'][aria-labelledby='home-key-dialog-title']")!;
+    expect(dialog.querySelector("#home-key-dialog-title")?.textContent).toBe("キーで聴く");
+    expect(transpose.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => { vi.advanceTimersByTime(50); });
+    expect(dialog.getAttribute("data-presence")).toBe("shown");
+    const backdrop = dialog.closest<HTMLElement>("[data-modal-backdrop]")!;
+    await act(async () => backdrop.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    expect(dialog.getAttribute("data-presence")).toBe("exit");
+    expect(transpose.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => { vi.advanceTimersByTime(120 + 80); });
+    expect(document.querySelector("[role='dialog']")).toBeNull();
   });
 });
 
 describe("P23-09 one progression (C3)", () => {
-  it("C3: 今日のループ is that one, one recent row, 今週はまだ開いていません, only its key is dense", async () => {
+  // The recent row and the よく開く empty line are gone from the Home; the key wheel is reached through the dialog.
+  it("C3: 今日のループ is that one, only its key is dense", async () => {
     const container = await renderHome(ideasOf(block("solo", ["Dm7", "G7"], { detectedKey: "D minor" })));
     expect(section(container, "今日のループ").getAttribute("data-progression-id")).toBe("idea-solo:solo");
-    expect(container.querySelectorAll("[data-testid='home-recent-row']")).toHaveLength(1);
-    expect(section(container, "自分の引き出し").textContent).toContain("今週はまだ開いていません");
-    await click(buttonNamed(section(container, "自分の引き出し"), "キーで聴く"));
-    const keys = container.querySelector("[data-testid='home-drawer-keys']")!;
+    const keys = await openKeys(container);
     const dense = [...keys.querySelectorAll("[data-key-slot]")].filter((item) => item.getAttribute("data-count") !== "0");
     expect(dense.map((item) => item.querySelector("text")?.textContent)).toEqual(["D"]);
     expect(dense[0]!.getAttribute("data-selected")).toBe("true");
@@ -444,73 +378,22 @@ describe("P23-09 one progression (C3)", () => {
   });
 });
 
-/** A `matchMedia` that answers `(min-height: 960px)` and can be moved, as a resize would. */
-function stubTallViewport(initial: boolean) {
-  const listeners = new Set<(event: { matches: boolean }) => void>();
-  const query = {
-    matches: initial,
-    media: "(min-height: 960px)",
-    onchange: null,
-    addEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => { listeners.add(listener); },
-    removeEventListener: (_type: string, listener: (event: { matches: boolean }) => void) => { listeners.delete(listener); },
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  };
-  Object.defineProperty(window, "matchMedia", { configurable: true, writable: true, value: vi.fn(() => query) });
-  return {
-    resize(matches: boolean) {
-      query.matches = matches;
-      for (const listener of listeners) listener({ matches });
-    },
-    restore() {
-      listeners.clear();
-      Reflect.deleteProperty(window, "matchMedia");
-    },
-  };
-}
-
-const recentRows = (container: Element) => container.querySelectorAll("[data-testid='home-recent-row']");
-
-describe("V411-01 S1: 大画面の 4 件表示と再生／停止の見た目", () => {
-  it("§1-1: 959 → 960 → 959px shows 3 → 4 → 3 rows without remounting the Home", async () => {
-    const viewport = stubTallViewport(false);
-    try {
-      const container = await renderHome(eight());
-      expect(recentRows(container)).toHaveLength(3);
-      await act(async () => viewport.resize(true));
-      expect(recentRows(container)).toHaveLength(4);
-      // The newest four, in the same newest-first order.
-      expect([...recentRows(container)].map((row) => row.querySelector(".lv-home-recent-name span")?.textContent))
-        .toEqual(["進行 p8", "進行 p7", "進行 p6", "進行 p5"]);
-      await act(async () => viewport.resize(false));
-      expect(recentRows(container)).toHaveLength(3);
-    } finally {
-      viewport.restore();
-    }
-  });
-
-  it("R6: the record has no tooltip; recent play keeps the shared hover chip and accessible name", async () => {
+// §1-1 (3 or 4 最近入れた進行 rows by window height) went with the Home's 最近入れた進行 list.
+describe("V411-01 S1: 再生／停止の見た目", () => {
+  // The recent row's round play button went with the 最近入れた進行 list; the record, 続きから and key rows remain.
+  it("R6: the record has no tooltip; buttons with words and the key rows have no native title", async () => {
     const container = await renderHome(eight());
     const loopPlay = section(container, "今日のループ").querySelector<HTMLElement>(".lv-home-loop-play")!;
-    const roundPlay = section(container, "最近入れた進行").querySelector<HTMLElement>(".lv-home-round-play")!;
     expect(loopPlay.hasAttribute("title")).toBe(false);
     expect(loopPlay.querySelector(".lv-tip")).toBeNull();
     expect(loopPlay.getAttribute("aria-label")).toBe("今日のループを再生");
     expect(loopPlay.querySelector(".lv-home-vinyl-face")?.getAttribute("aria-hidden")).toBe("true");
     expect(loopPlay.querySelector(".lv-home-key-play svg")?.getAttribute("fill")).toBe("currentColor");
-    expect(roundPlay.hasAttribute("title")).toBe(false);
-    expect(roundPlay.classList.contains("lv-tip-host")).toBe(true);
-    expect(roundPlay.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe(roundPlay.getAttribute("aria-label"));
-    expect(roundPlay.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
     // Buttons with words drop the native title instead of gaining a chip.
     const continuePlay = section(container, "続きから").querySelector<HTMLElement>(".lv-button-neutral")!;
     expect(continuePlay.hasAttribute("title")).toBe(false);
     expect(continuePlay.querySelector(".lv-tip")).toBeNull();
-    const keyRow = (await (async () => {
-      await click(buttonNamed(section(container, "自分の引き出し"), "キーで聴く"));
-      return container.querySelector<HTMLElement>(".lv-home-key-row")!;
-    })());
+    const keyRow = (await openKeys(container)).querySelector<HTMLElement>(".lv-home-key-row")!;
     expect(keyRow.hasAttribute("title")).toBe(false);
     expect(keyRow.querySelector("svg")?.getAttribute("fill")).toBe("currentColor");
   });

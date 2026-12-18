@@ -61,7 +61,7 @@ export function WarmupChecklistDialog({ kind, title, countLabel, summary, detail
       </ul>
       <div className="cof-complete-actions">
         <button type="button" data-testid="warmup-again" onClick={onAgain}>もう 1 周</button>
-        <button type="button" className="cof-complete-back" ref={primary} data-testid="warmup-back" onClick={onNext}>和声ラボへ戻る</button>
+        <button type="button" className="cof-complete-back" ref={primary} data-testid="warmup-back" onClick={onNext}>Chord Dojo へ戻る</button>
       </div>
     </Modal>
   );

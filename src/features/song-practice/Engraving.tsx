@@ -38,15 +38,15 @@ function useSize(layout?:string) {
  },[layout]);
  return {ref,...size};
 }
-function MeterDigit({x,y,value}:{x:number;y:number;value:number}){
+export function MeterDigit({x,y,value}:{x:number;y:number;value:number}){
  if(value!==4)return <text x={x} y={y-2}>{value}</text>
  return <path transform={'translate('+(x-9)+' '+(y-22)+')'} fillRule="evenodd" d="M10 0H15V13H18V16H15V19L17 20V21H7V20L10 19V16H0V13ZM10 4L3 13H10Z"/>
 }
-function Clef({bass}:{bass:boolean}){return <>
+export function Clef({bass}:{bass:boolean}){return <>
  {bass?<g fill="currentColor"><path d="M22 67C54 51 47 27 32 27C21 27 18 39 23 42C23 34 33 34 33 41C33 48 18 50 18 38C18 20 50 20 50 39C50 53 33 65 22 68Z"/><circle r="2.7" cx="56" cy="32"/><circle r="2.7" cx="56" cy="44"/></g>:<g fill="currentColor">
  <path fillRule="evenodd" d="M38 64C18 52 54 32 55 59C56 79 17 87 15 59C13 37 52 25 39 4C27 11 27 25 31 39L41 80C43 94 25 95 25 85C25 78 33 79 33 84C33 88 29 88 28 88C33 94 41 88 39 80L29 39Q22 13 38 2C61 25 15 45 20 65C24 81 52 77 50 60C49 43 27 52 38 64Z"/></g>}
 </>}
-function Sign({flat}:{flat:boolean}){return <>{flat?<path fillRule="evenodd" d="M0 -19 H2 V-3 Q12 -10 12 -2 Q12 3 0 8 Z M2 -1 V5 Q9 1 8 -3 Q7 -5 2 -1Z"/>:<path d="M1 -12h1.8v26H1zM8 -14h1.8v26H8zM-2 -5l15 -4v4L-2 -1zM-2 5l15 -4v4l-15 4z"/>}</>}
+export function Sign({flat}:{flat:boolean}){return <>{flat?<path fillRule="evenodd" d="M0 -19 H2 V-3 Q12 -10 12 -2 Q12 3 0 8 Z M2 -1 V5 Q9 1 8 -3 Q7 -5 2 -1Z"/>:<path d="M1 -12h1.8v26H1zM8 -14h1.8v26H8zM-2 -5l15 -4v4L-2 -1zM-2 5l15 -4v4l-15 4z"/>}</>}
 function GradeSign({x,y,type}:{x:number;y:number;type:Grade}){
  return <g transform={'translate('+x+' '+y+')'} className={'gradeSign '+type} aria-label={inkGrade[type]}>
  {type==='bad'?<path d="M-5 -5L5 5M5 -5L-5 5"/>:type==='ok'?<path d="M-6 0L-2 4L6 -5"/>:type==='miss'?<circle r="6" strokeDasharray="3 4"/>:<text textAnchor="middle" y="4">{type==='late'?'遅':'早'}</text>}</g>

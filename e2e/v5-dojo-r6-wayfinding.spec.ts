@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, openTextCapture } from "./helpers/app";
+import { openRegistered } from "./helpers/p12";
 import { displayChordLabel } from "../src/ui/chordText";
 
 const dojo = (page: Page) => page.locator('[data-nav="chord-dojo"]');
@@ -38,7 +39,7 @@ for (const [width, height] of [[1440, 900], [768, 640]] as const) {
     await save.click();
     await expect(page.getByTestId("nav-vault-count")).toHaveText("1");
     await dojo(page).click();
-    await page.getByRole("button", { name: "登録した音", exact: true }).click();
+    await openRegistered(page); // v5.1: 登録した音 opens from 自分の進行
     const list = page.getByRole("region", { name: "保存したボイシング" });
     const search = list.getByRole("searchbox", { name: "絞り込み" });
     const results = list.getByTestId("registered-results");
@@ -94,8 +95,8 @@ test("Saved and registered Dojo rows audition the stored music and choose the ac
   await expect(savedListen).toHaveAttribute("aria-pressed", "true");
   await savedListen.click();
   await expect(savedListen).toHaveAttribute("aria-pressed", "false");
-  await page.getByTestId("dojo-back").click();
-  await page.getByRole("button", { name: "登録した音", exact: true }).click();
+  // v5.1: 登録した音 opens from 自分の進行 itself (it left the home).
+  await page.getByTestId("saved-open-registered").click();
   const list = page.getByRole("region", { name: "保存したボイシング" });
   const first = list.locator("article").first();
   const exactNotes = first.getByRole("button", { name: /を試聴$/ });

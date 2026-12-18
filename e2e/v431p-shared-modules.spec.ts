@@ -66,21 +66,24 @@ test("V431p: the pre-analysis roll's line moves and its notes sound", async ({ p
   await page.getByTestId("pre-analysis-playback-toggle").click();
 });
 
-test("V431p: a recent row's ▶ sounds its chords", async ({ page }) => {
+// The Home's 最近入れた進行 rows are gone; the same ▶ (TimelinePlayButton) is a row of the shelf's キーで聴く dialog.
+test("V431p: a キーで聴く row's ▶ sounds its chords", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/?p104=normal");
-  const fold = page.locator(".lv-home-recent-fold");
-  if ((await fold.getAttribute("open")) === null) await fold.locator("summary").click();
-  const row = page.getByTestId("home-recent-row").first();
-  await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.locator('button[aria-label$="を試聴"]').first().click();
+  const keys = page.locator("[aria-label='レコード棚']").getByRole("button", { name: "キーで聴く", exact: true });
+  await expect(keys).toBeVisible({ timeout: 30_000 });
+  await keys.click();
+  // The dialog's row is the ▶ button itself.
+  const row = page.getByRole("dialog", { name: "キーで聴く" }).locator('.lv-home-key-row[aria-label$="を試聴"]').first();
+  await expect(row).toBeVisible();
+  await row.click();
   const levels: number[] = [];
   for (let index = 0; index < 12; index += 1) {
     levels.push(await audio(page, 300));
     await page.waitForTimeout(200);
   }
-  console.log(`V431P RECENT ${JSON.stringify({ levels })}`);
+  console.log(`V431P KEYROW ${JSON.stringify({ levels })}`);
   expect(levels.filter((level) => level > 0.004).length, "the row's chords are heard").toBeGreaterThanOrEqual(4);
 });
 

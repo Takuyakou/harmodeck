@@ -16,7 +16,8 @@ test("解析結果を保存し、Vaultで検索して詳細とDojoへ渡せる",
   const search = page.getByRole("textbox", { name: /検索/ });
   await search.fill("Midnight E2E");
   await expect(page.locator(".lv-vault-row").getByText(/Midnight E2E Progression/)).toBeVisible();
-  await expect(page.getByTestId("vault-facets").getByRole("status")).toContainText(/1件/i);
+  // v5.1: the count is in the list's foot (the facets moved into the 「絞り込み」 panel).
+  await expect(page.locator(".lv-vault-count")).toContainText(/1 \/ 1件|1件/i);
 
   const row = page.locator(".lv-vault-row").first();
   await expect(row).toBeVisible();
@@ -58,12 +59,11 @@ test("検索・絞り込み・並び替えを組み合わせられる", async ({
   await createSavedProgression(page, "Filter Target");
   await openVault(page);
 
-  // P23-10 V1: the facets are chips above the list; each opens its values.
+  // v5.1: the facets are sections of the 「絞り込み」 panel (were chips above the list, each opening its values).
   const filters = page.getByTestId("vault-facets");
   const facet = async (name: string) => {
-    const menu = page.getByRole("dialog", { name });
-    if (!(await menu.isVisible())) await filters.getByRole("button", { name: new RegExp(`^${name}`) }).click();
-    return menu;
+    if (!(await filters.isVisible())) await page.getByTestId("vault-filter-open").click();
+    return filters.getByRole("region", { name });
   };
   await page.getByRole("textbox", { name: /検索/ }).fill("Filter Target");
   await (await facet("長さ")).getByRole("button", { name: /〜4小節/ }).click();
@@ -75,7 +75,8 @@ test("検索・絞り込み・並び替えを組み合わせられる", async ({
   await expect(page.locator(".lv-vault-row")).toHaveCount(1);
   await expect((await facet("取り込み元")).getByRole("button", { name: /テキスト/ })).toBeDisabled();
   await expect((await facet("長さ")).getByRole("button", { name: /5〜8小節/ })).toBeDisabled();
-  await filters.getByRole("button", { name: "条件をリセット" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByTestId("vault-conditions").getByRole("button", { name: "条件をリセット" }).click();
   await expect(page.locator(".lv-vault-row")).toHaveCount(1);
 
   await page.getByRole("textbox", { name: /検索/ }).fill("6-4-5");
@@ -128,7 +129,8 @@ test("P8.9-09b Vault row chords are one band: length-wide frames, merged repeats
     // frame with ×3 (the original check of this stage).
     if (band.count >= 2) expect(band.first[1], `${width} merged`).toMatch(/^E♭add9\/G[^×]*×3/);
     expect(band.degrees, `${width} degrees`).toBe(band.count);
-    expect(band.more, `${width} more`).toMatch(/^\+\d+小節$/);
+    // v5.1: the row shows the first four chords and the rest as a count of chords (was +N小節).
+    expect(band.more, `${width} more`).toMatch(/^\+\d+$/);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   const chip = page.locator(".lv-vault-row").first().getByRole("button", { name: "Cm9 を試聴" });

@@ -356,3 +356,14 @@ describe("V433 FIX4 the batch layer drops comment lines and reads Markdown expor
     expect(split.blocks[0]!.text).toBe("| C | G |");
   });
 });
+
+describe("V5.0.1 review D5-H02 an over-limit batch block", () => {
+  it("is refused without the quadratic wide-alias pass", () => {
+    const text = "C7".repeat(EXTENDED_TEXT_LIMITS.maxInputCodeUnits);
+    const block = splitTextProgressionBlocks(text)!.blocks[0]!;
+    const started = performance.now();
+    const entry = parseTextBatchBlock(block, { beat: "4/4" });
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(entry.state).toBe("error");
+  });
+});

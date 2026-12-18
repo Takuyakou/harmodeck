@@ -4,7 +4,6 @@ import { openDojo, type MidiControl } from "./helpers/p12";
 
 async function open(page: Page, kind: "tt" | "lp" = "tt") {
   await openDojo(page);
-  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
   await enterWarmup(page, kind);
 }
 
@@ -16,9 +15,9 @@ async function enterWarmup(page: Page, kind: "tt" | "lp") {
   await expect(header.getByRole("button", { name: /10トライアドウォームアップ|24調ループ/ })).toHaveCount(0);
 }
 
-async function returnToMap(page: Page) {
+async function returnToHome(page: Page) {
   await page.getByTestId("dojo-back").click();
-  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+  await expect(page.getByTestId("dojo-daily")).toBeVisible();
 }
 
 async function advance(page: Page, offset = 0) {
@@ -42,13 +41,13 @@ test("both warm-ups put the keyboard at the same height and keep their controls 
       return Math.round(box!.y);
     };
     const y = await readLayout();
-    await returnToMap(page);
+    await returnToHome(page);
     await enterWarmup(page, "lp");
     await expect(page.locator(".lp-modenote")).toHaveText("まわす · 止まらずに次の調へ");
     await expect(page.getByTestId("loop24-view")).toBeVisible();
     expect(await readLayout()).toBe(y);
     await expect(page.locator(".lp-contour polyline")).toHaveCount(8);
-    await returnToMap(page);
+    await returnToHome(page);
     await enterWarmup(page, "tt");
     await expect(page.getByTestId("ten-triad-warmup")).toBeVisible();
   }
@@ -90,7 +89,7 @@ for (const kind of ["tt", "lp"] as const) {
     const tt = kind === "tt";
     const cards = page.locator("." + kind + "-card");
     const active = tt ? "data-active" : "data-current";
-    const offsets = tt ? [0, 4, 7, 12, 7, 4, 0] : [0, 2, 4, 0, 2];
+    const offsets = tt ? [0, 4, 7, 12, 7, 4, 0, 4, 7, 12, 7, 4, 0] : [0, 2, 4, 0, 2];
     for (const offset of offsets) await advance(page, offset);
     const progress = page.getByTestId(kind + "-inputs");
     await expect(progress).toContainText(offsets.length + " /");
@@ -137,9 +136,9 @@ test("card previews respect two passes, simultaneous chords and hidden loop guid
   await expect(page.locator(".wu[data-preview]")).toHaveCount(0);
   await page.getByRole("radio", { name: "和音押し" }).click();
   await card.click();
-  await expect(page.locator("[data-model] [data-next-guide]")).toHaveCount(7);
+  await expect(page.locator("[data-model] [data-next-guide]")).toHaveCount(8);
   await expect(page.locator(".wu-note[data-state=now]")).toHaveCount(4);
-  await returnToMap(page);
+  await returnToHome(page);
   await enterWarmup(page, "lp");
   await page.getByTestId("lp-guide").click();
   await page.locator(".lp-card").nth(4).click();
@@ -221,7 +220,7 @@ test("R6 768 compact overview keeps 10 triad names and all 32 loop pitch labels 
     await expect(k).toBeInViewport({ratio:1});
   };
   await inspect(".tt-card b",10);
-  await returnToMap(page);
+  await returnToHome(page);
   await enterWarmup(page,"lp");
   await inspect(".lp-card .lp-card-name > span",32);
 });
@@ -230,7 +229,6 @@ test("R6 Paper 24-key compact separate guidance bands never collide", async ({pa
   await page.setViewportSize({width:768,height:640});
   await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1","paper"));
   await openDojo(page, "no-midi");
-  await page.getByTestId("home-harmony-lab").getByRole("button",{name:"和声ラボ",exact:true}).click();
   await page.getByTestId("harmony-lab-map-loop24").click({position:{x:20,y:20}});
   const loop=page.getByTestId("loop24-view");
   await expect(loop).toBeVisible();

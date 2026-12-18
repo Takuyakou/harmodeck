@@ -29,7 +29,7 @@ const stage=".hd-song.stage";
 const range=".songStrip .range";
 const shotDir=process.env.GATE1_CAPTURE;
 const errors=new WeakMap<Page,string[]>();
-const dropTest="Song Practice accepts one MIDI drop from the welcome screen, picker or practice";
+const dropTest="Song Practice accepts one MIDI drop from the welcome screen, the song list or practice";
 const realTime="wall-clock cold start passes from the model to the first right-hand note";
 test.beforeEach(async({page},info)=>{
   page.setDefaultTimeout(5500);
@@ -46,6 +46,9 @@ test.beforeEach(async({page},info)=>{
   if(info.title===dropTest)return;
   await page.locator(".hd-song input[type=file]").setInputFiles(phrase());
   await page.getByRole("button",{name:"この割り当てで開く"}).click();
+  // v5.1: a new song joins the list (未着手) and opens from there.
+  await expect(page.locator(".shelfRow")).toHaveCount(1);
+  await page.locator(".shelfDetail .primary").click();
   await expect(page.locator(range)).toContainText("9 – 10");
   await expect(page.locator(stage)).toHaveAttribute("data-step","listen");
   await page.evaluate(()=>document.fonts.ready);
@@ -92,6 +95,11 @@ async function click(p:Page,sel:string) {
 async function reload(p:Page){
   await p.reload();
   await click(p,'[data-nav="song-practice"]');
+  // The menu opens the list with the last song chosen; 続きから弾く restores its record.
+  // A song opened but never practised (only listened to) is still 練習を始める; both open its saved passage.
+  await expect(p.locator(".shelfDetail .primary")).toHaveText(/続きから弾く|練習を始める|もう一度弾く/);
+  await expect(p.locator(".shelfDetail .primary")).toBeEnabled();
+  await click(p,".shelfDetail .primary");
   await expect(p.locator(stage)).toBeVisible();
   await p.evaluate(()=>(window as unknown as {__p12Midi:Sim}).__p12Midi.connect());
 }
@@ -188,11 +196,19 @@ test("one start through two hands and a 24/24 paper result, then connect to the 
   await play(p,"b");
   await expect(p.locator(".results b")).toHaveText(["24 / 24","24 / 24"]);
   await expect(p.locator(".routeStep[data-done=true]")).toHaveCount(5);
+  // Bars 9-10 are one of the song's two units: the passage is credited, the song is not yet 習得済み.
+  await expect(p.locator(".earned")).toContainText("この区間をクリアしました");
   for(const [w,h] of sizes) await frame(p,w,h,"result");
   await click(p,".lessonLinks button:last-child");
   await expect(p.locator(range)).toContainText("9 – 12");
   await expect(p.locator(stage)).toHaveAttribute("data-step","b-beat");
   await expect(p.locator(stage)).toHaveAttribute("data-run","practice");
+  // Back to the list mid-lap: the lap is neither a clear nor a failure, and judging stops at once.
+  await click(p,".songStrip .song");
+  await expect(p.locator(stage)).toHaveCount(0);
+  await expect(p.locator(".shelfRow .state")).toContainText("1 / 2 区間");
+  await expect(p.locator(".shelfRow")).toBeFocused();
+  await expect(p.locator(".shelfDetail .sect")).toContainText("1 / 2 区間クリア");
 });
 test("resume a repeated miss, repair, silence, skip, manual isolation and browser restart",async({page:p})=>{
   await click(p,'[data-part="r"]');
@@ -262,6 +278,10 @@ test("input ownership, pause/view/seek, cancellation, failed imports, switch rou
   await expect(p.getByTestId("live-midi-web-preview")).toBeVisible();
   await p.keyboard.press("Escape");
   await click(p,'[data-nav="song-practice"]');
+  // The menu opens the list; the song's record comes back through 続きから弾く.
+  await expect(p.locator(".songShelf")).toBeVisible();
+  await expect(p.locator(".shelfDetail .primary")).toBeEnabled();
+  await click(p,".shelfDetail .primary");
   await expect(p.locator(stage)).toHaveAttribute("data-step","r-learn");
 });
 test("three desktop sizes, four skins, focus, reduced motion",async({page:p})=>{
@@ -406,7 +426,7 @@ test(realTime,async({page:p})=>{
   expect(await at(p)).toBe(32);
 });
 
-test("returns to the active song from Home even with an empty Deck", async ({page}) => {
+test("returns to the active song after Home even with an empty Deck", async ({page}) => {
   await page.setViewportSize({width:768,height:640});
   const tempo = page.locator(".practiceStrip .speed .bpm");
   const songBpm = await tempo.textContent();
@@ -414,9 +434,12 @@ test("returns to the active song from Home even with an empty Deck", async ({pag
   await page.getByTestId("global-bpm-up").click();
   await expect(tempo).toHaveText(songBpm!);
   await page.locator('[data-nav="home"]').click();
-  const resume = page.getByRole("button", {name:/Song Practice.*夜の小径.*続ける/});
-  await expect(resume).toBeInViewport({ratio:1});
-  await resume.click();
+  // Home no longer has a Song Practice 「続ける」 row: the way back is the menu, its song list, then the song.
+  await expect(page.getByRole("button", {name:/Song Practice.*続ける/})).toHaveCount(0);
+  await click(page,'[data-nav="song-practice"]');
+  await expect(page.locator(".songShelf")).toBeVisible();
+  await expect(page.locator(".shelfRow")).toContainText("夜の小径");
+  await click(page,".shelfDetail .primary");
   await expect(page.locator(range)).toContainText("9 – 10");
   await expect(tempo).toHaveText(songBpm!);
 });
@@ -425,6 +448,8 @@ test(dropTest,async({page})=>{
   await page.setViewportSize({width:768,height:640});
   await expect(page.locator(".songWelcome")).not.toContainText(/標準\s*MIDI/);
   async function drop(target:string,...names:string[]){
+    // A window still leaving does not take a drop.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     const transfer=await page.evaluateHandle(({names,bytes})=>{
       const data=new DataTransfer();
       for(const name of names)data.items.add(new File([new Uint8Array(bytes)],name,{type:"audio/midi"}));
@@ -433,21 +458,90 @@ test(dropTest,async({page})=>{
     try {
       const source=page.locator(target);
       await source.dispatchEvent("dragover",{dataTransfer:transfer});
-      await expect(page.locator(".songDropCue")).toBeVisible();
+      await expect(page.locator(".hd-intake[data-sleeve=open]")).toBeVisible();
       await source.dispatchEvent("drop",{dataTransfer:transfer});
-      await expect(page.locator(".songDropCue")).toHaveCount(0);
+      await expect(page.locator(".hd-intake[data-sleeve=open]")).toHaveCount(0);
     } finally { await transfer.dispose(); }
   }
   const submit=page.getByRole("button",{name:"この割り当てで開く"});
   await drop(".songWelcome .drop","夜.MIDI");
   await submit.click();
+  // Added from the welcome screen: the song is listed, 未着手, and nothing starts by itself.
+  await expect(page.locator(".shelfRow .state")).toHaveText("未着手");
+  await drop(".songShelf","a.mid","b.mid");
+  await expect(page.locator(".hd-song .toast")).toContainText("1曲");
+  // The same content again (another name) selects the listed song instead of adding a second row.
+  await drop(".songShelf","夜の写し.mid");
+  await expect(page.getByText("「夜」はすでに一覧にあります")).toBeVisible();
+  await expect(page.locator(".shelfRow")).toHaveCount(1);
+  await page.locator(".shelfDetail .primary").click();
   await expect(page.locator(stage)).toBeVisible();
-  await drop(stage,"a.mid","b.mid");
-  await expect(page.locator(".hd-song .error")).toContainText("1曲");
-  await drop(".hd-song .songs .drop","a.txt");
-  await expect(page.locator(".hd-song .error")).toContainText(".mid");
-  await drop(".hd-song .songs .drop","a.mid");
+  await drop(stage,"a.txt");
+  await expect(page.locator(".hd-song .toast")).toContainText(".mid");
+  await drop(stage,"a.mid");
   await expect(submit).toBeVisible();
+  // Cancel returns to the same practice.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(stage)).toBeVisible();
+});
+
+test("the song list: back from practice, 習得済み after a restart, delete and undo",async({page:p})=>{
+  await click(p,".songStrip .song");
+  await expect(p.locator(".songShelf")).toBeVisible();
+  await expect(p.locator(".shelfRow .state")).toHaveText("未着手");
+  await expect(p.locator(".shelfFoot")).toHaveText("1 曲");
+  // A record kept by the app (both units cleared with this assignment) shows as 習得済み everywhere.
+  await p.evaluate(async()=>{
+    const db=await new Promise<IDBDatabase>((ok,no)=>{const r=indexedDB.open("harmodeck-song-practice");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);});
+    const tx=db.transaction("songs","readwrite"),songs=tx.objectStore("songs");
+    const all=await new Promise<{id:string;assign:string;progress:Record<string,{units:number[];bars:number[];mastered?:boolean}>}[]>(ok=>{const r=songs.getAll();r.onsuccess=()=>ok(r.result);});
+    const meta=all[0];const p=meta.progress[meta.assign];
+    p.bars=p.units.flatMap(u=>[2*u,2*u+1]);p.mastered=true;
+    songs.put(meta,meta.id);
+    await new Promise(ok=>{tx.oncomplete=ok;});db.close();
+  });
+  await reload(p);
+  // The header name is the other way back to the list; on the list itself it is plain text.
+  await click(p,'button[aria-label="Song Practice のメニューへ"]');
+  await expect(p.locator(".songShelf")).toBeVisible();
+  await expect(p.locator('button[aria-label="Song Practice のメニューへ"]')).toHaveCount(0);
+  await expect(p.locator(".shelfRow .state")).toHaveText("習得済み");
+  await expect(p.locator(".shelfDetail .detailTop")).toContainText("習得済み");
+  await expect(p.locator(".shelfDetail .primary")).toContainText("もう一度弾く");
+  await click(p,'.shelfItem .shelfMenuHost button[aria-haspopup="menu"]');
+  await step(p,300);
+  const menu=p.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await menu.getByRole("menuitem",{name:"曲を削除"}).dispatchEvent("click");
+  await step(p,300);
+  const confirm=p.getByRole("dialog");
+  await expect(confirm).toContainText("夜の小径");
+  await expect(confirm).toContainText("習得済みバッジも削除します。元のMIDIファイルは残ります。");
+  await confirm.getByRole("button",{name:"キャンセル"}).dispatchEvent("click");
+  await step(p,300);
+  await expect(p.locator(".shelfRow")).toHaveCount(1);
+  await click(p,'.shelfItem .shelfMenuHost button[aria-haspopup="menu"]');
+  await step(p,300);
+  await p.getByRole("menuitem",{name:"曲を削除"}).dispatchEvent("click");
+  await step(p,300);
+  await p.getByRole("dialog").getByRole("button",{name:"削除する"}).dispatchEvent("click");
+  await step(p,300);
+  await expect(p.locator(".songWelcome")).toBeVisible();
+  await p.getByRole("button",{name:"元に戻す"}).dispatchEvent("click");
+  await step(p,300);
+  await expect(p.locator(".shelfRow .state")).toHaveText("習得済み");
+  // A confirmed deletion stays deleted after a restart.
+  await click(p,'.shelfItem .shelfMenuHost button[aria-haspopup="menu"]');
+  await step(p,300);
+  await p.getByRole("menuitem",{name:"曲を削除"}).dispatchEvent("click");
+  await step(p,300);
+  await p.getByRole("dialog").getByRole("button",{name:"削除する"}).dispatchEvent("click");
+  await step(p,11000);
+  await p.reload();
+  await click(p,'[data-nav="song-practice"]');
+  await expect(p.locator(".songWelcome")).toBeVisible();
+  await click(p,'[data-nav="home"]');
+  await expect(p.getByRole("button",{name:/Song Practice.*続ける/})).toHaveCount(0);
 });
 
 test("stopped folio browses independently of the passage and follows again on play", async ({page}) => {

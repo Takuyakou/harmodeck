@@ -31,7 +31,7 @@ const recent = () => ({
   ],
 });
 
-test("the home shows the record counts, the drill best and the ear score, and writes none of the record files", async ({ page }) => {
+test("the home shows the last standard progression, the drill best and the ear score, and writes none of the record files", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await seed(page, KEYS.jazz, jazzFile());
@@ -39,24 +39,26 @@ test("the home shows the record counts, the drill best and the ear score, and wr
   await seed(page, KEYS.drill, drillFile());
   await seed(page, KEYS.ear, earFile());
   await seed(page, KEYS.recent, recent());
-  await openDojo(page, "no-midi");
+  await openDojo(page, "no-midi", "theme");
   const before = await page.evaluate((keys) => Object.fromEntries(Object.values(keys).map((key) => [key, localStorage.getItem(key)])), KEYS);
-  await expect(page.getByTestId("home-jazz-count")).toHaveText(/^\d+ \/ \d+$/);
-  await expect(page.getByTestId("home-jazz-count")).not.toContainText("—");
-  // P23-47-fix-4: the two rows write their numbers the same way (「1 / 12」「1 / 2」).
-  await expect(page.getByTestId("home-original-count")).toHaveText(/^1 \/ \d+$/);
+  // The 定番の進行 card no longer counts Jazz Progressions / Original Practice laps; it names the last one played from its list.
+  const last = page.getByTestId("home-standard-last");
+  await expect(last.locator("b")).toHaveText("ii–V–I"); // the built-in ii-v-i-major
+  await expect(last.locator("span")).toHaveText(/^前回 ・ (今日|昨日|\d+日前)$/);
   await expect(page.getByTestId("home-drill-best")).toContainText("12.4 秒");
   await expect(page.getByTestId("home-drill")).toContainText("基本の循環");
   await expect(page.getByTestId("home-ear-last")).toHaveText("100");
-  await expect(page.getByTestId("home-resume")).toContainText("定番の進行");
-  await expect(page.getByTestId("home-resume")).toContainText("C");
+  await expect(page.getByTestId("home-resume")).toHaveCount(0);
+  await page.locator('[data-nav="home"]').click();
+  await expect(page.getByTestId("home-continue")).toContainText("定番の進行");
+  await expect(page.getByTestId("home-continue")).toContainText("C");
   // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
   await expect(page.getByTestId("home-recent-0")).toHaveCount(0);
-  await expect(page.getByTestId("home-resume")).not.toContainText("ほかの最近");
+  await expect(page.getByTestId("home-continue")).not.toContainText("ほかの最近");
   const after = await page.evaluate((keys) => Object.fromEntries(Object.values(keys).map((key) => [key, localStorage.getItem(key)])), KEYS);
   expect(after).toEqual(before); // the home reads the records; only its own recent setting may change, and it does not here
   // The resume opens the saved condition at its start (nothing is timed yet).
-  await page.getByTestId("home-resume-go").click();
+  await page.getByTestId("home-continue").locator("[data-home-resume]").click();
   await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible();
   await expect(page.locator(".dojo-result")).not.toContainText("合いました");
 });
@@ -70,18 +72,30 @@ test("opening a practice and coming back without playing records nothing", async
   await page.getByRole("button", { name: "Chord Dojoへ戻る" }).click();
   await expect(page.getByTestId("dojo-home")).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), KEYS.recent)).toBeNull();
+  await expect(page.getByTestId("home-standard-last")).toHaveAttribute("data-none", "true");
+  await expect(page.getByTestId("home-standard-last")).toHaveText("まだ記録がありません");
 });
 
 test("the first card of a practice records it, and Enter resumes it when nothing is focused", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openDojo(page, "no-midi");
+  await openDojo(page, "no-midi", "theme");
+  await expect(page.getByTestId("home-standard-last")).toHaveText("まだ記録がありません");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
-  await page.locator(".dojo-builtin-card").first().getByRole("button", { name: / を練習する$/ }).click();
+  const practise = page.locator(".dojo-builtin-card").first().getByRole("button", { name: / を練習する$/ });
+  const name = /^(.+) を練習する$/.exec((await practise.getAttribute("aria-label")) ?? (await practise.innerText()))?.[1];
+  await practise.click();
   await page.getByRole("button", { name: /弾けた/ }).click();
   await expect(page.locator(".dojo-result")).toContainText("合いました");
   await page.getByRole("button", { name: "定番の進行へ戻る" }).click();
   await page.getByRole("button", { name: "Chord Dojoへ戻る" }).click();
-  await expect(page.getByTestId("home-resume")).toContainText("定番の進行");
+  await expect(page.getByTestId("home-resume")).toHaveCount(0);
+  // The 定番の進行 card names that practice as 前回 ・ 今日.
+  const last = page.getByTestId("home-standard-last");
+  await expect(last).not.toHaveAttribute("data-none", "true");
+  await expect(last.locator("b")).toHaveText(name!);
+  await expect(last.locator("span")).toHaveText("前回 ・ 今日");
+  await page.locator('[data-nav="home"]').click();
+  await expect(page.getByTestId("home-continue")).toContainText("定番の進行");
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible();
@@ -98,17 +112,18 @@ test("focus returns to the drill card that opened its list", async ({ page }) =>
   await expect(drillCard).toBeFocused();
 });
 
-test("a broken recent entry is dropped, the valid one is shown, and a broken record file reads as —", async ({ page }) => {
+test("a broken recent entry is dropped and the valid one is shown, also with a broken jazz record file", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seed(page, KEYS.recent, { version: 1, entries: [
     { kind: "standard", id: "ii-v-i-major", key: 99, at },
     { kind: "jazz", id: "jazz-progressions-001", stage: "see", key: 3, at },
   ] });
   await seed(page, KEYS.jazz, { app: "loopvault-jazz-progressions", fileVersion: 1, version: 1, revision: 1, operations: [], laps: { broken: true } });
-  await openDojo(page, "no-midi");
-  await expect(page.getByTestId("home-jazz-count")).toHaveText("—");
-  await expect(page.locator("[data-testid=home-standard]")).toContainText("記録を読めませんでした");
-  await expect(page.getByTestId("home-resume")).toContainText("Jazz Progressions");
+  await openDojo(page, "no-midi", "theme");
+  // The jazz lap count (「—」 and 記録を読めませんでした on a broken file) left the 定番の進行 card; it names the valid entry.
+  await expect(page.getByTestId("home-standard-last").locator("b")).toHaveText("ii–V–I と 6/9 への解決"); // jazz-progressions-001
+  await page.locator('[data-nav="home"]').click();
+  await expect(page.getByTestId("home-continue")).toContainText("Jazz Progressions");
 });
 
 test("the MIDI banner is the only warning on the home", async ({ page }) => {
@@ -117,21 +132,20 @@ test("the MIDI banner is the only warning on the home", async ({ page }) => {
   await expect(page.getByTestId("dojo-home")).not.toContainText("MIDI 鍵盤がつながっていません。答えを見て「弾けた/まだ」を押す形で進みます。MIDI 鍵盤がつながっていません。");
 });
 
-test("while the records load, 続きから is disabled; after they load it is enabled", async ({ page }) => {
-  await seed(page, KEYS.recent, { version: 1, entries: [{ kind: "drill", id: "cycle-a", stage: "see", key: 0, random: false, at }] });
+test("the drill card waits for the record before showing a best time", async ({ page }) => {
+  await seed(page, KEYS.drill, drillFile());
   await page.addInitScript(() => sessionStorage.setItem("p20-home-read-delay", "1500"));
   await openDojo(page, "no-midi");
-  await expect(page.getByTestId("home-resume")).toContainText("読み込み中");
-  await expect(page.getByTestId("home-resume-go")).toBeDisabled();
-  await expect(page.getByTestId("home-resume-go")).toBeEnabled({ timeout: 4000 });
+  await expect(page.getByTestId("home-drill-best")).toHaveText("まだ");
+  await expect(page.getByTestId("home-drill-best")).toContainText("12.4 秒");
 });
 
 test("a broken drill record reads as an error and is not deleted", async ({ page }) => {
   await seed(page, KEYS.drill, { app: "loopvault-voicing-drill", fileVersion: 1, version: 1, revision: 1, operations: [], sets: { broken: true } });
   await seed(page, KEYS.recent, { version: 1, entries: [{ kind: "drill", id: "cycle-a", stage: "see", key: 0, random: false, at }] });
   await openDojo(page, "no-midi");
-  await expect(page.getByTestId("home-resume")).toContainText("今は開けません");
-  await expect(page.getByTestId("home-resume-go")).toBeDisabled();
+  await expect(page.getByTestId("home-drill")).toContainText("記録を読めませんでした");
+  await expect(page.getByTestId("home-drill-best")).toHaveText("—");
   expect(await page.evaluate((key) => localStorage.getItem(key), KEYS.drill)).toContain("broken");
 });
 
@@ -153,22 +167,22 @@ test("a failed save of the recent setting still leaves the home usable", async (
   expect(await page.evaluate(() => localStorage.getItem("loop-vault:dojo-recent:v1"))).toBeNull();
 });
 
-test("1440x900 with 続きから has one outlined primary and every practice card is reachable", async ({ page }) => {
+test("1440x900 keeps the daily start outlined and every practice card is reachable", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seed(page, KEYS.recent, { version: 1, entries: [{ kind: "standard", id: "ii-v-i-major", key: 0, random: false, at }] });
   await openDojo(page, "no-midi");
-  await expect(page.getByTestId("home-resume")).toContainText("定番の進行");
+  await expect(page.getByTestId("home-resume")).toHaveCount(0);
   const scroll = await page.evaluate(() => { const main = document.getElementById("main-content")!; return main.scrollHeight - main.clientHeight; });
   // P23-38: the fifth card (the guide) makes the home one short row taller; the page may scroll a little at 1440.
   expect(scroll).toBeLessThanOrEqual(80);
-  await expect(page.locator('[data-primary="true"]')).toHaveCount(1);
-  const primary = page.locator('[data-primary="true"]');
+  const primary = page.getByTestId("practice-start");
   await expect(primary).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
   await expect(primary).toHaveCSS("border-top-style","solid");
-  for (const testId of ["home-standard", "home-ear", "home-drill", "home-saved", "home-wanted", "home-shape", "home-today"]) await expect(page.getByTestId(testId)).toBeVisible();
+  // v5.1: クイック練習 (home-quick) replaced the 登録した音 box (home-wanted).
+  for (const testId of ["home-standard", "home-ear", "home-drill", "home-saved", "home-quick", "home-shape", "home-today"]) await expect(page.getByTestId(testId)).toBeVisible();
   // P22-01 §2: the six operations the old filled-button test looked at are all still on the home, visible and pressable.
   const operations = [
-    page.getByTestId("home-resume-go"),
+    page.getByTestId("home-guide-levels"),
     page.getByTestId("home-standard").getByRole("button", { name: "定番の進行", exact: true }),
     page.getByRole("button", { name: "2-5-1 Master" }),
     page.getByTestId("ear-open"),

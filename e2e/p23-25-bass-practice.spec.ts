@@ -73,16 +73,18 @@ test("C1 P1/P4 + C2: the home comes first and all five practices open and come b
   await openBassHome(page);
 
   // P1: the home is the screen; the practices are mounted but out of sight behind it.
-  // R6 gives the index its own heading and captions each practice.
+  // The main landmark names the screen, and each practice has an album caption.
   await expect(page.locator(HOME)).not.toContainText("聴いて、歌って、ベースで弾く練習です。");
   await expect(page.locator(HOME).locator(".lv-bh-heading, .lv-bh-top")).toHaveCount(0);
-  await expect(page.locator(HOME)).toContainText("聴いてまねる");
+  await expect(page.locator(HOME).locator(".bass-description small")).toHaveText([
+    "01 / INTERVALS", "02 / RHYTHM", "03 / ROOT MOTION", "04 / CHANGES", "05 / BASSLINES",
+  ]);
   await expect(page.locator(HOME).locator(".lv-bh-group")).toHaveText(["弾いて確かめる"]);
+  await expect(page.getByRole("main", { name: "Bass Practice" })).toBeVisible();
   const headings = await page.locator(HOME).evaluate((home) => (
     [...home.querySelectorAll("h1,h2,h3,h4,h5,h6")].map((element) => ({ level: Number(element.tagName.slice(1)), text: element.textContent }))
   ));
   expect(headings).toEqual([
-    { level: 1, text: "Bass Practice" },
     { level: 2, text: "楽器どの練習にも同じ設定を使います" },
     { level: 2, text: "この 7 日弾き終えた回数" },
   ]);
@@ -98,8 +100,8 @@ test("C1 P1/P4 + C2: the home comes first and all five practices open and come b
   // C2: each practice opens from its card, names itself in the top row and 「‹ Bass Practice」 comes back.
   // P23-62: the cards name the practices in Japanese and carry the tags the practice is about.
   for (const { name, mode, view, tags } of MODES) {
-    await expect(card(page, mode).locator(".lv-bh-card-name")).toHaveText(name);
-    expect(await card(page, mode).locator(".lv-bh-tags > span").evaluateAll((entries) => entries.map((entry) => entry.textContent)))
+    await expect(card(page, mode).locator(".bass-description strong")).toHaveText(name);
+    expect((await card(page, mode).locator(":scope > .lv-tip").getAttribute("data-tip"))?.split(" · ").slice(0, -1))
       .toEqual([...tags]);
     await card(page, mode).click();
     await expect(page.locator(HOME)).toBeHidden();

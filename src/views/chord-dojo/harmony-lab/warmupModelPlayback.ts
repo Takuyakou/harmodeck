@@ -1,6 +1,6 @@
 import type { MidiPreviewNote } from "../../../audio/chordPreview";
 import { loop24GuideNotes, LOOP24_KEYS, loop24Offsets, type Loop24Session } from "../../../domain/harmonyLab/loop24";
-import { createTenTriadSession, TEN_TRIADS, tenTriadArpeggioIndices, tenTriadCurrentNotes, type TenTriadSession } from "../../../domain/harmonyLab/tenTriads";
+import { TEN_TRIADS, tenTriadArpeggioIndices, tenTriadCurrentNotes, type TenTriadSession } from "../../../domain/harmonyLab/tenTriads";
 
 export interface ModelStep {
   readonly card: number;
@@ -17,12 +17,11 @@ export interface WarmupModel {
 export function triadModel(session: TenTriadSession, previewCard?: number): WarmupModel {
   const { mode, repeats } = session;
   const count = mode === "chord" ? 1 : tenTriadArpeggioIndices(repeats).length;
-  const model = createTenTriadSession(session);
   const steps = TEN_TRIADS.flatMap((_, card) => {
     if (previewCard !== undefined && card !== previewCard) return [];
     return Array.from({ length: count }, (__, index) => ({
       card, index,
-      pitches: tenTriadCurrentNotes({ ...model, triadIndex: card, stepIndex: index }),
+      pitches: tenTriadCurrentNotes({ ...session, triadIndex: card, stepIndex: index }),
     }));
   });
   return { steps, interval: mode === "chord" ? 2 : 1 / 3, previewCard };

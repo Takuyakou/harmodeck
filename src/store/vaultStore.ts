@@ -1337,6 +1337,11 @@ export function createVaultStore(
       },
 
       importVault(path, mode) { return serialVaultOperation(async () => {
+        // V5.0.1 review D5-H01: a Deck written by a newer version is only read; nothing may replace it here.
+        if (get().readonly?.kind === "future-version") {
+          set({ error: FUTURE_VERSION_REPLACE_MESSAGE });
+          return false;
+        }
         if (get().quarantine.length > 0 && mode === "merge") {
           set({ error: quarantineReadonlyMessage("merge") });
           return false;
@@ -1366,6 +1371,10 @@ export function createVaultStore(
       }); },
 
       restoreBackup(backupName, restoreOptions) { return serialVaultOperation(async () => {
+        if (get().readonly?.kind === "future-version") {
+          set({ error: FUTURE_VERSION_REPLACE_MESSAGE });
+          return false;
+        }
         await get().flush();
         // V434-R1 H-21: a failed restore leaves the vault that was already loaded alone, including its status.
         const loadStatusBefore = get().loadStatus;
@@ -1506,6 +1515,9 @@ function unsavedBeforeTransferMessage(kind: "export" | "import", cause: string |
   const head = `保存できていない変更があるため、Deckの${action}を中止しました。`;
   return cause ? `${head}（${cause}）` : head;
 }
+
+const FUTURE_VERSION_REPLACE_MESSAGE =
+  "このDeckは新しい版のHarmoDeckで保存されたため、読むだけで開いています。読み込みとバックアップからの復元は、新しい版で行ってください。";
 
 function sizeRecoveryMessage(
   kind: "readonly" | "saving" | "export" | "import",

@@ -126,11 +126,18 @@ test("R6 Home transpose is temporary and separate from normal Deck navigation", 
   const picker = card.getByRole("group", { name: "移調して聴く" });
   const notes = card.locator("[data-home-loop-chord]");
   const first = await notes.first().getAttribute("aria-label");
+  const original = picker.locator("button[aria-pressed='true']");
+  await expect(original).toHaveCount(1);
+  const originalName = (await original.getAttribute("aria-label"))!;
+  expect(originalName).not.toBe("Dメジャーに移調して聴く");
   await picker.getByRole("button", { name: "Dメジャーに移調して聴く", exact: true }).click();
   await expect(notes.first()).not.toHaveAttribute("aria-label", first ?? "");
-  await card.getByRole("button", { name: "前へ戻す" }).click();
+  // 前へ戻す is gone from the shelf; pressing the loop's own key again brings it back.
+  await expect(card.getByRole("button", { name: "前へ戻す" })).toHaveCount(0);
+  // (Pressing a key plays the loop in it; the old 前へ戻す also restored the stopped 今日のループを再生 state.)
+  await picker.getByRole("button", { name: originalName, exact: true }).click();
   await expect(notes.first()).toHaveAttribute("aria-label", first ?? "");
-  await expect(card.getByRole("button", { name: "今日のループを再生" })).toBeVisible();
+  await expect(picker.getByRole("button", { name: originalName, exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("R6 Master at 80 BPM has unwrapped inline controls and keeps its range in Paper at 768 × 640", async ({ page }) => {

@@ -1,3 +1,4 @@
+import { useDropTask } from "../../components/sleeves/DropSleeve";
 import { useCallback, useEffect, useRef, useState, type DragEvent, type MutableRefObject } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openFileDialog } from "@tauri-apps/plugin-dialog";
@@ -80,6 +81,7 @@ export function useCaptureIntake({
   onAnalysisResetRef.current = onAnalysisReset;
   const appendDropsRef = useRef(appendDrops);
   appendDropsRef.current = appendDrops;
+  const { task, pack } = useDropTask();
   const [isDraggingMidi, setIsDraggingMidi] = useState(false);
   // V420-REL 1-4: the five values of the screen live above it, so leaving the capture screen keeps ②'s parts.
   const sourcePath = useCaptureSession((state) => state.sourcePath);
@@ -327,25 +329,26 @@ export function useCaptureIntake({
     const midiNames = names.filter(isMidiFileName);
     if (inputModeRef.current === "text") {
       if (textNames.length > 0) {
+        void pack();
         onTextDropRef.current?.({ kind: "paths", paths: textNames });
         return;
       }
       // The text screen's MIDI drop keeps today's answer: the MIDI intake opens as it did before U20.
       if (midiNames.length > 0) {
-        void requestDrop({ kind: "paths", paths: midiNames });
+        void pack(requestDrop({ kind: "paths", paths: midiNames }));
         return;
       }
       setToast("テキスト（.txt・.md）か MIDI を落としてください", "error");
       return;
     }
     if (midiNames.length > 0) {
-      void requestDrop({ kind: "paths", paths: midiNames });
+      void pack(requestDrop({ kind: "paths", paths: midiNames }));
       return;
     }
     setToast(textNames.length > 0
       ? `${copy.toast.midiDropInvalid}テキストはテキストの画面に落とせます。`
       : copy.toast.midiDropInvalid, "error");
-  }, [copy.toast.midiDropInvalid, requestDrop, setToast]);
+  }, [pack, copy.toast.midiDropInvalid, requestDrop, setToast]);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) {
       return undefined;
@@ -451,11 +454,12 @@ export function useCaptureIntake({
     if (inputModeRef.current === "text") {
       // V433 U20: the text screen reads the file itself; a MIDI drop keeps today's answer.
       if (textFiles.length) {
+        void pack();
         onTextDropRef.current?.({ kind: "files", files: textFiles });
         return;
       }
       if (midiFiles.length) {
-        void requestDrop({ kind: "files", files: midiFiles });
+        void pack(requestDrop({ kind: "files", files: midiFiles }));
         return;
       }
       setToast("テキスト（.txt・.md）か MIDI を落としてください", "error");
@@ -468,7 +472,7 @@ export function useCaptureIntake({
       return;
     }
 
-    void requestDrop({ kind: "files", files: midiFiles });
+    void pack(requestDrop({ kind: "files", files: midiFiles }));
   }
 
   // Cancel only while the initial MIDI input is awaiting bytes or its
@@ -491,6 +495,7 @@ export function useCaptureIntake({
 
   return {
     isDraggingMidi,
+    task,
     sourcePath,
     setSourcePath,
     preAnalysisSession,

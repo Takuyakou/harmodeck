@@ -552,6 +552,15 @@
 }
 
 /* P25 V33 / P26 R3: the empty face waits only after the keyboard band closed (140ms), not on the first draw. */
+/* Keep the wrapped example above the empty-state hint on a short editor. */
+.lv-text-editor-frame { container: text-editor / size; }
+.lv-text-editor-frame textarea::placeholder { color: var(--lv-text-muted); }
+@container text-editor (height < 410px) {
+  .lv-text-empty-face { padding-top: 116px; }
+}
+@container text-editor (height < 280px) {
+  .lv-text-empty-face { visibility: hidden; }
+}
 .lv-text-empty-face { animation: lv-motion-fade-in 160ms var(--lv-ease-out) 140ms both; }
 .lv-text-empty-face[data-empty-delay="none"] { animation: none; }
 @media (prefers-reduced-motion: reduce) { .lv-text-empty-face { animation: none; } }

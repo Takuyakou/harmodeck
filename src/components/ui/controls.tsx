@@ -18,6 +18,7 @@ import {
   type SelectHTMLAttributes,
 } from "react";
 import { createPortal } from "react-dom";
+import { Presence } from "../motion/Presence";
 import { ChevronDownIcon } from "../icons";
 import { HoverTip } from "./HoverTip";
 
@@ -247,6 +248,8 @@ export interface PopoverProps {
   openOnHover?: boolean;
   /** P26 C7k: render in the top layer (portal to body, position: fixed) so a scrolling pane cannot clip it. */
   topLayer?: boolean;
+  /** Keep inline menus mounted for the shared entry and exit motion. */
+  animateInline?: boolean;
 }
 
 /**
@@ -265,7 +268,7 @@ export function placeTopLayerPopover(
 }
 
 /** One button opens a small panel (e.g. volume). Esc or an outside click closes it and focus returns to the trigger. */
-export function Popover({ children, className = "", defaultOpen = false, label, trigger, open: controlledOpen, onOpenChange, openOnHover = false, topLayer = false }: PopoverProps) {
+export function Popover({ children, className = "", defaultOpen = false, label, trigger, open: controlledOpen, onOpenChange, openOnHover = false, topLayer = false, animateInline = false }: PopoverProps) {
   const [innerOpen, setInnerOpen] = useState(defaultOpen);
   const open = controlledOpen ?? innerOpen;
   const setOpen = (next: boolean | ((current: boolean) => boolean)) => {
@@ -331,7 +334,17 @@ export function Popover({ children, className = "", defaultOpen = false, label, 
       } : {})}
     >
       {trigger({ "aria-expanded": open, "aria-controls": id, onClick: () => setOpen((current) => !current) })}
-      {open && !topLayer ? (
+      {animateInline && !topLayer ? (
+        <Presence show={open} exitMs={120}>
+          {({ state, onTransitionEnd }) => (
+            <div id={id} role="dialog" aria-label={label} className={`lv-popover lv-motion-pop ${className}`}
+              data-presence={state} onTransitionEnd={onTransitionEnd}
+              ref={node => { if (node) node.inert = !open; }}>
+              {children}
+            </div>
+          )}
+        </Presence>
+      ) : open && !topLayer ? (
         <div id={id} role="dialog" aria-label={label} className={`lv-popover ${className}`}>
           {children}
         </div>

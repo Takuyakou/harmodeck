@@ -56,6 +56,57 @@ const rows = (page: Page) => page.locator(".lv-vault-row");
 const rowNames = (page: Page) => page.locator(".lv-vault-row .lv-vault-progression-primary").allTextContents();
 const preview = (page: Page) => page.getByTestId("vault-preview");
 
+test("Deck filter glides in, reverses on reopen and respects reduced motion", async ({ page }, info) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openApp(page);
+  await saveText(page, "循環", "| Cmaj7 | Am7 | Dm7 | G7 |", "C major");
+  await openVault(page);
+  await closeToasts(page);
+  const button = page.getByTestId("vault-filter-open");
+  const panel = page.locator(".lv-pm-filter-panel");
+  for (const [width, height] of [[1440, 900], [768, 640]]) {
+    await page.setViewportSize({ width, height });
+    await button.click();
+    await expect(panel).toHaveAttribute("data-presence", "shown");
+    await expect(panel).toHaveCSS("opacity", "1");
+    await page.screenshot({ path: info.outputPath(`deck-${width}.png`), animations: "disabled" });
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await expect(panel).toHaveCSS("transition-property", /transform/);
+    const widths = await panel.locator("[data-key-cell]").evaluateAll(keys => keys.map(key => key.clientWidth));
+    expect(widths).toHaveLength(24);
+    expect(Math.min(...widths)).toBeGreaterThanOrEqual(32);
+    expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(1);
+    const key = panel.locator('[data-key-cell="major:0"]');
+    await key.click();
+    const clear = panel.getByRole("button", { name: "キーを外す" });
+    await expect(clear).toBeInViewport({ ratio: 1 });
+    await clear.click();
+    await expect(key).toHaveAttribute("aria-pressed", "false");
+    await key.focus();
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    await button.dispatchEvent("click");
+    await expect(panel).toHaveAttribute("data-presence", "shown");
+    await page.mouse.click(4, 4);
+    await expect(panel).toHaveCount(0);
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await button.click();
+  await expect(panel).toHaveAttribute("data-presence", "shown");
+  await button.click();
+  await expect(panel).toHaveCount(0);
+});
+
+/** v5.1: the key band and the facets moved from above the list into the 「絞り込み」 panel. */
+async function openFilters(page: Page) {
+  // During exit the panel is still painted but no longer interactive.
+  const trigger = page.getByTestId("vault-filter-open");
+  if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
+  await expect(page.locator(".lv-pm-filter-panel")).toHaveAttribute("data-presence", "shown");
+  await expect(page.getByTestId("vault-facets")).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 });
@@ -63,6 +114,7 @@ test.beforeEach(async ({ page }) => {
 test("V1/C3: the key band counts each key, chooses one key at a time, and leaves keyless progressions out", async ({ page }) => {
   test.setTimeout(120_000);
   await vaultWithFive(page);
+  await openFilters(page);
   const band = page.getByTestId("vault-key-band");
   await expect(band.locator("[data-key-cell]")).toHaveCount(24);
   const c = band.getByRole("button", { name: "C メジャー 3件" });
@@ -93,18 +145,19 @@ test("V1/C3: the key band counts each key, chooses one key at a time, and leaves
   expect(await emptyCell.getAttribute("aria-label")).toMatch(/ 0件$/);
   // The chord card has no native title any more (its aria-label still names the audition).
   await expect(rows(page).first().locator(".lv-vault-chip").first()).not.toHaveAttribute("title");
-  // The facet chips: 取り込み元 opens its values.
-  await page.getByTestId("vault-facets").getByRole("button", { name: /^取り込み元/ }).click();
-  const menu = page.getByRole("dialog", { name: "取り込み元" });
+  // v5.1: 取り込み元 is a section of the same panel (was a chip opening its own values).
+  await openFilters(page);
+  const menu = page.getByTestId("vault-facets").getByRole("region", { name: "取り込み元" });
   await expect(menu.getByRole("button", { name: /テキスト/ })).toContainText("5");
   await expect(menu.getByRole("button", { name: /^MIDI/ })).toBeDisabled();
 });
 
-test("V2/V3/R6: 58px rows select then open, use role colours only with a key, and keep row actions", async ({ page }) => {
+test("V2/V3/R6: 74px rows select then open, use role colours only with a key, and keep row actions", async ({ page }) => {
   test.setTimeout(120_000);
   await vaultWithFive(page);
   const heights = await rows(page).evaluateAll((elements) => elements.map((element) => Math.round(element.getBoundingClientRect().height)));
-  expect(new Set(heights)).toEqual(new Set([58]));
+  // v5.1: one fixed row height, 74px so the jacket fits (was 58px).
+  expect(new Set(heights)).toEqual(new Set([74]));
   for (const row of await rows(page).all()) {
     await expect(row.locator(".lv-vault-actions button")).toHaveCount(3);
     await expect(row.locator(".lv-vault-actions").getByRole("button", { name: "開いて編集" })).toBeVisible();
@@ -187,7 +240,9 @@ test("V7/V8: the contents' buttons in order after choosing a row (R19)", async (
   await vaultWithFive(page);
   await rows(page).filter({ hasText: "C の 2-5-1" }).locator(".lv-vault-progression").click();
   const labels = await preview(page).locator(".lv-vault-preview-actions button").allTextContents();
-  expect(labels.map((label) => label.trim())).toEqual(["MIDI を DAW へドラッグ", "開いて編集", "コードをコピー", "VLVoicing Loop で弾く", "CDChord Dojo で覚える"]);
+  // v5.1: the practice entrances lead as rows with a short verb (their names stay 「Voicing Loop で弾く」 etc.),
+  // then the DAW drag, 開いて編集 and コードをコピー as before.
+  expect(labels.map((label) => label.trim())).toEqual(["Voicing Loop繰り返し弾く", "Chord Dojo覚える", "MIDI を DAW へドラッグ", "開いて編集", "コードをコピー"]);
   await preview(page).getByRole("button", { name: /Voicing Loop で弾く/ }).click();
   await expect(page.getByTestId("voicing-loop-current-panel")).toBeVisible();
 });
@@ -196,7 +251,13 @@ test("V10/V11: text saves say テキスト; ↓ moves, C copies, / searches", as
   test.setTimeout(120_000);
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await vaultWithFive(page);
-  await expect(page.locator(".lv-vault-row .lv-vault-source")).toHaveText(Array(5).fill("テキスト"));
+  // v5.1: the row shows key, BPM and bars; the source word moved to the chosen progression's meta line.
+  // (A press on the row already chosen opens it, so only the others are pressed.)
+  for (const row of await rows(page).all()) {
+    if ((await row.getAttribute("data-selected")) !== "true") await row.locator(".lv-vault-progression-primary").click();
+    await expect(preview(page).locator(".lv-vault-preview-meta")).toContainText("テキスト");
+  }
+  await rows(page).first().locator(".lv-vault-progression-primary").click();
   await page.locator("#main-content").focus();
   await page.keyboard.press("ArrowDown");
   await expect(rows(page).nth(1)).toHaveAttribute("data-selected", "true");
@@ -217,8 +278,9 @@ test("V12: the Home's 「ほか n 件を Vault で見る」 opens the Vault on t
   await closeToasts(page);
   await page.getByRole("button", { name: "キーで聴く", exact: true }).click();
   await page.getByRole("button", { name: /ほか 1 件を Deck で見る/ }).click(); // V432-2 U16: the screen word is Deck now (was Vault)
-  await expect(page.getByTestId("vault-key-band").getByRole("button", { name: "C メジャー 4件" })).toHaveAttribute("aria-pressed", "true");
   await expect(rows(page)).toHaveCount(4);
+  await openFilters(page);
+  await expect(page.getByTestId("vault-key-band").getByRole("button", { name: "C メジャー 4件" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("C2: an empty Vault guides to capture; one progression shows its contents", async ({ page }) => {
@@ -354,7 +416,8 @@ test("R18: folders open, take a dragged row, create/rename/delete and return the
   await expect(folderRow(page, "練習用 B")).toContainText("2");
 
   // Create an empty folder (it opens), rename it, then delete it; its rows are not involved.
-  await page.getByRole("button", { name: "＋ フォルダ" }).click();
+  // v5.1: the toolbar's 「フォルダを作る」 (was 「＋ フォルダ」).
+  await page.getByRole("button", { name: "フォルダを作る" }).click();
   const create = page.getByTestId("vault-folder-create");
   await create.getByLabel("新しいフォルダの名前").fill("空のフォルダ");
   await create.getByLabel("新しいフォルダの名前").press("Enter");
@@ -424,17 +487,21 @@ test("V401-01-fix-1: a progression is deleted only after the confirmation window
 test("R18: a filter opens only matching folders, hides the others, and 条件をリセット restores the open state", async ({ page }) => {
   test.setTimeout(120_000);
   await openVaultFixture(page);
+  await openFilters(page);
   await page.locator('[data-key-cell="major:0"]').click();
   await expect(folderRow(page, "制作中の曲 A")).toHaveAttribute("aria-expanded", "true");
   await expect(folderRow(page, "練習用 B")).toHaveCount(0); // E♭ rows do not match C major
   await expect(page.locator(".lv-vault-row")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "条件をリセット" })).toBeVisible();
 
-  // Favorite narrows the three to the one pinned row; a tag keeps it.
-  await page.locator(".lv-vault-facet").filter({ hasText: "お気に入り" }).click();
+  // Favorite narrows the three to the one pinned row; a tag keeps it. v5.1: お気に入り is a tab, タグ a section of
+  // the 「絞り込み」 panel.
+  await page.keyboard.press("Escape");
+  await page.getByTestId("vault-tabs").getByRole("button", { name: /お気に入り/ }).click();
   await expect(page.locator(".lv-vault-row")).toHaveCount(1);
-  await page.locator(".lv-vault-facet").filter({ hasText: /^タグ/ }).click();
-  await page.getByRole("dialog", { name: "タグ" }).getByRole("button", { name: /^夜/ }).click();
+  await openFilters(page);
+  await page.getByTestId("vault-facets").getByRole("region", { name: "タグ" }).getByRole("button", { name: /^夜/ }).click();
+  await page.keyboard.press("Escape");
   await expect(page.locator(".lv-vault-row")).toHaveCount(1);
   await expect(page.locator(".lv-vault-row").first()).toContainText("夜のスケッチ");
 
@@ -956,9 +1023,11 @@ test("R15/R18: 200 rows stay bounded and the filter/folder switches are measured
   });
   await expect(page.locator('[data-virtualized="true"]')).toHaveCount(1);
   const itemHeights = await page.locator(".lv-vault-list-item").evaluateAll((items) => [...new Set(items.map((item) => Math.round(item.getBoundingClientRect().height)))].sort((a, b) => a - b));
-  expect(itemHeights.every((height) => height === 48 || height === 58)).toBe(true);
+  // v5.1: folder headers are 40px and rows 74px (were 48px and 58px); still two fixed heights.
+  expect(itemHeights.every((height) => height === 40 || height === 74)).toBe(true);
   const filterTimes = await page.evaluate(async () => {
-    const favorite = [...document.querySelectorAll<HTMLElement>(".lv-vault-facet")].find((node) => node.textContent?.includes("お気に入り"))!;
+    // v5.1: お気に入り is a tab beside すべて (was a facet chip).
+    const favorite = [...document.querySelectorAll<HTMLElement>("[data-testid='vault-tabs'] button")].find((node) => node.textContent?.includes("お気に入り"))!;
     const times: number[] = [];
     for (let index = 0; index < 10; index += 1) {
       const start = performance.now();

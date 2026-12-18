@@ -365,6 +365,8 @@ enum SaveFault {
     AtomicReplace,
     #[cfg(test)]
     PostCommitCleanup,
+    #[cfg(test)]
+    Rotation,
 }
 
 fn save_document_unlocked_with_fault(
@@ -431,7 +433,19 @@ fn save_document_unlocked_with_fault(
         atomic_replace(&paths.temp, &paths.data)?;
         sync_directory(&paths.root);
         // V434-R1 M-01: rotate only after the write and replace committed.
-        rotate_named_files(&paths.backups, is_backup_name, MAX_BACKUPS)?;
+        // V5.0.1 review D1-M01: the data is committed here, so a failed rotation must not report the save as
+        // failed nor delete the backup just made; the extra backups are trimmed on a later save.
+        #[cfg(test)]
+        let rotation = if fault == SaveFault::Rotation {
+            Err(storage_error("injected rotation"))
+        } else {
+            rotate_named_files(&paths.backups, is_backup_name, MAX_BACKUPS)
+        };
+        #[cfg(not(test))]
+        let rotation = rotate_named_files(&paths.backups, is_backup_name, MAX_BACKUPS);
+        if rotation.is_err() {
+            eprintln!("Chord Dojo storage backup rotation was deferred until the next save.");
+        }
         #[cfg(test)]
         if fault == SaveFault::PostCommitCleanup {
             return Ok(());
@@ -1145,6 +1159,30 @@ mod tests {
         assert_eq!(read_document(&paths.data).unwrap().revision, 2);
         assert!(!paths.marker.exists());
         assert!(!paths.temp.exists());
+        cleanup(&paths);
+    }
+
+    #[test]
+    fn rotation_failure_after_commit_returns_success_and_keeps_the_new_backup() {
+        // V5.0.1 review D1-M01: the replace already committed, so the save succeeds and its backup stays.
+        let paths = test_paths("rotation-after-commit");
+        save_document(&paths, &document(1, "last-good"), "20260802-123456", None).unwrap();
+        assert_eq!(
+            save_document_with_fault(
+                &paths,
+                &document(2, "committed"),
+                "20260802-123457",
+                Some(1),
+                SaveFault::Rotation,
+            )
+            .unwrap(),
+            2
+        );
+        assert_eq!(
+            read_document(&paths.data).unwrap().contents,
+            document(2, "committed")
+        );
+        assert_eq!(list_valid_backups(&paths).unwrap().len(), 1);
         cleanup(&paths);
     }
 

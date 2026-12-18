@@ -299,7 +299,7 @@ test("V430-FIX2 §6: the MIDI bassline shows the same mark", async ({ page }) =>
   await openSyntheticBass(page);
   const view = page.getByTestId("midi-bass-practice");
   const band = page.getByTestId("bp-verdict");
-  const record = () => view.getByRole("button", { name: "● 録って弾く", exact: true }).click();
+  const record = () => view.getByTestId("midi-record").click();
 
   // 全部合った: perfect.
   await setTakePlan(page, [{ pitch: 28, beat: 0 }, { pitch: 33, beat: 1 }, { pitch: 38, beat: 2 }, { pitch: 28, beat: 3 }], 120);

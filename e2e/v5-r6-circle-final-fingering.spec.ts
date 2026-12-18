@@ -26,7 +26,6 @@ for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 640 }]) 
       localStorage.setItem("loop-vault:harmony-lab-flow:v1", '{"auto":false}');
     });
     await openDojo(page);
-    await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
     await page.getByTestId("harmony-lab-map-cof").click();
     const stage = page.getByTestId("harmony-lab-cof");
     const fKey = stage.getByTestId("cof-strip-key-5");

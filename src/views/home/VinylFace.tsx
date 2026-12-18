@@ -47,6 +47,7 @@ export function VinylFace({ activeChord, chordCount, notes, side, tempo, musical
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const trace = wax.querySelector<SVGGElement>(".lv-home-vinyl-trace");
+    const sweep = wax.querySelector<SVGGElement>(".lv-home-vinyl-sweep");
     const sector = spans?.[activeChord];
     const draw = () => {
       // Use the audible beat clock, including tempo changes and cues. Keep the print and arm stationary.
@@ -62,6 +63,15 @@ export function VinylFace({ activeChord, chordCount, notes, side, tempo, musical
       if (trace && sector && !reduced?.matches) {
         const progress = (position - sector.start) / Math.max(.0001, sector.end - sector.start);
         trace.style.strokeDashoffset = String(Math.min(1, Math.max(0, progress)) - 1);
+        // The brief leading sweep and the slower played trace share one transport.
+        // Never restart a CSS animation when the user pauses or clicks repeatedly.
+        if (sweep) {
+          const elapsed = (position - sector.start) * 60_000 / (tempo || 120);
+          const duration = Math.min(260, (sector.end - sector.start) * 60_000 / (tempo || 120));
+          const fraction = Math.min(1, Math.max(0, elapsed / Math.max(1, duration)));
+          sweep.style.strokeDashoffset = String(-.78 * (1 - fraction) ** 2);
+          sweep.style.opacity = String(elapsed < 0 ? 0 : .92 * (1 - fraction ** 3));
+        }
       }
       const bar = Math.floor(position / meter);
       const stamp = [bar + 1, Math.floor(position % meter) + 1].map(n => String(n).padStart(2, "0")).join(" · ");
@@ -82,7 +92,7 @@ export function VinylFace({ activeChord, chordCount, notes, side, tempo, musical
       if (frame) cancelAnimationFrame(frame);
       reduced?.removeEventListener("change", draw);
     };
-  }, [playing, parkedBeat, readBeatMs, origin, meter, first, degreesPerBeat, date, activeChord, spans]);
+  }, [playing, parkedBeat, readBeatMs, origin, meter, first, degreesPerBeat, date, activeChord, spans, tempo]);
 
   const sectors = Array.from({ length: chordCount }, (_, chord) => {
     const span = spans?.[chord];
@@ -93,6 +103,12 @@ export function VinylFace({ activeChord, chordCount, notes, side, tempo, musical
   const lit = sectors[activeChord];
   const highlighted = activeChord >= 0 ? activeChord : side ? 0 : -1;
   const radii = notes?.map(({ chord, pitch, y }) => ({ chord, pitch, radius: 25 + (1 - y) * 32 })) ?? [];
+  const litPaths = lit && lit.width > 0 && (playing || parkedBeat !== undefined)
+    ? radii.filter(n => n.chord === activeChord).map(({ pitch, radius }) => {
+      const width = Math.min(lit.width, 359.98);
+      return <path key={pitch} pathLength={1}
+        d={`M${point(radius, lit.angle - width)} A${radius},${radius} 0 ${width > 180 ? 1 : 0} 1 ${point(radius, lit.angle)}`} />;
+    }) : null;
   return (
     <svg aria-hidden="true" focusable="false" className="lv-home-vinyl-face" viewBox="0 0 120 120">
       <circle className="lv-home-vinyl-disc" cx="60" cy="60" r="59.7" />
@@ -114,14 +130,15 @@ export function VinylFace({ activeChord, chordCount, notes, side, tempo, musical
           return <path className="lv-home-vinyl-groove" data-vinyl-chord={chord} data-pitch={pitch} data-current={chord === highlighted || undefined} key={`${chord}:${pitch}`}
             d={`M${point(radius, start)} A${radius},${radius} 0 ${width - 2 * inset > 180 ? 1 : 0} 1 ${point(radius, end)}`} />;
         })}
-        {lit && lit.width > 0 && (playing || parkedBeat !== undefined) && (
-          <g className="lv-home-vinyl-trace" strokeDasharray="1 1" strokeDashoffset="-1">
-            {radii.filter(n => n.chord === activeChord).map(({ pitch, radius }) => {
-              const width = Math.min(lit.width, 359.98);
-              return <path key={pitch} pathLength={1}
-                d={`M${point(radius, lit.angle - width)} A${radius},${radius} 0 ${width > 180 ? 1 : 0} 1 ${point(radius, lit.angle)}`} />;
-            })}
-          </g>
+        {litPaths && (
+          <>
+            <g className="lv-home-vinyl-sweep" strokeDasharray="1 1" opacity="0">
+              {litPaths}
+            </g>
+            <g className="lv-home-vinyl-trace" strokeDasharray="1 1" strokeDashoffset="-1">
+              {litPaths}
+            </g>
+          </>
         )}
       </g>
       {activeChord >= 0 && (playing || parkedBeat !== undefined) ? (

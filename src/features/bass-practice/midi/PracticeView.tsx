@@ -1,5 +1,9 @@
+import { PracticeBpmField } from "../../../components/GlobalBpmField";
+import { BassScore } from "./BassScore";
+import { BarMap, type BarRange } from "./BarMap";
+import { Repeat, SlidersHorizontal } from "lucide-react";
 import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
-import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Tone from "tone";
 import { Button, Chip, IconButton, Popover, SegmentedControl, Select } from "../../../components/ui";
 import { useMetronome } from "../../../components/MetronomeProvider";
@@ -12,7 +16,6 @@ import {
   StageFretboard,
   StageLane,
   StageMeter,
-  StagePlayButton,
   StageResultHead,
   StageTools,
   recommendFretPositions,
@@ -25,13 +28,15 @@ import { takeNotes, useJudgedTake, type JudgedTakePhase } from "../stage/useJudg
 import { MidiBassPlayback } from "./playback";
 import { MIDI_BASS_FEEDBACK_QUALIFIED } from "./qualification";
 import type { BassAnalysis } from "./analysis";
-import { midiBassWindow, bestMidiBassAttempt, type MidiBassSong, type MidiBassSettings } from "./model";
+import { midiBassWindow, type MidiBassSong, type MidiBassSettings } from "./model";
 import { noteName } from "./noteName";
 import type { DegreeUiSettings } from "../ui/BassPracticeView";
-import { BassSleeve } from "../ui/BassPracticeHome";
+import { AlbumCover } from "../ui/BassPracticeHome";
 import { TruncText } from "../../../components/ui/TruncText";
 
 export interface MidiBassPracticeProps {
+  active?: boolean;
+  onRecording?: (busy:boolean)=>void;
   song: MidiBassSong;
   settings: MidiBassSettings;
   instrument: DegreeUiSettings;
@@ -47,6 +52,7 @@ const TOLERANCE_LABELS: Record<MidiBassSettings["timingToleranceMs"], string> = 
   50: "きびしい ±50ms",
   70: "ふつう ±70ms",
   100: "ゆるい ±100ms",
+  150: "おおらか ±150ms",
 };
 
 function textWidthPx(text: string): number {
@@ -65,46 +71,61 @@ function fitLaneNote(note: LaneNote, lengthBeats: number, minBeatPx: number): La
   return { ...note, text, sub: undefined };
 }
 
-export function MidiBassPractice({ song, settings, instrument, onBack, onSongChange, onSettingsChange }: MidiBassPracticeProps) {
-  const overviewScrollRef = useRef<HTMLDivElement>(null);
-  const [startBar, setStartBar] = useState(1);
-  const [bars, setBars] = useState(settings.defaultWindowBars);
-  const [tempo, setTempo] = useState(settings.defaultTempoPercent);
-  const [showFret, setShowFret] = useState(false);
-  const [reference, setReference] = useState(true);
-  const [accompaniment, setAccompaniment] = useState(true);
+type Mode = "learn" | "sync" | "through";
+const speeds = {learn:60,sync:85,through:100} as const;
+const levels = (mode:Mode) => [mode==="through" ? 0 : mode==="sync" ? 44 : 100,74,66,100];
+function scaled<T extends {velocity:number}>(notes:readonly T[],level:number) {
+  return level ? notes.map(n=>({...n,velocity:n.velocity*level/100})) : [];
+}
+
+export function MidiBassPractice({ active:visible=true, onRecording, song, settings, instrument, onBack, onSongChange, onSettingsChange }: MidiBassPracticeProps) {
+  const [startBar, setStartBar] = useState(song.attempts[0]?.window.startBar ?? 1);
+  const lastLength = song.attempts[0]?.window.bars;
+  const [bars, setBars] = useState(lastLength===1 || lastLength===2 || lastLength===4 || lastLength===8 ? lastLength : settings.defaultWindowBars);
+  const [tempo, setTempo] = useState<number>(song.attempts[0]?.tempoPercent ?? settings.defaultTempoPercent);
+  const [mode,setMode] = useState<Mode>(tempo===60?"learn":tempo===100?"through":"sync");
+  const [mix,setMix] = useState(()=>levels(mode));
+  const [staff,setStaff] = useState(false);
+  const [loop,setLoop] = useState<BarRange | undefined>(()=>lastLength && lastLength!==bars
+    ? {first:startBar,last:startBar+lastLength-1} : undefined);
+  const [seek,setSeek] = useState(0);
+  const listenTicket = useRef(0);
+  const [showFret, setShowFret] = useState(true);
+  const accompaniment = mix[2] > 0;
   const [listening, setListening] = useState(false);
   const [listenBeat, setListenBeat] = useState<number>();
   const [notice, setNotice] = useState<string>();
 
   const playback = useMemo(() => new MidiBassPlayback(), []);
   const { enabled: click, setEnabled: setClick } = useMetronome();
-  const window = useMemo(() => midiBassWindow(song, startBar, bars, tempo), [song, startBar, bars, tempo]);
-  const resetKey = `${song.id}:${window.startBar}:${bars}:${tempo}`;
+  const window = useMemo(() => midiBassWindow(song, startBar, loop ? loop.last-loop.first+1 : bars, tempo), [song, startBar, bars, tempo, loop]);
+  const resetKey = `${song.id}:${window.startBar}:${window.bars}:${tempo}`;
   const totalBars = Math.ceil(song.lengthBeats / 4);
-  const best = bestMidiBassAttempt(song);
+
   const chordLabels = useMemo(
     () => song.chordLabels?.filter((c) => c.startBeat >= window.startBeat && c.startBeat < window.startBeat + window.lengthBeats)
       .map((c) => ({ startBeat: c.startBeat - window.startBeat, label: c.label })) ?? [],
     [song.chordLabels, window.startBeat, window.lengthBeats],
   );
   const accompanimentNotes = useMemo(
-    () => (accompaniment ? window.accompaniment.flatMap((t) => t.notes) : []),
-    [accompaniment, window.accompaniment],
+    () => scaled(window.accompaniment.flatMap(t=>t.notes),mix[2]),
+    [mix, window.accompaniment],
   );
   const sessionIdRef = useRef(0);
   const practiceSessionId = useMemo(() => `midi-bassline-${song.id}-${++sessionIdRef.current}`, [song.id]);
 
   const stopListen = useCallback(() => {
+    ++listenTicket.current;
     playback.stop();
     setListening(false);
     setListenBeat(undefined);
   }, [playback]);
 
-  useEffect(() => () => { playback.stop(); }, [playback]);
+  useEffect(() => () => { ++listenTicket.current; playback.stop(); }, [playback]);
 
-  const audioOptions = useRef({ reference, accompaniment, click, window });
-  audioOptions.current = { reference, accompaniment, click, window };
+  const backing = useMemo(()=>({
+    drums: scaled(window.drums,mix[1]), guide: scaled(window.bass,mix[0]), clickLevel:mix[3]/100,
+  }),[window,mix]);
 
   const take = useJudgedTake({
     mode: "midi-bassline",
@@ -120,11 +141,14 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
       autoLatencyCorrection: settings.autoLatencyCorrection,
     },
     accompaniment: accompanimentNotes,
-    click,
+    backing,
+    click: click && mix[3]>0,
   });
 
   const takeRunning = RUNNING_PHASES.has(take.phase);
   const locked = takeRunning;
+  useEffect(()=>{onRecording?.(locked);return ()=>onRecording?.(false);},[locked,onRecording]);
+  useEffect(()=>{if (!visible) { stopListen(); take.stopPlayback(); if (takeRunning) take.stop(); }},[visible]);
 
   // Record cancellation notice when a running take is stopped before completion or failure.
   const prevPhaseRef = useRef<JudgedTakePhase>(take.phase);
@@ -174,15 +198,19 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     else take.reset();
   }, [stopListen, take, takeRunning]);
 
-  const changeWindow = useCallback((nextStart: number, nextBars = bars, nextTempo = tempo) => {
+  const changeWindow = useCallback((nextStart: number, nextBars = bars, nextTempo = tempo, nextLoop?: BarRange) => {
     if (locked) return;
     stopListen();
     take.reset();
     setNotice(undefined);
+    setSeek(0);
+    setLoop(nextLoop);
     setStartBar(nextStart);
     setBars(nextBars);
     setTempo(nextTempo);
-    void onSettingsChange({ ...settings, defaultWindowBars: nextBars, defaultTempoPercent: nextTempo })
+    const preset = nextTempo===60 || nextTempo===80 || nextTempo===85 || nextTempo===100 ? nextTempo : settings.defaultTempoPercent;
+    if (nextBars===settings.defaultWindowBars && preset===settings.defaultTempoPercent) return;
+    void onSettingsChange({ ...settings, defaultWindowBars: nextBars, defaultTempoPercent: preset })
       .catch(() => setNotice("設定を保存できませんでした。"));
   }, [bars, locked, onSettingsChange, settings, stopListen, take, tempo]);
 
@@ -191,32 +219,37 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     changeWindow(nextWindowStart);
   }, [changeWindow, nextWindowStart]);
 
+  const audition = useMemo(() => listening ? midiBassWindow(song, startBar,
+    loop ? loop.last - loop.first + 1 : "all", tempo) : window, [listening, song, startBar, loop, tempo, window]);
   const listen = useCallback(async () => {
     if (locked) return;
     if (listening) { stopListen(); return; }
     take.stopPlayback();
     setNotice(undefined);
+    const id = ++listenTicket.current;
+    const part = midiBassWindow(song,startBar,loop ? loop.last-loop.first+1 : "all",tempo);
+    const skip = loop ? 0 : seek;
+    const trim = (notes:typeof part.bass) => !skip ? notes : notes.flatMap(n=>{
+      const end = n.startBeat+n.durationBeats;
+      if (end <= skip) return [];
+      return [{...n,startBeat:Math.max(0,n.startBeat-skip),durationBeats:end-Math.max(skip,n.startBeat)}];
+    });
+    setListenBeat(skip);
+    setListening(true);
     try {
       const ok = await playback.prepare();
-      if (!ok) { setNotice("お手本を再生できませんでした。"); return; }
-      setListenBeat(0);
-      setListening(true);
-      const opts = audioOptions.current;
-      playback.start(
-        opts.reference ? opts.window.bass : [],
-        opts.accompaniment ? opts.window.accompaniment.flatMap((t) => t.notes) : [],
-        opts.window.bpm,
-        opts.window.lengthBeats,
-        opts.click,
-        (b) => setListenBeat(b),
-        () => { setListening(false); setListenBeat(undefined); },
-      );
+      if (id !== listenTicket.current) return;
+      if (!ok) throw new Error("お手本を再生できませんでした。");
+      playback.start(trim(part.bass),trim(scaled(part.accompaniment.flatMap(t=>t.notes),mix[2])),
+        part.bpm,part.lengthBeats-skip,click && mix[3]>0,b=>setListenBeat(b+skip),
+        () => { setListening(false); setListenBeat(undefined); setSeek(0); },0,4,
+        { drums:trim(scaled(part.drums,mix[1])),repeat:!!loop,clickLevel:mix[3]/100 });
     } catch (caught) {
-      setListening(false);
-      setListenBeat(undefined);
+      if (id !== listenTicket.current) return;
+      stopListen();
       setNotice(caught instanceof Error ? caught.message : "お手本を再生できませんでした。");
     }
-  }, [listening, locked, playback, stopListen, take]);
+  }, [listening, locked, playback, stopListen, take, song, startBar, loop, tempo, click, mix, seek]);
 
   const recordDisabledReason = window.bass.length === 0
     ? "この区間にはベースの音がありません。別の区間を選んでください。"
@@ -243,7 +276,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
       : step === 2 ? "result"
         : listening ? "listening" : "ready";
 
-  const active = useEchoActive();
+  const active = useEchoActive() && visible;
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (!active || event.repeat || isBackgroundKeyBlocked(event) || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -253,15 +286,24 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
       if (key === "escape") {
         if (takeRunning) take.stop();
         else { take.stopPlayback(); stopListen(); }
+      } else if (key === " " && takeRunning) {
+        take.stop();
       } else if (takeRunning) {
         handled = false;
       } else if (key === " ") {
-        if (step === 0) void listen();
+        if (step === 0) {
+          if (listening) stopListen();
+          else record();
+        }
         else if (step === 2) take.playTarget();
         else handled = false;
       } else if (key === "r" && (step === 0 || step === 2 || take.phase === "failed") && !recordDisabledReason) {
         record();
-      } else if (key === "n") {
+      } else if (key === "l" && step===0) {
+        void listen();
+      } else if (key === "arrowleft") {
+        changeWindow(Math.max(1,startBar-window.bars));
+      } else if (key === "n" || key === "arrowright") {
         nextWindow();
       } else {
         handled = false;
@@ -270,7 +312,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     };
     globalThis.window.addEventListener("keydown", handler);
     return () => globalThis.window.removeEventListener("keydown", handler);
-  }, [active, listen, nextWindow, record, recordDisabledReason, step, stopListen, take, takeRunning]);
+  }, [active, changeWindow, startBar, window.bars, listening, listen, nextWindow, record, recordDisabledReason, step, stopListen, take, takeRunning]);
 
   // Auto-scroll the lane cleanly across wide multi-bar windows.
   const laneHostRef = useRef<HTMLDivElement>(null);
@@ -365,11 +407,12 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
               className="w-full"
               value={settings.timingToleranceMs}
               disabled={locked}
-              onChange={(e) => void onSettingsChange({ ...settings, timingToleranceMs: Number(e.target.value) as 50 | 70 | 100 }).catch(() => setNotice("設定を保存できませんでした。"))}
+              onChange={(e) => void onSettingsChange({ ...settings, timingToleranceMs: Number(e.target.value) as MidiBassSettings["timingToleranceMs"] }).catch(() => setNotice("設定を保存できませんでした。"))}
             >
               <option value={50}>きびしい ±50ms</option>
               <option value={70}>ふつう ±70ms</option>
               <option value={100}>ゆるい ±100ms</option>
+              <option value={150}>おおらか ±150ms</option>
             </Select>
           </label>
           <label style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -406,107 +449,63 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     </StageTools>
   );
 
+  const changeLoop = (range?:BarRange) => changeWindow(range?.first ?? startBar,bars,tempo,range);
   const songBar = (
-    <div className="bass-midi-bar">
-      <div className="bass-midi-bar-song">
-        <BassSleeve mode="midi" songId={song.id} />
+    <div className="bs-head">
+      <Button size="sm" disabled={locked} onClick={() => { stopAll(); onBack(); }}>‹ 曲一覧</Button>
+      <AlbumCover id={song.id} />
+      <div className="bs-title">
         <TruncText as="h2" text={song.title} title={song.title} />
-        <span>{totalBars} 小節 · {Math.round(window.bpm)} BPM</span>
+        <small>{Math.round(song.bpm)} BPM{"\u3000·\u30004/4\u3000·\u3000"}{totalBars} 小節</small>
       </div>
-      <div className="bass-midi-bar-controls">
-        <span>区間</span>
-        <IconButton className="bass-midi-step-btn" label="前の区間" size="sm" disabled={locked || window.startBar === 1} onClick={() => changeWindow(Math.max(1, window.startBar - window.bars))}>‹</IconButton>
-        <Select aria-label="開始小節" value={window.startBar} disabled={locked} onChange={(e) => changeWindow(Number(e.target.value))}>
-          {Array.from({ length: totalBars }, (_, i) => (
-            <option key={i} value={i + 1}>{i + 1}〜{Math.min(totalBars, i + (bars === "all" ? totalBars : bars))} 小節</option>
-          ))}
-        </Select>
-        <IconButton className="bass-midi-step-btn" label="次の区間" size="sm" disabled={locked || window.startBar + window.bars > totalBars} onClick={() => changeWindow(window.startBar + window.bars)}>›</IconButton>
-        <span>長さ</span>
-        <SegmentedControl
-          label="区間の長さ"
-          value={String(bars)}
-          options={[1, 2, 4, 8, "all"].map((b) => ({ value: String(b), label: b === "all" ? "全部" : b, disabled: locked }))}
-          onChange={(b) => changeWindow(startBar, b === "all" ? "all" : Number(b) as 1 | 2 | 4 | 8)}
-        />
-        <span>テンポ</span>
-        <SegmentedControl
-          label="MIDI練習テンポ"
-          value={String(tempo)}
-          options={[60, 80, 100].map((t) => ({ value: String(t), label: `${t}%`, disabled: locked }))}
-          onChange={(t) => changeWindow(startBar, bars, Number(t) as 60 | 80 | 100)}
-        />
-        <Chip
-          aria-label="お気に入り"
-          selected={song.favorite}
-          disabled={locked}
-          onClick={() => void onSongChange({ ...song, favorite: !song.favorite }).catch(() => setNotice("保存できませんでした。"))}
-        >
-          ☆
-        </Chip>
-        <Button size="sm" disabled={locked} onClick={() => { stopAll(); onBack(); }}>一覧へ</Button>
-      </div>
+      <SegmentedControl label="練習方法" value={mode}
+        options={([{value:"learn",label:"つかむ"}, {value:"sync",label:"合わせる"}, {value:"through",label:"通して弾く"}] as const)
+          .map(o=>({...o,disabled:locked}))}
+        onChange={value=>{
+          setMode(value); setMix(levels(value));
+          changeWindow(startBar,bars,speeds[value],loop);
+        }}/>
+      <Chip aria-label="お気に入り" selected={song.favorite} disabled={locked}
+        onClick={()=>void onSongChange({...song,favorite:!song.favorite}).catch(()=>setNotice("保存できませんでした。"))}>
+        {song.favorite ? "★" : "☆"}
+      </Chip>
+      <Chip aria-pressed={staff} selected={staff} onClick={()=>setStaff(v=>!v)}>五線譜</Chip>
+      <Chip aria-label="弦とフレットを出す" aria-pressed={showFret} selected={showFret} onClick={()=>setShowFret(v=>!v)}>指板</Chip>
+      <Popover label="ミキサー" trigger={props=><Chip {...props} disabled={locked}><SlidersHorizontal size={14}/> ミキサー</Chip>}>
+        <div className="bp-tools-panel bs-mixer">
+          {["お手本ベース","ドラム","伴奏","クリック"].map((label,i)=><label key={label}>
+            {label}<output>{mix[i]}%</output>
+            <input type="range" min={0} max={100} value={mix[i]} aria-label={label}
+              disabled={listening || (i===1 && !song.drums?.length) || (i===2 && !song.accompaniment.length)}
+              onChange={e=>setMix(mix.map((v,j)=>i===j?Number(e.target.value):v))}/>
+          </label>)}
+          <label><input type="checkbox" checked={click} disabled={listening} onChange={()=>setClick(!click)}/> クリックを鳴らす</label>
+          <p>試聴ではベースが原音量に戻ります。</p>
+          <Button size="sm" disabled={listening} onClick={()=>setMix(levels(mode))}>この段階の初期値に戻す</Button>
+        </div>
+      </Popover>
     </div>
   );
-
-  const overviewBins = Math.min(128, totalBars);
-  const noteCounts = useMemo(() => {
-    const count = new Map<number, number>();
-    for (const note of song.bass) {
-      const bar = 1 + Math.floor(note.startBeat / 4);
-      count.set(bar, (count.get(bar) ?? 0) + 1);
-    }
-    return count;
-  }, [song.bass]);
   const endBar = window.startBar + window.bars - 1;
-  // Keep the first selected cell visible when start is changed with Next/Previous or the select.
-  // Move only the overview's horizontal viewport, never focus or the practice page.
-  useEffect(() => {
-    const scroller = overviewScrollRef.current;
-    const cell = scroller?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]');
-    if (!scroller || !cell) return;
-    const viewport = scroller.getBoundingClientRect();
-    const current = cell.getBoundingClientRect();
-    if (current.left < viewport.left + 2 || current.right > viewport.right - 2) {
-      const scale = viewport.width / scroller.offsetWidth || 1;
-      scroller.scrollLeft += (current.left - viewport.left) / scale - 2;
-    }
-  }, [song.id, window.startBar]);
-  const bestEndBar = best ? best.window.startBar + best.window.bars - 1 : 0;
+  const shown = listening || takeRunning ? startBar + 2*Math.floor((activeBeat ?? 0)/8) : startBar;
   const overview = (
-    <section className="bass-midi-map" aria-labelledby="bass-midi-map-title">
-      <div className="bass-midi-map-caption">
-        <b id="bass-midi-map-title">曲全体 · {totalBars} 小節</b>
-        <span data-testid="midi-bass-window-summary">練習する区間 · {window.startBar === endBar ? `${endBar} 小節目` : `${window.startBar}〜${endBar} 小節`}</span>
-      </div>
-      <div className="bass-midi-map-scroll" ref={overviewScrollRef}>
-        <div className="bass-midi-overview" style={{ gridTemplateColumns: `repeat(${overviewBins},minmax(${totalBars > 32 ? 24 : 14}px,1fr))` }} role="group" aria-label="曲全体の帯">
-          {Array.from({ length: overviewBins }, (_, bin) => {
-            const first = 1 + Math.floor(bin * totalBars / overviewBins);
-            const last = Math.floor((bin + 1) * totalBars / overviewBins);
-            let notes = 0;
-            for (let bar = first; bar <= last; bar += 1) notes += noteCounts.get(bar) ?? 0;
-            const inWindow = first <= endBar && last >= window.startBar;
-            const inBest = Boolean(best && first <= bestEndBar && last >= best.window.startBar);
-            return (
-              <button type="button" key={first} data-best={inBest} data-bar={first}
-                aria-label={first === last ? `${first}小節から練習` : `${first}〜${last}小節の枠、${first}小節から練習`}
-                aria-pressed={inWindow} disabled={locked} onClick={() => changeWindow(first)}>
-                {first}<span aria-hidden="true" style={{ "--bass-overview-notes": Math.min(1, notes / (8 * (last - first + 1))) } as CSSProperties} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </section>
+    <div className="bs-strip">
+      <IconButton label="前の区間" size="sm" disabled={locked || startBar===1} onClick={()=>changeWindow(Math.max(1,startBar-window.bars))}>‹</IconButton>
+      <BarMap song={song} from={shown} last={listening || takeRunning ? shown+1 : endBar} loop={loop}
+        disabled={locked} onSelect={bar=>changeWindow(bar)} onLoop={changeLoop}/>
+      <IconButton label="次の区間" size="sm" disabled={locked || endBar>=totalBars} onClick={nextWindow}>›</IconButton>
+    </div>
   );
-
+  const score = <BassScore part={audition} instrument={instrument} board={showFret} staff={staff}
+    beat={activeBeat ?? (takeRunning ? 0 : seek)}
+    onSeek={locked || listening ? undefined : setSeek}
+    chords={listening ? song.chordLabels?.map(c=>({...c,startBeat:c.startBeat-audition.startBeat})) ?? [] : chordLabels} />;
   const stageBody = (() => {
     if (step === 1) {
       const recordingNow = take.phase === "recording";
       return (
         <StageFrame step={1} keys={takeRunning ? "Esc 止める" : "R もう一度 · N 次の区間"} state={practiceState}>
-          {tools}{take.recorder}
+          {tools}
           {take.phase === "counting" ? <StageCount beats={4} current={take.count} /> : null}
           <p className="bp-say">
             {take.phase === "analyzing" ? "判定しています…"
@@ -514,17 +513,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
                 : take.phase === "counting" || take.phase === "preparing" ? "カウントのあとに弾き始めます"
                   : "伴奏に合わせて弾いてください"}
           </p>
-          <div ref={laneHostRef} className="w-full flex justify-center">
-            <StageLane
-              lengthBeats={window.lengthBeats}
-              beatsPerBar={4}
-              wide
-              minBeatPx={minBeatPx}
-              rows={[{ label: "お手本", notes: refNotes }, { label: "自分", notes: [] }]}
-              {...(chordLabels.length > 0 ? { chords: chordLabels } : {})}
-              {...(recordingNow && take.beat !== undefined ? { playhead: take.beat } : {})}
-            />
-          </div>
+          {score}
           {take.phase === "failed" ? <p className="bp-note-line" role="alert">{take.error}</p> : null}
           {recordingNow ? (
             <p className="bp-note-line" data-testid="midi-input-line">
@@ -576,7 +565,7 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
       return (
         <StageFrame step={2} keys="Space お手本 · R もう一度 · N 次の区間"
           footerDetail={normalResult ? history : undefined} tone={!attemptSaveFailed ? verdict : undefined} state={practiceState}>
-          {tools}{take.recorder}
+          {tools}
           <div className="bass-midi-result-head" data-testid="midi-bass-result">
             {attemptSaveFailed ? (
               <p className="bp-note-line bass-midi-attempt-save-alert" role="alert" data-testid="midi-attempt-save-alert">
@@ -621,40 +610,38 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
     }
 
     return (
-      <StageFrame step={0} keys={[
-        "Space 聴く",
-        !recordDisabledReason ? "R 録って弾く" : null,
-        nextWindowStart !== window.startBar ? "N 次の区間" : null,
-      ].filter(Boolean).join(" · ")} state={practiceState}>
-        {tools}{take.recorder}
-        <p className="bp-say">お手本を聴いてから、伴奏に合わせて弾きます</p>
-        <div ref={laneHostRef} className="w-full flex justify-center">
-          <StageLane
-            lengthBeats={window.lengthBeats}
-            beatsPerBar={4}
-            wide
-            minBeatPx={minBeatPx}
-            rows={[{ label: "お手本", notes: refNotes }, { label: "自分", notes: [] }]}
-            {...(chordLabels.length > 0 ? { chords: chordLabels } : {})}
-            {...(listening && listenBeat !== undefined ? { playhead: listenBeat } : {})}
-          />
+      <div className="bs-practice">
+        {tools}
+        {score}
+        <div className="bs-actions">
+          <PracticeBpmField bpm={Math.round(window.bpm)} min={Math.min(30,Math.round(song.bpm*.6))} max={Math.max(240,Math.round(song.bpm))}
+            disabled={locked} testId="bass-tempo" onChange={bpm=>changeWindow(startBar,bars,100*bpm/song.bpm,loop)} />
+          <small>{Math.round(tempo)}%</small>
+          <Chip aria-label="ループ" aria-pressed={!!loop} selected={!!loop}
+            title="小節の帯を右クリック、または右ドラッグで範囲を選択"
+            onClick={()=>changeLoop(loop ? undefined : {first:startBar,last:endBar})}>
+            <Repeat size={16}/>{loop && (loop.first+"–"+loop.last)}
+          </Chip>
+          <Popover label="練習する区間" trigger={props=><Chip {...props}>
+            <span data-testid="midi-bass-window-summary">{startBar}〜{endBar} 小節</span>
+          </Chip>}>
+            <div className="bp-tools-panel">
+              <label>開始小節<Select aria-label="開始小節" value={startBar} onChange={e=>changeWindow(Number(e.target.value))}>
+                {Array.from({length:totalBars},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
+              </Select></label>
+              <SegmentedControl label="区間の長さ" value={String(bars)}
+                options={[1,2,4,8,"all"].map(b=>({value:String(b),label:b==="all"?"全部":b+"小節"}))}
+                onChange={value=>changeWindow(startBar,value==="all"?"all":Number(value) as 1|2|4|8)} />
+              <p>帯を右ドラッグしてループ。範囲内の右クリックで解除。</p>
+            </div>
+          </Popover>
+          <div style={{flex:1}}/>
+          <StageButton keyHint="L" data-testid="midi-listen" onClick={()=>void listen()}>{listening?"止める":"お手本を聴く"}</StageButton>
+          <StageButton tone="primary" keyHint="Space" disabled={!!recordDisabledReason} onClick={record} data-testid="midi-record">練習開始</StageButton>
         </div>
-        {showFret ? fretboard() : null}
-        <div className="bp-playrow">
-          <StageButton aria-pressed={reference} disabled={locked} onClick={() => setReference((v) => !v)}>お手本 {reference ? "入" : "切"}</StageButton>
-          {song.accompaniment.length > 0 ? (
-            <StageButton aria-pressed={accompaniment} disabled={locked} onClick={() => setAccompaniment((v) => !v)}>伴奏 {accompaniment ? "入" : "切"}</StageButton>
-          ) : null}
-          <StagePlayButton playing={listening} label={listening ? "止める" : "聴く"} disabled={locked} onClick={() => void listen()} data-testid="midi-listen" />
-          <StageButton aria-pressed={click} disabled={locked} onClick={() => setClick(!click)}>クリック {click ? "入" : "切"}</StageButton>
-        </div>
-        <div className="bp-actions">
-          <StageButton aria-label="弦とフレットを出す" aria-pressed={showFret} disabled={locked} onClick={() => setShowFret((v) => !v)}>弦とフレット</StageButton>
-          <StageButton tone="primary" keyHint={recordDisabledReason ? undefined : "R"} disabled={Boolean(recordDisabledReason)} onClick={record} data-testid="midi-record">● 録って弾く</StageButton>
-        </div>
-        {recordDisabledReason ? <p className="bp-note-line" role="status">{recordDisabledReason}</p> : null}
-        {notice ? <p className="bp-note-line" role="alert">{notice}</p> : null}
-      </StageFrame>
+        {recordDisabledReason && <p className="bp-note-line" role="status">{recordDisabledReason}</p>}
+        {notice && <p className="bp-note-line" role="alert">{notice}</p>}
+      </div>
     );
   })();
 
@@ -663,6 +650,8 @@ export function MidiBassPractice({ song, settings, instrument, onBack, onSongCha
       <div className="bass-midi-shell" data-testid="midi-bass-practice" data-practice-state={practiceState}
         data-stage-step={step} data-record-blocked={Boolean(recordDisabledReason) || undefined} data-attempt-save-failed={attemptSaveFailed || undefined}
         data-recording-stopped={notice === RECORDING_STOPPED_NOTICE || undefined} data-normal-result={normalResult || undefined}>
+        {/* Never remount the audio input between ready, count-in, recording and review. */}
+        {take.recorder}
         {songBar}
         {overview}
         {stageBody}

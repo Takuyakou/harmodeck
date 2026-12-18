@@ -26,10 +26,9 @@ async function saveTextProgression(page: Page, name = "P22-03 Home Fixture") {
   await expect(page.getByTestId("home-continue")).toBeVisible();
 }
 
+// The 最近入れた進行 fold (its row's 練習) left the Home; 今日のループ's 弾く opens the same progression in the Voicing Loop.
 async function openVoicingLoopFromHome(page: Page) {
-  const fold = page.locator(".lv-home-recent-fold");
-  if ((await fold.getAttribute("open")) === null) await fold.locator("summary").click();
-  await page.getByTestId("home-recent-row").first().getByRole("button", { name: "練習", exact: true }).click();
+  await page.locator("section[aria-label='今日のループ']").getByRole("button", { name: "Voicing Loop で弾く", exact: true }).click();
   await expect(page.locator("[data-testid='voicing-loop-workspace']")).toBeVisible();
 }
 
@@ -109,19 +108,16 @@ test("P22-03: a progression gone from the Vault, or a Chord Dojo item that canno
   await expect(card).not.toContainText("Chord Dojo");
 });
 
-test("P22-03 直し 4: the two ways into Capture are the dotted box and the text button again", async ({ page }) => {
+// Home no longer has the 取り込む row (the dotted MIDI box and the text button); import is reached from the nav and the
+// shelf's ＋取り込む.
+test("P22-03: the Home has no 取り込む row; the shelf's ＋取り込む opens Capture", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveTextProgression(page);
-  const midi = page.getByRole("button", { name: "MIDI から取り込む" });
-  const text = page.getByRole("button", { name: "コード譜のテキストを貼り付け" });
-  await expect(midi).toBeVisible();
-  await expect(text).toBeVisible();
-  // The dotted box carries its own explanation line inside the button.
-  await expect(midi).toContainText("取り込むを開いてファイルを選ぶ");
-  await expect(midi).toHaveClass(/lv-home-drop/);
-  await expect(text).toHaveClass(/lv-home-row-button/);
-  await text.click();
-  await expect(page.locator("[data-capture-stage='text']")).toBeVisible();
+  await expect(page.getByRole("button", { name: "MIDI から取り込む" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "コード譜のテキストを貼り付け" })).toHaveCount(0);
+  await expect(page.locator(".lv-home-explore, .lv-home-import")).toHaveCount(0);
+  await page.locator("[aria-label='レコード棚']").getByRole("button", { name: "取り込む", exact: true }).click();
+  await expect(page.getByTestId("capture-input-mode")).toBeVisible();
 });
 
 test("P22-03: 今日の練習 has three rows; the Voicing Loop row has no count", async ({ page }) => {

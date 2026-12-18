@@ -1,0 +1,1135 @@
+/* v5.1 progression menus: one list on the left (65) and the chosen progression on the right (35), the same at
+   768×640. The list and the detail scroll on their own. Shared by the Deck, the Voicing Loop's picker and
+   Chord Dojo's 「自分の進行」; each screen adds only its own columns. */
+
+.lv-pm {
+  --lv-pm-line: var(--lv-border, var(--lv-line));
+  --lv-pm-soft: var(--lv-text-secondary);
+  --lv-pm-on: var(--lv-library-selection, color-mix(in srgb, var(--lv-accent) 13%, var(--lv-surface)));
+  --lv-pm-ease: cubic-bezier(.19, 1, .22, 1);
+  display: grid;
+  grid-template-columns: minmax(0, 65fr) minmax(0, 35fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  color: var(--lv-text);
+}
+
+.lv-pm-library {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  padding: clamp(10px, 2.2vh, 22px) clamp(12px, 2vw, 32px) 0 0;
+}
+
+.lv-pm-tools {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.lv-pm-search {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 38px;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--lv-pm-line);
+  border-radius: 5px;
+  background: var(--lv-bg-subtle, var(--lv-bg));
+  color: var(--lv-pm-soft);
+}
+.lv-pm-search:focus-within { border-color: var(--lv-accent); }
+.lv-pm-search input {
+  min-width: 0;
+  height: 100%;
+  flex: 1 1 auto;
+  border: 0;
+  background: transparent;
+  color: var(--lv-text);
+  font-size: 13px;
+  outline: none !important;
+  box-shadow: none !important;
+}
+.lv-pm-search input::placeholder { color: var(--lv-pm-soft); opacity: .92; }
+.lv-pm-search kbd { flex: none; }
+
+.lv-pm-tool {
+  display: inline-flex;
+  min-height: 38px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid var(--lv-pm-line);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--lv-text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: border-color .16s, background-color .16s, color .16s;
+}
+.lv-pm-tool:hover:not(:disabled) { border-color: var(--lv-border-strong, var(--lv-accent)); background: color-mix(in srgb, var(--lv-accent) 8%, transparent); }
+.lv-pm-tool[aria-pressed="true"], .lv-pm-tool[aria-expanded="true"], .lv-pm-tool[data-active] { border-color: var(--lv-accent); color: var(--lv-accent); }
+.lv-pm-tool:disabled { opacity: .5; cursor: default; }
+.lv-pm-tool svg { flex: none; }
+.lv-pm-tool[data-icon-only] { width: 38px; padding: 0; }
+
+.lv-pm-tabline {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px solid var(--lv-pm-line);
+}
+.lv-pm-tabline-end { display: flex; min-width: 0; align-items: center; gap: 10px; }
+
+.lv-pm-tabs {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  gap: clamp(8px, 1.4vw, 20px);
+}
+.lv-pm-tabs > button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--lv-pm-soft);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lv-pm-tabs > button:hover { color: var(--lv-text); }
+.lv-pm-tabs > button[aria-pressed="true"] { color: var(--lv-accent); }
+.lv-pm-tabs > button small { color: inherit; font-size: 12px; font-weight: 500; opacity: .85; }
+.lv-pm-tabs::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: var(--lv-pick-w, 0);
+  height: 2px;
+  background: var(--lv-accent);
+  transform: translateX(var(--lv-pick-x, 0));
+  transition: transform .32s var(--lv-pm-ease), width .32s ease;
+}
+.lv-pm-tabs:not([data-pick="on"])::after { display: none; }
+
+.lv-pm-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--lv-pm-soft);
+  font-size: 12px;
+}
+.lv-pm-sort select {
+  height: 28px;
+  min-height: 28px !important;
+  padding: 0 22px 0 6px;
+  border: 0 !important;
+  background-color: transparent !important;
+  color: var(--lv-pm-soft) !important;
+  font-size: 12px;
+}
+
+.lv-pm-chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--lv-pm-line);
+  font-size: 12px;
+}
+.lv-pm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lv-accent);
+  font-weight: 600;
+}
+.lv-pm-chip:hover { color: var(--lv-text); }
+.lv-pm-chips-clear { margin-left: auto; color: var(--lv-pm-soft); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+
+.lv-pm-rows {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.lv-pm-foot {
+  display: flex;
+  min-height: 42px;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--lv-pm-line);
+  color: var(--lv-pm-soft);
+  font-size: 12px;
+}
+.lv-pm-foot-spacer { flex: 1 1 auto; }
+
+/* The 「選ぶと鳴らす」 switch at the foot. */
+.lv-pm-auto {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--lv-pm-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.lv-pm-auto:hover { color: var(--lv-text); }
+.lv-pm-auto-track {
+  display: flex;
+  width: 26px;
+  padding: 3px 4px;
+  border-radius: 20px;
+  background: var(--lv-pm-line);
+}
+.lv-pm-auto-track::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--lv-pm-soft);
+  transition: transform .25s var(--lv-pm-ease);
+}
+.lv-pm-auto[aria-pressed="true"] { color: var(--lv-text); }
+.lv-pm-auto[aria-pressed="true"] .lv-pm-auto-track::after { background: var(--lv-accent); transform: translateX(8px); }
+.lv-pm-auto[aria-pressed="true"] .lv-pm-auto-track { background: color-mix(in srgb, var(--lv-accent) 45%, transparent); }
+
+/* ── The row: sleeve, title and facts, the first chords, the screen's own state and actions. ── */
+.lv-pm-row {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.1fr) auto;
+  grid-template-areas: "art name chords end";
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 74px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--lv-pm-line);
+  cursor: pointer;
+  transition: background-color .17s;
+}
+.lv-pm-row:hover { background: color-mix(in srgb, var(--lv-accent) 6%, transparent); }
+.lv-pm-row[data-selected="true"] {
+  border-bottom-color: transparent;
+  border-radius: 2px;
+  background: var(--lv-pm-on);
+  box-shadow: inset 3px 0 var(--lv-accent);
+}
+.lv-pm-row > .lv-pm-jacket { grid-area: art; }
+.lv-pm-name { grid-area: name; min-width: 0; text-align: left; }
+.lv-pm-name-title { display: block; overflow: hidden; color: var(--lv-text); font-size: 15px; font-weight: 700; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.lv-pm-name-facts { display: block; margin-top: 3px; overflow: hidden; color: var(--lv-pm-soft); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.lv-pm-row > .lv-pm-strip, .lv-pm-row > .lv-vault-chips { grid-area: chords; }
+.lv-pm-end { grid-area: end; display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+
+.lv-pm-strip {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 26px;
+  align-items: end;
+  gap: 6px;
+}
+.lv-pm-strip-chord {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 0 6px;
+  white-space: nowrap;
+}
+.lv-pm-strip-chord b { max-width: 100%; overflow: hidden; color: var(--lv-text); font-size: clamp(13px, 1.05vw, 17px); font-weight: 600; letter-spacing: -.02em; text-overflow: ellipsis; }
+.lv-pm-strip-chord small { color: var(--lv-pm-fn, var(--lv-pm-soft)); font-size: 10.5px; font-weight: 600; }
+.lv-pm-strip-chord::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 1px;
+  right: 1px;
+  height: 2px;
+  background: var(--lv-pm-fn, var(--lv-pm-line));
+  opacity: .75;
+}
+[data-fn="T"] { --lv-pm-fn: var(--lv-fn-t); }
+[data-fn="SD"] { --lv-pm-fn: var(--lv-fn-sd); }
+[data-fn="SDm"] { --lv-pm-fn: var(--lv-fn-sdm); }
+[data-fn="D"] { --lv-pm-fn: var(--lv-fn-d); }
+.lv-pm-strip-more { color: var(--lv-pm-soft); font-size: 12px; text-align: right; padding-bottom: 6px; }
+
+.lv-pm-icon {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--lv-pm-soft);
+}
+.lv-pm-icon:hover:not(:disabled) { background: color-mix(in srgb, var(--lv-accent) 10%, transparent); color: var(--lv-text); }
+.lv-pm-icon[aria-pressed="true"] { color: var(--lv-accent); }
+
+/* ── The record jacket: the disc slides out of the sleeve on hover and keyboard focus, and spins while playing. ── */
+.lv-pm-jacket {
+  --lv-pm-edge: clamp(46px, 5.6vh, 64px);
+  position: relative;
+  display: block;
+  width: var(--lv-pm-edge);
+  height: var(--lv-pm-edge);
+  flex: none;
+  isolation: isolate;
+  margin-right: calc(var(--lv-pm-edge) * .22);
+}
+.lv-pm-jacket[data-size="detail"] { --lv-pm-edge: clamp(72px, min(24cqw, 13vh), 116px); margin-right: calc(var(--lv-pm-edge) * .28); }
+.lv-pm-jacket[data-size="band"] { --lv-pm-edge: clamp(40px, 6vh, 58px); }
+.lv-pm-sleeve { position: absolute; inset: 0; z-index: 1; overflow: hidden; border-radius: 1px; box-shadow: 0 3px 8px rgb(5 7 6 / 14%); }
+.lv-pm-sleeve > svg { display: block; width: 100%; height: 100%; }
+.lv-pm-disc {
+  position: absolute;
+  top: 2%;
+  left: 2%;
+  width: 96%;
+  height: 96%;
+  border: 1px solid #454b45;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #151815 0 1px, #262a27 1.25px 1.8px, #0e110f 2px 3px);
+  transition: transform .44s cubic-bezier(.15, 1, .3, 1);
+}
+.lv-pm-disc::before {
+  content: "";
+  position: absolute;
+  inset: 32%;
+  border-radius: 50%;
+  background: radial-gradient(#191f1c 0 6%, var(--lv-pm-label) 7% 60%, #36352f 61% 62%, var(--lv-pm-label) 63%);
+}
+.lv-pm-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 24deg, #fff0, #fffae924 7%, #fff0 17% 47%, #fff2 57%, #fff0 68%);
+}
+/* At rest the chosen row and the detail show the record's edge (a fixed place, no motion); hover and focus slide it
+   out further and lift the sleeve a little. Reduced motion keeps every part still. */
+.lv-pm-sleeve { transition: transform .44s cubic-bezier(.15, 1, .3, 1); }
+:is(.lv-pm-row[data-selected="true"], .lv-pm-row[aria-current="true"], .lv-pm-detail-head, .lv-pm-band) .lv-pm-disc { left: 16%; }
+:is(.lv-pm-row:hover, .lv-pm-row:focus-within) .lv-pm-disc { transform: translateX(20%); }
+:is(.lv-pm-detail-head:hover, .lv-pm-detail-head:focus-within, .lv-pm-band:hover) .lv-pm-disc { transform: translateX(14%); }
+:is(.lv-pm-detail-head:hover, .lv-pm-detail-head:focus-within) .lv-pm-sleeve { transform: translateX(-3%); }
+.lv-pm-jacket[data-playing] .lv-pm-disc { transform: translateX(22%); }
+.lv-pm-jacket[data-playing] .lv-pm-disc::after { animation: lv-pm-spin 3.8s linear infinite; }
+@keyframes lv-pm-spin { to { transform: rotate(360deg); } }
+
+/* The row's play button lies on the sleeve; it shows on hover, focus and while playing. Size and place never change. */
+.lv-pm-jacket .lv-pm-listen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: inline-flex;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 1px !important;
+  background: rgb(12 16 14 / 60%) !important;
+  color: #fff !important;
+  opacity: 0;
+  box-shadow: none !important;
+  transition: opacity .15s;
+}
+:is(.lv-pm-row:hover, .lv-pm-row:focus-within) .lv-pm-listen,
+.lv-pm-jacket .lv-pm-listen:focus-visible,
+.lv-pm-jacket .lv-pm-listen[aria-pressed="true"] { opacity: 1; }
+.lv-pm-jacket .lv-pm-listen:disabled { display: none; }
+
+/* ── The detail on the right. ── */
+.lv-pm-detail {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: clamp(12px, 2.6vh, 32px) clamp(14px, 1.9vw, 36px) 16px;
+  border-left: 1px solid var(--lv-pm-line);
+  background: var(--lv-surface);
+  container-type: inline-size;
+}
+.lv-pm-detail-head { position: relative; display: flex; min-width: 0; align-items: center; gap: clamp(10px, 4cqw, 26px); }
+.lv-pm-detail-info { min-width: 0; flex: 1 1 auto; }
+.lv-pm-kicker {
+  display: flex;
+  min-height: 26px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--lv-accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.lv-pm-kicker-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-pm-kicker-actions { display: flex; flex: none; align-items: center; gap: 2px; }
+.lv-pm-title {
+  margin: 2px 0 6px;
+  color: var(--lv-text);
+  font: 730 clamp(20px, 6.4cqw, 34px)/1.1 var(--lv-font-display);
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.lv-pm-facts { color: var(--lv-pm-soft); font-size: 12px; font-weight: 500; }
+.lv-pm-eyebrow {
+  display: flex;
+  min-height: 22px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: clamp(10px, 2.2vh, 24px) 0 6px;
+  color: var(--lv-pm-soft);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.lv-pm-eyebrow b { color: var(--lv-text); font-weight: 600; }
+.lv-pm-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin-top: 10px; }
+.lv-pm-pair > button {
+  display: inline-flex;
+  min-width: 0;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--lv-pm-line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lv-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.lv-pm-pair > button:hover:not(:disabled) { border-color: var(--lv-border-strong, var(--lv-accent)); }
+.lv-pm-pair > button[aria-pressed="true"] { border-color: var(--lv-stop-border); color: var(--lv-stop-ink); }
+.lv-pm-pair > button:disabled { opacity: .45; }
+
+/* The main action is an outline, never a filled green button. */
+.lv-pm-main-action {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+  border: 1px solid color-mix(in srgb, var(--lv-accent) 78%, transparent);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--lv-accent);
+  font-size: 15px;
+  font-weight: 700;
+}
+.lv-pm-main-action:hover:not(:disabled) { border-color: var(--lv-accent); background: var(--lv-pm-on); color: var(--lv-text); }
+.lv-pm-main-action:disabled { opacity: .45; cursor: default; }
+
+.lv-pm-notes { display: grid; gap: 6px; margin-top: 12px; color: var(--lv-pm-soft); font-size: 12px; }
+.lv-pm-notes > div { display: flex; justify-content: space-between; gap: 10px; }
+.lv-pm-notes dt { flex: none; }
+.lv-pm-notes dd { min-width: 0; margin: 0; color: var(--lv-text); font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+
+.lv-pm-edit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--lv-pm-line); }
+.lv-pm-edit > button, .lv-pm-edit [data-midi-export-control] > button {
+  display: inline-flex;
+  height: 31px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--lv-pm-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.lv-pm-edit > button:hover, .lv-pm-edit [data-midi-export-control] > button:hover { color: var(--lv-text); }
+
+/* The bar roll / range picker. */
+.lv-pm-roll {
+  display: flex;
+  min-width: 0;
+  margin: 10px 0 0;
+  overflow-x: auto;
+  border-radius: 3px;
+  background: var(--lv-bg-subtle, var(--lv-bg));
+  touch-action: none;
+  user-select: none;
+}
+.lv-pm-bar {
+  position: relative;
+  display: block;
+  min-width: 34px;
+  height: clamp(58px, 8vh, 96px);
+  flex: 1 0 34px;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--lv-pm-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--lv-accent);
+  cursor: pointer;
+  transition: opacity .16s, background-color .16s;
+}
+.lv-pm-bar:last-child { border-right: 0; }
+.lv-pm-bar:not([data-inside]) { opacity: .36; }
+.lv-pm-bar[aria-pressed="true"] { background: color-mix(in srgb, var(--lv-accent) 9%, transparent); }
+.lv-pm-bar[data-current] { background: var(--lv-pm-on); }
+.lv-pm-bar[data-edge="start"], .lv-pm-bar[data-edge="both"] { box-shadow: inset 2px 0 var(--lv-accent); }
+.lv-pm-bar[data-edge="end"] { box-shadow: inset -2px 0 var(--lv-accent); }
+.lv-pm-bar[data-edge="both"] { box-shadow: inset 2px 0 var(--lv-accent), inset -2px 0 var(--lv-accent); }
+.lv-pm-bar:focus-visible { outline-offset: -2px; }
+.lv-pm-bar-lines { position: absolute; top: 12%; left: 8%; right: 8%; display: grid; gap: 4px; }
+.lv-pm-bar-lines i { display: block; height: 3px; border-radius: 1px; background: currentColor; opacity: .85; }
+.lv-pm-bar-chord { position: absolute; left: 4px; right: 4px; bottom: 17px; overflow: hidden; color: var(--lv-text); font-size: 11px; font-weight: 600; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.lv-pm-bar-number { position: absolute; left: 0; right: 0; bottom: 3px; color: var(--lv-pm-soft); font-size: 10px; text-align: center; }
+
+/* Practice entrances (Deck) as short rows with a verb. */
+.lv-pm-links { margin-top: clamp(10px, 2.2vh, 24px); border-top: 1px solid var(--lv-pm-line); }
+
+/* The 「続きから」 band above the list (Voicing Loop). */
+.lv-pm-band {
+  display: flex;
+  min-width: 0;
+  flex: none;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 12px;
+  padding: 9px 14px;
+  border-block: 1px solid color-mix(in srgb, var(--lv-accent) 45%, var(--lv-pm-line));
+  background: linear-gradient(90deg, var(--lv-pm-on), transparent);
+}
+
+@media (max-width: 1070px) {
+  .lv-pm-library { padding-right: 12px; }
+  .lv-pm-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "art name end" "art chords end";
+    gap: 2px 10px;
+    min-height: 72px;
+    padding: 8px 6px;
+  }
+  .lv-pm-strip { max-width: 340px; grid-template-columns: repeat(4, minmax(0, 1fr)) 22px; gap: 4px; }
+  .lv-pm-strip-chord { align-items: flex-start; padding: 1px 0 3px; }
+  .lv-pm-strip-chord b { font-size: 12px; font-weight: 500; }
+  .lv-pm-strip-chord small { display: none; }
+  .lv-pm-strip-more { text-align: left; padding-bottom: 3px; }
+  .lv-pm-name-title { font-size: 14px; }
+  .lv-pm-name-facts { margin-top: 0; font-size: 11px; }
+  .lv-pm-tool { padding: 0 9px; font-size: 12px; gap: 4px; }
+  .lv-pm-tabs > button { font-size: 13px; }
+  .lv-pm-detail { padding: 13px 12px; }
+  .lv-pm-jacket { --lv-pm-edge: 44px; }
+  .lv-pm-jacket[data-size="detail"] { --lv-pm-edge: clamp(60px, 21cqw, 90px); }
+}
+@media (max-width: 875px) {
+  .lv-pm-tools { gap: 6px; }
+  .lv-pm-search { padding: 0 7px; gap: 5px; }
+  .lv-pm-search input { font-size: 12px; }
+  .lv-pm-tabs { gap: 8px; }
+  .lv-pm-tabs > button { font-size: 12px; gap: 3px; }
+  .lv-pm-tabs > button small { font-size: 11px; }
+  .lv-pm-pair > button { font-size: 12px; }
+  .lv-pm-pair kbd { display: none; }
+  .lv-pm-edit { gap: 2px 10px; }
+  .lv-pm-edit > button { font-size: 11px; }
+}
+@media (max-height: 760px) {
+  .lv-pm-library { padding-top: 12px; }
+  .lv-pm-row { min-height: 66px; }
+  .lv-pm-foot { min-height: 34px; }
+  .lv-pm-pair > button { min-height: 34px; }
+  .lv-pm-main-action { min-height: 38px; }
+  .lv-pm-bar { height: 56px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-pm-disc, .lv-pm-tabs::after, .lv-pm-auto-track::after, .lv-pm-row, .lv-pm-bar, .lv-pm-jacket .lv-pm-listen { transition: none; }
+  .lv-pm-jacket[data-playing] .lv-pm-disc::after { animation: none; }
+  .lv-pm-jacket .lv-pm-disc, .lv-pm-jacket .lv-pm-sleeve { transform: none !important; transition: none; }
+}
+
+/* ── The page frame: the three menus are one screen; the list and the detail scroll, the page does not. ── */
+#main-content:has(.lv-pm-screen) { overflow-y: hidden; }
+#main-content > div:has(.lv-pm-screen) { height: 100%; min-height: 0; }
+
+/* ── Deck. The old Vault rules (vault.css) still style these class names; the id keeps this look on top. ── */
+#main-content .lv-pm-deck { display: flex; height: 100%; min-height: 0; flex-direction: column; }
+#main-content .lv-pm-deck .lv-vault-layout.lv-pm { flex: 1 1 auto; gap: 0; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); align-items: stretch; }
+#main-content .lv-pm-deck .lv-vault-layout.lv-pm:not([data-preview]) { grid-template-columns: minmax(0, 1fr); }
+#main-content .lv-pm-deck .lv-vault-main { display: flex; min-height: 0; flex-direction: column; gap: 0; }
+#main-content .lv-pm-deck .lv-vault-main > * { flex: none; }
+#main-content .lv-pm-deck .lv-vault-main > .lv-pm-rows { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+#main-content .lv-pm-deck .lv-vault-main > .lv-pm-rows:has([data-virtualized]) { overflow: hidden; }
+#main-content .lv-pm-deck .lv-vault-main > .lv-vault-empty { flex: 1 1 auto; }
+#main-content .lv-pm-deck .lv-vault-toolbar { flex-wrap: nowrap; gap: 8px; }
+#main-content .lv-pm-deck .lv-vault-search { height: 36px; }
+#main-content .lv-pm-deck .lv-vault-search-icon { position: static; flex: none; transform: none; }
+#main-content .lv-pm-deck .lv-vault-search-key { position: static; transform: none; }
+#main-content .lv-pm-deck .lv-pm-tool { height: 36px; min-height: 36px; border-radius: 5px; border-color: var(--lv-pm-line); background: transparent; color: var(--lv-text); }
+#main-content .lv-pm-deck .lv-pm-tool:hover:not(:disabled) { border-color: var(--lv-border-strong, var(--lv-accent)); }
+#main-content .lv-pm-deck .lv-pm-tool[aria-expanded="true"], #main-content .lv-pm-deck .lv-pm-tool[data-active] { border-color: var(--lv-accent); color: var(--lv-accent); }
+.lv-pm-tool-count { min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--lv-accent); color: var(--lv-text-on-accent); font-size: 11px; line-height: 18px; text-align: center; }
+#main-content .lv-pm-deck .lv-vault-sort { height: auto; }
+#main-content .lv-pm-deck .lv-vault-folder-create { margin-top: 8px; }
+
+/* 絞り込み: the 24 keys and the facets in one panel under the button. */
+.lv-pm-deck .lv-pm-tools { position: relative; }
+.lv-pm-tools > .lv-popover-anchor:has(> .lv-pm-filter-panel) { position: static; }
+.lv-pm-filter-panel.lv-popover {
+  /* Anchor to the toolbar so the panel can extend past the button at narrow widths. */
+  left: max(0px, 100% - 830px);
+  right: auto;
+  transform-origin: 80% top;
+  z-index: 60;
+  width: min(640px, 88vw);
+  max-height: min(70vh, 560px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.lv-pm-filter-panel .lv-vault-keys { display: grid; gap: 4px; }
+:root[data-app-skin] .lv-vault .lv-pm-filter-panel .lv-vault-key-row { display: grid; grid-template-columns: 54px repeat(12, minmax(0, 1fr)) 68px; align-items: center; gap: 4px; }
+.lv-pm-filter-panel .lv-vault-key-cap, .lv-pm-filter-panel .lv-vault-key-clear-space { display: block; }
+.lv-pm-filter-panel .lv-pm-facet { min-width: 0; }
+.lv-pm-filter-panel .lv-pm-facets { display: grid; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lv-pm-facet-name { margin: 0 0 4px; color: var(--lv-text-secondary); font-size: 11.5px; font-weight: 600; letter-spacing: .04em; }
+.lv-pm-filter-panel .lv-vault-facet-options { display: grid; gap: 2px; max-height: 192px; overflow: auto; }
+.lv-pm-filter-panel .lv-vault-facet-clear { justify-self: start; }
+
+/* The rows. */
+#main-content .lv-pm-deck .lv-vault-list { gap: 0; padding: 0; }
+#main-content .lv-pm-deck .lv-vault-list-item { position: relative; }
+#main-content .lv-pm-deck .lv-folder-drawer-inner { gap: 0; }
+#main-content .lv-pm-deck .lv-vault-folder-child { height: 100%; margin: 0; padding: 0; border: 0; }
+#main-content .lv-pm-deck .lv-vault-folder-child > .lv-vault-row { width: 100%; }
+#main-content .lv-pm-deck .lv-vault-row.lv-pm-row {
+  display: grid;
+  height: 100%;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.17fr) auto;
+  grid-template-areas: "art name chords end";
+  gap: 4px 16px;
+  min-height: 0;
+  padding: 8px 10px 8px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--lv-pm-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--lv-text);
+  transform: none;
+}
+#main-content .lv-pm-deck .lv-vault-row.lv-pm-row:hover { background: color-mix(in srgb, var(--lv-accent) 6%, transparent); }
+#main-content .lv-pm-deck .lv-vault-row.lv-pm-row[data-selected="true"] { border-bottom-color: transparent; border-radius: 2px; background: var(--lv-pm-on); box-shadow: inset 3px 0 var(--lv-accent); }
+#main-content .lv-pm-deck .lv-vault-row.lv-pm-row[data-dragging="true"] { opacity: .55; }
+#main-content .lv-pm-deck .lv-vault-row > .lv-vault-drag {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 12px;
+  color: var(--lv-text-secondary);
+  font-size: 10px;
+  opacity: 0;
+  cursor: grab;
+  transition: opacity .15s;
+}
+#main-content .lv-pm-deck .lv-vault-row:hover > .lv-vault-drag { opacity: .8; }
+#main-content .lv-pm-deck .lv-vault-row > .lv-pm-jacket { grid-area: art; }
+#main-content .lv-pm-deck .lv-vault-progression.lv-pm-name { width: auto; max-width: none; grid-area: name; padding: 0; border: 0; background: none; }
+#main-content .lv-pm-deck .lv-vault-progression-primary { color: var(--lv-text); font-size: 15px; font-weight: 700; line-height: 1.45; }
+#main-content .lv-pm-deck .lv-vault-progression-secondary { margin-top: 3px; color: var(--lv-text-secondary); font-size: 12px; }
+#main-content .lv-pm-deck .lv-vault-match { margin-top: 3px; color: var(--lv-accent); font-size: 11.5px; }
+#main-content .lv-pm-deck .lv-vault-chips.lv-pm-strip { display: grid; max-width: none !important; grid-area: chords; gap: 6px; overflow: visible; }
+#main-content .lv-pm-deck .lv-vault-chip.lv-pm-strip-chord {
+  min-width: 0;
+  height: auto;
+  padding: 2px 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--lv-text);
+  box-shadow: none;
+}
+#main-content .lv-pm-deck .lv-vault-chip.lv-pm-strip-chord:hover { background: color-mix(in srgb, var(--lv-accent) 8%, transparent); }
+#main-content .lv-pm-deck .lv-vault-chip[data-current="true"] { background: var(--lv-pm-on); }
+#main-content .lv-pm-deck .lv-vault-chip[data-current="true"]::after { opacity: 1; }
+#main-content .lv-pm-deck .lv-vault-chip[data-match="true"] { box-shadow: inset 0 -2px var(--lv-accent); }
+#main-content .lv-pm-deck .lv-vault-chip-label { max-width: 100%; overflow: hidden; color: var(--lv-text); font-size: clamp(13px, 1.05vw, 17px); font-weight: 600; line-height: 1.3; text-overflow: ellipsis; }
+#main-content .lv-pm-deck .lv-vault-chip-degree { color: var(--lv-pm-fn, var(--lv-text-secondary)); font-size: 10.5px; }
+#main-content .lv-pm-deck .lv-vault-chip-more { padding: 0 0 6px; color: var(--lv-text-secondary); font-size: 12px; }
+#main-content .lv-pm-deck .lv-vault-actions.lv-pm-end { grid-area: end; gap: 2px; margin: 0; }
+#main-content .lv-pm-deck .lv-pm-end .lv-pm-icon { width: 30px; height: 30px; border: 0; background: none; color: var(--lv-text-secondary); }
+#main-content .lv-pm-deck .lv-pm-end .lv-pm-icon:hover { color: var(--lv-text); background: color-mix(in srgb, var(--lv-accent) 10%, transparent); }
+#main-content .lv-pm-deck .lv-pm-end .lv-vault-fav[aria-pressed="true"] { color: var(--lv-accent); }
+
+/* Folder headings: one hit area from the chevron to the count; the 「…」 sits outside it on the right. */
+#main-content .lv-pm-deck .lv-folder-row {
+  height: 100%;
+  gap: 6px;
+  padding: 0 44px 0 7px;
+  border: 0;
+  border-bottom: 1px solid var(--lv-pm-line);
+  border-radius: 3px 3px 0 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--lv-text-secondary);
+}
+/* Hover and keyboard focus light the whole header; the keyboard's chosen header keeps only its accent edge, so a
+   mouse click does not leave the header lit. */
+#main-content .lv-pm-deck .lv-folder-header:is(:hover, :has(:focus-visible)) .lv-folder-row { background: var(--lv-pm-on); }
+#main-content .lv-pm-deck .lv-folder-row[data-selected] { box-shadow: inset 3px 0 var(--lv-accent); color: var(--lv-text); }
+#main-content .lv-pm-deck .lv-folder-row[data-drop="over"] { outline: 1px dashed var(--lv-accent); outline-offset: -2px; }
+#main-content .lv-pm-deck .lv-folder-header { height: 100%; }
+#main-content .lv-pm-deck .lv-folder-name { color: inherit; font-size: 13px; font-weight: 600; }
+#main-content .lv-pm-deck .lv-folder-chevron, #main-content .lv-pm-deck .lv-folder-icon { color: var(--lv-accent); }
+#main-content .lv-pm-deck .lv-folder-count { color: var(--lv-text-secondary); font-size: 12px; }
+#main-content .lv-pm-deck .lv-deck-folder-menu { width: 30px; height: 30px; border: 0; background: none; }
+#main-content .lv-pm-deck .lv-folder-empty { height: 100%; padding: 0 12px 0 34px; border: 0; border-bottom: 1px dashed var(--lv-pm-line); border-radius: 0; background: none; color: var(--lv-text-secondary); font-size: 12px; }
+#main-content .lv-pm-deck .lv-unclassified-head { height: 100%; gap: 6px; padding: 0 12px 0 7px; border: 0; border-bottom: 1px solid var(--lv-pm-line); border-radius: 0; background: none; }
+#main-content .lv-pm-deck .lv-unclassified-head[data-drop] { outline: 1px dashed var(--lv-accent); outline-offset: -2px; }
+#main-content .lv-pm-deck .lv-unclassified-name { color: var(--lv-text-secondary); font-size: 13px; font-weight: 600; letter-spacing: 0; }
+#main-content .lv-pm-deck .lv-unclassified-count { margin-left: auto; padding: 0; background: none; color: var(--lv-text-secondary); font-size: 12px; }
+#main-content .lv-pm-deck .lv-unclassified-hint { display: none; }
+#main-content .lv-pm-deck .lv-unclassified-head[data-drop] .lv-unclassified-hint { display: inline; margin-left: 8px; }
+
+/* The foot. */
+#main-content .lv-pm-deck .lv-vault-count { color: var(--lv-text-secondary); font-size: 12px; }
+.lv-pm-foot-hint { min-width: 0; overflow: hidden; font-size: 11px; opacity: .8; text-overflow: ellipsis; white-space: nowrap; }
+#main-content .lv-pm-deck .lv-vault-auto.lv-pm-auto { min-height: 28px; height: 28px; border: 0; background: none; color: var(--lv-text-secondary); }
+#main-content .lv-pm-deck .lv-vault-auto.lv-pm-auto[aria-pressed="true"] { color: var(--lv-text); }
+
+/* The detail. */
+#main-content .lv-pm-deck .lv-vault-preview.lv-pm-detail {
+  width: auto;
+  max-height: none;
+  height: 100%;
+  gap: 0;
+  padding: clamp(12px, 2.6vh, 32px) clamp(14px, 1.9vw, 36px) 16px;
+  border: 0;
+  border-left: 1px solid var(--lv-pm-line);
+  border-radius: 0;
+  box-shadow: none;
+}
+#main-content .lv-pm-deck .lv-vault-preview-body { display: block; }
+#main-content .lv-pm-deck .lv-vault-preview-head { align-items: center; justify-content: flex-start; gap: clamp(10px, 4cqw, 26px); }
+#main-content .lv-pm-deck .lv-vault-preview-folder { padding: 0; border: 0; background: none; color: var(--lv-accent); font-size: 11.5px; }
+#main-content .lv-pm-deck .lv-vault-preview-title.lv-pm-title { margin: 2px 0 6px; color: var(--lv-text); font: 730 clamp(20px, 6.4cqw, 34px)/1.1 var(--lv-font-display); letter-spacing: -.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#main-content .lv-pm-deck .lv-vault-preview-meta-row { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; }
+#main-content .lv-pm-deck .lv-vault-preview-meta { color: var(--lv-text-secondary); font-size: 12px; }
+#main-content .lv-pm-deck .lv-vault-preview-week { padding: 0; border: 0; background: none; color: var(--lv-text-secondary); font-size: 11px; }
+#main-content .lv-pm-deck .lv-vault-preview-pin, #main-content .lv-pm-deck .lv-vault-preview-delete { width: 28px; height: 28px; border: 0; background: none; color: var(--lv-text-secondary); }
+#main-content .lv-pm-deck .lv-vault-preview-pin[aria-pressed="true"] { color: var(--lv-accent); }
+/* Two rows of cards show (the mock's eight chords); a longer progression scrolls inside the cards. */
+/* Three whole rows of 47px cards (twelve chords) show; a longer progression scrolls inside the field. */
+#main-content .lv-pm-deck .lv-vault-preview { --lv-pm-card-h: 47px; }
+#main-content .lv-pm-deck .lv-vault-preview .lv-progression-chords { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-height: calc(3 * var(--lv-pm-card-h) + 12px); overflow-y: auto; }
+#main-content .lv-pm-deck .lv-vault-preview .lv-progression-chord { height: var(--lv-pm-card-h); min-height: 0; }
+#main-content .lv-pm-deck .lv-vault-preview-roll { margin-top: 12px; }
+#main-content .lv-pm-deck .lv-vault-preview-roll + .lv-vault-preview-play { margin-top: 10px; }
+#main-content .lv-pm-deck .lv-pm-tags { margin: 12px 0 0; }
+/* A short window (1280×720, 1366×768) tightens the gaps between the detail's parts so the actions are never cut. */
+@media (max-height: 800px) {
+  #main-content .lv-pm-deck .lv-vault-preview-roll { margin-top: 8px; }
+  #main-content .lv-pm-deck .lv-pm-tags { margin-top: 8px; }
+  #main-content .lv-pm-deck .lv-vault-preview-title.lv-pm-title { margin-bottom: 4px; }
+}
+#main-content .lv-pm-deck .lv-vault-preview-actions { gap: 0; margin-top: 0; padding-top: 0; border: 0; }
+#main-content .lv-pm-deck .lv-vault-go-group { gap: 0; margin-top: clamp(10px, 2.2vh, 24px); border-top: 1px solid var(--lv-pm-line); }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go {
+  display: flex;
+  width: 100%;
+  height: 40px !important; /* R19: one 40px height for the practice entrances */
+  min-height: 0 !important;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 5px !important;
+  border: 0;
+  border-bottom: 1px solid var(--lv-pm-line);
+  border-radius: 0;
+  background: none;
+  color: var(--lv-text);
+  font-size: 14px !important;
+  font-weight: 600;
+}
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go:hover { background: color-mix(in srgb, var(--lv-accent) 7%, transparent); }
+#main-content .lv-pm-deck .lv-vault-go-mark { display: inline-flex; width: auto; height: auto; padding: 0; border: 0; background: none; color: var(--lv-accent); }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go-name { flex: 0 1 auto; font-size: 14px; font-weight: 600; text-align: left; }
+#main-content .lv-pm-deck .lv-vault-go-verb { margin-left: auto; color: var(--lv-text-secondary); font-size: 12px; font-weight: 500; }
+#main-content .lv-pm-deck .lv-vault-go > svg:last-child { flex: none; color: var(--lv-text-secondary); transition: transform .22s; }
+#main-content .lv-pm-deck .lv-vault-go:hover > svg:last-child { transform: translateX(3px); }
+/* A narrow and short window (768×640): two rows of 40px cards, and the practice entrances as three tiles in one
+   row, so 再生 and every action stay in the first view beside the list. */
+@media (max-width: 1023px) and (max-height: 700px) {
+  #main-content .lv-pm-deck .lv-vault-preview { --lv-pm-card-h: 40px; }
+  #main-content .lv-pm-deck .lv-vault-preview .lv-progression-chords { max-height: calc(2 * var(--lv-pm-card-h) + 6px); }
+  #main-content .lv-pm-deck .lv-vault-preview .lv-vault-go-group { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; border-top: 0; }
+  #main-content .lv-pm-deck .lv-vault-preview .lv-vault-go { min-width: 0; justify-content: center; gap: 4px; padding: 0 4px !important; border: 1px solid var(--lv-pm-line); border-radius: 4px; font-size: 12px !important; }
+  #main-content .lv-pm-deck .lv-vault-preview .lv-vault-go-name { min-width: 0; font-size: 11px; line-height: 1.15; text-align: center; white-space: normal; }
+  #main-content .lv-pm-deck .lv-vault-preview .lv-vault-go :is(.lv-vault-go-verb, .lv-vault-go-mark, svg) { display: none !important; }
+}
+
+@media (max-width: 1070px) {
+  #main-content .lv-pm-deck .lv-vault-row.lv-pm-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "art name end" "art chords end";
+    gap: 1px 10px;
+    padding: 6px 6px 6px 12px;
+  }
+  #main-content .lv-pm-deck .lv-vault-chips.lv-pm-strip { max-width: 340px !important; grid-template-columns: repeat(4, minmax(0, 1fr)) 22px; gap: 4px; }
+  #main-content .lv-pm-deck .lv-vault-chip.lv-pm-strip-chord { align-items: flex-start; padding: 1px 0 3px; }
+  #main-content .lv-pm-deck .lv-vault-chip-label { font-size: 12px; font-weight: 500; }
+  #main-content .lv-pm-deck .lv-vault-chip-degree { display: none; }
+  #main-content .lv-pm-deck .lv-vault-chip-more { padding-bottom: 3px; text-align: left; }
+  #main-content .lv-pm-deck .lv-vault-progression-primary { font-size: 14px; }
+  #main-content .lv-pm-deck .lv-vault-progression-secondary { margin-top: 0; font-size: 11px; }
+  #main-content .lv-pm-deck .lv-vault-preview.lv-pm-detail { padding: 13px 12px; }
+  .lv-pm-foot-hint { display: none; }
+}
+
+/* Deck: the remaining old frames (search well, list card, centred destinations, the hidden DAW label). */
+#main-content .lv-pm-deck .lv-pm-search input { width: auto; min-height: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; outline: none; }
+#main-content .lv-pm-deck .lv-vault-list { border: 0; border-radius: 0; background: none; box-shadow: none; }
+#main-content .lv-pm-deck .lv-vault-chip-label { font-family: inherit; }
+#main-content .lv-pm-deck .lv-pm-sort select { width: auto; max-width: 150px; }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go-group { display: block; }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go { position: static; flex-direction: row; }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go-mark { width: auto; height: auto; }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go-name { white-space: nowrap; line-height: 1.3; }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go-verb { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go > svg:last-child { display: block; }
+.lv-pm .lv-segmented button, .lv-pm [role="radiogroup"] button { white-space: nowrap; }
+@media (max-width: 875px) {
+  #main-content .lv-pm-deck .lv-pm-sort select { max-width: 92px; font-size: 11px; }
+  #main-content .lv-pm-deck .lv-pm-tabline-end { gap: 4px; }
+  #main-content .lv-pm-deck .lv-vault-preview .lv-vault-go { gap: 8px; font-size: 13px !important; }
+  #main-content .lv-pm-deck .lv-vault-go-verb { font-size: 11px; }
+}
+#main-content .lv-pm-deck .lv-folder-row[data-open]:not([data-selected]) { border-color: var(--lv-pm-line); background: transparent; box-shadow: none; }
+#main-content .lv-pm-deck .lv-folder-header:is(:hover, :has(:focus-visible)) .lv-folder-row[data-open] { background: var(--lv-pm-on); }
+#main-content .lv-pm-deck .lv-vault-preview .lv-vault-go > svg:last-child { margin-left: 0; }
+@media (max-width: 875px) {
+  .lv-pm-sort { position: relative; width: 28px; height: 28px; justify-content: center; }
+  #main-content .lv-pm-sort select { position: absolute; inset: 0; width: 100%; max-width: none; opacity: 0; cursor: pointer; }
+  .lv-pm-sort:focus-within { outline: 2px solid var(--lv-focus); outline-offset: 1px; border-radius: 4px; }
+}
+.lv-pm-strip-repeat { margin-left: 3px; font-size: 10px; font-weight: 600; color: var(--lv-text-secondary); }
+.lv-pm-strip-chord > small { order: -1; }
+
+/* ══ Voicing Loop picker (v5.1). The picker keeps its own parts and test hooks; these rules give it the menu's
+   rows, the 65:35 columns and the detail's range roll. `#main-content` outranks the skins' picker rules. ══ */
+.lv-resume-band-mark[data-art] { overflow: hidden; padding: 0; }
+.lv-resume-band-mark[data-art] > svg { display: block; width: 100%; height: 100%; }
+#main-content .lv-pm-vl-screen .lv-vl-picker-grid.lv-pm { grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); grid-template-rows: minmax(0, 1fr); gap: 0; }
+/* C10a: the detail keeps its own height (it ends with its actions); the full-height divider is the list's edge. */
+#main-content .lv-pm-vl-screen .lv-vl-picker-list { border: 0; border-right: 1px solid var(--lv-pm-line); border-radius: 0; background: transparent; box-shadow: none; }
+#main-content .lv-pm-vl-screen .lv-vl-picker-preview {
+  align-self: start;
+  max-height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#main-content .lv-pm-vl-screen .lv-vl-track-list { gap: 0; }
+#main-content .lv-pm-vl-screen .lv-vl-picker-row.lv-pm-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.15fr) auto 30px 32px 30px;
+  grid-template-areas:
+    "art title chords day edit fav more"
+    "art facts chords day edit fav more";
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 0;
+  margin: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--lv-pm-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#main-content .lv-pm-vl-screen .lv-vl-picker-row.lv-pm-row:hover { background: color-mix(in srgb, var(--lv-accent) 6%, transparent); }
+#main-content .lv-pm-vl-screen .lv-vl-picker-row.lv-pm-row.is-selected {
+  border-bottom-color: transparent;
+  background: var(--lv-pm-on);
+  box-shadow: inset 3px 0 var(--lv-accent);
+}
+#main-content .lv-pm-vl-screen .lv-vl-picker-row > .lv-pm-jacket { grid-area: art; }
+#main-content .lv-pm-vl-screen .lv-vl-picker-row > .lv-vl-row-choice { display: contents; }
+#main-content .lv-pm-vl-screen .lv-vl-row-choice > p:first-child { grid-area: title; align-self: end; }
+#main-content .lv-pm-vl-screen .lv-vl-row-choice > p:first-child > span { font-size: 15px; font-weight: 700; }
+#main-content .lv-pm-vl-screen .lv-vl-row-choice > .lv-vl-row-facts { grid-area: facts; align-self: start; color: var(--lv-pm-soft); font-size: 12px; }
+#main-content .lv-pm-vl-screen .lv-vl-row-choice > :is(.lv-vl-row-chords, .lv-vl-row-reason) { grid-area: chords; }
+#main-content .lv-pm-vl-screen .lv-vl-picker-row > .lv-vl-row-day { grid-area: day; position: static; width: auto; height: auto; clip-path: none; color: var(--lv-pm-soft); }
+#main-content .lv-pm-vl-screen .lv-vl-picker-row > .lv-vl-row-heart { grid-area: fav; width: 32px; height: 32px; }
+#main-content .lv-pm-vl-screen .lv-vl-picker-row > .lv-vl-row-actions { display: contents; }
+#main-content .lv-pm-vl-screen .lv-vl-row-actions > .lv-vl-row-action { grid-area: edit; width: 30px; height: 30px; }
+#main-content .lv-pm-vl-screen .lv-vl-row-actions > :not(.lv-vl-row-action) { grid-area: more; }
+#main-content .lv-pm-vl-screen .lv-vl-row-heart.is-on { color: var(--lv-accent); }
+/* The row shows the first four chords and the rest as a count, on every width. */
+#main-content .lv-pm-vl-screen .lv-vl-row-chords {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) 26px;
+  align-items: end;
+  gap: 6px;
+  overflow: hidden;
+}
+#main-content .lv-pm-vl-screen .lv-vl-row-chords > :is([data-beyond-compact], [data-wide-remainder]) { display: none; }
+#main-content .lv-pm-vl-screen .lv-vl-row-chord {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 2px solid var(--lv-vl-row-fn, var(--lv-pm-line));
+  border-radius: 0;
+  background: transparent;
+  color: var(--lv-text);
+  white-space: nowrap;
+}
+#main-content .lv-pm-vl-screen .lv-vl-row-chord > span { max-width: 100%; overflow: hidden; font-size: clamp(13px, 1.05vw, 16px); line-height: 20px; font-weight: 600; text-overflow: ellipsis; overflow-wrap: normal; white-space: nowrap; }
+/* The rows show chord names only (one line), as the mock's list does; degrees stay in the detail's cards. */
+#main-content .lv-pm-vl-screen .lv-vl-row-chord > small { display: none; }
+#main-content .lv-pm-vl-screen .lv-vl-row-more-compact { display: inline-block; grid-column: 5; align-self: center; border: 0; background: none; color: var(--lv-pm-soft); font-size: 11px; }
+/* The detail: the same jacket picture as Deck and Chord Dojo, then the range under the roll. */
+#main-content .lv-pm-vl-screen .lv-vl-picker-jacket > svg { display: block; width: 100%; height: 100%; }
+#main-content .lv-pm-vl-screen [data-testid="voicing-loop-preview-title"] { font-family: var(--lv-font-display); font-size: clamp(20px, 2vw, 28px); }
+.lv-pm-range-head { display: flex; align-items: center; gap: 6px; min-width: 0; margin-left: auto; white-space: nowrap; }
+.lv-pm-range-head .lv-pm-eyebrow { min-height: 0; margin: 0; padding: 0; }
+.lv-pm-range-head, .lv-pm-range-head > * { line-height: 16px; }
+.lv-pm-range-all {
+  min-height: 0;
+  padding: 0 8px;
+  line-height: 14px;
+  border: 1px solid var(--lv-pm-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--lv-pm-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+.lv-pm-range-all:hover { border-color: var(--lv-accent); color: var(--lv-text); }
+.lv-pm-range-text { color: var(--lv-text); font-size: 12px; font-weight: 700; }
+@media (max-width: 1070px) {
+  #main-content .lv-pm-vl-screen .lv-vl-picker-row.lv-pm-row {
+    grid-template-columns: auto minmax(0, 1fr) auto 30px 32px 30px;
+    grid-template-areas:
+      "art title day edit fav more"
+      "art facts facts facts facts facts"
+      "art chords chords chords chords chords";
+    gap: 1px 8px;
+    min-height: 0;
+    padding-block: 4px;
+  }
+  #main-content .lv-pm-vl-screen .lv-vl-row-chord > small { display: none; }
+  #main-content .lv-pm-vl-screen .lv-vl-row-chord { align-items: flex-start; padding-bottom: 3px; }
+  #main-content .lv-pm-vl-screen .lv-vl-row-chord > span { font-size: 12px; font-weight: 500; }
+}
+/* A long progression's roll wraps into rows of eight bars, so every bar stays reachable without a side scroll. */
+.lv-pm-roll { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); overflow: visible; }
+.lv-pm-bar { min-width: 0; height: clamp(46px, 6.5vh, 80px); border-bottom: 1px solid var(--lv-pm-line); }
+.lv-pm-bar:nth-child(8n) { border-right: 0; }
+#main-content .lv-pm-vl-screen .lv-vl-row-chords { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
+#main-content .lv-pm-vl-screen .lv-vl-row-more-compact { white-space: nowrap; }
+
+/* ══ Chord Dojo 「自分の進行」 (v5.1): the Dojo's own list rules (three card columns, framed buttons, headings)
+   give way to the menu's rows and detail inside `.lv-pm-dojo`. ══ */
+#main-content :is(.dojo:has(.lv-pm-dojo), .dojo-choose-page:has(.lv-pm-dojo)) { height: 100%; min-height: 0; }
+#main-content .dojo-choose-page:has(.lv-pm-dojo) { display: flex; flex-direction: column; padding-bottom: 0; }
+#main-content .dojo-choose-page:has(.lv-pm-dojo) > .dojo-page-head { flex: none; }
+#main-content .lv-pm-dojo { flex: 1 1 auto; min-height: 0; margin-top: 6px; }
+#main-content .lv-pm-dojo .lv-pm-library { padding-top: 6px; }
+#main-content .dojo .lv-pm-dojo .dojo-list.dojo-saved-list { display: block; margin: 0; gap: 0; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-list > .dojo-card.lv-pm-row {
+  display: grid;
+  min-height: 74px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--lv-pm-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#main-content .dojo .lv-pm-dojo .dojo-saved-list > .dojo-card.lv-pm-row:hover { background: color-mix(in srgb, var(--lv-accent) 6%, transparent); }
+#main-content .dojo .lv-pm-dojo .dojo-saved-list > .dojo-card.lv-pm-row[data-selected] {
+  border-bottom-color: transparent;
+  background: var(--lv-pm-on);
+  box-shadow: inset 3px 0 var(--lv-accent);
+}
+#main-content .dojo .lv-pm-dojo .dojo-saved-title { min-height: 0; margin: 0; font-size: 15px; line-height: 1.4; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-title > button {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--lv-text);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: left;
+  /* A long name takes two lines at most; the line never runs past the row. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#main-content .dojo .lv-pm-dojo .dojo-saved-size { margin: 3px 0 0; font-size: 12px; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-state { margin: 0; color: var(--lv-pm-soft); font-size: 12px; white-space: nowrap; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-state .dojo-badge { padding: 0; border: 0; color: var(--lv-pm-soft); }
+#main-content .dojo .lv-pm-dojo .lv-pm-listen { min-height: 0; padding: 0; border: 0; border-radius: 1px; }
+#main-content .dojo .lv-pm-dojo .lv-pm-tool { min-height: 38px; border-color: var(--lv-pm-line); border-radius: 4px; color: var(--lv-text); font-weight: 600; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-actions { display: flex; flex: none; gap: 8px; }
+#main-content .dojo .lv-pm-dojo .lv-pm-tabs button { min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+/* The detail. */
+#main-content .dojo .lv-pm-dojo .lv-pm-title { margin: 2px 0 6px; font: 730 clamp(20px, 6.4cqw, 34px)/1.1 var(--lv-font-display); }
+#main-content .dojo .lv-pm-dojo .lv-pm-kicker { margin: 0; }
+#main-content .dojo .lv-pm-dojo .lv-pm-facts { margin: 0; }
+.dojo-saved-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.dojo-saved-chord {
+  display: flex;
+  min-width: 0;
+  min-height: 54px;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 9px;
+  border-top: 2px solid var(--lv-pm-line);
+  background: var(--lv-surface-raised, var(--lv-surface));
+  transition: opacity .16s;
+}
+.dojo-saved-chord:not([data-inside]) { opacity: .4; }
+.dojo-saved-chord small { color: var(--lv-pm-soft); font-size: 10.5px; font-weight: 600; }
+.dojo-saved-chord b { overflow: hidden; color: var(--lv-text); font: 700 clamp(15px, 5cqw, 22px)/1.15 var(--lv-font-chord, inherit); text-overflow: ellipsis; white-space: nowrap; }
+#main-content .dojo .lv-pm-dojo .lv-pm-pair > button { min-height: 38px; border-radius: 4px; border-color: var(--lv-pm-line); color: var(--lv-text); font-size: 14px; font-weight: 600; }
+#main-content .dojo .lv-pm-dojo .lv-pm-pair > button[aria-pressed="true"] { border-color: var(--lv-stop-border); color: var(--lv-stop-ink); }
+#main-content .dojo .lv-pm-dojo .lv-pm-bar { min-height: 0; padding: 0; border-width: 0 1px 1px 0; border-color: var(--lv-pm-line); border-radius: 0; }
+.dojo-saved-range { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 6px; margin-top: 12px; padding: 0; border: 0; background: none; }
+.dojo-saved-range label { display: inline-flex; align-items: center; gap: 6px; color: var(--lv-pm-soft); font-size: 12px; }
+.dojo-saved-range input { width: 64px; min-height: 32px; padding: 0 8px; border: 1px solid var(--lv-pm-line); border-radius: 4px; background: transparent; color: var(--lv-text); font-variant-numeric: tabular-nums; }
+.dojo-saved-lengths { display: inline-flex; margin-left: auto; gap: 4px; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-lengths > button { min-height: 32px; padding: 0 10px; border-color: var(--lv-pm-line); border-radius: 4px; color: var(--lv-pm-soft); }
+#main-content .dojo .lv-pm-dojo .dojo-saved-lengths > button[aria-pressed="true"] { border-color: var(--lv-accent); background: var(--lv-pm-on); color: var(--lv-text); }
+.dojo-saved-reason { margin: 6px 0 0; color: var(--lv-warning, var(--lv-accent)); font-size: 12px; }
+#main-content .dojo .lv-pm-dojo .lv-pm-main-action { min-height: 44px; border-color: color-mix(in srgb, var(--lv-accent) 78%, transparent); border-radius: 4px; color: var(--lv-accent); font-size: 15px; font-weight: 700; }
+#main-content .dojo .lv-pm-dojo .lv-pm-main-action:hover:not(:disabled) { background: var(--lv-pm-on); color: var(--lv-text); }
+.dojo-saved-theme { display: grid; gap: 6px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--lv-pm-line); }
+#main-content .dojo .lv-pm-dojo .dojo-saved-theme > button { justify-self: start; min-height: 34px; border-color: var(--lv-pm-line); border-radius: 4px; color: var(--lv-text); font-weight: 600; }
+.dojo-saved-theme small { color: var(--lv-pm-soft); font-size: 12px; line-height: 1.55; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-details { margin-top: 14px; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-details :is(dt, dd) { margin: 0; font-size: 12px; }
+#main-content .dojo .lv-pm-dojo .lv-pm-row > .lv-pm-name { display: block; align-self: center; }
+#main-content .dojo .lv-pm-dojo .lv-pm-title { color: var(--lv-text); }
+#main-content .dojo .lv-pm-dojo .lv-pm-tabs { gap: 20px; }
+#main-content .dojo .lv-pm-dojo .lv-pm-tabline { min-height: 40px; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-chord b { color: var(--lv-text); font-size: clamp(15px, 5cqw, 21px); font-weight: 700; }
+#main-content .dojo .lv-pm-dojo .lv-pm-strip-chord b { color: var(--lv-text); }
+#main-content .dojo .lv-pm-dojo .dojo-saved-title, #main-content .dojo .lv-pm-dojo .dojo-saved-title > button { line-height: 1.35; }
+#main-content .dojo .lv-pm-dojo .lv-pm-name > .dojo-saved-size { margin-top: 2px; }
+@media (max-width: 1070px) {
+  .dojo-saved-chord { min-height: 40px; padding: 4px 6px; }
+  #main-content .dojo .lv-pm-dojo .dojo-saved-chord b { font-size: 14px; }
+}
+/* The kbd hint keeps the button's own ink (AA on every skin). */
+/* The detail's name stays on one line; the whole name is the heading's own text. */
+.lv-pm-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+/* The row's ▶ turns to the stop ink while it plays (Deck and Voicing Loop alike). */
+/* The overlay stays dark on every skin, so the stop ink is one light red that reads on it. */
+.lv-pm-jacket .lv-pm-listen[aria-pressed="true"] { color: #ffb4a8 !important; }
+.dojo-saved-range input { width: 100px; }
+/* A phone width puts the detail under the list; both stay reachable by scrolling the page part. */
+@media (max-width: 640px) {
+  .lv-pm { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; overflow-y: auto; }
+  .lv-pm-detail { border-left: 0; border-top: 1px solid var(--lv-pm-line); }
+}
+
+/* Voicing Loop: the range is a thin bar ruler on top of the mini roll (one row; a long progression scrolls
+   sideways). The roll gives up the ruler's height, so the detail keeps its height and the main button stays in view. */
+#main-content .lv-pm-vl-screen [data-testid="voicing-loop-range-roll"] {
+  display: flex; margin: 0; overflow-x: auto; scrollbar-width: none;
+}
+#main-content .lv-pm-vl-screen [data-testid="voicing-loop-range-roll"] .lv-pm-bar {
+  flex: 1 0 18px; height: 14px; border-bottom: 0;
+}
+#main-content .lv-pm-vl-screen [data-testid="voicing-loop-range-roll"] :is(.lv-pm-bar-lines, .lv-pm-bar-chord) { display: none; }
+#main-content .lv-pm-vl-screen [data-testid="voicing-loop-range-roll"] .lv-pm-bar-number {
+  position: static; display: block; font-size: 10px; line-height: 14px; text-align: center;
+}
+#main-content .lv-pm-vl-screen [data-testid="voicing-loop-preview-roll"] .lv-home-roll { height: 42px; margin-top: 0; }
+@media (min-width: 720px) and (max-width: 1023px) and (max-height: 700px) {
+  #main-content .lv-pm-vl-screen .lv-vl-picker-preview:has(.lv-vl-full-chords) [data-testid="voicing-loop-preview-roll"] { padding-top: 4px; }
+  #main-content .lv-pm-vl-screen .lv-vl-picker-preview:has(.lv-vl-full-chords) [data-testid="voicing-loop-preview-roll"] .lv-home-roll { height: 18px; }
+  #main-content .lv-pm-vl-screen .lv-vl-picker-preview:has(.lv-vl-full-chords) .lv-vl-practice-stamp { padding-top: 2px; }
+}
+
+/* Chord Dojo detail: the chords show two rows (eight) and scroll inside, and the bar roll is low on a short window,
+   so 再生, the range and the main button stay in the first view at 768×640. */
+.dojo-saved-cards { --dojo-card-h: 54px; max-height: calc(2 * var(--dojo-card-h) + 6px); overflow-y: auto; }
+.dojo-saved-chord { min-height: var(--dojo-card-h); }
+#main-content .dojo .lv-pm-dojo .dojo-saved-detail .lv-pm-bar { height: clamp(28px, 5vh, 64px); }
+#main-content .dojo .lv-pm-dojo .dojo-saved-detail .lv-pm-eyebrow { white-space: nowrap; }
+#main-content .dojo .lv-pm-dojo .dojo-saved-detail .lv-pm-eyebrow > span { overflow: hidden; text-overflow: ellipsis; }
+.dojo-saved-range input { width: 100px; }
+@media (max-height: 760px) {
+  .dojo-saved-cards { --dojo-card-h: 40px; }
+  #main-content .dojo .lv-pm-dojo .dojo-saved-detail .lv-pm-jacket[data-size="detail"] { --lv-pm-edge: 56px; }
+  #main-content .dojo .lv-pm-dojo .dojo-saved-detail :is(.dojo-saved-range, .lv-pm-main-action, .lv-pm-roll) { margin-top: 8px; }
+  #main-content .dojo .lv-pm-dojo .dojo-saved-detail .lv-pm-bar-chord { display: none; }
+}
+@media (max-width: 900px) {
+  #main-content .dojo .lv-pm-dojo .dojo-saved-detail { padding-inline: 10px; }
+  #main-content .dojo .lv-pm-dojo .dojo-saved-detail .lv-pm-eyebrow > span:last-child { display: none; }
+}
+
+/* The detail is a size container (for its cqw type); the progression page's narrow-container rule that hides the
+   DAW button's words must not reach it. */
+#main-content .lv-pm-detail .lv-midi-export-label { display: inline; }

@@ -164,7 +164,7 @@ test("6: 「詳細編集」 is hidden in the correction workspace too", async ({
   await page.screenshot({ path: "p89-generated/P24-07/Q-quick-editor-correction-1440.png" });
 });
 
-test("7: the three resume bands and their Enter share action dimensions at 1280/1440/1920", async ({ page }) => {
+test("7: the two resume bands and their Enter share action dimensions at 1280/1440/1920", async ({ page }) => {
   test.setTimeout(180_000);
   await page.addInitScript((file) => localStorage.setItem("loop-vault:chord-dojo-txt-jazz-v1:data", JSON.stringify(file)), homeFixture("many"));
   await page.addInitScript((value) => localStorage.setItem("loop-vault:dojo-recent:v1", JSON.stringify(value)), {
@@ -207,8 +207,8 @@ test("7: the three resume bands and their Enter share action dimensions at 1280/
     // Chord Dojo
     await page.goto("/");
     await page.locator('[data-nav="chord-dojo"]').click();
-    await page.getByTestId("home-resume").waitFor();
-    rects.cd = await bandAndButton(page, "home-resume", "home-resume-go");
+    await expect(page.getByTestId("home-standard-last")).toContainText("ii–V–I");
+    await expect(page.getByTestId("home-resume")).toHaveCount(0);
     await settle(page);
     await page.screenshot({ path: `p89-generated/P24-07/R-cd-${size.width}.png` });
     // Voicing Loop
@@ -221,7 +221,7 @@ test("7: the three resume bands and their Enter share action dimensions at 1280/
     for (const { band, button } of Object.values(rects)) {
       const [x, y, w, h] = band;
       const [bx, by, bw, bh] = button;
-      expect(bh).toBe(36);
+      expect(bh).toBe(32);
       expect(bw).toBeCloseTo(rects.bp!.button[2]!, 0);
       expect(bx! >= x! && by! >= y! && bx! + bw! <= x! + w! + 1 && by! + bh! <= y! + h! + 1).toBe(true);
     }
@@ -271,7 +271,6 @@ const RESUME02_KEY_PROPERTIES = [
 ] as const;
 
 const RESUME02_HOMES = {
-  cd: { band: "[data-testid='home-resume']", button: "[data-testid='home-resume-go']", background: "rgb(66, 216, 198)" },
   bp: { band: "[data-testid='bass-home-resume']", button: "[data-testid='bass-home-resume-open']", background: "rgb(167, 156, 255)" },
   vl: { band: "[data-testid='voicing-loop-resume']", button: "[data-testid='voicing-loop-resume-go']", background: "rgb(66, 216, 198)" },
 } as const;
@@ -335,8 +334,8 @@ test("P24-02 I-1: the 続ける Enter buttons compute the same at three window s
 
     await page.goto("/");
     await page.locator('[data-nav="chord-dojo"]').click();
-    await expect(page.getByTestId("home-resume")).toBeVisible();
-    (seen.cd ??= {})[label] = await measure(page, "cd");
+    await expect(page.getByTestId("home-standard-last")).toContainText("ii–V–I");
+    await expect(page.getByTestId("home-resume")).toHaveCount(0);
 
     await page.goto("/");
     await page.locator('[data-nav="bass-practice"]').click();
@@ -353,8 +352,8 @@ test("P24-02 I-1: the 続ける Enter buttons compute the same at three window s
     // Without the synthetic fixture build the picker has no progression, so the band is absent there.
   }
 
-  const measured = (["cd", "bp", "vl"] as const).filter((key) => seen[key]?.["1440x900"]);
-  expect(measured).toContain("cd");
+  const measured = (["bp", "vl"] as const).filter((key) => seen[key]?.["1440x900"]);
+  expect(measured).toContain("vl");
   expect(measured).toContain("bp");
 
   for (const size of RESUME02_SIZES) {
@@ -373,11 +372,11 @@ test("P24-02 I-1: the 続ける Enter buttons compute the same at three window s
     }
   }
 
-  const sample = seen.cd!["1440x900"]!;
+  const sample = seen.bp!["1440x900"]!;
   // Inside the band's flex row `inline-flex` computes as `flex`, and the span as `block`.
-  // P25 V13: 「続ける」 in the band follows Resume.dc.html 「案」 (36px, 13px bold, the key a little apart).
+  // P25 V13: 「続ける」 in the band follows Resume.dc.html 「案」 (32px, 13px bold, the key a little apart).
   expect(sample.button).toMatchObject({
-    display: "flex", height: "36px", "padding-top": "0px", "padding-right": "16px", "border-radius": "6px",
+    display: "flex", height: "32px", "padding-top": "0px", "padding-right": "16px", "border-radius": "6px",
     "font-size": "13px", "font-weight": "650", "line-height": "16px",
   });
   expect(sample.key).toMatchObject({
@@ -400,12 +399,6 @@ test("P24-02 I-1: the 続ける Enter buttons compute the same at three window s
   }
 
   async function openHome(target: Page, key: Resume02HomeKey): Promise<void> {
-    if (key === "cd") {
-      await target.goto("/");
-      await target.locator('[data-nav="chord-dojo"]').click();
-      await expect(target.getByTestId("home-resume")).toBeVisible();
-      return;
-    }
     if (key === "bp") {
       await target.goto("/");
       await target.locator('[data-nav="bass-practice"]').click();
@@ -427,8 +420,8 @@ test("P24-02 I-1: the 続ける Enter buttons compute the same at three window s
 });
 
 /**
- * P25 V13: the 「続きから」 band of the three homes (Resume.dc.html 「案」). One row of 56px, the title at
- * 16px, the facts as small tags and the day on the right. The page must not scroll more than before the
+ * P25 V13: the 「続きから」 band of the three homes (Resume.dc.html 「案」). One row of 48px, the title at
+ * 15px, the facts as small tags and the day on the right. The page must not scroll more than before the
  * change: BEFORE holds the scrollHeight measured on 56ca1d07 with this same spec.
  */
 const RESUME13_AT = "2026-11-08T00:00:00.000Z";
@@ -438,15 +431,14 @@ const RESUME13_SIZES = [
   { width: 1024, height: 768 },
 ] as const;
 
-type Resume13Home = "vl" | "cd" | "bp";
-const RESUME13_BAND: Record<Resume13Home, string> = { vl: "voicing-loop-resume", cd: "home-resume", bp: "bass-home-resume" };
+type Resume13Home = "vl" | "bp";
+const RESUME13_BAND: Record<Resume13Home, string> = { vl: "voicing-loop-resume", bp: "bass-home-resume" };
 
 /** scrollHeight of the band's scrolling ancestor and of the document, measured on 56ca1d07. */
 const RESUME13_BEFORE: Record<Resume13Home, Record<string, { scroller: number; document: number }>> = {
   vl: { "1440x900": { scroller: 792, document: 900 }, "1280x720": { scroller: 612, document: 720 }, "1024x768": { scroller: 660, document: 768 } },
   // P27-03-fix-2 F16 + P29-01: the Chord Dojo home is two tiers and 2-5-1 Master gained its quick-launch row,
   // so at 1280 and 1024 it scrolls further than the earlier record (measured on 363b619f: 962 and 1082; 1440 stays 808).
-  cd: { "1440x900": { scroller: 808, document: 900 }, "1280x720": { scroller: 962, document: 720 }, "1024x768": { scroller: 1082, document: 768 } },
   bp: { "1440x900": { scroller: 792, document: 900 }, "1280x720": { scroller: 744, document: 720 }, "1024x768": { scroller: 1213, document: 768 } },
 };
 
@@ -488,7 +480,7 @@ async function resume13FinishDegree(page: Page): Promise<void> {
 async function resume13OpenHome(page: Page, home: Resume13Home): Promise<void> {
   await page.goto(home === "vl" ? "/?p527Status=vl15-picker" : "/");
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(`[data-nav="${home === "vl" ? "voicing-loop" : home === "cd" ? "chord-dojo" : "bass-practice"}"]`).click();
+  await page.locator(`[data-nav="${home === "vl" ? "voicing-loop" : "bass-practice"}"]`).click();
   await expect(page.getByTestId(RESUME13_BAND[home])).toBeVisible();
   await page.waitForTimeout(400);
 }
@@ -514,14 +506,13 @@ test("V13: resume actions fit and the homes scroll no more than before", async (
   for (const size of RESUME13_SIZES) {
     await page.setViewportSize(size);
     const label = `${size.width}x${size.height}`;
-    for (const home of ["vl", "cd", "bp"] as const) {
+    for (const home of ["vl", "bp"] as const) {
       await resume13OpenHome(page, home);
       const value = await resume13Measure(page, home);
       seen[`${home} ${label}`] = value;
       const before = RESUME13_BEFORE[home][label]!;
       if (process.env.P25_V13_MEASURE === "1") continue;
-      if (home === "cd") await expect(page.getByTestId("home-resume-go")).toBeInViewport();
-      else expect(Math.abs(value.band - 56), home).toBeLessThanOrEqual(1);
+      expect(Math.abs(value.band - 48), home).toBeLessThanOrEqual(1);
       expect(value.scroller, `${home} ${label} scroller`).toBeLessThanOrEqual(before.scroller);
       expect(value.document, `${home} ${label} document`).toBeLessThanOrEqual(before.document);
     }
@@ -529,7 +520,7 @@ test("V13: resume actions fit and the homes scroll no more than before", async (
   console.log(`V13 MEASURE ${JSON.stringify(seen)}`);
   if (process.env.P25_V13_MEASURE === "1") return;
 
-  // The parts at 1440×900: one line of words, the tags, the day on the right, 「続ける」 36px, the round chips.
+  // The parts at 1440×900: one line of words, the tags, the day on the right, 「続ける」 32px, the round chips.
   await page.setViewportSize({ width: 1440, height: 900 });
   await resume13OpenHome(page, "vl");
   const vl = page.getByTestId(RESUME13_BAND.vl);
@@ -546,10 +537,10 @@ test("V13: resume actions fit and the homes scroll no more than before", async (
     };
   });
   expect(Math.abs(parts.label.top + parts.label.height / 2 - (parts.title.top + parts.title.height / 2))).toBeLessThanOrEqual(3);
-  expect(parts.titleSize).toBe("16px");
+  expect(parts.titleSize).toBe("15px");
   expect(parts.tags.length).toBeGreaterThan(0);
   expect(parts.when).toBe("きょう");
-  expect(parts.go).toBeCloseTo(36, 1);
+  expect(parts.go).toBeCloseTo(32, 1);
   expect(parts.line.background).toBe("rgba(0, 0, 0, 0)");
   const normalBorder = await vl.evaluate(el => getComputedStyle(el).borderTopColor);
   const layoutTop = await vl.evaluate((band) => (band as HTMLElement).offsetTop);
@@ -561,27 +552,24 @@ test("V13: resume actions fit and the homes scroll no more than before", async (
   await expect.poll(() => vl.evaluate((band) => getComputedStyle(band).transform)).toBe("none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
-  await resume13OpenHome(page, "cd");
-  // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
-  await expect(page.getByTestId(RESUME13_BAND.cd).locator(".lv-resume-band-chip")).toHaveCount(0);
-
   await resume13OpenHome(page, "bp");
   const bp = await page.getByTestId(RESUME13_BAND.bp).evaluate((band) => ({ image: getComputedStyle(band).backgroundImage, line: getComputedStyle(band, "::before").backgroundColor }));
   expect(bp.image).toBe("none");
   expect(bp.line).toBe("rgba(0, 0, 0, 0)");
 });
 
-test("C9m: the Chord Dojo home band has no ほかの最近 and uses the index column", async ({ page }) => {
-  test.setTimeout(120_000);
-  // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
+test("C9m: Dojo shows the last item on its card without a separate resume shortcut", async ({ page }) => {
   await resume13Seed(page);
-  await resume13OpenHome(page, "cd");
-  const band = page.getByTestId("home-resume");
-  await expect(band).toBeVisible();
-  await expect(band.locator(".lv-resume-band-extra")).toHaveCount(0);
-  await expect(band).not.toContainText("ほかの最近");
-  await expect(band).toHaveCSS("flex-direction", "column");
-  await expect(band.getByRole("button")).toBeInViewport();
+  await page.setViewportSize({width: 768, height: 640});
+  await page.goto("/");
+  await page.locator('[data-nav="chord-dojo"]').click();
+  const last = page.getByTestId("home-standard-last");
+  await expect(last).toContainText("前回");
+  await expect(page.getByTestId("home-resume")).toHaveCount(0);
+  await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+  await page.keyboard.press("Enter");
+  await expect(last).toBeInViewport();
+  await expect(page.getByTestId("home-guide-levels")).toBeInViewport();
 });
 
 test("P8.9-09b 続きから strip keeps 7-character chord names whole and plays a chord on click", async ({ page }) => {

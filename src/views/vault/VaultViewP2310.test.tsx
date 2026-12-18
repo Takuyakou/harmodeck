@@ -72,7 +72,9 @@ describe("P23-10 Vault list", () => {
       onKeyRequestDone: done,
     });
     expect(done).toHaveBeenCalledTimes(1);
-    expect(view.container.querySelector("[data-key-cell='major:0']")?.getAttribute("aria-pressed")).toBe("true");
+    // v5.1: the key band lives in the 「絞り込み」 panel now, so open it to see the chosen cell.
+    await act(async () => view.container.querySelector<HTMLButtonElement>("[data-testid='vault-filter-open']")!.click());
+    expect(document.querySelector("[data-key-cell='major:0']")?.getAttribute("aria-pressed")).toBe("true");
     expect(view.container.querySelectorAll(".lv-vault-row")).toHaveLength(1);
     await view.unmount();
   });

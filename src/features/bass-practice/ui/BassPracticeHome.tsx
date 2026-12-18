@@ -1,6 +1,11 @@
+import album1 from "./album1.svg";
+import album2 from "./album2.svg";
+import album3 from "./album3.svg";
+import album4 from "./album4.svg";
+import album5 from "./album5.svg";
 import { isBackgroundKeyBlocked } from "../../../components/ui/backgroundKeys";
 import { useEffect, useRef, type ReactNode } from "react";
-import { ResumeBand, ResumeGoButton, SegmentedControl } from "../../../components/ui";
+import { HoverTip, ResumeBand, ResumeGoButton, SegmentedControl } from "../../../components/ui";
 import { STANDARD_BASS_TUNINGS } from "../domain/constants";
 import { fretboardPositions } from "../domain/mapping";
 import { noteName } from "../midi/noteName";
@@ -35,6 +40,8 @@ export interface BassPracticeHomeProps {
   readonly info?: Partial<Record<BassHomeMode, BassHomeModeInfo>>;
   /** The practice done last and when (「きのう 21:40」). Left out when there is no record. */
   readonly resume?: { readonly mode: BassHomeMode; readonly whenLabel: string };
+  readonly midiResume?: { title: string; from: number; to:number; bpm:number };
+  readonly onResumeMidi?: () => void;
   readonly settingsError?: string;
   readonly instrument: BassHomeInstrument;
   readonly onInstrumentChange: (next: BassHomeInstrument) => void;
@@ -55,12 +62,12 @@ export const BASS_HOME_MODE_NAMES: Readonly<Record<BassHomeMode, string>> = {
   midi: "MIDI のベースライン",
 };
 
-const MODE_TEXT: Readonly<Record<BassHomeMode, string>> = {
-  degree: "短いフレーズを聴いて、度数と音名を確かめます。",
-  rhythm: "聴いたリズムを同じタイミングで弾きます。",
-  bassline: "Deck の進行も使って、低音を聴いて弾きます。",
-  "root-motion": "ルートの動きを聴き分け、ベースで弾きます。",
-  midi: "MIDI のお手本と録音を 1 音ずつ聴き比べます。",
+const albums = {
+  degree: [album1, "INTERVALS", "基準音からの距離を聴く"],
+  rhythm: [album2, "RHYTHM", "休符を含めてまねる"],
+  "root-motion": [album3, "ROOT MOTION", "低音の動きを追う"],
+  bassline: [album4, "CHANGES", "コードに合わせて弾く"],
+  midi: [album5, "BASSLINES", "好きな曲のベースを、ドラムと一緒に。"],
 };
 
 /** P23-62: every practice is judged after the take now; the tags say what each one is about. */
@@ -81,138 +88,6 @@ const FRET_RANGES: readonly { readonly min: number; readonly max: number }[] = [
   { min: 0, max: 12 },
   { min: 5, max: 17 },
 ];
-
-/** P23-37: the delay at which the reading line of the MIDI picture reaches `x` (75px/s, 2.4s a cycle). */
-const midiNoteDelay = (x: number) => `${((x - 46) / 75 - 2.4).toFixed(2)}s`;
-
-const ART: Readonly<Record<BassHomeMode, ReactNode>> = {
-  "degree": (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 148 134">
-      <g stroke="var(--lv-text-muted)" strokeWidth="1.2">
-      <line x1="14" x2="134" y1="34" y2="34" />
-      <line x1="14" x2="134" y1="56" y2="56" />
-      <line x1="14" x2="134" y1="78" y2="78" />
-      <line x1="14" x2="134" y1="100" y2="100" />
-      <line x1="14" x2="14" y1="34" y2="100" stroke="var(--lv-border-strong)" />
-      <line x1="44" x2="44" y1="34" y2="100" stroke="var(--lv-border-strong)" />
-      <line x1="74" x2="74" y1="34" y2="100" stroke="var(--lv-border-strong)" />
-      <line x1="104" x2="104" y1="34" y2="100" stroke="var(--lv-border-strong)" />
-      <line x1="134" x2="134" y1="34" y2="100" stroke="var(--lv-border-strong)" />
-      </g>
-      <circle className="lv-bh-dot" cx="29" cy="100" r="10" />
-      <circle className="lv-bh-dot d2" cx="89" cy="78" r="10" />
-      <circle className="lv-bh-dot d3" cx="59" cy="56" r="10" />
-      <g fontSize="11" fontWeight="700" fill="var(--lv-text)" textAnchor="middle" fontFamily="var(--font-mono)">
-      <text x="29" y="104">1</text>
-      <text x="89" y="82">3</text>
-      <text x="59" y="60">5</text>
-      </g>
-      </svg>
-  ),
-  "rhythm": (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 148 134">
-      <g>
-      <rect className="lv-bh-cell acc" x="10" y="52" width="6" height="34" rx="1.5" />
-      <rect className="lv-bh-cell" x="18" y="62" width="6" height="24" rx="1.5" opacity=".45" />
-      <rect className="lv-bh-cell" x="26" y="62" width="6" height="24" rx="1.5" opacity=".45" />
-      <rect className="lv-bh-cell h" x="34" y="62" width="6" height="24" rx="1.5" />
-      <rect className="lv-bh-cell acc" x="42" y="52" width="6" height="34" rx="1.5" />
-      <rect className="lv-bh-cell" x="50" y="62" width="6" height="24" rx="1.5" opacity=".45" />
-      <rect className="lv-bh-cell h" x="58" y="62" width="6" height="24" rx="1.5" />
-      <rect className="lv-bh-cell" x="66" y="62" width="6" height="24" rx="1.5" opacity=".45" />
-      <rect className="lv-bh-cell acc" x="74" y="52" width="6" height="34" rx="1.5" />
-      <rect className="lv-bh-cell" x="82" y="62" width="6" height="24" rx="1.5" opacity=".45" />
-      <rect className="lv-bh-cell h" x="90" y="62" width="6" height="24" rx="1.5" />
-      <rect className="lv-bh-cell" x="98" y="62" width="6" height="24" rx="1.5" opacity=".45" />
-      <rect className="lv-bh-cell" x="106" y="62" width="6" height="24" rx="1.5" opacity=".45" />
-      <rect className="lv-bh-cell h" x="114" y="62" width="6" height="24" rx="1.5" />
-      <rect className="lv-bh-cell acc" x="122" y="52" width="6" height="34" rx="1.5" />
-      <rect className="lv-bh-cell" x="130" y="62" width="6" height="24" rx="1.5" opacity=".45" />
-      </g>
-      <g fill="var(--lv-text-muted)" fontSize="9" fontFamily="var(--font-mono)" textAnchor="middle">
-      <text x="13" y="102">1</text>
-      <text x="45" y="102">2</text>
-      <text x="77" y="102">3</text>
-      <text x="109" y="102">4</text>
-      </g>
-      <rect className="lv-bh-head" x="9" y="44" width="2" height="48" fill="var(--lv-text)" />
-      </svg>
-  ),
-  "root-motion": (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 148 134">
-      <path d="M34 86 Q56 40 76 62" fill="none" stroke="var(--lv-border-strong)" strokeWidth="2" />
-      <path d="M80 64 Q104 60 118 76" fill="none" stroke="var(--lv-border-strong)" strokeWidth="2" />
-      <g>
-      <circle cx="30" cy="88" r="13" fill="var(--bh-accent-soft)" />
-      <circle cx="76" cy="64" r="13" fill="var(--bh-accent-soft)" />
-      <circle cx="120" cy="80" r="13" fill="var(--bh-accent-soft)" />
-      </g>
-      <g fontSize="12" fontWeight="700" fill="var(--lv-text)" textAnchor="middle">
-      <text x="30" y="92">C</text>
-      <text x="76" y="68">F</text>
-      <text x="120" y="84">G</text>
-      </g>
-      <g fontSize="9.5" fill="var(--bh-accent)" textAnchor="middle">
-      <text x="50" y="50">4 度上</text>
-      <text x="104" y="54">全音上</text>
-      </g>
-      <circle className="lv-bh-run" cx="30" cy="88" r="4.5" fill="var(--lv-text)" />
-      </svg>
-  ),
-  "bassline": (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 148 134">
-      <g>
-      <rect x="10" y="30" width="30" height="16" rx="4" fill="#16263c" />
-      <rect x="42" y="30" width="30" height="16" rx="4" fill="#2a2a16" />
-      <rect x="74" y="30" width="30" height="16" rx="4" fill="#2e1a22" />
-      <rect x="106" y="30" width="32" height="16" rx="4" fill="#16263c" />
-      </g>
-      <g fontSize="9.5" fontWeight="700" textAnchor="middle" fontFamily="var(--font-mono)">
-      <text x="25" y="42" fill="#6aa8ff">Am7</text>
-      <text x="57" y="42" fill="#f5dc4a">Dm7</text>
-      <text x="89" y="42" fill="#ff6b7d">G7</text>
-      <text x="122" y="42" fill="#6aa8ff">C</text>
-      </g>
-      <g stroke="var(--lv-border-strong)">
-      <line x1="10" x2="138" y1="62" y2="62" />
-      <line x1="10" x2="138" y1="74" y2="74" />
-      <line x1="10" x2="138" y1="86" y2="86" />
-      <line x1="10" x2="138" y1="98" y2="98" />
-      </g>
-      <path className="lv-bh-line" d="M12 92 H26 V80 H40 V68 H56 V80 H72 V98 H88 V86 H104 V74 H120 V92 H136" fill="none" stroke="var(--bh-accent)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-  ),
-  "midi": (
-    <svg aria-hidden="true" focusable="false" viewBox="0 0 230 94">
-      {/* P23-37: decoration only — the reading line and the lit notes say "this card moves"; nothing is played,
-          recorded, judged or saved. */}
-      <rect className="lv-bh-scan" x="46" y="8" width="2" height="80" rx="1" />
-      <text x="12" y="22" fontSize="9.5" fill="var(--lv-text-muted)">お手本</text>
-      <text x="12" y="64" fontSize="9.5" fill="var(--lv-text-muted)">録音</text>
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(48) }} x="48" y="18" width="22" height="6" rx="2" fill="#2f8f85" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(74) }} x="74" y="30" width="16" height="6" rx="2" fill="#2f8f85" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(94) }} x="94" y="12" width="26" height="6" rx="2" fill="#2f8f85" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(124) }} x="124" y="24" width="18" height="6" rx="2" fill="#2f8f85" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(146) }} x="146" y="36" width="24" height="6" rx="2" fill="#2f8f85" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(174) }} x="174" y="18" width="20" height="6" rx="2" fill="#2f8f85" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(198) }} x="198" y="30" width="30" height="6" rx="2" fill="#2f8f85" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(47) }} x="47" y="54" width="22" height="6" rx="2" fill="#8fb0ff" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(76) }} x="76" y="66" width="12" height="6" rx="2" fill="#8fb0ff" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(96) }} x="96" y="48" width="26" height="6" rx="2" fill="#8fb0ff" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(123) }} x="123" y="60" width="14" height="6" rx="2" fill="#8fb0ff" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(148) }} x="148" y="78" width="24" height="6" rx="2" fill="#f2c14e" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(176) }} x="176" y="54" width="16" height="6" rx="2" fill="#8fb0ff" />
-      <rect className="lv-bh-note" style={{ animationDelay: midiNoteDelay(197) }} x="197" y="66" width="30" height="6" rx="2" fill="#8fb0ff" />
-      <text className="lv-bh-ok o1" x="52" y="88" fontSize="10" fontWeight="700" fill="#42d8c6">✓</text>
-      <text className="lv-bh-ok o2" x="78" y="88" fontSize="10" fontWeight="700" fill="#42d8c6">✓</text>
-      <text className="lv-bh-ok o3" x="98" y="88" fontSize="10" fontWeight="700" fill="#42d8c6">✓</text>
-      <text className="lv-bh-ok o4" x="128" y="88" fontSize="10" fontWeight="700" fill="#42d8c6">✓</text>
-      <text className="lv-bh-ok o1" x="150" y="88" fontSize="10" fontWeight="700" fill="#f2c14e">~</text>
-      <text className="lv-bh-ok o2" x="178" y="88" fontSize="10" fontWeight="700" fill="#42d8c6">✓</text>
-      <text className="lv-bh-ok o3" x="202" y="88" fontSize="10" fontWeight="700" fill="#42d8c6">✓</text>
-      </svg>
-  ),
-};
 
 function Chevron() {
   return (
@@ -313,6 +188,11 @@ function midiSleeveVariant(songId: string): number {
 }
 
 /** The index and practice title share the same decorative sleeves. */
+export function AlbumCover({ id }: { id: string }) {
+  const mode = MODE_ORDER[midiSleeveVariant(id) % MODE_ORDER.length];
+  return <span className="bass-art"><img alt="" src={albums[mode][0]} /></span>;
+}
+
 export function BassSleeve({ mode, songId }: { mode: BassHomeMode; songId?: string }) {
   const colors = {
     degree: "#b7cba1", rhythm: "#d88f79", "root-motion": "#97b2a8", bassline: "#ada6bf", midi: "#c2afa7",
@@ -344,16 +224,16 @@ function Card({ mode, info, tags, wide, onOpen }: {
 }) {
   const week = info?.week ?? [];
   return (
-    <button type="button" className="lv-bh-card" data-wide={wide || undefined} data-testid="bass-home-card" data-mode={mode} onClick={() => onOpen(mode)}>
-      <BassSleeve mode={mode} />
-      <span className="lv-bh-card-body">
-        <span aria-hidden="true" className="lv-bh-index">BP {String(MODE_ORDER.indexOf(mode) + 1).padStart(2, "0")} · {mode === "midi" ? "弾いて確かめる" : "聴いてまねる"}</span>
-        <span className="lv-bh-card-name">{BASS_HOME_MODE_NAMES[mode]}<Chevron /></span>
-        <span className="lv-bh-card-text">{MODE_TEXT[mode]}</span>
-        <span className="lv-bh-tags">{tags.map((tag) => <span key={tag}>{tag}</span>)}</span>
+    <button type="button" className="bass-album lv-tip-host" data-wide={wide || undefined} data-testid="bass-home-card" data-mode={mode} onClick={() => onOpen(mode)}>
+      <HoverTip placement={wide ? "top" : "bottom"} className="lv-tip-wrap">{[...tags, info?.lastLabel ? `最後: ${info.lastLabel}` : "未演奏"].join(" · ")}</HoverTip>
+      <span className="bass-art"><img alt="" src={albums[mode][0]} /></span>
+      <span className="bass-description">
+        <small>0{MODE_ORDER.indexOf(mode) + 1}{"\u3000/\u3000"}{albums[mode][1]}</small>
+        <strong>{BASS_HOME_MODE_NAMES[mode]}</strong>
+        <span>{albums[mode][2]}</span>
       </span>
-      <span className="lv-bh-art">{ART[mode]}</span>
-      <span className="lv-bh-card-foot">
+      {wide && <Chevron />}
+      <span className="sr-only">
           <span className="lv-bh-days" role="img" aria-label={`この 7 日のうち ${week.filter(Boolean).length} 日`} data-testid="bass-home-card-week">
             {Array.from({ length: 7 }, (_, day) => <i key={day} data-on={week[day] ? "true" : undefined} />)}
           </span>
@@ -364,7 +244,7 @@ function Card({ mode, info, tags, wide, onOpen }: {
 }
 
 /** P23-25: the screen that comes first in Bass Practice — pick a practice, set the instrument, see the week. */
-export function BassPracticeHome({ modes, info = {}, resume, settingsError, instrument, onInstrumentChange, week, midiSongCount, onOpen, active = true }: BassPracticeHomeProps) {
+export function BassPracticeHome({ midiResume, onResumeMidi, modes, info = {}, resume, settingsError, instrument, onInstrumentChange, week, midiSongCount, onOpen, active = true }: BassPracticeHomeProps) {
   const echoes = ECHO_ORDER.filter((mode) => modes.includes(mode));
   const midi = modes.includes("midi");
   const total = week.reduce((sum, day) => sum + day.count, 0);
@@ -374,8 +254,9 @@ export function BassPracticeHome({ modes, info = {}, resume, settingsError, inst
 
   // P23-36: Enter resumes, with the same contract as the Chord Dojo home. The practices stay mounted behind
   // this screen, and they keep their own keys; the home takes Enter only when nothing focused wants it.
-  const openRef = useRef(onOpen);
-  openRef.current = onOpen;
+  const resumePractice = (mode:BassHomeMode) => mode==="midi" && onResumeMidi ? onResumeMidi() : onOpen(mode);
+  const openRef = useRef(resumePractice);
+  openRef.current = resumePractice;
   const resumeModeRef = useRef<BassHomeMode | undefined>(resumeShown?.mode);
   resumeModeRef.current = resumeShown?.mode;
   useEffect(() => {
@@ -396,11 +277,7 @@ export function BassPracticeHome({ modes, info = {}, resume, settingsError, inst
   }, [active]);
 
   return (
-    <section data-testid="bass-practice-home" aria-labelledby="bass-index-title">
-      <header className="lv-bh-index-head">
-        <div><h1 id="bass-index-title">Bass Practice</h1><small>低音を弾く</small></div>
-        <p>どの練習をしますか？<span>全 {modes.length} 種</span></p>
-      </header>
+    <section data-testid="bass-practice-home" aria-label="Bass Practice">
       {settingsError ? <p role="alert" className="bass-settings-error">{settingsError}</p> : null}
     <div className="lv-bh" data-resume={resumeShown ? "true" : "false"}>
       {/* P23-43: the resume band is a full-width row (from column 1's left edge to the instrument panel's right
@@ -408,9 +285,10 @@ export function BassPracticeHome({ modes, info = {}, resume, settingsError, inst
           P23-67: 「聴いてまねる」 and its empty top box are gone — the cards start at the top; 「弾いて確かめる」 stays. */}
       {resumeShown ? (
         <ResumeBand screen="bp" testId="bass-home-resume" label="続きから"
-          title={BASS_HOME_MODE_NAMES[resumeShown.mode]}
+          title={resumeShown.mode==="midi" && midiResume ? midiResume.title : BASS_HOME_MODE_NAMES[resumeShown.mode]}
+          tags={resumeShown.mode==="midi" && midiResume ? [midiResume.from+"〜"+midiResume.to+"小節",midiResume.bpm+" BPM"] : undefined}
           when={resumeShown.whenLabel}>
-          <ResumeGoButton label="続ける" data-testid="bass-home-resume-open" onClick={() => onOpen(resumeShown.mode)} />
+          <ResumeGoButton label="続ける" data-testid="bass-home-resume-open" onClick={() => resumePractice(resumeShown.mode)} />
         </ResumeBand>
       ) : null}
 
@@ -423,7 +301,7 @@ export function BassPracticeHome({ modes, info = {}, resume, settingsError, inst
 
         {midi ? (
           <>
-            <p className="lv-bh-group">弾いて確かめる</p>
+            <p className="lv-bh-group sr-only">弾いて確かめる</p>
             <Card
               mode="midi"
               wide

@@ -53,7 +53,7 @@ describe("the Bass Practice home (P23-25a)", () => {
     expect(cards(container)).toHaveLength(5);
     expect(cards(container).map((element) => element.getAttribute("data-mode")))
       .toEqual(["degree", "rhythm", "root-motion", "bassline", "midi"]);
-    expect(cards(container).map((element) => element.querySelector(".lv-bh-card-name")?.textContent))
+    expect(cards(container).map((element) => element.querySelector(".bass-description strong")?.textContent))
       .toEqual(["度数", "リズム", "ルートの動き", "コード進行のベース", "MIDI のベースライン"]);
   });
 
@@ -80,12 +80,12 @@ describe("the Bass Practice home (P23-25a)", () => {
     expect(midiOnly.container.textContent).not.toContain("聴いてまねる");
   });
 
-  it("H3b shows the adopted index title and category kickers without an empty group box", async () => {
+  it("H3b shows the five album numbers without an empty group box", async () => {
     const { container } = await mount({ modes: ["degree", "rhythm", "root-motion", "bassline", "midi"] });
     expect(cards(container)).toHaveLength(5);
-    expect(container.querySelector("#bass-index-title")?.textContent).toBe("Bass Practice");
-    expect(container.querySelector(".lv-bh-index-head small")?.textContent).toBe("低音を弾く");
-    expect(cards(container).slice(0, 4).every((entry) => entry.querySelector(".lv-bh-index")?.textContent?.includes("聴いてまねる"))).toBe(true);
+    expect(container.querySelector(".lv-bh-index-head")).toBeNull();
+    expect(cards(container).map(c=>c.querySelector(".bass-description small")?.textContent?.trim().slice(0,2)))
+      .toEqual(["01","02","03","04","05"]);
     expect(container.querySelectorAll(".lv-bh-top, .lv-bh-heading")).toHaveLength(0);
     expect([...container.querySelectorAll(".lv-bh-group")].map((element) => element.textContent)).toEqual(["弾いて確かめる"]);
   });
@@ -201,8 +201,7 @@ describe("the Bass Practice home (P23-25a)", () => {
   });
 
   it("H14 counts the MIDI songs when the number is known", async () => {
-    // The card's picture has the drawn word 「お手本」, so this looks at the tags, which is where the count is written.
-    const tagsOf = (scope: HTMLElement) => [...scope.querySelectorAll(".lv-bh-tags > span")].map((tag) => tag.textContent);
+    const tagsOf = (scope: HTMLElement) => scope.querySelector<HTMLElement>(":scope > .lv-tip")?.dataset.tip?.split(" · ").slice(0, -1);
     const { container } = await mount({ midiSongCount: 3 });
     expect(tagsOf(card(container, "midi"))).toEqual(["お手本 3 曲", "MIDI を読み込める"]);
     await act(async () => root?.unmount());

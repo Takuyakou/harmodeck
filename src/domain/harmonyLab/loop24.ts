@@ -283,7 +283,8 @@ export function judgeLoop24NoteOn(session: Loop24Session, midi: number): Loop24J
     const after = advance({ ...session, anchorMidi });
     return { session: after.session, result: "pass", keyCompleted: after.keyCompleted };
   }
-  if (midi !== expected.low && midi !== expected.high) return { session: { ...session, wrong: true, clean: false, loopStreak: 0 }, result: "wrong", keyCompleted: false };
+  // V5.0.1 review D4-H02: one hand is judged on the octave it anchored, the same notes the guide shows.
+  if (midi !== session.anchorMidi + expected.offset) return { session: { ...session, wrong: true, clean: false, loopStreak: 0 }, result: "wrong", keyCompleted: false };
   const after = advance(session);
   return { session: after.session, result: "pass", keyCompleted: after.keyCompleted };
 }

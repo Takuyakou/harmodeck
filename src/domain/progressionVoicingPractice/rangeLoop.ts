@@ -48,3 +48,20 @@ export function rangeBeatBounds(
   const last = events[range.last]!;
   return Object.freeze({ startBeat: first.startBeat, endBeat: last.startBeat + last.durationBeats });
 }
+
+/**
+ * v5.1: the cards a bar range covers — bars counted from 1 at the progression's start, `beatsPerBar` beats each.
+ * Undefined when no card starts inside the bars.
+ */
+export function rangeOfBars(
+  events: readonly { readonly startBeat: number }[],
+  beatsPerBar: number,
+  firstBar: number,
+  lastBar: number,
+): VoicingLoopRange | undefined {
+  if (!(beatsPerBar > 0) || !Number.isInteger(firstBar) || !Number.isInteger(lastBar) || firstBar < 1 || lastBar < firstBar) return undefined;
+  const from = (firstBar - 1) * beatsPerBar;
+  const to = lastBar * beatsPerBar;
+  const inside = events.flatMap((event, index) => event.startBeat >= from && event.startBeat < to ? [index] : []);
+  return inside.length ? Object.freeze({ first: inside[0]!, last: inside[inside.length - 1]! }) : undefined;
+}

@@ -6,7 +6,6 @@ const emit = (page: Page, note: number, on: boolean) => page.evaluate(({ note, o
   (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit([note], on, 0), { note, on });
 async function circle(page: Page, mode = "midi") {
   await openDojo(page, mode);
-  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
   await page.getByTestId("harmony-lab-map-cof").click();
   const stage = page.getByTestId("harmony-lab-cof");
   await expect(stage.getByRole("heading", { name: "C メジャー", exact: true })).toBeVisible();
@@ -24,6 +23,7 @@ for (const { skin, width, height } of [
     const stage = await circle(page);
     const keyboard = stage.getByTestId("harmony-lab-cof-keyboard");
     const allKeys = keyboard.locator("svg [data-midi-note]");
+    const passed = keyboard.locator("svg [data-completed-guide]");
     const outline = keyboard.locator("svg [data-next-guide]");
     const nextNote = stage.getByTestId("cof-hands").locator("span").filter({ hasText: "次の音" });
     const inputs = stage.getByTestId("harmony-lab-cof-inputs");
@@ -54,6 +54,8 @@ for (const { skin, width, height } of [
     await expect(key(60).locator("[data-next-guide]")).toHaveCount(0);
     await expect(key(62).locator("[data-next-guide]")).toBeAttached();
     await emit(page, 60, false);
+    await expect(key(60).locator("[data-completed-guide]")).toBeVisible();
+    await expect(key(62).locator("[data-completed-guide]")).toHaveCount(0);
     await expect(guides("right")).toHaveCount(8);
     await expect(guides("right").locator("[data-finger-label]")).toHaveCount(8);
     await expect(keyboard.locator("svg").boundingBox()).resolves.toEqual(bed);
@@ -65,9 +67,10 @@ for (const { skin, width, height } of [
     await expect(candidate(1)).toHaveAttribute("data-state", "current");
     await expect(key(62).locator("[data-next-guide]")).toBeAttached();
     await emit(page, 61, false);
+    await expect(passed).toHaveCount(1);
     const left = stage.getByTestId("cof-fingering-hand-left");
     await left.click();
-    await expect(left).toHaveAttribute("aria-pressed", "true");
+    await expect(left).toHaveAttribute("aria-checked", "true");
     await expect(guides("left")).toHaveCount(8);
     await expect(guides("left").locator("[data-finger-label]")).toHaveCount(8);
     await expect(key(62).locator("[data-next-guide]")).toBeAttached();
@@ -78,6 +81,7 @@ for (const { skin, width, height } of [
       await expect(outline).toHaveCount(i < scale.length - 1 ? 1 : 0);
       if (i < scale.length - 1) await expect(key(scale[i + 1]!).locator("[data-next-guide]")).toBeAttached();
       await emit(page, scale[i]!, false);
+      await expect(passed).toHaveCount(i < scale.length - 1 ? i + 1 : 0);
     }
     await expect(stage).toHaveAttribute("data-step", "2");
     await expect(outline).toHaveCount(0);
@@ -91,4 +95,20 @@ test("R6 Circle no MIDI leaves all scale guides and no next-note outline", async
   await expect(stage.getByTestId("harmony-lab-cof-feedback")).toHaveAttribute("data-status", "waiting");
   await expect(keyboard.locator('svg [data-studio-guide="right"]')).toHaveCount(8);
   await expect(keyboard.locator("svg [data-next-guide]")).toHaveCount(0);
+});
+
+test("scale checks follow black keys and reset on a new key", async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  const stage = await circle(page);
+  await stage.getByTestId("cof-wheel-key-11").click();
+  await stage.getByTestId("cof-fingering-hand-left").click();
+  for (const note of [59,61,63]) {
+    await emit(page, note, true);
+    await emit(page, note, false);
+  }
+  const keyboard = stage.getByTestId("harmony-lab-cof-keyboard");
+  await expect(keyboard.locator('[data-key-kind="black"] [data-completed-guide]')).toHaveCount(2);
+  await expect(keyboard.locator('[data-midi-note="64"] [data-next-guide]')).toBeVisible();
+  await stage.getByTestId("cof-wheel-key-0").click();
+  await expect(keyboard.locator("[data-completed-guide]")).toHaveCount(0);
 });

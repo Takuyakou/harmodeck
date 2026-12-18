@@ -554,3 +554,34 @@
 :root[data-app-skin="paper"] .lv-bh-fret-number { font-size:11px; font-weight:650; fill:var(--lv-text-secondary); }
 :root[data-app-skin="paper"] .lv-bh-fret-line[data-nut] { stroke:var(--lv-accent); stroke-width:1.4px; }
 .lv-bh-preview-note text { font-size:8.5px; }
+
+/* Album index. Only the disc moves, so the title stays in place on hover. */
+.lv-bh .lv-bh-main {gap:0; container-type:inline-size; justify-content:start}
+.lv-bh .lv-bh-grid {grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 clamp(12px,2vw,28px)}
+.bass-album {
+  display:flex; align-items:center; text-align:left; min-width:0; width:100%;
+  padding:12px clamp(5px,.85vw,13px); gap:clamp(10px,1.5vw,24px);
+  min-height:clamp(106px,19vh,162px); border-bottom:1px solid var(--lv-border);
+  color:var(--lv-text); background:transparent; transition:background-color .2s;
+}
+.bass-album[data-wide] {background:var(--lv-surface)}
+.bass-album:is(:hover,:focus-visible) {background:var(--lv-accent-soft)}
+.bass-album > svg {margin-inline-start:auto;width:16px;height:16px}
+.bass-art {flex:none;position:relative;width:clamp(52px,11.4cqw,100px);display:grid;align-items:center}
+.bass-art img {width:78%;z-index:1;box-shadow:0 4px 9px #0002}
+.bass-art::before {
+  content:"";width:72%;position:absolute;right:1%;aspect-ratio:1;border-radius:100%;
+  background:radial-gradient(circle,#ceb28f 0 15%,transparent 16%),repeating-radial-gradient(#191a18 0 1.5px,#464741 2px 2.5px);
+  transition:transform .36s cubic-bezier(.22,.75,.24,1);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .bass-album:is(:hover,:focus-visible) .bass-art::before {transform:translateX(15%) rotate(26deg)}
+}
+.bass-description {display:grid;gap:5px;font-size:clamp(11px,1vw,14px);color:var(--lv-text-secondary)}
+.bass-description small {font:600 11px var(--font-mono,monospace);color:var(--lv-accent);letter-spacing:.08em}
+.bass-description strong {font-size:clamp(15px,1.42vw,21px);color:var(--lv-text);font-family:var(--lv-font-display,inherit)}
+@container (max-width:585px) {
+  .lv-bh .lv-bh-grid {grid-template-columns:1fr}
+  .bass-album {min-height:74px;padding:6px 8px}
+  .bass-description {gap:1px}
+}

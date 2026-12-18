@@ -41,7 +41,7 @@ describe("Bass keyboard shortcut help", () => {
     ["rhythm", ["Space", "R", "Esc", "N", "H", "1–4"], "次のリズム"],
     ["root-motion", ["Space", "R", "Esc", "N", "H", "1–4"], "次の動き"],
     ["bassline", ["Space", "R", "Esc", "N", "H"], "記録して次へ"],
-    ["midi", ["Space", "R", "Esc", "N"], "次の区間"],
+    ["midi", ["Space", "L", "← →", "R", "Esc", "N"], "次の区間"],
   ] as const)("%s exposes precisely its real shortcut rows", async (mode, keys, next) => {
     await open(mode);
     expect(dialog()?.querySelector("h2")?.textContent).toBe("キー操作");

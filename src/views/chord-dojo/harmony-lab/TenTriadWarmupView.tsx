@@ -20,7 +20,7 @@ import {
   TEN_TRIAD_KEYS, TEN_TRIADS, tenTriadOrder, type TenTriadMode, type TenTriadHand, type TenTriadRepeats,
   type TenTriadSession, createTenTriadSession, judgeTenTriadChord, judgeTenTriadNoteOn,
   nextTenTriadKey, tenTriadArpeggioIndices, tenTriadCurrentNotes,
-  tenTriadExpected, tenTriadInputCount, tenTriadReachedTwelve, tenTriadTodayClearKeys, tenTriadsForKey,
+  tenTriadExpected, tenTriadGuideNotes, tenTriadInputCount, tenTriadReachedTwelve, tenTriadTodayClearKeys, tenTriadsForKey,
   displayTenTriadDegree,
 } from "../../../domain/harmonyLab/tenTriads";
 import { harmonyKeyName, formatNoteNameWithOctave } from "../../../domain/harmonyLab/spelling";
@@ -58,10 +58,9 @@ const orderOptions = [
 ] as const;
 
 function keyboardRange(notes: readonly number[]) {
-  let min = Math.min(48, Math.floor((Math.min(...notes) - 6) / 12) * 12);
-  let max = Math.max(min + 48, ...notes);
-  while (min < 36) { min += 12; max += 12; }
-  while (max > 96) { min -= 12; max -= 12; }
+  // Keep the normal four-octave view steady, expanding for a custom pair outside it.
+  const min = Math.min(36, Math.floor(Math.min(...notes) / 12) * 12);
+  const max = Math.max(84, Math.ceil(Math.max(...notes) / 12) * 12);
   return { minMidiNote: Math.max(0, min), maxMidiNote: Math.min(127, max) };
 }
 
@@ -94,11 +93,11 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
   const [order, setOrder] = useState<"chromatic" | "cof">("chromatic");
   const [mode, setMode] = useState<ViewMode>("arpeggio");
   const [hand, setHand] = useState<ViewHand>("both");
-  const [repeats, setRepeats] = useState<TenTriadRepeats>(1);
+  const [repeats, setRepeats] = useState<TenTriadRepeats>(2);
   const [fingeringOn, setFingeringOn] = useState(true);
   const [auto, setAuto] = useState(() => readFlowAuto());
   const [session, setSession] = useState<TenTriadSession>(() => createTenTriadSession({
-    key: props.initialKey, mode: "arpeggio", hand: "both", repeats: 1, sessionId: id(),
+    key: props.initialKey, mode: "arpeggio", hand: "both", repeats: 2, sessionId: id(),
   }));
   const [completed, setCompleted] = useState(false);
   const [clean, setClean] = useState(true);
@@ -295,8 +294,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [completed, dialog, recommended.key, restart]);
 
-  const leftNotes = current.notes.map((note) => note - 12);
-  const rightNotes = [...current.notes];
+  const { leftNotes, rightNotes } = tenTriadGuideNotes(session, currentCard);
   const fingerLabels = useMemo(() => {
     if (!fingeringOn) return undefined;
     const labels = new Map<number, string>();
@@ -332,7 +330,7 @@ export function TenTriadWarmupView(props: TenTriadWarmupViewProps) {
 
   const { stage, keyHeight } = useWarmupLayout(!!file, props.connected);
   if (!file) return <section className="dojo hl">
-    <DojoBackButton label="和声ラボ" onBack={props.onBack} />
+    <DojoBackButton label="Chord Dojo" onBack={props.onBack} />
     {error && <p role="status" className="hl-error">{error}</p>}
   </section>;
   return (

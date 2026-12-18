@@ -109,10 +109,12 @@ export function buildPracticeChordRequirements(
     ...(characteristicIntervals[chord.quality] ?? []).map((interval) => chord.root + interval),
     ...chord.tensions.map((tension) => chord.root + tensionIntervals[tension]),
   ]);
+  // V5.0.1 review D4-H01: a written omission (C(omit3), Cm7b5(omit5)) removes that tone from what is required too.
+  const playable = (values: readonly number[]) => values.filter((pitchClass) => all.includes(pitchClass));
   const required = leniency === "easy"
-    ? core
+    ? playable(core)
     : leniency === "normal"
-      ? unique([...core, ...characteristic])
+      ? playable(unique([...core, ...characteristic]))
       : all;
   // A non-chord slash bass is required in strict and merely optional in easy/normal.
   const optional = all.filter((pitchClass) => !required.includes(pitchClass));

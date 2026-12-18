@@ -41,6 +41,9 @@ function undecodableMessage(name: string): string {
   return `「${name}」は文字として読めませんでした（UTF-8 か Shift_JIS で保存してください）。`;
 }
 
+// V5.0.1 review D5-M02: the files together are one input, so their sum has the whole input's limit.
+const TOTAL_TOO_LARGE = "落としたファイルが合計で大きすぎます（全部で 1 MB まで）。分けて落としてください。";
+
 async function fileText(file: File): Promise<{ name: string; text: string } | { name: string; error: string }> {
   if (file.size > TEXT_BATCH_LIMITS.maxFileBytes) return { name: file.name, error: tooLargeMessage(file.name) };
   const decoded = decodeTextFile(new Uint8Array(await file.arrayBuffer()));
@@ -57,6 +60,7 @@ export async function readDroppedTextSources(
     | { readonly kind: "files"; readonly files: readonly File[] },
 ): Promise<DroppedTextOutcome> {
   const entries: { name: string; text?: string; error?: string }[] = [];
+  let totalBytes = 0;
   if (source.kind === "paths") {
     for (const path of source.paths) {
       const name = path.replace(/\\/g, "/").split("/").pop() ?? path;
@@ -67,6 +71,8 @@ export async function readDroppedTextSources(
           entries.push({ name, error: tooLargeMessage(name) });
           continue;
         }
+        totalBytes += metadata.size;
+        if (totalBytes > TEXT_BATCH_LIMITS.maxInputLength) return { ok: false, message: TOTAL_TOO_LARGE };
         const bytes = await readFile(path);
         const decoded = decodeTextFile(bytes);
         if (!decoded.ok) entries.push({ name, error: decoded.reason === "too-large" ? tooLargeMessage(name) : undecodableMessage(name) });
@@ -76,6 +82,8 @@ export async function readDroppedTextSources(
       }
     }
   } else {
+    const texts = source.files.filter((entry) => isTextFileName(entry.name));
+    if (texts.reduce((sum, entry) => sum + entry.size, 0) > TEXT_BATCH_LIMITS.maxInputLength) return { ok: false, message: TOTAL_TOO_LARGE };
     for (const file of await Promise.all(source.files.filter((entry) => isTextFileName(entry.name)).map(fileText))) {
       entries.push(file);
     }

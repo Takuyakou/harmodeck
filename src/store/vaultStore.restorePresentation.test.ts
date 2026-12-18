@@ -46,16 +46,32 @@ describe("restore error presentation ownership", () => {
     unlisten();
   });
 
-  it("publishes only the fixed default restore message, preserving the readonly file", async () => {
-    const { storage, current, store } = await fixture(99);
+  it("publishes only the fixed default restore message", async () => {
+    const { storage, current, store } = await fixture();
     const fixedMessage = "バックアップを復元できませんでした。";
-    expect(store.getState().loadStatus).toBe("readonly");
     const errors: string[] = [];
     const unlisten = store.subscribe(({ error }) => { if (error) errors.push(error); });
     expect(await store.getState().restoreBackup(malformedBackup)).toBe(false);
-    expect(store.getState().loadStatus).toBe("readonly");
+    expect(store.getState().loadStatus).toBe("ready");
     expect(store.getState().error).toBe(fixedMessage);
     expect(errors).toEqual([fixedMessage]);
+    expect(await storage.readText(JAZZ_VAULT_DATA_PATH)).toBe(current);
+    expect(await storage.readText(backupPath(malformedBackup))).toBe(`${payloadMarker} unreadable bytes`);
+    expect(await storage.exists(`${JAZZ_VAULT_DATA_PATH}.tmp`)).toBe(false);
+    unlisten();
+  });
+
+  // V5.0.1 review D5-H01: this used to restore from the readonly state and fail on the malformed backup. A Deck
+  // written by a newer version now refuses every restore before it starts, so its file is never touched.
+  it("refuses a restore while a newer-version Deck is open read-only, preserving its file", async () => {
+    const { storage, current, store } = await fixture(99);
+    expect(store.getState().loadStatus).toBe("readonly");
+    const errors: string[] = [];
+    const unlisten = store.subscribe(({ error }) => { if (error) errors.push(error); });
+    expect(await store.getState().restoreBackup(validBackup)).toBe(false);
+    expect(store.getState().loadStatus).toBe("readonly");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("新しい版");
     expect(await storage.readText(JAZZ_VAULT_DATA_PATH)).toBe(current);
     expect(await storage.readText(backupPath(malformedBackup))).toBe(`${payloadMarker} unreadable bytes`);
     expect(await storage.exists(`${JAZZ_VAULT_DATA_PATH}.tmp`)).toBe(false);

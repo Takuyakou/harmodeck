@@ -5,6 +5,7 @@ import type { StoreApi } from "zustand/vanilla";
 import type { VaultStoreState } from "./vaultStore";
 import { playbackController } from "../audio/playbackController";
 import { liveMidiService } from "../liveMidi/liveMidiService";
+import { connectionController } from "../liveMidi/connectionController";
 import { runClosePreparations } from "./closePreparation";
 import { closeBlockers, hasCloseBlockers, showCloseDialogInApp } from "./closeBlocker";
 
@@ -170,6 +171,7 @@ async function bringWindowToFront(): Promise<void> {
 
 export async function exitDesktopApp(): Promise<void> {
   playbackController.stop();
+  await connectionController.shutdown().catch(() => undefined);
   await liveMidiService.stop();
   await invoke("exit_app");
 }

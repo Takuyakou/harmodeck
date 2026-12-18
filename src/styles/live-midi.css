@@ -75,8 +75,15 @@
     background: var(--lv-well);
   }
 
-  .lv-live-mini-device:hover,
-  .lv-live-mini-device:focus-within {
+  .lv-live-mini-head .lv-live-mini-device {
+    border-radius: 4px;
+    background: var(--lv-bg-subtle);
+    border-color: var(--lv-line);
+    transition: border-color var(--lv-motion-fast) var(--lv-ease-standard);
+  }
+
+  .lv-live-mini-head .lv-live-mini-device:hover,
+  .lv-live-mini-head .lv-live-mini-device:focus-within {
     border-color: var(--lv-accent);
   }
 
@@ -94,6 +101,8 @@
     border-radius: 0;
     background: transparent;
     color: var(--lv-text);
+    font-family: inherit;
+    font-weight: 500;
     font-size: 12.5px;
     outline: none;
     text-overflow: ellipsis;
@@ -115,9 +124,9 @@
     background: var(--lv-text-muted);
   }
 
+  .lv-live-mini-device-icon { flex: none; color: var(--lv-text-secondary); }
   .lv-live-mini-device[data-status="connected"] .lv-live-mini-dot {
-    background: var(--lv-success);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--lv-success) 18%, transparent);
+    background: var(--lv-accent);
   }
 
   .lv-live-mini-device[data-status="connecting"] .lv-live-mini-dot {
@@ -431,6 +440,7 @@
 
   /* A narrow window: the back button keeps its arrow only. */
   @container lv-live-mini (max-width: 335px) {
+    .lv-live-mini-device-icon,
     .lv-live-mini-back-text {
       display: none;
     }
@@ -449,7 +459,7 @@
     }
 
     .lv-live-mini-head { height: 40px; }
-    .lv-live-mini-device { max-width: 420px; height: 36px; }
+    .lv-live-mini-device { max-width: 320px; height: 36px; }
     .lv-live-mini-device .lv-select select { height: 34px; min-height: 34px; font-size: 13.5px; }
 
     .lv-live-mini-label-row { --lv-live-chord-size: clamp(72px, 19cqh, 168px); }

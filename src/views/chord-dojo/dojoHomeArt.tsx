@@ -13,7 +13,7 @@ const CHIP = "var(--dojo-raised, #172433)";
 const DARK = "var(--dojo-border, #1f2f42)";
 const ACCENT = "var(--dojo-accent, #42d8c6)";
 
-export type DojoAlbum = "master" | "standard" | "ear" | "drill" | "guide" | "lab" | "today";
+export type DojoAlbum = "master" | "standard" | "ear" | "drill" | "guide" | "lab" | "today" | "flash" | "reading" | "saved";
 const albums = {
   today: { title: "Daily Mix", color: "#a4bdb0", number: "D" },
   master: { title: "II V I", color: "#aabb97", number: "01" },
@@ -22,6 +22,9 @@ const albums = {
   drill: { title: "Voicings", color: "#b1a4bd", number: "04" },
   guide: { title: "Studies", color: "#c9b4a7", number: "05" },
   lab: { title: "Harmony", color: "#d49eaf", number: "06" },
+  flash: { title: "Flash Chords", color: "#eaa387", number: "07" },
+  reading: { title: "Sight Reading", color: "#adc9ca", number: "08" },
+  saved: { title: "My Progressions", color: "#c9bd94", number: "09" },
 } as const;
 
 const coverInk = "#342a30", coverIvory = "#f4eee3";
@@ -43,6 +46,12 @@ function JacketFace({ album, featured = false }: { readonly album: DojoAlbum; re
     drill: Array.from({length:8}, (_, i) => <g key={i}><rect x={6+6.6*i} y={22+i%2*4} width="6" height="25" fill={coverIvory} /><rect x={10+6.6*i} y={22+i%2*4} width="3.4" height="13" fill={coverInk} /></g>),
     guide: Array.from({length:6}, (_, i) => <rect key={i} x={4+9.35*i} y={16+4.25*i} width="9.2" height="13.5" fill={i % 2 ? coverIvory : coverInk} />),
     lab: Array.from({length:11}, (_, i) => <path key={i} d={`M0 ${19+3.2*i}Q15 ${7+3.2*i} 32 ${22+3.2*i}t32 0`} fill="none" stroke={i % 2 ? coverInk : coverIvory} strokeWidth=".8" />),
+    flash: [0, 1, 2, 3].map(i => <path key={i} d={`M${3+13*i} 56l8 -${26+4*i}h11L${14+13*i} 56Z`} fill={i % 2 ? coverIvory : coverInk} />),
+    saved: [0, 1, 2].map(i => <rect key={i} x={9+9*i} y={20+7*i} width="28" height="28" rx="1.5" fill={i % 2 ? coverInk : coverIvory} />),
+    reading: <g>
+      {[0, 1, 2, 3, 4].map(i => <path key={i} d={`M2 ${27+i*6}H62`} stroke={coverInk} strokeWidth=".7" />)}
+      {[0, 1, 2].map(i => <g key={i}><ellipse cx={12+18*i} cy={45-i*9} rx="6.4" ry="4.5" transform={`rotate(-18 ${12+18*i} ${45-i*9})`} fill={i === 1 ? coverIvory : coverInk} /><path d={`M${18+18*i} ${44-i*9}v-13`} stroke={coverInk} strokeWidth="1.5" /></g>)}
+    </g>,
   };
   return <>
     <rect className="dojo-jacket-color" width="64" height="64" fill={color}/>
@@ -162,9 +171,9 @@ export function ChevronRight() {
 
 
 /** Fixed hit box, with decorative record and sleeve moving independently inside it. */
-export function DojoSleeve({ mark, jacket }: { readonly mark: string; readonly jacket?: "guide"|"lab"|"today" }) {
+export function DojoSleeve({ mark, jacket }: { readonly mark: string; readonly jacket?: "guide"|"lab"|"today"|"flash"|"reading"|"saved" }) {
   return <span className="dojo-r6-sleeve" data-dojo-album={jacket} aria-hidden="true">
     <span className="dojo-r6-sleeve-disc" />
-    <span className="dojo-r6-sleeve-face">{jacket ? <><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><JacketFace album={jacket} /></svg>{jacket !== "today" && <b>{mark}</b>}</> : mark}</span>
+    <span className="dojo-r6-sleeve-face">{jacket ? <><svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><JacketFace album={jacket} /></svg>{jacket !== "today" && jacket !== "flash" && jacket !== "reading" && jacket !== "saved" && <b>{mark}</b>}</> : mark}</span>
   </span>;
 }

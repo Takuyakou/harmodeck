@@ -51,6 +51,7 @@ export interface PianoKeyboardVisualizerProps {
   showGuideDots?: boolean;
   frameNotes?: readonly number[];
   nextGuideNotes?: readonly number[];
+  completedGuideNotes?: readonly number[];
   markScale?: number;
   /** Dojo appearance only: the height the keys are drawn at, in pixels (128 as before). The drawing is not stretched: the
    * caller makes the `svg` this high, and the keys keep their proportions. */
@@ -120,6 +121,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
   showGuideDots = true,
   frameNotes = [],
   nextGuideNotes = [],
+  completedGuideNotes,
   markScale = 1,
   dojoHeight = 128,
   foreignNotes,
@@ -323,6 +325,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                 guideFrame={frameGuide.has(key.note)}
                 guideBoth={leftGuide.has(key.note) && rightGuide.has(key.note)}
                 isNextGuide={nextGuide.has(key.note)}
+                completedGuide={showGuide && completedGuideNotes?.includes(key.note)}
                 markScale={markScale}
                 missingGuide={appearance === "dojo" && matchState === "wrong" && guide.has(key.note) && !held.has(key.note)}
                 resultMark={appearance === "dojo" ? resultMarks?.get(key.note) : undefined}
@@ -368,6 +371,7 @@ export const PianoKeyboardVisualizer = memo(function PianoKeyboardVisualizer({
                 guideFrame={frameGuide.has(key.note)}
                 guideBoth={leftGuide.has(key.note) && rightGuide.has(key.note)}
                 isNextGuide={nextGuide.has(key.note)}
+                completedGuide={showGuide && completedGuideNotes?.includes(key.note)}
                 markScale={markScale}
                 missingGuide={appearance === "dojo" && matchState === "wrong" && guide.has(key.note) && !held.has(key.note)}
                 resultMark={appearance === "dojo" ? resultMarks?.get(key.note) : undefined}

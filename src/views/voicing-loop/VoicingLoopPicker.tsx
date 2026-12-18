@@ -26,6 +26,7 @@ import type { VoicingLoopText } from "../ProgressionVoicingPracticeView";
 import { LoopRoll } from "../home/LoopRoll";
 import { previewRequestOf } from "../vault/progressionPreviewRequest";
 import { playbackKey, restartedFromChord, restartPlayingTimeline, type CommonBpmRestart } from "../vault/commonBpmRestart";
+import { BarRangeRoll, JacketArt, ProgressionJacket, type BarRange } from "../../components/progression-menu/ProgressionMenuParts";
 
 /** Keep the first four chords stable in the list; the detail uses the full progression. */
 const ROW_CHORDS = 4;
@@ -44,8 +45,8 @@ export interface VoicingLoopPickerProps {
   readonly onToggleFavorite: (candidate: VoicingLoopVaultCandidate) => void;
   readonly favoriteNotice?: string;
   readonly lastPractice?: LastVoicingPractice;
-  /** Starts the practice of one progression (the old row's 「練習する」). */
-  readonly onPractice: (candidate: VoicingLoopVaultCandidate) => void;
+  /** Starts the practice of one progression (the old row's 「練習する」); `bars` is the detail's chosen range. */
+  readonly onPractice: (candidate: VoicingLoopVaultCandidate, bars?: BarRange) => void;
   readonly onOpenInVault?: (reference: ProgressionPracticeSourceReference) => void;
   readonly onManageInDeck?: (reference: ProgressionPracticeSourceReference) => void;
   readonly onEnterText: () => void;
@@ -72,6 +73,8 @@ export function VoicingLoopPicker({
   const filterTrack = useSlidingPick(filter);
   const filteredPanel = usePanelChange<HTMLDivElement>(filter);
   const [selectedId, setSelectedId] = useState<string>();
+  // v5.1: the detail's practice range (bars), for the chosen progression only; a new choice starts at 全体.
+  const [barRange, setBarRange] = useState<{ id: string; range: BarRange }>();
   const rowRefs = useRef(new Map<string, HTMLElement>());
   const favoritesFilter = useRef<HTMLButtonElement>(null);
   const searchField = useRef<HTMLInputElement>(null);
@@ -125,6 +128,7 @@ export function VoicingLoopPicker({
   // empty filter leaves it recoverable, but cannot preview or launch it.
   const selectedPlayable = playableVisible.find((candidate) => candidate.id === selectedId);
   const activeSelectedId = selectedPlayable?.id;
+  const selectedRange = barRange && barRange.id === activeSelectedId ? barRange.range : undefined;
   // The recent list has membership but no dates. Only the separate last-practice receipt has a timestamp.
   const selectedPracticeLabel = lastPractice && voicingLoopSourceId(lastPractice.reference) === activeSelectedId
     ? dayLabel(lastPractice.at, text)
@@ -218,7 +222,7 @@ export function VoicingLoopPicker({
       if (target instanceof Element && target.closest("input, textarea, select, [contenteditable], [role='dialog'], button, a[href], summary, [role='button'], [role='radio']")) return;
       if (event.key === "Enter") {
         event.preventDefault();
-        if (selectedPlayable) onPractice(selectedPlayable);
+        if (selectedPlayable) onPractice(selectedPlayable, practiceBars(selectedPlayable, selectedRange));
         return;
       }
       if (event.key === " " && selectedPlayable?.block) {
@@ -249,12 +253,13 @@ export function VoicingLoopPicker({
   };
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-2" data-testid="voicing-loop-workspace" onPointerDownCapture={onPrepareAudio}>
+    <div className="lv-pm-screen lv-pm-vl-screen flex h-full min-h-0 min-w-0 flex-col gap-2" data-testid="voicing-loop-workspace" onPointerDownCapture={onPrepareAudio}>
       {/* P23-29: the screen is still named 「練習する進行」 for the outline and the screen readers (the mock's
           tool row has no visible title). */}
       <h2 className="sr-only">{text.chooseProgression}</h2>
       {resumeCandidate ? (
         <ResumeBand screen="vl" testId="voicing-loop-resume" label={text.resumeTitle}
+          art={<JacketArt seed={resumeCandidate.sourceReference.blockId} />}
           title={resumeCandidate.title}
           tags={resumeTags(resumeCandidate, text)}
           when={lastPractice ? dayLabel(lastPractice.at, text) : undefined}>
@@ -288,7 +293,7 @@ export function VoicingLoopPicker({
           onClick={resetConditions}>条件をリセット</Button> : null}
       </Surface>
 
-      <div className={`${candidates.length ? "lv-vl-picker-grid " : ""}grid min-h-0 min-w-0 flex-1 gap-2`}>
+      <div className={`${candidates.length ? "lv-vl-picker-grid lv-pm lv-pm-vl " : ""}grid min-h-0 min-w-0 flex-1 gap-2`}>
         <Surface className="lv-vl-picker-list flex min-h-0 min-w-0 flex-col overflow-hidden p-0" data-testid="voicing-loop-progression-list">
           <div ref={filteredPanel} className="min-h-0 min-w-0 flex-1 overflow-y-auto px-2 py-2" tabIndex={0} aria-label={text.chooseProgression}>
             {favoriteCount === 0 && candidates.length && !noFavorites ? (
@@ -356,7 +361,8 @@ export function VoicingLoopPicker({
               <PickerPreview candidate={selectedPlayable} text={text} showDegrees={showDegrees}
                 bpm={commonBpm} restart={bpmRestart}
                 favorite={favoriteOf(selectedPlayable)} practicedLabel={selectedPracticeLabel}
-                sound={sound} onPreviewError={onPreviewError} onPractice={() => onPractice(selectedPlayable)}
+                sound={sound} onPreviewError={onPreviewError} onPractice={() => onPractice(selectedPlayable, practiceBars(selectedPlayable, selectedRange))}
+                range={selectedRange} onRangeChange={(range) => setBarRange(range ? { id: selectedPlayable.id, range } : undefined)}
                 onOpenInVault={onOpenInVault ? () => onOpenInVault(selectedPlayable.sourceReference) : undefined}
                 onToggleFavorite={() => toggleFavorite(selectedPlayable)} setToast={setToast} />
             ) : (
@@ -412,7 +418,7 @@ function PickerRow({
       aria-disabled={unavailable ? true : undefined}
       tabIndex={-1}
       role="listitem"
-      className={`lv-vl-picker-row${selected ? " is-selected" : ""}${unavailable ? " is-off" : ""}`}
+      className={`lv-vl-picker-row lv-pm-row${selected ? " is-selected" : ""}${unavailable ? " is-off" : ""}`}
       onClick={onPick}
     >
       <button type="button" data-testid="voicing-loop-favorite" aria-pressed={favorite}
@@ -423,12 +429,15 @@ function PickerRow({
         <FavoriteIcon aria-hidden="true" size={16} fill={favorite ? "currentColor" : "none"} />
         <FavoriteDots />
       </button>
-      <button type="button" data-testid="voicing-loop-row-play" className="lv-vl-row-play lv-vault-play-button"
-        disabled={!candidate.block || Boolean(unavailable)} aria-pressed={playing}
-        aria-label={playing ? "この進行を止める" : "この進行を試聴"}
-        onClick={event => { event.stopPropagation(); onPlay(); }}>
-        {playing ? <StopIcon aria-hidden="true" size={16} /> : <PlayIcon aria-hidden="true" size={16} />}
-      </button>
+      {/* v5.1: the progression's jacket (the same one in Deck and Chord Dojo) carries the row's 試聴. */}
+      <ProgressionJacket seed={candidate.sourceReference.blockId} playing={playing}>
+        <button type="button" data-testid="voicing-loop-row-play" className="lv-vl-row-play lv-vault-play-button lv-pm-listen"
+          disabled={!candidate.block || Boolean(unavailable)} aria-pressed={playing}
+          aria-label={playing ? "この進行を止める" : "この進行を試聴"}
+          onClick={event => { event.stopPropagation(); onPlay(); }}>
+          {playing ? <StopIcon aria-hidden="true" size={16} /> : <PlayIcon aria-hidden="true" size={16} />}
+        </button>
+      </ProgressionJacket>
       <div className="lv-vl-row-choice min-w-0 flex-1" data-testid="voicing-loop-progression-choice">
         <p className="flex min-w-0 items-baseline gap-2">
           <span className="min-w-0 truncate text-sm font-semibold text-[var(--lv-text)]">{candidate.title}</span>
@@ -488,7 +497,11 @@ function PickerRow({
 /** L7: the chosen progression's contents on the right (Vault's right column, for this screen). */
 function PickerPreview({
   candidate, text, showDegrees, bpm, restart, favorite, practicedLabel, sound, onPreviewError, onPractice, onOpenInVault, onToggleFavorite, setToast,
+  range, onRangeChange,
 }: {
+  /** v5.1: the bars to practice (undefined = 全体). */
+  readonly range?: BarRange;
+  readonly onRangeChange: (range: BarRange | undefined) => void;
   readonly candidate: VoicingLoopVaultCandidate;
   readonly text: VoicingLoopText;
   readonly showDegrees: boolean;
@@ -539,9 +552,11 @@ function PickerPreview({
     text.generatedLabel,
   ].filter(Boolean).join(" ・ ");
   const savedOn = candidate.capturedAt ? formatMonthDay(candidate.capturedAt) : undefined;
+  // v5.1: 再生 and 先頭から play the chosen bars only (the saved progression itself is left whole).
+  const heard = block && range ? rangeBlock(block, range) : block;
   const toggle = () => {
-    if (!block) return;
-    void playbackController.toggle(source, previewRequestOf(block, bpm, sound)).catch(onPreviewError);
+    if (!heard) return;
+    void playbackController.toggle(source, previewRequestOf(heard, bpm, sound)).catch(onPreviewError);
   };
   // P26 C9n: the Vault's right column's DAW drag and copy, on this pane too.
   const toast = setToast ?? (() => {});
@@ -575,7 +590,7 @@ function PickerPreview({
         <div className="lv-vl-picker-album" aria-hidden="true">
           <span className="lv-vl-picker-disc" />
           <span className="lv-vl-picker-jacket">
-            <VoicingJacket key={candidate.id} chords={chords} tonic={chips[0] ?? ""}/>
+            <JacketArt seed={candidate.sourceReference.blockId} />
           </span>
         </div>
         <TruncText as="h2" className="min-w-0 flex-1 truncate text-xl font-bold text-[var(--lv-text)]"
@@ -596,6 +611,15 @@ function PickerPreview({
       </p>
       <p className="lv-vl-practice-stamp px-3 pt-1.5">
         <Clock size={16} aria-hidden="true" /><span>{text.lastPracticed}</span><strong data-testid="voicing-loop-preview-last">{practicedLabel}</strong>
+        {/* v5.1: the practice range on the stamp's free right side (no new row), chosen on the ruler under the roll. */}
+        {block ? (
+          <span className="lv-pm-range-head" data-testid="voicing-loop-range-pick">
+            <span className="lv-pm-eyebrow">練習範囲</span>
+            <span className="lv-pm-range-text" data-testid="voicing-loop-range-text">{range ? `${range.start}〜${range.end} 小節` : "全体"}</span>
+            {range ? <button type="button" className="lv-pm-range-all" data-testid="voicing-loop-range-all"
+              aria-label="練習範囲を全体に戻す" onClick={() => onRangeChange(undefined)}>全体</button> : null}
+          </span>
+        ) : null}
       </p>
       <div className="min-w-0 px-3 pt-2">
         <ProgressionChordCards cards={previewCards.slice(0, ROW_CHORDS)} ariaLabel={cardLabel} onAudition={audition}
@@ -610,6 +634,11 @@ function PickerPreview({
         ) : null}
       </div>
       <div className="min-w-0 px-3 pt-2" data-testid="voicing-loop-preview-roll">
+        {block ? (
+          <BarRangeRoll first={barsOf(block).first} bars={barsOf(block).count} range={range}
+            chordsOfBar={(bar) => block.chords.filter((chord) => chord.bar === bar).map((chord) => chord.chord.label)}
+            onChange={onRangeChange} label="練習する小節（ドラッグで範囲）" testId="voicing-loop-range-roll" />
+        ) : null}
         {block
           ? <LoopRoll block={block} limit={Math.min(8, block.chords.length)} source={source} current={-1}
             bpm={bpm} fromChord={fromChord} beatsPerBar={beatsPerBar(block.timeSignature)} />
@@ -625,7 +654,7 @@ function PickerPreview({
         </button>
         <button type="button" className="lv-vault-preview-play-button" data-testid="voicing-loop-preview-restart"
           disabled={!block} aria-label="先頭から再生"
-          onClick={() => { if (block) void playbackController.play(source, previewRequestOf(block, bpm, sound)).catch(onPreviewError); }}>
+          onClick={() => { if (heard) void playbackController.play(source, previewRequestOf(heard, bpm, sound)).catch(onPreviewError); }}>
           <SkipBack aria-hidden="true" size={16} className="lv-vault-play-icon" /><span>先頭から</span>
         </button>
         </div>
@@ -639,7 +668,9 @@ function PickerPreview({
         </div>
       </dl>
       <div className="lv-vl-preview-actions">
-        <Button variant="primary" className="lv-vl-preview-practice" data-testid="voicing-loop-preview-practice" onClick={onPractice}>{text.practiceThis}</Button>
+        <Button variant="primary" className="lv-vl-preview-practice" data-testid="voicing-loop-preview-practice" onClick={onPractice}>
+          {range ? `${range.start}〜${range.end} 小節を練習する` : text.practiceThis}
+        </Button>
         {midiExport ? <ProgressionMidiControl label="MIDI を DAW へドラッグ" progressionName={candidate.title} result={midiExport.result} setToast={toast} /> : null}
         <div className="lv-vault-preview-two">
           {onOpenInVault ? <Button variant="neutral" data-testid="voicing-loop-preview-open" onClick={onOpenInVault}><Pencil aria-hidden="true" size={16} />開いて編集</Button> : null}
@@ -728,22 +759,29 @@ function unavailableTitle(reason: NonNullable<VoicingLoopVaultCandidate["unavail
   return ja[reason] ?? "この進行は練習できません。";
 }
 
-// A stable sleeve per progression. The arcs follow its chord sequence.
-function VoicingJacket({ chords, tonic }: { chords: readonly string[]; tonic: string }) {
-  const hash = (word: string) => Array.from(word).reduce((h,c) => (h*31+c.charCodeAt(0))>>>0, 0);
-  const seed = hash([tonic,...chords].join("|"));
-  const paper = ["#d89881","#a8bc9e","#b7a7c8","#86b7b1","#d6b69f"][seed%5];
-  return <svg viewBox="0 0 80 80" aria-hidden="true">
-    <rect width="80" height="80" fill={paper}/>
-    <g fill="#30252c" fontFamily="var(--lv-font-display)" fontWeight="700">
-      <text x="5" y="12" fontSize="9">Voicings</text>
-      <text x="75" y="73" textAnchor="end" fontSize="8">VL · {String(seed%100).padStart(2,"0")}</text>
-    </g>
-    <path d="M5 15h70M5 64h70" stroke="#30252c" strokeWidth=".75"/>
-    {Array.from({length:6},(_,i)=>{
-      const h=hash(chords[i%Math.max(1,chords.length)]??tonic);
-      return <path key={i} fill={i%2?"#30252c":"#fbf0d9"}
-        d={`M${5+i*12} 60v-${19+(h+i*7)%14}q0 -8 10 -10v25q0 12 -10 14`}/>;
-    })}
-  </svg>;
+/** The bar numbers a saved progression covers: its first chord's bar and the bar count. */
+function barsOf(block: NonNullable<VoicingLoopVaultCandidate["block"]>): { first: number; count: number } {
+  const bars = block.chords.map((chord) => chord.bar);
+  const first = bars.length ? Math.min(...bars) : 1;
+  const last = bars.length ? Math.max(...bars) : 1;
+  return { first, count: Math.max(block.lengthBars ?? 0, last - first + 1) };
+}
+
+/** The chosen bars counted from 1 at the progression's first bar, as the practice counts them. */
+function practiceBars(candidate: VoicingLoopVaultCandidate, range: BarRange | undefined): BarRange | undefined {
+  if (!range || !candidate.block) return undefined;
+  const { first } = barsOf(candidate.block);
+  return { start: range.start - first + 1, end: range.end - first + 1 };
+}
+
+/** A copy of the block with only the chords in `range`, moved so the range's first bar is bar 1. */
+function rangeBlock(block: NonNullable<VoicingLoopVaultCandidate["block"]>, range: BarRange): NonNullable<VoicingLoopVaultCandidate["block"]> {
+  const shift = range.start - 1;
+  return {
+    ...block,
+    chords: block.chords.filter((chord) => chord.bar >= range.start && chord.bar <= range.end).map((chord) => ({ ...chord, bar: chord.bar - shift })),
+    lengthBars: undefined,
+    sourceStartBeat: undefined,
+    sourceEndBeat: undefined,
+  };
 }

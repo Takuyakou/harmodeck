@@ -25,7 +25,6 @@ for (const [width, height] of [[1440, 900], [768, 640]] as const) {
     await page.setViewportSize({ width, height });
     await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
     await openDojo(page);
-    await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
     await page.getByTestId("harmony-lab-map-cof").click();
     const stage = page.getByTestId("harmony-lab-cof");
     const f = stage.getByTestId("cof-strip-key-5");
@@ -43,7 +42,7 @@ for (const [width, height] of [[1440, 900], [768, 640]] as const) {
     const nextDot = nextNote.locator("i");
     const left = stage.getByTestId("cof-fingering-hand-left");
     await expect(stage.getByRole("heading", { name: "F メジャー", exact: true })).toBeVisible();
-    await expect(stage.getByTestId("cof-fingering-hand-right")).toHaveAttribute("aria-pressed", "true");
+    await expect(stage.getByTestId("cof-fingering-hand-right")).toHaveAttribute("aria-checked", "true");
     await expect(nextNote).toHaveText(/^次の音\s*F4$/);
     await expect(nextDot).toBeVisible();
     await expect(nextDot).toHaveAttribute("data-hand", "right");
@@ -56,7 +55,7 @@ for (const [width, height] of [[1440, 900], [768, 640]] as const) {
     expect(rightGuides.map(g => g.finger).join("")).toBe("12341234");
 
     await left.press("Space");
-    await expect(left).toHaveAttribute("aria-pressed", "true");
+    await expect(left).toHaveAttribute("aria-checked", "true");
     await expect(inputs).toHaveText("入力 0 / 19");
     await expect(nextNote).toHaveText(/^次の音\s*F4$/);
     await expect(nextDot).toBeVisible();

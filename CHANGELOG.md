@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.1.0 - 2026-12-19
+
+- **Deck and practice menus**. Filter the library, audition a passage and open the same progression in Voicing Loop or Chord Dojo. The selected range stays visible beside the list.
+- **Chord Dojo**. Start a chord response or sight-reading session from the home screen. Chord prompts can sound once per question (off by default). Three daily warmups now have their own covers and completion marks. The ten-triad warmup starts with two round trips and separates the hands.
+- **Song Practice**. Reopen imported MIDI files from the song list, mark favorites and track mastery by passage. The local database upgrades to version 2. Keep source MIDI files before returning to an older app.
+- **Bass Practice**. Import MIDI bass lines and compare a recorded take with the reference, one note at a time.
+- **Controls and reliability**. Updated MIDI drop feedback, theme colors, startup and record motion. Improved input, import and save handling. See the [release notes](docs/release/v5.1.0/release-notes.md).
+
 ## 5.0.0 - 2026-12-17
 
 - **Redesign**: every screen was redrawn. Home picks songs and practice from records and sleeves; the Deck list, Chord Dojo, Harmony Lab, Voicing Loop and Bass Practice were reworked; four colour schemes (Moss, Mono, Rose, Paper); on narrow windows the top menu turns into icons; new app icon and installer images.

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { openDojo, selectDojoCategory } from "./helpers/p12";
+import { openDojo, openRegistered, selectDojoCategory } from "./helpers/p12";
 
 test("Dojo guide opens the level menu before the real model", async ({ page }) => {
   await openDojo(page, "no-midi");
@@ -62,7 +62,7 @@ test("registered real voicings page six at a time and keeps its page after pract
   await page.goto("/?p104=judge&p12=no-midi");
   await expect(page.getByTestId("nav-vault-count")).toHaveText("1");
   await page.locator('[data-nav="chord-dojo"]').click();
-  await page.getByRole("button", { name: "登録した音", exact: true }).click();
+  await openRegistered(page); // v5.1: 登録した音 opens from 自分の進行
   const registered = page.getByRole("region", { name: "保存したボイシング" });
   await expect(registered).toHaveCount(1);
   const cards = registered.getByTestId("registered-results").locator("article");

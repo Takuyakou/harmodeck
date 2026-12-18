@@ -7,7 +7,6 @@ for (const viewport of [{ width: 768, height: 640 }, { width: 1440, height: 900 
     await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1", "paper"));
     // Stay on the disconnected path from the captures, including the separate MIDI notice.
     await openDojo(page, "no-midi");
-    await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
     await page.getByTestId("harmony-lab-map-cof").click({ timeout: 7000 });
 
     const circle = page.getByTestId("harmony-lab-cof");

@@ -105,7 +105,6 @@ import { useUndoQueue } from "./hooks/useUndoQueue";
 import type { UndoRequest } from "./hooks/useUndoQueue";
 import { defaultLiveMidiStore } from "./liveMidi/defaultLiveMidiStore";
 import { LiveMidiOpenGate } from "./liveMidi/activationLease";
-import { registerClosePreparation } from "./store/closePreparation";
 import { connectionController } from "./liveMidi/connectionController";
 import { createTauriMiniWindowAdapter, MiniWindowController, showMainThenCloseMini } from "./liveMidi/miniWindowController";
 import { recoverMainWindowIfOffscreen } from "./voicingPractice/mainWindowWorkArea";
@@ -249,6 +248,9 @@ function App() {
   const updateIdea = useStore(defaultVaultStore, (state) => state.updateIdea);
   const commitProgressionOverwrite = useStore(defaultVaultStore, (state) => state.commitProgressionOverwrite);
   const [deckLeaveBusy,setDeckLeaveBusy]=useState(false);
+  // Song Practice: the menu opens its song list, Home's 「続ける」 the last song.
+  const [songEntry,setSongEntry]=useState(0);
+  const openSongPractice=()=>navigateTo("song-practice",()=>setSongEntry(n=>n+1));
   const deckLeaveLock=useRef(false);
   const [deckLeaveFailure,setDeckLeaveFailure]=useState(false);
   const deleteIdea = useStore(defaultVaultStore, (state) => state.deleteIdea);
@@ -325,6 +327,7 @@ function App() {
   /** P23-28 F8-1: counts the left menu's Bass Practice opens that name no practice, so the picker comes back. */
   const [bassHomeRequest, setBassHomeRequest] = useState(0);
   const [customDrillHomeRequest, setCustomDrillHomeRequest] = useState(0);
+  const [chordDojoHomeRequest, setChordDojoHomeRequest] = useState(0);
   const [chordContextSnapshot, setChordContextSnapshot] = useState<VaultChordContextSnapshot>();
   const resolveSavedChordNotes = useCallback((snapshot: ChordContextSnapshot) => resolveVaultSavedChordNotes(defaultVaultStore.getState().ideas, snapshot), []);
   const [voicingPracticeHandoff, setVoicingPracticeHandoff] = useState<ProgressionVoicingPracticeHandoff>();
@@ -372,10 +375,10 @@ function App() {
       await miniWindowControllerRef.current?.close().catch(() => undefined);
     }).catch(() => undefined);
   }, []);
-  // P14 §2: the app owns one MIDI connection. It starts here and closes with the app.
+  // P14 §2: the app owns one MIDI connection. It starts here and closes with the app (exitDesktopApp).
+  // V5.0.1 review D5-M01: not as a close preparation, which runs before the close can still be cancelled.
   useEffect(() => {
     void connectionController.initOnAppStart();
-    return registerClosePreparation(() => { void connectionController.shutdown(); });
   }, []);
   const pendingDeletions = useMemo(
     () => undoQueue.actions
@@ -539,6 +542,25 @@ function App() {
     return () => notifications.dismiss(id);
   }, [error, inlineImportFailure, inlineSizeRecoveryFailure, loadStatus, notifications]);
 
+  useLayoutEffect(() => {
+    const intro = document.getElementById("hd-boot");
+    if (!intro || intro.dataset.leaving) return;
+    if ((loadStatus === "idle" || loadStatus === "loading") && document.querySelector(".lv-startup-loading")) return;
+    const finish = () => {
+      intro.remove();
+      delete document.documentElement.dataset.hdIntro;
+    };
+    // Keep recovery and retry immediately available. Never delay a fast launch for the animation.
+    if (loadStatus !== "ready" || !intro.animate || getComputedStyle(intro).visibility !== "visible" ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      finish();
+      return;
+    }
+    intro.dataset.leaving = "true";
+    intro.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out" })
+      .finished.then(finish, finish);
+  }, [loadStatus, view]);
+
   // P26 C12h: load Bass Practice's part in the background a second after the app opens, so its first visit
   // does not show a loading frame.
   useEffect(() => {
@@ -611,13 +633,23 @@ function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [webLiveMidiPreviewOpen]);
 
+  // V5.0.1 review D3-M01: the mini window follows the current 度数 setting, not the one at mount.
+  const showRomanRef = useRef(settings.showRomanNumerals ?? true);
+  showRomanRef.current = settings.showRomanNumerals ?? true;
+  useEffect(() => {
+    if (!isTauri()) return undefined;
+    void sendLiveMidiSnapshot(
+      createLiveMidiWindowSnapshot(defaultLiveMidiStore.getState(), undefined, showRomanRef.current),
+    ).catch(() => undefined);
+  }, [settings.showRomanNumerals]);
+
   useEffect(() => {
     if (!isTauri()) return undefined;
     let disposed = false;
     let unlistenCommand: (() => void) | undefined;
     const sendSnapshot = () => {
       void sendLiveMidiSnapshot(
-        createLiveMidiWindowSnapshot(defaultLiveMidiStore.getState(), undefined, settings.showRomanNumerals ?? true),
+        createLiveMidiWindowSnapshot(defaultLiveMidiStore.getState(), undefined, showRomanRef.current),
       ).catch(() => undefined);
     };
     const unsubscribeStore = defaultLiveMidiStore.subscribe(sendSnapshot);
@@ -765,6 +797,7 @@ function App() {
     requestProgressionLeave(() => {
       // P23-08 §1: opened for practice from a progression (the 自分の進行 list notes its own opens).
       if (target) recordPracticeOpen(target, "chord-dojo");
+      else setChordDojoHomeRequest((count) => count + 1);
       setPracticeTarget(target);
       setChordContextSnapshot(undefined);
       setDojoRecentResume(undefined);
@@ -1013,7 +1046,7 @@ function App() {
       : []),
     { id: "custom-drill", group: "screen", title: "Custom Drill", keywords: "カスタム ドリル 練習 llm ai dr", run: () => openCustomDrill() },
     { id: "settings", group: "screen", title: "設定", keywords: "settings せってい", run: () => openSettings() },
-    { id: "song-practice", group: "screen", title: "Song Practice", keywords: "SP 曲 MIDI ピアノ 区間 練習", run: () => navigateTo("song-practice") },
+    { id: "song-practice", group: "screen", title: "Song Practice", keywords: "SP 曲 MIDI ピアノ 区間 練習", run: openSongPractice },
     { id: "import-midi", group: "action", title: "MIDI を取り込む", keywords: "midi import 取り込み ファイル", frequent: true, run: () => navigateTo("capture") },
     { id: "import-text", group: "action", title: "コード譜のテキストを貼り付け", keywords: "text テキスト 取り込み 貼る", frequent: true, run: () => openTextProgressionInput() },
     { id: "live-midi", group: "action", title: "Live MIDI を開く", keywords: "live midi ライブ 鍵盤 弾いて拾う", run: () => requestProgressionLeave(() => { void enterLiveMidiMode(); }) },
@@ -1037,7 +1070,7 @@ function App() {
       <AppShell
         view={view}
         vaultCount={vaultProgressionCount}
-        setView={(next) => (next === "library" ? openVaultFromNav() : navigateTo(next))}
+        setView={(next) => (next === "library" ? openVaultFromNav() : next === "song-practice" ? openSongPractice() : navigateTo(next))}
         openLiveMidi={() => requestProgressionLeave(() => { void enterLiveMidiMode(); })}
         openMidiSettings={() => setLiveMidiSettingsOpen(true)}
         openVoicingLoop={openDirectVoicingLoop}
@@ -1094,7 +1127,7 @@ function App() {
         >
         {view === "song-practice" ? (
           <Suspense fallback={<p role="status">楽譜を準備中…</p>}>
-            <SongPractice liveMidiOpen={webLiveMidiPreviewOpen || liveMidiSettingsOpen} />
+            <SongPractice liveMidiOpen={webLiveMidiPreviewOpen || liveMidiSettingsOpen} entry={songEntry} />
           </Suspense>
         ) : (
         <div className={`mx-auto flex w-full min-w-0 flex-col ${view === "practice" && (practiceMode === "chord-dojo" || practiceMode === "custom-drill") ? "max-w-none" : "max-w-[1680px]"} ${view === "library" ? "h-full min-h-0" : ""} ${
@@ -1115,8 +1148,10 @@ function App() {
             }}
             exportVault={exportVault}
             importVault={async (path, mode) => {
-              undoQueue.clearAll();
-              return importVault(path, mode);
+              // V5.0.1 review D5-L01: a failed import keeps the pending deletions, as a failed restore does.
+              const imported=await importVault(path, mode);
+              if(imported)undoQueue.clearAll();
+              return imported;
             }}
             setToast={setToast}
             copy={copy}
@@ -1135,7 +1170,6 @@ function App() {
             ) : null}
             {view === "home" ? (
               <HomeView
-                openSongPractice={() => navigateTo("song-practice")}
                 ideas={visibleIdeas}
                 storedIdeas={ideas}
                 practiceFile={practiceData.file}
@@ -1172,6 +1206,7 @@ function App() {
                 setToast={setToast}
                 copy={copy}
                 showRomanNumerals={settings.showRomanNumerals ?? true}
+                setShowRomanNumerals={setShowRomanNumerals}
                 openVoicingLoop={openProgressionVoicingPractice}
                 openChordDojo={openChordDojo}
                 openBassPractice={bassPracticeEnabled ? openBassPracticeFromVault : undefined}
@@ -1297,6 +1332,7 @@ function App() {
                       practiceData.status === "ready" ? <BassPracticeView
                         key={practiceSession.id}
                         {...(bassPracticeInitialMode ? { initialMode: bassPracticeInitialMode } : {})}
+                        blockMidiDrop={webLiveMidiPreviewOpen || liveMidiSettingsOpen}
                         homeRequest={bassHomeRequest}
                         chordContextSnapshot={chordContextSnapshot}
                         resolveSavedChordNotes={resolveSavedChordNotes}
@@ -1392,6 +1428,7 @@ function App() {
                       ideas={chordDojoIdeas}
                       onOpenDeck={() => navigateTo("library")}
                       initialTarget={practiceTarget}
+                      homeRequest={chordDojoHomeRequest}
                       {...(dojoRecentResume ? { initialRecent: dojoRecentResume } : {})}
                     />
                   )}

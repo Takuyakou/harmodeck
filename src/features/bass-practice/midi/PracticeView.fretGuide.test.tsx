@@ -45,7 +45,7 @@ const props = (stringCount: 4 | 5, handedness: "left" | "right" = "right", song:
 const render = (options: MidiBassPracticeProps) => act(async () => root.render(<MidiBassPractice {...options} />));
 const board = () => host.querySelector<HTMLElement>('[data-testid="bp-fretboard"]');
 const guideButton = () => host.querySelector<HTMLButtonElement>('[aria-label="弦とフレットを出す"]')!;
-const refNotes = () => [...host.querySelectorAll<HTMLElement>('[aria-label="お手本の段"] .bp-note')];
+const refNotes = () => [...host.querySelectorAll<HTMLElement>('[aria-label="お手本の段"] .bs-note')];
 const boardLabel = (index: number) => `${noteName(exactNotes[index])} ${expectedTab[index]}フレット`;
 function visibleDots(instrument: MidiBassPracticeProps["instrument"]) {
   return [...board()!.querySelectorAll<HTMLElement>(".bp-fret-string")].flatMap((row, rowIndex) =>
@@ -77,16 +77,17 @@ describe("a single target guide per section", () => {
       const options = props(stringCount, handedness);
       await render(options);
       const laneBefore = refNotes().map((note) => note.style.left);
-      expect(board()).toBeNull();
-      expect(refNotes().every((note) => !note.querySelector("small"))).toBe(true);
+      expect(board()).not.toBeNull();
       await act(async () => guideButton().click());
-      expect(refNotes().map((note) => note.querySelector("small")?.textContent)).toEqual(expectedTab);
+      expect(board()).toBeNull();
+      await act(async () => guideButton().click());
+      expect(refNotes().map(note=>note.textContent)).toEqual(expectedTab.map(t=>t.split(" ")[1]));
       expect(refNotes().map((note) => note.getAttribute("aria-label")))
         .toEqual(exactNotes.map((pitch, index) => `${noteName(pitch)} ${expectedTab[index]}`));
-      expect(board()?.getAttribute("aria-label")).toBe("指板: " + exactNotes.map((_, i) => boardLabel(i)).join("、"));
+      expect(board()?.getAttribute("aria-label")).toBe("指板: " + [0,1].map(boardLabel).join("、"));
 
       const fullBoard = visibleDots(options.instrument);
-      expect(fullBoard.map((dot) => dot.display).sort()).toEqual(exactNotes.map((_, i) => boardLabel(i)).sort());
+      expect(fullBoard.map((dot) => dot.display).sort()).toEqual([0,1].map(boardLabel).sort());
       expect(board()?.querySelectorAll(".bp-fret-string")).toHaveLength(stringCount);
       await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="midi-listen"]')!.click());
       const call = playback.start.mock.calls[0];
@@ -94,8 +95,10 @@ describe("a single target guide per section", () => {
       const onBeat = call[5] as (beat: number) => void;
       for (const [index] of exactNotes.entries()) {
         await act(async () => onBeat(index + 0.25));
-        expect(board()?.getAttribute("aria-label")).toBe("指板: " + boardLabel(index));
-        expect(visibleDots(options.instrument)).toEqual([fullBoard.find((dot) => dot.display === boardLabel(index))]);
+        const pair = exactNotes.slice(index,index+2).map((_,j)=>boardLabel(index+j));
+        expect(board()?.getAttribute("aria-label")).toBe("指板: " + pair.join("、"));
+        expect(visibleDots(options.instrument).find(dot=>!dot.tone)?.display).toBe(boardLabel(index));
+        expect(visibleDots(options.instrument).find(dot=>dot.tone==="next")?.display).toBe(pair[1]);
         expect(refNotes().map((note) => note.style.left)).toEqual(laneBefore);
       }
       await act(async () => (call[6] as () => void)());
@@ -123,13 +126,17 @@ describe("a single target guide per section", () => {
   test("an unplayable event has no fabricated tab/place, and selecting another bar computes a new section", async () => {
     const options = props(4, "right", fixture([23, 28, 55, 23, 38, 45, 50, 45]));
     await render(options);
-    await act(async () => guideButton().click());
-    expect(refNotes().map((n) => n.querySelector("small")?.textContent).slice(0, 4))
+    expect(refNotes().map(n=>n.getAttribute("aria-label")?.match(/\d弦 \d+/)?.[0]).slice(0, 4))
       .toEqual([undefined, "4弦 0", "1弦 12", undefined]);
     expect(refNotes()[0].getAttribute("aria-label")).toBe("B0");
     expect(board()?.getAttribute("aria-label")).not.toContain("B0");
-    await act(async () => host.querySelector<HTMLButtonElement>('button[data-bar="2"]')!.click());
-    expect(refNotes().map((n) => n.querySelector("small")?.textContent)).toEqual(["3弦 5", "2弦 7", "1弦 7", "2弦 7"]);
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="midi-bass-window-summary"]')!.click());
+    await act(async () => {
+      const select = document.querySelector<HTMLSelectElement>('select[aria-label="開始小節"]')!;
+      select.value="2";
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    expect(refNotes().map(n=>n.getAttribute("aria-label")?.match(/\d弦 \d+/)?.[0])).toEqual(["3弦 5", "2弦 7", "1弦 7", "2弦 7"]);
     // The first four pitches no longer drive the recommendations; storage and pitch input remain separate.
     expect(judgedOptions.mock.lastCall?.[0].target.map((note) => note.pitch)).toEqual([38, 45, 50, 45]);
     expect(options.onSongChange).not.toHaveBeenCalled();
@@ -138,13 +145,12 @@ describe("a single target guide per section", () => {
   test("the real comparison keeps pitch/timing and changes warning by note event, not repeated pitch", async () => {
     const options = props(4);
     await render(options);
-    await act(async () => guideButton().click());
     const target = midiBassWindow(options.song, 1, 2, 100).bass;
     const result = compareBassNotes(target, 120, target.map((n, i) => ({
       pitch: i === 5 ? n.pitch + 1 : n.pitch,
       onsetMs: i * 500 + (i === 1 ? 100 : 0),
       offsetMs: i * 500 + 430 + (i === 1 ? 100 : 0),
-    })), { ...settings, autoLatencyCorrection: false });
+    })), { ...settings, timingToleranceMs:70, autoLatencyCorrection: false });
     expect(result.marks.map((mark) => mark.kind)).toEqual(["ok", "late", "ok", "ok", "ok", "pitch", "ok", "ok"]);
     take = { ...take, phase: "done", result, playing: "target", beat: 0.25 };
     await render(options);

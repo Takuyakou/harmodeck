@@ -1,3 +1,7 @@
+import { DropSleeve, useDropTask } from "../../../components/sleeves/DropSleeve";
+import { useMidiDrop } from "../../../components/sleeves/useMidiDrop";
+import { readBoundedMidiPath } from "../../../storage/boundedMidiReader";
+import { inspectMidiBass, type MidiBassImport } from "../midi/import";
 import { X } from "lucide-react";
 import { IconButton } from "../../../components/ui";
 import { Chip, Popover, Select } from "../../../components/ui/controls";
@@ -39,6 +43,7 @@ type Mode = BassPracticeMode;
 type BassPracticeModeViewProps = ComponentProps<typeof BassPracticeView> & {
   /** Opened from the Home's 「続きから」: the tab to show first (ignored when that practice is switched off). */
   readonly initialMode?: Mode;
+  readonly blockMidiDrop?: boolean;
   readonly onRhythmAttemptCompleted?: (attempt: RhythmPracticeAttempt) => Promise<void>;
   readonly chordContextSnapshot?: VaultChordContextSnapshot;
   readonly resolveSavedChordNotes?: BasslinePracticeViewProps["resolveSavedChordNotes"];
@@ -106,7 +111,7 @@ const MODE_INFO: Record<Mode, { readonly badge: string; readonly description: st
  * live Practice session, so unmounting it merely to reveal another mode would
  * incorrectly mark that session abandoned.
  */
-export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSnapshot, resolveSavedChordNotes, chordContextSnapshots, vaultPickerCandidates, vaultSourceBasslines, onChordContextHistoryRecorded, sourceBasslineHistory, onSourceBasslineHistoryRecorded, onSourceBasslineWindowBarsChange, onRootMotionHistoryRecorded, onRootMotionNoteCountChange, practiceFile, homeRequest, initialMode, ...degreeProps }: BassPracticeModeViewProps) {
+export function BassPracticeModeView({ blockMidiDrop, onRhythmAttemptCompleted, chordContextSnapshot, resolveSavedChordNotes, chordContextSnapshots, vaultPickerCandidates, vaultSourceBasslines, onChordContextHistoryRecorded, sourceBasslineHistory, onSourceBasslineHistoryRecorded, onSourceBasslineWindowBarsChange, onRootMotionHistoryRecorded, onRootMotionNoteCountChange, practiceFile, homeRequest, initialMode, ...degreeProps }: BassPracticeModeViewProps) {
   // V430-FIX3 §2: Bass practice plays its own bass, harmony and click; the app-wide keyboard piano would layer
   // over that, and this screen never reads the MIDI keyboard, so it holds the keyboard sound for its whole life.
   useClaimMidiMonitor();
@@ -122,6 +127,9 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
   };
   // P23-25 P1/P2: the home comes first; the practices keep running (hidden) behind it.
   const midiAttempts = useMidiBassActivity();
+  const [resumeSong,setResumeSong] = useState<string>();
+  const latestMidi = useMemo(()=>midiAttempts.reduce<typeof midiAttempts[number] | undefined>(
+    (last,take)=>!last || take.completedAt>last.completedAt ? take : last, undefined),[midiAttempts]);
   const homeData = useMemo(() => bassHomeData({ file: practiceFile, midiAttempts }), [practiceFile, midiAttempts]);
   const midiEnabled = isBassPracticeMidiBasslineEnabled();
   const degreeEnabled = isBassPracticeDegreeEchoEnabled();
@@ -147,7 +155,37 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
     ...(midiEnabled ? (["midi"] as const) : []),
   ];
   // A practice asked for by name (the Home's 続きから, a saved progression, a chord-context handoff) skips the home.
+  const [dropped, setDropped] = useState<{ name: string; input: MidiBassImport }>();
+  const [dropError, setDropError] = useState("");
+  const [dropLocked, setDropLocked] = useState(false);
+  const { pack, task } = useDropTask();
   const [showHome, setShowHome] = useState(() => !isEnabled(initialMode) && !(enabledChordContextSnapshot && basslineEnabled));
+  const accepting = !blockMidiDrop && midiEnabled && (showHome || mode === "midi") && !dropLocked && !settingsOpen && !dropped;
+  const generation = useRef(0);
+  useEffect(() => () => { generation.current++; }, [mode, showHome, accepting]);
+  const over = useMidiDrop(accepting && !task.busy, files => pack((async () => {
+    if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+    const id = ++generation.current;
+    setDropError("");
+    const file = files[0];
+    const name = typeof file === "string" ? file.split(/[\\/]/).pop() ?? "" : file?.name;
+    if (files.length !== 1 || !/\.midi?$/i.test(name)) {
+      setDropError("MIDI ファイルを1曲ずつ選んでください。");
+      return;
+    }
+    try {
+      if (typeof file !== "string" && file.size > 2097152) throw new RangeError();
+      const bytes = typeof file === "string" ? await readBoundedMidiPath(file) : new Uint8Array(await file.arrayBuffer());
+      if (id !== generation.current) return;
+      if (bytes.length > 2097152) throw new RangeError();
+      const input = inspectMidiBass(bytes);
+      setDropped({ name, input });
+      setMode("midi");
+      setShowHome(false);
+    } catch (e) {
+      if (id === generation.current) setDropError(e instanceof RangeError ? "MIDI は2MBまで読み込めます。" : "MIDI を読み込めませんでした。4/4 拍子のファイルを確認してください。");
+    }
+  })()));
   // V433 U23: the header's name goes back to the home only from a practice.
   useScreenMenu(showHome);
   useEffect(() => { if (isEnabled(initialMode)) setShowHome(false); }, [initialMode, degreeEnabled, rhythmEnabled, basslineEnabled, rootMotionEnabled, midiEnabled]);
@@ -189,18 +227,22 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
 
   return (
     <div className="bass-practice-shell">
+      <DropSleeve over={over} task={task} scene="bass" />
+      {dropError && <div role="alert" className="bass-settings-error">{dropError} <button onClick={()=>setDropError("")}>閉じる</button></div>}
       {/* P23-25 P1: the practices stay mounted (a hidden Degree Echo keeps its session); the home is shown over them. */}
       <div className="bass-stage bass-home-stage" hidden={!showHome}>
         <BassPracticeHome
           modes={enabledModes}
           info={homeData.info}
+          midiResume={latestMidi && {title:latestMidi.title,bpm:latestMidi.bpm,from:latestMidi.window.startBar,to:latestMidi.window.startBar+latestMidi.window.bars-1}}
+          onResumeMidi={()=>{setResumeSong(latestMidi?.songId);setMode("midi");setShowHome(false);}}
           {...(homeData.resume ? { resume: homeData.resume } : {})}
           settingsError={settingsError}
           instrument={instrument}
           onInstrumentChange={(next) => void changeSettings({ ...sharedSettings, ...next })}
           week={homeData.week}
           active={showHome}
-          onOpen={(next) => { setMode(next); setShowHome(false); }}
+          onOpen={(next) => { setResumeSong(undefined); setMode(next); setShowHome(false); }}
         />
       </div>
       <StageToolsSlot value={toolsSlot}>
@@ -228,7 +270,7 @@ export function BassPracticeModeView({ onRhythmAttemptCompleted, chordContextSna
       {mode === "rhythm" && rhythmEnabled ? <div className="bass-mode-panel"><EchoPracticeFrame rail={false} active={!showHome}><RhythmPracticeView onAttemptCompleted={onRhythmAttemptCompleted} /></EchoPracticeFrame></div> : null}
       {mode === "root-motion" && rootMotionEnabled ? <div className="bass-mode-panel"><EchoPracticeFrame rail={false} active={!showHome}><RootMotionPracticeView initialSettings={sharedSettings} vaultSnapshots={chordContextEnabled ? (chordContextSnapshot ? [chordContextSnapshot, ...(chordContextSnapshots ?? []).filter((snapshot) => snapshot.signature !== chordContextSnapshot.signature)] : chordContextSnapshots) : undefined} onHistoryRecorded={onRootMotionHistoryRecorded} onNoteCountChange={onRootMotionNoteCountChange} /></EchoPracticeFrame></div> : null}
       {mode === "bassline" && basslineEnabled ? <div className="bass-mode-panel"><EchoPracticeFrame rail={false} active={!showHome}><BasslinePracticeView instrument={instrument} initialWindowBars={degreeProps.initialSettings?.sourceBasslineWindowBars} chordContextSnapshot={enabledChordContextSnapshot} resolveSavedChordNotes={resolveSavedChordNotes} chordContextSnapshots={chordContextEnabled ? chordContextSnapshots : undefined} vaultPickerCandidates={chordContextEnabled ? vaultPickerCandidates : undefined} vaultSourceBasslines={vaultSourceBasslines} chordContextEnabled={chordContextEnabled} onChordContextHistoryRecorded={onChordContextHistoryRecorded} sourceBasslineHistory={sourceBasslineHistory} onSourceBasslineHistoryRecorded={onSourceBasslineHistoryRecorded} onSourceBasslineWindowBarsChange={onSourceBasslineWindowBarsChange} /></EchoPracticeFrame></div> : null}
-        {mode === "midi" && midiEnabled ? <div className="bass-mode-panel min-w-0"><MidiBassLibraryView instrument={instrument} /></div> : null}
+        {mode === "midi" && midiEnabled ? <div className="bass-mode-panel min-w-0"><MidiBassLibraryView instrument={instrument} active={!showHome} dropped={dropped} clearDrop={()=>setDropped(undefined)} lockDrop={setDropLocked} resumeSong={resumeSong} didResume={setResumeSong} /></div> : null}
       </div>
       </StageIdentification>
       </StageToolsSlot>

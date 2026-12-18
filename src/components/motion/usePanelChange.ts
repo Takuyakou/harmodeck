@@ -11,7 +11,9 @@ export function usePanelChange<T extends HTMLElement>(selection: string) {
     if (!element.current?.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
     if (import.meta.env.VITE_P527_E2E_FIXTURE === "1" && new URLSearchParams(location.search).get("motion") !== "1") return;
     const animation = element.current.animate(
-      [{ opacity: .42, translate: "0 5px" }, { opacity: 1, translate: "0 0" }],
+      // From above, not below: a panel that fills its scroller exactly would stick out at the bottom for a moment,
+      // show a scrollbar and jump sideways when it went again.
+      [{ opacity: .42, translate: "0 -5px" }, { opacity: 1, translate: "0 0" }],
       { duration: 205, easing: "cubic-bezier(.22,.75,.24,1)" }
     );
     return () => animation.cancel();

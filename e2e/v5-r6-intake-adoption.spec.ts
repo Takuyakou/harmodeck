@@ -244,7 +244,8 @@ test("R6 selected record gives its metadata and actual timeline a separate visua
   await page.setViewportSize({ width: 1440, height: 900 });
   await saveChart(page, "R6 visible record", "| Cmaj7 | Dm7 | G7 | Cmaj7 |");
   const preview = page.getByTestId("vault-preview");
-  await expect(preview.locator(".lv-r6-art")).toBeVisible();
+  // v5.1: the Deck's detail shows the progression's jacket (the editor's hero below keeps its record art).
+  await expect(preview.locator(".lv-pm-jacket")).toBeVisible();
   expect((await preview.boundingBox())!.width).toBeGreaterThan(348);
   const name = preview.getByRole("heading", { name: /R6 visible record/ });
   expect(await name.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);

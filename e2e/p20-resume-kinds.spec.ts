@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openDojo,selectDojoCategory } from "./helpers/p12";
+import { openDojo,openRegistered,selectDojoCategory } from "./helpers/p12";
 
 /**
  * P20 §3: every kind in §1.2 records on its first card, shows up in 続きから, and reopens at the start of the same
@@ -25,6 +25,10 @@ async function backTwice(page: Page) {
 async function backHome(page: Page, kind: string) {
   if (kind === "master" || kind === "today") {
     await page.getByTestId("dojo-back").click();
+  } else if (kind === "voicing") {
+    // v5.1: 登録した音 sits under 自分の進行, one level deeper than the other lists.
+    await page.getByTestId("dojo-back").click();
+    await backTwice(page);
   } else if (kind === "ear") {
     await page.keyboard.press("Escape");
     await page.getByTestId("dojo-back").click();
@@ -34,12 +38,13 @@ async function backHome(page: Page, kind: string) {
   await expect(page.getByTestId("dojo-home")).toBeVisible();
 }
 async function resume(page: Page, practice: string) {
-  await expect(page.getByTestId("home-resume")).toContainText(practice);
-  await page.getByTestId("home-resume-go").click();
+  await page.locator('[data-nav="home"]').click();
+  await expect(page.getByTestId("home-continue")).toContainText(practice);
+  await page.getByTestId("home-continue").locator("[data-home-resume]").click();
 }
 
 test("続きから: 定番の進行 records and resumes at the same key and the lap head", async ({ page }) => {
-  await openDojo(page, "no-midi");
+  await openDojo(page, "no-midi", "theme");
   await page.getByRole("button", { name: "定番の進行", exact: true }).click();
   await page.locator(".dojo-builtin-card").first().getByRole("button", { name: / を練習する$/ }).click();
   await page.getByRole("button", { name: /弾けた/ }).click();
@@ -54,7 +59,7 @@ test("続きから: 定番の進行 records and resumes at the same key and the 
 
 test("続きから: Jazz records at the changed stage and resumes there", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openDojo(page, "midi");
+  await openDojo(page, "midi", "theme");
   await page.getByTestId("home-standard").getByRole("button",{name:"定番の進行",exact:true}).click(); await selectDojoCategory(page,"jazz-progressions");
   await page.locator("[data-jazz-item]").first().getByTestId("jazz-open").click();
   await expect(page.getByTestId("dojo-jazz")).toBeVisible();
@@ -73,7 +78,7 @@ test("続きから: Jazz records at the changed stage and resumes there", async 
 
 test("続きから: Original records and resumes at the same key", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openDojo(page, "midi");
+  await openDojo(page, "midi", "theme");
   await page.getByTestId("home-standard").getByRole("button",{name:"定番の進行",exact:true}).click(); await selectDojoCategory(page,"original");
   await page.locator(".dojo-original-card").first().getByRole("button", { name: / を練習する$/ }).click();
   await expect(page.getByTestId("dojo-original")).toBeVisible();
@@ -89,7 +94,7 @@ test("続きから: Original records and resumes at the same key", async ({ page
 
 test("続きから: 2-5-1 Master records and resumes the same Form and tab", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openDojo(page, "midi");
+  await openDojo(page, "midi", "theme");
   await page.getByRole("button", { name: "2-5-1 Master" }).click();
   await expect(page.getByTestId("master251")).toBeVisible();
   await note(page);
@@ -105,7 +110,7 @@ test("続きから: 2-5-1 Master records and resumes the same Form and tab", asy
 });
 
 test("続きから: 耳で弾く records and resumes at the start screen", async ({ page }) => {
-  await openDojo(page, "no-midi");
+  await openDojo(page, "no-midi", "theme");
   await page.getByTestId("ear-open").click();
   await page.getByTestId("ear-start").click();
   await expect(page.getByTestId("ear-run")).toBeVisible();
@@ -120,7 +125,7 @@ test("続きから: 耳で弾く records and resumes at the start screen", async
 
 test("続きから: ボイシングドリル records at the changed key and stage", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await openDojo(page, "midi");
+  await openDojo(page, "midi", "theme");
   await page.getByRole("button", { name: "ボイシングドリル", exact: true }).click();
   await page.getByTestId("drill-open-cycle-a").click();
   await expect(page.getByTestId("dojo-drill")).toBeVisible();
@@ -147,7 +152,9 @@ test("続きから: 自分の進行 records and resumes the same saved progressi
   await page.getByRole("button", { name: "自分の進行", exact: true }).click();
   const card = page.locator(".dojo-list .dojo-card").first();
   const savedName = await card.locator("h2").innerText();
-  await card.getByRole("button", { name: "全体を練習する" }).click();
+  // v5.1: the row chooses; 全体を練習する is the detail's main button.
+  await card.locator("h2 button").click();
+  await page.getByTestId("dojo-saved-detail").getByRole("button", { name: "全体を練習する" }).click();
   await page.getByRole("button", { name: /弾けた/ }).click();
   const entry = await readRecent(page);
   expect(entry).toMatchObject({ kind: "saved" });
@@ -161,7 +168,7 @@ test("続きから: 登録した音 records and resumes the same voicing", async
   await page.goto("/?p12=no-midi&p104=normal");
   await page.locator('[data-nav="chord-dojo"]').click();
   await expect(page.getByTestId("dojo-home")).toBeVisible();
-  await page.getByRole("button", { name: "登録した音", exact: true }).click();
+  await openRegistered(page);
   await page.locator(".dojo-list .dojo-card").first().getByRole("button", { name: "これを練習する" }).click();
   await page.getByRole("button", { name: /弾けた/ }).click();
   const entry = await readRecent(page);
@@ -172,7 +179,7 @@ test("続きから: 登録した音 records and resumes the same voicing", async
 });
 
 test("続きから: コードの型 records and resumes the same shape", async ({ page }) => {
-  await openDojo(page, "no-midi");
+  await openDojo(page, "no-midi", "theme");
   await page.getByRole("button", { name: "型の一覧", exact: true }).click();
   await page.locator(".dojo-list .dojo-card").first().getByRole("button", { name: "これを練習する" }).click();
   await page.getByRole("button", { name: /弾けた/ }).click();
@@ -184,7 +191,7 @@ test("続きから: コードの型 records and resumes the same shape", async (
 });
 
 test("続きから: 今日のおまかせ resumes the plan at its current cursor and never rewinds", async ({ page }) => {
-  await openDojo(page, "no-midi");
+  await openDojo(page, "no-midi", "theme");
   await page.getByTestId("practice-start").click();
   await page.getByRole("button", { name: /弾けた/ }).click();
   await page.getByRole("button", { name: "とばす", exact: true }).click();
@@ -213,21 +220,24 @@ test("続きから: a renamed saved progression keeps working, and a removed one
   await page.locator('[data-nav="chord-dojo"]').click();
   await expect(page.getByTestId("dojo-home")).toBeVisible();
   await page.getByRole("button", { name: "自分の進行", exact: true }).click();
-  await page.locator(".dojo-list .dojo-card").first().getByRole("button", { name: "全体を練習する" }).click();
+  await page.locator(".dojo-list .dojo-card").first().locator("h2 button").click(); // v5.1: the row chooses; the detail starts
+  await page.getByTestId("dojo-saved-detail").getByRole("button", { name: "全体を練習する" }).click();
   await page.getByRole("button", { name: /弾けた/ }).click();
   const entry = await readRecent(page);
   expect(entry.kind).toBe("saved");
   await backHome(page, "saved");
-  await expect(page.getByTestId("home-resume")).not.toHaveCount(0);
-  const before = await page.getByTestId("home-resume").innerText();
+  await page.locator('[data-nav="home"]').click();
+  await expect(page.getByTestId("home-continue")).toHaveAttribute("data-continue-kind", "chord-dojo");
+  const before = await page.getByTestId("home-continue").innerText();
 
   await page.goto("/?p12=no-midi&p104=renamed");
   await page.locator('[data-nav="chord-dojo"]').click();
   await expect(page.getByTestId("dojo-home")).toBeVisible();
-  const renamed = await page.getByTestId("home-resume").innerText();
+  await page.locator('[data-nav="home"]').click();
+  const renamed = await page.getByTestId("home-continue").innerText();
   expect(renamed).toContain("改名");
   expect(renamed).not.toBe(before);
-  await page.getByTestId("home-resume-go").click();
+  await page.getByTestId("home-continue").locator("[data-home-resume]").click();
   await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible();
   await page.locator(".dojo-practice-records>summary").click();
   await expect(page.locator(".dojo-record-context")).toContainText("改名");
@@ -236,6 +246,8 @@ test("続きから: a renamed saved progression keeps working, and a removed one
   await page.locator('[data-nav="chord-dojo"]').click();
   await expect(page.getByTestId("dojo-home")).toBeVisible();
   await expect(page.getByTestId("home-recent-0")).toHaveCount(0);
-  await expect(page.getByTestId("home-resume")).not.toContainText("改名");
+  await page.locator('[data-nav="home"]').click();
+  await expect(page.getByTestId("first-record-sample")).toHaveCount(3);
+  await expect(page.getByTestId("home-continue")).toHaveCount(0);
   expect((await readRecent(page)).id).toBe(entry.id); // the setting is not deleted just because the item is gone
 });

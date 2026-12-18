@@ -1,0 +1,47 @@
+.hd-intake {
+  position: fixed; display: grid; place-items: center; z-index: 10000;
+  pointer-events: none; --head: var(--lv-topbar); --accent: var(--lv-accent);
+  --ink: var(--lv-text); --ease: cubic-bezier(.2,.74,.21,1);
+}
+.hd-intake .print { display: block; width: 100%; height: 100% }
+.hd-intake{inset:0;translate:none;background:color-mix(in srgb,var(--head) 70%,transparent);backdrop-filter:blur(7px);border-radius:0;border:none;opacity:0;transition:opacity .24s}
+.hd-intake.visible{opacity:1}
+.hd-intake:before{content:'';position:absolute;inset:18px;border:1px solid color-mix(in srgb,var(--accent) 57%,transparent);border-radius:9px}
+.hd-intake .landing{position:relative;--width:min(35vh,25vw);width:var(--width);aspect-ratio:1;translate:0 10px;scale:.95;transition:scale .38s var(--ease),translate .5s var(--ease)}
+.hd-intake.visible .landing{translate:0 0;scale:1}
+.hd-intake .arrival{height:100%;width:100%;position:relative;transition:translate .44s var(--ease)}
+.hd-intake.visible .arrival{translate:-23% 0}
+.hd-disc {
+  position:absolute; inset:1%; border-radius:50%; box-shadow:0 10px 26px #0004;
+  background:repeating-radial-gradient(#151814 0 1.5px,#2d312c 1.7px 2.4px,#0e1110 2.6px 3.2px) #141513;
+  rotate:0deg; transition:translate .52s var(--ease),rotate .55s var(--ease);
+}
+.hd-intake.visible .record{translate:51% 0}
+.hd-disc:before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(#fff0,#ffffe822 12%,#fff0 22% 51%,#fff2 65%,#fff0 78%)}
+.hd-disc i {
+  position:absolute; inset:32%; border-radius:50%;
+  background:radial-gradient(closest-side,#101d17 0 9%,#e6d9bc 10% 11%,var(--label,#c75e3f) 12% 76%,#341a13 77% 78%,var(--label,#c75e3f) 79%);
+}
+.hd-intake .print{position:relative;box-shadow:0 14px 35px #040e0744}
+.hd-intake .arrive-icon{position:absolute;bottom:-28px;left:50%;translate:-50% 0;width:65px;height:65px;background:var(--head);color:var(--accent);border:1px solid var(--accent);display:grid;place-items:center;border-radius:50%;box-shadow:0 8px 16px #171f1930}
+.hd-intake.visible .arrive-icon svg{animation:hd-intake-settle .55s var(--ease)}
+@keyframes hd-intake-settle{from{opacity:.2;translate:0 -8px}}
+.hd-intake.packing{pointer-events:auto;cursor:progress}
+.hd-intake.visible .record{rotate:32deg}
+.hd-intake.visible.packing .record{translate:0% 0;rotate:-27deg;transition:translate .52s cubic-bezier(.38,.02,.19,1),rotate .54s cubic-bezier(.35,.03,.14,1);box-shadow:0 7px 17px #0003}
+.hd-intake.visible.packing .arrival{translate:0 0;transition:translate .53s cubic-bezier(.36,.025,.17,1)}
+.hd-intake.visible.packing .arrive-icon{translate:-50% 11px;scale:.82;opacity:0;transition:opacity .155s ease,translate .24s ease,scale .22s}
+.hd-intake.visible.packing:before{opacity:0;transition:opacity .35s}
+.hd-intake.packing .print{animation:hd-press-sleeve .55s both;transform-origin:50% 76%}
+@keyframes hd-press-sleeve{0%{transform:none}35%{transform:translateY(3px) rotate(-1deg)}100%{transform:none}}
+.hd-intake.packing.leaving{opacity:0;transition:opacity .29s cubic-bezier(.33,0,.62,1)}
+.hd-intake.packing.leaving .landing{scale:.9;translate:0 9px;transition:scale .28s ease-in,translate .28s ease-in}
+.hd-intake .reading-rail{position:absolute;bottom:-23px;width:39%;height:2px;left:30.5%;background:color-mix(in srgb,var(--ink) 19%,transparent);border-radius:2px;opacity:0;transition:opacity .14s;overflow:hidden}
+.hd-intake .reading-rail i{display:block;background:var(--accent);height:100%;width:43%;border-radius:inherit}
+.hd-intake.pending .reading-rail{opacity:1;transition-delay:.08s}
+.hd-intake.pending .reading-rail i{animation:hd-reading 1.25s ease-in-out infinite}
+@keyframes hd-reading{from{translate:-105% 0}to{translate:245% 0}}
+.hd-disc:after{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(transparent 0 27%,#fff3 35%,transparent 43% 77%,#fff2 85%,transparent 93%)}
+@media (prefers-reduced-motion: reduce) {
+  .hd-intake, .hd-intake *, .hd-intake::before { transition: none !important; animation: none !important }
+}

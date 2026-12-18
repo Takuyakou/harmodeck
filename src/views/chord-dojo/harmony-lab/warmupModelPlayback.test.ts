@@ -24,7 +24,7 @@ function checkTiming(model: WarmupModel, bpm: number, interval: number) {
 
 describe("warm-up model", () => {
   for (const hand of ["both", "left", "right"] as const) {
-    const first = hand === "both" ? [48, 60] : hand === "left" ? [48] : [60];
+    const first = hand === "both" ? [36, 60] : hand === "left" ? [48] : [60];
     it(hand + " plays each triad up and down once or twice", () => {
       for (const repeats of [1, 2] as const) {
         const model = triadModel({ ...base, hand, repeats });
@@ -42,6 +42,7 @@ describe("warm-up model", () => {
       checkTiming(model, 120, 2);
     });
     it(hand + " plays eight four-note cards", () => {
+      const first = hand === "both" ? [48, 60] : hand === "left" ? [48] : [60];
       const model = loopModel({ ...loop, hand });
       expect(model.steps).toHaveLength(32);
       expect(model.steps.slice(0, 4).map(s => s.pitches)).toEqual([0, 2, 4, 0].map(d => first.map(p => p + d)));
@@ -79,4 +80,10 @@ describe("warm-up model", () => {
       checkTiming({ ...model, steps: model.steps.slice(3) }, 60, model.interval);
     }
   });
+});
+
+it("uses the player's locked octaves for the model and card preview", () => {
+  const locked = { ...base, lhAnchor: 48, rhAnchor: 72 };
+  expect(triadModel(locked).steps[0]!.pitches).toEqual([48, 72]);
+  expect(triadModel(locked, 0).steps[1]!.pitches).toEqual([52, 76]);
 });

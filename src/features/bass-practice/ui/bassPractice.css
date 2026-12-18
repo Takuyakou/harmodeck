@@ -787,6 +787,10 @@
   .bass-midi-shell[data-normal-result] .bp-reference-pitch { display:none; }
 }
 
+/* Keep the MIDI result and its history footer in the same viewport. */
+@media (min-height: 801px) {
+  .bass-midi-shell[data-normal-result] .bp-stage { padding-block:12px; }
+}
 .bass-midi-shell[data-normal-result] .bp-foot[data-detail] {
   height:auto; min-height:36px; align-items:center; flex-wrap:wrap; gap:2px 18px; padding-block:2px;
 }

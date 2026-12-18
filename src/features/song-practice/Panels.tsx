@@ -1,21 +1,23 @@
 import { useState, type ReactNode } from "react";
 
-import { BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Headphones, Link2, Maximize, Minimize, Pause, Play, Repeat, RotateCcw, Settings2, SkipForward, Square, X } from "lucide-react";
+import { BadgeCheck, BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Headphones, Link2, Maximize, Minimize, Pause, Play, Repeat, RotateCcw, Settings2, SkipForward, Square, X } from "lucide-react";
 import { Modal } from "../../components/Modal";
+import type { PresenceRender } from "../../components/motion/Presence";
 import { SegmentedControl } from "../../components/ui/controls";
 import { HoverTip } from "../../components/ui/HoverTip";
 import { TruncText } from "../../components/ui/TruncText";
 import { name, seq, syll } from "./Engraving";
-import { assign, type Assignment, type Source } from "./library";
+import { assign, type Assignment, type Award, type Source } from "./library";
 import { adjacent, type Session } from "./Session";
 import { clamp, handName, hands, labels, modeName, timeline, type Passage, type Hand } from "./score";
 import type { SongOutput } from "./output";
 
-export type Panel="songs"|"assign"|"range"|"speed"|"help"|"result"|"options";
-const titles={songs:"曲を選ぶ",assign:"パートを割り当てる",range:"練習する区間",speed:"速さと目標",help:"操作方法",result:"練習の結果",options:"練習の設定"};
-export function Dialog({panel,close,children}:{panel:Panel;close:()=>void;children:ReactNode}) {
-  return <Modal ariaLabel={titles[panel]} onClose={close} unstyled layerClassName="hd-song songOverlay"
-    panelClassName={"panel "+(panel==="result"?"end":panel)}>
+export type Panel="assign"|"range"|"speed"|"help"|"result"|"options";
+const titles={assign:"パートを割り当てる",range:"練習する区間",speed:"速さと目標",help:"操作方法",result:"練習の結果",options:"練習の設定"};
+export function Dialog({panel,close,presence,children}:{panel:Panel;close:()=>void;presence?:PresenceRender;children:ReactNode}) {
+  // The app's shared window motion: rises in, and stays drawn while it leaves.
+  return <Modal ariaLabel={titles[panel]} onClose={presence?.state==="exit"?()=>undefined:close} unstyled layerClassName="hd-song songOverlay"
+    panelClassName={"panel "+(panel==="result"?"end":panel)} presence={presence?.state} onPresenceTransitionEnd={presence?.onTransitionEnd}>
     <div className="panelhead"><h3>{titles[panel]}</h3><button className="icon" aria-label="閉じる" onClick={close}><X size={16}/></button></div>
     {children}
   </Modal>;
@@ -72,22 +74,52 @@ interface Actions {
   act:(fn:()=>void)=>void;
   open:(p:Panel)=>void;
   select:(p:Passage,guided:boolean,start?:"join"|"next")=>void;
+  /** Back to the song list. Stops sound and judging at once. */
+  back:()=>void;
 }
-export function Cover() {
- return <span className="cover"><i/><svg viewBox="0 0 64 64" aria-hidden="true">
-   <path fill="#334c47" d="M0 0H64V64H0Z"/><circle fill="#f6dbac" cx="40" cy="22" r="15"/>
-   <path d="M0 46L26 17L60 52L64 64H0" fill="#96b197"/><path d="M0 57L64 24V64H0" fill="#162e2a"/>
-   {seq(5).map(i=><path key={i} d={`M-4 ${40+i*5} Q17 ${33+i*5} 33 ${47+i*4} T68 ${38+i*6}`} stroke="#f6dbac" strokeWidth="1.25" fill="none"/>)}
-   <path d="M6 7H18M6 10H13" stroke="#f7edcf" strokeWidth="1.5"/>
+// Eight pictures and eight colourings (from the v5.1 song list mock). A new song gets the picture the
+// fewest songs use (SongMeta.art); the id picks the colouring, so the same song keeps the same jacket.
+const palettes=[
+  ["#264847","#95b49f","#183334","#f6d9a9"],["#f2d2af","#d16e4f","#372e37","#f5ecce"],["#848cab","#d4caca","#302d47","#fff3cf"],
+  ["#e5dfc8","#a9af89","#263c35","#b95242"],["#a74d40","#f2b99c","#482c36","#ffefd0"],["#254a59","#7cb6ba","#17353c","#efddac"],
+  ["#ceb5c7","#99657a","#423546","#fff0ce"],["#c7b593","#614d46","#292c2a","#eee4c9"],
+];
+const line=(d:string,stroke:string,w=1,key?:number)=><path key={key} d={d} stroke={stroke} strokeWidth={w} fill="none"/>;
+function picture(i:number,[bg,m,d,l]:string[]):ReactNode {
+  switch(i) {
+  case 0: return <>
+    <circle cx="135" cy="66" r="43" fill={l}/><path d="M0 124L41 69 51 74 71 51 99 88 109 83 158 126V155H0" fill={m}/>
+    <path d="M42 69L52 74 71 51 61 82 57 79 48 92 52 77" fill={l}/><path d="M71 51L100 89 109 83 166 135H83L93 117 70 81 63 86 74 69" fill={d} opacity=".55"/>
+    <path d="M0 94L24 116 37 110 94 136 138 103 169 90 200 52V200H0" fill={d}/><path d="M0 135L146 135 166 155 200 152V200H0Z" fill={m} opacity=".35"/>
+    {seq(10).map(j=>line(`M-4 ${131+j*6}Q48 ${109+j*5} 101 ${148+j*4}T207 ${134+j*6}`,l,1.35,j))}
+    {seq(6).map(j=>line(`M${19+j*4} ${51-j*2}q2 -2 5 0q1 -3 5 -4`,j%2?d:bg,1.25,j))}</>;
+  case 1: return <>
+    {seq(5).map(j=><g key={j}><circle cx={28+37*j} cy="103" r="32" fill={j%2?d:m}/><circle cx={28+37*j} cy="103" r="18" fill={l}/><circle cx={28+37*j} cy="103" r="4" fill={d}/></g>)}
+    {line("M0 57H200M0 149H200",d,1.6)}{seq(8).map(j=>line(`M0 ${160+j*4}H200`,d,.7,j))}</>;
+  case 2: return <>
+    <circle cx="145" cy="54" r="29" fill={l}/>{seq(22).map(j=>line(`M${-40+j*12} 2l-55 127`,m,1,j))}
+    <path d="M0 148L60 98 91 122 154 82 205 107V200H0" fill={d}/>{seq(7).map(j=>line(`M0 ${145+j*7} q41 -29 98 -4t114 -3`,m,1,j))}</>;
+  case 3: return <>{seq(5).map(j=><rect key={j} x={18+34*j} y={36+j*14} width="28" height="88" fill={j%2?m:d}/>)}<circle cx="145" cy="60" r="26" fill={l}/></>;
+  case 4: return <>{seq(8).map(j=>line(`M-15 ${35+j*8} C60 -6 107 193 218 112`,l,3,j))}<circle cx="55" cy="149" r="27" fill={d}/><circle cx="160" cy="49" r="21" fill={m}/></>;
+  case 5: return <><circle cx="132" cy="66" r="39" fill={l}/>{seq(14).map(j=><path key={j} d={`M-5 ${73+j*9} Q45 ${126+j*6} 99 ${99+j*7} T208 ${100+j*7}V210H-5`} fill={[bg,d,m][j%3]}/>)}</>;
+  case 6: return <>{seq(9).map(j=><ellipse key={j} cx="100" cy="55" rx="22" ry="44" transform={`rotate(${j*40} 100 100)`} fill={j%2?l:m}/>)}<circle cx="100" cy="100" r="29" fill={d}/></>;
+  default: return <>{seq(4).map(j=>line(`M${25+j*39} 34v99a22 22 0 0 1 -44 0`,j%2?d:l,21,j))}{line("M10 178H190",d,1)}</>;
+  }
+}
+export function Cover({id="",art}:{id?:string;art?:number}) {
+ const i=art??(parseInt(id.slice(0,2),16)%8||0), c=parseInt(id.slice(2,4),16)%palettes.length||0, colours=palettes[c];
+ return <span className="cover"><i/><svg viewBox="0 0 200 200" aria-hidden="true">
+   <rect width="200" height="200" fill={colours[0]}/>{picture(i,colours)}
+   {line("M12 14H47M12 20H31",c%2?colours[2]:colours[3],2.6)}
  </svg></span>;
 }
-export function Strip({s,act,open,select,zoom,toggleZoom}:Actions&{zoom:boolean;toggleZoom:()=>void}) {
+export function Strip({s,act,open,select,back,zoom,toggleZoom,art}:Actions&{zoom:boolean;toggleZoom:()=>void;art?:number}) {
  const {manual:m}=s.plan;
  const prev=adjacent(s.song,s.p,false), next=adjacent(s.song,s.p);
  const parts=Array.from(new Set(s.steps.map(step=>step.part)));
 
  const strip=<section className="songStrip">
-     <button className="song lv-tip-host" onClick={()=>open("songs")}><Cover/><b>{s.song.title}</b><ChevronDown size={16}/><HoverTip start>曲を選ぶ・MIDIを開く</HoverTip></button>
+     <button className="song lv-tip-host" aria-label="曲一覧に戻る" onClick={back}><span className="backTo"><ChevronLeft size={16}/>曲一覧</span><Cover id={s.song.id} art={art}/><b>{s.song.title}</b><HoverTip start>曲一覧に戻る</HoverTip></button>
      <div className="sectionNav">
        <button className="icon" aria-label="前の区間" disabled={s.busy||!prev} onClick={()=>prev&&select(prev,s.guided)}><ChevronLeft size={16}/></button>
        <button className="range" disabled={s.busy} onClick={()=>open("range")}><Repeat size={16}/><span><RangeLabel p={s.p} m={s.song.m}/></span>{s.slice.landing!=null&&<small>＋ 着地</small>}<ChevronDown size={16}/></button>
@@ -244,12 +276,16 @@ export function Options({s,act,close,panel,showFingers,onFingers}:{
     })}>適用する</button>
   </>;
 }
-export function Results({s,select,act}:Actions) {
+const awards={cleared:["この区間をクリアしました","次の未クリア区間から続けられます。"],
+  mastered:["習得済み","全小節の仕上げが完了しました。曲一覧からいつでも復習できます。"],
+  review:["復習できました","習得済みの記録はそのまま残ります。"]};
+export function Results({s,select,act,back,award}:Actions&{award?:Award}) {
   const last=s.last!;
   const next=adjacent(s.song,s.p);
   const join=adjacent(s.song,s.p,true,true);
   return <>
     <p><RangeLabel p={s.p} m={s.song.m}/> {handName[last.hand]} {last.speed}% {last.paper?"楽譜":"ロール"} {last.back?"伴奏あり":"伴奏なし"} {last.hint===0?"予告あり":last.hint===1?"鍵盤予告なし":"目印なし"}</p>
+    {award&&<div className="earned" data-award={award}><BadgeCheck size={24}/><span><b>{awards[award][0]}</b><small>{awards[award][1]}</small></span></div>}
     <div className="results"><div>合った音<b>{last.pitch} / {last.count+last.extra}</b></div>
       <div>拍に合った音<b>{last.mode==="learn"?"採点なし":last.beat+" / "+last.count}</b></div></div>
     {next&&join&&<div className="linkParts lessonLinks">
@@ -260,6 +296,7 @@ export function Results({s,select,act}:Actions) {
       <button className="outline" onClick={()=>act(()=>s.begin(performance.now()))}>もう一度</button>
       {s.guided&&<button className="outline" onClick={()=>act(()=>{s.plan.done=[];s.select(0,performance.now(),true);})}>お手本から</button>}
       <button className="outline" onClick={()=>act(()=>s.stop())}>ここで終える</button>
+      <button className="outline" onClick={back}>曲一覧で見る</button>
     </div>
   </>;
 }

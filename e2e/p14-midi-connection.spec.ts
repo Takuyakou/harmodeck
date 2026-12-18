@@ -76,7 +76,9 @@ test("2 moving through every screen keeps the input and never opens or closes it
   expect(after.closes).toBe(before.closes);
 });
 
+// Only advance the synthetic input's quiet periods. runFor fires every due timer, including retries.
 test("3 a manual disconnect stays disconnected", async ({ page }) => {
+  await page.clock.install();
   await openApp(page);
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "connected", { timeout: 3000 });
   await openPanel(page);
@@ -84,12 +86,13 @@ test("3 a manual disconnect stays disconnected", async ({ page }) => {
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
   await expect(chip(page)).toHaveText("MIDI に接続");
   const stats = await midi(page).stats();
-  await page.waitForTimeout(5000);
+  await page.clock.runFor(5000);
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
   expect((await midi(page).stats()).opens).toBe(stats.opens);
 });
 
 test("4 auto-connect off keeps the next start disconnected; on connects it again", async ({ page }) => {
+  await page.clock.install();
   await openApp(page);
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "connected", { timeout: 3000 });
   await openPanel(page);
@@ -97,7 +100,7 @@ test("4 auto-connect off keeps the next start disconnected; on connects it again
   expect(await page.evaluate((key) => localStorage.getItem(key), CONNECTION)).toBe('{"autoConnect":false}');
   await page.reload();
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
-  await page.waitForTimeout(2000);
+  await page.clock.runFor(2000);
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
   expect((await midi(page).stats()).opens).toBe(0);
   await openPanel(page);
@@ -121,6 +124,7 @@ test("5 an unplugged input says 「外れました」 and comes back by itself",
 });
 
 test("6 an open error is shown, nothing is retried by itself, and 「もう一度試す」 tries once", async ({ page }) => {
+  await page.clock.install();
   await openApp(page, { autoConnect: false });
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
   await midi(page).deferOpen();
@@ -130,7 +134,7 @@ test("6 an open error is shown, nothing is retried by itself, and 「もう一�
   await midi(page).resumeOpen(true);
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "error");
   await expect(chip(page)).toHaveText("MIDI エラー");
-  await page.waitForTimeout(10_000);
+  await page.clock.runFor(10_000);
   expect((await midi(page).stats()).opens).toBe(1);
   await panelButton(page, "もう一度試す").click();
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "connected");
@@ -138,6 +142,7 @@ test("6 an open error is shown, nothing is retried by itself, and 「もう一�
 });
 
 test("7 disconnecting while connecting closes the late input and it never becomes connected", async ({ page }) => {
+  await page.clock.install();
   await openApp(page, { autoConnect: false });
   await midi(page).deferOpen();
   await openPanel(page);
@@ -149,7 +154,7 @@ test("7 disconnecting while connecting closes the late input and it never become
   await expect(chip(page)).toHaveText("MIDI に接続");
   await midi(page).resumeOpen();
   await expect.poll(async () => (await midi(page).stats()).closes).toBe(before.closes + 1);
-  await page.waitForTimeout(5000);
+  await page.clock.runFor(5000);
   await expect(chip(page)).toHaveAttribute("data-midi-kind", "off");
   expect((await midi(page).stats()).closes).toBe(before.closes + 1);
 });

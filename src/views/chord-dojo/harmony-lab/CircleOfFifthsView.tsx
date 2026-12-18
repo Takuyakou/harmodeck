@@ -38,7 +38,7 @@ import { DojoBackButton } from "../DojoBackButton";
 import { useDojoFingering } from "../useDojoFingering";
 import type { FingeringChord } from "../fingering";
 import { PracticeCard } from "../PracticeFrame";
-import { Button, HoverTip } from "../../../components/ui";
+import { Button, HoverTip, SegmentedControl } from "../../../components/ui";
 import { tallMarkScale, useStageFit } from "../tallKeyHeight";
 import { cofTodayClearKeys, nextCofTodayKey } from "./cofFlow";
 import { WarmupKeyStamp } from "./WarmupCompleteDialog";
@@ -505,14 +505,14 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
   );
 
   if (!file) return <section className="dojo hl">
-    <DojoBackButton label="和声ラボ" onBack={props.onBack} />
+    <DojoBackButton label="Chord Dojo" onBack={props.onBack} />
     {error && <p role="status" className="hl-error">{error}</p>}
   </section>;
   return <section className="dojo hl hl-cof" data-testid="harmony-lab-cof" data-low={low || undefined} data-roomy={roomy || undefined} data-step={session.step} data-complete={completed || undefined}>
     <header className="hl-cof-head">
-      <DojoBackButton label="和声ラボ" onBack={props.onBack} />
+      <DojoBackButton label="Chord Dojo" onBack={props.onBack} />
       <div className="hl-head-main">
-        <span className="hl-kicker">5度圏ウォームアップ · 今日の1キー</span>
+        <span className="hl-kicker">5度圏ウォームアップ</span>
         <h1><KeysStudioCover family="lab" /> {harmonyKeyName(key)} メジャー</h1>
         <span className="hl-cof-sig" data-testid="cof-sig-badge">
           {signature.sig}{signature.detail === undefined ? "" : `（${signature.detail}）`}
@@ -551,7 +551,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         </li>;
       })}
     </ol>
-    <p className="hl-cof-today-legend"><span aria-hidden="true">✓</span> 今日クリア</p>
+    <p className="hl-cof-today-legend"><span aria-hidden="true">✓</span> 今日クリア {todayKeys.size} / 12</p>
 
     <div className="hl-stage hl-cof-stage">
       <div className="hl-stage-left">
@@ -579,10 +579,13 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
             })}
           </ol>
           <div className="hl-step-actions">
-            {session.step === 1 ? <div className="hl-hand" role="group" aria-label="メジャースケールの運指の手">
-              <button type="button" data-testid="cof-fingering-hand-right" aria-pressed={hand === "right"} onClick={() => setHand("right")}>右手</button>
-              <button type="button" data-testid="cof-fingering-hand-left" aria-pressed={hand === "left"} onClick={() => setHand("left")}>左手</button>
-            </div> : null}
+            {session.step === 1 ? <SegmentedControl<CofFingeringHand>
+              size="compact" label="メジャースケールの運指の手" value={hand} onChange={setHand}
+              options={[
+                { value: "right", label: "右手", testId: "cof-fingering-hand-right" },
+                { value: "left", label: "左手", testId: "cof-fingering-hand-left" },
+              ]}
+            /> : null}
             {session.step === 3 ? <button type="button" className="hl-toggle" data-testid="cof-strictness-toggle" aria-pressed={strictness === "voice-leading"} onClick={() => setStrictness((current) => current === "voice-leading" ? "chord-match" : "voice-leading")}>{strictness === "voice-leading" ? "声部どおり" : "コード一致"}</button> : null}
             {session.step !== 1 ? <button type="button" className="hl-toggle" data-testid="cof-chord-fingering-toggle" aria-pressed={chordFingeringOn} onClick={() => setChordFingeringOn((on) => !on)}>和音運指 {chordFingeringOn ? "ON" : "OFF"}</button> : null}
             <Button variant="secondary" size="sm" data-testid="cof-step1-restart" onClick={() => startSession(key)}>最初から通し練習</Button>
@@ -689,10 +692,6 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
       {hit ? <span key={hit.n} className="hl-kb-flash" aria-hidden="true" /> : null}
       <div className="hl-keyboard-head">
         <b>鍵盤</b>
-        {session.step === 1 ? null : <>
-          <span><i data-hand="left" aria-hidden="true" />左手（最低音）</span>
-          <span><i data-hand="right" aria-hidden="true" />右手（和音）</span>
-        </>}
         <span className="hl-muted">{session.step === 1 ? `${hand === "right" ? "右手" : "左手"}の標準運指（表示のみ・判定には使いません）` : "和音運指は表示のみ・判定には使いません"}</span>
         {session.step === 1 ? <span className="hl-keyboard-fingers" data-testid="cof-finger-row">{COF_SCALE_FINGERINGS[key][hand].join(" · ")}</span> : null}
         <Button variant="secondary" size="sm" data-testid="cof-play-model" onClick={session.step === 1 ? playScale : session.step === 2 ? playTriads : playCadence}>
@@ -708,6 +707,7 @@ export function CircleOfFifthsView(props: CircleOfFifthsViewProps) {
         range={range}
         guideNotes={guideNotes}
         nextGuideNotes={nextScaleNote === undefined ? [] : [nextScaleNote]}
+        completedGuideNotes={session.step === 1 ? step1Notes.slice(0, stepDone) : undefined}
         leftHandGuideNotes={session.step === 1 && hand === "left" ? step1Notes : guideChord ? [...guideChord.lhNotes] : []}
         rightHandGuideNotes={session.step === 1 && hand === "right" ? step1Notes : guideChord ? [...guideChord.rhNotes] : []}
         allowedPitchClasses={[]}

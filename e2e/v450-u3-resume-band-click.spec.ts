@@ -11,20 +11,34 @@ async function resume(page: Page, id: string, target: string, via: string) {
   await expect(page.locator(target)).toBeVisible({ timeout: 15_000 });
 }
 
-for (const via of [".lv-resume-band-title", ".lv-resume-band-action button"]) {
+for (const via of ["Enter", "click"]) {
   test("Chord Dojo standard practice via " + via, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("loop-vault:dojo-recent:v1", JSON.stringify({
       version: 1, entries: [{ kind: "standard", id: "ii-v-i-major", key: 0, random: false, at: new Date().toISOString() }],
     })));
-    await openDojo(page, "no-midi");
-    await resume(page, "home-resume", "[data-dojo-screen=practice]", via);
+    await openDojo(page, "no-midi", "theme");
+    await expect(page.getByTestId("home-standard-last")).toContainText("ii–V–I");
+    await expect(page.getByTestId("home-resume")).toHaveCount(0);
+    await page.locator('[data-nav="home"]').click();
+    const card = page.getByTestId("home-continue");
+    await expect(card).toHaveAttribute("data-continue-kind", "chord-dojo");
+    if (via === "Enter") await page.keyboard.press("Enter");
+    else await card.locator("[data-home-resume]").click();
+    await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible();
   });
 
   test("Chord Dojo without recent practice via " + via, async ({ page }) => {
     await openDojo(page, "no-midi");
-    await resume(page, "home-resume", "[data-testid=guided-course]", via);
+    await expect(page.getByTestId("home-resume")).toHaveCount(0);
+    const guide = page.getByTestId("home-guide-levels");
+    if (via === "Enter") await guide.press("Enter");
+    else await guide.click();
+    await expect(page.getByTestId("guided-course")).toBeVisible();
   });
 
+}
+
+for (const via of [".lv-resume-band-title", ".lv-resume-band-action button"]) {
   test("Harmony Lab via " + via, async ({ page }) => {
     await page.addInitScript(file => localStorage.setItem("loop-vault:harmony-lab-v1:data", JSON.stringify({
       ...file, lastResume: { unitId: "dominant-seventh", drillId: "major-form1", key: 7, mode: "recall", at: new Date().toISOString() },

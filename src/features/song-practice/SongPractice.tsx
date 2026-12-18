@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
-import { FileMusic, FolderOpen, Music2 } from "lucide-react";
+import { DropSleeve, useDropTask } from "../../components/sleeves/DropSleeve";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { FileMusic, FolderOpen } from "lucide-react";
 import { playbackController } from "../../audio/playbackController";
 import { useMetronome } from "../../components/MetronomeProvider";
 import { usePreviewSound } from "../../components/PreviewSoundProvider";
+import { useScreenMenu } from "../../components/AppShell";
 import { useAnyModalOpen } from "../../components/Modal";
+import { Presence } from "../../components/motion/Presence";
+import { useOptionalNotify } from "../../components/notifications";
 import { Folio, FingerGuide } from "./Engraving";
 import { suggestFingerings } from "./fingering";
 import { Keyboard,keys } from "./Keyboard";
@@ -13,29 +17,40 @@ import { observeKeyboard } from "./input";
 import { useSongMidiDrop } from "./useSongMidiDrop";
 import {
   assign,loadFiles,openLibrary,startAt,suggest,
-  type Assignment,type Entry,type SongLibrary,type Source,
+  type Assignment,type Award,type Entry,type SongLibrary,type Source,
 } from "./library";
+import type { SongMeta } from "./progress";
 import { hands,type Passage } from "./score";
 import { Session,recordKey } from "./Session";
+import { Shelf,initialShelfView,type ShelfView } from "./Shelf";
 import "./song.css";
 
 const audioError="音源を開けませんでした。音色を選び直すか、もう一度開始してください。";
 const saveError="練習記録を保存できませんでした。空き容量とアプリの保存設定を確認してください。";
 const readError="保存済みの曲か記録を開けませんでした。元のデータは変更していません。";
-const blocked=()=>Boolean(document.querySelector('[role=dialog],[role=menu],[data-testid=live-midi-web-preview]'));
+// A window on its way out no longer owns the keys. With `closing`, this screen's own window is already gone in
+// state and only waits for its leaving motion (one commit before it is marked), so it does not pause the new lap.
+const blocked=(closing=false)=>[...document.querySelectorAll('[role=dialog]:not([data-presence=exit]),[role=menu],[data-testid=live-midi-web-preview]')]
+  .some(el=>!(closing&&el.closest(".songOverlay")));
 
 const fingerPreference="loop-vault:song-practice:show-fingers:v1";
 
-export default function SongPractice({liveMidiOpen}:{liveMidiOpen:boolean}) {
+/** `n` changes on every arrival: the top menu (or the same menu again) opens the list, Home's 「続ける」 the song. */
+
+export default function SongPractice({liveMidiOpen,entry=0}:{liveMidiOpen:boolean;entry?:number}) {
  const [,refresh]=useReducer(n=>n+1,0);
  const {sound}=usePreviewSound();
  const metro=useMetronome();
  const modal=useAnyModalOpen();
+ const notify=useOptionalNotify();
  const [panel,setPanel]=useState<Panel>();
  const [zoom,setZoom]=useState(false);
  const [error,setError]=useState("");
  const [warn,setWarn]=useState("");
- const [list,setList]=useState<{title:string;id:string}[]>([]);
+ const [rows,setRows]=useState<SongMeta[]>();
+ const [shelf,setShelf]=useState<ShelfView>(initialShelfView);
+ const [returning,setReturning]=useState(false);
+ const [award,setAward]=useState<Award>();
  const [pending,setPending]=useState<{source:Source;assignment:Assignment}>();
  const [active,setActive]=useState<{s:Session;entry:Entry}>();
  const [database,setDatabase]=useState<SongLibrary>();
@@ -46,6 +61,7 @@ export default function SongPractice({liveMidiOpen}:{liveMidiOpen:boolean}) {
  const file=useRef<HTMLInputElement>(null);
  const output=useRef<SongOutput>();
  const s=active?.s;
+ useScreenMenu(!s);
  const [showFingers,setShowFingers]=useState(()=>{
    try { return localStorage.getItem(fingerPreference)!=="off"; }
    catch { return true; }
@@ -75,21 +91,43 @@ export default function SongPractice({liveMidiOpen}:{liveMidiOpen:boolean}) {
      s.metro=metro.enabled;
    }
  },[s,sound,metro.enabled]);
+
+ const reloadRows=useCallback(async()=>{
+   const store=db.current;
+   if(!store) return;
+   const {rows:found,missing}=await store.shelf();
+   setRows(found);
+   // Songs saved before the list existed get their row once, one at a time, after the list is drawn.
+   for(const item of missing) {
+     const meta=await store.describe(item.id).catch(()=>undefined);
+     if(meta&&db.current===store) setRows(rs=>[...(rs??[]).filter(r=>r.id!==meta.id),meta]);
+   }
+ },[]);
  useEffect(()=>{
    let cancelled=false;
    void openLibrary().then(async store=>{
      if(cancelled){store.close();return;}
      db.current=store;
-     setList(await store.list());
-     const latest=await store.read();
+     const last=await store.activeId();
      if(cancelled) return;
+     setShelf(v=>({...v,selected:v.selected??last}));
      setDatabase(store);
-     if(latest) await activate(latest);
-   }).catch(()=>{if(!cancelled){setWarn(readError); setDatabase(db.current);}});
+     await reloadRows();
+   }).catch(()=>{if(!cancelled){setWarn(readError); setDatabase(db.current); setRows(r=>r??[]);}});
    return ()=>{cancelled=true;};
- },[]);
+ },[reloadRows]);
 
- async function activate(entry:Entry, register=false,start?:"join"|"next") {
+ // Arrivals: the menu (also pressed again during practice) and the header name open the list.
+ const arrival=useRef<number>();
+ useEffect(()=>{
+   if(!database||arrival.current===entry) return;
+   const first=arrival.current===undefined;
+   arrival.current=entry;
+   if(!first) back();
+   // Runs once per arrival.
+ },[database,entry]);
+
+ async function activate(entry:Entry,start?:"join"|"next") {
    const store=db.current;
    if(!store||!output.current||changing) return;
    const id=++ticket.current;
@@ -102,33 +140,59 @@ export default function SongPractice({liveMidiOpen}:{liveMidiOpen:boolean}) {
      const key=recordKey(song,current,current.guided);
      const plan=await store.resume(song,current,current.guided);
      if(id!==ticket.current) return;
-     const session=new Session(song,current,current.guided,plan,output.current,
-       updated=>{void store.save(entry,key,updated).catch(()=>setWarn(saveError));});
+     let finished=plan.finished;
+     const session=new Session(song,current,current.guided,plan,output.current,updated=>{
+       void store.save(entry,key,updated).catch(()=>setWarn(saveError));
+       // A passage whose every guided step is done clears its bars once per completion.
+       if(updated.finished&&!finished&&current.guided) {
+         void store.clear(song,current).then(a=>{if(a&&id===ticket.current){setAward(a);void reloadRows();}},()=>setWarn(saveError));
+       }
+       finished=updated.finished;
+     });
      if(start){
        const i=start==="join"&&session.parts.length===2?session.steps.findIndex(x=>x.part==="b"):0;
        session.index=i;
        Object.assign(session.plan,{at:session.step.id,paper:false,finished:false,series:0,previous:[],pending:undefined});
      }
-     await store.save(entry,key,session.plan,register);
+     await store.save(entry,key,session.plan);
      if(id!==ticket.current) return;
      s?.dispose();
-     if(register) setList(prev=>[...prev.filter(x=>x.id!==source.id),{title:source.title,id:source.id}]);
      if(start) pendingPlay.current=session.index;
      setActive({entry,s:session});
+     setShelf(v=>({...v,selected:source.id}));
+     setAward(undefined);
      setError(""); setPending(undefined);setPanel(undefined);
    } catch { if(id===ticket.current)setError("曲または練習記録を開けませんでした。保存領域を確認してください。"); }
    finally {if(id===ticket.current)setChanging(false);}
+ }
+ /** Back to the list from anywhere in practice: sound, judging and any late open stop here. */
+ function back() {
+   ticket.current++;
+   pendingPlay.current=undefined;
+   s?.dispose();
+   output.current?.stop();
+   setActive(undefined);
+   setPanel(undefined);setPending(undefined);setError("");setAward(undefined);setChanging(false);
+   if(active) setShelf(v=>({...v,selected:active.entry.source.id}));
+   setReturning(Boolean(active));
+   void reloadRows();
  }
  async function read(files:File[] | string[]){
    if(!files.length||changing) return;
    const id=++ticket.current;
    if(s?.live) s.pause(performance.now());
-   setPanel("songs");setError("");
+   setError("");
    try{
      const source=await loadFiles(files);
      if(!source||id!==ticket.current) return;
      const saved=await db.current?.read(source.id);
      if(id!==ticket.current)return;
+     if(saved&&!s) {
+       // The same file (by content) is already on the list: choose it rather than adding it twice.
+       setShelf(v=>({...v,selected:source.id,tab:"all",query:"",favorite:false}));
+       notify?.({tone:"info",message:`「${saved.source.title}」はすでに一覧にあります`});
+       return;
+     }
      setPending({source,assignment:saved?.current.assign??suggest(source)});
      setPanel("assign");
    }catch(e){
@@ -136,24 +200,31 @@ export default function SongPractice({liveMidiOpen}:{liveMidiOpen:boolean}) {
    }
  }
  async function submit(assignment:Assignment){
-   if(!pending||changing) return;
+   const store=db.current;
+   if(!pending||changing||!store) return;
    const {source}=pending;
    const song=assign(source,assignment);
    const id=++ticket.current;
    try {
-     const saved=await db.current?.read(source.id);
+     const saved=await store.read(source.id);
      if(id!==ticket.current)return;
      const old=saved?.current;
      const p=old&&hands(song,old).length?old:startAt(song);
-     output.current?.stop();
-     await activate({source,current:{start:p.start,end:p.end,land:p.land,id:source.id,assign:assignment,guided:old?.guided??true}},true);
-   }catch{ setError(readError); }
+     const entry={source,current:{start:p.start,end:p.end,land:p.land,id:source.id,assign:assignment,guided:old?.guided??true}};
+     await store.register(entry,song);
+     if(id!==ticket.current)return;
+     if(s){ output.current?.stop(); await activate(entry); return; }
+     // Added from the list: it stays 未着手 and only becomes the chosen row.
+     setPanel(undefined);setPending(undefined);
+     setShelf(v=>({...v,selected:source.id,tab:"all",query:"",favorite:false}));
+     await reloadRows();
+   }catch{ if(id===ticket.current)setError(readError); }
  }
  function select(p:Passage,guided:boolean,start?:"join"|"next"){
    if(!active) return;
    if(s?.live)s.pause(performance.now());
    output.current?.unlock();
-   void activate({current:{...active.entry.current,start:p.start,end:p.end,land:p.land,guided},source:active.entry.source},false,start);
+   void activate({current:{...active.entry.current,start:p.start,end:p.end,land:p.land,guided},source:active.entry.source},start);
  }
  function close(){
    if(changing)return;
@@ -185,10 +256,11 @@ export default function SongPractice({liveMidiOpen}:{liveMidiOpen:boolean}) {
      s.select(pendingPlay.current,performance.now(),true);
      pendingPlay.current=undefined;
    }
-   let id=0,last="";
+   let id=0,last="",played=false;
    const frame=()=>{
      const now=performance.now();
      s.tick(now);
+     if(!played&&s.run==="practice"){played=true;void db.current?.played(s.song.id).catch(()=>undefined);}
      const step=[s.run,s.index,s.cursor,s.waiting,s.revision,s.peek].join("/");
      if(step!==last){last=step;refresh();}
      id=requestAnimationFrame(frame);
@@ -226,50 +298,51 @@ export default function SongPractice({liveMidiOpen}:{liveMidiOpen:boolean}) {
      window.removeEventListener("keydown",keydown);window.removeEventListener("keyup",up);window.removeEventListener("blur",blur);
    };
  },[s,keyEvent,act]);
- useEffect(()=>{if(s?.live&&(liveMidiOpen||(modal&&blocked()))){s.pause(performance.now());refresh();}},[liveMidiOpen,modal,s]);
+ useEffect(()=>{if(s?.live&&(liveMidiOpen||(modal&&blocked(!dialog)))){s.pause(performance.now());refresh();}},[liveMidiOpen,modal,s,dialog]);
 
- const actions=s&&{s,act,open,select};
+ const actions=s&&{s,act,open,select,back};
  const openFile=()=>file.current?.click();
- const dragging=useSongMidiDrop(Boolean(database)&&!changing&&!liveMidiOpen&&
-   (dialog==="songs"||(!dialog&&!modal)),read);
- const songs=<>
-   <button className="drop" disabled={!database||changing} onClick={openFile}><FileMusic size={20}/><span><b>MIDIを開く</b><small>MIDIファイルをここにドロップ</small></span><FolderOpen size={20}/></button>
-   {active&&<button className="outline apply" onClick={()=>{setPending({source:active.entry.source,assignment:active.entry.current.assign});open("assign");}}>左右の割り当てを変更</button>}
-   {list.map(item=><button key={item.id} className="track" onClick={async()=>{
-     const id=++ticket.current;
-     try{const entry=await database?.read(item.id);if(entry&&id===ticket.current)await activate(entry);}catch{setError(readError);}
-   }}><Music2 size={16}/><b>{item.title}</b></button>)}
- </>;
- return <div className={"hd-song "+(s?"stage":"empty")} data-guided={s?.guided} data-paper={s?.plan.paper} data-zoom={zoom}
+ const { task, pack } = useDropTask();
+ const dragging=useSongMidiDrop(Boolean(database)&&!changing&&!liveMidiOpen&&!dialog&&!modal&&!task.busy,files=>pack(read(files)));
+ let body:ReactNode;
+ if(dialog==="assign"&&pending) body=<Assign source={pending.source} assignment={pending.assignment} output={output.current} submit={a=>void submit(a)}/>;
+ else if(actions&&dialog==="range") body=<RangeMenu {...actions}/>;
+ else if(actions&&dialog==="result") body=<Results {...actions} award={s.guided&&s.plan.finished?award:undefined}/>;
+ else if(s&&(dialog==="speed"||dialog==="options")) body=<Options s={s} act={act} panel={dialog} close={close} showFingers={showFingers} onFingers={toggleFingers}/>;
+ else if(dialog==="help") body=<div className="helpKeys">
+   {Object.entries({Space:"開始・一時停止・再開",L:"お手本の試聴",P:"楽譜の開閉",R:"区間の先頭", "← →":"停止時は1拍移動。練習中は→で次へ", "A S D F G H J K":"ド レ ミ ファ ソ ラ シ ド", "Z X C V B N M ,":"1オクターブ下",Esc:"メニューを閉じる・試聴から戻る"}).map(([k,t])=><div key={k}><kbd>{k}</kbd>{t}</div>)}
+   <p>音取りでは、和音を1音ずつ探せます。拍に合わせるときは、同じ時刻の音は一緒に弾きます。</p>
+ </div>;
+ // The window keeps its last face while it leaves, like the app's other windows.
+ const shown=useRef<{panel:Panel;body:ReactNode;error:string}>();
+ if(dialog) shown.current={panel:dialog,body,error};
+ return <div className={"hd-song "+(s?"stage":rows?.length?"shelf":"empty")} data-guided={s?.guided} data-paper={s?.plan.paper} data-zoom={zoom}
    data-run={s?.run} data-step={s?.step.id} data-waiting={s?.waiting} data-gate={s?.gate} data-beat={s?.cursor} data-series={s?.plan.series}
    onClick={e=>{
      if(e.detail&&e.target instanceof Element&&e.target.closest(".transport button,.routeStep,.folioToggle,.pageTurn button"))document.getElementById("main-content")?.focus({preventScroll:true});
    }}>
    <input type="file" accept=".mid,.midi" multiple ref={file} hidden aria-label="曲のMIDIファイル" onChange={e=>{void read(Array.from(e.target.files??[]));e.target.value="";}}/>
-   {s&&actions?<><Strip {...actions} zoom={zoom} toggleZoom={()=>setZoom(!zoom)}/>
+   {s&&actions?<><Strip {...actions} zoom={zoom} toggleZoom={()=>setZoom(!zoom)} art={rows?.find(r=>r.id===s.song.id)?.art}/>
      <FingerGuide.Provider value={showFingers?fingers:undefined}>
        <Keyboard s={s} zoom={zoom} refresh={refresh} keyEvent={keyEvent}/>
        <Folio s={s} act={act}/>
      </FingerGuide.Provider>
      <Transport {...actions}/>
-   </>:<section className="songWelcome">
+   </>:database&&rows?.length?<Shelf store={database} rows={rows} setRows={update=>setRows(rs=>update(rs??[]))} view={shelf} setView={setShelf}
+     returning={returning} output={output.current} busy={changing} onAdd={openFile}
+     onOpen={(entry,p)=>{output.current?.unlock();void activate({source:entry.source,current:{...entry.current,start:p.start,end:p.end,land:p.land}});}}
+     onAssign={entry=>{setPending({source:entry.source,assignment:entry.current.assign});open("assign");}}/>
+   :rows&&<section className="songWelcome">
      <Cover/>
-     <div><h2>好きな曲の一節から</h2><p>お手本を聴いて、片手から両手へ。最後は楽譜だけで。</p>{songs}</div>
+     <div><h2>好きな曲の一節から</h2><p>お手本を聴いて、片手から両手へ。最後は楽譜だけで。</p>
+       <button className="drop" disabled={!database||changing} onClick={openFile}><FileMusic size={20}/><span><b>MIDIを開く</b><small>MIDIファイルをここにドロップ</small></span><FolderOpen size={20}/></button>
+     </div>
    </section>}
-   {dragging&&!dialog&&<div className="songDropCue" role="status"><FileMusic size={24}/>ここにドロップして曲を開く</div>}
-   {dialog&&<Dialog panel={dialog} close={close}>
-     {dragging&&<div className="songDropCue" role="status"><FileMusic size={24}/>ここにドロップして曲を開く</div>}
-     {dialog==="songs"&&songs}
-     {dialog==="assign"&&pending&&<Assign source={pending.source} assignment={pending.assignment} output={output.current} submit={a=>void submit(a)}/>}
-     {actions&&dialog==="range"&&<RangeMenu {...actions}/>}
-     {actions&&dialog==="result"&&<Results {...actions}/>}
-     {s&&(dialog==="speed"||dialog==="options")&&<Options s={s} act={act} panel={dialog} close={close} showFingers={showFingers} onFingers={toggleFingers}/>}
-     {dialog==="help"&&<div className="helpKeys">
-       {Object.entries({Space:"開始・一時停止・再開",L:"お手本の試聴",P:"楽譜の開閉",R:"区間の先頭", "← →":"停止時は1拍移動。練習中は→で次へ", "A S D F G H J K":"ド レ ミ ファ ソ ラ シ ド", "Z X C V B N M ,":"1オクターブ下",Esc:"メニューを閉じる・試聴から戻る"}).map(([k,t])=><div key={k}><kbd>{k}</kbd>{t}</div>)}
-       <p>音取りでは、和音を1音ずつ探せます。拍に合わせるときは、同じ時刻の音は一緒に弾きます。</p>
-     </div>}
-     {error&&<p role="alert" className="error">{error}</p>}
-   </Dialog>}
+   <DropSleeve scene={s?"song":rows?.length?"library":"empty"} over={dragging} task={task}/>
+   <Presence show={Boolean(dialog)} exitMs={120}>{presence=>shown.current&&<Dialog panel={shown.current.panel} close={close} presence={presence}>
+     {shown.current.body}
+     {shown.current.error&&<p role="alert" className="error">{shown.current.error}</p>}
+   </Dialog>}</Presence>
    {(warn||(!dialog&&error))&&<div className="toast" role="alert">{warn||error}</div>}
  </div>;
 }

@@ -28,6 +28,8 @@ export function checkSumsText(text, names = []) {
   for (const line of lines) {
     const match = /^([0-9a-f]{64}) {2}(.+)$/.exec(line);
     if (!match) problems.push(`書き方が違います: ${line}`);
+    // V5.0.1 review D6-H02: a second line for a name would hide the first line's hash from the check.
+    else if (seen.includes(match[2])) problems.push(`${match[2]} の行が 2 つあります`);
     else seen.push(match[2]);
   }
   for (const name of names) if (!seen.includes(name)) problems.push(`${name} の行がありません`);

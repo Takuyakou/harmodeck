@@ -48,7 +48,7 @@ interface HeaderProps {
 export function WarmupHeader({ kind, onBack, heading, restart, children }: HeaderProps) {
   return <>
     <div className={kind + "-head wu-head"}>
-      <DojoBackButton label="和声ラボ" onBack={onBack} />
+      <DojoBackButton label="Chord Dojo" onBack={onBack} />
       {heading}
     </div>
     <div className={kind + "-row wu-row"}>

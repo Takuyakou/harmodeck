@@ -30,3 +30,9 @@ test("keeps synthetic fixtures and ordinary source files", () => {
 test("still blocks private MIDI outside the fixture folder", () => {
   assert.match(blockedReason("assets/song.mid"), /synthetic fixture/);
 });
+
+test("blocks mixed-case local folders and more key files (V5.0.1 review D6-M03)", () => {
+  for (const path of [".LOCAL/notes.txt", ".Local-Evaluation/x.json", "Test/Private-Midi/a.mid", ".ENV", "keys/AuthKey.p8", "putty.ppk", "home/id_ed25519", ".npmrc"]) {
+    assert.ok(blockedReason(path), path);
+  }
+});

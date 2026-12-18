@@ -11,50 +11,27 @@
 
 **A Windows app that turns chord progressions you love into your own vocabulary.**
 
-HarmoDeck is a piano and chord practice app for Windows x64. Play along on a MIDI keyboard or paste chord symbols to hear how they sound together. Your music and practice history stay on your PC.
+HarmoDeck is a songwriting and practice tool. Pick out a progression from a song, listen for what gives it its character, and try a variation in your own music.
 
-[Download for Windows](https://github.com/Takuyakou/harmodeck/releases/latest) · [What’s new in v5.0.0 (Japanese)](docs/release/v5.0.0/release-notes.md) · [Getting started](#start)
+[Download for Windows](https://github.com/Takuyakou/harmodeck/releases/latest) · [What’s new in v5.1.0 (Japanese)](docs/release/v5.1.0/release-notes.md) · [Getting started](#start)
 
 </div>
 
 [![Hear a four-bar loop, follow both hands in Voicing Loop, then see the same chords with a melody in the piano roll and score in Song Practice.](docs/images/v5-demo.gif)](docs/images/v5-demo.mp4)
 
-[**Watch with sound (30 sec, MP4)**](docs/images/v5-demo.mp4)
+[**Watch with sound (30 sec, MP4)**](docs/images/v5-demo.mp4) · Recorded in v5.0.0
 
 <details>
 <summary>View a still of the home screen</summary>
 
-![The home screen playing today’s loop with a shelf of recent progressions](docs/images/v5-home.png)
+![The home screen playing today’s loop with a shelf of recent progressions](docs/images/v51-home.png)
 
 </details>
-
-## What would you like to play?
-
-| Goal | Where to start |
-| --- | --- |
-| Play a chorus with both hands | Open a MIDI file in [Song Practice](#song) and select a passage. |
-| Make smoother chord changes | Paste a chart into [取り込む (Import)](#loop) and save it to Deck. |
-| Start without a file | Open [Chord Dojo](#dojo) and choose a guided lesson or a familiar progression. |
-
-<a id="song"></a>
-
-## Learn two bars in Song Practice
-
-If the first few notes of a chorus keep tripping you up, drop your MIDI file into **Song Practice**. Check the part assigned to each hand and select those two bars.
-
-![Bars 9 and 10 and the start of the next bar, with notation, a piano roll and fingering suggestions](docs/images/v5-song.png)
-
-Use **おまかせ (Guided)** to hear the passage, play the right and left hands separately, then put them together. To repeat just the left hand at a slower speed, choose **手動 (Manual)**. Finger numbers are suggestions. You can hide them in the practice settings, and they never affect scoring.
-
-When you’re ready to read ahead, choose **楽譜を開く (Open score)**. The score advances as you play. Pause to look back or check the next system.
-
-![Score view in the Paper theme](docs/images/v5-score.png)
-
 <a id="loop"></a>
 
-## Turn four bars into a practice loop
+## From a chord change you love to a song of your own
 
-Open **取り込む (Import)**, choose **テキスト (Text)** and paste this chart.
+Try this four-bar loop. Open **取り込む (Import)**, select **テキスト (Text)** and paste the chart.
 
 ```text
 Key: C major
@@ -62,47 +39,62 @@ BPM: 92
 | Dm7 | G7 | Cmaj7 | A7 |
 ```
 
-Click a chord to hear it. Name the progression, save it to **Deck**, then open it in **Voicing Loop**. Compare your current hand position with the next one as the four bars repeat.
+**Listen to the turn back to Dm7.** Loop the four bars, then change the last chord from A7 to Am7. Just one note changes, C♯ to C. Listen for the difference as the loop returns to Dm7.
 
-![Voicing Loop showing the move from Dm7 to G7 for each hand](docs/images/v5-loop.png)
+![Four chord cards made from the example chart](docs/images/v51-capture.png)
 
-<details>
-<summary>See the text editor and Deck</summary>
+**Keep both versions in Deck.** Give them names that will help you remember the difference. When you need a way back into a verse, search by chord name or scale degree and listen again. You can also bring in a MIDI file and adjust the chord boundaries by ear.
 
-![A four-bar chart alongside its chord cards](docs/images/v5-capture.png)
+![Deck with five saved progressions and a preview of the four-bar example](docs/images/v51-deck.png)
 
-You can also import MIDI to extract a progression. Listen back and adjust notes or chord boundaries in the editor. The original MIDI file stays intact.
+**Try a different voicing.** Open the progression in **Voicing Loop**. Keep the chords and change the top note or the spacing between the hands. Listen to the melody that emerges from the top notes.
 
-![Browse progressions by key or tag, preview a selection and open it for practice](docs/images/v5-deck.png)
+![Voicing Loop showing the move from Dm7 to G7 for each hand](docs/images/v51-loop.png)
 
-</details>
+**Use it in your song.** Drag the progression from Deck into your DAW as MIDI. Try it under a melody you’ve written, then change the rhythm or bass line to fit.
 
 <a id="dojo"></a>
 
 ## Train your ear and hands in Chord Dojo
 
-Start with triads in **ガイド練習 (Guided practice)** or pick a song pattern in **定番の進行 (Common progressions)**. Take a ii–V–I through twelve keys in **2-5-1 Master**, compare chord sounds in **和声ラボ (Harmony Lab)**, or try the ear training and voicing drills.
+Choose **自分の進行 (My progressions)** to practice a passage you saved in Deck. Start with triads in **ガイド練習 (Guided practice)** or pick a song pattern in **定番の進行 (Common progressions)**. Take a ii–V–I through twelve keys in **2-5-1 Master**, compare chord sounds in **和声ラボ (Harmony Lab)**, or try the ear training and voicing drills.
 
-![Chord Dojo’s lesson covers and daily practice plan](docs/images/v5-chord-dojo.png)
+For a short session, try the circle of fifths, ten triads or the 24-key loop. A record stamp marks each warmup you finish today. Quick practice covers chord recognition and sight-reading.
+
+![Chord Dojo’s lesson covers and daily practice plan](docs/images/v51-chord-dojo.png)
 
 <details>
 <summary>Explore Bass Practice and Custom Drill</summary>
 
 **Bass Practice** lets you play back a bass part by ear or follow a MIDI bass line. Record a take to review pitch and timing.
 
-![Bass exercises and fretboard settings](docs/images/v5-bass-practice.png)
+![Bass exercises and fretboard settings](docs/images/v51-bass-practice.png)
 
 **Custom Drill** accepts your own rhythm, single-note and chord exercises. Try the built-in example that anticipates the next bar on the offbeat of beat four.
 
-![Three example exercises in Custom Drill](docs/images/v5-custom-drill.png)
+![Three example exercises in Custom Drill](docs/images/v51-custom-drill.png)
 
 </details>
+
+<a id="song"></a>
+
+## Learn two bars in Song Practice
+
+If the first few notes of a chorus keep tripping you up, drop your MIDI file into **Song Practice**. Check the part assigned to each hand, open the song from your library and select those two bars.
+
+![Bars 9 and 10 and the start of the next bar, with notation, a piano roll and fingering suggestions](docs/images/v51-song.png)
+
+Use **おまかせ (Guided)** to hear the passage, play the right and left hands separately, then put them together. To repeat just the left hand at a slower speed, choose **手動 (Manual)**. Finger numbers are suggestions. You can hide them in the practice settings, and they never affect scoring.
+
+When you’re ready to read ahead, choose **楽譜を開く (Open score)**. The score advances as you play. Pause to look back or check the next system.
+
+![Score view in the Paper theme](docs/images/v51-score.png)
 
 <a id="start"></a>
 
 ## Download & getting started
 
-Choose a file from **Assets** on the [latest release page](https://github.com/Takuyakou/harmodeck/releases/latest). The setup executable is the usual choice.
+Choose a file from **Assets** on the [latest release page](https://github.com/Takuyakou/harmodeck/releases/latest).
 
 | File | Use |
 | --- | --- |

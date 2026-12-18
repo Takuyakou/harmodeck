@@ -11,12 +11,12 @@ import {
   ChevronLeftIcon,
   ChordDojoIcon,
   ErrorIcon,
+  GearIcon,
   HomeIcon,
   ImportIcon,
   LiveMidiIcon,
   PracticeIcon,
   SearchIcon,
-  SettingsIcon,
   VaultIcon,
   VoicingLoopIcon,
   type IconComponent,
@@ -194,6 +194,8 @@ export function AppShell({
     if (activeNav === "chord-dojo" && !atModeMenu) return { label: "Chord Dojo", run: openChordDojo ?? (() => setView("practice")) };
     if (activeNav === "bass-practice" && !atModeMenu) return { label: "Bass Practice", run: openBassPractice ?? (() => setView("practice")) };
     if (activeNav === "custom-drill" && !atModeMenu) return { label: "Custom Drill", run: openCustomDrill ?? (() => setView("practice")) };
+    // The song list is Song Practice's menu; the nav entry already goes back to it.
+    if (activeNav === "song-practice" && !atModeMenu) return { label: "Song Practice", run: () => setView("song-practice") };
     return undefined;
   })();
   const title = titleReturn ? (
@@ -234,7 +236,7 @@ export function AppShell({
           <HoverTip>検索 (Ctrl+K)</HoverTip>
         </button>
         <NavItem nav="live-midi" label="Live MIDI" icon={LiveMidiIcon} active={false} onClick={openLiveMidi} />
-        <NavItem nav="settings" label="設定" icon={SettingsIcon} active={activeNav === "settings"} onClick={openSettings} />
+        <NavItem nav="settings" label="設定" icon={GearIcon} active={activeNav === "settings"} onClick={openSettings} />
       </div>
     </nav>
   );

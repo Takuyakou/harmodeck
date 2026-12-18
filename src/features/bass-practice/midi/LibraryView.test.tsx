@@ -6,7 +6,7 @@ import { MidiBassLibraryView } from "./LibraryView";
 import { emptyMidiBassLibrary, type MidiBassSong } from "./model";
 
 vi.mock("../../../audio/chordPreview", () => ({ previewMidiNotes: vi.fn(), stopPreview: vi.fn() }));
-vi.mock("../ui/BassPracticeHome", () => ({ BassSleeve: () => null }));
+vi.mock("../ui/BassPracticeHome", () => ({ AlbumCover: () => null }));
 vi.mock("./PracticeView", () => ({ MidiBassPractice: () => null }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

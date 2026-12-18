@@ -1,24 +1,21 @@
-import { ChevronDown, Clock, Disc3, Piano, Play } from "lucide-react";
+import { ChevronDown, Clock, Play, SlidersHorizontal, Timer } from "lucide-react";
 import { useEdition } from "../../components/AppShell";
-import { isBackgroundKeyBlocked } from "../../components/ui/backgroundKeys";
 import { displayChordLabel } from "../../ui/chordText";
-import { HoverTip, ResumeBand, ResumeGoButton } from "../../components/ui";
+import { HoverTip } from "../../components/ui";
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { openMidiPanel } from "../../liveMidi/midiPanel";
-import { JAZZ_PROGRESSIONS_ITEMS } from "../../domain/chordDojo/jazzProgressions";
-import { ORIGINAL_IDS } from "../../domain/chordDojo/originalPractice";
 import { DRILL_KEY_NAMES, drillSetById, drillSetRevision } from "../../domain/chordDojo/voicingDrill";
 import { drillEntryFor } from "../../domain/chordDojo/voicingDrillRecords";
 import { formatDrillSeconds } from "../../domain/chordDojo/voicingDrillProgress";
 import { withCells } from "../../domain/master251/model";
 import { masterProgressForRange } from "../../domain/master251/register";
-import type { DojoStore, ItemRecord, Task } from "../../domain/chordDojo/store";
+import type { DojoStore, ItemRecord } from "../../domain/chordDojo/store";
 import { DojoKeyGrid } from "./DojoKeyGrid";
 import { keyDisplay } from "./presentation";
 import { Master251Card, type Master251Open } from "./Master251View";
-import { completionOf, earHomeScore, newestDrillBest } from "./dojoHomeProgress";
-import { DOJO_STAGE_LABEL, dojoRecentLabels, dojoRecentStore, dojoRecentTitle, relativeDayLabel, type DojoRecentEntry } from "./dojoRecent";
+import { earHomeScore, newestDrillBest } from "./dojoHomeProgress";
+import { DOJO_STAGE_LABEL, dojoRecentLabels, dojoRecentStore, relativeDayLabel } from "./dojoRecent";
 import { useHomeRecords, type HomeRecordsState } from "./useHomeRecords";
 import type { HarmonyLabFile } from "../../domain/harmonyLab/types";
 import { drillState, sameDayKeys, unitState } from "../../domain/harmonyLab/progress";
@@ -28,21 +25,23 @@ import { unitNumber } from "../../domain/harmonyLab/curriculum/catalog";
 import type { TrackId } from "../../domain/harmonyLab/types";
 import "./dojoHome.css";
 import "./dojoSide.css";
-import { StandardArt, EarArt, DrillArt, ChevronRight, DojoSleeve, DojoResumeRecord } from "./dojoHomeArt";
+import { StandardArt, EarArt, DrillArt, ChevronRight, DojoSleeve } from "./dojoHomeArt";
+import { QuickSettingsDialog } from "./quick/QuickSettingsDialog";
+import { MODE_NAME, type QuickMode } from "./quick/quickModel";
+import { quickStore } from "./quick/quickPrefs";
+import "./quick/quick.css";
+import { DailyWarmups, type WarmupActions } from "./harmony-lab/DailyWarmups";
 
-const JAZZ_IDS = JAZZ_PROGRESSIONS_ITEMS.map((item) => item.id);
 
 export interface HomePlanRow { readonly name: string; readonly tasks: readonly { readonly key: string; readonly label: string; readonly detail?: string }[] }
-export interface HomeWantedItem { readonly task: Task; readonly label: string; readonly days?: number }
 
-export interface DojoHomeProps {
+export interface DojoHomeProps extends WarmupActions {
   readonly file: DojoStore;
   readonly today: NonNullable<DojoStore["today"]>;
   readonly progressions: readonly { readonly key: string; readonly name: string }[];
   readonly connected: boolean;
   readonly midiBusy: boolean;
   readonly midiError?: string;
-  readonly wanted: readonly HomeWantedItem[];
   readonly shapeRecord?: ItemRecord;
   readonly homeShapeLabel: string;
   readonly keyLimit: number;
@@ -70,10 +69,9 @@ export interface DojoHomeProps {
   };
   readonly onGuide: () => void;
   readonly onSaved: () => void;
-  readonly onVoicing: () => void;
   readonly onShape: () => void;
-  readonly onWanted: (task: Task) => void;
-  readonly onResume: (entry: DojoRecentEntry) => void;
+  /** v5.1: one of the two クイック練習 rows (their gear opens the settings here, on the home). */
+  readonly onQuick: (mode: QuickMode) => void;
   readonly onHarmonyLab: () => void;
   readonly onChangeBudget: (minutes: number) => void;
   readonly onChangeReviewLimit: (limit: number) => void;
@@ -170,20 +168,12 @@ function guideStop(course: DojoHomeProps["course"]): number {
   return Math.max(1, Math.min(8, course.level));
 }
 
-/** Segments as many as the total (a bar in the number's own shape). More than 24 would be dust: one plain bar then. */
-function Pips({ done, total }: { readonly done: number; readonly total: number }) {
-  if (total < 1 || total > 24) return <span className="dojo-home-p20-pips" data-plain="true" aria-hidden="true"><i data-on={total > 0 && done >= total ? "true" : undefined} style={{ flex: "1 1 auto" }} /></span>;
-  return <span className="dojo-home-p20-pips" aria-hidden="true">{Array.from({ length: total }, (_, index) => <i key={index} data-on={index < done ? "true" : undefined} />)}</span>;
-}
-
 /**
  * P23-47-fix-4: the guided course is its own group under the four cards, as Bass Practice puts 「MIDI のベースライン」
  * under its four echoes: a group label, then one wide card. The card says where the course is (the level, what is left,
  * and what pressing it does) and shows the nine stops with their names.
  */
 interface HomeStatSnapshot {
-  readonly jazzDone?: number;
-  readonly originalDone?: number;
   readonly mastered?: number;
   readonly earLast?: number;
   readonly drillBestMs?: number;
@@ -235,25 +225,44 @@ function GuideCard(props: DojoHomeProps & { readonly rolled?: RolledHomeStats })
   </article>;
 }
 
-interface RecentView {
-  readonly entry: DojoRecentEntry;
-  readonly practice: string;
-  readonly item?: string;
-  readonly stage?: string;
-  readonly key?: string;
-  readonly status: "ok" | "loading" | "error" | "missing";
+const QUICK_ROWS: readonly { readonly mode: QuickMode; readonly what: string; readonly jacket: "flash" | "reading" }[] = [
+  { mode: "chord", what: "コードを見てすぐ弾く", jacket: "flash" },
+  { mode: "read", what: "五線を読んで鍵盤へ", jacket: "reading" },
+];
+
+/**
+ * v5.1: クイック練習 in the place of the old 登録した音 box (登録した音 is opened from 自分の進行 now). A row opens the
+ * ready screen; its gear is a separate button that opens only the settings window and stays on the home.
+ */
+function QuickRows({ onOpen }: { readonly onOpen: (mode: QuickMode) => void }) {
+  const prefs = useStore(quickStore, (state) => state.prefs);
+  const [options, setOptions] = useState<QuickMode>();
+  const [shown, setShown] = useState<QuickMode>("chord");
+  return <section className="dojo-home-p20-mini dojo-home-quick" data-testid="home-quick" aria-labelledby="home-quick-title">
+    <div className="dojo-home-quick-head"><h3 id="home-quick-title">クイック練習</h3><Timer size={16} aria-hidden="true" /></div>
+    {QUICK_ROWS.map((row) => <div key={row.mode} className="dojo-home-quick-row" data-mode={row.mode}>
+      <button type="button" className="dojo-home-quick-open" data-testid={`home-quick-${row.mode}`} data-focus-key={`home:quick:${row.mode}`}
+        aria-label={`${MODE_NAME[row.mode]}を開く（${prefs[row.mode].secs} 秒）`} onClick={() => onOpen(row.mode)}>
+        <DojoSleeve mark="" jacket={row.jacket} />
+        <span className="dojo-home-quick-text"><b>{MODE_NAME[row.mode]}</b><small>{row.what}</small></span>
+      </button>
+      <span className="dojo-home-quick-secs" data-testid={`home-quick-${row.mode}-secs`} aria-hidden="true">{prefs[row.mode].secs} 秒</span>
+      <button type="button" className="dojo-home-quick-options lv-tip-host" data-testid={`home-quick-${row.mode}-options`} aria-label={`${MODE_NAME[row.mode]}の設定`}
+        onClick={() => { setShown(row.mode); setOptions(row.mode); }}><SlidersHorizontal size={16} aria-hidden="true" /><HoverTip end>{`${MODE_NAME[row.mode]}の設定`}</HoverTip></button>
+    </div>)}
+    <QuickSettingsDialog open={options !== undefined} mode={shown} prefs={prefs} running={false}
+      onSave={(mode, next) => quickStore.getState().setPrefs(mode, next)} onClose={() => setOptions(undefined)} />
+  </section>;
 }
 
 export function DojoHome(props: DojoHomeProps) {
-  const { file, today, progressions, connected, midiBusy, wanted, shapeRecord, homeShapeLabel, keyLimit, planRows } = props;
+  const { file, today, progressions, connected, midiBusy, shapeRecord, homeShapeLabel, keyLimit, planRows } = props;
   const recent = useStore(dojoRecentStore, (state) => state.entries);
   const records = useHomeRecords();
   const [details, setDetails] = useState(false);
   useEdition(details ? "HD–02　/　定番の進行" : undefined);
   const [bannerDismissed, setBannerDismissed] = useState(false);
 
-  const jazz = records.jazz.state === "ready" ? completionOf(JAZZ_IDS, { laps: records.jazz.file.laps }) : undefined;
-  const original = records.original.state === "ready" ? completionOf(ORIGINAL_IDS, { laps: records.original.file.laps }) : undefined;
   const drillBest = records.drill.state === "ready" ? newestDrillBest(records.drill.file) : undefined;
   const recentDrill = recent.find((entry) => entry.kind === "drill");
   const recentDrillEntry = recentDrill && records.drill.state === "ready" && recentDrill.key !== undefined && recentDrill.stage
@@ -265,51 +274,13 @@ export function DojoHome(props: DojoHomeProps) {
   const ear = records.ear.state === "ready" ? earHomeScore(records.ear.file) : undefined;
   const earError = records.ear.state === "error";
   const drillError = records.drill.state === "error";
-  const completionMissing = records.jazz.state === "error" || records.original.state === "error";
 
-  const describe = (entry: DojoRecentEntry): RecentView => {
-    const labels = dojoRecentLabels(entry, {
-      progressions,
-      voicingSymbol: (id) => file.voicings[id]?.occurrences.slice(-1)[0]?.harmony.symbol,
-    });
-    // A drill entry also waits for (or fails to read) its own record file; the other kinds are missing when the item is gone.
-    const status: RecentView["status"] = entry.kind === "drill" && records.drill.state === "loading" ? "loading"
-      : entry.kind === "drill" && records.drill.state === "error" ? "error"
-        : labels.exists ? "ok" : "missing";
-    return {
-      entry,
-      practice: labels.practice,
-      ...(labels.item !== undefined ? { item: labels.item } : {}),
-      ...(labels.stage !== undefined ? { stage: labels.stage } : {}),
-      ...(labels.key !== undefined ? { key: labels.key } : {}),
-      status,
-    };
-  };
-
-  const views = recent.map(describe).filter((view) => view.status !== "missing");
-  const main = views[0];
-  const mainDisabled = !main || main.status !== "ok";
-  const mainRef = useRef<RecentView | undefined>(main);
-  mainRef.current = main;
-  // Enter resumes only when nothing is focused (a button/link keeps its own Enter; an input/IME or a panel is left alone).
-  useEffect(() => {
-    const handler = (event: KeyboardEvent) => {
-      if (event.key !== "Enter" || event.repeat || isBackgroundKeyBlocked(event)) return;
-      const target = event.target instanceof HTMLElement ? event.target : undefined;
-      if (target?.closest("input,select,textarea,button,a,summary,[contenteditable=true]")) return;
-      const active = document.activeElement;
-      if (active instanceof HTMLElement && active !== document.body && active.closest("input,select,textarea,button,a,summary,[contenteditable=true]")) return;
-      const current = mainRef.current;
-      if (!current || current.status !== "ok") return;
-      event.preventDefault();
-      props.onResume(current.entry);
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [props.onResume]);
-
-  const titleOf = (view: RecentView) => dojoRecentTitle(view);
-  const statusText = (status: RecentView["status"]) => status === "loading" ? "読み込み中" : status === "error" ? "今は開けません" : "";
+  // Keep the most recent available progression on its own card.
+  const lastStandard = recent.flatMap(entry => {
+    if (entry.kind !== "standard" && entry.kind !== "jazz" && entry.kind !== "original") return [];
+    const labels = dojoRecentLabels(entry);
+    return labels.exists ? [{ entry, ...labels }] : [];
+  })[0];
   const todayCounts = shortFlow.map((name, index) => ({ name, count: planRows[index]?.tasks.length ?? 0 }));
   const minutes = Math.max(1, Math.ceil(today.tasks.reduce((sum, task) => sum + task.seconds, 0) / 60));
   const themeChordLabels = today.lesson?.chords.slice(0, 3).map((card) => card.chord.label) ?? [];
@@ -339,8 +310,6 @@ export function DojoHome(props: DojoHomeProps) {
     if (!loaded || checkedRollRef.current) return;
     checkedRollRef.current = true;
     const current: HomeStatSnapshot = {
-      jazzDone: jazz?.done,
-      originalDone: original?.done,
       mastered: masteredCount,
       earLast: typeof ear?.last === "number" ? ear.last : undefined,
       drillBestMs: drill?.bestMs,
@@ -357,27 +326,9 @@ export function DojoHome(props: DojoHomeProps) {
       if (Object.keys(next).length > 0) setRolled(next);
     }
     lastSeenHomeStats = current;
-  }, [drill?.bestMs, ear?.last, guideDoneCount, guideRem, jazz?.done, loaded, masteredCount, original?.done]);
+  }, [drill?.bestMs, ear?.last, guideDoneCount, guideRem, loaded, masteredCount]);
 
   return <div className="dojo-home-p20" data-testid="dojo-home" data-loading={!loaded && !waited ? "true" : undefined}>
-    <div className="dojo-r6-resume">
-      <button className="dojo-resume-sleeve" type="button"
-        disabled={!!main && mainDisabled}
-        aria-label={main ? `${titleOf(main)}をジャケットから再開` : "ジャケットからガイド練習を開く"}
-        onClick={() => main ? props.onResume(main.entry) : props.onGuide()}>
-        <DojoResumeRecord album={!main ? "guide" : main.entry.kind === "master" ? "master" : main.entry.kind === "ear" ? "ear" : main.entry.kind === "drill" ? "drill" : main.entry.kind === "harmony-lab" ? "lab" : "standard"} />
-      </button>
-    <ResumeBand screen="cd" testId="home-resume" label={main ? "続きから" : "最初の練習"}
-      title={main ? titleOf(main) : "ガイド練習"}
-      tags={main?.item ? [main.item] : undefined}
-      when={main ? relativeDayLabel(main.entry.at) : "Lv1　メジャーとマイナー"}
-      note={main !== undefined && main.status !== "ok" ? statusText(main.status) : undefined}>
-      {main ? <ResumeGoButton label="続ける" data-testid="home-resume-go" data-primary="true" data-focus-key="home:resume:go" data-focus-fallback="home:standard:open" disabled={mainDisabled} onClick={() => props.onResume(main.entry)} />
-        : <button type="button" className="dojo-home-p20-primary" data-primary="true" data-focus-key="home:resume:start" onClick={props.onGuide}>ガイド練習を始める</button>}
-    </ResumeBand>
-    </div>
-
-    {/* P23-31 D1: the MIDI notice sits between 続きから and the four cards (the mock's order). */}
     {!bannerDismissed && (props.midiError || !connected || props.sourceChanged) ? <div className="dojo-home-p20-midi" data-testid="home-midi-banner" data-midi-kind={midiBusy ? "connecting" : "off"} role="status">
       <div className="dojo-home-p20-banner-rows">
         {props.midiError ? <p role="alert"><b>MIDI 接続でエラーが起きました。</b>{props.midiError}</p> : null}
@@ -396,20 +347,10 @@ export function DojoHome(props: DojoHomeProps) {
             <div className="dojo-home-card-body">
               <h2><button type="button" className="dojo-card-primary" aria-label="定番の進行" data-focus-key="home:standard:open" onClick={props.onStandard}>定番の進行</button></h2>
               <p className="dojo-home-p20-desc">12キーで、またはランダムに弾く</p>
-              {completionMissing ? <p className="dojo-home-p20-small-warn">記録を読めませんでした</p> : null}
-              {/* P23-47-fix-4: the card's two lists are two rows — the name, how many have a completed lap, and one segment each. */}
-              <div className="dojo-home-p20-links dojo-home-p20-rows">
-                <div className="dojo-home-p20-row">
-                  <span className="dojo-home-p20-row-name">Jazz Progressions</span>
-                  <span className="dojo-home-p20-row-count"><em>完奏</em><b data-testid="home-jazz-count" data-rolled={rolled.jazzDone ? "true" : undefined}>{jazz ? `${jazz.done} / ${jazz.total}` : "—"}</b></span>
-                  <Pips done={jazz?.done ?? 0} total={jazz?.total ?? JAZZ_IDS.length} />
-                </div>
-                <div className="dojo-home-p20-row">
-                  <span className="dojo-home-p20-row-name">Original Practice</span>
-                  <span className="dojo-home-p20-row-count"><em>完奏</em><b data-testid="home-original-count" data-rolled={rolled.originalDone ? "true" : undefined}>{original ? `${original.done} / ${original.total}` : "—"}</b></span>
-                  <Pips done={original?.done ?? 0} total={original?.total ?? ORIGINAL_IDS.length} />
-                </div>
-              </div>
+              {/* Only the last progression played from this list (the per-list counts are on the list itself). */}
+              {lastStandard
+                ? <div className="dojo-home-p20-stat" data-testid="home-standard-last"><b className="truncate">{lastStandard.item ?? lastStandard.practice}</b><span>前回 ・ {relativeDayLabel(lastStandard.entry.at)}</span></div>
+                : <div className="dojo-home-p20-stat" data-none="true" data-testid="home-standard-last"><b>まだ</b><span>記録がありません</span></div>}
             </div>
           </article>
 
@@ -425,13 +366,10 @@ export function DojoHome(props: DojoHomeProps) {
                 : <div className="dojo-home-p20-stat"><b><span data-testid="home-ear-last" data-rolled={rolled.earLast ? "true" : undefined}>{ear.last}</span><small> 点</small></b><span>前回{ear.lastAt ? ` ・ ${relativeDayLabel(ear.lastAt)}` : ""}</span></div>}
               {/* P23-47-fix-4: the score is a first-try rate (0–100), so it is drawn on a 100-wide scale; the white mark is the best. */}
               {!earError && typeof ear?.last === "number"
-                ? <>
-                  <div className="dojo-home-p20-scale" data-testid="home-ear-scale" aria-hidden="true">
+                ? <div className="dojo-home-p20-scale" data-testid="home-ear-scale" aria-hidden="true">
                     <i style={{ width: `${Math.max(0, Math.min(100, ear.last))}%` }} />
                     {ear.best !== undefined ? <u style={{ left: `${Math.max(0, Math.min(100, ear.best))}%` }} /> : null}
                   </div>
-                  {ear.best !== undefined ? <div className="dojo-home-p20-scale-cap"><span data-testid="home-ear-best" style={{ left: `clamp(30px, ${Math.max(0, Math.min(100, ear.best))}%, calc(100% - 30px))` }}>ベスト <b>{ear.best}</b></span></div> : null}
-                </>
                 : <div className="dojo-home-p20-scale" data-empty="true" aria-hidden="true" />}
               {earError ? <p className="dojo-home-p20-small-warn">記録を読めませんでした</p> : null}
             </div>
@@ -515,36 +453,28 @@ export function DojoHome(props: DojoHomeProps) {
         </section>
 
         <div className="dojo-home-links-pair" data-testid="home-links-pair">
-          <section className="dojo-home-p20-mini" data-testid="home-saved">
+          <section className="dojo-home-p20-mini dojo-home-saved" data-testid="home-saved">
+            {/* v5.1: the same row as the quick practice rows under it (jacket, name over what it is, the number on the right). */}
             <div className="dojo-home-link-row">
-              <Disc3 className="dojo-collection-icon" size={20} aria-hidden="true" />
-              <h3><button type="button" className="dojo-card-primary" aria-label="自分の進行" data-focus-key="home:saved" onClick={props.onSaved}>自分の進行</button></h3>
+              <DojoSleeve mark="" jacket="saved" />
+              <span className="dojo-home-quick-text"><h3><button type="button" className="dojo-card-primary" aria-label="自分の進行" data-focus-key="home:saved" onClick={props.onSaved}>自分の進行</button></h3><small className="dojo-home-link-what">Deck の進行で練習</small></span>
               <span className="dojo-home-link-count"><b data-testid="home-saved-count" data-zero={progressions.length === 0 || undefined}>{progressions.length}</b> 件</span>
               <ChevronRight />
             </div>
-            <small className="dojo-home-link-what">Deck の進行で練習</small>
           </section>
 
-          <section className="dojo-home-p20-mini" data-testid="home-wanted">
-            <div className="dojo-home-link-row">
-              <Piano className="dojo-collection-icon" size={20} aria-hidden="true" />
-              <h3><button type="button" className="dojo-card-primary" aria-label="登録した音" data-focus-key="home:voicing" onClick={props.onVoicing}>登録した音</button></h3>
-              <span className="dojo-home-link-count"><b data-testid="home-wanted-count" data-zero={wanted.length === 0 || undefined}>{wanted.length}</b> 個</span>
-              <ChevronRight />
-            </div>
-            <small className="dojo-home-link-what">使いたい音を覚える</small>
-            {wanted.length ? <div className="dojo-home-p20-wanted">{wanted.slice(0, 2).map((item) => <button type="button" className="dojo-home-p20-link" key={item.task.key} data-testid="home-wanted-item" data-focus-key={`home:wanted:${item.task.key}`} data-focus-fallback="home:voicing" onClick={() => props.onWanted(item.task)}><span>{item.label}</span><small>{item.days === undefined ? "未練習" : `${item.days}日前`}</small></button>)}</div> : null}
-          </section>
         </div>
+        <QuickRows onOpen={props.onQuick}/>
       </aside>
 
-      {/* F16: the second tier — 順番に学ぶ across the page, ガイド練習 and 和声ラボ side by side. */}
       <div className="dojo-home-learn">
-        <div className="dojo-home-p20-section-title dojo-home-guide-group">順番に学ぶ<span className="dojo-home-p20-hint">コードと和声を、基礎から順を追って学びます</span></div>
         <div className="dojo-home-learn-pair">
           <GuideCard {...props} rolled={rolled} />
           <HarmonyLabCard harmony={records.harmony} onOpen={props.onHarmonyLab} />
         </div>
+        {records.harmony.state === "ready" ? <DailyWarmups file={records.harmony.file}
+          onOpenCof={props.onOpenCof} onOpenTenTriads={props.onOpenTenTriads} onOpenLoop24={props.onOpenLoop24} />
+          : records.harmony.state === "error" ? <p role="status">ウォームアップの記録を読み込めませんでした。和声ラボから再読み込みできます。</p> : null}
       </div>
     </div>
   </div>;

@@ -1,0 +1,275 @@
+/* v5.1 クイック練習 (コード即応・譜読み). Colours come from the app tokens, so the four skins carry over. */
+.dojo.dojo-quick {
+  --quick-ink: var(--lv-text, #f2f6fc);
+  --quick-muted: var(--lv-text-muted, #9aa5a0);
+  --quick-line: var(--lv-line, #33403a);
+  --quick-good: var(--lv-success, #7fc49a);
+  --quick-bad: var(--lv-danger, #e7837c);
+  --quick-paper: #f1eadb;
+  --quick-paper-ink: #24221f;
+  display: flex; flex-direction: column; gap: 14px; min-height: 100%; padding: 14px 40px 18px;
+  background: var(--lv-bg); color: var(--quick-ink);
+}
+.dojo.dojo-quick kbd {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-inline: 4px; padding: 0 4px;
+  border: 1px solid var(--quick-line); border-radius: 4px; font: 600 11px/1 var(--lv-font-mono, ui-monospace, monospace); color: var(--quick-muted);
+}
+.dojo.dojo-quick :where(button) { font: inherit; color: inherit; }
+.dojo .dojo-quick-bar { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-bottom: 10px; border-bottom: 1px solid var(--quick-line); }
+.dojo .dojo-quick-bar h1 { margin: 0; font-size: 17px; font-weight: 700; }
+.dojo .dojo-quick-bar-sep { width: 1px; height: 22px; background: var(--quick-line); }
+.dojo .dojo-quick-sub { min-width: 0; overflow: hidden; font-size: 13px; color: var(--quick-muted); white-space: nowrap; text-overflow: ellipsis; }
+.dojo .dojo-quick-bar-end { display: flex; gap: 6px; margin-left: auto; }
+.dojo .dojo-quick-bar-end button, .dojo .dojo-quick-link, .dojo .dojo-quick-assist button, .dojo .dojo-quick-actions button, .dojo .dojo-quick-settings-actions button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--lv-radius-control, 6px);
+  background: transparent; cursor: pointer;
+}
+.dojo.dojo-quick :is(.dojo-quick-bar-end, .dojo-quick-assist, .dojo-quick-actions) button:not(:disabled):hover, .dojo .dojo-quick-link:hover { background: var(--lv-well-hover, rgb(255 255 255 / 6%)); color: inherit; }
+.dojo.dojo-quick button:disabled { opacity: .45; cursor: default; }
+.dojo.dojo-quick :is(button, [role=radio]):focus-visible { outline: 2px solid var(--lv-focus); outline-offset: 2px; }
+.dojo .dojo-quick-primary, .dojo .dojo-quick-begin { border-color: var(--lv-accent) !important; color: var(--lv-accent) !important; }
+.dojo .dojo-quick-actions button:not(.dojo-quick-link), .dojo .dojo-quick-settings-actions button { border-color: var(--quick-line); }
+
+.dojo .dojo-quick-stats { display: flex; align-items: baseline; gap: 34px; min-height: 40px; }
+.dojo .dojo-quick-stats > div { display: flex; align-items: baseline; gap: 8px; font-size: 12px; color: var(--quick-muted); }
+.dojo .dojo-quick-stats b { font: 700 26px/1 var(--lv-font-display, serif); color: var(--quick-ink); font-variant-numeric: tabular-nums; }
+.dojo .dojo-quick-stats b small { font: 400 13px var(--lv-font-body, inherit); }
+.dojo .dojo-quick-push { flex: 1; }
+.dojo .dojo-quick-keybadge { font-weight: 700; font-size: 13px; color: var(--quick-ink); }
+.dojo .dojo-quick-timebar { height: 3px; background: var(--quick-line); border-radius: 2px; overflow: hidden; }
+.dojo .dojo-quick-timebar i { display: block; height: 100%; background: var(--lv-accent); transform-origin: left; transition: transform 60ms linear; }
+
+.dojo .dojo-quick-face { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) minmax(170px, 230px); align-items: center; gap: 24px; flex: 1 1 auto; min-height: 220px; }
+.dojo .dojo-quick-record { position: relative; width: 100%; max-width: 210px; aspect-ratio: 1; justify-self: center; }
+.dojo .dojo-quick-record svg { width: 100%; height: 100%; }
+.dojo .dojo-quick-vinyl { fill: var(--lv-surface, #1d2420); }
+.dojo .dojo-quick-groove { fill: none; stroke: var(--quick-line); stroke-width: .75; }
+.dojo .dojo-quick-label { fill: color-mix(in srgb, var(--lv-accent) 14%, var(--lv-surface, #1d2420)); }
+.dojo .dojo-quick-ring { fill: none; stroke: var(--lv-accent); stroke-width: 2; transition: stroke-dashoffset 60ms linear; }
+.dojo .dojo-quick-clock { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.dojo .dojo-quick-clock small { font-size: 11px; color: var(--quick-muted); }
+.dojo .dojo-quick-clock b { font: 700 32px/1.1 var(--lv-font-display, serif); font-variant-numeric: tabular-nums; }
+.dojo .dojo-quick-standby, .dojo .dojo-quick-question { display: grid; justify-items: center; gap: 12px; text-align: center; }
+.dojo .dojo-quick-standby h2 { margin: 0; font-size: 40px; font-weight: 700; }
+.dojo .dojo-quick-standby p { margin: 0; color: var(--quick-muted); }
+.dojo .dojo-quick-begin { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 1px solid; border-radius: var(--lv-radius-control, 6px); background: transparent; font-size: 17px !important; font-weight: 700 !important; cursor: pointer; }
+.dojo .dojo-quick-begin:hover { background: var(--lv-accent-soft); }
+.dojo .dojo-quick-overline { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--quick-muted); }
+.dojo .dojo-quick-chord { font-family: var(--lv-font-display, serif); font-size: clamp(72px, 11vw, 150px); font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--quick-ink); }
+.dojo .dojo-quick-chord sup { font-size: .55em; vertical-align: .75em; }
+.dojo .dojo-quick-acc { font-size: .7em; }
+.dojo .dojo-quick-question { animation: dojo-quick-in 160ms var(--lv-ease-out, ease-out); }
+@keyframes dojo-quick-in { from { opacity: 0; transform: translateY(6px); } }
+.dojo .dojo-quick-dots { display: flex; gap: 10px; }
+.dojo .dojo-quick-dots i { width: 9px; height: 9px; border: 1.5px solid var(--quick-muted); border-radius: 50%; }
+.dojo .dojo-quick-dots i[data-ok] { border-color: var(--quick-good); background: var(--quick-good); }
+.dojo .dojo-quick-side { display: grid; gap: 10px; align-content: center; min-width: 0; }
+.dojo .dojo-quick-side h3 { margin: 0; font-size: 12px; color: var(--quick-muted); }
+.dojo .dojo-quick-side p { display: flex; align-items: baseline; gap: 10px; margin: 0; }
+.dojo .dojo-quick-side p small { color: var(--quick-muted); }
+.dojo .dojo-quick-best, .dojo .dojo-quick-log { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding-top: 10px; border-top: 1px solid var(--quick-line); }
+.dojo .dojo-quick-best span, .dojo .dojo-quick-log em, .dojo .dojo-quick-log span { font-size: 12px; font-style: normal; color: var(--quick-muted); }
+
+.dojo .dojo-quick-board { flex: 1 1 auto; display: grid; place-items: center; min-height: 220px; padding: 18px 24px; border-radius: 4px; background: var(--quick-paper); color: var(--quick-paper-ink); }
+.dojo .dojo-quick-staff { width: 100%; max-height: 420px; overflow: visible; }
+.dojo .dojo-quick-staff[data-mini] { width: auto; height: 54px; max-width: 220px; }
+.dojo .dojo-quick-pointer { transition: transform 180ms var(--lv-ease-out, ease-out); }
+.dojo .dojo-quick-pointer rect { fill: #648a67; fill-opacity: .16; }
+.dojo .dojo-quick-pointer path { fill: #32684c; }
+.dojo .dojo-quick-note[data-state=solved] { color: #2f6e4b; }
+.dojo .dojo-quick-note[data-state=wrong] { color: #a8382f; }
+.dojo .dojo-quick-note ellipse[data-held] { fill: #2f6e4b; }
+.dojo .dojo-quick-grade { font: 700 16px var(--lv-font-body, sans-serif); }
+
+.dojo .dojo-quick-assist { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.dojo .dojo-quick-status { display: flex; align-items: center; gap: 8px; margin: 0 auto 0 0; font-weight: 700; }
+.dojo .dojo-quick-status[data-kind=good] { color: var(--quick-good); }
+.dojo .dojo-quick-status[data-kind=oops] { color: var(--quick-bad); }
+.dojo .dojo-quick-assist button[aria-pressed=true] { background: var(--lv-accent-soft); color: var(--lv-accent); }
+.dojo .dojo-quick-muted { font-size: 12px; color: var(--quick-muted); }
+
+.dojo .dojo-quick-piano { position: relative; display: grid; grid-template-columns: repeat(var(--whites), minmax(0, 1fr)); height: clamp(110px, 20vh, 170px); }
+.dojo.dojo-quick .dojo-quick-key { position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 8px; border: 1px solid #b9b2a6; border-radius: 0 0 4px 4px; background: #f1ece2; color: #5c574f; font: 600 11px var(--lv-font-mono, monospace) !important; cursor: pointer; }
+.dojo.dojo-quick .dojo-quick-key[data-black] { position: absolute; top: 0; left: calc(100% / var(--whites) * var(--x) - 100% / var(--whites) * .3); z-index: 1; width: calc(100% / var(--whites) * .6); height: 60%; border-color: #111; background: #1c1b1d; color: #e8e2d8; }
+.dojo.dojo-quick .dojo-quick-key:not([data-black]) { grid-column: calc(var(--x) + 1); grid-row: 1; }
+.dojo.dojo-quick .dojo-quick-key[data-hint] { background: color-mix(in srgb, var(--lv-accent) 42%, #f1ece2); }
+.dojo.dojo-quick .dojo-quick-key[data-black][data-hint] { background: color-mix(in srgb, var(--lv-accent) 60%, #1c1b1d); }
+.dojo.dojo-quick .dojo-quick-key[data-held] { background: #8fbf9f; }
+.dojo.dojo-quick .dojo-quick-key[data-black][data-held] { background: #3f7a55; }
+.dojo.dojo-quick .dojo-quick-key[data-wrong] { background: #e5a39b; }
+.dojo.dojo-quick .dojo-quick-key[data-black][data-wrong] { background: #a8382f; }
+.dojo .dojo-quick-foot { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--quick-muted); }
+.dojo .dojo-quick-foot .dojo-quick-link { min-height: 26px; padding: 0 6px; }
+
+.dojo .dojo-quick-result { display: grid; gap: 16px; width: min(100%, 980px); margin: 12px auto 0; }
+.dojo .dojo-quick-result-head { display: flex; align-items: center; gap: 16px; }
+.dojo .dojo-quick-result-head .dojo-r6-sleeve { width: 72px; height: 66px; }
+.dojo .dojo-quick-result-head .dojo-r6-sleeve-face { width: 64px; }
+.dojo .dojo-quick-result-head .dojo-r6-sleeve-disc { width: 62px; left: 9px; }
+.dojo .dojo-quick-result-head h2 { margin: 2px 0 0; font-size: 24px; }
+.dojo .dojo-quick-score { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin: 0; padding: 14px 0; border-block: 1px solid var(--quick-line); }
+.dojo .dojo-quick-score dt { font-size: 12px; color: var(--quick-muted); }
+.dojo .dojo-quick-score dd { margin: 4px 0 0; color: var(--quick-muted); }
+.dojo .dojo-quick-score b { font: 700 28px/1 var(--lv-font-display, serif); color: var(--quick-ink); }
+.dojo .dojo-quick-review-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0; }
+.dojo .dojo-quick-review-head h3 { margin: 0; font-size: 16px; }
+.dojo .dojo-quick-review-head small { color: var(--quick-muted); }
+.dojo .dojo-quick-review-list { display: grid; }
+.dojo .dojo-quick-review { display: grid; grid-template-columns: 20px auto minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 48px; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--quick-line); background: transparent; text-align: left; cursor: pointer; }
+.dojo .dojo-quick-review:hover { background: var(--lv-well-hover, rgb(255 255 255 / 5%)); }
+.dojo .dojo-quick-review em { font-style: normal; color: var(--quick-muted); }
+.dojo .dojo-quick-review small { min-width: 64px; text-align: right; color: var(--quick-muted); }
+.dojo .dojo-quick-review .dojo-quick-staff { justify-self: start; padding: 2px 6px; border-radius: 3px; background: var(--quick-paper); color: var(--quick-paper-ink); }
+.dojo .dojo-quick-result-note { margin: 0; font-size: 12px; color: var(--quick-muted); }
+.dojo .dojo-quick-actions { display: flex; align-items: center; gap: 10px; }
+.dojo .dojo-quick-actions .dojo-quick-link { margin-right: auto; }
+
+/* The settings window (the shared Modal; its rise and fade are motion.css's). */
+.dojo-quick-settings { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }
+.dojo-quick-settings-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.dojo-quick-settings h2 { margin: 0; font-size: 19px; font-weight: 700; }
+.dojo-quick-settings h3 { margin: 14px 0 6px; font-size: 13px; font-weight: 700; }
+.dojo-quick-icon { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.dojo-quick-icon:hover { background: var(--lv-well-hover, rgb(255 255 255 / 6%)); }
+.dojo-quick-key-title { display: flex; align-items: center; justify-content: space-between; }
+.dojo-quick-random { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-top: 8px; padding: 0 10px; border: 1px solid var(--lv-line); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.dojo-quick-random[aria-pressed=true] { border-color: var(--lv-accent); background: var(--lv-accent-soft); color: var(--lv-accent); }
+.dojo-quick-keys { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; --lv-pick-radius: 6px; }
+.dojo-quick-keys > .lv-choice { display: flex; align-items: baseline; justify-content: center; gap: 6px; min-height: 36px; border: 1px solid var(--lv-line); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.dojo-quick-keys > .lv-choice small { font-size: 10px; color: var(--lv-text-muted); }
+.dojo-quick-keys:not([data-pick=on]) > .lv-choice[aria-pressed=true] { background: var(--lv-accent-soft); box-shadow: inset 0 0 0 1px var(--lv-accent); }
+.dojo-quick-settings-note { margin: 14px 0 0; font-size: 12px; color: var(--lv-text-secondary); }
+.dojo-quick-settings-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.dojo-quick-settings-actions button { display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px; border: 1px solid var(--lv-line); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.dojo-quick-settings-actions button:hover { background: var(--lv-well-hover, rgb(255 255 255 / 6%)); }
+.dojo-quick-settings-actions .dojo-quick-primary { border-color: var(--lv-accent); color: var(--lv-accent); }
+.dojo-quick-settings :is(button, [role=radio]):focus-visible { outline: 2px solid var(--lv-focus); outline-offset: 2px; }
+.dojo-quick-help { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 8px 0 0; font-size: 13px; }
+.dojo-quick-help dd { margin: 0; color: var(--lv-text-secondary); }
+.dojo-quick-help kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border: 1px solid var(--lv-line); border-radius: 4px; font: 600 11px var(--lv-font-mono, monospace); }
+
+/* Narrow windows: the disc and the side column fold under the question. */
+@media (max-width: 900px) {
+  .dojo.dojo-quick { padding: 12px 18px; }
+  .dojo .dojo-quick-face { grid-template-columns: 120px minmax(0, 1fr); }
+  .dojo .dojo-quick-face > .dojo-quick-side { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .dojo .dojo-quick-face > .dojo-quick-side h3 { grid-column: 1 / -1; }
+  .dojo .dojo-quick-face > .dojo-quick-side .dojo-quick-log, .dojo .dojo-quick-face > .dojo-quick-side .dojo-quick-best { border-top: 0; padding-top: 0; }
+  .dojo .dojo-quick-stats { gap: 18px; }
+  .dojo .dojo-quick-standby h2 { font-size: 30px; }
+  .dojo .dojo-quick-score b { font-size: 22px; }
+  .dojo .dojo-quick-sub { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dojo .dojo-quick-pointer, .dojo .dojo-quick-timebar i, .dojo .dojo-quick-ring { transition: none; }
+  .dojo .dojo-quick-question { animation: none; }
+}
+
+/* Home: the two quick rows under 自分の進行. The whole row opens the ready screen; the gear is its own button. */
+:root .dojo .dojo-home-p20 .dojo-home-p20-sub > .dojo-home-quick.dojo-home-p20-mini { gap: 2px; cursor: default; }
+.dojo-home-quick-head { display: flex; align-items: center; justify-content: space-between; color: var(--dojo-muted); }
+.dojo-home-quick-head h3 { font-size: 12px !important; color: var(--dojo-muted) !important; }
+.dojo-home-quick-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; border-top: 1px solid var(--dojo-border); }
+.dojo-home-quick-row:first-of-type { border-top: 0; }
+.dojo .dojo-home-quick-open { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-width: 0; min-height: 52px; padding: 6px 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.dojo-home-quick-open .dojo-r6-sleeve { width: 44px; height: 40px; }
+.dojo-home-quick-open .dojo-r6-sleeve-face { width: 38px; }
+.dojo-home-quick-open .dojo-r6-sleeve-disc { width: 34px; top: 3px; left: 6px; transition: transform 200ms var(--lv-ease-out, ease-out); }
+.dojo-home-quick-row:is(:hover, :focus-within) .dojo-r6-sleeve-disc { transform: translateX(8px); }
+.dojo-home-quick-text { display: grid; min-width: 0; }
+.dojo-home-quick-text b { font-size: 15px; font-weight: 700; }
+.dojo-home-quick-text small { overflow: hidden; font-size: 11.5px; color: var(--dojo-muted); white-space: nowrap; text-overflow: ellipsis; }
+.dojo-home-quick-secs, .dojo .dojo-home-quick-options { grid-column: 2; grid-row: 1; justify-self: end; }
+.dojo-home-quick-secs { font-size: 12px; color: var(--dojo-muted); white-space: nowrap; pointer-events: none; transition: opacity 120ms; }
+.dojo .dojo-home-quick-options { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--dojo-accent, var(--lv-accent)); opacity: 0; cursor: pointer; transition: opacity 120ms; }
+.dojo .dojo-home-quick-options:hover { background: var(--lv-well-hover); }
+.dojo-home-quick-row:is(:hover, :focus-within) .dojo-home-quick-secs { opacity: 0; }
+.dojo-home-quick-row:is(:hover, :focus-within) .dojo-home-quick-options { opacity: 1; }
+.dojo .dojo-home-quick-open:focus-visible, .dojo .dojo-home-quick-options:focus-visible { outline: 2px solid var(--lv-focus); outline-offset: 2px; }
+.dojo .dojo-home-quick-row:hover .dojo-home-quick-text b { color: var(--dojo-accent, var(--lv-accent)); }
+/* 自分の進行 on the home: drawn like the quick rows (jacket, name over what it is, the number at the right). */
+:root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-home-saved .dojo-home-link-row { grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 12px; min-height: 44px; }
+.dojo-home-saved .dojo-r6-sleeve { width: 44px; height: 40px; }
+.dojo-home-saved .dojo-r6-sleeve-face { width: 38px; }
+.dojo-home-saved .dojo-r6-sleeve-disc { width: 34px; top: 3px; left: 6px; transition: transform 200ms var(--lv-ease-out, ease-out); }
+.dojo-home-saved:is(:hover, :focus-within) .dojo-r6-sleeve-disc { transform: translateX(8px); }
+:root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-home-saved h3 { margin: 0; font-size: 15px; font-weight: 700; }
+:root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-home-saved :is(.dojo-home-link-count, .dojo-home-chev) { align-self: start; margin-top: 2px; }
+:root .dojo .dojo-home-p20 .dojo-home-p20-sub .dojo-home-saved .dojo-home-link-what { padding-left: 0; font-size: 11.5px; color: var(--dojo-muted); }
+@media (prefers-reduced-motion: reduce) { .dojo-home-saved .dojo-r6-sleeve-disc { transition: none; } }
+/* Short windows (1280×720): tighten the card so 譜読み stays inside the screen without scrolling. */
+@media (max-height: 800px) {
+  :root .dojo .dojo-home-p20 .dojo-home-p20-sub > .dojo-home-quick.dojo-home-p20-mini { gap: 0; padding-block: 10px; }
+  .dojo .dojo-home-quick-open { min-height: 44px; padding-block: 2px; }
+}
+/* Touch: no hover, so the gear is always there (the seconds stay in the row's sub line). */
+@media (hover: none) {
+  .dojo-home-quick-secs { display: none; }
+  .dojo .dojo-home-quick-options { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dojo-home-quick-open .dojo-r6-sleeve-disc, .dojo-home-quick-secs, .dojo .dojo-home-quick-options { transition: none; }
+}
+/* 自分の進行 → 登録した音: the list's side action beside the heading. */
+.dojo .dojo-page-head .dojo-registered-open { margin-left: auto; }
+
+/* First-try feedback stays in the rail, away from the staff and key targets. */
+.dojo .dojo-quick-stats .dojo-quick-rate b { min-width: 4.5ch; }
+.dojo .dojo-quick-streak b { position: relative; min-width: 2ch; text-align: center; }
+.dojo .dojo-quick-streak b[data-hit] { color: var(--lv-accent); }
+.dojo .dojo-quick-streak[data-hot] b { color: var(--quick-good); }
+.dojo-quick-combo {
+  padding-inline: 10px; color: var(--lv-accent); font-size: 17px; letter-spacing: .05em;
+  white-space: nowrap; border-left: 1px solid var(--quick-line);
+}
+.dojo-quick-level { display: flex; align-items: end; gap: 3px; }
+.dojo-quick-level i { width: 4px; background: var(--quick-line); border-radius: 1px; }
+.dojo-quick-level i[data-lit] { background: var(--lv-accent); }
+.dojo-quick-streak[data-hot] i[data-lit] { background: var(--quick-good); }
+.dojo-quick-streak svg {
+  position: absolute; left: 50%; top: 50%; width: 64px; margin: -32px;
+  pointer-events: none; opacity: 0; stroke: currentColor; stroke-width: 2;
+}
+.dojo-quick-award {
+  --metal: #b7ceac;
+  display: flex; margin-left: auto; align-items: center; gap: 12px; color: var(--lv-accent);
+}
+.dojo-quick-award[data-record="SILVER"] { --metal: #c8ced2; }
+.dojo-quick-award[data-record="GOLD"] { --metal: #e4b96a; }
+.dojo-quick-award[data-record="PERFECT"] { --metal: #f1dba4; }
+.dojo-quick-award b { font: 700 14px/1.3 var(--font-mono, monospace); letter-spacing: .07em; }
+.dojo-quick-award span { display: block; margin-top: 3px; font-size: 12px; color: var(--quick-ink); }
+.dojo-quick-award i {
+  flex: none; width: 58px; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle,#181818 0 5%,var(--metal) 6% 12%,#24201d 13% 29%,transparent 30%),
+    repeating-radial-gradient(circle,#140e091f 0 1px,transparent 1px 2px),
+    conic-gradient(from 15deg,var(--metal),#fff8,var(--metal) 26%,#23170e55,var(--metal),#fff8,var(--metal) 79%,#23170e55,var(--metal)),var(--metal);
+  box-shadow: 0 3px 10px #0002, inset 0 0 0 1px #22160844;
+}
+@media (max-width: 1100px) {
+  .dojo .dojo-quick-stats { gap: 12px; }
+  .dojo .dojo-quick-stats > div { gap: 4px; white-space: nowrap; }
+  .dojo .dojo-quick-stats b { font-size: 20px; }
+  .dojo .dojo-quick-stats .dojo-quick-link { padding-inline: 4px; }
+  .dojo .dojo-quick-keybadge { font-size: 11px; }
+}
+@media (max-width: 880px) {
+  .dojo-quick-level { gap: 2px; }
+  .dojo-quick-level i { width: 3px; }
+  .dojo .dojo-quick-stats { gap: 8px; }
+  .dojo-quick-award i { width: 44px; }
+  .dojo-quick-award b { font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dojo-quick-combo { animation: quick-hit 320ms ease-out; }
+  .dojo-quick-streak b[data-hit] { animation: quick-hit 290ms ease-out; }
+  .dojo-quick-streak b[data-burst] { animation-duration: 420ms; }
+  .dojo-quick-streak svg { animation: quick-rays 460ms ease-out; }
+  .dojo-quick-level i[data-lit] { animation: quick-hit 280ms ease-out; transform-origin: bottom; }
+  .dojo-quick-award i { animation: quick-press 650ms cubic-bezier(.2,.75,.2,1); }
+  .dojo-quick-award > div { animation: quick-title 380ms ease-out 140ms backwards; }
+}
+@keyframes quick-hit { 0% { transform: scale(.8); } 34% { transform: scale(1.36); } 100% { transform: scale(1); } }
+@keyframes quick-rays { 0% { transform: scale(.5); } 28% { opacity: 1; } 100% { opacity: 0; transform: scale(1.22); } }
+@keyframes quick-press { 0% { transform: scale(.32) rotate(-160deg); opacity: 0; } 70% { transform: scale(1.14) rotate(12deg); } }
+@keyframes quick-title { from { transform: translateX(-8px); opacity: 0; } }

@@ -15,12 +15,37 @@ const VAULT14_FOLDER='10400000-0000-4000-8000-0000000000d1';
 const VAULT60_FOLDER='10400000-0000-4000-8000-0000000000e1';
 const MANY_FOLDERS=['10400000-0000-4000-8000-0000000000c1','10400000-0000-4000-8000-0000000000c2','10400000-0000-4000-8000-0000000000c3','10400000-0000-4000-8000-0000000000c4'];
 
+/** v5.1 D01-D10: the Deck regression scenario (open A with A1/A2, closed B with B1, 未分類 U1; C is empty). */
+const DECK_D_FOLDER_A='10400000-0000-4000-8000-0000000000da';
+const DECK_D_FOLDER_B='10400000-0000-4000-8000-0000000000db';
+const DECK_D_FOLDER_C='10400000-0000-4000-8000-0000000000dc';
+
+/** Stored as U1, B1, A2, A1; 新しい順 sorts A1, B1, U1, A2; the screen draws A1, A2, B, B1, 未分類, U1. */
+function deckDIdeas():SongIdea[]{
+ const rows:[string,string|undefined,string,string[]][]=[
+  ['進行U1',undefined,'2026-11-18',['C','Am7','Fmaj7','G7']],
+  ['進行B1',DECK_D_FOLDER_B,'2026-11-19',['Dm7','G7','Cmaj7','A7']],
+  ['進行A2',DECK_D_FOLDER_A,'2026-11-17',['Ebmaj7','Cm7','Fm7','Bb7']],
+  ['進行A1',DECK_D_FOLDER_A,'2026-11-20',['Fmaj7','Em7','Dm7','Cmaj7','Bb7','A7']],
+ ];
+ return rows.map(([title,folderId,day,labels],index)=>{
+  const chords=labels.map((label,i)=>({eventId:`deck-d-${index}-${i}`,bar:i+1,beat:1,durationBeats:4,chord:parseChordLabel(label)!,confidence:1,alternatives:[],warnings:[]}));
+  const block:SavedProgressionBlock={id:`10400000-0000-4000-8000-00000000d1${String(index).padStart(2,'0')}`,summaryText:title,startBar:1,endBar:labels.length,lengthBars:labels.length,timeSignature:'4/4',bpm:100,detectedKey:'C major',tags:[],capturedAt:`${day}T00:00:00.000Z`,analyzerVersion:'synthetic',sourceFingerprint:`deck-d-${index}`,userVerified:true,...(folderId?{folderId}:{}),chords};
+  return makeIdea({id:`10400000-0000-4000-8000-00000000d2${String(index).padStart(2,'0')}`,title,key:'C major',bpm:100,progressionBlocks:[block]});
+ });
+}
+
 /** P26 C5: the Vault screenshots' two folders (fixture builds only). */
 export function p104Folders():VaultFolder[]{
  const variant=new URLSearchParams(globalThis.location?.search??'').get('p104');
  if(variant==='many')return MANY_FOLDERS.map((id,index)=>({id,name:`まとめ ${index+1}`,createdAt:'2026-11-01T00:00:00.000Z'}));
  if(variant==='vault14')return [{id:VAULT14_FOLDER,name:'14件フォルダ',createdAt:'2026-11-01T00:00:00.000Z'}];
  if(variant==='vault60')return [{id:VAULT60_FOLDER,name:'60件フォルダ',createdAt:'2026-11-01T00:00:00.000Z'}];
+ if(variant==='deck-d'||variant==='deck-d-empty')return [
+  {id:DECK_D_FOLDER_A,name:'フォルダA',createdAt:'2026-11-01T00:00:00.000Z'},
+  {id:DECK_D_FOLDER_B,name:'フォルダB',createdAt:'2026-11-02T00:00:00.000Z'},
+  ...(variant==='deck-d-empty'?[{id:DECK_D_FOLDER_C,name:'フォルダC',createdAt:'2026-11-03T00:00:00.000Z'}]:[]),
+ ];
  if(variant!=='vault')return [];
  return [
   {id:VAULT_FOLDER_A,name:'制作中の曲 A',createdAt:'2026-11-01T00:00:00.000Z'},
@@ -126,6 +151,7 @@ export function p104Ideas(long=false,text=false):SongIdea[]{
   return {...idea,progressionBlocks:blocks};
  });
  if(variant==='lengths')return lengthIdeas();
+ if(variant==='deck-d'||variant==='deck-d-empty')return deckDIdeas();
  if(new URLSearchParams(globalThis.location?.search??'').get('p104')==='gaps')return [gapIdea()];
  if(new URLSearchParams(globalThis.location?.search??'').get('p104')==='judge')return dojoJudgeIdeas();
  if(new URLSearchParams(globalThis.location?.search??'').get('p104')==='judge-mixed')return dojoJudgeIdeas(14,'mixed');

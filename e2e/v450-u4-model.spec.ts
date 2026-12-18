@@ -5,7 +5,6 @@ import { openDojo, type MidiControl } from "./helpers/p12";
 type Screen = "tt" | "lp";
 async function open(page: Page, screen: Screen) {
   await openDojo(page);
-  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
   await openHarmonyWarmupProgress(page, screen === "tt" ? "tt" : "lp");
   await page.getByTestId(screen === "tt" ? "map-tt-key-0" : "map-lp-pair-0").click();
   await expect(page.locator(".hl-model")).toHaveAttribute("aria-pressed", "false");
@@ -85,7 +84,7 @@ async function measure(page: Page, screen: Screen) {
 
 for (const screen of ["tt", "lp"] as const) {
   const tt = screen === "tt";
-  const perCard = tt ? 6 : 4;
+  const perCard = tt ? 12 : 4;
   const card = tt ? ".tt-card" : ".lp-card";
 
   for (const bpm of [120, 60]) {
@@ -94,6 +93,7 @@ for (const screen of ["tt", "lp"] as const) {
       await tempo(page, bpm);
       const { frames, attacks, onset } = await measure(page, screen);
       expect(frames).toHaveLength(8);
+      if (tt) expect(frames[0]!.keys).toEqual(["C2", "C4"]);
       expect(onset).toBeDefined();
       const head = frames[0]!.t - onset!;
       const offsets = frames.map((f, i) => f.t - attacks[i]!.t);

@@ -5,7 +5,7 @@ import { openDojo, waitForP104Fixture } from "./helpers/p12";
 import { assertNoHorizontalOverflow } from "./helpers/app";
 
 /**
- * Chord Dojo R6: a resume sleeve, main practice cards and a daily plan column.
+ * Chord Dojo R6: main practice cards and a daily plan column.
  */
 const at = "2026-11-08T00:00:00.000Z";
 const recentFile = () => ({
@@ -22,42 +22,27 @@ async function seedHome(page: Page, withRecent: boolean) {
   if (withRecent) await page.addInitScript((value) => localStorage.setItem("loop-vault:dojo-recent:v1", JSON.stringify(value)), recentFile());
 }
 
-test("C1/C2: the two columns, the resume band, the pictures and the right column (H1-H8)", async ({ page }) => {
+test("C1/C2: the two columns, the daily warmups, the pictures and the right column (H1-H8)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedHome(page, true);
   await openDojo(page, "no-midi");
   const home = page.getByTestId("dojo-home");
 
-  // H1: R6 puts the resume jacket beside both columns.
+  // H1: Daily warmups share the left column with the training cards.
   await expect(home.locator(".dojo-home-p20-body")).toHaveCount(1);
   await expect(home.locator(".dojo-home-p20-body .dojo-home-p20-left .dojo-home-p20-main")).toHaveCount(1);
   await expect(home.locator(".dojo-home-p20-body .dojo-home-p20-sub")).toHaveCount(1);
   const left = (await home.locator(".dojo-home-p20-left").boundingBox())!;
   const sub = (await home.locator(".dojo-home-p20-sub").boundingBox())!;
-  expect(Math.round(sub.width)).toBeGreaterThanOrEqual(320);
-  expect(Math.round(sub.width)).toBeLessThanOrEqual(340);
-  expect(sub.x - (left.x + left.width)).toBeGreaterThanOrEqual(8);
-  expect(sub.x - (left.x + left.width)).toBeLessThanOrEqual(24);
-  const resume = (await home.getByTestId("home-resume").boundingBox())!;
-  expect(resume.x + resume.width).toBeLessThan(left.x);
-  expect(resume.width).toBeCloseTo(1440 * .21, 0);
-
-  // H2: the CD mark, the label, the title, the Enter key inside the button, the recent two, the primary.
-  const band = home.getByTestId("home-resume");
-  await expect(band.locator(".lv-resume-band-mark")).toHaveText("CD");
-  await expect(band).toContainText("続きから");
-  await expect(band).toContainText("定番の進行");
-  // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
-  await expect(band.getByTestId("home-recent-0")).toHaveCount(0);
-  await expect(band).not.toContainText("ほかの最近");
-  const go = band.getByTestId("home-resume-go");
-  await expect(go).toHaveAttribute("data-primary", "true");
-  await expect(go).toContainText("続ける");
-  await expect(go).toContainText("Enter");
-  const radius = await band.evaluate((element) => getComputedStyle(element).borderRadius);
-  expect(radius).toBe("8px");
-  expect(resume.height).toBeGreaterThanOrEqual(90);
-  expect(resume.y + resume.height).toBeLessThan(900);
+  expect(sub.width / left.width).toBeGreaterThan(.45);
+  expect(sub.width / left.width).toBeLessThan(.55);
+  expect(sub.x).toBeGreaterThan(left.x + left.width);
+  await expect(home.getByTestId("home-resume")).toHaveCount(0);
+  const warmups = (await home.getByTestId("dojo-daily").boundingBox())!;
+  const pair = (await home.locator(".dojo-home-learn-pair").boundingBox())!;
+  expect(warmups.y).toBeGreaterThanOrEqual(pair.y + pair.height);
+  expect(warmups.width).toBeCloseTo(pair.width, 0);
+  expect(warmups.y + warmups.height).toBeLessThanOrEqual(900);
 
   // H3: the MIDI note is a thin line.
   const banner = (await home.getByTestId("home-midi-banner").boundingBox())!;
@@ -67,22 +52,23 @@ test("C1/C2: the two columns, the resume band, the pictures and the right column
 
   // H4: four single-action jackets, title and compact monospaced progress.
   await expect(home.locator(".dojo-home-p20-main > *")).toHaveCount(4);
-  // P27-03-fix-2 F16: the guide is in 順番に学ぶ's left half, not under the four cards' column.
+  // P27-03-fix-2 F16: the guide is on the left, not under the four cards' column.
   await expect(home.locator(".dojo-home-learn .dojo-home-learn-pair > [data-testid=home-guide]")).toHaveCount(1);
   const standard = home.getByTestId("home-standard");
   const art = (await standard.locator(".dojo-home-art-box").boundingBox())!;
   expect(Math.round(art.width)).toBe(88);
   expect(await standard.locator("h2").evaluate((element) => getComputedStyle(element).fontSize)).toBe("17px");
   await expect(standard.locator("h2 .dojo-home-chev")).toHaveCount(0);
-  // P23-47-fix-4: 定番の進行 has no single big number (its two lists are two rows with their own numbers and segments);
-  // the big number is looked at on the 2-5-1 card.
+  // 定番の進行 has no big number: its two list rows (Jazz Progressions / Original Practice with segments) are gone and
+  // one stat line names the last progression played; the big number is looked at on the 2-5-1 card.
   const bigNumber = await home.getByTestId("home-master").locator(".dojo-home-p20-stat b").evaluate((element) => [getComputedStyle(element).fontSize, getComputedStyle(element).fontFamily]);
   expect(bigNumber[0]).toBe("15px");
   expect(bigNumber[1]).toContain("mono");
-  await expect(standard.locator(".dojo-home-p20-row")).toHaveCount(2);
-  await expect(standard.locator(".dojo-home-p20-pips")).toHaveCount(2);
-  await expect(standard).toContainText("Jazz Progressions");
-  await expect(standard).toContainText("Original Practice");
+  await expect(standard.locator(".dojo-home-p20-row, .dojo-home-p20-pips")).toHaveCount(0);
+  await expect(standard.locator(".dojo-home-p20-stat")).toHaveCount(1);
+  await expect(standard.getByTestId("home-standard-last")).toContainText("前回 ・ ");
+  await expect(standard).not.toContainText("Jazz Progressions");
+  await expect(standard).not.toContainText("Original Practice");
 
   // H5: every card has its own drawing, and the 2-5-1 picture has 48 cells.
   for (const id of ["home-standard", "home-master", "home-ear", "home-drill"]) {
@@ -107,11 +93,12 @@ test("C1/C2: the two columns, the resume band, the pictures and the right column
   await expect(home.getByTestId("home-master").getByTestId("master-range-label")).toHaveCount(0);
   await expect(home.getByTestId("home-master-count")).toHaveText("0 / 48");
 
-  // H7 (P27-03-fix-2 F16): 自分の進行 | 登録した音 are one pair at the column's bottom.
+  // H7 (P27-03-fix-2 F16): 自分の進行 sits in the links row at the column's bottom.
+  // v5.1: 登録した音 left that row (it opens from 自分の進行); クイック練習 (two rows) comes under it.
   expect(await home.locator(".dojo-home-p20-sub > *").evaluateAll((elements) => elements.map((element) => element.getAttribute("data-testid"))))
-    .toEqual(["home-today", "home-shape", "home-links-pair"]);
+    .toEqual(["home-today", "home-shape", "home-links-pair", "home-quick"]);
   await expect(home.locator(".dojo-home-links-pair > [data-testid=home-saved]")).toHaveCount(1);
-  await expect(home.locator(".dojo-home-links-pair > [data-testid=home-wanted]")).toHaveCount(1);
+  await expect(home.getByTestId("home-wanted")).toHaveCount(0);
   await expect(home.getByTestId("home-today")).toContainText("今日のおまかせ");
   await expect(home.getByTestId("home-today")).toContainText("目安");
   await expect(home.getByTestId("dojo-theme")).toBeVisible();
@@ -119,10 +106,9 @@ test("C1/C2: the two columns, the resume band, the pictures and the right column
   const start = home.getByTestId("practice-start");
   await expect(start).toBeVisible();
   await expect(start).toBeEnabled();
-  // P23-47-fix-4: 始める is the filled button (the adopted mock), the same colour as 続ける.
-  const startColor = await start.evaluate((element) => getComputedStyle(element).backgroundColor);
-  const primaryColor = await go.evaluate((element) => getComputedStyle(element).backgroundColor);
-  expect(startColor).toBe(primaryColor);
+  // The primary action is an outline, with no extra resume button.
+  await expect(start).toHaveCSS("border-top-style", "solid");
+  await expect(start).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await home.getByTestId("home-today-details").click();
   await expect(home.getByTestId("home-today-details-body")).toBeVisible();
   await expect(home.getByTestId("home-today-details")).toHaveText("閉じる");
@@ -132,14 +118,14 @@ test("C1/C2: the two columns, the resume band, the pictures and the right column
   await expect(home.getByTestId("home-shape").getByRole("button", {name:"型の一覧"})).toBeVisible();
   await expect(home.getByTestId("home-shape-keys").locator(".dojo-key-status")).toHaveCount(12);
   await expect(home.getByTestId("home-saved")).toContainText("Deck の進行で練習"); // V432-2 U16: the screen word is Deck now (was Vault)
-  await expect(home.getByTestId("home-wanted")).toContainText("使いたい");
+  // v5.1: the 登録した音 box (使いたい) gave its place to クイック練習.
+  await expect(home.getByTestId("home-quick")).toContainText("コード即応");
+  await expect(home.getByTestId("home-quick")).toContainText("譜読み");
 
-  // H8: P23-67 — the 「よく使う練習 押すと開きます」 heading is gone (the only heading left is the guide's 「順番に学ぶ」),
   // and the old 「そのほか」 heading with it.
   await expect(home).not.toContainText("よく使う練習");
   await expect(home).not.toContainText("押すと開きます");
-  await expect(home.locator(".dojo-home-p20-section-title")).toHaveCount(1);
-  await expect(home.locator(".dojo-home-p20-section-title")).toContainText("順番に学ぶ");
+  await expect(home.locator(".dojo-home-p20-section-title")).toHaveCount(0);
   await expect(home.getByText("そのほか", { exact: true })).toHaveCount(0);
   await assertNoHorizontalOverflow(page);
 });
@@ -150,7 +136,9 @@ test("C3: each R6 practice card has one pressable destination", async ({ page })
   await openDojo(page, "no-midi");
   const home = page.getByTestId("dojo-home");
   const entries: [string, ReturnType<Page["getByTestId"]>][] = [
-    ["続ける", home.getByTestId("home-resume-go")],
+    ["5度圏", home.getByTestId("harmony-lab-map-cof")],
+    ["10トライアド", home.getByTestId("harmony-lab-map-ten-triads")],
+    ["24調", home.getByTestId("harmony-lab-map-loop24")],
     ["定番の進行", home.getByTestId("home-standard").getByRole("button", { name: "定番の進行", exact: true })],
     ["2-5-1 Master", home.getByRole("button", {name:"2-5-1 Master",exact:true})],
     ["ガイド練習", home.getByTestId("home-guide").getByRole("button", { name: "ガイド練習", exact: true })],
@@ -161,7 +149,9 @@ test("C3: each R6 practice card has one pressable destination", async ({ page })
     ["中身を見る", home.getByTestId("home-today-details")],
     ["コードの型", home.getByTestId("home-shape").getByRole("button", { name: "型の一覧", exact: true })],
     ["自分の進行", home.getByTestId("home-saved").getByRole("button", { name: "自分の進行" })],
-    ["登録した音", home.getByTestId("home-wanted").getByRole("button", { name: "登録した音" })],
+    // v5.1: クイック練習 replaced 登録した音 on the home.
+    ["コード即応", home.getByTestId("home-quick-chord")],
+    ["譜読み", home.getByTestId("home-quick-read")],
     ["MIDI 設定", home.getByTestId("home-midi-banner").getByRole("button", { name: "MIDI 設定" })],
     ["閉じる", home.getByTestId("home-midi-banner").getByRole("button", { name: "この注意を閉じる" })],
   ];
@@ -177,11 +167,10 @@ test("C3: each R6 practice card has one pressable destination", async ({ page })
     });
     expect(pressable, `${name} is covered by another control`).toBe(true);
   }
-  // The wanted items (up to two) are the row under 登録した音; the fixture may have none, so only the row is required.
-  await expect(home.getByTestId("home-wanted")).toBeVisible();
+  // v5.1: the wanted row left the home with 登録した音 (its items head the 登録した音 list now).
 });
 
-test("C4: four sizes — no overflow, no axe critical, the tab order goes resume → the left cards → the right column", async ({ page }) => {
+test("C4: four sizes — no overflow, no axe critical, the tab order goes from the main cards to the day plan and warmups", async ({ page }) => {
   for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(size);
     await seedHome(page, true);
@@ -199,18 +188,19 @@ test("C4: four sizes — no overflow, no axe critical, the tab order goes resume
     const axe = await new AxeBuilder({ page: page as never }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     const blocking = axe.violations.filter((violation) => violation.impact === "critical" || violation.impact === "serious");
     expect(blocking.map((violation) => ({ id: violation.id, nodes: violation.nodes.map((node) => node.target) })), `${size.width}`).toEqual([]);
-    // The tab order: the resume primary comes before the left cards, which come before the right column.
+    // The tab order: the main cards come before the day plan and the daily exercises.
     const order = await home.evaluate((root) => {
       const items = [...root.querySelectorAll<HTMLElement>("button, a, input, select, [tabindex]")]
         .filter((element) => !(element as HTMLButtonElement).disabled && element.getBoundingClientRect().width > 0);
       const index = (element: Element) => items.indexOf(element as HTMLElement);
       return {
-        resume: index(root.querySelector("[data-testid=home-resume-go]")!),
+        warmup: index(root.querySelector("[data-testid=harmony-lab-map-cof]")!),
         standard: index(root.querySelector("[data-testid=home-standard] .dojo-card-primary")!),
         today: index(root.querySelector("[data-testid=home-today] [data-testid=practice-start]")!),
       };
     });
-    expect(order.resume, `${size.width} resume first`).toBeLessThan(order.standard);
+    expect(order.standard).toBeGreaterThanOrEqual(0);
+    expect(order.warmup).toBeGreaterThan(order.today);
     expect(order.standard, `${size.width} left before right`).toBeLessThan(order.today);
     // R6 keeps the secondary controls beside the cards even at minimum width.
   }
@@ -226,7 +216,7 @@ test("C4: four sizes — no overflow, no axe critical, the tab order goes resume
   expect(sub.x + sub.width).toBeLessThanOrEqual(768);
 });
 
-test("P23-31 C8: the notice above 続きから and the cards; the recents on one line and the four cards on the mock's shape", async ({ page }) => {
+test("P23-31 C8: the notice above the cards; no recents and the four cards on the mock's shape", async ({ page }) => {
   test.setTimeout(240_000);
   for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(size);
@@ -248,10 +238,9 @@ test("P23-31 C8: the notice above 続きから and the cards; the recents on one
         body: box(".dojo-home-p20-body"),
       };
     });
-    // D1: the MIDI notice sits above both the resume panel and the cards.
+    // D1: the MIDI notice sits above both columns.
     expect(boxes.notice, `${size.width}: the notice is there`).not.toBeNull();
-    expect(boxes.resume!.top).toBeGreaterThanOrEqual(boxes.notice!.bottom - 1);
-    expect(boxes.resume!.left).toBeLessThan(boxes.body!.left);
+    expect(boxes.resume).toBeNull();
     expect(boxes.body!.top, `${size.width}: the columns are under the notice`).toBeGreaterThanOrEqual(boxes.notice!.bottom - 1);
 
     // V432-1 U12 (author's decision): the other recent items said nothing a player could use.
@@ -297,15 +286,15 @@ test("P23-31 C8: the notice above 続きから and the cards; the recents on one
   }
 });
 
-test("the photos: four sizes with and without 続きから, and the opened details", async ({ page }) => {
+test("the photos: four sizes with and without recent records, and the opened details", async ({ page }) => {
   test.setTimeout(300_000);
   for (const size of [{ width: 1280, height: 720 }, { width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }]) {
     await page.setViewportSize(size);
     await seedHome(page, true);
     await openDojo(page, "no-midi");
-    await expect(page.getByTestId("home-resume-go")).toBeVisible();
+    await expect(page.getByTestId("home-resume-go")).toHaveCount(0);
     await page.evaluate(() => { const main = document.getElementById("main-content")!; main.scrollTop = 0; });
-    await page.screenshot({ path: `p89-generated/p23-27/home-resume-${size.width}x${size.height}.png`, fullPage: true });
+    await page.screenshot({ path: `p89-generated/p23-27/home-with-history-${size.width}x${size.height}.png`, fullPage: true });
     await page.getByTestId("home-today-details").click();
     await expect(page.getByTestId("home-today-details-body")).toBeVisible();
     await page.screenshot({ path: `p89-generated/p23-27/home-details-${size.width}x${size.height}.png`, fullPage: true });
@@ -484,7 +473,7 @@ for (const [width, height] of SIZES) {
       });
       expect(measured.horizontal, "no horizontal overflow").toBe(0);
       expect(measured.mainCards).toBe(4); // P23-47-fix-4: the guide is its own wide card under the four
-      expect(measured.subCards).toBe(3); // P27-03-fix-2 F16: 今日のおまかせ / コードの型 / 自分の進行|登録した音
+      expect(measured.subCards).toBe(4); // v5.1: 今日のおまかせ / コードの型 / 自分の進行 / クイック練習
       expect(measured.midiBanners, "one MIDI banner").toBe(1);
       expect(measured.scrollTop).toBe(0);
       if (width >= 1440) expect(measured.scroll, "P23-38: the fifth card may need one short row; no more").toBeLessThanOrEqual(80);

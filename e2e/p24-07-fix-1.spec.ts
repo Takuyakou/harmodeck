@@ -55,7 +55,8 @@ test("1: Bass Practice keeps its Moss band (the shape is shared)", async ({ page
   });
   expect(style.backgroundImage).toBe("none");
   expect(style.color).toBe("rgb(183, 206, 172)");
-  expect(style.markBackground).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(band.locator(".lv-resume-band-mark svg")).toBeVisible();
+  expect(style.markBackground).toBe("rgba(0, 0, 0, 0)");
   await band.hover();
   await expect(band).not.toHaveCSS("border-top-color", style.borderTop);
   await expect(band).not.toHaveCSS("background-color", style.backgroundColor);

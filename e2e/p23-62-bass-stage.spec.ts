@@ -595,17 +595,16 @@ test.describe("with a microphone", () => {
       if (captureReportShots) await captureReportShot(page, `p23-64-assets/midi-1-listen-${suffix}.png`);
 
       // 弦とフレット入.
-      await midi(page).getByRole("button", { name: "弦とフレットを出す", exact: true }).click();
-      await expect(midi(page).getByTestId("bp-fretboard")).toBeVisible();
+      await expect(midi(page).locator(".bs-board")).toBeVisible();
       if (captureReportShots) await captureReportShot(page, `p23-64-assets/midi-fret-${suffix}.png`);
       await midi(page).getByRole("button", { name: "弦とフレットを出す", exact: true }).click();
-      await expect(midi(page).getByTestId("bp-fretboard")).toHaveCount(0);
+      await expect(midi(page).locator(".bs-board")).toHaveCount(0);
 
       // 段 2 (録音中) and 段 3 (6 / 8: one late, one wrong pitch).
       const pitches = [36, 36, 43, 45, 41, 41, 36, 38];
       await setTakePlan(page, pitches.map((pitch, beat) => ({
         pitch: beat === 5 ? 40 : pitch,
-        beat: beat === 3 ? beat + (0.14 * 120) / 60 : beat,
+        beat: beat === 3 ? beat + (0.21 * 120) / 60 : beat,
       })), 120);
       await midi(page).getByTestId("midi-record").click();
       await expect(midi(page)).toHaveAttribute("data-practice-state", "recording", { timeout: 20_000 });
@@ -637,7 +636,7 @@ test.describe("with a microphone", () => {
       const pitches = [36, 36, 43, 45, 41, 41, 36, 38];
       await setTakePlan(page, pitches.map((pitch, beat) => ({
         pitch: beat === 5 ? 40 : pitch,
-        beat: beat === 3 ? beat + (0.14 * 120) / 60 : beat,
+        beat: beat === 3 ? beat + (0.21 * 120) / 60 : beat,
       })), 120);
       await midi(page).getByTestId("midi-record").click();
       await expect(midi(page)).toHaveAttribute("data-stage-step", "2", { timeout: 40_000 });
@@ -691,6 +690,26 @@ test.describe("with a microphone", () => {
 async function expectStageShape(page: Page, mode: StageMode, size: { width: number; height: number }, result: boolean) {
   const view = viewOf(page, mode);
   await assertNoHorizontalOverflow(page);
+  // MIDI now shows the score and transport instead of a stage lane and a separate key footer.
+  // The recorded result still uses the common stage below.
+  if (mode === "midi" && !result) {
+    const practice = view.locator(".bs-practice");
+    await expect(practice).toBeVisible();
+    const paper = practice.locator(".bs-paper");
+    const board = practice.locator(".bs-board");
+    const actions = practice.locator(".bs-actions");
+    for (const section of [paper, board, actions]) await expect(section).toBeInViewport({ ratio: 1 });
+    const scoreBox = (await paper.boundingBox())!;
+    const boardBox = (await board.boundingBox())!;
+    const buttons = (await actions.boundingBox())!;
+    expect(boardBox.y).toBeGreaterThanOrEqual(scoreBox.y + scoreBox.height - 1);
+    expect(buttons.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height - 1);
+    expect(buttons.y + buttons.height).toBeLessThanOrEqual(size.height + 1);
+    expect(await practice.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    await expect(actions.getByTestId("midi-record")).toBeEnabled();
+    return;
+  }
+  await expect(view.locator(".bp-frame-scroll")).toBeVisible();
   const overflow = await view.locator(".bp-frame-scroll").evaluate((element) => element.scrollHeight - element.clientHeight);
   expect(overflow, `${mode} ${size.width}: the stage fits its frame`).toBeLessThanOrEqual(1);
   if (result && size.width >= 1280) {

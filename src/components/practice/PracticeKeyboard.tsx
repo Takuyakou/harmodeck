@@ -62,6 +62,7 @@ interface PracticeKeyboardProps {
   showGuideDots?: boolean;
   frameNotes?: readonly number[];
   nextGuideNotes?: readonly number[];
+  completedGuideNotes?: readonly number[];
   carryNotes?: readonly number[];
   commonGuideNotes?: readonly number[];
 }
@@ -115,6 +116,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
   showGuideDots = true,
   frameNotes = [],
   nextGuideNotes = [],
+  completedGuideNotes,
 }: PracticeKeyboardProps) {
   const liveNoteState = useStore(defaultLiveMidiStore, (state) => monitorLiveInput ? state.notes : NO_LIVE_INPUT);
   const currentHeldNotes = useMemo(() => heldNotes(liveNoteState), [liveNoteState]);
@@ -180,6 +182,7 @@ export const PracticeKeyboard = memo(function PracticeKeyboard({
         showGuideDots={showGuideDots}
         frameNotes={frameNotes}
         nextGuideNotes={nextGuideNotes}
+        completedGuideNotes={completedGuideNotes}
         markScale={markScale}
         {...(dojoHeight === undefined ? {} : { dojoHeight })}
         {...(forcedForeignNotes === undefined ? {} : { foreignNotes: forcedForeignNotes })}

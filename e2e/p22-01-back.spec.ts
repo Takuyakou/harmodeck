@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openDojo, selectDojoCategory, type MidiControl } from "./helpers/p12";
+import { openDojo, openRegistered, selectDojoCategory, type MidiControl } from "./helpers/p12";
 import { builtinChords } from "./helpers/p12-3";
 
 /**
@@ -46,7 +46,8 @@ const screens: readonly { name: string; open: (page: Page) => Promise<void>; cor
   { name: "一覧（定番の進行）", open: async (page) => { await openBuiltin(page); } },
   { name: "一覧（型の一覧）", open: async (page) => { await page.getByTestId("home-shape").locator(".dojo-card-primary").click(); await expect(page.getByRole("heading", { name: "型の一覧", exact: true })).toBeVisible(); } },
   { name: "一覧（自分の進行）", open: async (page) => { await page.getByTestId("home-saved").locator(".dojo-card-primary").click(); await expect(page.getByRole("heading", { name: "自分の進行", exact: true })).toBeVisible(); } },
-  { name: "一覧（登録した音）", open: async (page) => { await page.getByTestId("home-wanted").locator(".dojo-card-primary").click(); await expect(page.getByRole("heading", { name: "登録した音", exact: true })).toBeVisible(); } },
+  // v5.1: 登録した音 opens from 自分の進行 (クイック練習 took its place on the home).
+  { name: "一覧（登録した音）", open: async (page) => { await openRegistered(page); } },
   { name: "一覧（ボイシングドリル）", open: async (page) => { await page.getByTestId("home-drill").locator(".dojo-card-primary").click(); await expect(page.getByTestId("drill-list")).toBeVisible(); } },
   { name: "練習（定番の進行）", open: async (page) => { await openBuiltin(page); await selectDojoCategory(page, "jpop"); await builtinCard(page, "王道進行").getByRole("button", { name: / を練習する$/ }).click(); await expect(page.locator("[data-dojo-screen=practice]")).toBeVisible(); } },
   { name: "練習（ランダムキー）", open: async (page) => { await openEndless(page); } },
@@ -91,6 +92,22 @@ test.describe("P22-01 §4B-1: the back button sits at one corner", () => {
           .map((element) => (element.className || element.tagName).toString().slice(0, 40));
       }, { x: box!.x, y: box!.y });
       expect(before, "nothing is to the left of the back button").toEqual([]);
+    });
+  }
+});
+
+// The header name is the other way back: from every inner screen it goes straight to the Dojo menu (it used to do
+// nothing while Chord Dojo was already open).
+test.describe("the header name goes back to the Chord Dojo menu", () => {
+  for (const screen of screens) {
+    test(`${screen.name}`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await openDojo(page, "midi");
+      await screen.open(page);
+      await page.getByRole("button", { name: "Chord Dojo のメニューへ" }).click();
+      await expect(page.getByTestId("home-master")).toBeVisible();
+      await expect(back(page)).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Chord Dojo のメニューへ" })).toHaveCount(0);
     });
   }
 });

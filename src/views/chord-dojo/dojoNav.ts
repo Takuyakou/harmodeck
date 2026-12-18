@@ -25,16 +25,22 @@ export type DojoPlace=
  /** P19: the practice of one set of the voicing drill. */
  |{screen:'voicing-drill';setId:string}
  /** `from` is the list the practice was opened from; without it the practice belongs to today's plan. */
- |{screen:'practice';from?:DojoChoice};
+ |{screen:'practice';from?:DojoChoice}
+ /** v5.1: クイック練習 (コード即応 / 譜読み), opened from the home's two rows. */
+ |{screen:'quick';mode:'chord'|'read'};
 export interface DojoParent{place:DojoPlace;label:string}
 const HOME:DojoParent={place:{screen:'home'},label:HOME_BACK_LABEL};
 const HARMONY_LAB:DojoParent={place:{screen:'harmony-lab'},label:'和声ラボ'};
+/** v5.1: 登録した音 is opened from 自分の進行 now (the home has the quick practice in its place). */
+const choiceParent=(choice:DojoChoice):DojoParent=>choice==='voicing'?{place:{screen:'choose',choose:'saved-progressions'},label:CHOICE_NAMES['saved-progressions']}:HOME;
 export function parentOf(place:DojoPlace):DojoParent|undefined{
  switch(place.screen){
   case 'home':return undefined;
-  case 'choose':case 'master251':case 'ear':return HOME;
+  case 'choose':return choiceParent(place.choose);
+  case 'master251':case 'ear':case 'quick':return HOME;
   case 'harmony-lab':return HOME;
-  case 'harmony-lab-unit':case 'harmony-lab-cof':case 'harmony-lab-ten':case 'harmony-lab-loop':return HARMONY_LAB;
+  case 'harmony-lab-unit':return HARMONY_LAB;
+  case 'harmony-lab-cof':case 'harmony-lab-ten':case 'harmony-lab-loop':return HOME;
   case 'finish':return place.from?{place:{screen:'choose',choose:place.from},label:CHOICE_NAMES[place.from]}:HOME;
   case 'endless':case 'original':return {place:{screen:'choose',choose:'builtin-progressions'},label:CHOICE_NAMES['builtin-progressions']};
   case 'voicing-drill':return {place:{screen:'choose',choose:'voicing-drill'},label:CHOICE_NAMES['voicing-drill']};
@@ -53,6 +59,7 @@ export const placeKey=(place:DojoPlace,endlessId?:string)=>{
   case 'harmony-lab-ten':return `harmony-lab-ten:${place.key??''}`;
   case 'harmony-lab-loop':return `harmony-lab-loop:${place.key??''}`;
   case 'harmony-lab':return 'harmony-lab';
+  case 'quick':return `quick:${place.mode}`;
   default:return place.screen;
  }
 };

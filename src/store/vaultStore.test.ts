@@ -753,7 +753,6 @@ describe("vault store", () => {
   it.each([
     ["invalid-json", "recovery"],
     ["migration-recovery", "recovery"],
-    ["future-version", "readonly"],
   ] as const)("review #2 a failed import keeps the %s guard (%s) instead of opening the Vault for edits", async (kind, status) => {
     const repository = new FakeRepository();
     repository.loadError = new VaultRepositoryError(kind, "Synthetic load failure");
@@ -766,6 +765,24 @@ describe("vault store", () => {
     expect(store.getState().loadStatus).toBe(status);
     expect(store.getState().error).toBe(appCopy.ja.settingsUi.importFailed);
     expect(store.getState().createIdeaFromDraft({ title: "Must not save" })).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(repository.saved).toHaveLength(0);
+  });
+
+  // V5.0.1 review D5-H01: the future-version case used to be in the table above (a failed import keeps the guard).
+  // Import and restore are now refused before they start, so the newer Deck is never replaced from this version.
+  it("refuses import and restore while a newer-version Deck is open read-only", async () => {
+    const repository = new FakeRepository();
+    repository.loadError = new VaultRepositoryError("future-version", "Synthetic load failure");
+    const store = createVaultStore({ repository });
+    await store.getState().initialize();
+    expect(store.getState().loadStatus).toBe("readonly");
+
+    expect(await store.getState().importVault("C:/older.json", "replace")).toBe(false);
+    expect(repository.importedMode).toBeUndefined();
+    expect(store.getState().error).toContain("新しい版");
+    expect(await store.getState().restoreBackup("backup-1.json")).toBe(false);
+    expect(store.getState().loadStatus).toBe("readonly");
     await vi.advanceTimersByTimeAsync(500);
     expect(repository.saved).toHaveLength(0);
   });

@@ -33,7 +33,6 @@ for(const size of [{width:1440,height:900},{width:768,height:640}]){
     await page.setViewportSize(size);
     await page.addInitScript(()=>localStorage.setItem("loop-vault:app-skin:v1","paper"));
     await openDojo(page,"no-midi");
-    await page.getByTestId("home-harmony-lab").getByRole("button",{name:"和声ラボ",exact:true}).click();
     await page.getByTestId("harmony-lab-map-cof").click();
     const stage=page.getByTestId("harmony-lab-cof");
     const fingers=stage.locator(".hl-cof-finger");
@@ -73,5 +72,30 @@ for(const size of [{width:1440,height:900},{width:768,height:640}]){
     await expect(trigger).toBeFocused();
     await expect(stage.getByTestId("harmony-lab-cof-inputs")).toHaveText("入力 0 / 19");
     await info.attach("paper-circle-contrast",{body:JSON.stringify(measured),contentType:"application/json"});
+  });
+}
+
+for (const skin of ["moss", "mono", "rose"]) {
+  test("the circle centre and completed progress use " + skin, async ({page}) => {
+    await page.setViewportSize({width:1440,height:900});
+    await page.addInitScript(skin => localStorage.setItem("loop-vault:app-skin:v1", skin), skin);
+    await openDojo(page);
+    await page.getByTestId("harmony-lab-map-cof").click();
+    const circle = page.getByTestId("harmony-lab-cof");
+    await expect(page.locator("html")).toHaveAttribute("data-app-skin",skin);
+    const [bg, accent] = await circle.evaluate(el => {
+      const probe = document.createElement("div");
+      el.append(probe);
+      const values = ["--lv-bg", "--lv-accent"].map(token => {
+        probe.style.color = "var(" + token + ")";
+        return getComputedStyle(probe).color;
+      });
+      probe.remove();
+      return values;
+    });
+    await expect(circle.locator(".hl-wheel-ring-inner")).toHaveCSS("fill",bg!);
+    await circle.getByTestId("cof-partial-2").click();
+    await expect(circle.locator(".hl-cof-dots li[data-done] .hl-cof-dot-n")).toHaveCSS("color",accent!);
+    await expect(circle.getByTestId("cof-cards").locator(".hl-card")).toHaveCount(7);
   });
 }

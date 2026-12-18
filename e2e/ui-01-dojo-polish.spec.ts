@@ -92,17 +92,18 @@ for (const size of [{ width: 1280, height: 720 }, { width: 1440, height: 900 }, 
     await expect(page.getByTestId("harmony-lab-compare-open")).toBeFocused();
     await page.getByTestId("dojo-back").click();
     await expect(page.getByTestId("harmony-lab-map-resume")).toBeVisible();
-    const resume = await box(page, '[data-testid="harmony-lab-map-resume"]');
-    // V440-REL: V440-U2 §3.1 changed this on purpose: below 1680px the resume card is a band above the day cards,
-    // and the three day cards (5度圏・10トライアド・24調ループ) share one row at one width and one height.
     if (size.width < 1680) {
+      await page.getByTestId("dojo-back").click();
+      const pair = await box(page, ".dojo-home-learn-pair");
       const days = await Promise.all(["cof", "ten-triads", "loop24"].map((name) => box(page, `[data-testid="harmony-lab-map-${name}-card"]`)));
-      expect(resume.bottom, "the resume band sits above the day cards").toBeLessThanOrEqual(days[0]!.y + 1);
+      expect(pair.bottom, "the guide and lab sit above the day cards").toBeLessThanOrEqual(days[0]!.y + 1);
       for (const day of days.slice(1)) {
         expect(Math.abs(day.y - days[0]!.y), "the day cards share one row").toBeLessThanOrEqual(1);
         expect(Math.abs(day.height - days[0]!.height), "the day cards stand at one height").toBeLessThanOrEqual(1);
         expect(Math.abs(day.width - days[0]!.width), "the day cards stand at one width").toBeLessThanOrEqual(1);
       }
+      await page.getByTestId("home-harmony-lab-map").click();
+      await expect(page.getByTestId("harmony-lab-map-resume")).toBeVisible();
     }
     await page.screenshot({ path: `p89-generated/UI-01/map-${size.width}x${size.height}.png` });
   });

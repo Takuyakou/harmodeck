@@ -132,7 +132,7 @@ test("P23-65 Chord Dojo home and Bass Practice index stay centred (1920 & 1440) 
     await expect(bassHome.locator(".lv-bh-group").first()).toContainText("弾いて確かめる");
     await expect(bassHome.locator(".lv-bh-heading")).toHaveCount(0);
     await expect(bassHome.getByRole("heading", { name: "聴いてまねる", exact: true })).toHaveCount(0);
-    await expect(bassHome.locator(".lv-bh-index").filter({ hasText: "聴いてまねる" })).toHaveCount(4);
+    await expect(bassHome.locator(".lv-bh-grid .bass-description small")).toHaveCount(4);
     await expect(bassHome.getByRole("button", { name: "キー操作", exact: true })).toHaveCount(0);
     await expect(bassHome.locator(".lv-bh-help")).toHaveCount(0);
     await expect(page.getByTestId("bass-home-help")).toHaveCount(0);
@@ -167,7 +167,8 @@ test("P23-65 Chord Dojo home and Bass Practice index stay centred (1920 & 1440) 
   }
 
   // Chord Dojo practice screen keeps max-w-none.
-  await page.locator(".dojo-home-p20").getByRole("button", { name: /ガイド練習を始める/ }).first().click();
+  await page.locator('[data-focus-key="home:guide:open"]').click();
+  await expect(page.getByTestId("course-map")).toBeVisible();
   const wrapperClass = await page.locator("#main-content > div").getAttribute("class");
   expect(wrapperClass).toContain("max-w-none");
   const wrapperMaxWidth = await page.locator("#main-content > div").evaluate((el) => getComputedStyle(el).maxWidth);

@@ -34,9 +34,10 @@ for (const width of [768, 1440]) {
     await expect(edition).toContainText("HD–02");
     await toggle.click();
     await expect(edition).not.toContainText("HD–02");
+    await expect(page.locator(".daily-item .hl-print-disc")).toHaveCount(3);
     await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
     await expect(edition).toContainText("HD–06");
-    await expect(page.locator(".hl-warmup-card .hl-print-disc")).toHaveCount(3);
+    await expect(page.locator(".daily-item")).toHaveCount(0);
   });
 }
 
@@ -71,3 +72,55 @@ for (const width of [768, 1180, 1440]) {
     await expect.poll(geometry).toEqual(reference);
   });
 }
+
+test("Voicing Loop title stays put on the menu, in practice and on return", async ({page}) => {
+  await page.goto("/?p104=none&p528Direct=1&p12=no-midi");
+  await page.locator('[data-nav="capture"]').click();
+  await page.getByTestId("capture-input-mode").getByRole("button",{name:"テキスト",exact:true}).click();
+  await page.getByTestId("text-progression-name").fill("循環進行");
+  await page.getByTestId("text-progression-input").fill("| Dm7 | G7 | Cmaj7 | A7 |");
+  await page.getByTestId("text-progression-save").click();
+  await page.getByTestId("vault-preview").waitFor();
+  await page.locator('[data-nav="voicing-loop"]').click();
+  const title = page.locator(".lv-app-header-title");
+  const start = page.getByTestId("voicing-loop-preview-practice");
+  await start.waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [768,1280,1584]) {
+    await page.setViewportSize({width,height:width===768?640:900});
+    const box = await title.boundingBox();
+    await start.click();
+    await page.getByTestId("voicing-loop-workspace").waitFor();
+    const back = page.locator(".lv-app-header-home");
+    await back.hover();
+    await expect.poll(() => title.boundingBox()).toEqual(box);
+    await expect(back.locator(".lv-app-header-home-chevron")).toBeInViewport();
+    await back.click();
+    await start.waitFor();
+    await expect.poll(() => title.boundingBox()).toEqual(box);
+  }
+});
+
+test("vinyl sweeps from the needle once and leaves the slow trace running", async ({page}) => {
+  await page.goto("/?p104=vault&motion=1");
+  const record = page.locator(".lv-home-loop-record");
+  await record.click();
+  const states = await record.evaluate(async root => {
+    const samples: number[][] = [];
+    const start = performance.now();
+    while (performance.now() - start < 3200) {
+      await new Promise(requestAnimationFrame);
+      const sweep = root.querySelector<SVGGElement>(".lv-home-vinyl-sweep");
+      const trace = root.querySelector<SVGGElement>(".lv-home-vinyl-trace");
+      if (!sweep?.style.opacity || !trace) continue;
+      samples.push([Number(sweep.style.opacity), parseFloat(sweep.style.strokeDashoffset), parseFloat(trace.style.strokeDashoffset)]);
+      if (samples.some(s => s[0]! > .3) && samples.at(-1)![0] === 0) break;
+    }
+    return samples;
+  });
+  expect(states.some(([alpha,offset,trace]) => alpha! > .3 && offset! < 0 && offset! > trace!)).toBe(true);
+  expect(states.at(-1)![0]).toBe(0);
+  await page.emulateMedia({ reducedMotion:"reduce" });
+  await expect(record.locator(".lv-home-vinyl-sweep")).toBeHidden();
+  await record.click();
+});

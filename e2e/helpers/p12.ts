@@ -1,7 +1,7 @@
 import {expect,type Page} from '@playwright/test';
 import {emptyStore} from '../../src/domain/chordDojo/store';
 export interface MidiControl {connect:()=>Promise<void>;emit:(notes:number[],on?:boolean,spread?:number)=>void;disconnect:()=>Promise<void>;plug:()=>Promise<void>;unplug:()=>Promise<void>;pedal:(down:boolean)=>void;}
-export async function openDojo(page:Page,mode='midi'){await expect.poll(async () => { try { await page.goto('/?p12='+mode); return true; } catch { console.log('GOTO-RETRY /?p12='+mode); return false; } }, { timeout: 30_000, message: 'the preview server is reachable' }).toBe(true);await page.locator('[data-nav="chord-dojo"]').click();await expect(page.getByTestId('dojo-home')).toBeVisible();if(mode==='midi')await page.evaluate(async()=>{await (window as typeof window&{__p12Midi:MidiControl}).__p12Midi.connect();});}
+export async function openDojo(page:Page,mode='midi',deck?:'theme'){await expect.poll(async () => { try { await page.goto('/?p12='+mode+(deck ? '&p104='+deck : '')); return true; } catch { console.log('GOTO-RETRY /?p12='+mode); return false; } }, { timeout: 30_000, message: 'the preview server is reachable' }).toBe(true);if(deck)await waitForP104Fixture(page);await page.locator('[data-nav="chord-dojo"]').click();await expect(page.getByTestId('dojo-home')).toBeVisible();if(mode==='midi')await page.evaluate(async()=>{await (window as typeof window&{__p12Midi:MidiControl}).__p12Midi.connect();});}
 export async function play(page:Page,notes:number[],spread=30){await page.evaluate(({notes,spread})=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.emit(notes,true,spread),{notes,spread});await expect(page.locator('.dojo-result')).toContainText('合いました');await page.evaluate(notes=>(window as typeof window&{__p12Midi:MidiControl}).__p12Midi.emit(notes,false),notes);}
 export async function next(page:Page){await page.getByRole('button',{name:'次へ（Enter）',exact:true}).click();}
 export async function seed(page:Page,file:ReturnType<typeof emptyStore>){await page.addInitScript(file=>localStorage.setItem('loop-vault:chord-dojo-txt-jazz-v1:data',JSON.stringify(file)),file);}
@@ -22,3 +22,5 @@ export async function selectDojoCategory(page: Page, category: DojoCatalogueCate
   await button.click();
   await expect(button).toHaveAttribute("aria-pressed", "true");
 }
+/** v5.1: 登録した音 left the Dojo home; it opens from 自分の進行 (button next to the heading). */
+export async function openRegistered(page:Page){await page.getByTestId('home-saved').getByRole('button',{name:'自分の進行'}).click();await page.getByTestId('saved-open-registered').click();await expect(page.getByRole('heading',{name:'登録した音',exact:true})).toBeVisible();}

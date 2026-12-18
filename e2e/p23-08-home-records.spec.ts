@@ -130,7 +130,8 @@ test("T14: opening one of 自分の進行 in the Chord Dojo records it once with
   await page.locator('[data-nav="chord-dojo"]').click();
   await expect(page.getByTestId("dojo-home")).toBeVisible();
   await page.getByRole("button", { name: "自分の進行", exact: true }).click();
-  await page.locator(".dojo-list .dojo-card").first().getByRole("button", { name: "全体を練習する" }).click();
+  await page.locator(".dojo-list .dojo-card").first().locator("h2 button").click(); // v5.1: the row chooses; the detail starts
+  await page.getByTestId("dojo-saved-detail").getByRole("button", { name: "全体を練習する" }).click();
   const reveal = page.getByRole("button", { name: "答えを見る（Space）" });
   if (await reveal.count()) await reveal.click();
   await page.getByRole("button", { name: /弾けた/ }).click();

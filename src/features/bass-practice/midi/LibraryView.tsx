@@ -1,3 +1,4 @@
+import bassSleeve from "../../../components/sleeves/bass.svg";
 import { Search, X } from "lucide-react";
 import { noteName } from "./noteName";
 
@@ -10,7 +11,7 @@ import { inspectMidiBass, buildMidiBassSong, type MidiBassImport } from "./impor
 import { createMidiBassLibraryRepository } from "./library";
 import { bestMidiBassAttempt, type MidiBassLibrary, type MidiBassSong } from "./model";
 import type { DegreeUiSettings } from "../ui/BassPracticeView";
-import { BassSleeve } from "../ui/BassPracticeHome";
+import { AlbumCover } from "../ui/BassPracticeHome";
 import { MidiBassPractice } from "./PracticeView";
 function MidiBassSongArt({ song }: { readonly song: MidiBassSong }) {
   const notes = song.bass.slice(0, 80);
@@ -29,7 +30,11 @@ function MidiBassSongArt({ song }: { readonly song: MidiBassSong }) {
   </span>;
 }
 
-export function MidiBassLibraryView({instrument}:{instrument:DegreeUiSettings}) {
+type Dropped = { name: string; input: MidiBassImport };
+export function MidiBassLibraryView({instrument, active=true, dropped, clearDrop, lockDrop, resumeSong, didResume}:{
+  resumeSong?:string; didResume?:(id:undefined)=>void;
+  instrument:DegreeUiSettings; active?:boolean; dropped?:Dropped; clearDrop?:()=>void; lockDrop?:(v:boolean)=>void;
+}) {
   const repository=useMemo(createMidiBassLibraryRepository,[]);
   const saving=useRef(false);const importButton=useRef<HTMLButtonElement>(null);
   const limit = 200;
@@ -40,12 +45,24 @@ export function MidiBassLibraryView({instrument}:{instrument:DegreeUiSettings}) 
   useEffect(()=>{let live=true;repository.load().then(f=>{if(live){setLibrary(f);setError(repository.recoveryNotice);}}).catch(()=>{if(live)setError("ライブラリを読み込めませんでした。元データを保持しているため、この画面では保存しません。");});return()=>{live=false;stopPreview();};},[repository]);
   const save=async(next:MidiBassLibrary)=>{if(saving.current)throw new Error("保存中です");saving.current=true;setBusy(true);try{const result=await repository.save(next);setLibrary(result);return result;}catch{setError("保存できませんでした。前のライブラリを保持しています。");throw new Error("保存できませんでした");}finally{saving.current=false;setBusy(false);}};
   const replaceSong=async(song:MidiBassSong)=>{if(library)await save({...library,songs:library.songs.map(s=>s.id===song.id?song:s)});};
+  const [highlight,setHighlight] = useState<string>();
+  useEffect(()=>{
+    if (!active) { stopPreview(); return; }
+    if (resumeSong && library) {
+      if (library.songs.some(s=>s.id===resumeSong)) setSelected(resumeSong);
+      didResume?.(undefined);
+    }
+  },[active, resumeSong, library, didResume]);
   const song=library?.songs.find(s=>s.id===selected);
   const deleteSong = library?.songs.find((entry) => entry.id === deleteSongId);
   const confirmDeleteSong = async () => {
     if (!library || !deleteSong || saving.current) return;
     try {
       await save({ ...library, songs: library.songs.filter((entry) => entry.id !== deleteSong.id) });
+      if (library.songs.length === 1) {
+        setSearch("");
+        setFavorites(false);
+      }
       // The operation trigger belongs to the removed row. Move focus to the remaining library controls.
       requestAnimationFrame(() => importButton.current?.focus());
     } catch { /* save already shows the failure and retains the prior library */ }
@@ -56,31 +73,72 @@ export function MidiBassLibraryView({instrument}:{instrument:DegreeUiSettings}) 
   const shownSongs = library?.songs.filter((song) => (!favorites || song.favorite) && song.title.includes(search))
     .sort((a, b) => Number(b.favorite) - Number(a.favorite) || (b.lastPracticedAt ?? b.createdAt).localeCompare(a.lastPracticedAt ?? a.createdAt)) ?? [];
 
-  if(song&&library)return <MidiBassPractice song={song} settings={library.settings} instrument={instrument} onBack={()=>setSelected(undefined)} onSongChange={replaceSong} onSettingsChange={async(settings)=>{await save({...library,settings});}} />;
+  const focus = shownSongs.find(s=>s.id===highlight) ?? shownSongs[0];
+  const preview = (entry:MidiBassSong) => void previewMidiNotes(entry.bass.slice(0,32)
+    .map(note=>({...note,pitch:note.pitch+entry.transposeOctaves*12})),entry.bpm,"freepats-finger-bass");
+  const [recording, setRecording] = useState(false);
+  useEffect(() => {
+    lockDrop?.(busy || recording || importing || !!deleteSong || atLimit || !!menuSong);
+    return () => lockDrop?.(false);
+  }, [busy, recording, importing, deleteSong, atLimit, menuSong, lockDrop]);
+  useEffect(() => {
+    if (!dropped) return;
+    stopPreview();
+    if (atLimit || error && !library) {
+      setError(atLimit ? "曲が上限に達しています。空きを作ってからお試しください。" : error);
+      clearDrop?.();
+    }
+  }, [dropped, atLimit, error, library, clearDrop]);
+  const dialog = (importing || dropped) && library && !atLimit && active ?
+    <MidiBassImportDialog dropped={dropped} stringCount={instrument.stringCount} busy={busy}
+      onCancel={()=>{stopPreview();clearDrop?.();setImporting(false);requestAnimationFrame(()=>importButton.current?.focus());}}
+      onSave={async s=>{await save({...library,songs:[...library.songs,s]});stopPreview();clearDrop?.();setImporting(false);setSelected(s.id);}} /> : null;
+  if(song&&library)return <>{dialog}<MidiBassPractice key={song.id} active={active && !dialog} onRecording={setRecording} song={song} settings={library.settings} instrument={instrument} onBack={()=>setSelected(undefined)} onSongChange={replaceSong} onSettingsChange={async(settings)=>{await save({...library,settings});}} /></>;
+  if (library && count === 0) return (
+    <div className="bs-empty-library" data-testid="midi-bass-library">
+      {error && <p role="alert">{error}</p>}
+      <section className="bs-empty">
+        <div className="bs-sleeve" aria-hidden="true">
+          <div className="hd-disc"><i /></div>
+          <img src={bassSleeve} alt="" draggable={false} />
+        </div>
+        <div className="bs-empty-copy">
+          <span aria-hidden="true">BASSLINES&emsp;/&emsp;SIDE A</span>
+          <h2>MIDI のベースライン</h2>
+          <p>お手本を聴いて、ベースで弾く。<br />録音した演奏を、ひと音ずつ確かめられます。</p>
+          <Button variant="secondary" ref={importButton} disabled={busy} onClick={() => setImporting(true)}>
+            ＋ MIDI を読み込む
+          </Button>
+          <small>この画面にファイルをドロップしても読み込めます</small>
+        </div>
+      </section>
+      {dialog}
+    </div>
+  );
   return <div className="h-full space-y-4 overflow-y-auto" data-testid="midi-bass-library">
     <div className="bass-echo-task bass-library-heading flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">MIDI のベースライン</h2><p className="text-sm text-[var(--lv-text-secondary)]">MIDIのお手本を聴いて、ベースで弾いた録音を1音ずつ確かめます。</p></div><Button variant="secondary" disabled={!library||busy||atLimit} ref={importButton} onClick={()=>setImporting(true)}>＋ MIDI を読み込む</Button></div>
     {error?<p role="alert">{error}</p>:null}
     {atLimit ? <p role="status">曲は {count} / {limit} 件です。新しく読み込むには、使わない曲を削除してください。残した録音は消えません。</p> : null}
     <div className="flex flex-wrap gap-3"><div className="bass-search"><Search size={16} aria-hidden="true" /><input className="bass-input" aria-label="曲名で探す" placeholder="曲名で探す" value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off" /></div><SegmentedControl className="bass-library-filter" label="一覧の表示" value={favorites?"favorites":"all"} options={[{value:"all",label:`すべて（${library?.songs.length??0}）`},{value:"favorites",label:`★ お気に入り（${library?.songs.filter(s=>s.favorite).length??0}）`}]} onChange={v=>setFavorites(v==="favorites")} /></div>
-    {!library ? (error ? null : <p role="status">ライブラリを読み込んでいます</p>) : !library.songs.length ?<p>まだ MIDI がありません。『＋ MIDI を読み込む』から、ベースの入った MIDI を選んでください。ベースだけの MIDI でも、コードやメロディ入りでも読めます。</p>:null}
+    {!library && !error && <p role="status">ライブラリを読み込んでいます</p>}
     {library && library.songs.length > 0 && shownSongs.length === 0 ? <p role="status">一致する曲はありません。</p> : null}
-    <div className="bass-library-grid bass-song-list">{shownSongs.map((entry) => {
+    <div className="bs-collection"><div className="bass-library-grid bass-song-list">{shownSongs.map((entry) => {
       const best = bestMidiBassAttempt(entry);
       const open = () => { stopPreview(); setSelected(entry.id); };
-      return <article className="bass-song" data-testid="midi-bass-song" key={entry.id}>
-        <BassSleeve mode="midi" songId={entry.id} />
+      return <article className="bass-song" data-testid="midi-bass-song" key={entry.id}
+        data-selected={entry.id===focus?.id} onFocus={()=>setHighlight(entry.id)} onClick={()=>setHighlight(entry.id)}>
+        <AlbumCover id={entry.id} />
         <div className="bass-song-info">
           <button type="button" className="bass-song-title" onClick={open}>{entry.title}</button>
           <p>{Math.ceil(entry.lengthBeats / 4)} 小節 · {entry.bpm} BPM · 4/4 · 最後の練習：{entry.lastPracticedAt ? new Date(entry.lastPracticedAt).toLocaleDateString("ja-JP") : "—"}</p>
-          <p>いちばん良かった：{best ? `${best.window.startBar}〜${best.window.startBar + best.window.bars - 1}小節 ${best.counts.correct}/${best.counts.total} 合いました` : "まだ記録がありません"}</p>
+          <p className="bs-best">いちばん良かった：{best ? `${best.window.startBar}〜${best.window.startBar + best.window.bars - 1}小節 ${best.counts.correct}/${best.counts.total} 合いました` : "まだ記録がありません"}</p>
         </div>
-        <MidiBassSongArt song={entry} />
+
         <div className="bass-song-actions">
           <IconButton label={`${entry.title} お気に入り`} aria-pressed={entry.favorite} disabled={busy} size="sm"
             onClick={() => void replaceSong({ ...entry, favorite: !entry.favorite }).catch(() => undefined)}>{entry.favorite ? "★" : "☆"}</IconButton>
           <Button variant="secondary" size="sm" onClick={open}>練習する</Button>
-          <IconButton label={`${entry.title} を試聴`} size="sm" onClick={() => void previewMidiNotes(entry.bass.slice(0, 32)
-            .map((note) => ({ ...note, pitch: note.pitch + entry.transposeOctaves * 12 })), entry.bpm, "freepats-finger-bass")}>▶</IconButton>
+          <IconButton label={`${entry.title} を試聴`} size="sm" onClick={() => preview(entry)}>▶</IconButton>
           <Popover className="bass-midi-rename-menu" label={`${entry.title} 操作`} open={menuSong === entry.id}
             onOpenChange={(open) => setMenuSong((current) => open ? entry.id : current === entry.id ? undefined : current)}
             trigger={(props) => <IconButton {...props} label={`${entry.title} 操作`} size="sm">⋯</IconButton>}>
@@ -102,14 +160,25 @@ export function MidiBassLibraryView({instrument}:{instrument:DegreeUiSettings}) 
         </div>
       </article>;
     })}</div>
+    {focus && <aside className="bs-details">
+      <AlbumCover id={focus.id}/>
+      <small>BASSLINES&emsp;/&emsp;{String(shownSongs.indexOf(focus)+1).padStart(2,"0")}</small>
+      <h2>{focus.title}</h2>
+      <p>{Math.round(focus.bpm)} BPM&emsp;·&emsp;{Math.ceil(focus.lengthBeats/4)} 小節{focus.drums?.length ? "　·　ドラムあり" : ""}</p>
+      <MidiBassSongArt song={focus}/>
+      {focus.attempts[0] && <p>前回&emsp;{focus.attempts[0].window.startBar} 小節から</p>}
+      <div><Button size="sm" onClick={()=>preview(focus)}>試聴</Button>
+        <Button size="sm" onClick={()=>{stopPreview();setSelected(focus.id);}}>{focus.attempts.length?"続きから弾く":"練習を始める"}</Button></div>
+    </aside>}</div>
     <ConfirmDialog open={deleteSong !== undefined} title="曲を削除" tone="danger"
       description={deleteSong ? `「${deleteSong.title}」の曲と判定記録を削除します。残した録音は削除しません。` : ""}
       cancelLabel="取り消す" confirmLabel="削除" busy={busy}
       onCancel={() => setDeleteSongId(undefined)} onConfirm={() => void confirmDeleteSong()} />
-    {importing&&library?<MidiBassImportDialog stringCount={instrument.stringCount} busy={busy} onCancel={()=>{stopPreview();setImporting(false);requestAnimationFrame(()=>importButton.current?.focus());}} onSave={async s=>{await save({...library,songs:[...library.songs,s]});setImporting(false);setSelected(s.id);}} />:null}
+    {dialog}
   </div>;
 }
-function MidiBassImportDialog({ stringCount, busy, onCancel, onSave }: {
+function MidiBassImportDialog({ stringCount, busy, onCancel, onSave, dropped }: {
+  dropped?: Dropped;
   stringCount: 4 | 5; busy: boolean; onCancel: () => void; onSave: (song: MidiBassSong) => Promise<void>;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
@@ -127,6 +196,17 @@ function MidiBassImportDialog({ stringCount, busy, onCancel, onSave }: {
 
   useEffect(() => () => { readGeneration.current += 1; }, []);
 
+  function accept(name: string, data: MidiBassImport) {
+    const track = data.tracks.find(option => option.index === data.selectedBass);
+    setInput(data);
+    setFileName(name);
+    setTitle(name.replace(/\.midi?$/i, ""));
+    setAccompaniment(data.tracks.filter(option => option.index !== data.selectedBass && ["和音", "メロディ", "ドラム"].includes(option.role)).map(option => option.index));
+    setBass(data.selectedBass);
+    setTranspose(track && track.min < lowLimit ? 1 : 0);
+  }
+  useEffect(() => { if (dropped) accept(dropped.name, dropped.input); }, [dropped]);
+
   const readFile = async (file: File) => {
     const generation = ++readGeneration.current;
     stopPreview();
@@ -138,13 +218,7 @@ function MidiBassImportDialog({ stringCount, busy, onCancel, onSave }: {
       if (file.size > 2 * 1024 * 1024) throw new Error("MIDI は2MBまで読み込めます。");
       const bytes = await file.arrayBuffer();
       if (readGeneration.current !== generation) return;
-      const data = inspectMidiBass(new Uint8Array(bytes));
-      const track = data.tracks.find((option) => option.index === data.selectedBass);
-      setInput(data);
-      setTitle(file.name.replace(/\.midi?$/i, ""));
-      setAccompaniment(data.tracks.filter((option) => option.index !== data.selectedBass && ["和音", "メロディ"].includes(option.role)).map((option) => option.index));
-      setBass(data.selectedBass);
-      setTranspose(track && track.min < lowLimit ? 1 : 0);
+      accept(file.name, inspectMidiBass(new Uint8Array(bytes)));
     } catch (caught) {
       if (readGeneration.current === generation) setError(caught instanceof Error ? caught.message : "MIDIを読み込めませんでした。");
     } finally {
@@ -209,7 +283,7 @@ function MidiBassImportDialog({ stringCount, busy, onCancel, onSave }: {
                 <td><input type="radio" name="bass-track" aria-label={`ベース ${option.label}`} disabled={busy || option.drum}
                   checked={bass === option.index} onChange={() => chooseBass(option.index)} /></td>
                 <td><input type="checkbox" aria-label={`伴奏 ${option.label}`} className="bass-import-accompaniment"
-                  disabled={busy || option.drum || bass === option.index} checked={accompaniment.includes(option.index)}
+                  disabled={busy || bass === option.index} checked={accompaniment.includes(option.index)}
                   onChange={(event) => setAccompaniment((current) => event.target.checked ? [...current, option.index] : current.filter((index) => index !== option.index))} /></td>
                 <th scope="row">{option.index + 1} · {option.label}</th>
                 <td>{option.count} · {noteName(option.min)}〜{noteName(option.max)}</td>

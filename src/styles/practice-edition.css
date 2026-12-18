@@ -24,7 +24,7 @@
 :root .dojo .dojo-home-p20 article.dojo-home-p20-card:is(:hover,:focus-within) .dojo-card-primary {
   color:var(--lv-accent); transform:none;
 }
-:root .dojo .dojo-home-p20 article.dojo-home-p20-card :is(.dojo-home-p20-row,.master251-continue) {
+:root .dojo .dojo-home-p20 article.dojo-home-p20-card :is(.master251-continue) {
   border:none; box-shadow:none; background:none; padding-inline:0; color:var(--lv-text-secondary);
   text-decoration:none; cursor:inherit;
 }
@@ -39,12 +39,6 @@
 @media (min-width:1031px) {
   :root .dojo .dojo-home-p20 .dojo-home-p20-main > article.dojo-home-p20-card {
     padding-block:14px; row-gap:4px;
-  }
-  :root .dojo .dojo-home-p20 .dojo-home-p20-main .dojo-home-p20-rows {
-    padding-top:8px; column-gap:16px; align-items:end;
-  }
-  :root .dojo .dojo-home-p20 .dojo-home-p20-main .dojo-home-p20-row {
-    align-items:baseline; row-gap:5px;
   }
   :root .dojo .dojo-home-p20 .dojo-home-p20-stat b { font-variant-numeric:tabular-nums; }
 }

@@ -81,7 +81,7 @@ function CaptureAlbum() {
           <text x="19" y="44" fontFamily="Fraunces, serif" fontSize="34" fontWeight="700">Intake</text>
           <path d="M20 57H300" stroke="#33262c" strokeOpacity=".8" />
           {[0, 1, 2].map(column => (
-            <g key={column} transform={`translate(${23 + column * 93} 0)`} fill={column === 1 ? "#33262c" : "#f5ede2"}>
+            <g key={column} transform={`translate(${23 + column * 93} 0)`} fill={column === 1 ? "#33262c" : "var(--ce-stripe, #f5ede2)"}>
               {Array.from({ length: 7 }, (_, stripe) => (
                 <path key={stripe} transform={`translate(${stripe * 8} 0)`}
                   d={`M0 ${272 - column * 30} V${164 - column * 19} q0 -36 46 -45 v47 q-40 10 -40 39 V${272 - column * 30}Z`} />

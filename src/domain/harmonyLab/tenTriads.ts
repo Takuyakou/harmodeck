@@ -191,8 +191,22 @@ export function createTenTriadSession(options: TenTriadSessionOptions): TenTriad
   };
 }
 
-function guideAnchors(key: HarmonyKey): { lh: number; rh: number } {
-  return { lh: 48 + key, rh: 60 + key };
+/** Until both tonics arrive the first one can belong to either hand. */
+function guideAnchors({ key, hand, lhAnchor, rhAnchor }: TenTriadSession) {
+  const pending = hand === "both" && rhAnchor === undefined;
+  return {
+    lh: (pending ? undefined : lhAnchor) ?? (hand === "both" ? 36 : 48) + key,
+    rh: rhAnchor ?? 60 + key,
+  };
+}
+
+export function tenTriadGuideNotes(session: TenTriadSession, card = session.triadIndex) {
+  const { lh, rh } = guideAnchors(session);
+  const { intervals } = TEN_TRIADS[card]!;
+  return {
+    leftNotes: intervals.map(offset => lh + offset),
+    rightNotes: intervals.map(offset => rh + offset),
+  };
 }
 
 /** The MIDI notes of the current step, for each hand the session is showing. */
@@ -200,21 +214,21 @@ export function tenTriadExpected(session: TenTriadSession): { readonly lh: numbe
   const definition = TEN_TRIADS[session.triadIndex]!;
   const step = session.mode === "chord" ? -1 : tenTriadArpeggioIndices(session.repeats)[session.stepIndex] ?? 0;
   const offset = step < 0 ? 0 : definition.intervals[step]!;
-  const guide = guideAnchors(session.key);
+  const guide = guideAnchors(session);
   return {
-    lh: (session.lhAnchor ?? guide.lh) + offset,
-    rh: (session.rhAnchor ?? guide.rh) + offset,
+    lh: guide.lh + offset,
+    rh: guide.rh + offset,
   };
 }
 
 export function tenTriadCurrentNotes(session: TenTriadSession): readonly number[] {
-  const expected = tenTriadExpected(session);
-  const definition = TEN_TRIADS[session.triadIndex]!;
   if (session.mode === "chord") {
-    const lh = session.hand === "right" ? [] : definition.intervals.map((interval) => (session.lhAnchor ?? 48 + session.key) + interval);
-    const rh = session.hand === "left" ? [] : definition.intervals.map((interval) => (session.rhAnchor ?? 60 + session.key) + interval);
-    return [...new Set([...lh, ...rh])];
+    const { leftNotes, rightNotes } = tenTriadGuideNotes(session);
+    if (session.hand === "left") return leftNotes;
+    if (session.hand === "right") return rightNotes;
+    return [...new Set([...leftNotes, ...rightNotes])];
   }
+  const expected = tenTriadExpected(session);
   if (session.hand === "left") return [expected.lh];
   if (session.hand === "right") return [expected.rh];
   return [expected.lh, expected.rh];

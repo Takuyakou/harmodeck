@@ -22,9 +22,8 @@ const UNIT4 = UNITS[3]!;
 const UNIT5 = UNITS[4]!;
 
 async function shot(page: Page, name: string, size: readonly [number, number]): Promise<void> {
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(250);
-  await page.screenshot({ path: `${SHOTS}/${name}-${size[0]}x${size[1]}.png` });
+  // Take the same report shot after finite transitions, without a fixed sleep.
+  await page.screenshot({ animations: "disabled", path: `${SHOTS}/${name}-${size[0]}x${size[1]}.png` });
 }
 
 const readyRecord = (keys: readonly [number, number], delayKey: number) => record({

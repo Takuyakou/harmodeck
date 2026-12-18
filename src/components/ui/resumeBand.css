@@ -7,11 +7,11 @@
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  height: 56px;
-  padding: 0 12px 0 18px;
+  height: 48px;
+  padding: 0 12px;
   overflow: hidden;
   border: 1px solid var(--lv-border);
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--lv-surface);
   transition: background-color 140ms var(--lv-ease-out), border-color 140ms var(--lv-ease-out);
 }
@@ -27,12 +27,12 @@
 .lv-resume-band-mark {
   display: grid;
   flex: none;
-  width: 34px;
-  height: 34px;
+  width: 19px;
+  height: 30px;
   place-items: center;
   box-sizing: border-box;
   border-radius: 50%;
-  background: var(--lv-accent-soft);
+  background: transparent;
   color: var(--lv-accent);
   font-size: 12px;
   font-weight: 800;
@@ -42,7 +42,7 @@
 /* V401-01: the main part keeps a floor so 「続きから」 and the title never collapse under the tags and the Enter. */
 .lv-resume-band-main {
   display: flex;
-  flex: 1 1 150px;
+  flex: 0 1 auto;
   min-width: 110px;
   align-items: baseline;
   gap: 12px;
@@ -60,7 +60,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--lv-text);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 22px;
   text-overflow: ellipsis;
@@ -79,11 +79,9 @@
   box-sizing: border-box;
   min-width: 0;
   max-width: 100%;
-  height: 24px;
-  padding: 0 10px;
+  padding: 0;
   overflow: hidden;
-  border: 1px solid var(--lv-border);
-  border-radius: 12px;
+
   color: var(--lv-text-secondary);
   font-size: 11.5px;
   line-height: 22px;
@@ -93,7 +91,7 @@
 .lv-resume-band-rule {
   flex: none;
   width: 1px;
-  height: 28px;
+  height: 16px;
   background: var(--lv-border);
 }
 .lv-resume-band-when {
@@ -114,15 +112,17 @@
   flex: none;
   color: var(--lv-warning, #f2c66d);
 }
+.lv-resume-band-mark[data-art] { width:30px; border-radius:3px }
 .lv-resume-band-action {
+  margin-inline-start:auto;
   display: flex;
   flex: none;
   align-items: center;
 }
-/* 「続ける」: 36px, 13px bold, the Enter key a little apart (Resume.dc.html). */
+/* 「続ける」: 32px, 13px bold, the Enter key a little apart (Resume.dc.html). */
 .lv-resume-band-action button.lv-resume-go.lv-resume-go {
-  height: 36px;
-  min-height: 36px;
+  height: 32px;
+  min-height: 32px;
   padding: 0 16px;
   font-size: 13px;
   font-weight: 700;
@@ -136,7 +136,7 @@
 
 @media (max-width: 920px) {
   .lv-resume-band { gap: 8px; padding-inline: 10px; }
-  .lv-resume-band-main { flex-direction: column; gap: 0; align-items: stretch; }
+  .lv-resume-band-main { gap: 8px; }
   .lv-resume-band:not(.lv-resume-band-cd) .lv-resume-band-tags { max-width: 27%; }
   .lv-resume-band:not(.lv-resume-band-cd) .lv-resume-band-when { max-width: 20%; }
 }

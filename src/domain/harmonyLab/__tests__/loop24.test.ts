@@ -49,6 +49,16 @@ describe("V440-U2 the 24-key loop", () => {
     expect(session.repeats).toBe(1);
   });
 
+  it("judges one hand on the octave it anchored, the notes its guide shows (V5.0.1 review D4-H02)", () => {
+    let session = createLoop24Session({ keyIndex: 0, mode: "learn", hand: "right", sessionId: "c" });
+    const offsets = [...LOOP24_MAJOR_OFFSETS.flat()];
+    session = judgeLoop24NoteOn(session, 72 + offsets[0]!).session;
+    expect(session.anchorMidi).toBe(72);
+    const guided = judgeLoop24NoteOn(session, 72 + offsets[1]!);
+    expect(guided.result).toBe("pass");
+    expect(judgeLoop24NoteOn(guided.session, 60 + offsets[2]!).result).toBe("wrong");
+  });
+
   it("moves to the next key after 32 notes in loop mode and keeps a wrong note from stopping the clear", () => {
     let session = createLoop24Session({ keyIndex: 0, mode: "loop", hand: "both", sessionId: "b" });
     session = judgeLoop24NoteOn(session, 48).session;

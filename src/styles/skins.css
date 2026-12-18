@@ -1,4 +1,9 @@
 /* The adopted palettes. Piano black/white notes and the left/right hand tokens are independent. */
+:root[data-app-skin="moss"] {
+  --lv-library-panel: #222926;
+  --lv-library-selection: #28312b;
+}
+
 :root[data-app-skin="mono"] {
   --lv-bg: #1d1c1f;
   --lv-text: #f4f0eb;
@@ -89,6 +94,8 @@
 }
 
 :root:is([data-app-skin="mono"], [data-app-skin="rose"]) {
+  --lv-library-panel: color-mix(in srgb, var(--lv-bg) 95%, var(--lv-text));
+  --lv-library-selection: var(--lv-accent-soft);
   --lv-focus: var(--lv-accent);
   --lv-text-muted: var(--lv-text-secondary);
   --lv-border-strong: color-mix(in srgb, var(--lv-text-secondary) 52%, var(--lv-bg));

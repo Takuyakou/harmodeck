@@ -9,13 +9,9 @@ import { practiceFromVault } from "./helpers/practice";
  */
 const SIZES = [[1280, 720], [1440, 900]] as const;
 
-const settle = (page: Page) => page.evaluate(() => Promise.all((document.getElementById("main-content")?.getAnimations() ?? [])
-  .map((animation) => animation.finished.catch(() => undefined))));
-
 async function shot(page: Page, name: string, width: number, height: number) {
-  await settle(page);
-  await page.waitForTimeout(200);
-  await page.screenshot({ path: `p89-generated/V411-02/${name}-${width}x${height}.png` });
+  // Take the same report shot after finite transitions, without a fixed sleep.
+  await page.screenshot({ animations: "disabled", path: `p89-generated/V411-02/${name}-${width}x${height}.png` });
 }
 
 /** The header's 曲 {songBpm} chip, with its words out. */

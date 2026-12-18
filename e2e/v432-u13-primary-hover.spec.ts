@@ -77,6 +77,7 @@ test("U13 capture, home, Vault, Voicing Loop and the confirm window: outlined bu
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
   await loadMidiForPreAnalysis(page, createMidiFixture({ voiceCount: 3 }), "u13.mid");
+  await expect(page.locator(".hd-intake.visible")).toHaveCount(0);
   await sweep(page, "capture");
   await analyzeCurrentMidi(page);
   await chooseFirstCandidate(page);
@@ -135,8 +136,6 @@ test("U13 Chord Dojo home, the guide map (teal and amber), Harmony Lab and Custo
   await page.mouse.move(1, 1);
 
   await openDojo(page, "no-midi");
-  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
-  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
   // V440-REL: V440-U2 §3.3 changed this on purpose: the 今日の1キー button is gone and the whole 5度圏 day card is the
   // button. On hover it lightens to --lv-well-hover and draws a 1px inner line in its own colour; its border stays.
   const cof = page.getByTestId("harmony-lab-map-cof");
@@ -149,6 +148,8 @@ test("U13 Chord Dojo home, the guide map (teal and amber), Harmony Lab and Custo
   expect(hovered.size).toBe(resting.size);
   expect(hovered.bg).not.toBe("rgba(0, 0, 0, 0)");
   expect(hovered.border).not.toBe(resting.border);
+  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
+  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
   // The filled 「始める」 of 今日の復習 only shows with due units: the same markup for a look test.
   await page.getByTestId("harmony-lab-map").evaluate((map) => {
     const row = document.createElement("div");
@@ -201,7 +202,6 @@ test("U13 Bass Practice: the 続ける button keeps a Moss frame; the stage's ou
 for (const kind of ["tt", "lp"]) {
   test("U13 " + kind + " model button stays above the keyboard and uses the shared hover", async ({ page }) => {
     await openDojo(page);
-    await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
     await openHarmonyWarmupProgress(page, kind === "tt" ? "tt" : "lp");
     await page.getByTestId(kind === "tt" ? "map-tt-key-0" : "map-lp-pair-0").click();
     const button = page.locator("." + kind + "-keyboard-head .hl-model");

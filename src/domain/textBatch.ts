@@ -2,6 +2,7 @@ import { extendedTextSaveData, type TextSaveVoicings } from "./extendedTextSave"
 import { textAttackPlacements } from "./textAttackSplits";
 import { inferImportKey } from "./importKeyResolution";
 import { readSettingLine, rechordAliasesWide } from "./textNormalize";
+import { EXTENDED_TEXT_LIMITS } from "./extendedTextBudgets";
 import {
   asExtendedTextResult,
   parseUnifiedText,
@@ -559,7 +560,10 @@ export function parseTextBatchBlock(block: TextBatchBlock, options: TextBatchPar
     ...(options.readAsCode === undefined || options.readAsCode.length === 0 ? {} : { readAsCode: options.readAsCode }),
   };
   const plain = parseUnifiedText(block.text, readOptions);
-  const aliasedText = plain.canConvert ? block.text : rechordAliasesWide(block.text);
+  // V5.0.1 review D5-H02: a block over the input limit is refused anyway; the wide aliases grow quadratically on it.
+  const aliasedText = plain.canConvert || block.text.length > EXTENDED_TEXT_LIMITS.maxInputCodeUnits
+    ? block.text
+    : rechordAliasesWide(block.text);
   const parsed = plain.canConvert || aliasedText === block.text ? plain : parseUnifiedText(aliasedText, readOptions);
   const keyDecision = readKey !== undefined
     ? { key: readKey, fromScreen: settings.key === undefined }

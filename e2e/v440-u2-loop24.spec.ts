@@ -9,14 +9,13 @@ const SHOTS = "D:/dev/lv-handoff/check/v4.4.0";
 const emit = (page: Page, notes: number[], on = true) =>
   page.evaluate(({ notes, on }) => (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.emit(notes, on), { notes, on });
 
-async function openMap(page: Page) {
+async function openDaily(page: Page) {
   await openDojo(page);
-  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
-  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+  await expect(page.getByTestId("dojo-daily")).toBeVisible();
 }
 
 async function openLoop(page: Page) {
-  await openMap(page);
+  await openDaily(page);
   await page.getByTestId("harmony-lab-map-loop24").click({ position: { x: 20, y: 20 } });
   await expect(page.getByTestId("loop24-view")).toBeVisible();
   await expect(page.getByTestId("loop24-view")).toHaveAttribute("data-mode", "loop");
@@ -44,14 +43,14 @@ async function stageRects(page: Page) {
   }));
 }
 
-test("V440 U2: menu has three daily cards in a row at 1280 and a rail at 1920", async ({ page }) => {
+test("V440 U2: menu has three daily cards in a row at 1280 and 1920", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await openMap(page);
+  await openDaily(page);
   for (const id of ["harmony-lab-map-cof-card", "harmony-lab-map-ten-triads-card", "harmony-lab-map-loop24-card"]) {
     await expect(page.getByTestId(id)).toBeVisible();
   }
   expect(await page.locator("button button").count()).toBe(0);
-  const cards = await page.locator(".hl-warmup-card").evaluateAll((items) => items.map((item) => {
+  const cards = await page.locator(".daily-item").evaluateAll((items) => items.map((item) => {
     const rect = item.getBoundingClientRect();
     return [rect.x, rect.y, rect.width];
   }));
@@ -62,10 +61,10 @@ test("V440 U2: menu has three daily cards in a row at 1280 and a rail at 1920", 
   await page.screenshot({ path: `${SHOTS}/u2-menu-1440.png` });
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.screenshot({ path: `${SHOTS}/u2-menu-1920.png` });
-  const rail = await page.locator(".hl-warmup-card").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().x));
+  const rail = await page.locator(".daily-item").evaluateAll((items) => items.map((item) => item.getBoundingClientRect().x));
   expect(new Set(rail.map((x) => Math.round(x))).size).toBe(3);
-  await expect(page.locator(".hl-map-warmup-details")).toHaveCount(3);
-  await expect(page.locator(".hl-map-warmup-details[open]")).toHaveCount(0);
+  await expect(page.locator(".daily-details")).toHaveCount(3);
+  await expect(page.locator(".daily-details[open]")).toHaveCount(0);
   await expect(page.getByTestId("harmony-lab-map-loop24-progress")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 1)).toBe(false);
   await page.getByTestId("harmony-lab-map-loop24").click({ position: { x: 20, y: 20 } });
@@ -109,11 +108,10 @@ test("V440 U2: loop mode passes C -> Am -> F without stopping, with 3 checks and
   }
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByTestId("dojo-back").click();
-  await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
+  await expect(page.getByTestId("dojo-daily")).toBeVisible();
   await expect(page.getByTestId("harmony-lab-map-loop24-card")).toContainText("クリア 3 回");
-  const warmups = page.locator(".hl-map-r6-warmup-total");
-  await expect(warmups).toContainText("準備練習 3 / 48");
-  await expect(warmups).toHaveAttribute("aria-label", /24調 3 \/ 24/);
+  await page.getByTestId("harmony-lab-map-loop24-progress").click();
+  await expect(page.locator(".daily-count").last()).toContainText("今日 3 / 24");
   await expect(page.getByTestId("map-lp-pair-0")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("map-lp-pair-1")).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: `${SHOTS}/u2-menu-after-loop-1280.png` });
@@ -159,7 +157,7 @@ test("V440 U2: all 24 keys form an ordered checklist, Esc closes it, replay does
     }));
   });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await openMap(page);
+  await openDaily(page);
   await page.getByTestId("harmony-lab-map-loop24").click({ position: { x: 20, y: 20 } });
   await expect(page.getByTestId("loop24-view")).toHaveAttribute("data-key-index", "23");
   await playKey(page, 23);
@@ -266,7 +264,6 @@ test("R6 wide Paper keeps the real Loop24 current note and amber change-finger i
   await page.setViewportSize({width:1440,height:900});
   await page.addInitScript(() => localStorage.setItem("loop-vault:app-skin:v1","paper"));
   await openDojo(page,"no-midi");
-  await page.getByRole("button",{name:"和声ラボ",exact:true}).click();
   await page.getByTestId("harmony-lab-map-loop24").click({position:{x:20,y:20}});
   const loop=page.getByTestId("loop24-view");
   const note=loop.locator('.lp-card-name > span[data-state="current"]').first();

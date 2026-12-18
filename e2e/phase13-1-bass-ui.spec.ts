@@ -44,47 +44,49 @@ test("P13.1 §4 MIDI input chip holds channel state without rail and never reque
   await expect(view).toHaveAttribute("data-stage-step", "0");
 
   await view.getByRole("button", { name: "次の区間", exact: true }).click();
-  await expect(page.getByLabel("開始小節")).toHaveValue("3");
-  await view.getByRole("button", { name: "● 録って弾く", exact: true }).click();
+  await expect(page.getByTestId("midi-bass-window-summary")).toHaveText("3〜4 小節");
+  await view.getByTestId("midi-record").click();
   await expect(view).toHaveAttribute("data-stage-step", "1");
   await page.keyboard.press("Escape");
   await expect(view).toHaveAttribute("data-stage-step", "0");
 });
 
-test("P13.1 §2 §3 §9 compact bar, adjacent actions and three equal steps", async ({ page }) => {
+test("P13.1 §2 §3 §9 compact song header, adjacent actions and three practice modes", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openSyntheticBass(page);
   const geometry = await page.getByTestId("midi-bass-practice").evaluate(el => {
-    const bar = el.querySelector(".bass-midi-bar")!.getBoundingClientRect();
-    const lane = el.querySelector("[data-testid='bp-lane']")!.getBoundingClientRect();
-    const playrow = el.querySelector(".bp-playrow")!.getBoundingClientRect();
-    const actions = el.querySelector(".bp-actions")!.getBoundingClientRect();
-    const steps = Array.from(el.querySelectorAll(".bp-step")).map((s) => (s.textContent ?? "").trim());
-    return { barHeight: bar.height, playGap: playrow.top - lane.bottom, actionHeight: actions.height, steps };
+    const bar = el.querySelector(".bs-head")!.getBoundingClientRect();
+    const lane = el.querySelector(".bs-board")!.getBoundingClientRect();
+    const actions = el.querySelector(".bs-actions")!.getBoundingClientRect();
+    const steps = Array.from(el.querySelectorAll('[aria-label="練習方法"] [role="radio"]')).map((s) => (s.textContent ?? "").trim());
+    return { barHeight: bar.height, playGap: actions.top - lane.bottom, actionHeight: actions.height, steps };
   });
   console.log("P13.1 practice px", geometry);
-  expect(geometry.barHeight).toBeLessThanOrEqual(48);
+  // The single row now includes the cover and two lines of song metadata.
+  expect(geometry.barHeight).toBeLessThanOrEqual(68);
   expect(geometry.playGap).toBeGreaterThanOrEqual(6);
   expect(geometry.playGap).toBeLessThanOrEqual(32);
   expect(geometry.actionHeight).toBeLessThanOrEqual(60);
-  expect(geometry.steps).toEqual(["1聴く", "2弾く", "3結果"]);
-  await expect(page.getByLabel("開始小節")).toHaveValue("1");
+  expect(geometry.steps).toEqual(["つかむ", "合わせる", "通して弾く"]);
+  await expect(page.getByTestId("midi-bass-window-summary")).toHaveText("1〜2 小節");
   await page.getByRole("button", { name: "次の区間", exact: true }).click();
-  await expect(page.getByLabel("開始小節")).toHaveValue("3");
+  await expect(page.getByTestId("midi-bass-window-summary")).toHaveText("3〜4 小節");
   await page.getByRole("button", { name: "前の区間", exact: true }).click();
-  await expect(page.getByLabel("開始小節")).toHaveValue("1");
+  await expect(page.getByTestId("midi-bass-window-summary")).toHaveText("1〜2 小節");
 });
 
 test("v5 R6: long MIDI overview maps partial bar bins, and instrument settings leave practice intact", async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 720 });
   await openSyntheticBass(page, true, 1, 256);
   const practice = page.getByTestId("midi-bass-practice");
-  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("練習する区間 · 1〜2 小節");
-  await practice.getByLabel("開始小節").selectOption("4");
-  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("練習する区間 · 4〜5 小節");
-  await expect(practice.getByRole("button", { name: "3〜4小節の枠、3小節から練習", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(practice.getByRole("button", { name: "5〜6小節の枠、5小節から練習", exact: true })).toHaveAttribute("aria-pressed", "true");
-  expect(await practice.locator(".bass-midi-map-scroll").evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("1〜2 小節");
+  await practice.getByTestId("midi-bass-window-summary").click();
+  await page.getByLabel("開始小節", { exact: true }).selectOption("4");
+  await page.keyboard.press("Escape");
+  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("4〜5 小節");
+  await expect(practice.getByRole("button", { name: "3小節から練習", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(practice.getByRole("button", { name: "5小節から練習", exact: true })).toHaveAttribute("aria-pressed", "true");
+  expect(await practice.locator(".bs-map").evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   await assertNoHorizontalOverflow(page);
   const control = page.getByTestId("bass-instrument-settings");
   await control.click();
@@ -97,39 +99,48 @@ test("v5 R6: long MIDI overview maps partial bar bins, and instrument settings l
   await expect(panel).toHaveCount(0);
   await expect(control).toBeFocused();
   await expect(control).toContainText("5弦");
-  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("練習する区間 · 4〜5 小節");
+  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("4〜5 小節");
 });
 
 test("P13.1 §5 §11 readable beat widths, note titles and last bar reachability", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openSyntheticBass(page);
+  const practice = page.getByTestId("midi-bass-practice");
+  await practice.getByTestId("midi-bass-window-summary").click();
   await page.getByRole("radiogroup", { name: "区間の長さ", exact: true }).getByRole("radio", { name: "全部", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(practice.getByTestId("midi-bass-window-summary")).toHaveText("1〜8 小節");
+  // The score now shows two bars at a time instead of a scrollable strip.
   for (const fret of [false, true]) {
-    if (fret) await page.getByRole("button", { name: "弦とフレットを出す", exact: true }).click();
-    const width = await page.locator("[data-testid='midi-bass-practice'] .bp-lane-inner").evaluate(el => el.getBoundingClientRect().width);
-    console.log("P13.1 all lane px", { fret, width });
-    expect(width).toBeGreaterThanOrEqual(32 * (fret ? 64 : 48));
-    await page.locator("[data-testid='midi-bass-practice'] .bp-lane-scroll").evaluate(el => { el.scrollLeft = el.scrollWidth; });
-    await expect(page.locator("[data-testid='midi-bass-practice'] .bp-lane-beats").getByText("8 小節", { exact: true })).toBeInViewport();
-    expect(await page.locator("[data-testid='midi-bass-practice'] .bp-note").evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth))).toBe(true);
-    expect(await page.locator("[data-testid='midi-bass-practice'] .bp-note").evaluateAll(els => els.every(el => /弦 \d/.test(el.getAttribute("aria-label")??"")))).toBe(true);
+    await practice.getByRole("button", { name: "弦とフレットを出す", exact: true }).click();
+    await expect(practice.locator(".bs-board")).toHaveCount(fret ? 1 : 0);
+    const beats = practice.locator(".bs-beat");
+    await expect(beats).toHaveCount(8);
+    const spacing = await beats.evaluateAll(els => els[1].getBoundingClientRect().x - els[0].getBoundingClientRect().x);
+    expect(spacing).toBeGreaterThanOrEqual(fret ? 64 : 48);
+    const notes = practice.locator(".bs-note");
+    await expect(notes).toHaveCount(4);
+    expect(await notes.evaluateAll(els => els.every(el => /弦 \d/.test(el.getAttribute("aria-label") ?? "")))).toBe(true);
     await assertNoHorizontalOverflow(page);
   }
+  await practice.locator('.bs-map [data-bar="7"]').click();
+  await expect(practice.locator(".bs-beat b").getByText("8", { exact: true })).toBeInViewport();
   expect(await page.getByTestId("midi-bass-practice").innerText()).not.toMatch(/\b[A-G]b\d/);
   const g = await page.getByTestId("midi-bass-practice").evaluate(el => {
-    const lane = el.querySelector("[data-testid='bp-lane']")!.getBoundingClientRect();
-    const fret = el.querySelector("[data-testid='bp-fretboard']")!.getBoundingClientRect();
-    const actions = el.querySelector(".bp-actions")!.getBoundingClientRect();
+    const lane = el.querySelector(".bs-paper")!.getBoundingClientRect();
+    const fret = el.querySelector(".bs-board")!.getBoundingClientRect();
+    const actions = el.querySelector(".bs-actions")!.getBoundingClientRect();
     return { laneBottom: lane.bottom, fretBottom: fret.bottom, actionTop: actions.top };
   });
   console.log("P13.1 long content px", g);
   expect(g.actionTop).toBeGreaterThanOrEqual(Math.max(g.laneBottom, g.fretBottom));
 });
 
-test("P13.1 §7 accompaniment lane and chip follow actual data", async ({ page }) => {
+test("P13.1 §7 accompaniment lane and mixer follow actual data", async ({ page }) => {
   await openSyntheticBass(page, false);
-  await expect(page.getByLabel("コードの段", { exact: true })).toHaveCount(0);
-  await expect(page.getByTestId("midi-bass-practice").getByRole("button", { name: /^伴奏/ })).toHaveCount(0);
+  await expect(page.locator(".bs-chord")).toHaveCount(0);
+  await page.getByRole("button", { name: "ミキサー" }).click();
+  await expect(page.getByRole("slider", { name: "伴奏", exact: true })).toBeDisabled();
 });
 
 for (const size of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
@@ -157,7 +168,7 @@ for (const size of [{ width: 1920, height: 1080 }, { width: 1440, height: 900 },
     await expect(page.locator("[data-testid='midi-bass-practice'] .bp-actions .bp-btn[data-tone='primary']")).toHaveCount(1);
     await page.getByTestId("midi-bass-practice").getByRole("heading", { name: "合成ベース A", exact: true }).click();
     await page.keyboard.press("n");
-    await expect(page.getByLabel("開始小節")).toHaveValue("3");
+    await expect(page.getByTestId("midi-bass-window-summary")).toHaveText("3〜4 小節");
   });
 }
 
@@ -172,7 +183,11 @@ test("P13.1 §6 §8 Japanese import and accompaniment defaults preserve source s
   const harmony=dialog.getByLabel("伴奏 Synthetic Harmony",{exact:true});
   await expect(harmony).toBeChecked();
   await expect(dialog.getByLabel("伴奏 Synthetic Bass",{exact:true})).toBeDisabled();
-  await expect(dialog.getByLabel("伴奏 Synthetic Drums",{exact:true})).toBeDisabled();
+  await expect(dialog.getByLabel("ベース Synthetic Drums",{exact:true})).toBeDisabled();
+  const drums = dialog.getByLabel("伴奏 Synthetic Drums",{exact:true});
+  await expect(drums).toBeChecked();
+  await drums.uncheck();
+  await expect(drums).not.toBeChecked();
   expect(await dialog.getByLabel("伴奏 Synthetic Bass",{exact:true}).evaluate(el=>getComputedStyle(el).opacity)).toBe("0.35");
   await dialog.getByLabel("ベース Synthetic Harmony",{exact:true}).check();
   await expect(harmony).not.toBeChecked();await expect(harmony).toBeDisabled();
@@ -217,7 +232,7 @@ test("P13.1 §12 settings and keyboard shortcuts below tabs remain operable", as
 
 test("P13.1 §13 library search, radio filter, preview and menu retain business actions",async({page})=>{
   await page.setViewportSize({width:1440,height:900});await openSyntheticBass(page,true,2);
-  await page.getByRole("button",{name:"一覧へ",exact:true}).click();
+  await page.getByRole("button",{name:"‹ 曲一覧",exact:true}).click();
   await expect(page.locator(".bass-song")).toHaveCount(2);
   expect(await page.getByLabel("曲名で探す").evaluate(el=>el.getBoundingClientRect().width)).toBe(320);
   await page.getByRole("button",{name:"合成ベース A お気に入り",exact:true}).click();
@@ -230,7 +245,7 @@ test("P13.1 §13 library search, radio filter, preview and menu retain business 
 test("P13.1 §4 permission recovery uses the unchanged lazy enable path",async({page})=>{
   await syntheticMicrophone(page,false,true);await openSyntheticBass(page);
   const view=page.getByTestId("midi-bass-practice");
-  await view.getByRole("button",{name:"● 録って弾く",exact:true}).click();
+  await view.getByTestId("midi-record").click();
   await expect(view).toHaveAttribute("data-stage-step","1");
   await expect(view).toContainText("マイクの使用が許可されませんでした。");
   await view.getByRole("button",{name:"● もう一度",exact:true}).click();

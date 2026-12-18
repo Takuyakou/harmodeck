@@ -39,6 +39,10 @@ Vault は `loopvault/txt-jazz-v3/data.json`(Tauri の AppData)に 1 ファイル
 | `src/store/vaultStore.ts` | 実行時の読み書きと、`future-version` の読み取り専用 |
 | `src/storage/jazzVaultStorage.ts` | 保存先と、旧 `loopvault/data.json` からの移行 |
 
+## Song Practice の曲一覧
+
+v5.1.0 で IndexedDB の `harmodeck-song-practice` を版 2 に更新します。既存の `sources`、`positions`、`plans` を保持し、曲一覧と進み具合のための `songs` を追加します。版 1 を指定して開く v5.0.0 への逆変換はありません。Deck の書き出しには含みません。
+
 ## 主なストア
 
 「ストア」は 2 種類あります。Vault を持つ物(アプリ全体で 1 つ)と、その PC の記録・設定を持つ物(記録ごと・画面ごと)です。
@@ -102,6 +106,7 @@ Vault は `loopvault/txt-jazz-v3/data.json`(Tauri の AppData)に 1 ファイル
 | `loop-vault:dojo-recent:v1` | 「続きから」の 3 件 `{version:1,entries}` | `src/views/chord-dojo/dojoRecent.ts:15` |
 | `loop-vault:practice-opens:v1` | 進行を練習で開いた回数(14 日・500 件まで)`{version:1,opens}` | `src/views/home/practiceOpens.ts:8` |
 | `loop-vault:today-loop:v1` | 今日のループ `{version:1,shown,picks}` | `src/views/home/todayLoop.ts:4` |
+| `harmodeck:quick-practice:v1` | コード即応と譜読みの設定・条件別の自己ベスト。出題音は明示的に有効にした場合だけ鳴らす | `src/views/chord-dojo/quick/quickPrefs.ts` |
 | `loop-vault:app-skin:v1` | 画面の配色 `"moss"`/`"mono"`/`"rose"`/`"paper"`(v5.0.0 から) | `src/components/shell/appSkin.ts:2` |
 | `loop-vault:vault-folder-order:v1` | Deck のフォルダの並び順。フォルダ ID の JSON 配列(Vault のファイル・書き出し・バックアップには入らない。v5.0.0 から) | `src/views/vault/folderOrder.ts:3` |
 | `loop-vault:voicing-loop-last:v1` | Voicing Loop の最後の練習 `{version:1,reference,at}` | `src/voicingPractice/lastPractice.ts:7` |

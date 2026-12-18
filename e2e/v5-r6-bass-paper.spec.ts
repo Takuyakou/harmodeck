@@ -192,25 +192,28 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 768, hei
 test("R6 Bass residual: MIDI list's decorative marker follows the song and compact footer fits", async ({ page }) => {
   await openSyntheticBass(page, true, 3);
   const main = page.locator("#main-content");
-  const jacket = page.locator(".bass-midi-bar-song [data-sleeve-variant]");
+  const jacket = page.locator(".bs-head .bass-art img");
+  await expect(jacket).toBeHidden(); // The compact header leaves room for the controls.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await expect(jacket).toBeVisible();
-  const chosen = await jacket.getAttribute("data-sleeve-variant");
+  const chosen = await jacket.getAttribute("src");
   expect(chosen).not.toBeNull();
+  await page.setViewportSize({ width: 768, height: 640 });
   await expect.poll(() => main.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
-  await page.getByRole("button", { name: "一覧へ", exact: true }).click();
+  await page.getByRole("button", { name: "‹ 曲一覧", exact: true }).click();
   const filters = page.getByRole("radiogroup", { name: "一覧の表示" });
   await expectPaperSelection(filters.getByRole("radio", { name: /すべて/ }));
   await filters.getByRole("radio", { name: /お気に入り/ }).click();
   await expectPaperSelection(filters.getByRole("radio", { name: /お気に入り/ }));
   await expect(page.getByTestId("midi-bass-song")).toHaveCount(0);
   await filters.getByRole("radio", { name: /すべて/ }).click();
-  const markers = page.getByTestId("midi-bass-song").locator("[data-sleeve-variant]");
+  const markers = page.getByTestId("midi-bass-song").locator(".bass-art img");
   await expect(markers).toHaveCount(3);
-  expect(new Set(await markers.evaluateAll((els) => els.map((el) => el.getAttribute("data-sleeve-variant")))).size).toBe(3);
+  expect(new Set(await markers.evaluateAll((els) => els.map((el) => el.getAttribute("src")))).size).toBe(3);
   const first = page.getByTestId("midi-bass-song").filter({ has: page.getByRole("button", { name: "合成ベース A", exact: true }) });
-  await expect(first.locator("[data-sleeve-variant]")).toHaveAttribute("data-sleeve-variant", chosen!);
+  await expect(first.locator(".bass-art img")).toHaveAttribute("src", chosen!);
   await first.getByRole("button", { name: "合成ベース A", exact: true }).click();
-  await expect(jacket).toHaveAttribute("data-sleeve-variant", chosen!);
+  await expect(jacket).toHaveAttribute("src", chosen!);
 });
 
 test("R6 Bass residual: Paper Drill backing alone shows filled guide keys and create fits", async ({ page }) => {

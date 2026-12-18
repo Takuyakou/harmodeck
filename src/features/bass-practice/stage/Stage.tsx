@@ -312,7 +312,7 @@ export function StageRatingChoice({ value, onChange, prompt, disabled = false }:
   );
 }
 
-export interface FretDot { readonly midiNote: number; readonly label: string; readonly tone?: "warn"; }
+export interface FretDot { readonly midiNote: number; readonly label: string; readonly tone?: "warn" | "next"; }
 export type PlacedFretDot = FretDot & { readonly position: FretboardPosition };
 
 /**

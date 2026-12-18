@@ -120,3 +120,8 @@ test("review #40: publish hashes the three files again before the first push and
   assert.ok(checks.some((index) => index > publishSource.indexOf("function main") && index < firstPush), "before the first push");
   assert.ok(checks.some((index) => index > publishSource.lastIndexOf('must("git", ["push"') && index < upload), "right before gh release create");
 });
+
+test("SHA256SUMS: a second line for the same name is said (V5.0.1 review D6-H02)", () => {
+  const other = "b".repeat(64);
+  assert.ok(checkSumsText(`${HASH}  one.exe\n${other}  one.exe\n`, ["one.exe"]).some((problem) => problem.includes("2 つ")));
+});

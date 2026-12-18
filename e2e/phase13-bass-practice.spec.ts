@@ -9,10 +9,13 @@ const readLibrary=(page:Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem
 /** P23-62/P23-63: 度数・リズム・ルートの動き・コード進行のベース draw the shared stage (1 聴く → 2 弾く → 3 結果). */
 const STAGE_VIEWS:Readonly<Partial<Record<string,string>>>={度数:"degree-echo-view",リズム:"rhythm-echo-view","ルートの動き":"root-motion-echo-view","コード進行のベース":"bassline-echo-view"};
 test("MIDI import, independent round trip, favorite/rename/search and confirmed delete",async({page})=>{
- await importBass(page);await expect(page.getByLabel("MIDI練習テンポ").getByRole("radio",{name:"100%",exact:true})).toBeChecked();await page.getByLabel("MIDI練習テンポ").getByRole("radio",{name:"80%",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.settings.defaultTempoPercent).toBe(80);
- await page.getByRole("button",{name:"一覧へ",exact:true}).click();await page.getByRole("button",{name:"公開合成ベース お気に入り",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs[0].favorite).toBe(true);
+ await importBass(page);await expect(page.getByLabel("練習方法").getByRole("radio",{name:"通して弾く",exact:true})).toBeChecked();await page.getByLabel("練習方法").getByRole("radio",{name:"合わせる",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.settings.defaultTempoPercent).toBe(85);
+ await page.getByRole("button",{name:"‹ 曲一覧",exact:true}).click();await page.getByRole("button",{name:"公開合成ベース お気に入り",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs[0].favorite).toBe(true);
  await page.getByLabel("公開合成ベース 操作",{exact:true}).click();await page.getByLabel("新しい曲名").fill("名前を変更");await page.getByRole("button",{name:"変更",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs[0].title).toBe("名前を変更");
- await page.reload();await page.locator('[data-nav="bass-practice"]').click();await openBassPractice(page, "MIDI のベースライン");await page.getByLabel("曲名で探す").fill("名前を変更");await expect(page.getByRole("button",{name:"名前を変更",exact:true})).toBeVisible();await page.getByLabel("名前を変更 操作",{exact:true}).click();page.once("dialog",dialog=>dialog.dismiss());await page.getByRole("button",{name:"削除",exact:true}).click();expect((await readLibrary(page)).songs).toHaveLength(1);page.once("dialog",dialog=>dialog.accept());await page.getByRole("button",{name:"削除",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs.length).toBe(0);
+ await page.reload();await page.locator('[data-nav="bass-practice"]').click();await openBassPractice(page, "MIDI のベースライン");await page.getByLabel("曲名で探す").fill("名前を変更");await expect(page.getByRole("button",{name:"名前を変更",exact:true})).toBeVisible();await page.getByLabel("名前を変更 操作",{exact:true}).click();await page.getByTestId("midi-bass-song").getByRole("button",{name:"削除",exact:true}).click();expect((await readLibrary(page)).songs).toHaveLength(1);await page.getByRole("dialog").getByRole("button",{name:"取り消す"}).click();
+ await page.getByLabel("名前を変更 操作",{exact:true}).click();
+ await page.getByTestId("midi-bass-song").getByRole("button",{name:"削除",exact:true}).click();
+ await page.getByRole("dialog").getByRole("button",{name:"削除",exact:true}).click();await expect.poll(async()=> (await readLibrary(page))?.songs.length).toBe(0);
 });
 test("five practice views share a responsive frame and preserve legacy controls",async({page},info)=>{
  for(const size of [{width:1920,height:1080},{width:1440,height:900},{width:960,height:1032},{width:768,height:640}]){
@@ -40,7 +43,7 @@ test("five practice views share a responsive frame and preserve legacy controls"
  }
 });
 test("MIDI practice geometry, accessible import, shortcuts and four-resolution screenshots",async({page},info)=>{
- await importBass(page);await page.getByLabel("弦とフレットを出す").click();await expect(page.getByTestId("midi-bass-practice").getByTestId("bp-fretboard")).toBeVisible();
+ await importBass(page);await expect(page.getByTestId("midi-bass-practice").getByTestId("bp-fretboard")).toBeVisible();
  // P23-62/P23-64: the hidden stages keep their own 「お手本の段」 lanes too, so name the MIDI practice's lane explicitly.
  for(const size of [{width:1920,height:1080},{width:1440,height:900},{width:960,height:1032},{width:768,height:640}]){
   await page.setViewportSize(size);await assertNoHorizontalOverflow(page);
@@ -50,17 +53,17 @@ test("MIDI practice geometry, accessible import, shortcuts and four-resolution s
   if(size.width>=1440){
    const g=await page.locator(".bass-echo-frame:visible").evaluate(el=>{const r=el.getBoundingClientRect();return {bottom:r.bottom,height:r.height};});
    expect(g.bottom).toBeLessThanOrEqual(size.height+1);expect(g.height).toBeGreaterThan(300);
-   const actions=await view.locator(".bp-actions").boundingBox();
+   const actions=await view.locator(".bs-actions").boundingBox();
    expect(actions!.y+actions!.height).toBeLessThanOrEqual(size.height+1);
   }else{
-   await view.locator(".bp-actions").scrollIntoViewIfNeeded();
+   await view.locator(".bs-actions").scrollIntoViewIfNeeded();
    await expect(view.getByTestId("midi-listen")).toBeInViewport();
    await expect(view.getByTestId("midi-record")).toBeInViewport();
    await expect(page.getByTestId("midi-judge-conditions")).toBeVisible();
   }
  }
  const accessibility=await new AxeBuilder({page:page as never}).withTags(["wcag2a","wcag2aa"]).analyze();expect(accessibility.violations.filter(v=>v.impact==="serious"||v.impact==="critical")).toEqual([]);
- await page.setViewportSize({width:1440,height:900});await page.getByRole("button",{name:"一覧へ",exact:true}).click();await page.getByRole("button",{name:"＋ MIDI を読み込む"}).click();await page.keyboard.press("Escape");await expect(page.getByRole("dialog")).toHaveCount(0);await expect(page.getByRole("button",{name:"＋ MIDI を読み込む"})).toBeFocused();
+ await page.setViewportSize({width:1440,height:900});await page.getByRole("button",{name:"‹ 曲一覧",exact:true}).click();await page.getByRole("button",{name:"＋ MIDI を読み込む"}).click();await page.keyboard.press("Escape");await expect(page.getByRole("dialog")).toHaveCount(0);await expect(page.getByRole("button",{name:"＋ MIDI を読み込む"})).toBeFocused();
 });
 /** Synthetic microphone drives real WebAudio routing, MediaRecorder, decoding and worker analysis.
  * Resume the input clock before returning the stream so count-in warms the graph;
@@ -74,7 +77,7 @@ test("record completion analyses locally, cancellation makes no attempt, Keep is
   const Original=MediaRecorder;globalThis.MediaRecorder=class extends Original{override start(timeslice?:number){super.start(timeslice);fixtureStart();}};
  });
  await importBass(page);const view=page.getByTestId("midi-bass-practice");
- await view.getByRole("button",{name:"● 録って弾く",exact:true}).click();
+ await view.getByTestId("midi-record").click();
  await expect(view).toHaveAttribute("data-stage-step","1");
  // P25 V45: whether the judge reads the four notes is checked with fixed audio in analysis.fixture.test.ts; the live chain here only has to finish with a result.
  await expect(page.getByTestId("midi-bass-result")).toContainText(/[0-4] \/ 4/,{timeout:15000});
@@ -89,6 +92,36 @@ test("record completion analyses locally, cancellation makes no attempt, Keep is
  await expect(view).toContainText("途中で止めたため");
  expect((await readLibrary(page)).songs[0].attempts).toHaveLength(1);
  await page.locator('[data-nav="home"]').click();await expect(page.locator("body")).toContainText("Bass Practice");
+});
+
+test("empty bass library offers the first sleeve instead of empty filters", async ({ page }, info) => {
+  await openBass(page);
+  await openBassPractice(page, "MIDI のベースライン");
+  const shelf = page.getByTestId("midi-bass-library");
+  const opener = shelf.getByRole("button", { name: "＋ MIDI を読み込む" });
+  await expect(shelf.locator(".bs-sleeve img")).toBeVisible();
+  await expect(shelf.getByLabel("曲名で探す")).toHaveCount(0);
+  for (const [width, height] of [[1440, 900], [768, 640]]) {
+    await page.setViewportSize({ width, height });
+    await expect(opener).toBeInViewport({ ratio: 1 });
+    await expect(shelf.locator(".bs-sleeve")).toBeInViewport({ ratio: 1 });
+    await assertNoHorizontalOverflow(page);
+    await page.screenshot({ path: info.outputPath(`empty-bass-${width}.png`), animations: "disabled" });
+  }
+  await opener.click();
+  await expect(page.getByRole("dialog", { name: "MIDI を読み込む" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  const dataTransfer = await page.evaluateHandle(bytes => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(bytes)], "Practice.mid", { type: "audio/midi" }));
+    return transfer;
+  }, [...publicBassFixture()]);
+  await shelf.dispatchEvent("dragover", { dataTransfer });
+  await expect(page.locator(".hd-intake")).toHaveAttribute("data-sleeve", "open");
+  await shelf.dispatchEvent("drop", { dataTransfer });
+  await expect(page.getByLabel("曲名", { exact: true })).toHaveValue("Practice");
+  await expect(shelf.getByTestId("midi-bass-song")).toHaveCount(0);
 });
 
 test("v5 MIDI Bass import modal stays usable at 768×640 and cancels without a save", async ({ page }) => {

@@ -49,11 +49,10 @@ for(const [width,height] of [[1440,900],[768,640]] as const){
     await expect(cancel).toBeInViewport({ratio:1});
     const slot=await cancel.boundingBox();
     expect(slot).not.toBeNull();
-    const hit=await cancel.evaluate(e=>{
+    await expect.poll(() => cancel.evaluate(e=>{
       const r=e.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
       return !!at&&e.contains(at);
-    });
-    expect(hit).toBe(true);
+    })).toBe(true);
     await page.screenshot({path:info.outputPath("first-midi-read-with-cancel.png"),animations:"disabled"});
     await cancel.click();
     await expect(choosing).toBeFocused();

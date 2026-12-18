@@ -34,7 +34,6 @@ async function openWarmUp(page: Page, size: { width: number; height: number }, a
   await page.setViewportSize(size);
   await page.addInitScript(({ key, auto }) => { if (!window.localStorage.getItem(key)) window.localStorage.setItem(key, JSON.stringify({ auto })); }, { key: FLOW_KEY, auto });
   await openDojo(page, "midi");
-  await page.getByTestId("home-harmony-lab").getByRole("button", { name: "和声ラボ", exact: true }).click();
   await page.getByTestId("harmony-lab-map-cof").click();
   await expect(page.getByTestId("harmony-lab-cof")).toBeVisible();
 }
@@ -216,9 +215,25 @@ for (const size of [
 ]) {
   test(`WARM-01: every step and the clear bar fit without a page scroll (${size.width}×${size.height})`, async ({ page }) => {
     test.setTimeout(90_000);
+    // These nine layout cases use the synthetic MIDI source. Keep every note, release and
+    // viewport startup, but let the browser run their timers without waiting between notes.
+    await page.clock.install();
     await openWarmUp(page, size, false);
+    const play = async (notes: readonly number[], hold = 140) => {
+      await emit(page, notes);
+      await page.clock.runFor(hold);
+      await emit(page, notes, false);
+      await page.clock.runFor(110);
+    };
     const check = async (name: string) => {
-      await page.waitForTimeout(250);
+      await page.clock.runFor(250);
+      // CSS transitions use real time even with a simulated clock.
+      await page.getByTestId("cof-cards").evaluate(async el => {
+        await document.fonts.ready;
+        await Promise.allSettled(el.getAnimations({ subtree: true })
+          .filter(a => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map(a => a.finished));
+      });
       expect(await pageOverflow(page), `${name}: the page does not scroll`).toEqual({ down: 0, sideways: 0 });
       const state = await page.getByTestId("cof-cards").evaluate((frame) => {
         const viewport = frame.querySelector<HTMLElement>(".hl-strip-viewport")!;
@@ -247,13 +262,16 @@ for (const size of [
     };
     await check("step 1");
     const scale = scaleOf(0);
-    for (const note of scale.slice(0, 5)) await tap(page, [note], 70);
+    for (const note of scale.slice(0, 5)) await play([note], 70);
+    await expect(inputs(page)).toHaveText("入力 5 / 19");
     await check("step 1, five notes in");
-    for (const note of scale.slice(5)) await tap(page, [note], 70);
+    for (const note of scale.slice(5)) await play([note], 70);
+    await expect(inputs(page)).toHaveText("入力 8 / 19");
     await check("step 2");
-    for (const chord of cofStep2Chords(0)) await tap(page, chord.expectedVoicing);
+    for (const chord of cofStep2Chords(0)) await play(chord.expectedVoicing);
+    await expect(inputs(page)).toHaveText("入力 15 / 19");
     await check("step 3");
-    for (const chord of cofStep3Cadence(0)) await tap(page, chord.expectedVoicing);
+    for (const chord of cofStep3Cadence(0)) await play(chord.expectedVoicing);
     await expect(page.getByTestId("cof-clear")).toBeVisible();
     await check("clear");
     if (size.height >= 821) {

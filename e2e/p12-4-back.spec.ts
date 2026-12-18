@@ -1,7 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {dateKey,emptyStore,emptyItem,type DojoStore,type Task} from '../src/domain/chordDojo/store';
 import {builtinChords} from './helpers/p12-3';
-import {openDojo,type MidiControl} from './helpers/p12';
+import {openDojo,openRegistered,type MidiControl} from './helpers/p12';
 
 /**
  * P12.4-01: one back button, top left, one level up. Esc steps one level outward.
@@ -30,7 +30,7 @@ test.describe('the back button: where it is and where it goes',()=>{
   await open(page);
   await expect(top(page)).toBeVisible();
   await expect(back(page)).toHaveCount(0);
-  for(const choice of ['型の一覧','登録した音','自分の進行','定番の進行']){
+  for(const choice of ['型の一覧','自分の進行','定番の進行']){
    await page.getByRole('button',{name:choice,exact:true}).click();
    await expect(back(page)).toHaveCount(1);
    await expect(back(page)).toHaveText(/Chord Dojo/);
@@ -38,6 +38,13 @@ test.describe('the back button: where it is and where it goes',()=>{
    await back(page).click();
    await expect(back(page)).toHaveCount(0);
   }
+  // v5.1: 登録した音 left the home (クイック練習 took its place); it sits under 自分の進行, so its back goes there.
+  await openRegistered(page);
+  await expect(back(page)).toHaveAttribute('aria-label','自分の進行へ戻る');
+  await back(page).click();
+  await expect(page.getByRole('heading',{name:'自分の進行',exact:true})).toBeVisible();
+  await back(page).click();
+  await expect(back(page)).toHaveCount(0);
  });
 
  test('a practice opened from a list goes back to that list, and a list goes back to the top',async({page})=>{

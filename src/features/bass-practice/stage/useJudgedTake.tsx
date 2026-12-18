@@ -35,6 +35,7 @@ export interface JudgedTakeOptions {
   /** The MIDI bassline's own 「判定の決まり」 (tolerance, latency); the Echo practices use the defaults. */
   readonly judge?: Partial<Omit<BassJudgeSettings, "pitchRule">>;
   /** The practice's chords during the take (Bassline only). */
+  readonly backing?: import("../midi/playback").Backing;
   readonly accompaniment?: readonly MidiBassNote[];
   /** The click during the take. On by default — 「クリックに合わせて弾く」. */
   readonly click?: boolean;
@@ -229,7 +230,7 @@ export function useJudgedTake(options: JudgedTakeOptions): JudgedTake {
           softwareOffset.current = typeof own === "number" ? own : delay;
           return;
         }
-        softwareOffset.current = playback.start([], chords ?? [], tempo, beats, withClick, setBeat, () => undefined, 0, bar);
+        softwareOffset.current = playback.start(latest.current.backing?.guide ?? [], chords ?? [], tempo, beats, withClick, setBeat, () => undefined, 0, bar, latest.current.backing);
       }}
       onRecordingStop={() => { playback.stop(); latest.current.stopAccompaniment?.(); }}
       onPlaybackStart={() => { playback.stop(); }}

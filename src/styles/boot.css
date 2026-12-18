@@ -1,0 +1,120 @@
+/* Keep the pressing in one DOM node from the first paint through Deck initialization. */
+:root[data-hd-intro] {
+  --hd-size: clamp(142px, min(23vh, 24vw), 212px);
+  background: var(--lv-bg, #1c2320);
+}
+:root[data-hd-intro] #hd-boot {
+  --paper: var(--lv-accent, #b7ceac);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  user-select: none;
+  color: var(--lv-text, #f1f2ea);
+  background: var(--lv-bg, #1c2320);
+  font-size: var(--hd-size);
+}
+:root[data-app-skin="paper"] #hd-boot { --paper: #adbea2; }
+/* Leave the shell's window controls available during a slower Deck load. */
+:root[data-hd-intro] #root:not(:empty) + #hd-boot:not([data-leaving]) { background: transparent; }
+:root[data-hd-intro] .lv-startup-loading .lv-startup-loading-copy {
+  position: fixed;
+  inset: calc(50% + var(--hd-size) * .87) 0 auto;
+  text-align: center;
+  animation: hd-slow-open 230ms 1.2s backwards;
+}
+:root[data-hd-intro] .lv-startup-loading-copy h2 {
+  font: 500 12px/1.6 var(--font-sans);
+  color: var(--lv-text-secondary);
+}
+:root[data-hd-intro] .lv-startup-loading :is(.lv-startup-record, p, .lv-startup-loading-bar) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.hd-pressing {
+  position: relative;
+  width: 1.51em;
+  height: 1em;
+  margin-bottom: .15em;
+}
+.hd-vinyl, .hd-jacket {
+  position: absolute;
+  width: 1em;
+  height: 1em;
+}
+.hd-vinyl {
+  right: 0;
+  top: 1%;
+  scale: .98;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle closest-side, transparent 0 2px, #ffffff18 2.5px 3px),
+    conic-gradient(from 26deg, #101110, #40413e 11%, #101110 20% 48%, #393b39 62%, #101110 72%);
+  box-shadow: inset 0 0 0 1px #ffffff40, inset 0 0 0 5px #101110, 0 5px 10px #0002;
+  animation: hd-unsleeve 740ms cubic-bezier(.2,.75,.2,1) backwards;
+}
+.hd-vinyl i {
+  position: absolute;
+  inset: 32%;
+  background: radial-gradient(circle, #151814 0 6%, transparent 7%),
+    linear-gradient(90deg, var(--paper) 0 50%, #db896a 50%);
+  border: 3px solid #101110;
+  border-radius: 50%;
+  animation: hd-play 3.2s linear infinite;
+}
+.hd-jacket {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--paper);
+  background: currentColor;
+  box-shadow: 2px 4px 12px #0003, inset 2px 0 #ffffff29;
+}
+.hd-jacket svg { display: block; width: 100%; }
+.hd-imprint {
+  margin: 0 7%;
+  height: 17%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid;
+  color: #1e2623;
+  font: 600 .053em/1 var(--font-mono, monospace);
+  letter-spacing: .06em;
+}
+#hd-boot strong {
+  font: 740 .238em/1.1 var(--lv-font-display, Georgia, serif);
+  letter-spacing: -.045em;
+}
+.hd-runout {
+  width: 1.16em;
+  height: 2px;
+  margin-top: .11em;
+  background: var(--lv-line, #36443d);
+  overflow: hidden;
+}
+.hd-runout::before {
+  content: "";
+  display: block;
+  height: 100%;
+  width: 42%;
+  background: var(--lv-accent, #b7ceac);
+  animation: hd-scan 1.65s ease-in-out infinite alternate;
+}
+@keyframes hd-slow-open { from { opacity: 0; } }
+@keyframes hd-unsleeve { from { transform: translateX(-49%); } }
+@keyframes hd-play { to { transform: rotate(1turn); } }
+@keyframes hd-scan { to { transform: translateX(138%); } }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-hd-intro] .lv-startup-loading .lv-startup-loading-copy,
+  .hd-vinyl, .hd-vinyl i, .hd-runout::before { animation: none; }
+  .hd-runout::before { width: 100%; }
+}

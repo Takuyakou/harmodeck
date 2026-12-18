@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { Modal } from "./Modal";
 import { Presence } from "./motion/Presence";
 import { FileCheck2, TriangleAlert } from "lucide-react";
@@ -9,6 +9,8 @@ export interface ConfirmDialogProps {
   open: boolean;
   title: string;
   description: string;
+  /** What the action is about (a song's jacket and name), drawn above the description. */
+  detail?: ReactNode;
   /** An action failed without closing the dialog. Omit it for ordinary confirmation. */
   errorMessage?: string;
   confirmLabel: string;
@@ -41,6 +43,7 @@ export function ConfirmDialog({
   open,
   title,
   description,
+  detail,
   errorMessage,
   confirmLabel,
   cancelLabel,
@@ -67,9 +70,9 @@ export function ConfirmDialog({
   // V411-02 §1-4: the callers clear their own state (the name of what goes, for one) as they set `open` false, so
   // the 120ms leaving window used to draw the emptied words. Keep the last open face and draw that while leaving.
   const activeBusyLabel = open && busy ? busyConfirmLabel : undefined;
-  const openFace = useRef({ title, description, errorMessage, confirmLabel, cancelLabel, secondaryLabel, secondaryHint, secondaryTone, tone, changeCount, confirmKey });
+  const openFace = useRef({ title, description, detail, errorMessage, confirmLabel, cancelLabel, secondaryLabel, secondaryHint, secondaryTone, tone, changeCount, confirmKey });
   if (open) {
-    openFace.current = { title, description, errorMessage, confirmLabel: activeBusyLabel ?? confirmLabel, cancelLabel, secondaryLabel, secondaryHint, secondaryTone, tone, changeCount, confirmKey };
+    openFace.current = { title, description, detail, errorMessage, confirmLabel: activeBusyLabel ?? confirmLabel, cancelLabel, secondaryLabel, secondaryHint, secondaryTone, tone, changeCount, confirmKey };
   }
   const face = openFace.current;
   const leaving = !open;
@@ -104,6 +107,7 @@ export function ConfirmDialog({
         </div>
         <div className="lv-confirm-face">
           <h2 id={titleId} className="lv-confirm-title">{face.title}</h2>
+          {face.detail}
           <p id={descriptionId} className="lv-confirm-desc">{face.description}</p>
           {face.errorMessage ? <p id={errorId} className="lv-confirm-error" role="alert">{face.errorMessage}</p> : null}
           {face.changeCount !== undefined && face.changeCount > 0 ? (
