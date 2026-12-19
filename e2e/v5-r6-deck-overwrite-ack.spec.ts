@@ -105,17 +105,19 @@ for (const size of [{width:1440,height:900},{width:768,height:640}]) {
       await expect(error).toBeInViewport({ratio:1});
       await expect(save).toBeInViewport({ratio:1});
       const actions=workspace.getByTestId("correction-card-actions");
+      await expect(actions.locator('[data-merge="previous"]')).toHaveAccessibleName(/^前(のカード)?と結合$/);
+      await expect(actions.locator('[data-merge="next"]')).toHaveAccessibleName(/^次(のカード)?と結合( M)?$/);
       const merge=await actions.locator("[data-merge]").evaluateAll(buttons=>buttons.map(button=>{
         const panel=button.closest(".lv-cw-insp-scroll")!;
         const clip=panel.getBoundingClientRect(),rect=button.getBoundingClientRect();
         const hit=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
-        return {name:button.getAttribute("aria-label"),scrollTop:panel.scrollTop,
+        return {direction:button.getAttribute("data-merge"),scrollTop:panel.scrollTop,
           fits:rect.top>=clip.top-.5&&rect.bottom<=clip.bottom+.5&&rect.left>=clip.left-.5&&rect.right<=clip.right+.5,
           hit:!!hit&&button.contains(hit),enabled:!(button as HTMLButtonElement).disabled};
       }));
       expect(merge).toEqual([
-        {name:"前のカードと結合",scrollTop:0,fits:true,hit:true,enabled:true},
-        {name:"次のカードと結合",scrollTop:0,fits:true,hit:true,enabled:true},
+        {direction:"previous",scrollTop:0,fits:true,hit:true,enabled:true},
+        {direction:"next",scrollTop:0,fits:true,hit:true,enabled:true},
       ]);
       await page.screenshot({path:info.outputPath("dirty-not-acknowledged.png"),animations:"disabled"});
       const rail=workspace.locator(".lv-cw-insp-scroll");

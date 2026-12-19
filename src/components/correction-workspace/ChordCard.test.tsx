@@ -65,7 +65,7 @@ describe("ChordCard (P23-13)", () => {
     const { button } = await render();
     expect(button.getAttribute("data-size")).toBeNull();
     expect(button.getAttribute("aria-pressed")).toBe("false");
-    expect(button.getAttribute("aria-label")).toBe("2小節1拍 F#m7b5");
+    expect(button.getAttribute("aria-label")).toBe("2小節1拍 F♯m7♭5");
     // V411-01 §3-2: the card has no Windows title any more; its aria-label names it.
     expect(button.hasAttribute("title")).toBe(false);
     expect(button.getAttribute("data-card-id")).toBe("card-1");
@@ -92,7 +92,7 @@ describe("ChordCard (P23-13)", () => {
     });
     expect(button.getAttribute("data-review")).toBe("true");
     expect(button.getAttribute("data-edited")).toBe("true");
-    expect(button.getAttribute("aria-label")).toBe("2小節1拍 F#m7b5（要確認）");
+    expect(button.getAttribute("aria-label")).toBe("2小節1拍 ×3 F♯m7♭5（要確認）");
     expect(button.querySelector(".lv-cw-flag")).not.toBeNull();
     expect(button.querySelector(".lv-cw-x")?.textContent).toBe("×3");
   });
@@ -111,6 +111,7 @@ describe("ChordCard (P23-13)", () => {
     const { button } = await render({ card: makeCard({ duration: 2 }) });
     expect(button.getAttribute("data-size")).toBe("narrow");
     expect(button.querySelector(".lv-cw-card-name")?.textContent).toBe("F♯…");
+    expect(button.getAttribute("aria-label")).toBe("2小節1拍 2拍 F♯… F♯m7♭5");
     expect(button.querySelector(".lv-cw-card-sub")?.textContent).toBe("2拍");
   });
 

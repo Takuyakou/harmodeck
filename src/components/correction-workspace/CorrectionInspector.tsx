@@ -251,11 +251,11 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
       <section>
         <h4 className="lv-cw-h4">カードの操作</h4>
         <div className="lv-cw-actions" role="group" aria-label="カードの操作" data-testid="correction-card-actions">
-          <button type="button" className="lv-cw-btn" data-merge="previous" aria-label="前のカードと結合" onClick={props.onMergePrevious} disabled={!props.onMergePrevious}>
-            <span className="lv-cw-merge-full">前のカードと結合</span><span className="lv-cw-merge-compact" aria-hidden="true">前と結合</span>
+          <button type="button" className="lv-cw-btn" data-merge="previous" onClick={props.onMergePrevious} disabled={!props.onMergePrevious}>
+            <span className="lv-cw-merge-full">前のカードと結合</span><span className="lv-cw-merge-compact">前と結合</span>
           </button>
-          <button type="button" className="lv-cw-btn" data-merge="next" aria-label="次のカードと結合" aria-keyshortcuts="M" onClick={props.onMergeNext} disabled={!props.onMergeNext}>
-            <span className="lv-cw-merge-full">次のカードと結合</span><span className="lv-cw-merge-compact" aria-hidden="true">次と結合</span> <kbd>M</kbd>
+          <button type="button" className="lv-cw-btn" data-merge="next" aria-keyshortcuts="M" onClick={props.onMergeNext} disabled={!props.onMergeNext}>
+            <span className="lv-cw-merge-full">次のカードと結合</span><span className="lv-cw-merge-compact">次と結合</span> <kbd>M</kbd>
           </button>
           <button type="button" className="lv-cw-btn" onClick={props.onSplit}>
             {props.progression?"2つに分割":"分ける"} <kbd>S</kbd>
@@ -302,7 +302,7 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
               type="button"
               className="lv-cw-alt lv-tip-host"
               data-start
-              aria-label="開始時: 編集を始めた時のコード名と鳴らす音に戻します"
+              aria-description="編集を始めた時のコード名と鳴らす音に戻します"
               onClick={props.progression.startChip.onChoose}
             >
               <span className="lv-cw-alt-start">開始時</span>
@@ -316,7 +316,8 @@ export function CorrectionInspector(props: CorrectionInspectorProps) {
               type="button"
               className="lv-cw-alt"
               aria-pressed={name.label === card.name.label}
-              aria-label={index < 9 ? `${name.label}（${index + 1} を押しても選べます）` : name.label}
+              aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
+              aria-description={index < 9 ? `${index + 1} を押しても選べます` : undefined}
               onClick={() => props.onChooseName(name)}
             >
               {index < 9 ? <span className="lv-cw-alt-no">{index + 1}</span> : null}

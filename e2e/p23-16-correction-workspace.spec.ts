@@ -89,7 +89,7 @@ test("W1/W2 (answer 1): at 1280 the bar keeps one line; the one 曲 BPM field ke
   const workspace = page.getByTestId("correction-workspace");
   const bar = workspace.getByTestId("correction-control-bar");
   const row = workspace.getByRole("group", { name: "再生" });
-  const start = row.getByRole("button", { name: "曲の先頭へ（Home）", exact: true });
+  const start = row.getByRole("button", { name: "最初から（Home）", exact: true });
   const loop = row.getByRole("button", { name: "ループ OFF", exact: true });
   const tempo = row.getByTestId("correction-tempo");
   const oneLine = async () => {
@@ -116,7 +116,7 @@ test("W1/W2 (answer 1): at 1280 the bar keeps one line; the one 曲 BPM field ke
     await expect(row.getByText("押したら鳴らす", { exact: true })).toBeVisible();
     await expect(workspace.getByTestId("card-preview-sound-toggle")).toBeVisible();
     await expect(workspace.getByTestId("correction-position").locator(".lv-cw-time-total")).toBeHidden();
-    await expect(start).toHaveAttribute("aria-label", "曲の先頭へ（Home）");
+    await expect(start).toHaveAttribute("aria-label", "最初から（Home）");
     // V411-02 3-1 / 3-4-2: no native titles; the loop's words are the shared chip.
     expect(await start.getAttribute("title")).toBeNull();
     expect(await loop.getAttribute("title")).toBeNull();

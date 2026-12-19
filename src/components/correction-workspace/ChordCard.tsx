@@ -66,6 +66,15 @@ export function ChordCard({
     : undefined;
 
   const review = card.reviewReasons.length > 0;
+  const degree = showDegree && harmony?.degree;
+  const duration = Math.abs(card.duration - meter) > 1e-6 ? `${formatBeats(card.duration)}拍` : "";
+  const attacks = card.attacks > 1 ? `×${card.attacks}` : "";
+  const details = [degree, duration, attacks, progression && change].filter(Boolean).join(" ");
+  // Keep the full chord name available even when the narrow card abbreviates it.
+  const visibleName = displayChordLabel(label.text);
+  const accessibleName = [
+    `${card.bar}小節${card.beat}拍`, details, visibleName !== face && visibleName, face,
+  ].filter(Boolean).join(" ");
   return (
     <button
       type="button"
@@ -80,7 +89,7 @@ export function ChordCard({
       data-testid="correction-card"
       data-chord-card={progression ? true : undefined}
       aria-pressed={selected}
-      aria-label={`${card.bar}小節${card.beat}拍 ${card.name.label}${review ? "（要確認）" : ""}`}
+      aria-label={`${accessibleName}${review ? "（要確認）" : ""}`}
       style={{ left: card.start * pxPerBeat + 1, width: Math.max(2, width), "--lv-cw-card-face": faceSize ? `${faceSize}px` : undefined, "--lv-cw-paper-face": paperFaceSize ? `${paperFaceSize}px` : undefined } as CSSProperties}
       data-card-id={card.id}
       data-out-of-range={outOfRange || undefined}
@@ -104,15 +113,18 @@ export function ChordCard({
         {harmony ? (
           <span className="lv-cw-harmony" data-fn={harmony.role || undefined} data-testid="correction-card-harmony">
             {harmony.role ? <i className="lv-cw-harmony-dot" aria-hidden="true" /> : null}
-            {showDegree ? <span className="lv-cw-harmony-degree">{harmony.degree}</span> : null}
+            {degree ? <span className="lv-cw-harmony-degree">{degree}</span> : null}
           </span>
         ) : null}
         {/* P10.2 §1.1: a card exactly one bar long does not say 「4拍」. */}
-        {Math.abs(card.duration - meter) > 1e-6 ? <span>{formatBeats(card.duration)}拍</span> : null}
-        {card.attacks > 1 ? <span className="lv-cw-x">×{card.attacks}</span> : null}
+        {degree && duration ? " " : null}
+        {duration ? <span>{duration}</span> : null}
+        {(degree || duration) && attacks ? " " : null}
+        {attacks ? <span className="lv-cw-x">{attacks}</span> : null}
+        {progression && change && (degree || duration || attacks) ? " " : null}
         {progression && change ? <span className="lv-cw-change">{change}</span> : null}
-      </span>
-      <span className="lv-cw-card-name" data-full-name={card.name.label} data-small={label.small}>{displayChordLabel(label.text)}</span>
+      </span>{" "}
+      <span className="lv-cw-card-name" data-full-name={card.name.label} data-small={label.small}>{visibleName}</span>
       {completeCaptureFace ? <span className="lv-cw-card-name-complete" aria-hidden="true">{face}</span> : null}
     </button>
   );

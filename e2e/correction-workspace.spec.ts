@@ -900,7 +900,7 @@ test("P10.2 ⏮ and Home go to the start; playing, the song starts over", async 
   const scroll = workspace.getByTestId("correction-timeline-scroll");
   const play = workspace.getByTestId("correction-play-song");
   // V411-02 3-1: the words are the button's name; no native title repeats them.
-  await expect(workspace.getByTestId("correction-go-start")).toHaveAttribute("aria-label", "曲の先頭へ（Home）");
+  await expect(workspace.getByTestId("correction-go-start")).toHaveAttribute("aria-label", "最初から（Home）");
   expect(await workspace.getByTestId("correction-go-start").getAttribute("title")).toBeNull();
 
   await scroll.evaluate((element) => { element.scrollLeft = 900; });

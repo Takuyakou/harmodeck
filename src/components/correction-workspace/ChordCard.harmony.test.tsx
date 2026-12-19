@@ -78,14 +78,15 @@ describe("the harmony mark on a card (P23-14)", () => {
     expect(mark.getAttribute("data-fn")).toBe("SD");
     expect(mark.querySelectorAll(".lv-cw-harmony-dot")).toHaveLength(1);
     expect(mark.querySelector(".lv-cw-harmony-degree")?.textContent).toBe("Ⅱm7");
-    // The card's own labels do not change.
+    // Reading order follows the visible degree and the chord.
     const plain = (await (async () => {
       await act(async () => root?.unmount());
       root = undefined;
       document.body.replaceChildren();
       return render();
     })()).card;
-    expect(card.getAttribute("aria-label")).toBe(plain.getAttribute("aria-label"));
+    expect(card.getAttribute("aria-label")).toBe("2小節1拍 Ⅱm7 Dm7");
+    expect(plain.getAttribute("aria-label")).toBe("2小節1拍 Dm7");
     expect(card.getAttribute("title")).toBe(plain.getAttribute("title"));
     expect(card.hasAttribute("title")).toBe(false);
   });
@@ -106,7 +107,7 @@ describe("the harmony mark on a card (P23-14)", () => {
 
   it("B5 puts the harmony at the start of the lower row", async () => {
     const { sub } = await render({ card: makeCard({ duration: 2, attacks: 2 }), pxPerBeat: 60, harmony });
-    expect(sub.textContent).toBe("Ⅱm72拍×2");
+    expect(sub.textContent).toBe("Ⅱm7 2拍 ×2");
   });
 
   it("B6 comes after the review flag", async () => {

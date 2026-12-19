@@ -1258,7 +1258,7 @@ export function CorrectionWorkspace(props: CorrectionWorkspaceProps) {
               "aria-label": songPlaying ? "停止（Space）" : `${position} から再生（Space）`,
               "data-testid": "correction-play-song",
             }}
-            beginningProps={{ "aria-label": "曲の先頭へ（Home）", "data-testid": "correction-go-start" }}
+            beginningProps={{ "aria-label": "最初から（Home）", "data-testid": "correction-go-start" }}
             loopProps={{ "data-testid": "correction-loop" }}
           >
             <button type="button" className="lv-cw-btn" aria-pressed={follow} onClick={() => setFollow((value) => !value)} data-testid="correction-follow">追従</button>
