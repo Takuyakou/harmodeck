@@ -233,6 +233,15 @@
     .lv-top-nav .lv-nav-item > svg { display: block; }
     .lv-top-nav .lv-nav-item .lv-nav-label,
     .lv-top-nav .lv-nav-count { display: none; }
+    /* The Deck button takes its accessible name from the label, excluding the count. */
+    .lv-top-nav .lv-nav-item[data-nav="vault"] .lv-nav-label {
+      display: block;
+      position: absolute;
+      clip-path: inset(50%);
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+    }
     .lv-top-nav .lv-nav-item { min-width: 29px; padding-inline: 4px; }
     .lv-top-nav { overflow-x: auto; }
     .lv-titlebar .lv-titlebar-button { width: 23px; }

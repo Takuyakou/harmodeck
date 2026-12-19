@@ -28,7 +28,7 @@ export async function practiceFromVault(
     if ((await target.getAttribute("data-selected")) !== "true") await target.locator(".lv-vault-progression").click();
     await expect(target).toHaveAttribute("data-selected", "true");
   }
-  await preview.getByRole("button", { name: practice === "Voicing Loop" ? /Voicing Loop で弾く/ : /Chord Dojo で覚える/ }).click();
+  await preview.getByRole("button", { name: practice === "Voicing Loop" ? /Voicing Loop 繰り返し弾く/ : /Chord Dojo 覚える/ }).click();
 }
 
 /**

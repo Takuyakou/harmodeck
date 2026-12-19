@@ -471,7 +471,8 @@ describe("VaultView", () => {
     expect(preview.querySelector(".lv-vault-preview-meta")?.textContent).toBe("Dマイナー · 124 BPM · 4小節 · 1 コード · MIDI");
     expect(preview.textContent).toContain("bridge");
     expect(preview.textContent).toContain("bright");
-    expect(row.querySelector(".lv-vault-chip")?.textContent).toBe("Cmaj7♭Ⅶmaj7");
+    expect(row.querySelector(".lv-vault-chip")?.textContent).toBe("Cmaj7 ♭Ⅶmaj7");
+    expect(row.querySelector(".lv-vault-chip")?.getAttribute("aria-label")).toBe("Cmaj7 ♭Ⅶmaj7 を試聴");
     await view.unmount();
   });
 
@@ -489,7 +490,7 @@ describe("VaultView", () => {
     const view = await renderVault({ ideas: [makeIdea({ id: "idea-long-preview", progressionBlocks: [longProgression] })] });
     const chips = () => [...view.container.querySelectorAll<HTMLButtonElement>(".lv-vault-chip")];
     expect(chips().map((chip) => chip.textContent)).toEqual(["Dm7×3", "G7", "Cmaj7", "HiddenChord6"]);
-    expect(chips()[0]?.getAttribute("aria-label")).toBe("Dm7 を試聴");
+    expect(chips()[0]?.getAttribute("aria-label")).toBe("Dm7×3 を試聴");
     // V411-01 §2-3: the card's Windows title is gone; the aria-label still names the audition.
     expect(chips()[3]?.hasAttribute("title")).toBe(false);
     expect(chips()[0]?.hasAttribute("title")).toBe(false);

@@ -127,14 +127,14 @@ test("Z1/Z4: the Vault preview's loop roll moves while ▶ plays, and the previe
     await settle(page);
     const box = (await preview.boundingBox())!;
     expect(box.y + box.height, `${width}x${height}`).toBeLessThanOrEqual(height);
-    await expect(preview.getByRole("button", { name: /Chord Dojo で覚える/ })).toBeInViewport();
+    await expect(preview.getByRole("button", { name: /Chord Dojo 覚える/ })).toBeInViewport();
   }
-  await preview.getByRole("button", { name: "この進行を試聴" }).click();
+  await preview.getByRole("button", { name: "この進行を再生" }).click();
   const head = roll.getByTestId("home-loop-roll-head");
   await expect(head).toBeVisible();
   const first = await head.evaluate((element) => element.style.transform);
   await expect.poll(() => head.evaluate((element) => element.style.transform)).not.toBe(first);
-  await preview.getByRole("button", { name: "この進行を止める" }).click();
+  await preview.getByRole("button", { name: "この進行を停止" }).click();
 });
 
 // ---- P23-59 polish: moved here from its own spec file (P26 B3). ----
@@ -421,7 +421,7 @@ test("S3: at 1280×720 and 1366×768 the six tags take two rows and the practice
     expect(short.buttons[2].name.startsWith("Bass Practice"), short.buttons[2].name).toBe(true);
     expect(short.headShown, `${size.width}: no caption (R19)`).toBe(false);
     expect(short.factsDisplay, `${size.width}: no Chord Dojo facts (R19)`).toBeNull();
-    for (const name of [/Voicing Loop で弾く/, /Chord Dojo で覚える/, /Bass Practice でベースを弾く/]) {
+    for (const name of [/Voicing Loop 繰り返し弾く/, /Chord Dojo 覚える/, /Bass Practice ベースを弾く/]) {
       await expect(preview.getByRole("button", { name })).toBeVisible();
     }
     await captureReportShot(page, `p23-59-assets/s3-vault-${size.width}.png`);

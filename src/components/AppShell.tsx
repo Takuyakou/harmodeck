@@ -319,14 +319,14 @@ function NavItem({
   count?: number;
 }) {
   return (
-    <button type="button" className="lv-nav-item lv-tip-host" aria-label={label}
+    <button type="button" className="lv-nav-item lv-tip-host" aria-label={nav === "vault" ? undefined : label}
       aria-current={active ? "page" : undefined} data-nav={nav} onClick={onClick}>
       {mark ? (
         <svg className="lv-nav-mark" data-mark={mark} width={24} height={24} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <path d={practiceMarks[mark]} fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round"/>
           {mark === "CD" && [7, 12, 17].map(y => <ellipse key={y} cx="12" cy={y} rx="3.7" ry="2.2" transform={`rotate(-18 12 ${y})`} fill="currentColor"/>)}
         </svg>
-      ) : <Icon size={18} />}
+      ) : <Icon size={18} aria-hidden="true" />}
       <span className="lv-nav-label">{label}</span>
       <HoverTip end={nav === "settings"}>{label}</HoverTip>
       {count !== undefined && count > 0 ? <span className="lv-nav-count" aria-hidden="true" data-testid={`nav-${nav}-count`}>{count}</span> : null}

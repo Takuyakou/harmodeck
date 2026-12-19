@@ -1624,6 +1624,9 @@ function ChordBand({ row, match, current, degrees, roles, label, sound, onPrevie
         const source: PlayingSource = { kind: "vault", id: `vault-chord:${row.id}:${group.first}` };
         const auditioning = playingKey === `${source.kind}:${source.id}`;
         const degree = degreeOfGroup(group);
+        const chordText = displayChordLabel(group.label);
+        const repeatText = group.indices.length > 1 ? `×${group.indices.length}` : "";
+        const degreeText = degree ? displayDegreeLabel(degree) : "";
         return (
           <button
             key={group.first}
@@ -1632,7 +1635,7 @@ function ChordBand({ row, match, current, degrees, roles, label, sound, onPrevie
             data-fn={roles[group.first] || undefined}
             data-current={group.indices.includes(current) || auditioning}
             data-match={Boolean(match && group.indices.some((index) => index >= match.start && index <= match.end))}
-            aria-label={`${group.label} を試聴`}
+            aria-label={[`${chordText}${repeatText}`, degreeText, "を試聴"].filter(Boolean).join(" ")}
             onClick={(event) => {
               event.stopPropagation();
               void auditionSavedChord(row.block, group.first, source, sound).catch(onPreviewError);
@@ -1640,11 +1643,11 @@ function ChordBand({ row, match, current, degrees, roles, label, sound, onPrevie
             onDoubleClick={(event) => event.stopPropagation()}
           >
             <b className="lv-vault-chip-label">
-              {displayChordLabel(group.label)}
-              {group.indices.length > 1 ? <small className="lv-pm-strip-repeat">×{group.indices.length}</small> : null}
+              {chordText}
+              {repeatText && <small className="lv-pm-strip-repeat">{repeatText}</small>}
             </b>
             {/* The degree follows the name in the reading order (as before) and is drawn above it. */}
-            {degree ? <small className="lv-vault-chip-degree">{displayDegreeLabel(degree)}</small> : null}
+            {degreeText && <small className="lv-vault-chip-degree"> {degreeText}</small>}
           </button>
         );
       })}
@@ -1797,7 +1800,7 @@ function ProgressionPreview({ entry, folder, bpm, restart, fading, showDegrees, 
             <button
               type="button"
               className="lv-vault-preview-play-button"
-              aria-label={playing ? "この進行を止める" : "この進行を試聴"}
+              aria-label={playing ? "この進行を停止" : "この進行を再生"}
               aria-pressed={playing}
               onClick={() => void playbackController.toggle(source, requestOf(row, sound, bpm)).catch(onPreviewError)}
             >
@@ -1819,19 +1822,19 @@ function ProgressionPreview({ entry, folder, bpm, restart, fading, showDegrees, 
         {onVoicingLoop || onChordDojo || (bassPracticeUsable && onBassPractice) ? (
           <div className="lv-vault-go-group lv-pm-links" role="group" aria-label="練習で使う">
             {onVoicingLoop ? (
-              <button type="button" className="lv-vault-go" aria-label="Voicing Loop で弾く" onClick={onVoicingLoop}>
+              <button type="button" className="lv-vault-go" onClick={onVoicingLoop}>
                 <span className="lv-vault-go-mark" data-kind="vl" aria-hidden="true"><AudioLines size={16} /></span>
                 <span className="lv-vault-go-name">Voicing Loop</span><span className="lv-vault-go-verb">繰り返し弾く</span><ChevronRight aria-hidden="true" size={16} />
               </button>
             ) : null}
             {onChordDojo ? (
-              <button type="button" className="lv-vault-go" aria-label="Chord Dojo で覚える" onClick={onChordDojo}>
+              <button type="button" className="lv-vault-go" onClick={onChordDojo}>
                 <span className="lv-vault-go-mark" data-kind="cd" aria-hidden="true"><Piano size={16} /></span>
                 <span className="lv-vault-go-name">Chord Dojo</span><span className="lv-vault-go-verb">覚える</span><ChevronRight aria-hidden="true" size={16} />
               </button>
             ) : null}
             {bassPracticeUsable && onBassPractice ? (
-              <button type="button" className="lv-vault-go" aria-label="Bass Practice でベースを弾く" data-testid="vault-go-bass" onClick={onBassPractice}>
+              <button type="button" className="lv-vault-go" data-testid="vault-go-bass" onClick={onBassPractice}>
                 <span className="lv-vault-go-mark" data-kind="bp" aria-hidden="true"><Music2 size={16} /></span>
                 <span className="lv-vault-go-name">Bass Practice</span><span className="lv-vault-go-verb">ベースを弾く</span><ChevronRight aria-hidden="true" size={16} />
               </button>
@@ -1842,6 +1845,7 @@ function ProgressionPreview({ entry, folder, bpm, restart, fading, showDegrees, 
         {midiExport ? (
           <ProgressionMidiControl
             label="MIDI を DAW へドラッグ"
+            ariaLabel="MIDI を DAW へドラッグ。クリックでこのコード進行をMIDIとして保存"
             progressionName={row.name}
             result={midiExport.result}
             setToast={(message) => setToast(message)}

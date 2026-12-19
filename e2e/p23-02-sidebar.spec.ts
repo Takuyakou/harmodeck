@@ -5,10 +5,12 @@ test("R6 navigation follows the adopted horizontal order, with one active underl
   await page.setViewportSize({ width: 1440, height: 900 });
   await openApp(page);
   const nav = page.getByRole("navigation", { name: "メインメニュー" });
-  const order = await nav.getByRole("button").evaluateAll((buttons) =>
-    buttons.map((button) => button.getAttribute("aria-label")),
-  );
-  expect(order).toEqual(["ホーム", "取り込む", "Deck", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "Song Practice", "検索", "Live MIDI", "設定"]);
+  const buttons = nav.getByRole("button");
+  const order = ["ホーム", "取り込む", "Deck", "Voicing Loop", "Chord Dojo", "Bass Practice", "Custom Drill", "Song Practice", "検索", "Live MIDI", "設定"];
+  await expect(buttons).toHaveCount(order.length);
+  for (const [index, name] of order.entries()) {
+    await expect(buttons.nth(index)).toHaveAccessibleName(name);
+  }
   const dojo = nav.getByRole("button", { name: "Chord Dojo" });
   await dojo.click();
   await expect(dojo).toHaveAttribute("aria-current", "page");

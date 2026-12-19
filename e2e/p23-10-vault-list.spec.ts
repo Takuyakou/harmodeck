@@ -240,10 +240,10 @@ test("V7/V8: the contents' buttons in order after choosing a row (R19)", async (
   await vaultWithFive(page);
   await rows(page).filter({ hasText: "C の 2-5-1" }).locator(".lv-vault-progression").click();
   const labels = await preview(page).locator(".lv-vault-preview-actions button").allTextContents();
-  // v5.1: the practice entrances lead as rows with a short verb (their names stay 「Voicing Loop で弾く」 etc.),
+  // v5.1: the practice entrances lead as rows with a short verb (their names match the visible text, e.g. 「Voicing Loop 繰り返し弾く」 etc.),
   // then the DAW drag, 開いて編集 and コードをコピー as before.
   expect(labels.map((label) => label.trim())).toEqual(["Voicing Loop繰り返し弾く", "Chord Dojo覚える", "MIDI を DAW へドラッグ", "開いて編集", "コードをコピー"]);
-  await preview(page).getByRole("button", { name: /Voicing Loop で弾く/ }).click();
+  await preview(page).getByRole("button", { name: /Voicing Loop 繰り返し弾く/ }).click();
   await expect(page.getByTestId("voicing-loop-current-panel")).toBeVisible();
 });
 
@@ -339,7 +339,7 @@ test("P24-03: one press adds the three samples and Voicing Loop can open one", a
   await expect(page.getByText("サンプル", { exact: true }).first()).toBeVisible();
   const sample = rows(page).filter({ hasText: "サンプル：循環進行" });
   await choose(sample);
-  await preview(page).getByRole("button", { name: /Voicing Loop で弾く/ }).click();
+  await preview(page).getByRole("button", { name: /Voicing Loop 繰り返し弾く/ }).click();
   await expect(page.getByTestId("voicing-loop-current-panel")).toBeVisible();
 });
 
@@ -829,7 +829,7 @@ test("C12l: 15 cards scroll inside the field, and the last action is on screen a
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await settle(page);
-  const lastAction = preview(page).getByRole("button", { name: /Chord Dojo で覚える/ });
+  const lastAction = preview(page).getByRole("button", { name: /Chord Dojo 覚える/ });
   await expect(lastAction).toBeInViewport();
   expect(await lastAction.evaluate((element) => element.getBoundingClientRect().bottom)).toBeLessThanOrEqual(720);
 });
@@ -898,7 +898,7 @@ test("C12m: the Vault is one screen at 1440×900, 1280×720 and 1024×720 (14 an
       // The pane's own scroll reaches its last action.
       const pane = preview(page);
       await pane.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-      const lastAction = pane.getByRole("button", { name: /Chord Dojo で覚える/ });
+      const lastAction = pane.getByRole("button", { name: /Chord Dojo 覚える/ });
       await expect(lastAction, `${variant} ${width}: last action`).toBeInViewport();
       measured.push({ size: `${width}x${height}`, variant, scroller: before.scroller, virtual: before.virtual });
     }

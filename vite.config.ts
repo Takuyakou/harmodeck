@@ -28,6 +28,7 @@ export default defineConfig({
       process.env.TAURI_ENV_PLATFORM === "windows" ? "chrome105" : "safari13",
     // V434-R1 M-25-1: only the exact debug values turn minification off; "0"/"false" are not debug.
     minify: isDebugBuild(process.env.TAURI_ENV_DEBUG) ? false : "oxc",
+    cssMinify: isDebugBuild(process.env.TAURI_ENV_DEBUG) ? false : "esbuild",
     sourcemap: isDebugBuild(process.env.TAURI_ENV_DEBUG),
   },
   test: {

@@ -36,11 +36,11 @@ export function ProgressionChordCards({
           data-fn={card.fn || undefined}
           data-current={card.current || undefined}
           data-testid={cardTestId}
-          aria-label={ariaLabel(card.label)}
+          aria-label={ariaLabel([card.degree && displayDegreeLabel(card.degree), displayChordLabel(card.label)].filter(Boolean).join(" "))}
           disabled={card.disabled}
           onClick={() => onAudition?.(index)}
         >
-          {card.degree ? <small>{displayDegreeLabel(card.degree)}</small> : <small aria-hidden="true">&nbsp;</small>}
+          {card.degree ? <small>{displayDegreeLabel(card.degree)} </small> : <small aria-hidden="true">&nbsp;</small>}
           <b>{displayChordLabel(card.label)}</b>
         </button>
       ))}
