@@ -131,9 +131,6 @@ describe("P27-01 5度圏 warm-up", () => {
     expect(recommendedCofKey({ "0": { count: 2, lastPracticedAt: "2026-11-29T00:00:00.000Z" }, "7": { count: 1, lastPracticedAt: "2026-11-01T00:00:00.000Z" } })).toBe(2);
   });
 
-  // The audio ownership test lives in the Stage 4 file (harmonyLabAudio.ts is created there).
-  it.todo("audio ownership: a replaced harmony-lab run never stops the new source");
-
   it("V410-01: Step 2 uses the key's scale left hand and Step 3 its fifths position", () => {
     for (const key of COF_ORDER) {
       expect(Array.from({ length: 7 }, (_, index) => cofStep2BassFinger(key, index)))
