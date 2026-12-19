@@ -40,7 +40,7 @@ export function ProgressionChordCards({
           disabled={card.disabled}
           onClick={() => onAudition?.(index)}
         >
-          {card.degree ? <small>{displayDegreeLabel(card.degree)} </small> : <small aria-hidden="true">&nbsp;</small>}
+          {card.degree ? <small>{displayDegreeLabel(card.degree)}</small> : <small aria-hidden="true">&nbsp;</small>}{" "}
           <b>{displayChordLabel(card.label)}</b>
         </button>
       ))}

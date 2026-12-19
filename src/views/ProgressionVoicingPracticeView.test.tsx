@@ -2836,7 +2836,7 @@ describe("P23-06 the app-wide BPM", () => {
     expect(chordCards.map((card) => card.querySelector("small")?.textContent)).toEqual(["Ⅰmaj7", "Ⅴ7"]);
     expect(chordCards.map((card) => card.querySelector("b")?.textContent)).toEqual(["Cmaj7", "G7"]);
     expect(chordCards.every((card) => !card.disabled)).toBe(true);
-    expect(chordCards[0]!.getAttribute("aria-label")).toBe("Cmaj7 試聴");
+    expect(chordCards.map((card) => card.getAttribute("aria-label"))).toEqual(["Ⅰmaj7 Cmaj7 試聴", "Ⅴ7 G7 試聴"]);
     expect(preview.querySelector("[data-testid='voicing-loop-preview-roll'] [data-testid='home-loop-roll']")).not.toBeNull();
     const audition = preview.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-preview-audition']")!;
     expect(audition.disabled).toBe(false);
