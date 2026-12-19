@@ -32,18 +32,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function pointerEvent(
-  type: string,
-  values: { pointerId: number; clientX: number; clientY: number; button?: number },
-) {
-  const event = new MouseEvent(type, {
+function pointerEvent(type: string, position: { clientX: number; clientY: number }) {
+  // jsdom tracks the mouse as pointer 1, including across successive drags.
+  return new PointerEvent(type, {
     bubbles: true,
-    clientX: values.clientX,
-    clientY: values.clientY,
-    button: values.button ?? 0,
+    pointerType: "mouse",
+    pointerId: 1,
+    buttons: type === "pointerup" ? 0 : 1,
+    ...position,
   });
-  Object.defineProperty(event, "pointerId", { value: values.pointerId });
-  return event;
 }
 
 describe("ProgressionMidiControl", () => {
@@ -131,12 +128,10 @@ describe("ProgressionMidiControl", () => {
 
     await act(async () => {
       button.dispatchEvent(pointerEvent("pointerdown", {
-        pointerId: 7,
         clientX: 10,
         clientY: 10,
       }));
       button.dispatchEvent(pointerEvent("pointermove", {
-        pointerId: 7,
         clientX: 13,
         clientY: 13,
       }));
@@ -145,7 +140,6 @@ describe("ProgressionMidiControl", () => {
 
     await act(async () => {
       button.dispatchEvent(pointerEvent("pointermove", {
-        pointerId: 7,
         clientX: 20,
         clientY: 10,
       }));
@@ -157,12 +151,10 @@ describe("ProgressionMidiControl", () => {
 
     await act(async () => {
       button.dispatchEvent(pointerEvent("pointermove", {
-        pointerId: 7,
         clientX: 30,
         clientY: 10,
       }));
       button.dispatchEvent(pointerEvent("pointerup", {
-        pointerId: 7,
         clientX: 30,
         clientY: 10,
       }));
@@ -193,8 +185,8 @@ describe("ProgressionMidiControl", () => {
     });
     const button = container.querySelector<HTMLButtonElement>("button")!;
     await act(async () => {
-      button.dispatchEvent(pointerEvent("pointerdown", { pointerId: 11, clientX: 10, clientY: 10 }));
-      button.dispatchEvent(pointerEvent("pointermove", { pointerId: 11, clientX: 20, clientY: 10 }));
+      button.dispatchEvent(pointerEvent("pointerdown", { clientX: 10, clientY: 10 }));
+      button.dispatchEvent(pointerEvent("pointermove", { clientX: 20, clientY: 10 }));
       await Promise.resolve();
     });
     expect(container.querySelector("[data-midi-export-control]")?.getAttribute("data-dragging")).toBe("true");
@@ -236,8 +228,8 @@ describe("ProgressionMidiControl", () => {
     const button = container.querySelector<HTMLButtonElement>("button")!;
     const control = () => container.querySelector("[data-midi-export-control]");
     await act(async () => {
-      button.dispatchEvent(pointerEvent("pointerdown", { pointerId: 13, clientX: 10, clientY: 10 }));
-      button.dispatchEvent(pointerEvent("pointermove", { pointerId: 13, clientX: 20, clientY: 10 }));
+      button.dispatchEvent(pointerEvent("pointerdown", { clientX: 10, clientY: 10 }));
+      button.dispatchEvent(pointerEvent("pointermove", { clientX: 20, clientY: 10 }));
       await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
     });
     expect(startDrag).toHaveBeenCalledTimes(1);
@@ -245,7 +237,7 @@ describe("ProgressionMidiControl", () => {
 
     // No pointerup reaches the app during the OS drag; the pointer keeps moving.
     await act(async () => {
-      button.dispatchEvent(pointerEvent("pointermove", { pointerId: 13, clientX: 40, clientY: 30 }));
+      button.dispatchEvent(pointerEvent("pointermove", { clientX: 40, clientY: 30 }));
     });
     expect(container.querySelector(".lv-midi-drag-ghost")).toBeNull();
     expect(control()?.getAttribute("data-dragging")).toBe("true");
@@ -256,7 +248,7 @@ describe("ProgressionMidiControl", () => {
 
     // Back in the app after the drop, still without a pointerup: moving the pointer brings nothing back.
     await act(async () => {
-      button.dispatchEvent(pointerEvent("pointermove", { pointerId: 13, clientX: 60, clientY: 40 }));
+      button.dispatchEvent(pointerEvent("pointermove", { clientX: 60, clientY: 40 }));
     });
     expect(container.querySelector(".lv-midi-drag-ghost")).toBeNull();
     expect(control()?.getAttribute("data-dragging")).toBeNull();
@@ -286,8 +278,8 @@ describe("ProgressionMidiControl", () => {
     const button = container.querySelector<HTMLButtonElement>("button")!;
     const name = () => container.querySelector(".lv-midi-drag-ghost-name")?.textContent;
     await act(async () => {
-      button.dispatchEvent(pointerEvent("pointerdown", { pointerId: 21, clientX: 10, clientY: 10 }));
-      button.dispatchEvent(pointerEvent("pointermove", { pointerId: 21, clientX: 20, clientY: 10 }));
+      button.dispatchEvent(pointerEvent("pointerdown", { clientX: 10, clientY: 10 }));
+      button.dispatchEvent(pointerEvent("pointermove", { clientX: 20, clientY: 10 }));
       await Promise.resolve();
     });
     expect(name()).toBe("夜の進行-Sunset.mid");
@@ -297,11 +289,11 @@ describe("ProgressionMidiControl", () => {
 
     // The second drag already knows the file's name: the label shows it.
     await act(async () => {
-      button.dispatchEvent(pointerEvent("pointerdown", { pointerId: 22, clientX: 10, clientY: 10 }));
+      button.dispatchEvent(pointerEvent("pointerdown", { clientX: 10, clientY: 10 }));
       await Promise.resolve(); await Promise.resolve();
     });
     act(() => {
-      button.dispatchEvent(pointerEvent("pointermove", { pointerId: 22, clientX: 20, clientY: 10 }));
+      button.dispatchEvent(pointerEvent("pointermove", { clientX: 20, clientY: 10 }));
     });
     expect(name()).toBe("handed-to-daw.mid");
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
@@ -325,8 +317,8 @@ describe("ProgressionMidiControl", () => {
     });
     const button = container.querySelector<HTMLButtonElement>("button")!;
     await act(async () => {
-      button.dispatchEvent(pointerEvent("pointerdown", { pointerId: 12, clientX: 390, clientY: 290 }));
-      button.dispatchEvent(pointerEvent("pointermove", { pointerId: 12, clientX: 396, clientY: 296 }));
+      button.dispatchEvent(pointerEvent("pointerdown", { clientX: 390, clientY: 290 }));
+      button.dispatchEvent(pointerEvent("pointermove", { clientX: 396, clientY: 296 }));
       await Promise.resolve();
     });
     const ghost = container.querySelector<HTMLElement>(".lv-midi-drag-ghost")!;
@@ -358,12 +350,10 @@ describe("ProgressionMidiControl", () => {
     const button = container.querySelector<HTMLButtonElement>("button")!;
     await act(async () => {
       button.dispatchEvent(pointerEvent("pointerdown", {
-        pointerId: 8,
         clientX: 0,
         clientY: 0,
       }));
       button.dispatchEvent(pointerEvent("pointermove", {
-        pointerId: 8,
         clientX: 10,
         clientY: 0,
       }));
