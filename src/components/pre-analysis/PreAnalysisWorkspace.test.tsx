@@ -562,6 +562,8 @@ async function renderStatefulWorkspace(
   } = {},
 ) {
   const container = document.createElement("div");
+  // Pointer capture on the roll requires a connected element.
+  document.body.append(container);
   const root = createRoot(container);
   const onAnalyze = handlers.onAnalyze ?? vi.fn();
 
@@ -587,7 +589,10 @@ async function renderStatefulWorkspace(
   return {
     container,
     onAnalyze,
-    unmount: async () => act(async () => root.unmount()),
+    unmount: async () => {
+      await act(async () => root.unmount());
+      container.remove();
+    },
   };
 }
 

@@ -360,14 +360,16 @@ describe("AppShell (P8.9-02)", () => {
     const lastMidi = () => onMidiKeyboardVolumeChange.mock.lastCall?.[0];
 
     // Up is louder: 150px covers the whole range, so 15px is 10%.
-    await fire(knob, new MouseEvent("pointerdown", { bubbles: true, button: 0, clientY: 100 }));
-    await fire(knob, new MouseEvent("pointermove", { bubbles: true, clientY: 85 }));
+    const pointer = (type: string, clientY: number, buttons: number) =>
+      new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: "mouse", buttons, clientY });
+    await fire(knob, pointer("pointerdown", 100, 1));
+    await fire(knob, pointer("pointermove", 85, 1));
     expect(last()).toBe(82);
-    await fire(knob, new MouseEvent("pointermove", { bubbles: true, clientY: -200 }));
+    await fire(knob, pointer("pointermove", -200, 1));
     expect(last()).toBe(100);
-    await fire(knob, new MouseEvent("pointerup", { bubbles: true, clientY: -200 }));
+    await fire(knob, pointer("pointerup", -200, 0));
     onAppVolumeChange.mockClear();
-    await fire(knob, new MouseEvent("pointermove", { bubbles: true, clientY: 300 }));
+    await fire(knob, pointer("pointermove", 300, 0));
     expect(onAppVolumeChange).not.toHaveBeenCalled();
 
     await fire(knob, new WheelEvent("wheel", { bubbles: true, deltaY: -100 }));
