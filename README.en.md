@@ -19,7 +19,7 @@ HarmoDeck is a songwriting and practice tool. Pick out a progression from a song
 
 [![Hear a four-bar loop, follow both hands in Voicing Loop, then see the same chords with a melody in the piano roll and score in Song Practice.](docs/images/v5-demo.gif)](docs/images/v5-demo.mp4)
 
-[**Watch with sound (30 sec, MP4)**](docs/images/v5-demo.mp4) · Recorded in v5.0.0
+[**Watch with sound (30 sec, MP4)**](docs/images/v5-demo.mp4)
 
 <details>
 <summary>View a still of the home screen</summary>
@@ -57,9 +57,7 @@ BPM: 92
 
 ## Train your ear and hands in Chord Dojo
 
-Choose **自分の進行 (My progressions)** to practice a passage you saved in Deck. Start with triads in **ガイド練習 (Guided practice)** or pick a song pattern in **定番の進行 (Common progressions)**. Take a ii–V–I through twelve keys in **2-5-1 Master**, compare chord sounds in **和声ラボ (Harmony Lab)**, or try the ear training and voicing drills.
-
-For a short session, try the circle of fifths, ten triads or the 24-key loop. A record stamp marks each warmup you finish today. Quick practice covers chord recognition and sight-reading.
+Pick a lesson from the covers to match what you want to work on: your own saved progressions, basic triads, twelve-key ii–V–Is, or ear comparisons in Harmony Lab. Daily warmups and quick chord-recognition or sight-reading drills are also right here.
 
 ![Chord Dojo’s lesson covers and daily practice plan](docs/images/v51-chord-dojo.png)
 
@@ -80,11 +78,9 @@ For a short session, try the circle of fifths, ten triads or the 24-key loop. A 
 
 ## Learn two bars in Song Practice
 
-If the first few notes of a chorus keep tripping you up, drop your MIDI file into **Song Practice**. Check the part assigned to each hand, open the song from your library and select those two bars.
+If the first few notes of a chorus keep tripping you up, drop your MIDI file into **Song Practice** and pick just those two bars. Hear the passage, work through each hand slowly, and put them together when you’re ready.
 
 ![Bars 9 and 10 and the start of the next bar, with notation, a piano roll and fingering suggestions](docs/images/v51-song.png)
-
-Use **おまかせ (Guided)** to hear the passage, play the right and left hands separately, then put them together. To repeat just the left hand at a slower speed, choose **手動 (Manual)**. Finger numbers are suggestions. You can hide them in the practice settings, and they never affect scoring.
 
 When you’re ready to read ahead, choose **楽譜を開く (Open score)**. The score advances as you play. Pause to look back or check the next system.
 
@@ -115,7 +111,7 @@ Select your MIDI input using the keyboard icon at the top. Without a keyboard yo
 - **Platform**: Windows (x64). Requires [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) (included in Windows 11)
 - **Unsigned binaries**: Release executables are currently unsigned. If Windows shows a warning, confirm the download came from this repository's Releases page and verify against `SHA256SUMS`
 - **MIDI analysis**: Analysis is not a perfect automatic transcription; melodies, ornaments and dense harmonies may need review and adjustment in the Progression Editor
-- **Fingering and meter**: Song Practice suggests finger numbers automatically. In Voicing Loop, you can edit and pin fingerings per progression and use a constant meter from 1/4 to 12/4.
+- **Fingering and meter**: Finger numbers in Song Practice are optional suggestions and never affect scoring. In Voicing Loop, you can edit and pin fingerings per progression and use a constant meter from 1/4 to 12/4
 
 <details>
 <summary>Open architecture & tech stack</summary>
