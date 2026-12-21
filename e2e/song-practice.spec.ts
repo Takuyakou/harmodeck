@@ -65,6 +65,14 @@ async function shot(page:Page,id:string){
 async function step(p:Page,ms:number) {
   if(ms>0) await p.clock.fastForward(Math.ceil(ms));
 }
+async function waitForStart(p:Page,run:"intro"|"practice") {
+  // Audio preparation and passage changes can finish after the virtual
+  // animation frame has parked. Keep rendering until the new run is visible.
+  await expect.poll(async()=>{
+    await step(p,16);
+    return p.locator(stage).getAttribute("data-run");
+  },{intervals:[10,20,40]}).toBe(run);
+}
 async function tap(p:Page,ns:number[]) {
   await p.evaluate(notes=>{
     const input=(window as unknown as {__p12Midi:Sim}).__p12Midi;
@@ -163,12 +171,7 @@ test("one start through two hands and a 24/24 paper result, then connect to the 
   test.setTimeout(75000);
   await shot(p,"preview");
   await p.locator(".transport .start").click();
-  // The bank can finish while the virtual animation frame is parked.
-  // Release only the preparation frames before timing the intro itself.
-  await expect.poll(async()=>{
-    await step(p,16);
-    return p.locator(stage).getAttribute("data-run");
-  },{intervals:[10,20,40]}).toBe("intro");
+  await waitForStart(p,"intro");
   await step(p,7350);
   await expect(p.locator(stage)).toHaveAttribute("data-waiting","true");
   await tap(p,[63]); await step(p,4500);
@@ -202,7 +205,7 @@ test("one start through two hands and a 24/24 paper result, then connect to the 
   await click(p,".lessonLinks button:last-child");
   await expect(p.locator(range)).toContainText("9 – 12");
   await expect(p.locator(stage)).toHaveAttribute("data-step","b-beat");
-  await expect(p.locator(stage)).toHaveAttribute("data-run","practice");
+  await waitForStart(p,"practice");
   // Back to the list mid-lap: the lap is neither a clear nor a failure, and judging stops at once.
   await click(p,".songStrip .song");
   await expect(p.locator(stage)).toHaveCount(0);
@@ -326,7 +329,7 @@ test("next starts at 11, then the last section has no forward or join action",as
   await expect(p.locator(".results b")).toHaveText(["12 / 12","採点なし"]);
   await click(p,".lessonLinks button:first-child");
   await expect(p.locator(range)).toContainText("11 – 12");
-  await expect(p.locator(stage)).toHaveAttribute("data-run","intro");
+  await waitForStart(p,"intro");
   await expect(p.locator(range)).not.toContainText("着地");
   await step(p,6800);
   await expect(p.locator(stage)).toHaveAttribute("data-step","r-learn");
