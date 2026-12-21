@@ -13,7 +13,7 @@
 
 好きな曲のコード進行を拾って、響きが変わるところを聴き比べる。気に入った形を残して、今度は自分の曲で使ってみる。HarmoDeck は、そのための作曲・練習ツールです。
 
-[Windows 版をダウンロード](https://github.com/Takuyakou/harmodeck/releases/latest)　·　[v5.1.0 の変更点](docs/release/v5.1.0/release-notes.md)　·　[はじめかた](#start)
+[Windows 版をダウンロード](https://github.com/Takuyakou/harmodeck/releases/latest)　·　[v5.1.1 の変更点](docs/release/v5.1.1/release-notes.md)　·　[はじめかた](#start)
 
 </div>
 

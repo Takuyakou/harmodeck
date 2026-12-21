@@ -2,7 +2,7 @@
   "name": "loop-vault",
   "private": true,
   "license": "UNLICENSED",
-  "version": "5.1.0",
+  "version": "5.1.1",
   "type": "module",
   "scripts": {
     "dev": "vite",

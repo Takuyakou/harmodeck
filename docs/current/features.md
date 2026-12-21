@@ -58,6 +58,7 @@ Song Practice で MIDI ファイルを開くか、画面にドロップしてく
 
 - 最初は「練習する進行」の一覧です。前回の記録があれば上に「続きから」が出て、すべて/お気に入り/最近使ったの絞り込みと、タイトル・コード・キーの検索ができます(`src/views/voicing-loop/VoicingLoopPicker.tsx`)。
 - 行を選ぶと右にキー・BPM・小節数・コード・保存日などが出て、Space で試聴、選んだ行をもう一度押すか Enter で練習を始めます(`src/views/voicing-loop/VoicingLoopPicker.tsx`)。
+- 練習画面では鍵盤を大きく表示します。「音の出どころ」の右にボイシングの設定があり、「次の動き」を開くと次のコードへの指の移動を確認できます。
 - 練習では音の出どころを保存した音・元MIDI・カスタム・自動生成から選び、自動生成では「形 ▼」で基本・シェル・ルートレス A/B・シェル+上の三和音・4 度積み・トップライン(「なめらかにつなぐ」自動適用)、部品でテンションを足す・広げるを付けられます。「この進行を元の音に」でカードをまとめて切り替えられます(`src/views/ProgressionVoicingPracticeView.tsx`、`src/views/voicing-loop/ShapeMenu.tsx`)。
 - 「覚える」(押さえ方を表示)と「思い出す」(コード名だけ)を切り替えられ、おすすめ運指の表示・手での編集・保存・おすすめに戻すができます(`src/views/ProgressionVoicingPracticeView.tsx`)。
 - 進行の帯ではカードを押してその場へ移り、右クリックで区間 A/B を付けてその区間だけを繰り返せます。全体図・追従・8/12/16 の表示倍率も使えます(`src/views/ProgressionVoicingPracticeView.tsx`)。

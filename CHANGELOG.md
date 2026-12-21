@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.1.1 - 2026-12-21
+
+- Enlarged the Voicing Loop keyboard and placed voicing controls beside the note source. Fixed duplicate attacks when jumping between chords and corrected progress for looped passages.
+- Improved MIDI import and export checks, Live MIDI device refresh, Song Practice progress storage and Deck recovery with unsaved edits.
+- Fixed wrapping in dense ear practice results and aligned accessible names with visible controls. See the [release notes](docs/release/v5.1.1/release-notes.md).
+
 ## 5.1.0 - 2026-12-19
 
 - **Deck and practice menus**. Filter the library, audition a passage and open the same progression in Voicing Loop or Chord Dojo. The selected range stays visible beside the list.

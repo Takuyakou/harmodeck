@@ -13,7 +13,7 @@
 
 HarmoDeck is a songwriting and practice tool. Pick out a progression from a song, listen for what gives it its character, and try a variation in your own music.
 
-[Download for Windows](https://github.com/Takuyakou/harmodeck/releases/latest) · [What’s new in v5.1.0 (Japanese)](docs/release/v5.1.0/release-notes.md) · [Getting started](#start)
+[Download for Windows](https://github.com/Takuyakou/harmodeck/releases/latest) · [What’s new in v5.1.1 (Japanese)](docs/release/v5.1.1/release-notes.md) · [Getting started](#start)
 
 </div>
 
