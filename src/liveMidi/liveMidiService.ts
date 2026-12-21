@@ -23,6 +23,7 @@ export class LiveMidiService {
   private batchListeners = new Set<BatchListener>();
   private unlisten?: UnlistenFn;
   private operation = 0;
+  private refresh = 0;
 
   constructor(private readonly bridge: LiveMidiBridge = tauriLiveMidiBridge) {}
 
@@ -39,15 +40,19 @@ export class LiveMidiService {
   };
 
   async refreshDevices(): Promise<LiveMidiDevice[]> {
+    const request = ++this.refresh;
+    const operation = this.operation;
+    const stale = () => request !== this.refresh || operation !== this.operation;
     try {
       const devices = await this.bridge.listInputs();
+      if (stale()) return this.snapshot.devices;
       this.update({ devices });
-      if (this.snapshot.selected && !devices.some((device) => device.backendId === this.snapshot.selected?.backendId)) {
+      if (!stale() && this.snapshot.status !== "connecting" && this.snapshot.selected && !devices.some((device) => device.backendId === this.snapshot.selected?.backendId)) {
         await this.stop("disconnected");
-        this.update({ devices });
       }
       return devices;
     } catch (error) {
+      if (stale()) return this.snapshot.devices;
       // V434-R1 H-08: a transient enumeration error (one device unplugged mid-scan) must not turn a healthy
       // connection into "error", which stops automatic reconnection. Keep the devices and status we had.
       if (this.snapshot.status === "connected" || this.snapshot.status === "connecting") {

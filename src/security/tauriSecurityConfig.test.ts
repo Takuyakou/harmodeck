@@ -46,11 +46,12 @@ describe("Tauri security configuration", () => {
     const stringPermissions = capability.permissions.filter(
       (permission): permission is string => typeof permission === "string",
     );
-    expect(stringPermissions).not.toEqual(expect.arrayContaining([
-      "fs:default",
-      "dialog:default",
-      "opener:default",
-    ]));
+    for (const permission of ["fs:default","dialog:default","opener:default","opener:allow-open-path","opener:allow-reveal-item-in-dir"]) {
+      expect(stringPermissions).not.toContain(permission);
+    }
+    expect(capability.permissions.filter(p=>typeof p==="object" && p.identifier.startsWith("opener:"))).toEqual([{
+      identifier:"opener:allow-open-path", allow:[{path:"$APPDATA/loopvault/evaluation"}],
+    }]);
     const scopes = capability.permissions
       .filter((permission): permission is { identifier: string; allow: Array<{ path: string }> } => (
         typeof permission === "object" && permission.identifier === "fs:scope"

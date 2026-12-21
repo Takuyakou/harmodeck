@@ -596,7 +596,7 @@ export function VaultView({
   useEffect(() => {
     if (!draggingEntry) return undefined;
     const cancel = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.isComposing || event.keyCode === 229 || event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
       clearRowPointerDrag();
@@ -867,7 +867,7 @@ export function VaultView({
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
-                  if (event.key !== "Escape") return;
+                  if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || event.key !== "Escape") return;
                   setQuery("");
                   event.currentTarget.blur();
                 }}

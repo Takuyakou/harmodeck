@@ -585,6 +585,12 @@ fn recover_interrupted_replace(paths: &PracticePaths) -> Result<(), String> {
                 || value["version"]
                     .as_f64()
                     .is_some_and(|version| version > 1.0)
+                || (matches!(
+                    paths.data.file_name().and_then(|name| name.to_str()),
+                    Some("harmony-lab-v1.json" | "custom-drill-v1.json")
+                ) && value["contentVersion"]
+                    .as_f64()
+                    .is_some_and(|version| version > 1.0))
             {
                 return Err(storage_error("preserve future version"));
             }
@@ -1320,7 +1326,7 @@ mod tests {
         assert_ne!(drill.backups, lab.backups);
         save_document(&drill, &custom_drill_record(1), "20261203-000000", None).unwrap();
         save_document(&drill, &custom_drill_record(2), "20261203-000001", Some(1)).unwrap();
-        for field in ["version", "fileVersion"] {
+        for field in ["version", "fileVersion", "contentVersion"] {
             let mut future: Value = serde_json::from_str(&custom_drill_record(9)).unwrap();
             future[field] = Value::from(2);
             let bytes = serde_json::to_vec(&future).unwrap();
@@ -1343,7 +1349,7 @@ mod tests {
         assert_eq!(lab.data, base.root.join("harmony-lab-v1.json"));
         save_document(&lab, &harmony_lab_record(1), "20261130-000000", None).unwrap();
         save_document(&lab, &harmony_lab_record(2), "20261130-000001", Some(1)).unwrap();
-        for (field, version) in [("version", 2), ("fileVersion", 4)] {
+        for (field, version) in [("version", 2), ("fileVersion", 4), ("contentVersion", 2)] {
             let mut future: Value = serde_json::from_str(&harmony_lab_record(9)).unwrap();
             future[field] = Value::from(version);
             let bytes = serde_json::to_vec(&future).unwrap();

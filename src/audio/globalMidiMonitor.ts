@@ -167,6 +167,10 @@ export function stopGlobalMidiMonitor(): void {
 
 /** The input is gone or the app is closing: throw the instrument and the subscription away. */
 export function disposeGlobalMidiMonitor(): void {
+  if (audioNoticeTimer !== undefined) {
+    globalThis.clearTimeout(audioNoticeTimer);
+    audioNoticeTimer = undefined;
+  }
   generation += 1;
   building = false;
   unsubscribeNotes?.();

@@ -24,6 +24,19 @@ function bridge() {
 }
 
 describe("LiveMidiService", () => {
+  it("a device scan that began before a switch cannot disconnect the new input", async () => {
+    const mock = bridge();
+    const service = new LiveMidiService(mock.value);
+    await service.start(devices[0]);
+    let resolve!: (list: LiveMidiDevice[]) => void;
+    vi.mocked(mock.value.listInputs).mockReturnValueOnce(new Promise(ok => {resolve=ok;}));
+    const pending = service.refreshDevices();
+    await service.start(devices[1]);
+    resolve([devices[0]]);
+    await pending;
+    expect(service.getSnapshot()).toMatchObject({status:"connected",selected:devices[1]});
+  });
+
   it("discards stale batches from an earlier connection", async () => {
     const mock = bridge();
     const service = new LiveMidiService(mock.value);

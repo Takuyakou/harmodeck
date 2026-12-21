@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
+import { TextDecoder } from "node:util";
 import { pathToFileURL } from "node:url";
 
 const genericUserNames = new Set([
@@ -41,6 +42,16 @@ export function scanText(text, file = "<memory>") {
   return findings;
 }
 
+export function scanBytes(bytes, file) {
+  if (bytes.length >= 2) {
+    const bom = bytes.readUInt16BE(0);
+    if (bom === 0xfeff || bom === 0xfffe) {
+      return scanText(new TextDecoder(bom === 0xfeff ? "utf-16be" : "utf-16le").decode(bytes), file);
+    }
+  }
+  return bytes.includes(0) ? [] : scanText(bytes.toString("utf8"), file);
+}
+
 export function scanRepository(root = process.cwd()) {
   const output = execFileSync(
     "git",
@@ -50,8 +61,7 @@ export function scanRepository(root = process.cwd()) {
   const findings = [];
   for (const file of output.split("\0").filter(Boolean)) {
     const bytes = readFileSync(resolve(root, file));
-    if (bytes.includes(0)) continue;
-    findings.push(...scanText(bytes.toString("utf8"), file));
+    findings.push(...scanBytes(bytes, file));
   }
   return findings;
 }

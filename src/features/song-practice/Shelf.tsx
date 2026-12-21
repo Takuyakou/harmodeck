@@ -115,7 +115,7 @@ export function Shelf({store,rows,setRows,view,setView,returning,output,busy,onO
     previewTimer.current=window.setTimeout(()=>setPreview(false),(last+1.5)*1000);
   }
   async function favorite(row:SongMeta) {
-    const meta=await store.favorite(row.id,!row.favorite).catch(()=>undefined);
+    const meta=await store.favorite(row.id).catch(()=>undefined);
     if(meta) setRows(rs=>rs.map(r=>r.id===meta.id?meta:r));
   }
   async function remove(row:SongMeta) {
@@ -128,7 +128,9 @@ export function Shelf({store,rows,setRows,view,setView,returning,output,busy,onO
       select(next?.id);
       setConfirm(undefined);
       notify?.({tone:"info",message:`「${row.title}」を削除しました`,durationMs:10000,action:{label:"元に戻す",onClick:()=>{
-        void store.restore(removed).then(()=>{setRows(rs=>[...rs.filter(r=>r.id!==row.id),row]);select(row.id);},
+        void store.restore(removed).then(restored=>{
+          if(!restored){notify?.({tone:"info",message:"同じ曲が追加済みのため、現在の記録を残しました。"});return;}
+          setRows(rs=>[...rs.filter(r=>r.id!==row.id),row]);select(row.id);},
           ()=>notify?.({tone:"error",message:"元に戻せませんでした。曲はもう一度追加できます。"}));
       }}});
     } catch {

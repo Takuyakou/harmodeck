@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { scanText } from "./trackedSecurityScan.mjs";
+import { Buffer } from "node:buffer";
+import { scanBytes, scanText } from "./trackedSecurityScan.mjs";
+
+test("checks UTF-16 text in both byte orders while excluding ordinary binary data", () => {
+  const text = Buffer.from(["\ufeffexample\n","home","synthetic-internal","profile",""].join("/"), "utf16le");
+  for (const bytes of [text, Buffer.from(text).swap16()]) {
+    assert.deepEqual(scanBytes(bytes, "fixture.txt"), [{file:"fixture.txt",line:2,kind:"unix-user-path"}]);
+  }
+  assert.deepEqual(scanBytes(Buffer.from([0,1,2]), "binary"), []);
+});
 
 test("detects personal paths without returning the matched value", () => {
   const source = ["C:", "Users", "actual-account", "project"].join("\\");

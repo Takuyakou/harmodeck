@@ -14,6 +14,16 @@ fn exit_app(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+#[tauri::command]
+fn reveal_app_data(window: tauri::WebviewWindow) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if window.label() != "main" {
+        return Err("Unavailable in this window.".into());
+    }
+    let folder = window.path().app_data_dir().map_err(|_| "Data folder unavailable.")?;
+    window.opener().reveal_item_in_dir(folder).map_err(|_| "Unable to show data folder.".into())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -33,6 +43,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             exit_app,
+            reveal_app_data,
             midi_export::cleanup_stale_progression_midi_exports,
             midi_export::prepare_progression_midi_drag,
             midi_export::save_progression_midi,

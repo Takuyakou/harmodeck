@@ -61,7 +61,7 @@ function PaletteDialog({ onClose, rows, commands, onOpenProgression, onPracticeP
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       setIndex(movePaletteIndex(active, event.key === "ArrowDown" ? 1 : -1, items.length));

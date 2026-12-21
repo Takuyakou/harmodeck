@@ -7,6 +7,11 @@ import { MidiBassLibraryRepository } from "./library";
 import { BrowserPracticeStorage } from "../infra/repository/practiceStorage";
 function midi(meter=4) {return new Uint8Array(writeMidi({header:{format:1,numTracks:3,ticksPerBeat:480},tracks:[[{deltaTime:0,type:"timeSignature",numerator:meter,denominator:4,metronome:24,thirtyseconds:8},{deltaTime:0,type:"setTempo",microsecondsPerBeat:500000},{deltaTime:0,type:"endOfTrack"}],[{deltaTime:0,type:"trackName",text:"bass"},{deltaTime:0,type:"programChange",channel:0,programNumber:32},{deltaTime:0,type:"noteOn",channel:0,noteNumber:23,velocity:80},{deltaTime:0,type:"noteOn",channel:0,noteNumber:35,velocity:100},{deltaTime:480,type:"noteOff",channel:0,noteNumber:23,velocity:0},{deltaTime:0,type:"noteOff",channel:0,noteNumber:35,velocity:0},{deltaTime:1440,type:"endOfTrack"}],[{deltaTime:0,type:"noteOn",channel:9,noteNumber:36,velocity:90},{deltaTime:480,type:"noteOff",channel:9,noteNumber:36,velocity:0},{deltaTime:0,type:"endOfTrack"}]]}));}
 describe("independent MIDI bass library",()=>{
+ test("rejects unsupported initial tempos before entering the track picker",()=>{
+   const file=parseRaw(midi());
+   file.tracks[0].unshift({type:"setTempo",deltaTime:0,microsecondsPerBeat:100000});
+   expect(()=>inspectMidiBass(new Uint8Array(writeMidi(file)))).toThrow("20〜300 BPM");
+ });
  test("new libraries start at 150 ms and a saved 70 ms choice survives reopening", async () => {
    localStorage.clear();
    const storage = new BrowserPracticeStorage(localStorage, "bass-midi-library");

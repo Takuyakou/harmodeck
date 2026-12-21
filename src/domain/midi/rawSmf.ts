@@ -5,6 +5,7 @@ import {
   IntakeBudgetError,
   assertMidiByteLength,
 } from "../../security/intakeBudgets";
+import { preflightSmf } from "./smfPreflight";
 import { analyzeMidiTempo } from "./tempoAnalysis";
 import type { MidiTempoDiagnostics } from "./tempoAnalysis";
 import type { MidiControlChange, MidiTempoChange, ParsedTimedNote, TimedNote } from "./types";
@@ -45,6 +46,8 @@ interface ActiveNote {
   programExplicit: boolean;
 }
 
+interface NoteQueue { notes: ActiveNote[]; head: number }
+
 interface TimedMeta<T> {
   tick: number;
   trackIndex: number;
@@ -67,17 +70,14 @@ export function maxTrackEndTick(trackEndTicks: Iterable<number>): number {
   return maximum;
 }
 
-export function parseRawSmf(bytes: Uint8Array): RawSmfSong {
+export function parseRawSmf(bytes: Uint8Array, verifyTracks?: (tracks: MidiData["tracks"]) => void): RawSmfSong {
   assertMidiByteLength(bytes.byteLength);
+  preflightSmf(bytes);
   const midi = parseMidiFile(bytes);
   assertRawSmfStructureBudget(midi);
-  if (midi.header.format === 2) {
-    throw new Error("MIDI format 2 is unsupported because it contains independent timelines");
-  }
-  if (!midi.header.ticksPerBeat || midi.header.ticksPerBeat <= 0) {
-    throw new Error("SMPTE time division is unsupported; PPQ ticks are required");
-  }
+  verifyTracks?.(midi.tracks);
   const ticksPerBeat = midi.header.ticksPerBeat;
+  if (!ticksPerBeat || ticksPerBeat <= 0) throw new Error("SMPTE time division is unsupported; PPQ ticks are required");
   const notes: ParsedTimedNote[] = [];
   const controlChanges: MidiControlChange[] = [];
   const tempos: TimedMeta<number>[] = [];
@@ -148,7 +148,7 @@ export function parseRawSmf(bytes: Uint8Array): RawSmfSong {
   });
 
   const programs = new Map<number, { program: number; explicit: boolean }>();
-  const activeNotes = new Map<string, ActiveNote[]>();
+  const activeNotes = new Map<string, NoteQueue>();
   for (const { tick, trackIndex, event } of orderTimed(channelEvents)) {
     if (event.type === "programChange") {
       programs.set(event.channel, { program: event.programNumber, explicit: true });
@@ -167,8 +167,8 @@ export function parseRawSmf(bytes: Uint8Array): RawSmfSong {
     if (event.type === "noteOn" && event.velocity > 0) {
       const state = programs.get(event.channel) ?? { program: 0, explicit: false };
       const key = noteKey(trackIndex, event.channel, event.noteNumber);
-      const queue = activeNotes.get(key) ?? [];
-      queue.push({
+      const queue = activeNotes.get(key) ?? { notes: [], head: 0 };
+      queue.notes.push({
         pitch: event.noteNumber,
         startTick: tick,
         velocity: event.velocity / 127,
@@ -295,7 +295,7 @@ function noteKey(trackIndex: number, channel: number, pitch: number): string {
 }
 
 function finishNote(
-  activeNotes: Map<string, ActiveNote[]>,
+  activeNotes: Map<string, NoteQueue>,
   notes: ParsedTimedNote[],
   trackIndex: number,
   channel: number,
@@ -304,11 +304,9 @@ function finishNote(
 ): void {
   const key = noteKey(trackIndex, channel, pitch);
   const queue = activeNotes.get(key);
-  const active = queue?.shift();
-  if (!active) {
-    return;
-  }
-  if (queue?.length === 0) {
+  if (!queue) return;
+  const active = queue.notes[queue.head++];
+  if (queue.head === queue.notes.length) {
     activeNotes.delete(key);
   }
   notes.push({
@@ -324,11 +322,11 @@ function finishNote(
 }
 
 function closeDanglingNotes(
-  activeNotes: Map<string, ActiveNote[]>,
+  activeNotes: Map<string, NoteQueue>,
   notes: ParsedTimedNote[],
   trackEndTicks: ReadonlyMap<number, number>,
 ): void {
-  const dangling = [...activeNotes.values()].flat().sort(
+  const dangling = [...activeNotes.values()].flatMap(q => q.notes.slice(q.head)).sort(
     (a, b) => a.channel - b.channel || a.pitch - b.pitch || a.startTick - b.startTick,
   );
   for (const active of dangling) {

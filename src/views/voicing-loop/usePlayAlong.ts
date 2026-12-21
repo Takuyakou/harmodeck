@@ -133,6 +133,6 @@ export function usePlayAlong({ active, mode, snapshot, plan, status, bpm, positi
     judgement.keys.forEach((mark, note) => { if (mark === "ok" || mark === "wrong") out.set(note, mark); });
     return out;
   }, [judgement]);
-  const count = useMemo(() => achievement(state, cards, range), [cards, range, state]);
+  const count = useMemo(() => achievement(state, cards, loop), [cards, loop, state]);
   return { state, marks, count, onFrame, cards };
 }

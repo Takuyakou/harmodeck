@@ -100,6 +100,9 @@ describe("CommandPalette", () => {
   it("C5 runs the chosen command and closes on Enter", async () => {
     const onClose = vi.fn();
     await mount(<CommandPalette {...props({ onClose })} />);
+    await keyDown(input(), "Enter", {keyCode:229});
+    expect(homeRun).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
     await keyDown(input(), "Enter");
     expect(homeRun).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);

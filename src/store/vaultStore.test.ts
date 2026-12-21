@@ -729,6 +729,20 @@ describe("vault store", () => {
     expect(store.getState().error).toContain("書き出し");
   });
 
+  it("does not replace unsaved work when the flush before restore fails", async () => {
+    const repository = new FakeRepository();
+    repository.saveError = new Error("Disk full");
+    const restore = vi.spyOn(repository, "restore");
+    const store = createVaultStore({ repository, idFactory: () => generatedId, now: () => now });
+    await store.getState().initialize();
+    store.getState().createIdeaFromDraft({ title: "Unsaved" });
+    expect(await store.getState().restoreBackup("backup.json")).toBe(false);
+    expect(restore).not.toHaveBeenCalled();
+    expect(store.getState().unsaved).toBe(true);
+    expect(store.getState().ideas[0].title).toBe("Unsaved");
+    expect(store.getState().error).toContain("復元");
+  });
+
   it.each(["merge", "replace"] as const)("review #15 stops a %s import when the unsaved edits could not be saved first", async (mode) => {
     const repository = new FakeRepository();
     repository.saveError = new Error("Disk full");

@@ -11,7 +11,7 @@
 
 [advisories]
 ignore = [
-  # --- Linux only: tauri-plugin-opener 2.5.4 -> zbus 5.16 (D-Bus), not in the Windows tree ---
+  # --- Linux only: tauri-plugin-opener 2.7.3 -> zbus 5.19.0 (D-Bus), not in the Windows tree ---
   # Unmaintained only; the app has no D-Bus code. Revisit: when upgrading tauri-plugin-opener (or Tauri).
   "RUSTSEC-2026-0370", # zvariant is unmaintained
   "RUSTSEC-2026-0371", # zbus_names is unmaintained

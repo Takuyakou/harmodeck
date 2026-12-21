@@ -24,6 +24,9 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci
+      - run: npm run test:security-scripts
+      - run: npm run validate:docs-layout
+      - run: npm run validate:ai-handoff
       - run: npm run security:scan
       - run: npm run security:audit
       - run: npm run validate:phase-docs

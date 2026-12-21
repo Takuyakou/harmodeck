@@ -105,7 +105,12 @@ export default function SongPractice({liveMidiOpen,entry=0}:{liveMidiOpen:boolea
  },[]);
  useEffect(()=>{
    let cancelled=false;
-   void openLibrary().then(async store=>{
+   void openLibrary(()=>{
+     if(cancelled) return;
+     db.current=undefined;
+     setDatabase(undefined);
+     setWarn("曲の保存先との接続が切れました。アプリを開き直してください。");
+   }).then(async store=>{
      if(cancelled){store.close();return;}
      db.current=store;
      const last=await store.activeId();
@@ -142,12 +147,11 @@ export default function SongPractice({liveMidiOpen,entry=0}:{liveMidiOpen:boolea
      if(id!==ticket.current) return;
      let finished=plan.finished;
      const session=new Session(song,current,current.guided,plan,output.current,updated=>{
-       void store.save(entry,key,updated).catch(()=>setWarn(saveError));
-       // A passage whose every guided step is done clears its bars once per completion.
-       if(updated.finished&&!finished&&current.guided) {
-         void store.clear(song,current).then(a=>{if(a&&id===ticket.current){setAward(a);void reloadRows();}},()=>setWarn(saveError));
-       }
+       const cleared=updated.finished&&!finished&&current.guided;
        finished=updated.finished;
+       void store.save(entry,key,updated,cleared?song:undefined).then(a=>{
+         if(a&&id===ticket.current){setAward(a);void reloadRows();}
+       },()=>setWarn(saveError));
      });
      if(start){
        const i=start==="join"&&session.parts.length===2?session.steps.findIndex(x=>x.part==="b"):0;

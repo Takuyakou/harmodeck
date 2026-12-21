@@ -4,12 +4,17 @@ import { beatsPerBar } from "./timing";
 import type { MidiSongData, MidiTrackInfo, TrackRole } from "./types";
 
 export function parseMidi(bytes: Uint8Array): MidiSongData {
-  const raw = parseRawSmf(bytes);
+  return fromRawSmf(parseRawSmf(bytes));
+}
+
+export function fromRawSmf(raw: ReturnType<typeof parseRawSmf>): MidiSongData {
+  const byTrack = raw.tracks.map((): typeof raw.notes => []);
+  for (const note of raw.notes) byTrack[note.trackIndex].push(note);
   const timeSignatureParts = raw.timeSignature;
   const barLengthBeats = beatsPerBar(timeSignatureParts);
   const tracks: MidiTrackInfo[] = raw.tracks.map((track) => {
     const roleHint = roleFromName(track.name);
-    const trackNotes = raw.notes.filter((note) => note.trackIndex === track.index);
+    const trackNotes = byTrack[track.index];
     const commonExplicitProgram = trackNotes.length > 0
       && trackNotes.every(
         (note) => note.programExplicit === true && note.program === trackNotes[0].program,

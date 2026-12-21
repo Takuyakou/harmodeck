@@ -7,10 +7,8 @@ import type { ProgressionMidiExportResult } from "../domain/midiExport";
 import { ProgressionMidiControl } from "./ProgressionMidiControl";
 
 const tauriMocks = vi.hoisted(() => ({
-  showSaveDialog: vi.fn(),
   invoke: vi.fn(),
 }));
-vi.mock("@tauri-apps/plugin-dialog", () => ({ save: tauriMocks.showSaveDialog }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: tauriMocks.invoke }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
@@ -45,7 +43,7 @@ function pointerEvent(type: string, position: { clientX: number; clientY: number
 
 describe("ProgressionMidiControl", () => {
   test("a click save sends the progression's name as the dialog's default path", async () => {
-    tauriMocks.showSaveDialog.mockResolvedValue(null);
+    tauriMocks.invoke.mockResolvedValue(null);
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -63,10 +61,9 @@ describe("ProgressionMidiControl", () => {
       button.click();
       await Promise.resolve();
     });
-    expect(tauriMocks.showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({
-      defaultPath: "夜の進行.mid",
-    }));
-    expect(tauriMocks.invoke).not.toHaveBeenCalled();
+    expect(tauriMocks.invoke).toHaveBeenCalledWith("save_progression_midi", {
+      fileName: "夜の進行.mid", bytes: Array.from(result.bytes),
+    });
     await act(async () => root.unmount());
   });
 

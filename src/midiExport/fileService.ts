@@ -1,4 +1,3 @@
-import { save as showSaveDialog } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import type { ProgressionMidiExportResult } from "../domain/midiExport";
 
@@ -29,15 +28,10 @@ export interface PreparedProgressionMidiDragFile {
 }
 
 export interface MidiExportFileDependencies {
-  showSaveDialog(options: {
-    defaultPath: string;
-    filters: Array<{ name: string; extensions: string[] }>;
-  }): Promise<string | null>;
   invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
 }
 
 const defaultDependencies: MidiExportFileDependencies = {
-  showSaveDialog,
   invoke,
 };
 
@@ -46,20 +40,11 @@ export async function saveProgressionMidi(
   dependencies: MidiExportFileDependencies = defaultDependencies,
   fileName: string = DEFAULT_PROGRESSION_MIDI_FILE_NAME,
 ): Promise<ProgressionMidiSaveResult> {
-  const selectedPath = await dependencies.showSaveDialog({
-    defaultPath: fileName,
-    filters: [{ name: "MIDI", extensions: ["mid", "midi"] }],
-  });
-  if (selectedPath === null) return { status: "cancelled" };
-
-  const filePath = ensureMidiExtension(selectedPath);
-  const saved = await dependencies.invoke<{ bytesLength: number }>(
+  const saved = await dependencies.invoke<{ bytesLength: number } | null>(
     "save_progression_midi",
-    {
-      filePath,
-      bytes: Array.from(result.bytes),
-    },
+    { fileName, bytes: Array.from(result.bytes) },
   );
+  if (saved === null) return { status: "cancelled" };
   return { status: "saved", bytesLength: saved.bytesLength };
 }
 

@@ -17,42 +17,23 @@ describe("Progression MIDI file service", () => {
     const result = await saveProgressionMidi(exportResult(), dependencies);
 
     expect(result).toEqual({ status: "cancelled" });
-    expect(dependencies.invoke).not.toHaveBeenCalled();
-    expect(DEFAULT_PROGRESSION_MIDI_FILE_NAME).toBe("harmodeck-progression.mid");
-    expect(dependencies.showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({
-      defaultPath: DEFAULT_PROGRESSION_MIDI_FILE_NAME,
-    }));
-  });
-
-  it("uses the progression's own name as the save dialog's default file name", async () => {
-    const dependencies = dependenciesWith(null);
-    await saveProgressionMidi(exportResult(), dependencies, "夜の進行.mid");
-    expect(dependencies.showSaveDialog).toHaveBeenCalledWith(expect.objectContaining({
-      defaultPath: "夜の進行.mid",
-    }));
-  });
-
-  it.each([
-    ["C:\\Music\\clip", "C:\\Music\\clip.mid"],
-    ["C:\\Music\\clip.mid", "C:\\Music\\clip.mid"],
-    ["C:\\Music\\clip.MIDI", "C:\\Music\\clip.MIDI"],
-  ])("normalizes save extension for %s", async (selected, expected) => {
-    const dependencies = dependenciesWith(selected);
-    vi.mocked(dependencies.invoke).mockResolvedValue({ bytesLength: 4 });
-    const midi = exportResult();
-
-    const result = await saveProgressionMidi(midi, dependencies);
-
-    expect(result).toEqual({ status: "saved", bytesLength: 4 });
     expect(dependencies.invoke).toHaveBeenCalledWith("save_progression_midi", {
-      filePath: expected,
-      bytes: Array.from(midi.bytes),
+      fileName: DEFAULT_PROGRESSION_MIDI_FILE_NAME, bytes: expect.any(Array),
+    });
+  });
+
+  it("sends a suggested name and bytes, never a destination path", async () => {
+    const dependencies = dependenciesWith({bytesLength:4});
+    const midi = exportResult();
+    expect(await saveProgressionMidi(midi, dependencies, "夜の進行.mid")).toEqual({ status: "saved", bytesLength: 4 });
+    expect(dependencies.invoke).toHaveBeenCalledWith("save_progression_midi", {
+      fileName: "夜の進行.mid", bytes: Array.from(midi.bytes),
     });
   });
 
   it("passes the exact common exporter bytes to both save and temp preparation", async () => {
     const midi = exportResult();
-    const saveDependencies = dependenciesWith("C:\\Music\\clip.mid");
+    const saveDependencies = dependenciesWith(null);
     vi.mocked(saveDependencies.invoke).mockResolvedValue({ bytesLength: midi.bytes.length });
     const prepareInvoke = vi.fn().mockResolvedValue({
       dragToken: "drag-token",
@@ -91,7 +72,7 @@ describe("Progression MIDI file service", () => {
   it("does not mutate the saved progression when native writing fails", async () => {
     const block = savedBlock();
     const before = structuredClone(block);
-    const dependencies = dependenciesWith("C:\\Music\\clip.mid");
+    const dependencies = dependenciesWith(null);
     vi.mocked(dependencies.invoke).mockRejectedValue(new Error("write failed"));
 
     await expect(saveProgressionMidi(buildProgressionMidi(block), dependencies))
@@ -100,11 +81,8 @@ describe("Progression MIDI file service", () => {
   });
 });
 
-function dependenciesWith(selectedPath: string | null): MidiExportFileDependencies {
-  return {
-    showSaveDialog: vi.fn().mockResolvedValue(selectedPath),
-    invoke: vi.fn(),
-  };
+function dependenciesWith(result: {bytesLength:number} | null): MidiExportFileDependencies {
+  return { invoke: vi.fn().mockResolvedValue(result) };
 }
 
 function exportResult() {

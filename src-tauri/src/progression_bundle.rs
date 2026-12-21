@@ -42,8 +42,8 @@ pub fn export_progression_bundle(
 ) -> Result<ExportBundleDto, String> {
     let parent = PathBuf::from(parent_dir);
     let metadata =
-        fs::metadata(&parent).map_err(|_| "書き出し先のフォルダが見つかりません".to_string())?;
-    if !metadata.is_dir() {
+        fs::symlink_metadata(&parent).map_err(|_| "書き出し先のフォルダが見つかりません".to_string())?;
+    if !plain_directory(&metadata) {
         return Err("書き出し先がフォルダではありません".to_string());
     }
     let folder =
@@ -118,8 +118,19 @@ fn create_export_directory(parent: &Path, base_name: &str) -> Result<PathBuf, St
     Err("書き出し用のフォルダを作れませんでした".to_string())
 }
 
-/// V433 U18 §4: the whole bundle is checked before the first byte is written, so a bundle over the limits leaves
-/// the new folder empty rather than half full.
+fn plain_directory(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        const FILE_ATTRIBUTE_REPARSE_POINT: u32 = 0x400;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return false;
+        }
+    }
+    metadata.is_dir() && !metadata.is_symlink()
+}
+
+/// Validate the entire bundle before the first write so an over-limit bundle leaves no partial files.
 fn write_bundle(folder: &Path, files: &[BundleFileInput]) -> Result<(usize, u64), String> {
     enforce_limits(files.len(), 0)?;
     let mut decoded: Vec<(PathBuf, Vec<u8>)> = Vec::with_capacity(files.len());
@@ -140,6 +151,12 @@ fn write_bundle(folder: &Path, files: &[BundleFileInput]) -> Result<(usize, u64)
         }
         if !target.starts_with(folder) {
             return Err("相対パスが不正です".to_string());
+        }
+        if file.relative_path.to_ascii_lowercase().ends_with(".json") {
+            serde_json::from_slice::<serde::de::IgnoredAny>(&bytes)
+                .map_err(|_| "JSONの内容を確認できません".to_string())?;
+        } else if bytes.len() < 14 || !bytes.starts_with(b"MThd") {
+            return Err("MIDIヘッダーを確認できません".to_string());
         }
         decoded.push((target, bytes));
     }
@@ -286,7 +303,25 @@ fn write_file_atomically(folder: &Path, target: &Path, bytes: &[u8]) -> Result<(
     let parent = target
         .parent()
         .ok_or_else(|| "相対パスが不正です".to_string())?;
-    fs::create_dir_all(parent).map_err(|_| "書き出し用のフォルダを作れませんでした".to_string())?;
+    // Check each newly created component without following links (including Windows junctions).
+    let mut current = folder.to_path_buf();
+    let check = |path: &Path| {
+        if fs::symlink_metadata(path).is_ok_and(|meta| plain_directory(&meta)) {
+            Ok(())
+        } else {
+            Err("書き出し先のフォルダを確認できません".to_string())
+        }
+    };
+    check(folder)?;
+    for component in parent.strip_prefix(folder).map_err(|_| "相対パスが不正です")? {
+        current.push(component);
+        if let Err(error) = fs::create_dir(&current) {
+            if error.kind() != std::io::ErrorKind::AlreadyExists {
+                return Err("書き出し用のフォルダを作れませんでした".to_string());
+            }
+        }
+        check(&current)?;
+    }
     let file_name = target
         .file_name()
         .and_then(|value| value.to_str())
@@ -495,28 +530,33 @@ mod tests {
         let parent = test_directory("write");
         fs::create_dir_all(&parent).unwrap();
         let folder = create_export_directory(&parent, "bundle").unwrap();
+        let midi = "TVRoZAAAAAYAAAABAGBNVHJrAAAABAD/LwA=";
+        for bad in [input("broken.json", "{", "utf8"), input("broken.mid", "TWFu", "base64")] {
+            assert!(write_bundle(&folder, &[bad]).is_err());
+            assert_eq!(fs::read_dir(&folder).unwrap().count(), 0);
+        }
         let files = vec![
             input("harmodeck-progressions.json", "{\"a\":1}", "utf8"),
-            input("midi/Jazz/夜の 2-5-1.mid", "TWFu", "base64"),
+            input("midi/Jazz/夜の 2-5-1.mid", midi, "base64"),
         ];
 
         let (count, total_bytes) = write_bundle(&folder, &files).unwrap();
 
         assert_eq!(count, 2);
-        assert_eq!(total_bytes, 7 + 3);
+        assert_eq!(total_bytes, 7 + 26);
         assert_eq!(
             fs::read(folder.join("harmodeck-progressions.json")).unwrap(),
             b"{\"a\":1}"
         );
         assert_eq!(
             fs::read(folder.join("midi/Jazz/夜の 2-5-1.mid")).unwrap(),
-            b"Man"
+            decode_contents(midi, "base64").unwrap()
         );
 
         // A file that already exists is refused and keeps its content.
         assert!(write_bundle(
             &folder,
-            &[input("harmodeck-progressions.json", "changed", "utf8")]
+            &[input("harmodeck-progressions.json", "{}", "utf8")]
         )
         .is_err());
         assert_eq!(
@@ -526,8 +566,8 @@ mod tests {
 
         // The same relative path twice in one request is refused before anything is written.
         let duplicate = vec![
-            input("midi/Dup/a.mid", "TWFu", "base64"),
-            input("midi/Dup/a.mid", "TWFu", "base64"),
+            input("midi/Dup/a.mid", midi, "base64"),
+            input("midi/Dup/a.mid", midi, "base64"),
         ];
         assert!(write_bundle(&folder, &duplicate).is_err());
         assert!(!folder.join("midi/Dup").exists());

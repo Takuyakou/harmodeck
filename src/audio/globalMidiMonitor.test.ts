@@ -224,6 +224,23 @@ describe("the app-wide keyboard sound", () => {
     expect(monitor.stops).toBeGreaterThan(0);
   });
 
+  it("cancels the pending blocked-audio notice on disposal", async () => {
+    vi.useFakeTimers();
+    try {
+      const said: string[] = [];
+      setGlobalMidiNotifier((message) => said.push(message));
+      tone.state.running = false;
+      connect(notesWith([60]));
+      startGlobalMidiMonitor();
+      await flush();
+      batch(notesWith([60, 67]), [attack(67)]);
+      await flush();
+      disposeGlobalMidiMonitor();
+      await vi.advanceTimersByTimeAsync(700);
+      expect(said).toEqual([]);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("tries to start the audio on the first key, and says once how to start it when the browser refuses", async () => {
     vi.useFakeTimers();
     const said: string[] = [];

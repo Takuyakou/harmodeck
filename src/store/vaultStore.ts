@@ -1376,6 +1376,10 @@ export function createVaultStore(
           return false;
         }
         await get().flush();
+        if (get().unsaved) {
+          set({ error: unsavedBeforeTransferMessage("restore", get().error) });
+          return false;
+        }
         // V434-R1 H-21: a failed restore leaves the vault that was already loaded alone, including its status.
         const loadStatusBefore = get().loadStatus;
         set({ loadStatus: "loading", error: undefined });
@@ -1510,8 +1514,8 @@ function quarantineReadonlyMessage(
   if (kind === "export") return "無効レコードを隔離中のDeckは、不完全な書き出しを防ぐためexportできません。";
   return "無効レコードを隔離中のため、このDeckは非書込みです。置換読み込みまたは正常なbackup復元で回復してください。";
 }
-function unsavedBeforeTransferMessage(kind: "export" | "import", cause: string | undefined): string {
-  const action = kind === "export" ? "書き出し" : "読み込み";
+function unsavedBeforeTransferMessage(kind: "export" | "import" | "restore", cause: string | undefined): string {
+  const action = kind === "export" ? "書き出し" : kind === "restore" ? "復元" : "読み込み";
   const head = `保存できていない変更があるため、Deckの${action}を中止しました。`;
   return cause ? `${head}（${cause}）` : head;
 }

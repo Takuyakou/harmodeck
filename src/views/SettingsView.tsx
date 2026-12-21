@@ -1,6 +1,6 @@
 import { appDataDir } from "@tauri-apps/api/path";
 import { open as openFileDialog, save as saveFileDialog } from "@tauri-apps/plugin-dialog";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 import { prefersReducedMotion } from "../components/motion/Presence";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -278,7 +278,7 @@ export function SettingsView({
       setToast(ui.folderDesktopOnly);
       return;
     }
-    await revealItemInDir(await appDataDir());
+    await invoke("reveal_app_data").catch(() => setToast(ui.folderDesktopOnly));
   }
 
   async function copyDataPath() {

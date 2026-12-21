@@ -10,6 +10,21 @@ const chord = parseChordLabel("Cmaj7")!;
 const target = (judge: Target["judge"], notes: number[]): Target => ({ notes, chord, judge, bass: "self" });
 const CMAJ7 = [48, 55, 59, 64]; // C3 G3 B3 E4
 
+it("waits for the mandatory bass without double-counting an inversion", () => {
+  const over = { ...target("core", [43,53,57,60]), chord: parseChordLabel("F/G")! };
+  const entry = new ChordEntry(requiredCount(over), 80);
+  entry.event(0,53,true,0);
+  entry.event(0,57,true,10);
+  expect(entry.poll(200)).toBeUndefined();
+  entry.event(0,43,true,210);
+  expect(judgeChord(over, entry.poll(300)!.notes).ok).toBe(true);
+  expect(requiredCount({...over,chord:parseChordLabel("F/A")!})).toBe(2);
+});
+
+it("normalizes the bass and top of a shape to pitch classes", () => {
+  expect(judgeChord({...target("shape", CMAJ7),chord:{...chord,bass:48},top:64},CMAJ7).ok).toBe(true);
+});
+
 describe("composition (pitch classes only): inversion, octave and doubling are all fine", () => {
   const t = target("composition", CMAJ7);
   it("accepts an inversion, other octaves and a doubled note", () => {

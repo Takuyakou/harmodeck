@@ -17,11 +17,12 @@ export async function readBoundedMidiPaths(
   const metadata = await Promise.all(paths.map((path) => stat(path)));
   assertMidiTotalBytes(metadata.map(({ size }) => size));
 
-  const files = await Promise.all(paths.map(async (path) => {
+  const files:Uint8Array[] = [];
+  for (const path of paths) {
     const bytes = await readFile(path);
     assertMidiByteLength(bytes.byteLength);
-    return bytes;
-  }));
-  assertMidiTotalBytes(files.map(({ byteLength }) => byteLength));
+    files.push(bytes);
+    assertMidiTotalBytes(files.map(file => file.byteLength));
+  }
   return files;
 }

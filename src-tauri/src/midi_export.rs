@@ -82,13 +82,55 @@ pub struct CleanupMidiExportsDto {
 }
 
 #[tauri::command]
-pub fn save_progression_midi(
-    file_path: String,
+pub async fn save_progression_midi(
+    window: tauri::WebviewWindow,
+    file_name: String,
     bytes: Vec<u8>,
-) -> Result<SavedMidiFileDto, String> {
+) -> Result<Option<SavedMidiFileDto>, String> {
+    use tauri_plugin_dialog::DialogExt;
+
     validate_midi_bytes(&bytes)?;
-    let path = normalized_save_path(PathBuf::from(file_path))?;
-    atomic_write(&path, &bytes)?;
+    if window.label() != "main" {
+        return Err("Unavailable in this window.".into());
+    }
+    // The renderer suggests only a leaf name. Never return a reusable write grant to it.
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(selected) = window
+            .dialog()
+            .file()
+            .set_parent(&window)
+            .set_file_name(sanitize_midi_file_name(&file_name))
+            .add_filter("MIDI", &["mid", "midi"])
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let chosen = selected
+            .into_path()
+            .map_err(|_| "The selected MIDI destination is invalid.".to_string())?;
+        save_selected_midi(chosen, &bytes).map(Some)
+    })
+    .await
+    .map_err(|_| "The MIDI save dialog is unavailable.".to_string())?
+}
+
+fn save_selected_midi(chosen: PathBuf, bytes: &[u8]) -> Result<SavedMidiFileDto, String> {
+    let path = normalized_save_path(chosen.clone())?;
+    if chosen == path {
+        atomic_write(&path, bytes)?;
+    } else {
+        // The native overwrite confirmation covered only the exact path selected.
+        let mut file = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&path)
+            .map_err(safe_io_error)?;
+        if let Err(error) = file.write_all(bytes).and_then(|_| file.sync_all()) {
+            drop(file);
+            let _ = fs::remove_file(path);
+            return Err(safe_io_error(error));
+        }
+    }
     Ok(SavedMidiFileDto {
         bytes_length: bytes.len(),
     })
@@ -470,6 +512,19 @@ mod tests {
     use super::*;
 
     const MIDI_BYTES: &[u8] = b"MThd\0\0\0\x06\0\x01\0\x01\x01\xe0MTrk";
+
+    #[test]
+    fn appending_an_extension_cannot_overwrite_an_unconfirmed_file() {
+        let dir = std::env::temp_dir().join(format!("hd-save-{}", unix_nanos()));
+        fs::create_dir(&dir).unwrap();
+        let chosen = dir.join("clip");
+        assert!(save_selected_midi(chosen.clone(), b"first").is_ok());
+        assert!(save_selected_midi(chosen, b"second").is_err());
+        let output = dir.join("clip.mid");
+        assert_eq!(fs::read(&output).unwrap(), b"first");
+        fs::remove_file(output).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
 
     #[test]
     fn sanitizes_midi_file_names() {

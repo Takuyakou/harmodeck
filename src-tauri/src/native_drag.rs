@@ -46,8 +46,8 @@ mod windows_drag {
     use std::{mem, os::windows::ffi::OsStrExt, path::PathBuf, ptr, sync::Mutex};
     use windows::Win32::{
         Foundation::{
-            DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS, DV_E_FORMATETC,
-            E_INVALIDARG, E_NOTIMPL, HGLOBAL, POINT, S_FALSE, S_OK,
+            GlobalFree, DRAGDROP_S_CANCEL, DRAGDROP_S_DROP, DRAGDROP_S_USEDEFAULTCURSORS,
+            DV_E_FORMATETC, E_INVALIDARG, E_NOTIMPL, HGLOBAL, POINT, S_FALSE, S_OK,
         },
         System::{
             Com::{
@@ -65,16 +65,23 @@ mod windows_drag {
     };
     use windows_core::{implement, Error, Result, BOOL, HRESULT};
 
+    struct OleSession;
+    impl Drop for OleSession {
+        fn drop(&mut self) {
+            unsafe { OleUninitialize() };
+        }
+    }
+
     pub fn start_file_drag(path: &PathBuf) -> NativeMidiDragResult {
         if unsafe { OleInitialize(None) }.is_err() {
             return drag_error(None);
         }
+        let _session = OleSession;
         let (status, effect_value, error_code) = unsafe {
             let data_object: IDataObject = FileDropDataObject { path: path.clone() }.into();
             let drop_source: IDropSource = FileDropSource.into();
             let mut effect = DROPEFFECT(0);
             let drag_result = DoDragDrop(&data_object, &drop_source, DROPEFFECT_COPY, &mut effect);
-            OleUninitialize();
 
             if drag_result == DRAGDROP_S_DROP {
                 ("dropped".to_string(), effect.0 as u32, None)
@@ -209,6 +216,15 @@ mod windows_drag {
         }
     }
 
+    #[test]
+    fn accepts_only_file_drop_data_in_global_memory() {
+        let mut format = hdrop_format_etc();
+        assert!(FileDropDataObject_Impl::supports_format(&format));
+        format.tymed = 0;
+        assert!(!FileDropDataObject_Impl::supports_format(&format));
+        assert!(!FileDropDataObject_Impl::supports_format(std::ptr::null()));
+    }
+
     fn build_hdrop_global(path: &PathBuf) -> Result<HGLOBAL> {
         let mut wide_path: Vec<u16> = path.as_os_str().encode_wide().collect();
         wide_path.push(0);
@@ -219,7 +235,9 @@ mod windows_drag {
             let hglobal = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, bytes_len)?;
             let pointer = GlobalLock(hglobal);
             if pointer.is_null() {
-                return Err(Error::from_thread());
+                let error = Error::from_thread();
+                let _ = GlobalFree(Some(hglobal));
+                return Err(error);
             }
             ptr::write(
                 pointer.cast::<DROPFILES>(),
@@ -254,7 +272,7 @@ mod windows_drag {
     impl FormatEtcEnumerator {
         fn new(formats: Vec<FORMATETC>) -> Self {
             // ptd は常に null（hdrop_format_etc が null で作る）ので、スレッドをまたいでも指す先が無い。
-            debug_assert!(
+            assert!(
                 formats.iter().all(|format| format.ptd.is_null()),
                 "FORMATETC.ptd must stay null: the enumerator crosses threads with it",
             );
