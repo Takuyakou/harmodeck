@@ -648,7 +648,7 @@ function PickerPreview({
       <div className="lv-vault-preview-play lv-vault-preview-transport min-w-0 px-3 pt-2">
         <div className="lv-vault-preview-play-pair">
         <button type="button" className="lv-vault-preview-play-button" data-testid="voicing-loop-preview-audition" disabled={!block}
-          aria-pressed={playing} aria-label={playing ? "この進行を止める" : "この進行を試聴"} onClick={toggle}>
+          aria-pressed={playing} aria-label={playing ? "この進行を停止" : "この進行を再生"} onClick={toggle}>
           {playing ? <StopIcon aria-hidden="true" size={16} className="lv-vault-play-icon" /> : <PlayIcon aria-hidden="true" size={16} className="lv-vault-play-icon" />}
           <span>{playing ? "停止" : "再生"}</span>
         </button>
@@ -671,7 +671,7 @@ function PickerPreview({
         <Button variant="primary" className="lv-vl-preview-practice" data-testid="voicing-loop-preview-practice" onClick={onPractice}>
           {range ? `${range.start}〜${range.end} 小節を練習する` : text.practiceThis}
         </Button>
-        {midiExport ? <ProgressionMidiControl label="MIDI を DAW へドラッグ" progressionName={candidate.title} result={midiExport.result} setToast={toast} /> : null}
+        {midiExport ? <ProgressionMidiControl label="MIDI を DAW へドラッグ" ariaLabel="MIDI を DAW へドラッグ。クリックでこのコード進行をMIDIとして保存" progressionName={candidate.title} result={midiExport.result} setToast={toast} /> : null}
         <div className="lv-vault-preview-two">
           {onOpenInVault ? <Button variant="neutral" data-testid="voicing-loop-preview-open" onClick={onOpenInVault}><Pencil aria-hidden="true" size={16} />開いて編集</Button> : null}
           <Button variant="neutral" data-copied={copied ? "true" : undefined} onClick={() => { void copy().then((ok) => { if (ok !== false) triggerCopied(); }); }} disabled={!block}>

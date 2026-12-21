@@ -242,7 +242,7 @@ function QuickRows({ onOpen }: { readonly onOpen: (mode: QuickMode) => void }) {
     <div className="dojo-home-quick-head"><h3 id="home-quick-title">クイック練習</h3><Timer size={16} aria-hidden="true" /></div>
     {QUICK_ROWS.map((row) => <div key={row.mode} className="dojo-home-quick-row" data-mode={row.mode}>
       <button type="button" className="dojo-home-quick-open" data-testid={`home-quick-${row.mode}`} data-focus-key={`home:quick:${row.mode}`}
-        aria-label={`${MODE_NAME[row.mode]}を開く（${prefs[row.mode].secs} 秒）`} onClick={() => onOpen(row.mode)}>
+        aria-description={`${prefs[row.mode].secs} 秒の練習を開く`} onClick={() => onOpen(row.mode)}>
         <DojoSleeve mark="" jacket={row.jacket} />
         <span className="dojo-home-quick-text"><b>{MODE_NAME[row.mode]}</b><small>{row.what}</small></span>
       </button>
@@ -397,7 +397,7 @@ export function DojoHome(props: DojoHomeProps) {
       <aside className="dojo-home-p20-sub">
         <section className="dojo-home-p20-mini dojo-home-p20-today" data-testid="home-today">
           <div className="dojo-home-mini-head">
-            <button type="button" className="dojo-r6-sleeve-button" aria-label="今日のおまかせをジャケットから始める" onClick={props.startToday}><DojoSleeve mark="T" jacket="today" /></button>
+            <button type="button" className="dojo-r6-sleeve-button" aria-label="Daily Mix 今日のおまかせをジャケットから始める" onClick={props.startToday}><DojoSleeve mark="T" jacket="today" /></button>
             <h3><button type="button" className="dojo-home-today-title" data-focus-key="home:today:title"
               data-focus-fallback="home:today:start" aria-label="今日のおまかせを始める"
               onClick={props.startToday}>今日のおまかせ</button></h3>
@@ -440,7 +440,7 @@ export function DojoHome(props: DojoHomeProps) {
 
         <section className="dojo-home-p20-mini" data-testid="home-shape">
           <div className="dojo-home-mini-head">
-            <h3><button type="button" className="dojo-card-primary" aria-label="型の一覧" data-focus-key="home:shape" onClick={props.onShape}>コードの型</button></h3>
+            <h3><button type="button" className="dojo-card-primary" aria-label="コードの型の一覧" data-focus-key="home:shape" onClick={props.onShape}>コードの型</button></h3>
             <small>{homeShapeLabel}</small><ChevronRight />
           </div>
           <div data-testid="home-shape-keys"><DojoKeyGrid record={shapeRecord} limit={keyLimit} /></div>

@@ -61,19 +61,19 @@ async function keyboardMetrics(page: Page) {
   });
 }
 
-/** P23-61 §5: a white key is 6.5 times as tall as it is wide, at most 210px, with the rest left free below. */
-async function expectKeyboardCeiling(page: Page, size: { width: number; height: number }) {
-  const metrics = await keyboardMetrics(page);
-  expect(metrics.height, `${size.width}×${size.height}: the box is at most 210px`).toBeLessThanOrEqual(210.5);
-  // The ceiling is 12.5% of the pane (the same basis as the CSS rule); the key's own box loses its 10px frame.
-  const paneRatio = (metrics.height - 10) / (metrics.paneWidth / 52);
-  expect(paneRatio, `${size.width}×${size.height}: pane ratio ${paneRatio.toFixed(2)} (h=${metrics.height.toFixed(1)}, pane=${metrics.paneWidth.toFixed(1)})`)
-    .toBeLessThanOrEqual(6.6);
-  const boxRatio = (metrics.height - 10) / ((metrics.width - 10) / 52);
-  expect(boxRatio, `${size.width}×${size.height}: key ratio ${boxRatio.toFixed(2)} (w=${metrics.width.toFixed(1)})`).toBeLessThanOrEqual(6.7);
-  const transport = (await page.getByTestId("voicing-loop-transport").boundingBox())!;
-  expect(size.height - (transport.y + transport.height), `${size.width}×${size.height}: the free height stays below`)
-    .toBeGreaterThanOrEqual(16);
+/** The practice desk gives spare height to the keyboard, between the chords and the timeline. */
+async function expectKeyboardFit(page: Page, size: { width: number; height: number }, minimum: number) {
+  const frame = await keyboardMetrics(page);
+  expect(frame.height, `${size.width}×${size.height}: expanded keys`).toBeGreaterThanOrEqual(minimum);
+  expect(frame.width).toBeGreaterThanOrEqual(frame.paneWidth * 0.95);
+  const keys = keyboardBox(page).locator("svg").first();
+  await expect(keys).toBeInViewport({ ratio: 1 });
+  const bounds = (await keys.boundingBox())!;
+  expect(bounds.height).toBeGreaterThanOrEqual(frame.height - 12);
+  expect(bounds.width).toBeGreaterThanOrEqual(frame.width - 12);
+  const timeline = (await page.getByTestId("voicing-loop-timeline").boundingBox())!;
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(timeline.y);
+  await expect(page.getByTestId("voicing-loop-transport")).toBeInViewport({ ratio: 1 });
 }
 
 test("P23-61 §4: the strip card carries its role in the key (line, degree colour, badge)", async ({ page }) => {
@@ -108,24 +108,22 @@ test("P23-61 §4: the strip card carries its role in the key (line, degree colou
   expect(sizes).toEqual({ degree: "10.5px", role: "8.5px" });
 });
 
-test("P23-61 §5: the keyboard stops growing at a piano's key shape and leaves the rest free", async ({ page }) => {
+test("P23-61 §5: the enlarged keyboard fills the available space without covering the timeline or transport", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1920, height: 1080 });
   await practiceEight(page);
   for (const size of [{ width: 1920, height: 1080 }, { width: 1668, height: 1040 }]) {
     await page.setViewportSize(size);
-    await expectKeyboardCeiling(page, size);
+    await expectKeyboardFit(page, size, 300);
     await closeToasts(page);
     await captureReportShot(page, `p23-61-assets/vl-${size.width}.png`);
   }
-  // 1440×900: 147px after P25-16 N7 moved なめらかにつなぐ out of the row (was 141px); P25 V6 keeps the current panel's
-  // explanation row and 運指を編集 in place even when empty, so the R6 keyboard is about 110px. The row, the keyboard and the bottom stay
-  // inside the window with no overflow and no overlap. 1280×720 keeps its drawn 80px box.
+  // The toolbar, keyboard, timeline and transport must all fit without overlap.
   await page.setViewportSize({ width: 1440, height: 900 });
   const keys1440 = (await keyboardMetrics(page)).height;
   console.log(`P23-61 §5 1440x900 keyboard ${keys1440}px`);
   const layout = await page.evaluate(() => {
-    const row = document.querySelector<HTMLElement>(".lv-vl-controls-row")!;
+    const row = document.querySelector<HTMLElement>(".vl-toolbar")!;
     const keys = document.querySelector<HTMLElement>("[data-testid='voicing-loop-detail'] [data-keyboard-event-index]")!;
     const transport = document.querySelector<HTMLElement>("[data-testid='voicing-loop-transport']")!;
     const key = keys.getBoundingClientRect(), bottom = transport.getBoundingClientRect(), controls = row.getBoundingClientRect();
@@ -150,11 +148,11 @@ test("P23-61 §5: the keyboard stops growing at a piano's key shape and leaves t
   expect(layout.keysBottom, "the keys stay above the transport").toBeLessThanOrEqual(layout.transportTop + 0.5);
   expect(layout.frameBottom, "the keyboard ends inside the window").toBeLessThanOrEqual(layout.windowHeight + 0.5);
   expect(layout.transportBottom, "the transport ends inside the window").toBeLessThanOrEqual(layout.windowHeight + 0.5);
-  expect(Math.abs(keys1440 - 109.89)).toBeLessThanOrEqual(1.5);
+  await expectKeyboardFit(page, { width: 1440, height: 900 }, 210);
   await closeToasts(page);
   await captureReportShot(page, "p23-61-assets/vl-1440.png");
   await page.setViewportSize({ width: 1280, height: 720 });
-  expect(Math.abs((await keyboardMetrics(page)).height - 80)).toBeLessThanOrEqual(1.5);
+  await expectKeyboardFit(page, { width: 1280, height: 720 }, 130);
   await closeToasts(page);
   await captureReportShot(page, "p23-61-assets/vl-1280.png");
 });

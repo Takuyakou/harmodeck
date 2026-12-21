@@ -404,7 +404,7 @@ export function EarPracticeView({ ideas, onExit, initialView }: { ideas: readonl
           <div className="dojo-card" data-testid="ear-recent-card">
             <div className="ear-card-head">
               <h2>直近の成績</h2>
-              <button type="button" className="ear-open-records" data-testid="ear-open-records" aria-label="耳の記録を開く" onClick={() => setOverlay("records")}>記録を見る</button>
+              <button type="button" className="ear-open-records" data-testid="ear-open-records" aria-label="耳の記録を見る" onClick={() => setOverlay("records")}>記録を見る</button>
             </div>
             {week.measured ? (
               <p className="ear-line" data-testid="ear-recent">一発 {pct(week.firstTryRate)} ・ 秒数 {secText(week.medianSec)} ・ {week.measured}コード{week.few ? "(まだ少ない)" : ""}</p>

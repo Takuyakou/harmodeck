@@ -638,7 +638,7 @@ export function Master251View({ onExit, initialChoice }: { onExit: () => void; i
     {currentTarget.chords.map((entry, index) => {
       const hit = finished?.hit[index] ?? loop?.hits[index];
       const isCurrent = index === chordIndex && (!playing || (loop?.degree !== undefined && !loop.inPreparation));
-      return <button key={entry.degree} type="button" className="p29-chord" data-testid={`${prefix}-${index}`} data-current={isCurrent || undefined} data-keys-roll={answerVisible || undefined} data-hit={hit || undefined} aria-label={`${chordNamesVisible ? entry.symbol : "コード名を隠しています"} ${DEGREE_LABEL[entry.degree]}。押すと試聴`} onClick={() => void auditionChord(index)}>
+      return <button key={entry.degree} type="button" className="p29-chord" data-testid={`${prefix}-${index}`} data-current={isCurrent || undefined} data-keys-roll={answerVisible || undefined} data-hit={hit || undefined} aria-description={chordNamesVisible ? "押すと試聴" : "コード名を隠しています。押すと試聴"} onClick={() => void auditionChord(index)}>
         <span className="p29-chord-head"><i>{DEGREE_LABEL[entry.degree]}</i>{hit ? <ChordCardMark result={cardResult(true, false)} layer="set" bare /> : null}</span>
         <b>{chordNamesVisible ? entry.symbol : "？"}</b>
         <small>{answerVisible ? `${entry.referenceHands.lh.length}左 + ${entry.referenceHands.rh.length}右` : "押すと試聴"}</small>

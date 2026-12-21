@@ -597,7 +597,7 @@ export function EarRun({ question, settings, resultName, playback: injected, rec
                 key={index}
                 className="ear-card"
                 data-testid={`ear-card-${index}`}
-                aria-label={`${index + 1}つ目のコードを鳴らす${phase === "play" ? "、押すと鳴ります" : ""}`}
+                aria-description={phase === "play" ? `${index + 1}つ目のコードを鳴らす` : undefined}
                 disabled={phase !== "play"}
                 data-pressable={phase === "play" || undefined}
                 data-pressed={pressed === index || undefined}
@@ -1033,7 +1033,7 @@ function EarResult({ session, records, playId, resultName, onAgain, onNext, onRe
                 className="ear-card ear-result-card"
                 key={card.index}
                 type="button"
-                aria-label={`${card.index + 1}つ目のコードを鳴らす、押すと鳴ります`}
+                aria-description={`${card.index + 1}つ目のコードを鳴らす`}
                 data-pressable
                 data-pressed={pressed === card.index || undefined}
                 data-degree={infos[card.index] ? true : undefined}

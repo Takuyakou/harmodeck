@@ -9,7 +9,7 @@ test("R6 Home: actual saved records, compact liner and accessible detail control
     const liner=page.getByTestId("home-liner");
     await expect(hero).toBeVisible({timeout:30_000});
     await expect(hero.getByRole("heading",{level:1})).not.toBeEmpty();
-    await expect(liner.getByRole("button",{name:/棚から選ぶ/}).first()).toBeVisible();
+    await expect(liner.locator('.lv-home-shelf-records button[aria-description^="棚から選ぶ"]').first()).toBeVisible();
     const record=await hero.locator(".lv-home-loop-record").boundingBox();
     expect(record!.width).toBeGreaterThan(width === 1440 ? 720 : 400);
     await expect(hero.locator(".lv-home-vinyl-brand")).toHaveText("HarmoDeck");
@@ -80,7 +80,7 @@ test("R6 empty Paper shelf has real built-in samples within the initial view at 
     const covers = page.locator(".lv-home-sleeve-name");
     await expect(covers).toHaveCount(3);
     expect((await covers.allTextContents()).sort()).toEqual(["丸サ進行", "循環進行", "王道進行"].sort());
-    await expect(page.getByRole("button",{name:"棚から選ぶ：サンプル：循環進行"})).toBeVisible();
+    await expect(page.locator('button[aria-description="棚から選ぶ：サンプル：循環進行"]')).toBeVisible();
     // The explicit add uses the actual store. Start fresh on the next size.
     await page.evaluate(() => localStorage.clear());
   }
@@ -165,7 +165,7 @@ test("R6 four vinyl palettes and one-line session heading survive both supported
       const page=await context.newPage();
       await page.addInitScript(s=>localStorage.setItem("loop-vault:app-skin:v1",s),c.skin);
       await page.goto("/?p104=vault");
-      const vinyl=page.locator(".lv-home-loop-record");
+      const vinyl=page.locator(".lv-home-loop-transport");
       await expect(vinyl).toBeVisible();
       for(const [width,height] of [[768,640],[1440,900]]){
         await page.setViewportSize({width:width!,height:height!});

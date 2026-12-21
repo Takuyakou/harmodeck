@@ -30,17 +30,17 @@ test("rapid pause/resume keeps the same trace and never rewinds the platter", as
   await page.goto("/?p104=vault&motion=1");
   const record=page.locator(".lv-home-loop-record");
   await record.click();
-  await expect(record.locator(".lv-home-vinyl-trace")).toBeAttached();
+  await expect(page.locator(".lv-home-loop-transport .lv-home-vinyl-trace")).toBeAttached();
   const stable=await record.evaluate(async el=>{
     if (!(el instanceof HTMLButtonElement)) return false;
-    const trace=el.querySelector(".lv-home-vinyl-trace");
-    const wax=el.querySelector(".lv-home-vinyl-wax")!;
+    const trace=el.parentElement!.querySelector(".lv-home-vinyl-trace");
+    const wax=el.parentElement!.querySelector(".lv-home-vinyl-wax")!;
     let last=0;
     for(let i=0;i<24;i++){
       if(i%2===0)el.click();
       await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
       const angle=parseFloat(wax.getAttribute("transform")?.slice(7)??"");
-      if(!Number.isFinite(angle)||angle<last-.01||!trace?.isConnected||!el.querySelector(".lv-home-vinyl-playhead"))return false;
+      if(!Number.isFinite(angle)||angle<last-.01||!trace?.isConnected||!el.parentElement!.querySelector(".lv-home-vinyl-playhead"))return false;
       last=angle;
     }
     return true;

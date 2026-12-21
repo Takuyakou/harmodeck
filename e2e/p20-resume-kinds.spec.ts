@@ -180,7 +180,7 @@ test("続きから: 登録した音 records and resumes the same voicing", async
 
 test("続きから: コードの型 records and resumes the same shape", async ({ page }) => {
   await openDojo(page, "no-midi", "theme");
-  await page.getByRole("button", { name: "型の一覧", exact: true }).click();
+  await page.getByRole("button", { name: "コードの型の一覧", exact: true }).click();
   await page.locator(".dojo-list .dojo-card").first().getByRole("button", { name: "これを練習する" }).click();
   await page.getByRole("button", { name: /弾けた/ }).click();
   const entry = await readRecent(page);

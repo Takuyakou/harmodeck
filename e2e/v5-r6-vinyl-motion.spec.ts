@@ -4,8 +4,8 @@ test("Home follows playback, BPM, pause, cue, reduced motion and stop", async ({
   await page.goto("/?p104=vault");
   const record = page.locator(".lv-home-loop-record");
   const play = page.getByTestId("home-feature-play");
-  const wax = record.locator(".lv-home-vinyl-wax");
-  const label = record.locator(".lv-home-vinyl-date");
+  const wax = page.locator(".lv-home-loop-transport .lv-home-vinyl-wax");
+  const label = page.locator(".lv-home-loop-transport .lv-home-vinyl-date");
   await expect(record).toBeVisible();
   const date = await label.textContent();
   await play.click();
@@ -121,7 +121,7 @@ for (const width of [768, 1440]) {
     const stop = page.getByRole("button", { name: "停止", exact: true });
     const record = page.locator(".lv-home-loop-record");
     await play.click();
-    await expect(record.locator(".lv-home-vinyl-playhead")).toBeVisible();
+    await expect(page.locator(".lv-home-loop-transport .lv-home-vinyl-playhead")).toBeVisible();
     await expect(page.locator(".lv-home-loop-transport button")).toHaveCount(1);
     await expect(stop).toBeInViewport();
     const a = (await play.boundingBox())!;
@@ -164,6 +164,6 @@ for (const width of [768, 1440]) {
     }
     await stop.click();
     await expect(stop).toBeHidden();
-    await expect(record.locator(".lv-home-vinyl-playhead")).toHaveCount(0);
+    await expect(page.locator(".lv-home-loop-transport .lv-home-vinyl-playhead")).toHaveCount(0);
   });
 }

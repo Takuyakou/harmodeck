@@ -30,6 +30,7 @@ test("P21: L1 keeps L5 L4 L3 L2 on the left hand", async ({ page }) => {
     expect(fingers).toEqual([expected[index]!]);
   }
   await events.nth(1).click();
+  await workspace.locator("summary").filter({ hasText: "次の動き" }).click();
   await expect(workspace.getByText("指を替える(手はそのまま)")).toBeVisible();
   await page.screenshot({ path: "p89-generated/p21/after-l1.png", fullPage: true });
 });

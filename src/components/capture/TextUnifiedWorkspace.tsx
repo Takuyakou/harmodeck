@@ -514,7 +514,7 @@ function SuggestionCell({ suggestion }: { readonly suggestion: NonNullable<Props
         }}>{"+"}</button>
     </div>;
   }
-  return <button ref={ref} type="button" data-testid="text-suggestion-ghost" aria-label="次のコードを足す" aria-expanded={suggestion.open}
+  return <button ref={ref} type="button" data-testid="text-suggestion-ghost" aria-label={`${suggestion.number}小節目に次のコードを足す`} aria-expanded={suggestion.open}
     onClick={open} onContextMenu={openFromMenu} className="lv-suggestion-ghost" style={{
       minHeight: 104, height: "100%", boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "stretch",
       padding: "6px 8px 8px", border: "1.5px dashed var(--lv-accent)", borderRadius: 10, background: "transparent",

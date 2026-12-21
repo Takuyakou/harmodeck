@@ -46,7 +46,7 @@ test("the Vault shows chord names with ♯ ♭ and degrees as Ⅱm7", async ({ p
 
   const shownDegrees = await page.locator(".lv-vault-chip-degree").allTextContents();
   expect(shownDegrees.length).toBeGreaterThan(0);
-  for (const degree of shownDegrees) expect(degree, degree).toMatch(/^[♭♯]?[Ⅰ-Ⅶ]/);
+  for (const degree of shownDegrees) expect(degree.trim(), degree).toMatch(/^[♭♯]?[Ⅰ-Ⅶ]/);
 });
 
 test("Voicing Loop draws the current chord's kind at 0.8× of the root", async ({ page }) => {

@@ -6,7 +6,7 @@ const SCREENS: [nav: string, title: string, kicker: string | null][] = [
   ["home", "ホーム", null],
   ["capture", "取り込む", "コード進行を取り出す"],
   ["vault", "Deck", "コード進行をためる"], // V432-2 U16: the screen word is Deck now (was Vault)
-  ["voicing-loop", "Voicing Loop", "HD–VL　/　Voicing Loop"],
+  ["voicing-loop", "Voicing Loop", null],
   ["chord-dojo", "Chord Dojo", "コード進行を弾く"],
   ["bass-practice", "Bass Practice", "低音を弾く"],
   ["custom-drill", "Custom Drill", "アプリに無い練習を、その場で作って弾く"],
@@ -107,6 +107,12 @@ for (const skin of ["moss", "mono", "rose", "paper"] as const) {
           expect(m.kickerLook?.contrast, label).toBeGreaterThanOrEqual(4.5);
           expect(m.beside, label).toBe(width >= 1180);
           expect(m.centered, label).toBe(true);
+        }
+        if (nav === "voicing-loop") {
+          // The practice mark lives beside the menu button and disappears at compact widths.
+          const mark = await page.locator(".lv-app-header-leading").evaluate((el) => getComputedStyle(el, "::after").content);
+          expect(mark, label).toBe(width >= 1180 ? '"HD–VL　/　PRACTICE"' : "none");
+          await expect(page.locator(".lv-app-header-home")).toHaveAccessibleName("Voicing Loop のメニューへ");
         }
         if (nav === "custom-drill") {
           // The line moved up into the header; the list keeps its heading only.

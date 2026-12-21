@@ -133,7 +133,7 @@ test("P8.9-09b Vault row chords are one band: length-wide frames, merged repeats
     expect(band.more, `${width} more`).toMatch(/^\+\d+$/);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  const chip = page.locator(".lv-vault-row").first().getByRole("button", { name: "Cm9 を試聴" });
+  const chip = page.locator(".lv-vault-row").first().getByRole("button", { name: "Cm9 Ⅰm9 を試聴", exact: true });
   await chip.click();
   await expect(chip).toHaveAttribute("data-current", "true");
   await chip.click();

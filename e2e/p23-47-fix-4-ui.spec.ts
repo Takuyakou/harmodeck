@@ -277,13 +277,13 @@ test("Voicing Loop picker: picking another progression stops the 試聴 of the o
     await capture.getByTestId("text-progression-save").click();
   }
   await page.locator('[data-nav="voicing-loop"]').click();
-  const audition = page.locator('[aria-label="この進行を試聴"], [aria-label="この進行を止める"]').first();
+  const audition = page.locator('[data-testid="voicing-loop-preview-audition"]').first();
   await audition.click();
   await expect(audition).toHaveAttribute("aria-pressed", "true");
   await page.mouse.click(5, 600);
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowUp");
-  await expect(page.locator('[aria-label="この進行を試聴"], [aria-label="この進行を止める"]').first()).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('[data-testid="voicing-loop-preview-audition"]').first()).toHaveAttribute("aria-pressed", "false");
 });
 
 test("the large Live MIDI window draws a piano and keeps a 1280px column", async ({ page }) => {

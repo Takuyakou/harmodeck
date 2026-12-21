@@ -182,7 +182,7 @@ export function TextCardDock(props: TextCardDockProps) {
     const title = `${noteName(note)}${on ? " · 押すと外す" : isTone ? " · コードの音。押すと足す" : " · 押すと足す"}`;
     const label = on && !midiOn ? (props.roles?.degreeOf(note) ?? noteName(note).replace(/\d+$/, "")) : "";
     const ghost = !on && isTone && !midiOn;
-    const common = { type: "button" as const, "aria-label": title, "aria-pressed": on, title, "data-note": note, "data-kind": on ? kind : undefined,
+    const common = { type: "button" as const, "aria-label": label ? `${label} ${title}` : title, "aria-pressed": on, title, "data-note": note, "data-kind": on ? kind : undefined,
       onClick: () => props.onKey(note) };
     if (WHITE_PITCHES.has(((note % 12) + 12) % 12)) {
       whites.push(<button key={note} {...common} data-testid="text-dock-key" style={{

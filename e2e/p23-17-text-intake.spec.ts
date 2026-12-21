@@ -387,7 +387,7 @@ for (const [width, height] of [[1024, 720], [1280, 720], [1440, 900]] as const) 
     const view = await v23Capture(page, width, height);
     const ghost = view.getByTestId("text-suggestion-ghost");
     await expect(ghost).toBeVisible();
-    await expect(ghost).toHaveAttribute("aria-label", "次のコードを足す");
+    await expect(ghost).toHaveAccessibleName(/^\d+小節目に次のコードを足す$/);
     const before = await v23Geometry(page);
     await ghost.click();
     const palette = page.getByRole("dialog", { name: "次のコード" });

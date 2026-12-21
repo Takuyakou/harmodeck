@@ -306,7 +306,7 @@ it("「曲 100」 sets the value to the song's and goes away", async () => {
   await render({ song: 100 });
   const song = q<HTMLButtonElement>("[data-testid='global-bpm-song']")!;
   expect(song.textContent).toBe("曲 100");
-  expect(song.getAttribute("aria-label")).toBe("曲の BPM 100 に合わせる");
+  expect(song.getAttribute("aria-label")).toBe("曲 100 BPM に合わせる");
   await click(song);
   expect(shown()).toBe(100);
   expect(q("[data-testid='global-bpm-song']")).toBeNull();

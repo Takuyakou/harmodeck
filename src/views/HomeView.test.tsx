@@ -164,7 +164,7 @@ describe("HomeView", () => {
     const toggle = vi.spyOn(playbackController, "toggle").mockResolvedValue();
     const { container } = await renderHome(homeIdeas());
     const chip = container.querySelector<HTMLButtonElement>("[data-home-loop-chord='0']");
-    expect(chip?.getAttribute("aria-label")).toBe("試聴: Cmaj7");
+    expect(chip?.getAttribute("aria-description")).toBe("試聴: Cmaj7");
     await act(async () => chip?.click());
     expect(toggle).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "home" }),

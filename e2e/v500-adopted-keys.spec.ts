@@ -15,7 +15,7 @@ test("Dojo guide opens the level menu before the real model", async ({ page }) =
 
 test("the shape category takes effect and drill album starts the selected chapter's first set", async ({ page }) => {
   await openDojo(page, "no-midi");
-  await page.getByRole("button", { name: "型の一覧", exact: true }).click();
+  await page.getByRole("button", { name: "コードの型の一覧", exact: true }).click();
   const shapes = page.getByRole("radiogroup", { name: "形", exact: true });
   await expect(shapes.getByRole("radio", { name: "基本", exact: true })).toHaveAttribute("aria-checked", "true");
   await shapes.getByRole("radio", { name: "骨組み", exact: true }).click();

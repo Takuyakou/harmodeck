@@ -65,7 +65,7 @@ function WarmupCard(props: WarmupCardProps) {
   const done = props.cleared === props.total;
   return <section className="daily-item" data-tone={props.tone} data-complete={done || undefined} data-testid={`${props.testId}-card`}>
     <button type="button" className="daily-start lv-tip-host" data-testid={props.testId} data-focus-key={`home:${props.tone}`}
-      aria-label={props.ariaLabel} aria-describedby={`${props.testId}-today`} onClick={props.onOpen}>
+      aria-description={props.ariaLabel} onClick={props.onOpen}>
       <span className="daily-art">
         <WarmupPrint tone={props.tone} />
         {done && <svg className="daily-vinyl" viewBox="0 0 44 44" aria-hidden="true">

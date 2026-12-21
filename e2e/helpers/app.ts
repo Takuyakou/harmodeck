@@ -253,7 +253,7 @@ export async function openSavedProgressionInVoicingLoop(page: Page, name: string
   // A second click on the selected progression opens its editor.
   if (await row.getAttribute("data-selected") !== "true") await row.locator(".lv-vault-progression").click();
   await expect(row).toHaveAttribute("data-selected", "true");
-  await page.getByTestId("vault-preview").getByRole("button", { name: /Voicing Loop\s*で弾く/ }).click();
+  await page.getByTestId("vault-preview").getByRole("button", { name: /^Voicing Loop(?: 繰り返し弾く)?$/ }).click();
   const workspace = page.getByTestId("voicing-loop-workspace");
   await expect(workspace).toBeVisible();
   return workspace;

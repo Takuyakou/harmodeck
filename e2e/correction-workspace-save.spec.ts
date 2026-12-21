@@ -191,10 +191,12 @@ test("P10.3 §7: in Voicing Loop with 「保存した音」, the one chord witho
   await practiceFromVault(page, "Voicing Loop");
   const loop = page.getByTestId("voicing-loop-workspace");
   await expect(page.getByTestId("voicing-loop-saved-availability")).toHaveText("96/97");
+  await loop.getByTestId("voicing-loop-source-group").locator("summary").click();
   await loop.getByRole("radio", { name: "保存した音" }).click();
   const events = loop.getByTestId("voicing-loop-event");
   await expect(events).toHaveCount(97);
-  await expect(events.nth(96)).toHaveAttribute("aria-label", /代わりの形で鳴らしています/);
-  const filled = await events.evaluateAll((items) => items.filter((item) => item.getAttribute("aria-label")?.includes("代わりの形で鳴らしています")).length);
+  await expect(events.nth(96)).toHaveAccessibleDescription(/代わりの形で鳴らしています/);
+  await expect(events.nth(96)).toHaveAttribute("data-auto-fallback", "true");
+  const filled = await events.evaluateAll((items) => items.filter((item) => item.getAttribute("aria-description")?.includes("代わりの形で鳴らしています")).length);
   expect(filled).toBe(1);
 });

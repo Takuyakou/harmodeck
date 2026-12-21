@@ -147,7 +147,7 @@ test("C3: each R6 practice card has one pressable destination", async ({ page })
     ["ボイシングドリル", home.getByTestId("home-drill").getByRole("button", { name: "ボイシングドリル", exact: true })],
     ["今日のおまかせ 始める", home.getByTestId("practice-start")],
     ["中身を見る", home.getByTestId("home-today-details")],
-    ["コードの型", home.getByTestId("home-shape").getByRole("button", { name: "型の一覧", exact: true })],
+    ["コードの型", home.getByTestId("home-shape").getByRole("button", { name: "コードの型の一覧", exact: true })],
     ["自分の進行", home.getByTestId("home-saved").getByRole("button", { name: "自分の進行" })],
     // v5.1: クイック練習 replaced 登録した音 on the home.
     ["コード即応", home.getByTestId("home-quick-chord")],

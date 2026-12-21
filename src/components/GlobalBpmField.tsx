@@ -323,7 +323,7 @@ function TempoField({
           type="button"
           className="lv-global-bpm-song lv-tip-host"
           data-testid="global-bpm-song"
-          aria-label={`曲の BPM ${songBpm} に合わせる`}
+          aria-label={`曲 ${songBpm} BPM に合わせる`}
           onClick={() => setBpm(songBpm)}
         >
           曲 {songBpm}

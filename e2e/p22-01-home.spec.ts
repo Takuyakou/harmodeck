@@ -29,7 +29,7 @@ const cards: readonly CardSpec[] = [
   { id: "home-drill", name: "ボイシングドリル", destination: (page) => page.getByTestId("drill-list"), deeper: (page) => page.locator("[data-dojo-screen=voicing-drill]"), blank: (card) => card.locator(".dojo-home-p20-desc") },
   { id: "home-saved", name: "自分の進行", destination: (page) => page.getByRole("heading", { name: "自分の進行", exact: true }), blank: (card) => card.locator(".dojo-home-link-what") },
   // v5.1: the 登録した音 card (home-wanted) left the home; クイック練習 rows took its place and are covered in quick-practice.spec.ts.
-  { id: "home-shape", name: "型の一覧", destination: (page) => page.getByRole("heading", { name: "型の一覧", exact: true }), blank: (card) => card.locator(".dojo-keys") },
+  { id: "home-shape", name: "コードの型の一覧", destination: (page) => page.getByRole("heading", { name: "型の一覧", exact: true }), blank: (card) => card.locator(".dojo-keys") },
   { id: "home-today", name: "始める", destination: (page) => page.locator("[data-dojo-screen=practice]"), blank: (card) => card.locator("[data-testid=dojo-theme]"), wholeCard: false },
 ];
 

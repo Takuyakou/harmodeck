@@ -954,7 +954,7 @@
   }
 
   .lv-home-vinyl-groove[data-current] { stroke: var(--lv-text); }
-  .lv-home-loop-record:is(:hover, :focus-visible) .lv-home-vinyl-label { fill: var(--lv-accent-strong); }
+  .lv-home-loop-record:is(:hover, :focus-visible) + .lv-home-vinyl-face .lv-home-vinyl-label { fill: var(--lv-accent-strong); }
 
   .lv-home-link.lv-home-all {
     min-height: 32px;
@@ -1347,12 +1347,14 @@
     margin-block: 12px 10px;
     overflow-wrap: anywhere;
   }
+  .lv-home-feature .lv-home-loop-transport > .lv-home-vinyl-face { position: absolute; inset: 0; }
+  .lv-home-feature .lv-home-loop-transport > .lv-home-loop-record { z-index: 1; }
   .lv-home-feature .lv-home-loop-transport {
     inset: 58% -14cqw auto auto;
     transform: translateY(-50%);
   }
   .lv-home-feature .lv-home-loop-record:focus-visible { outline: none; }
-  .lv-home-feature .lv-home-loop-record:focus-visible .lv-home-vinyl-disc { stroke: var(--lv-focus); stroke-width: .8; }
+  .lv-home-feature .lv-home-loop-record:focus-visible + .lv-home-vinyl-face .lv-home-vinyl-disc { stroke: var(--lv-focus); stroke-width: .8; }
   .lv-home-feature .lv-home-loop-record .lv-home-key-play {
     opacity: 0;
     width: clamp(23px, 3.1cqw, 36px);
@@ -1693,7 +1695,7 @@
   .lv-home-shelf .lv-home-transpose { grid-area: 3 / 2; align-self: end; gap: 2px; }
   .lv-home-liner-shelf .lv-home-transpose-keys { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 1px; width: 100%; }
   .lv-home-liner-shelf .lv-home-transpose-keys > button { min-width: 0; min-height: 23px; padding: 0; font-size: 10px; }
-  :root[data-app-skin="paper"] .lv-home-loop-record:focus-visible .lv-home-vinyl-disc { stroke: #e7efe0; }
+  :root[data-app-skin="paper"] .lv-home-loop-record:focus-visible + .lv-home-vinyl-face .lv-home-vinyl-disc { stroke: #e7efe0; }
 
   @container (max-width: 930px) {
     .lv-home-board { gap: 4px; }
@@ -1917,7 +1919,7 @@
   .lv-home-vinyl-groove[data-current] { stroke: #f1eee7; opacity: .96; }
   .lv-home-vinyl-ring { opacity: .09; }
   .lv-home-vinyl-hole { fill: var(--lv-bg); }
-  .lv-home-feature .lv-home-loop-record .lv-home-vinyl-label { fill: var(--lv-accent); }
+  .lv-home-feature .lv-home-loop-record + .lv-home-vinyl-face .lv-home-vinyl-label { fill: var(--lv-accent); }
   .lv-home-liner .lv-home-practice > .lv-home-head { flex-wrap: nowrap; gap: clamp(3px, .5cqw, 6px); }
   .lv-home-liner .lv-home-practice > .lv-home-head :is(.lv-home-title,.lv-home-hint,.lv-home-liner-code) { white-space: nowrap; }
   .lv-home-liner .lv-home-practice > .lv-home-head .lv-home-liner-code { flex: none; }
@@ -1935,7 +1937,7 @@
     transform: rotate(3deg);
     transition: transform 225ms var(--lv-ease-standard);
   }
-  .lv-home-loop-record:is([aria-pressed="true"], [data-cued]) .lv-home-vinyl-arm { transform: none; }
+  .lv-home-loop-record:is([aria-pressed="true"], [data-cued]) + .lv-home-vinyl-face .lv-home-vinyl-arm { transform: none; }
   @media (prefers-reduced-motion: reduce) {
     .lv-home-vinyl-arm { transition: none; }
   }

@@ -481,7 +481,8 @@ test("V2: a pressable card lifts 2px with the teal edge and a shadow; no hover w
   await ear25Play(page);
   const card = page.getByTestId("ear-card-1");
   await expect(card).not.toHaveAttribute("title", /.*/);
-  await expect(card).toHaveAttribute("aria-label", "2つ目のコードを鳴らす、押すと鳴ります");
+  await expect(card).toHaveAccessibleName(/^02/);
+  await expect(card).toHaveAccessibleDescription("2つ目のコードを鳴らす");
   const before = await ear25CardLook(page, "ear-card-1");
   expect(before.y).toBe(0);
   await card.hover();

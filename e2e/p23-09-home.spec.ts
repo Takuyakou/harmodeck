@@ -212,7 +212,7 @@ test("R6: the hero play control and the vinyl share a pause state and highlight 
   await expect(page.getByTestId("home-loop-eq")).toBeVisible();
   await vinyl.click();
   await expect(play).toHaveAttribute("aria-pressed", "false");
-  const grooves = await vinyl.locator(".lv-home-vinyl-groove[data-current]").evaluateAll(paths =>
+  const grooves = await page.locator(".lv-home-loop-transport .lv-home-vinyl-groove[data-current]").evaluateAll(paths =>
     paths.map(path => ({ chord: path.getAttribute("data-vinyl-chord"), pitch: Number(path.getAttribute("data-pitch")) })));
   const activeChords = new Set(grooves.map(groove => groove.chord));
   expect(activeChords.size).toBe(1);

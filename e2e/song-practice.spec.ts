@@ -502,9 +502,9 @@ test("the song list: back from practice, 習得済み after a restart, delete an
   });
   await reload(p);
   // The header name is the other way back to the list; on the list itself it is plain text.
-  await click(p,'button[aria-label="Song Practice のメニューへ"]');
+  await click(p,'button[aria-label$="Song Practice のメニューへ"]');
   await expect(p.locator(".songShelf")).toBeVisible();
-  await expect(p.locator('button[aria-label="Song Practice のメニューへ"]')).toHaveCount(0);
+  await expect(p.locator('button[aria-label$="Song Practice のメニューへ"]')).toHaveCount(0);
   await expect(p.locator(".shelfRow .state")).toHaveText("習得済み");
   await expect(p.locator(".shelfDetail .detailTop")).toContainText("習得済み");
   await expect(p.locator(".shelfDetail .primary")).toContainText("もう一度弾く");

@@ -41,10 +41,14 @@ const face = (button: Locator) => button.evaluate((el) => {
     icon: icon ? getComputedStyle(icon).color : null, size: `${r.width}x${r.height}` };
 });
 
-/** Waits for the window-open motions and colour transitions that are running (never the endless ones). */
-const settle = (page: Page) => page.evaluate(() => Promise.all(document.getAnimations()
-  .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-  .map((animation) => animation.finished.catch(() => undefined))));
+/** A replaced panel can pause its old animation. Check the live screen on each poll. */
+async function settle(page: Page) {
+  await expect.poll(() => page.evaluate(() => document.getAnimations()
+    .filter((animation) => animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity)
+    .map((animation) => animation instanceof CSSTransition ? animation.transitionProperty
+      : animation instanceof CSSAnimation ? animation.animationName : "enter")),
+    { intervals: [40, 80, 120] }).toEqual([]);
+}
 
 /** Hovers each outlined button and returns what does not follow the rule. */
 async function sweep(page: Page, screen: string, minimum = 1): Promise<Found[]> {

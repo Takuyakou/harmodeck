@@ -200,12 +200,12 @@ export function AppShell({
   })();
   const title = titleReturn ? (
     <button type="button" className="lv-app-header-home lv-tip-host" data-mode={activeNav ?? undefined}
-      aria-label={`${titleReturn.label} のメニューへ`} onClick={titleReturn.run}>
+      aria-label={[pageKicker, `${titleReturn.label} のメニューへ`].filter(Boolean).join(" ")} onClick={titleReturn.run}>
       <ChevronLeftIcon className="lv-app-header-home-chevron" size={16} />
       {/* The small line is part of the button (U23), so it keeps the name's left edge next to the chevron. */}
       {pageKicker ? (
         <span className="lv-app-header-name">
-          <span className="lv-kicker lv-app-header-kicker">{pageKicker}</span>
+          <span className="lv-kicker lv-app-header-kicker">{pageKicker}</span>{" "}
           <span className="lv-app-header-title">{pageTitle}</span>
         </span>
       ) : <span className="lv-app-header-title">{pageTitle}</span>}

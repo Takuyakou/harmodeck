@@ -703,10 +703,10 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
               aria-label={playing ? "一時停止" : parkedBeat !== undefined ? "今日のループを続けて再生" : "今日のループを再生"}
               onClick={pauseOrPlay}>
               <span className="lv-home-key-play" aria-hidden="true">{playing ? "Ⅱ" : <PlayFilledIcon size={20} />}</span>
-              <VinylFace activeChord={selectedOnRecord} chordCount={shown.count} notes={vinylNotes}
-                transport={{ playing, parkedBeat, readBeatMs, origin, meter, spans }}
-                side={side} tempo={commonBpm} musicalKey={key ? displayKey(key) : undefined} date={vinylDate} />
             </button>
+            <VinylFace activeChord={selectedOnRecord} chordCount={shown.count} notes={vinylNotes}
+              transport={{ playing, parkedBeat, readBeatMs, origin, meter, spans }}
+              side={side} tempo={commonBpm} musicalKey={key ? displayKey(key) : undefined} date={vinylDate} />
           </div>
           <div className="lv-home-loop-heading-wrap min-w-0">
             <span className="lv-home-kicker hd-side" data-accent="true">
@@ -791,7 +791,7 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
         <div className="lv-home-loop-actions">
           <div className="lv-home-play-controls" data-engaged={playing || parkedBeat !== undefined || undefined}>
             <Button variant="neutral" className="lv-home-go lv-home-feature-play" data-testid="home-feature-play" aria-pressed={playing}
-              aria-label={playing ? "ループを一時停止" : parkedBeat === undefined ? "ループを再生" : "ループを続きから再生"}
+              aria-description={playing ? "ループを一時停止" : parkedBeat === undefined ? "ループを再生" : "ループを続きから再生"}
               aria-keyshortcuts="Space" onClick={pauseOrPlay}>
               {playing ? <span aria-hidden="true">Ⅱ</span> : <Play size={16} aria-hidden="true" />}
               {playing ? "一時停止" : parkedBeat === undefined ? "針を落とす" : "再開"}
@@ -812,6 +812,7 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
             {midiExport ? (
               <ProgressionMidiControl
                 label="MIDI を DAW へ"
+                ariaLabel="MIDI を DAW へ。ドラッグで追加、クリックでこのコード進行をMIDIとして保存"
                 progressionName={progressionName(idea, block)}
                 result={midiExport.result}
                 compactStatus
@@ -847,11 +848,11 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
                 const sample = item.block.tags.includes(SAMPLE_PROGRESSION_TAG) ? SAMPLE_PROGRESSIONS.find(item => item.title === title) : undefined;
                 return (
                   <button key={item.id} type="button" className="lv-tip-host" aria-pressed={entry.id === item.id}
-                    aria-label={`棚から選ぶ：${title}`}
+                    aria-description={`棚から選ぶ：${title}`}
                     data-side={String.fromCharCode(65 + index)} onClick={() => chooseRecord(item)}>
-                    <span className="lv-home-sleeve-key" aria-hidden="true">{keyLabel(progressionKey(item.idea, item.block)).replace(/(メジャー|マイナー)$/, "")}</span>
+                    <span className="lv-home-sleeve-key">{keyLabel(progressionKey(item.idea, item.block)).replace(/(メジャー|マイナー)$/, "")}</span>
                     <span className="lv-home-sleeve-name">{sample?.name ?? title}</span>
-                    <span className="lv-home-sleeve-index" aria-hidden="true">{String.fromCharCode(65 + index)}</span>
+                    <span className="lv-home-sleeve-index">{String.fromCharCode(65 + index)}</span>
                     <HoverTip placement="top" className="lv-tip-wrap">{title}</HoverTip>
                   </button>
                 );
@@ -869,7 +870,7 @@ function TodayLoopCard({ now, today, collection, showDegrees, sound, onSwap, onP
                 {candidates.map(option => {
                   const count = keyCounts[option.tonicPitchClass] ?? 0;
                   return <button key={option.tonicPitchClass} type="button" className="lv-tip-host"
-                    aria-label={`${option.labels.ja}に移調して聴く`}
+                    aria-label={`${displayChordLabel(option.labels.ja)}に移調して聴く`}
                     aria-pressed={(choice.tonic ?? originalPc) === option.tonicPitchClass}
                     data-key-count={count} onClick={() => chooseTonic(option.tonicPitchClass)}>
                     <i aria-hidden="true" className="lv-home-key-height" style={{ "--lv-home-key-count": count / largestKeyCount } as CSSProperties} />
@@ -919,11 +920,11 @@ function ChordChip({ entry, index, role, degree, current, sound, onPlaybackError
       data-fn={role || undefined}
       data-home-loop-chord={index}
       data-wordy={event.chord.label.length > 7 ? "long" : event.chord.label.length > 5 ? "medium" : undefined}
-      aria-label={`試聴: ${event.chord.label}`}
+      aria-description={`試聴: ${displayChordLabel(event.chord.label)}`}
       onClick={onCue ?? (() => previewChord(entry, index, source, sound, onPlaybackError))}
     >
       <span className="lv-home-chip-sub">{degree ?? `${event.bar}小節`}</span>
-      <span className="lv-home-chip-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+      <span className="lv-home-chip-index">{String(index + 1).padStart(2, "0")}</span>
       <ChordName label={event.chord.label} className="lv-home-chip-name" />
     </button>
   );
@@ -945,7 +946,7 @@ function StripChord({ entry, index, sound, onPlaybackError }: {
       type="button"
       className="lv-home-strip-chord"
       data-playing={playing}
-      aria-label={`試聴: ${label}`}
+      aria-label={`試聴: ${displayChordLabel(label)}`}
       onClick={() => previewChord(entry, index, source, sound, onPlaybackError)}
     >
       <ChordName label={label} />

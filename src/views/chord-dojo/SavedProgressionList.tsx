@@ -169,7 +169,7 @@ function SavedProgressionDetail({progression:p,state,themeBusy,showDegrees,liste
    {showDegrees&&chord.degree?<small>{chord.degree}</small>:null}<b>{displayChordLabel(chord.chord.label)}</b></span>)}</div>
   <BarRangeRoll first={from} bars={total} range={range} chordsOfBar={chordsOfBar} onChange={setRange} label="練習する小節（ドラッグで範囲）" testId="dojo-saved-roll"/>
   <div className="lv-pm-pair">
-   <button type="button" aria-pressed={listening} aria-label={listening?'試聴を止める':'選んだ範囲を試聴'} disabled={!notes.length} onClick={()=>onListen(notes,false)}>
+   <button type="button" aria-pressed={listening} aria-label={listening?'選んだ範囲の再生を停止':'選んだ範囲を再生'} disabled={!notes.length} onClick={()=>onListen(notes,false)}>
     {listening?<StopIcon size={16} aria-hidden="true"/>:<PlayIcon size={16} aria-hidden="true"/>}{listening?'停止':'再生'}</button>
    <button type="button" disabled={!notes.length} onClick={()=>onListen(notes,true)}><SkipBack size={16} aria-hidden="true"/>先頭から</button>
   </div>

@@ -202,11 +202,11 @@ export function BarRangeRoll({ first, bars, chordsOfBar, range, current, onChang
             data-edge={range && bar === range.start ? (bar === range.end ? "both" : "start") : range && bar === range.end ? "end" : undefined}
             tabIndex={bar === focusBar ? 0 : -1}
             aria-pressed={Boolean(range) && inside(bar)}
-            aria-label={`${bar}小節${chords.length ? `（${chords.map(displayChordLabel).join("・")}）` : ""}`}
+            aria-description={`${bar}小節${chords.length ? `（${chords.map(displayChordLabel).join("・")}）` : ""}`}
             onPointerDown={onPointerDown(bar)} onKeyDown={onKeyDown(bar)} onFocus={() => setFocusBar(bar)}>
             <span className="lv-pm-bar-lines" aria-hidden="true">{chords.slice(0, 3).map((chord, index) => <i key={index} />)}</span>
-            <span className="lv-pm-bar-chord" aria-hidden="true">{chords.length ? displayChordLabel(chords[0]!) : "—"}</span>
-            <span className="lv-pm-bar-number" aria-hidden="true">{bar}</span>
+            <span className="lv-pm-bar-chord">{chords.length ? displayChordLabel(chords[0]!) : "—"}</span>
+            <span className="lv-pm-bar-number">{bar}</span>
           </button>
         );
       })}

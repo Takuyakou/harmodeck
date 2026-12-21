@@ -5,7 +5,7 @@ import { openDojo, type MidiControl } from "./helpers/p12";
 /** P23-48: one key press sounds once in Chord Dojo. P23-48-fix-1: Voicing Loop uses Moss; Bass Practice's entry is purple. */
 
 const MOSS = "rgb(183, 206, 172)";
-const RIGHT_HAND = "rgb(34, 211, 238)";
+const RIGHT_HAND = "rgb(101, 212, 226)";
 
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -53,7 +53,7 @@ test("the guided course sounds a key once, and a list screen sounds it once too"
   await page.locator('[data-nav="chord-dojo"]').click();
   await expect(page.getByTestId("dojo-home")).toBeVisible();
   await page.evaluate(async () => { await (window as typeof window & { __p12Midi: MidiControl }).__p12Midi.connect(); });
-  await page.getByRole("button", { name: "型の一覧", exact: true }).click();
+  await page.getByRole("button", { name: "コードの型の一覧", exact: true }).click();
   await expect(page.locator(".dojo")).toHaveAttribute("data-dojo-screen", "choose");
   await expect(page.locator(".dojo")).toHaveAttribute("data-dojo-midi-audio", "off");
   await expect.poll(async () => {
@@ -111,7 +111,7 @@ test("Voicing Loop uses Moss and the right hand is the keyboard's cyan", async (
   expect(await primary.evaluate((element) => getComputedStyle(element).backgroundImage)).toBe("none");
   await page.keyboard.press("Enter");
   await expect(page.locator(".voicing-hand-right .voicing-hand-name").first()).toHaveCSS("color", RIGHT_HAND);
-  await expect(page.locator(".voicing-hand-left .voicing-hand-name").first()).toHaveCSS("color", "rgb(245, 158, 11)");
+  await expect(page.locator(".voicing-hand-left .voicing-hand-name").first()).toHaveCSS("color", "rgb(246, 181, 83)");
   const topbarAccent = await page.locator(".lv-app-header").evaluate((element) => getComputedStyle(element).getPropertyValue("--lv-accent").trim());
   expect(topbarAccent).toBe("#b7ceac");
 });

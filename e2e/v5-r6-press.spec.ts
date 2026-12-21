@@ -105,7 +105,7 @@ test("vinyl sweeps from the needle once and leaves the slow trace running", asyn
   await page.goto("/?p104=vault&motion=1");
   const record = page.locator(".lv-home-loop-record");
   await record.click();
-  const states = await record.evaluate(async root => {
+  const states = await page.locator(".lv-home-loop-transport").evaluate(async root => {
     const samples: number[][] = [];
     const start = performance.now();
     while (performance.now() - start < 3200) {
@@ -121,6 +121,6 @@ test("vinyl sweeps from the needle once and leaves the slow trace running", asyn
   expect(states.some(([alpha,offset,trace]) => alpha! > .3 && offset! < 0 && offset! > trace!)).toBe(true);
   expect(states.at(-1)![0]).toBe(0);
   await page.emulateMedia({ reducedMotion:"reduce" });
-  await expect(record.locator(".lv-home-vinyl-sweep")).toBeHidden();
+  await expect(page.locator(".lv-home-loop-transport .lv-home-vinyl-sweep")).toBeHidden();
   await record.click();
 });

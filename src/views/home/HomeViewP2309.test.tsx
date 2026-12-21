@@ -207,7 +207,7 @@ describe("P23-09 今日のループ (T1–T4)", () => {
     const shown = await renderHome(eight());
     const control = section(shown, "今日のループ").querySelector("[data-midi-export-control]");
     expect(control?.textContent).toContain("MIDI を DAW へ");
-    expect(control?.querySelector("button")?.getAttribute("aria-label")).toBe("このコード進行をMIDIとして保存。ドラッグするとDAWへ追加できます。");
+    expect(control?.querySelector("button")?.getAttribute("aria-label")).toBe("MIDI を DAW へ。ドラッグで追加、クリックでこのコード進行をMIDIとして保存");
     // The 最近入れた進行 list is gone from the Home; the single control below still keeps the export out of every other place.
     expect(shown.querySelectorAll("[data-midi-export-control]")).toHaveLength(1);
     await act(async () => roots.splice(0).forEach((root) => root.unmount()));
@@ -224,7 +224,7 @@ describe("P23-09 続きから (R2)", () => {
     const chords = [...strip.querySelectorAll(".lv-home-strip-chord")];
     expect(chords.map((item) => item.textContent)).toEqual(["C♯m7♭5", "B♭7"]);
     expect(chords[0]!.querySelector(".lv-chordname-acc")?.textContent).toBe("♯");
-    expect(chords.map((item) => item.getAttribute("aria-label"))).toEqual(["試聴: C#m7b5", "試聴: Bb7"]);
+    expect(chords.map((item) => item.getAttribute("aria-label"))).toEqual(["試聴: C♯m7♭5", "試聴: B♭7"]);
   });
 });
 
@@ -387,7 +387,7 @@ describe("V411-01 S1: 再生／停止の見た目", () => {
     expect(loopPlay.hasAttribute("title")).toBe(false);
     expect(loopPlay.querySelector(".lv-tip")).toBeNull();
     expect(loopPlay.getAttribute("aria-label")).toBe("今日のループを再生");
-    expect(loopPlay.querySelector(".lv-home-vinyl-face")?.getAttribute("aria-hidden")).toBe("true");
+    expect(loopPlay.parentElement!.querySelector(".lv-home-vinyl-face")?.getAttribute("aria-hidden")).toBe("true");
     expect(loopPlay.querySelector(".lv-home-key-play svg")?.getAttribute("fill")).toBe("currentColor");
     // Buttons with words drop the native title instead of gaining a chip.
     const continuePlay = section(container, "続きから").querySelector<HTMLElement>(".lv-button-neutral")!;

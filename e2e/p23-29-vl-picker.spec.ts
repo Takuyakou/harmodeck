@@ -491,7 +491,7 @@ test("C12k: the Vault and the Voicing Loop show the same 再生 button under the
     await expect(roll, `${paneId}: roll`).toBeVisible();
     const rollBottom = await roll.evaluate((element) => element.getBoundingClientRect().bottom);
     const play = pane.locator(".lv-vault-preview-play");
-    const button = play.getByRole("button", { name: /^この進行を(?:試聴|止める)$/ });
+    const button = play.getByRole("button", { name: /^この進行を(?:再生|停止)$/ });
     const read = await button.evaluate((element) => {
       const style = getComputedStyle(element);
       return {

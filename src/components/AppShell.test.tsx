@@ -122,7 +122,7 @@ describe("header's name (V433 U23)", () => {
     const setView = vi.fn();
     const { container, root } = await renderShell({ view: "detail", setView, pageTitle: "Deck" });
     const button = container.querySelector<HTMLButtonElement>("button.lv-app-header-home");
-    expect(button?.getAttribute("aria-label")).toBe("Deck のメニューへ");
+    expect(button?.getAttribute("aria-label")).toBe("HD–01　/　進行の編集 Deck のメニューへ");
     expect(button?.querySelector(".lv-app-header-title")?.textContent).toBe("Deck");
     await act(async () => button?.click());
     expect(setView).toHaveBeenCalledWith("library");

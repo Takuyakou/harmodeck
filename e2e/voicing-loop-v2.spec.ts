@@ -28,7 +28,9 @@ test("VL-03 seeks by card, overview, ruler, and shortcuts without previewing", a
   await expect(workspace.getByRole("button", { name: "12", exact: true })).toBeDisabled();
   await expect(workspace.getByRole("button", { name: "16", exact: true })).toBeDisabled();
   const overview = workspace.getByTestId("voicing-loop-overview");
-  await overview.click({ position: { x: (await overview.boundingBox())!.width * 0.5, y: 5 } });
+  // Aim inside the seventh equal span. Its leading edge can round into span six at fractional widths.
+  await expect(cards).toHaveCount(12);
+  await overview.click({ position: { x: (await overview.boundingBox())!.width * (6.5 / 12), y: 5 } });
   await expect(cards.nth(6)).toHaveAttribute("aria-current", "step");
   await page.keyboard.press("Home");
   const ruler = workspace.getByTestId("voicing-loop-ruler");
@@ -66,7 +68,7 @@ test("VL-05 keeps the transport reachable at 1280x720 and effective 200%", async
 });
 
 
-test("VL-05 preserves the C v3 hierarchy across desktop sizes without a height cutoff", async ({ page }) => {
+test("VL-05 keeps the keyboard between the chord panels and the timeline across desktop sizes without a height cutoff", async ({ page }) => {
   for (const viewport of [
     { width: 1280, height: 720 },
     { width: 1600, height: 900 },
@@ -89,8 +91,10 @@ test("VL-05 preserves the C v3 hierarchy across desktop sizes without a height c
     expect(currentBox!.y).toBeLessThan(timelineBox!.y);
     expect(nextBox!.y).toBeLessThan(timelineBox!.y);
     expect(thenBox!.y).toBeLessThan(timelineBox!.y);
-    expect(timelineBox!.y).toBeLessThan(keyboardBox!.y);
-    expect(keyboardBox!.y).toBeLessThan(transportBox!.y);
+    expect(currentBox!.y + currentBox!.height).toBeLessThanOrEqual(keyboardBox!.y + 1);
+    expect(nextBox!.y + nextBox!.height).toBeLessThanOrEqual(keyboardBox!.y + 1);
+    expect(keyboardBox!.y + keyboardBox!.height).toBeLessThanOrEqual(timelineBox!.y + 1);
+    expect(timelineBox!.y + timelineBox!.height).toBeLessThanOrEqual(transportBox!.y + 1);
     const metrics = await workspace.evaluate((element) => ({
       overflowY: getComputedStyle(element).overflowY,
       currentFontSize: parseFloat(getComputedStyle(element.querySelector("h2")!).fontSize),

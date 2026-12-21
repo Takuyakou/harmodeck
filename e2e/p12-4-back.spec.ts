@@ -30,7 +30,7 @@ test.describe('the back button: where it is and where it goes',()=>{
   await open(page);
   await expect(top(page)).toBeVisible();
   await expect(back(page)).toHaveCount(0);
-  for(const choice of ['型の一覧','自分の進行','定番の進行']){
+  for(const choice of ['コードの型の一覧','自分の進行','定番の進行']){
    await page.getByRole('button',{name:choice,exact:true}).click();
    await expect(back(page)).toHaveCount(1);
    await expect(back(page)).toHaveText(/Chord Dojo/);

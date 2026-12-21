@@ -81,7 +81,7 @@ it("R6: the home offers the three numbered warm-up cards, real starts and no nes
   expect(warmups.map((card) => card.querySelector("strong")?.textContent)).toEqual([
     "5度圏ウォームアップ","10トライアドウォームアップ","24調ループ",
   ]);
-  expect(warmups.every((card) => card.querySelector(".daily-start")?.getAttribute("aria-label")?.includes("今日の1キー"))).toBe(true);
+  expect(warmups.every((card) => card.querySelector(".daily-start")?.getAttribute("aria-description")?.includes("今日の1キー"))).toBe(true);
   expect(host.querySelectorAll("button button")).toHaveLength(0);
   expect([...host.querySelectorAll("button")].some((button) => button.textContent === "続きから" || button.textContent === "今日の1キーを始める")).toBe(false);
   await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="harmony-lab-map-loop24"]')!.click());

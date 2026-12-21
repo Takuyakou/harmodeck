@@ -131,7 +131,7 @@ export function TextSettingMenu({ testId, name, value, valueLabel, options, disa
   return (
     <div ref={rootRef} style={{ position: "relative", flex: "none" }}>
       <button ref={buttonRef} type="button" data-testid={testId} data-value={value}
-        className="lv-text-setting-button lv-tip-host" aria-label={name}
+        className="lv-text-setting-button lv-tip-host" aria-label={`${name} ${valueLabel}`}
         aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
         disabled={disabled}  onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}>
