@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:security-scripts
+      - run: node --test scripts/release/*.node-test.mjs
       - run: npm run validate:docs-layout
       - run: npm run validate:ai-handoff
       - run: npm run security:scan

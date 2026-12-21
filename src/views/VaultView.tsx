@@ -1389,11 +1389,16 @@ function FolderRow({ folder, open, count, selected, renaming, dropState, onToggl
               maxLength={40}
               onClick={(event) => event.stopPropagation()}
               onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
                 if (event.key === "Enter") { event.preventDefault(); onRename(event.currentTarget.value); }
-                else if (event.key === "Escape") { event.preventDefault(); onCancelRename(); }
+                else if (event.key === "Escape") {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  event.currentTarget.dataset.cancelled = "true";
+                  onCancelRename();
+                }
               }}
-              onBlur={(event) => onRename(event.currentTarget.value)} autoComplete="off" />
+              onBlur={(event) => { if (!event.currentTarget.dataset.cancelled) onRename(event.currentTarget.value); }} autoComplete="off" />
           : <TruncText className="lv-folder-label" text={folder.name} />}
       </span>
       {dropState === "over" ? <span className="lv-folder-drop">ここへ移動</span> : null}

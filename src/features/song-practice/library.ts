@@ -267,8 +267,8 @@ export class SongLibrary {
     const p=meta.progress[song.assignment];
     p.bars=[...cleared].sort((a,b)=>a-b);
     if(p.units.length&&progressOf(meta).done===p.units.length) p.mastered=true;
+    // The caller finishes this transaction after applying its own changes.
     tx.objectStore("songs").put(meta,id);
-    await done(tx);
     return meta;
   }
   /** Adds or re-assigns a song without opening it: Home's resume and the practice records stay as they are. */

@@ -10,6 +10,7 @@ import {
 import { GlobalBpmProvider } from "./GlobalBpmProvider";
 import { LiveMidiMiniMode } from "./LiveMidiMiniMode";
 import { PreviewSoundProvider } from "./PreviewSoundProvider";
+import { isBackgroundKeyBlocked } from "./ui/backgroundKeys";
 import { SelectMenuHost } from "./ui/SelectMenuHost";
 
 export function LiveMidiWindowRoot() {
@@ -55,8 +56,7 @@ export function LiveMidiWindowRoot() {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       // V411-02 §1-3: the machine menu takes Escape first (it stops the event); never close the window with it.
-      if (event.defaultPrevented) return;
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented || isBackgroundKeyBlocked(event)) return;
       event.preventDefault();
       void sendLiveMidiCommand({ type: "close" });
     };

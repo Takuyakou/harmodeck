@@ -3,6 +3,7 @@ import { progressionPracticeIdeas } from "./domain/progressionWorkspace/progress
 import { editProgressionMemo, orderedProgressions, progressionName } from "./domain/progressionWorkspace/progressionWorkspace";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { isBackgroundKeyBlocked } from "./components/ui/backgroundKeys";
 import { readBoundedMidiPath } from "./storage/boundedMidiReader";
 import {
   lazy, Suspense,
@@ -624,7 +625,7 @@ function App() {
   useEffect(() => {
     if (!webLiveMidiPreviewOpen) return undefined;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !event.defaultPrevented && !isBackgroundKeyBlocked(event)) {
         event.preventDefault();
         void leaveLiveMidiMode();
       }

@@ -425,6 +425,15 @@ test("R18: folders open, take a dragged row, create/rename/delete and return the
   await expect(page.locator(".lv-folder-empty")).toContainText("まだ進行がありません");
   await folderRow(page, "空のフォルダ").click({ button: "right" });
   await page.getByRole("menuitem", { name: "名前を変更" }).click();
+  const rename=page.getByLabel("フォルダ名");
+  await rename.fill("キャンセルする名前");
+  await rename.dispatchEvent("keydown", {key:"Escape",isComposing:true});
+  await expect(rename).toHaveValue("キャンセルする名前");
+  await rename.press("Escape");
+  await expect(rename).toHaveCount(0);
+  await expect(folderRow(page, "空のフォルダ")).toBeVisible();
+  await folderRow(page, "空のフォルダ").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "名前を変更" }).click();
   await page.getByLabel("フォルダ名").fill("改名フォルダ");
   await page.getByLabel("フォルダ名").press("Enter");
   await expect(folderRow(page, "改名フォルダ")).toBeVisible();

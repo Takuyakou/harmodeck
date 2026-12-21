@@ -18,6 +18,21 @@ async function openPreview(page: Page) {
   await settle(page);
 }
 
+test("Escape leaves the Live MIDI preview open during composition and dialogs", async ({page}) => {
+  await openPreview(page);
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape",keyCode:229}));
+    const modal=document.createElement("div");
+    modal.setAttribute("role","dialog");
+    document.body.append(modal);
+    try { window.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape"})); }
+    finally { modal.remove(); }
+  });
+  await expect(preview(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(preview(page)).toBeHidden();
+});
+
 test("L1 the mini window fits the preview box", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openPreview(page);

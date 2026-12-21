@@ -102,6 +102,22 @@ describe("the small Live MIDI window (V411-02 §1-3)", () => {
     expect(select.getAttribute("aria-expanded")).toBe("true");
   });
 
+  it("never dismisses the window while the IME or an overlaid dialog owns Escape", async () => {
+    await mount();
+    for (const options of [{isComposing:true}, {keyCode:229}]) {
+      await act(async () => {
+        document.body.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape",bubbles:true,...options}));
+      });
+    }
+    const dialog=document.createElement("div");
+    dialog.setAttribute("role","dialog");
+    document.body.append(dialog);
+    try { await pressEscape(); } finally { dialog.remove(); }
+    expect(closeCalls()).toHaveLength(0);
+    await pressEscape();
+    expect(closeCalls()).toHaveLength(1);
+  });
+
   it("the first Escape closes only the menu; the second closes the window", async () => {
     const select = await mount();
     await act(async () => {

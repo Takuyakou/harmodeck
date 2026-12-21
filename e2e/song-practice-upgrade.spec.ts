@@ -64,4 +64,14 @@ test("v1 songs retain completion, favorite and resume across v2 migration and de
   await page.getByRole("button",{name:"元に戻す"}).click();
   await expect(favorite).toHaveAttribute("aria-pressed","true");
   expect(await status()).toEqual([2,"fixture",2]);
+  await page.evaluate(async()=>{
+    await new Promise<void>((resolve,reject)=>{
+      const upgrade=indexedDB.open("harmodeck-song-practice",3);
+      upgrade.onsuccess=()=>{upgrade.result.close();resolve();};
+      upgrade.onerror=()=>reject(upgrade.error);
+      upgrade.onblocked=()=>reject(new Error("Old database connection is still open"));
+    });
+  });
+  await expect(page.getByRole("alert")).toContainText("保存先との接続が切れました");
+  await expect(page.locator(".songWelcome .drop")).toBeDisabled();
 });
