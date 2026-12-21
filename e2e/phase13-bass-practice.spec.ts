@@ -117,8 +117,13 @@ test("empty bass library offers the first sleeve instead of empty filters", asyn
     transfer.items.add(new File([new Uint8Array(bytes)], "Practice.mid", { type: "audio/midi" }));
     return transfer;
   }, [...publicBassFixture()]);
-  await shelf.dispatchEvent("dragover", { dataTransfer });
-  await expect(page.locator(".hd-intake")).toHaveAttribute("data-sleeve", "open");
+  // Native drags keep firing dragover as the modal releases its drop lock.
+  await expect(page.getByRole("dialog", { name: "MIDI を読み込む" })).toHaveCount(0);
+  await shelf.dispatchEvent("dragenter", { dataTransfer });
+  await expect.poll(async () => {
+    await shelf.dispatchEvent("dragover", { dataTransfer });
+    return page.locator(".hd-intake").getAttribute("data-sleeve");
+  }).toBe("open");
   await shelf.dispatchEvent("drop", { dataTransfer });
   await expect(page.getByLabel("曲名", { exact: true })).toHaveValue("Practice");
   await expect(shelf.getByTestId("midi-bass-song")).toHaveCount(0);

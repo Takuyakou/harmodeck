@@ -58,7 +58,7 @@ for(const [name,category,selector,random] of ENTRANCES){
    await button.click();
    await expect(page.locator('.dojo-builtin-jump')).toHaveCount(0);
    if(how==='Esc')await page.keyboard.press('Escape');
-   else await page.getByRole('button',{name:/定番の進行/}).first().click();
+   else await page.getByRole('button',{name:'定番の進行へ戻る',exact:true}).click();
    await expect(dojoCategory(page,category)).toHaveAttribute('aria-pressed','true');
    await settlePaint(page);
    await expect(button).toBeFocused();

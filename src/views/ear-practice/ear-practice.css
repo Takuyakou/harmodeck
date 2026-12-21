@@ -397,7 +397,8 @@
   .ear-result-top[data-wide-trend="true"] .ear-rate { width: 92px; height: 92px; }
   .ear-result-top[data-wide-trend="true"] .ear-summary-card { padding: 1px 8px; gap: 0; }
   .ear-result-top[data-wide-trend="true"] .ear-summary dd { line-height: 1.15; }
-  .ear-result .ear-score-card { padding-top: 6px; padding-bottom: 4px; gap: 4px; }
+  /* At 1366px, reserve 1310px for eight bars with 14 chords and up to six accidentals. */
+  .ear-result .ear-score-card { padding: 6px 8px 4px; gap: 4px; }
   .ear-score-fn-note { margin-left: auto; color: var(--dojo-muted); font-size: 11px; white-space: nowrap; }
 }
 

@@ -79,7 +79,7 @@ test.describe("V420 the forced flow", () => {
     await expect(clear.locator(".hl-clear-title")).toHaveText("今日の分は終わりです");
     await expect(page.getByTestId("harmony-lab-clear-detail")).toContainText("翌日のテストは");
 
-    await page.getByRole("button", { name: "和声ラボ" }).first().click();
+    await page.getByTestId("dojo-back").click();
     await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
     await expect(page.getByTestId(`harmony-lab-unit-${UNIT1.unitId}`)).toHaveAttribute("data-status", "delay-waiting");
     await expect(page.getByTestId(`harmony-lab-unit-${UNIT1.unitId}`)).toContainText("後日確認待ち");
@@ -195,7 +195,7 @@ test.describe("V420 the forced flow", () => {
     await expect(page.getByTestId("harmony-lab-stage-4")).toHaveAttribute("data-state", "current");
     await playLap(page, UNIT2.unitId, DRILL2.drillId, 6);
     await expect(page.getByTestId("harmony-lab-clear").locator(".hl-clear-title")).toHaveText("習得しました");
-    await page.getByRole("button", { name: "和声ラボ" }).first().click();
+    await page.getByTestId("dojo-back").click();
     await expect(page.getByTestId(`harmony-lab-unit-${UNIT2.unitId}`)).toHaveAttribute("data-status", "mastered");
   });
 
@@ -295,7 +295,7 @@ test.describe("V420 the forced flow", () => {
     await page.getByTestId("harmony-lab-map-today-start").click();
     await expectPhase(page, "delay");
     await playChord(page, stepsOf(UNIT2.unitId, DRILL2.drillId, 6)[0]!.expectedVoicing);
-    await page.getByRole("button", { name: "和声ラボ" }).first().click();
+    await page.getByTestId("dojo-back").click();
     await expect(page.getByTestId("harmony-lab-map")).toBeVisible();
 
     await expect.poll(async () => (await harmonyFileOf(page))?.units[UNIT2.unitId]?.drills[DRILL2.drillId]?.review?.key, { timeout: 15_000 }).toBe(6);
@@ -323,12 +323,12 @@ test.describe("V420 the forced flow", () => {
       await expectPhase(page, "delay");
       expect(await pageOverflow(page), "delay").toBe(0);
 
-      await page.getByRole("button", { name: "和声ラボ" }).first().click();
+      await page.getByTestId("dojo-back").click();
       await openUnit(page, UNIT1.unitId);
       await expectPhase(page, "same-day-recall");
       expect(await pageOverflow(page), "no-model").toBe(0);
 
-      await page.getByRole("button", { name: "和声ラボ" }).first().click();
+      await page.getByTestId("dojo-back").click();
       await openUnit(page, UNIT3.unitId);
       await expectPhase(page, "same-day-guide");
       expect(await pageOverflow(page), "guide").toBe(0);

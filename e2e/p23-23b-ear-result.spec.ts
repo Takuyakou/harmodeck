@@ -257,6 +257,25 @@ test("C6/C7: the twelve-question bars, and the bottom row inside the window (X10
   await footInside({ width: 1440, height: 900 });
 });
 
+test("Eight dense bars in B flat minor fit on the result screen at 1366×768", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openDojo(page, "midi");
+  await page.getByTestId("ear-open").click();
+  await page.getByTestId("ear-level-1").click();
+  await page.getByTestId("ear-length-8").click();
+  await page.getByTestId("ear-tonic").selectOption("10");
+  // Question 132 is the fifth of the twelve level-one eight-bar questions.
+  await page.evaluate(() => { Math.random = () => 4.5 / 12; });
+  await page.getByTestId("ear-start").click();
+  await expect(page.getByTestId("ear-run")).toContainText("耳の課題 132");
+  expect(await chordCount(page)).toBe(14);
+  await playThrough(page);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(page.getByTestId("ear-progression-score")).toHaveAttribute("data-rows", "1");
+  await expect.poll(() => page.locator(".ear-result-body").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  await expect(page.getByTestId("ear-next")).toBeInViewport({ ratio: 1 });
+});
+
 test("C8: four widths, axe, and Enter/Esc (X1-X15)", async ({ page }) => {
   test.setTimeout(120_000);
   for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }, { width: 1024, height: 768 }, { width: 768, height: 640 }]) {
