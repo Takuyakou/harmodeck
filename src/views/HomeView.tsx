@@ -476,16 +476,18 @@ function FirstRecordSamples({ sound, onError }: { sound: PreviewSound; onError: 
       {firstRecordSamples.map((sample, index) => {
         const source: PlayingSource = { kind: "home", id: `first-record-sample:${sample.spec.id}` };
         const active = playback.status !== "idle" && samePlaybackSource(playback.source, source);
+        const number = "SAMPLE " + String(index + 1).padStart(2, "0");
+        const chords = sample.chords.map(item => displayChordLabel(item.chord.label)).join(" ");
         return (
           <button key={sample.spec.id} type="button" data-testid="first-record-sample" aria-pressed={active}
-            aria-label={`${active ? "停止" : "試聴"}：${sample.spec.name}`}
+            aria-label={`${number} ${sample.spec.name} ${chords} ${active ? "停止" : "試聴"}`}
             onClick={() => void playbackController.toggle(source, {
               type: "timeline", timeline: sample.chords, beatsPerBar: sample.beatsPerBar, bpm, sound,
               explicitMidiNotesByEventId: resolveTimelineVoicings(sample.chords, true),
             }).catch(onError)}>
-            <span className="lv-home-kicker">SAMPLE {String(index + 1).padStart(2, "0")}</span>
+            <span className="lv-home-kicker">{number}</span>
             <strong>{sample.spec.name}</strong>
-            <span className="lv-home-first-record-chords">{sample.chords.map(item => displayChordLabel(item.chord.label)).join(" ")}</span>
+            <span className="lv-home-first-record-chords">{chords}</span>
             {active ? <StopFilledIcon size={16} /> : <PlayFilledIcon size={16} />}
           </button>
         );

@@ -82,7 +82,14 @@ describe("HomeView", () => {
     const updateProgressionBlock = vi.fn(() => true as const);
     const { container } = await renderHome([], { onAddSamples, updateProgressionBlock });
     const samples = [...container.querySelectorAll<HTMLButtonElement>("[data-testid='first-record-sample']")];
-    expect(samples.map(sample => sample.getAttribute("aria-label"))).toEqual(["試聴：循環進行", "試聴：丸サ進行", "試聴：王道進行"]);
+    expect(samples.map(sample => sample.querySelector("strong")?.textContent)).toEqual(["循環進行", "丸サ進行", "王道進行"]);
+    samples.forEach((sample,index) => {
+      const chords=sample.querySelector(".lv-home-first-record-chords")?.textContent;
+      expect(chords).toBeTruthy();
+      expect(sample.getAttribute("aria-label")).toBe(
+        `SAMPLE 0${index+1} ${sample.querySelector("strong")?.textContent} ${chords} 試聴`,
+      );
+    });
     for (const sample of samples) await act(async () => sample.click());
     expect(toggle.mock.calls.map(([source]) => source.id)).toEqual(["first-record-sample:circle", "first-record-sample:marusa", "first-record-sample:ouudou"]);
     for (const [, request] of toggle.mock.calls) {
