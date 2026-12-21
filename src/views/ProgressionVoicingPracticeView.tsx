@@ -112,6 +112,9 @@ const EMPTY_NOTES: readonly number[] = Object.freeze([]);
 const EMPTY_VAULT_PROGRESSIONS: readonly VoicingLoopVaultCandidate[] = Object.freeze([]);
 /** VL-14: safety for a dropped sync — extrapolate at most ¼ beat past the last (beat, audio time). */
 const PROGRESSION_PAINT_MAX_EXTRAPOLATION_BEATS = 0.25;
+// A seek can leave a longer gap between transport samples. Keep the visual
+// cursor within an eighth beat of the last report, independently of MIDI judgement.
+const MAX_CURSOR_LEAD_BEATS = 1 / 8;
 
 interface Vl14Probe {
   renders: number;
@@ -1082,7 +1085,7 @@ const VoicingPracticeStage = memo(function VoicingPracticeStage({
         }
       }
       const pair = latestTransportRef.current;
-      if (pair) beat = Math.min(beat, pair.beat + PROGRESSION_PAINT_MAX_EXTRAPOLATION_BEATS);
+      if (pair) beat = Math.min(beat, pair.beat + MAX_CURSOR_LEAD_BEATS);
       visualSample.current = active && pair && (previous || absoluteBeat > pair.beat)
         ? { time, beat } : undefined;
       const position = beat === absoluteBeat ? heard : projectProgressionPracticeClock(snapshot, { ...state, transportBeat: beat });
