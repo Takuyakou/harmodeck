@@ -10,9 +10,9 @@ need the reasoning behind an existing decision.
 
 ## Last verified against
 
-- commit: 070a031d5313bad7c63c4d1ee346c013a0a85dde
+- commit: d8fa90804d72587e57cb458720ddd581ce364125
 - date: 2026-12-02
-- version: 4.0.0 (development tree; the release commit and tag come later)
+- version: 4.0.0 (published snapshot containing this handoff)
 
 Freshness note: the verified commit is the code/docs state this handoff was
 checked against. Being behind HEAD after later handoff-only commits is not itself
