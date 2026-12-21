@@ -831,7 +831,9 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     this.originProgressionBeat = target;
     this.loopBaseCount = previousLoop;
     this.resetRollingCursor(target);
-    this.skipCurrentRollingAttack(eventIndex);
+    // The direct attack below already owns this beat. Reading the transport
+    // again can be one tick later and queue the same attack inside its fade.
+    this.skipCurrentRollingAttack(eventIndex, target);
     const absoluteBeat = this.countInBeats + previousLoop * this.loopLength() + target - this.loopStart();
     options.onTransportBeat(absoluteBeat, head);
     if (!this.paused) this.attackCurrentVoicing(absoluteBeat, head);
@@ -875,11 +877,10 @@ export class ProgressionVoicingTransport implements ProgressionVoicingTransportP
     this.rollingLoop = currentLoop + (this.rollingItems[this.rollingCursor]!.startBeat < targetBeat ? 1 : 0);
   }
 
-  private skipCurrentRollingAttack(eventIndex?: number): void {
+  private skipCurrentRollingAttack(eventIndex?: number, currentBeat = this.currentProgressionBeat()): void {
     const options = this.activeOptions;
     if (!options || this.rollingItems.length === 0) return;
     const nextItem = this.rollingItems[this.rollingCursor];
-    const currentBeat = this.currentProgressionBeat();
     if (nextItem?.eventIndex !== (eventIndex ?? nextItem?.eventIndex)
       || nextItem.eventIndex < 0 || Math.abs(nextItem.startBeat - currentBeat) > 1e-6) return;
     this.rollingCursor += 1;

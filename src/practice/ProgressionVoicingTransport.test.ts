@@ -271,6 +271,20 @@ describe("ProgressionVoicingTransport", () => {
     expect(toneMock.instruments[2]!.triggerAttackRelease).toHaveBeenCalledTimes(2);
     runtime.stop();
   });
+  it("does not replay a seek attack inside its fade if the clock advances one tick during the seek", async () => {
+    const runtime = new ProgressionVoicingTransportV2();
+    await runtime.start({ snapshot, plan, bpm: 80, countInBars: 0, metronomeEnabled: false, onTransportBeat: vi.fn() });
+    const firstNew = toneMock.oneShots.length;
+    // The audio clock can cross a tick between reading the origin and reserving the fade.
+    toneMock.now.mockImplementationOnce(() => { toneMock.transport.ticks += 1; return 1; });
+    runtime.seek(0);
+    toneMock.scheduled[0]!.callback(1);
+    const queued = toneMock.oneShots.slice(firstNew).map(item => item.at);
+    runtime.stop();
+    expect(queued).not.toContain("0i");
+    expect(queued).toContain("384i");
+  });
+
   it("v2 registers bounded rolling work and invalidates old chord callbacks on seek", async () => {
     const runtime = new ProgressionVoicingTransportV2();
     const onTransportBeat = vi.fn();
