@@ -17,6 +17,8 @@ export default tseslint.config(
       "blob-report/**",
       ".local-evaluation/**",
       ".codex-staging/**",
+      ".worktrees/**",
+      ".claude/worktrees/**",
       "*.config.js",
     ],
   },

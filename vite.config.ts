@@ -38,6 +38,9 @@ export default defineConfig({
       "dist/**",
       ".local-evaluation/**",
       ".codex-staging/**",
+      // Nested checkouts run their own suites against their own sources.
+      ".worktrees/**",
+      ".claude/worktrees/**",
       // P26 B1: retired evaluation tooling and shadow research run only through `npm run test:archive`
       // (see vitest.archive.config.ts); the default gate keeps the product contract tests.
       "scripts/archive/**",
