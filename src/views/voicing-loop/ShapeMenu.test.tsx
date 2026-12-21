@@ -22,7 +22,7 @@ async function render(enabled = true) {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => root!.render(
-    <ShapeMenu value={BASE_OPTIONS} enabled={enabled} onChange={() => undefined} smooth={false} onSmooth={() => undefined} />,
+    <ShapeMenu chord="Cmaj7" onOpen={() => undefined} value={BASE_OPTIONS} enabled={enabled} onChange={() => undefined} smooth={false} onSmooth={() => undefined} />,
   ));
   return { host, trigger: host.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-shape-button']")! };
 }
@@ -76,18 +76,18 @@ describe("V411-01 §4-1: the shape menu's words", () => {
   it("no Windows title is left in the menu; the trigger carries the shared chip", async () => {
     const { host, menu, trigger } = await openMenu();
     expect(trigger.hasAttribute("title")).toBe(false);
-    expect(trigger.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("自動生成で作る形");
+    expect(trigger.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("基本");
     // V411-01 §4-1: 「テンションを足す」「広げる」 show their sentence under the row, so no title is needed.
     expect(menu.querySelectorAll("[title]")).toHaveLength(0);
     expect(host.querySelector("[data-testid='voicing-loop-shape']")?.textContent).toContain("テンションを足す");
   });
 
-  it("a disabled trigger hands the chip to its wrapper, which can still be hovered", async () => {
+  it("opens on fixed sources without applying a shape", async () => {
     const { host, trigger } = await render(false);
-    expect(trigger.disabled).toBe(true);
-    expect(trigger.hasAttribute("title")).toBe(false);
-    const wrapper = host.querySelector("[data-testid='voicing-loop-shape']")!;
-    expect(wrapper.classList.contains("lv-tip-host")).toBe(true);
-    expect(wrapper.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("自動生成を選択すると設定できます");
+    expect(trigger.disabled).toBe(false);
+    expect(trigger.querySelector(".lv-tip")?.getAttribute("data-tip")).toBe("形を選ぶと自動生成に切り替わります");
+    await act(async () => trigger.click());
+    expect(host.querySelectorAll("[data-shape]")).toHaveLength(6);
+    expect(host.querySelector("[data-shape][aria-pressed=true]")).toBeNull();
   });
 });

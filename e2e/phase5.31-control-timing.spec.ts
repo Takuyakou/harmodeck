@@ -48,12 +48,14 @@ test("P5.31 exact compact and expanded full scores keep timing with generalized 
     // P23-32 K4: no practice BPM field; the saved 120 is announced to the header's 共通 BPM.
     await expect(workspace.locator("#voicing-loop-bpm")).toHaveCount(0);
     await expect(page.getByTestId("global-bpm-value")).toHaveAttribute("aria-valuenow", "120");
+    await workspace.getByTestId("voicing-loop-source-group").locator("summary").click();
     await workspace.getByRole("radio", { name: "自動生成", exact: true }).click();
-    await expect(workspace.getByRole("radio", { name: "自動生成", exact: true }))
+    await expect(workspace.getByTestId("voicing-loop-source-group").locator('button[data-value="basic-full"]'))
       .toHaveAttribute("aria-checked", "true");
     // P25-08 K7/L1: 「骨組み」 is read as シェル, chosen in 「形 ▼」.
     await workspace.getByTestId("voicing-loop-shape-button").click();
     await workspace.getByTestId("voicing-loop-shape-menu").locator('[data-shape="shell"]').click();
+    await page.keyboard.press("Escape");
     await expect(workspace.getByTestId("voicing-loop-shape-label")).toHaveText("シェル");
     const current = workspace.getByTestId("voicing-loop-current-next").getByRole("heading", { level: 2 });
     await expect(current).toHaveText("C9");
@@ -121,12 +123,14 @@ test("P5.31 Text rest/repeat/hold reaches the real single-clock practice transpo
 test("P5.31 slash identity remains playable through promoted Core upper-structure rules", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 812 });
   const workspace = await saveTextToLoop(page, "| Am9/C | Am11/B | Am9/C |");
+  await workspace.getByTestId("voicing-loop-source-group").locator("summary").click();
   await workspace.getByRole("radio", { name: "自動生成", exact: true }).click();
-  await expect(workspace.getByRole("radio", { name: "自動生成", exact: true }))
+  await expect(workspace.getByTestId("voicing-loop-source-group").locator('button[data-value="basic-full"]'))
     .toHaveAttribute("aria-checked", "true");
   // P25-08 K7/L1: 「骨組み」 is read as シェル, chosen in 「形 ▼」.
   await workspace.getByTestId("voicing-loop-shape-button").click();
   await workspace.getByTestId("voicing-loop-shape-menu").locator('[data-shape="shell"]').click();
+  await page.keyboard.press("Escape");
   await expect(workspace.getByTestId("voicing-loop-shape-label")).toHaveText("シェル");
   await expect(workspace.getByTestId("voicing-loop-current-next").getByRole("heading", { level: 2 })).toHaveText("Am9/C");
   // P25-08: a K shape carries no lesson-rule explanation (Family Core / Literal were the old 骨組み's).
@@ -142,7 +146,7 @@ test("P5.31 slash identity remains playable through promoted Core upper-structur
   await assertNoHorizontalOverflow(page);
   const axe = await new AxeBuilder({ page: page as never }).include("[data-testid='voicing-loop-workspace']").analyze();
   expect(axe.violations.filter((violation) => violation.impact === "serious" || violation.impact === "critical")).toEqual([]);
-  await workspace.getByRole("button", { name: "思い出す（コード名のみ）", exact: true }).click();
+  await workspace.getByRole("radio", { name: "思い出す（コード名のみ）", exact: true }).click();
   await expect(workspace.locator("[data-guide-hand]")).toHaveCount(0);
   await page.setViewportSize({ width: 640, height: 900 });
   await page.evaluate(() => { document.documentElement.style.zoom = "2"; });

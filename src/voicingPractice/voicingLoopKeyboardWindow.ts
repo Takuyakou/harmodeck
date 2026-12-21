@@ -3,7 +3,7 @@ import type { ProgressionPracticeVoicingResolution } from "../domain/progression
 
 export interface VoicingLoopKeyboardWindow {
   readonly range: KeyboardRange;
-  readonly kind: "standard" | "shifted" | "expanded";
+  readonly kind: "used" | "standard" | "shifted" | "expanded";
 }
 
 const LOW = 9;
@@ -23,6 +23,7 @@ const STANDARD: VoicingLoopKeyboardWindow = Object.freeze({
 export function voicingLoopKeyboardWindow(
   guideVisible: boolean,
   events?: readonly ProgressionPracticeVoicingResolution[],
+  zoom = false,
 ): VoicingLoopKeyboardWindow {
   if (!guideVisible || !events?.length) return STANDARD;
 
@@ -37,6 +38,15 @@ export function voicingLoopKeyboardWindow(
     if (resolution.status !== "SUPPORTED") continue;
     for (const note of resolution.voicing.midiNotes) include(note);
     include(resolution.voicing.referenceBassNote);
+  }
+  // Keep at least C2–C6 in FL notation. Wider passages grow by octaves
+  // until the full keyboard is a better fit.
+  if (zoom && min <= max) {
+    const start = Math.min(24, Math.floor(min / 12) * 12);
+    const end = Math.min(LAST_MIDI, Math.max(72, Math.ceil(max / 12) * 12));
+    if (end - start < STANDARD_SPAN) {
+      return { kind: "used", range: { minMidiNote: start, maxMidiNote: end } };
+    }
   }
   if (min >= LOW && max <= HIGH) return STANDARD;
 

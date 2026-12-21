@@ -18,7 +18,8 @@ for(const viewport of [{width:1440,height:900},{width:768,height:640}]) {
     const detail=studio.getByTestId("voicing-loop-detail");
     const keys=detail.locator('[data-keyboard-layout="wide-88"] svg').first();
     const fingers=keys.locator("[data-readable-finger] [data-finger-label]");
-    await studio.getByRole("button",{name:"覚える（Voicing表示）",exact:true}).click();
+    await studio.getByRole("radio",{name:"覚える（Voicing表示）",exact:true}).click();
+    await studio.getByRole("radio",{name:"88鍵",exact:true}).click();
     const mode=studio.getByTestId("voicing-loop-display-group");
     const showFingering=mode.getByRole("button",{name:"運指",exact:true});
     if(await showFingering.getAttribute("aria-pressed")!=="true")await showFingering.click();
@@ -46,7 +47,7 @@ for(const viewport of [{width:1440,height:900},{width:768,height:640}]) {
     } else await expect(rollCards.locator(".keys-mini-roll").first()).toBeHidden();
 
     const bed=await keys.boundingBox();
-    await studio.getByRole("button",{name:"思い出す（コード名のみ）",exact:true}).click();
+    await studio.getByRole("radio",{name:"思い出す（コード名のみ）",exact:true}).click();
     await expect(studio.getByTestId("keys-mini-roll")).toHaveCount(0);
     await expect(keys.locator("[data-readable-finger],[data-finger-label],[data-studio-guide]")).toHaveCount(0);
     await expect(keys.locator("[data-midi-note]")).toHaveCount(88);

@@ -29,6 +29,7 @@ for (const { skin, width, height, reducedMotion } of [
     await page.locator('[data-nav="voicing-loop"]').click();
     await page.getByTestId("voicing-loop-preview-practice").click();
     const studio = page.getByTestId("voicing-loop-workspace");
+    await studio.getByTestId("voicing-loop-source-group").locator("summary").click();
     await studio.getByRole("radio", { name: "自動生成", exact: true }).click();
     const trigger = studio.getByTestId("voicing-loop-shape-button");
     const menu = studio.getByTestId("voicing-loop-shape-menu");
@@ -71,28 +72,26 @@ for (const { skin, width, height, reducedMotion } of [
     const smooth = menu.getByTestId("voicing-loop-shape-smooth");
     await smooth.getByText("なめらかにつなぐ", { exact: true }).hover();
     await expect(menu.locator('[data-tip^="最後から先頭まで"]')).toHaveCount(0);
-    await expect(smooth).toContainText("進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます");
+    await expect(smooth.locator(".lv-tip")).toHaveAttribute("data-tip", "進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます");
     await expect(menu.getByTestId("voicing-loop-shape-tension")).toBeVisible();
     await expect(menu.getByTestId("voicing-loop-shape-spread")).toBeVisible();
-    await expect(trigger.locator('[data-tip="自動生成で作る形"]')).toHaveCount(1);
+    await expect(trigger.locator('[data-tip="基本"]')).toHaveCount(1);
 
-    // Existing selection/close behavior still works; choosing Rootless does not
-    // change how its A/B controls are reached, used, or dismissed.
-    await menu.locator('[data-shape="rootless"]').press("Enter");
-    await expect(trigger).toHaveAttribute("aria-expanded", "false");
-    await expect(trigger).toBeFocused();
+    // Keep the panel open for adjustments to the selected shape.
+    await rootless.press("Enter");
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await expect(rootless).toBeFocused();
     await expect(trigger).toContainText("ルートレス");
-    await trigger.press("Enter");
-    await expect(menu.getByRole("group", { name: "ルートレスの並び", exact: true })).toBeVisible();
-    const order = menu.getByRole("button", { name: "B", exact: true });
+    await expect(menu.getByRole("radiogroup", { name: "ルートレスの並び", exact: true })).toBeVisible();
+    const order = menu.getByRole("radio", { name: "B", exact: true });
     await order.press("Enter");
-    await expect(order).toHaveAttribute("aria-pressed", "true");
+    await expect(order).toHaveAttribute("aria-checked", "true");
     await expect(trigger).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Escape");
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(trigger).toBeFocused();
     await trigger.click();
-    await expect(order).toHaveAttribute("aria-pressed", "true");
+    await expect(order).toHaveAttribute("aria-checked", "true");
     await close.click();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
     await expect(trigger).toBeFocused();

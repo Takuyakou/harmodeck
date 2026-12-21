@@ -50,8 +50,8 @@ for (const { skin, width, height, reducedMotion } of [
     await page.locator('[data-nav="voicing-loop"]').click();
     await page.getByTestId("voicing-loop-preview-practice").click();
     const studio = page.getByTestId("voicing-loop-workspace");
-    const learn = studio.getByRole("button", { name: "覚える（Voicing表示）", exact: true });
-    const recall = studio.getByRole("button", { name: "思い出す（コード名のみ）", exact: true });
+    const learn = studio.getByRole("radio", { name: "覚える（Voicing表示）", exact: true });
+    const recall = studio.getByRole("radio", { name: "思い出す（コード名のみ）", exact: true });
     const tip = recall.locator(".lv-tip");
     const keyboard = studio.getByTestId("voicing-loop-detail").locator('[data-keyboard-layout="wide-88"] svg').first();
     const controls = studio.getByTestId("voicing-loop-controls");
@@ -62,7 +62,7 @@ for (const { skin, width, height, reducedMotion } of [
 
     await learn.click();
     await page.mouse.move(4, 4);
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowRight");
     await expect(recall).toBeFocused();
     await expect(tip).toHaveAttribute("aria-hidden", "true");
     await expect(tip).toBeVisible();
@@ -81,7 +81,7 @@ for (const { skin, width, height, reducedMotion } of [
     await page.keyboard.press("Shift+Tab");
     await expect(recall).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(recall).toHaveAttribute("aria-pressed", "true");
+    await expect(recall).toHaveAttribute("aria-checked", "true");
     await expect(recall).toBeFocused();
     await expect(rolls).toHaveCount(0);
     await expect(answerGuides).toHaveCount(0);
@@ -92,7 +92,7 @@ for (const { skin, width, height, reducedMotion } of [
     const hovered = await tooltipGeometry(tip);
     expect(hovered.fits, JSON.stringify(hovered)).toBe(true);
     await recall.click();
-    await expect(recall).toHaveAttribute("aria-pressed", "true");
+    await expect(recall).toHaveAttribute("aria-checked", "true");
     await expect(rolls).toHaveCount(0);
     await expect(answerGuides).toHaveCount(0);
     await info.attach("tip-geometry", { body: JSON.stringify({ focused, hovered }), contentType: "application/json" });

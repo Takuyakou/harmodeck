@@ -113,7 +113,7 @@ for (const viewport of [{ width: 768, height: 640 }, { width: 1440, height: 900 
       expect(label.y + label.height).toBeLessThanOrEqual(roll.y + .75);
       expect(roll.y + roll.height).toBeLessThanOrEqual(footer.y + .75);
     }
-    await view.getByRole("button", { name: "思い出す（コード名のみ）", exact: true }).click();
+    await view.getByRole("radio", { name: "思い出す（コード名のみ）", exact: true }).click();
     await expect(view.locator(".keys-mini-roll")).toHaveCount(0);
     await expect(cards).toHaveCount(8);
     expect((await measuredCards(cards))[5]?.chars.every(glyph => glyph.visible && glyph.clickable)).toBe(true);

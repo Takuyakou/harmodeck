@@ -103,18 +103,18 @@ test("N4・N7: 「MIDI 未接続」 follows the key and bars; 「なめらかに
   await expect(noMidi).toHaveText("・ MIDI 未接続");
   await expect(page.getByTestId("voicing-loop-transport")).not.toContainText("MIDI 未接続");
   await expect(page.getByTestId("voicing-loop-controls-row").getByText("なめらかにつなぐ", { exact: true })).toHaveCount(0);
+  await page.getByTestId("voicing-loop-source-group").locator("summary").click();
   await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   await page.getByTestId("voicing-loop-shape-button").click();
   const menu = page.getByTestId("voicing-loop-shape-menu");
   await expect(menu.getByRole("switch", { name: "進行に合わせてなめらかにつなぐ", exact: true })).toBeVisible();
-  await expect(menu).toContainText("進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます");
-  await expect(menu).toContainText("カードに「代わり」が付きます");
-  // P25 V8: the sentence ends there.
-  await expect(menu.locator("p").last()).toHaveText("この形で作れないコードは近い形で鳴らし、カードに「代わり」が付きます。");
+  await expect(menu.getByTestId("voicing-loop-shape-smooth").locator(".lv-tip")).toHaveAttribute("data-tip", "進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます");
+  await expect(menu.locator("strong .lv-tip")).toHaveAttribute("data-tip", "この形で作れないコードは近い形で鳴らし、カードに「代わり」が付きます。");
 });
 
 test("N6: a card played in a nearer shape reads 「代わり」 (「代」 on a narrow card)", async ({ page }) => {
   await openLoop(page, "p527Status=p11-generated-fallback");
+  await page.getByTestId("voicing-loop-source-group").locator("summary").click();
   await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   await page.getByTestId("voicing-loop-shape-button").click();
   await page.getByTestId("voicing-loop-shape-menu").locator('[data-shape="triad"]').click();
@@ -124,7 +124,7 @@ test("N6: a card played in a nearer shape reads 「代わり」 (「代」 on a 
     text: item.textContent, width: (item.closest("[data-testid='voicing-loop-event']") as HTMLElement).getBoundingClientRect().width,
   })));
   for (const { text, width } of words) expect(text).toBe(width < 132 ? "代" : "代わり");
-  await expect(page.getByTestId("voicing-loop-event").filter({ has: marks.first() }).first()).toHaveAttribute("aria-label", /代わりの形で鳴らしています/);
+  await expect(page.getByTestId("voicing-loop-event").filter({ has: marks.first() }).first()).toHaveAttribute("aria-description", /代わりの形で鳴らしています/);
 });
 
 /** P25 review 2: the band's left column keeps every word, and the notice wraps instead of being clipped. */

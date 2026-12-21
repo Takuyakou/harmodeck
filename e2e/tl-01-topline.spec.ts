@@ -7,6 +7,7 @@ test.describe("TL-01 トップライン", () => {
       await page.setViewportSize(size);
       await page.goto("/?p527Status=p533-rules");
       await page.locator('[data-nav="voicing-loop"]').click();
+      await page.getByTestId("voicing-loop-source-group").locator("summary").click();
       await page.getByRole("radio", { name: "自動生成", exact: true }).click();
       const trigger = page.getByTestId("voicing-loop-shape-button");
       const menu = page.getByTestId("voicing-loop-shape-menu");
@@ -16,7 +17,7 @@ test.describe("TL-01 トップライン", () => {
       await trigger.click();
       await expect(menu.locator("[data-shape]")).toHaveCount(6);
       await expect(menu.locator('[data-shape="topline"]')).toContainText("トップライン");
-      await expect(menu.locator('[data-shape="topline"]')).toContainText("上の音の流れを先に決めて、下に和音を添える");
+      await expect(menu.locator('[data-shape="topline"]')).toContainText("最高音の流れをなめらかに");
       await expect(smooth).toHaveAttribute("aria-checked", "true");
       await smooth.click();
       await expect(smooth).toHaveAttribute("aria-checked", "false");
@@ -24,7 +25,6 @@ test.describe("TL-01 トップライン", () => {
       // トップライン: ON, locked, 「自動適用」.
       await menu.locator('[data-shape="topline"]').click();
       await expect(trigger).toContainText("トップライン");
-      await trigger.click();
       await expect(menu.locator('[data-shape="topline"]')).toHaveAttribute("aria-pressed", "true");
       await expect(smooth).toHaveAttribute("aria-checked", "true");
       await expect(smooth).toBeDisabled();
@@ -40,8 +40,8 @@ test.describe("TL-01 トップライン", () => {
       await menu.getByTestId("voicing-loop-shape-tension").check();
       await menu.getByTestId("voicing-loop-shape-spread").check();
       await page.keyboard.press("Escape");
-      await expect(trigger).toContainText("+ テンション + 広げる");
-      await expect(trigger).toHaveAttribute("aria-label", "形: トップライン + テンション + 広げる");
+      await expect(trigger.locator(".lv-tip")).toHaveAttribute("data-tip", "トップライン + テンション + 広げる");
+      await expect(trigger).toHaveAttribute("aria-label", "ボイシング: トップライン + テンション + 広げる");
       const stored = await page.evaluate(() => JSON.parse(window.localStorage.getItem("loop-vault:voicing-loop-shape:v1") ?? "null"));
       expect(stored).toMatchObject({ shape: "topline", tension: true, spread: true });
       // Every card is played (no 「代わり」).
@@ -51,7 +51,6 @@ test.describe("TL-01 トップライン", () => {
       // Back to シェル: the remembered OFF comes back, unlocked.
       await trigger.click();
       await menu.locator('[data-shape="shell"]').click();
-      await trigger.click();
       await expect(smooth).toBeEnabled();
       await expect(smooth).toHaveAttribute("aria-checked", "false");
       await page.keyboard.press("Escape");
@@ -70,12 +69,14 @@ test.describe("TL-01 トップライン", () => {
     await page.goto("/?p527Status=p533-rules");
     await page.locator('[data-nav="voicing-loop"]').click();
     const workspace = page.getByTestId("voicing-loop-workspace");
+    await page.getByTestId("voicing-loop-source-group").locator("summary").click();
     await page.getByRole("radio", { name: "自動生成", exact: true }).click();
     await expect(workspace.getByTestId("voicing-loop-event")).toHaveCount(8);
     const trigger = page.getByTestId("voicing-loop-shape-button");
     const menu = page.getByTestId("voicing-loop-shape-menu");
     await trigger.click();
     await menu.locator('[data-shape="topline"]').click();
+    await page.keyboard.press("Escape");
     for (const [tension, spread] of [[false, false], [true, false], [false, true], [true, true]] as const) {
       await expect(menu).toHaveCount(0);
       await trigger.click();

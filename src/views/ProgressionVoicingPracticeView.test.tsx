@@ -524,13 +524,13 @@ describe("ProgressionVoicingPracticeView", () => {
     const container = await renderView(runtime, {
       "basic-full": { ...mixed, events, spans: events.map((event, eventIndex) => ({ kind: "chord", eventIndex, startBeat: event.startBeat, durationBeats: event.durationBeats })), lengthBeats: startBeat },
     }, "basic-full");
-    const sections = ["controls", "current-next", "timeline", "detail", "transport"]
+    const sections = ["controls", "current-next", "detail", "timeline", "transport"]
       .map((id) => container.querySelector(`[data-testid='voicing-loop-${id}']`)!);
     for (let index = 1; index < sections.length; index += 1) {
       expect(sections[index - 1]!.compareDocumentPosition(sections[index]!)
         & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
-    expect(sections[1]!.querySelector("[data-testid='voicing-loop-next-move']")).not.toBeNull();
+    expect(sections[2]!.querySelector("[data-testid='voicing-loop-next-move']")).not.toBeNull();
     const playhead = container.querySelector<HTMLElement>("[data-testid='voicing-loop-playhead']")!;
     expect(playhead.style.transform).toBe("translateX(0px)");
     expect(playhead.style.transitionTimingFunction).toBe("");
@@ -576,6 +576,8 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(container.querySelector("[data-testid='voicing-loop-transport-midi-row']")).toBeNull();
     expect(container.querySelector("[data-testid='voicing-loop-beat-progress-fill']")).toBeNull();
     expect(container.querySelector("[data-keyboard-layout='wide-88']")).not.toBeNull();
+    expect(container.querySelectorAll("[data-midi-note]")).toHaveLength(49);
+    await act(async () => button(container, "88鍵").click());
     expect(container.querySelectorAll("[data-midi-note]")).toHaveLength(88);
     expect(container.querySelector("[data-midi-note='9']")).not.toBeNull();
     expect(container.querySelector("[data-midi-note='96']")).not.toBeNull();
@@ -606,7 +608,9 @@ describe("ProgressionVoicingPracticeView", () => {
     const recall = button(container, "思い出す（コード名のみ）");
     await act(async () => recall.click());
     await settleMotion();
-    expect(recall.getAttribute("aria-pressed")).toBe("true");
+    expect(recall.getAttribute("aria-checked")).toBe("true");
+    expect(container.querySelector(".vl-letters")).toBeNull();
+    expect(container.querySelectorAll("[data-midi-note]")).toHaveLength(88);
     expect(container.querySelector("[data-testid='voicing-loop-current-voicing']")?.textContent ?? "").not.toContain("構成音");
     // …and no note is shown in the hand cards (recall hides the answer).
     expect(container.querySelectorAll("[data-testid='voicing-loop-current-voicing'] .voicing-hand-slot-pitch")).toHaveLength(0);
@@ -698,7 +702,7 @@ describe("ProgressionVoicingPracticeView", () => {
     const container = await renderView(runtime, { "source-midi": snapshot("source-midi") }, "source-midi");
     const timelineCards = container.querySelectorAll<HTMLButtonElement>("[data-testid='voicing-loop-event']");
     expect(timelineCards).toHaveLength(2);
-    expect(timelineCards[1]?.getAttribute("aria-label")).toContain("2/2: Dm7");
+    expect(timelineCards[1]?.getAttribute("aria-description")).toContain("2/2: Dm7");
 
     await act(async () => timelineCards[1]?.click());
     expect(runtime.audition).toHaveBeenLastCalledWith([50, 57, 60], "piano");
@@ -787,9 +791,8 @@ describe("ProgressionVoicingPracticeView", () => {
     }, "source-midi");
 
     const toolbar = container.querySelector("[data-testid='voicing-loop-controls']")!;
-    expect(Array.from(toolbar.querySelectorAll("legend"), (entry) => entry.textContent)).toEqual([
-      "音の出どころ", "表示",
-    ]);
+    expect(toolbar.querySelector("summary")?.textContent).toContain("音の出どころ");
+    expect(toolbar.querySelector("[data-testid='voicing-loop-display-group'] [role='radiogroup']")?.getAttribute("aria-label")).toBe("Voicing表示モード");
     expect(["保存した音", "元MIDI", "カスタム", "自動生成"]
       .every((label) => Array.from(toolbar.querySelectorAll("button")).some((entry) => entry.getAttribute("aria-label") === label)))
       .toBe(true);
@@ -800,15 +803,15 @@ describe("ProgressionVoicingPracticeView", () => {
     // P25-08 L1: one 「形 ▼」 replaces 「基本 ▼」 and 「詳しい設定」 (Color / Open are its parts now).
     expect(toolbar.textContent).not.toContain("Colorを加える");
     expect(toolbar.textContent).not.toContain("詳しい設定");
-    // P25-16 N7: 「なめらかにつなぐ」 is no longer on the row; it lives in 「形 ▼」 (which opens only for 自動生成).
+    // P25-16 N7: 「なめらかにつなぐ」 is no longer on the row; it lives in 「形 ▼」.
     expect(toolbar.querySelector("button[aria-label='進行に合わせてなめらかにつなぐ']")).toBeNull();
     expect(toolbar.textContent).not.toContain("SHELL TYPE");
     expect(button(container, "元MIDI").getAttribute("aria-checked")).toBe("true");
     const shapeButton = () => container.querySelector<HTMLButtonElement>("[data-testid='voicing-loop-shape-button']")!;
-    expect(shapeButton().disabled).toBe(true);
-    // V411-01 §4-1: a disabled trigger has no hover, so its wrapper carries the chip.
+    expect(shapeButton().disabled).toBe(false);
+    // The menu can be inspected before changing the source.
     expect(container.querySelector("[data-testid='voicing-loop-shape'] .lv-tip")?.getAttribute("data-tip"))
-      .toBe("自動生成を選択すると設定できます");
+      .toBe("形を選ぶと自動生成に切り替わります");
 
     await act(async () => button(container, "自動生成").click());
     expect(shapeButton().disabled).toBe(false);
@@ -830,7 +833,7 @@ describe("ProgressionVoicingPracticeView", () => {
     expect(explanation.querySelector(".lv-vl-rule-info .lv-tip")?.getAttribute("data-tip")).toContain("いちばん上の音:上の音の候補");
 
     await act(async () => button(container, "カスタム").click());
-    expect(shapeButton().disabled).toBe(true);
+    expect(shapeButton().disabled).toBe(false);
     expect(container.querySelector("[data-testid='voicing-loop-current-explanation']")).toBeNull();
   });
 
@@ -1052,9 +1055,8 @@ describe("ProgressionVoicingPracticeView", () => {
     }
     const toolbar = container.querySelector("[data-testid='voicing-loop-controls']")!;
     expect(toolbar.textContent).not.toMatch(/\bMY\b|\bLESSON\b|SHELL TYPE/);
-    expect(Array.from(toolbar.querySelectorAll("legend"), (entry) => entry.textContent)).toEqual([
-      "音の出どころ", "表示",
-    ]);
+    expect(toolbar.querySelector("summary")?.textContent).toContain("音の出どころ");
+    expect(toolbar.querySelector("[data-testid='voicing-loop-display-group'] [role='radiogroup']")?.getAttribute("aria-label")).toBe("Voicing表示モード");
     expect(["保存した音", "元MIDI", "カスタム", "自動生成"]
       .every((label) => Array.from(toolbar.querySelectorAll("button")).some((entry) => entry.getAttribute("aria-label") === label)))
       .toBe(true);
@@ -1610,7 +1612,7 @@ describe("ProgressionVoicingPracticeView", () => {
     const container = await renderView(runtime, values, "source-midi");
     expect(button(container, "自動生成").getAttribute("aria-checked")).toBe("true");
     expect(container.querySelector("[data-testid='voicing-loop-shape-label']")?.textContent).toBe(label);
-    if (old === "full-shell") expect(container.querySelector("[data-testid='voicing-loop-shape-button']")?.textContent).toContain("+ テンション");
+    if (old === "full-shell") expect(container.querySelector("[data-testid='voicing-loop-shape-button']")?.getAttribute("aria-label")).toContain("テンション");
     const stored = JSON.parse(window.localStorage.getItem("loop-vault:voicing-loop-source:v1")!) as { entries: [string, string][] };
     expect(stored.entries[0]![1]).toBe("basic-full");
     await act(async () => button(container, "開始").click());
@@ -1683,7 +1685,7 @@ describe("ProgressionVoicingPracticeView", () => {
     await act(async () => button(container, "元MIDI").click());
     await settleMotion();
     expect(menu()).toBeNull();
-    expect(shapeButton().disabled).toBe(true);
+    expect(shapeButton().disabled).toBe(false);
     await act(async () => button(container, "自動生成").click());
     await openShapeMenu(container);
     await act(async () => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
@@ -1703,7 +1705,7 @@ describe("ProgressionVoicingPracticeView", () => {
     for (const shape of ["shell", "basic"] as const) {
       await chooseShape(container, shape);
       await settleMotion();
-      expect(menu()).toBeNull();
+      expect(menu()?.querySelector(`[data-shape='${shape}']`)?.getAttribute("aria-pressed")).toBe("true");
     }
   });
 
@@ -1730,8 +1732,12 @@ describe("ProgressionVoicingPracticeView", () => {
   it("current panel restores compact Next Move, preserving hand facts and generated explanation", async () => {
     const container = await renderView(new SeekingTransport(), { "basic-full": snapshot("basic-full") }, "basic-full");
     const panel = container.querySelector("[data-testid='voicing-loop-current-panel']")!;
-    expect(panel.querySelectorAll("[data-testid='voicing-loop-finger-slot']")).toHaveLength(10);
-    expect(panel.textContent).toContain("次への動き");
+    const movements = container.querySelector<HTMLDetailsElement>(".vl-movements")!;
+    expect(movements.open).toBe(false);
+    await act(async () => movements.querySelector("summary")!.click());
+    expect(movements.open).toBe(true);
+    expect(movements.querySelectorAll("[data-testid='voicing-loop-finger-slot']")).toHaveLength(10);
+    expect(movements.textContent).toContain("次への動き");
     for (const hand of ["left", "right"]) {
       const card = panel.querySelector(`[data-testid='voicing-loop-${hand}-hand']`)!;
       expect(card).not.toBeNull();

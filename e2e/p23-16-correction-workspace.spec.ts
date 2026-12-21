@@ -483,9 +483,9 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]] as const)
     expect(lines.overflow).toBeLessThanOrEqual(1);
     await assertNoHorizontalOverflow(page);
     // The words on the row: 覚える / 思い出す (their explanation is the shared hover chip). P25-16 N7 moved なめらかにつなぐ into 「形 ▼」.
-    await expect(row.getByRole("button", { name: "覚える（Voicing表示）" })).toHaveText("覚える");
-    await expect(row.getByRole("button", { name: "覚える（Voicing表示）" }).locator(".lv-tip")).toHaveAttribute("data-tip", "カードに押さえ方(Voicing)を出して覚える");
-    await expect(row.getByRole("button", { name: "思い出す（コード名のみ）" }).locator(".lv-tip")).toHaveAttribute("data-tip", "カードにはコード名だけを出して、押さえ方を思い出す");
+    await expect(row.getByRole("radio", { name: "覚える（Voicing表示）" })).toHaveText("覚える");
+    await expect(row.getByRole("radio", { name: "覚える（Voicing表示）" }).locator(".lv-tip")).toHaveAttribute("data-tip", "カードに押さえ方(Voicing)を出して覚える");
+    await expect(row.getByRole("radio", { name: "思い出す（コード名のみ）" }).locator(".lv-tip")).toHaveAttribute("data-tip", "カードにはコード名だけを出して、押さえ方を思い出す");
   });
 }
 

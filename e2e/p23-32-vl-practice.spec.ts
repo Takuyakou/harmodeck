@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 import { assertNoHorizontalOverflow } from "./helpers/app";
 
 /**
- * P23-32: the Voicing Loop practice screen, mock A′ (the transport under the keyboard).
+ * P23-32: the Voicing Loop practice screen, keyboard above the timeline.
  * Shape is checked as numbers (positions, heights, overflow); the photos are for the lead's review.
  * C4 (T1/T2: the back button and the head) is a unit check in ProgressionVoicingPracticeView.test.tsx.
  */
@@ -30,7 +30,7 @@ async function shoot(page: Page, name: string) {
   await page.screenshot({ path: `${OUT}/${name}.png` });
 }
 
-/** 1440×900 fits the whole practice; 1280×720 may scroll inside the pane but keeps 70px of drawn keys. */
+/** 1440×900 fits the whole practice; 1280×720 may scroll inside the pane but keeps 130px of drawn keys. */
 test("P23-32 C1: the practice fits 1440×900 and keeps 70px of keys at 1280×720", async ({ page }) => {
   test.setTimeout(240_000);
   const measured: Array<Record<string, unknown>> = [];
@@ -62,10 +62,10 @@ test("P23-32 C1: the practice fits 1440×900 and keeps 70px of keys at 1280×720
     if (width === 1440) {
       // 1440×900: the whole practice fits its pane (the mock's aim; the drawn keys are then ~88px here).
       expect(info.scrollH, "1440: the pane does not scroll").toBeLessThanOrEqual(info.clientH + 1);
-      expect(info.svgH, "1440: drawn keys").toBeGreaterThanOrEqual(85);
+      expect(info.svgH, "1440: drawn keys").toBeGreaterThanOrEqual(175);
     } else {
       // 1280×720: the lead's decision — the pane may scroll, and the drawn keyboard keeps its 70px floor.
-      expect(info.svgH, "1280: drawn keys").toBeGreaterThanOrEqual(70);
+      expect(info.svgH, "1280: drawn keys").toBeGreaterThanOrEqual(130);
     }
     // At the end of the pane's scroll the keys and the whole transport bar are visible together.
     const bottom = await page.evaluate(() => {
@@ -94,74 +94,57 @@ test("P23-32 C1: the practice fits 1440×900 and keeps 70px of keys at 1280×720
 });
 
 /** The order of the rows is the mock's: head → controls → current/next → strip → keyboard → transport. */
-test("P23-32 C2: the rows keep the mock A′ order at both sizes", async ({ page }) => {
-  test.setTimeout(180_000);
-  for (const [width, height] of SIZES) {
-    await openLoop(page, width, height);
-    const order = await page.evaluate(() => {
-      const round = (value: number) => Math.round(value * 10) / 10;
-      const top = (selector: string) => {
-        const element = document.querySelector<HTMLElement>(selector);
-        return element ? round(element.getBoundingClientRect().top) : null;
-      };
-      const keys = document.querySelector<SVGElement>("[data-keyboard-layout='wide-88'] svg")!.getBoundingClientRect();
-      return {
-        head: top('[data-testid="voicing-loop-head"]'),
-        inline: top(".lv-vl-head-inline"),
-        controls: top('[data-testid="voicing-loop-controls"]'),
-        sourceGroup: top('[data-testid="voicing-loop-source-group"]'),
-        current: top('[data-testid="voicing-loop-current-panel"]'),
-        next: top('[data-testid="voicing-loop-next-panel"]'),
-        timeline: top('[data-testid="voicing-loop-timeline"]'),
-        detail: top('[data-testid="voicing-loop-detail"]'),
-        transport: top('[data-testid="voicing-loop-transport"]'),
-        keysBottom: round(keys.bottom),
-        backLeft: (() => {
-          const back = document.querySelector<HTMLElement>("[data-testid='voicing-loop-back']")!.getBoundingClientRect();
-          return round(back.x);
-        })(),
-        inlineLeft: (() => {
-          const inline = document.querySelector<HTMLElement>(".lv-vl-head-inline")!.getBoundingClientRect();
-          return round(inline.x);
-        })(),
-        sourceLeft: (() => {
-          const source = document.querySelector<HTMLElement>('[data-testid="voicing-loop-source-group"]')!.getBoundingClientRect();
-          return round(source.x);
-        })(),
-        controlsLeft: ((): number | null => {
-          const panel = document.querySelector<HTMLElement>('[data-testid="voicing-loop-controls"]')!.getBoundingClientRect();
-          return round(panel.x);
-        })(),
-      };
-    });
-    console.log("P2332-C2", `${width}x${height}`, JSON.stringify(order));
-    // 1440: the head is a row of its own (the back button starts it). 1280: the head is inline at the start of
-    // the controls row — the row is the 「音の出どころ」 row, so the back button starts inside it.
-    if (width === 1440) {
-      expect(order.head).not.toBeNull();
-      expect(order.controls!).toBeGreaterThan(order.head!);
-      expect(order.backLeft!).toBeLessThan(order.controlsLeft! + 20);
-    } else {
-      expect(order.head).toBe(0); // display:none — the inline copy is the one drawn
-      expect(order.inline!).toBeGreaterThanOrEqual(order.controls! - 1);
-      expect(order.inline!).toBeLessThanOrEqual(order.controls! + 40);
-      expect(order.inlineLeft!, `${width}: the head inline starts the row`).toBeLessThan(order.sourceLeft!);
-    }
-    // Current and next are the two columns of one row; everything else follows in the mock's order.
-    expect(order.next, `${width}: next beside current`).toBe(order.current);
-    for (const [label, upper, lower] of [
-      ["current after controls", order.controls, order.current],
-      ["strip after current/next", order.next, order.timeline],
-      ["keyboard after strip", order.timeline, order.detail],
-      ["transport after keyboard", order.detail, order.transport],
-    ] as const) {
-      expect(lower, `${width}: ${label}`).toBeGreaterThan(upper!);
-    }
-    expect(order.transport!, `${width}: the bar starts below the drawn keys`).toBeGreaterThanOrEqual(order.keysBottom!);
+test("Practice keeps the keyboard in sight while switching from MIDI to a generated shape and back", async ({ page }) => {
+  for (const [width, height] of [...SIZES, [768, 640] as const]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?p527Status=p11-saved");
+    await page.locator('[data-nav="voicing-loop"]').click();
+    const workspace = page.getByTestId("voicing-loop-workspace");
+    const item = (name: string) => workspace.getByTestId("voicing-loop-" + name);
+    await expect(item("current-panel")).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await changeSource(page, "元MIDI");
+    const bounds = async (name: string) => (await item(name).boundingBox())!;
+    const head = await bounds("head");
+    const source = await bounds("source-group");
+    const shape = await bounds("shape-button");
+    expect(head.x).toBeLessThan(source.x);
+    expect(Math.abs(source.y - shape.y)).toBeLessThan(6);
+    expect(source.x + source.width).toBeLessThanOrEqual(shape.x);
+    const keyboard = item("detail").locator("[data-keyboard-layout] svg").first();
+    const before = (await keyboard.boundingBox())!;
+    expect(before.height).toBeGreaterThanOrEqual(130);
+    expect((await bounds("next-panel")).y).toBe((await bounds("current-panel")).y);
+    expect((await bounds("current-next")).y).toBeGreaterThan(head.y);
+    expect(before.y).toBeGreaterThan((await bounds("current-next")).y);
+    expect((await bounds("timeline")).y).toBeGreaterThanOrEqual(before.y + before.height);
+    expect((await bounds("transport")).y).toBeGreaterThan((await bounds("timeline")).y);
+    await expect(item("transport")).toBeInViewport({ ratio: 1 });
+    await item("shape-button").click();
+    await expect(item("source-group").locator("summary")).toContainText("元MIDI");
+    await item("shape-menu").locator('[data-shape="shell"]').click();
+    await expect(item("source-group").locator("summary")).toContainText("自動生成");
+    const panel = await bounds("shape-menu");
+    expect(panel.y + panel.height).toBeLessThanOrEqual(before.y);
+    expect(await keyboard.boundingBox()).toEqual(before);
+    await item("shape-menu").getByRole("button", { name: "元MIDIに戻す" }).click();
+    await expect(item("shape-menu")).toBeHidden();
+    await expect(item("source-group").locator("summary")).toContainText("元MIDI");
+    await expect(workspace.locator(".vl-letters")).toBeVisible();
+    await workspace.getByRole("radio", { name:"88鍵", exact:true }).click();
+    await expect(keyboard.locator("[data-midi-note]")).toHaveCount(88);
+    await workspace.getByRole("radio", { name:"使用音域", exact:true }).click();
+    await expect(workspace.locator(".vl-letters")).toBeVisible();
+    await assertNoHorizontalOverflow(page);
   }
 });
 
-/** 1024×768 and 768×640: nothing spills sideways; only the pane scrolls vertically. */
+async function changeSource(page: Page, name: string) {
+  const source = page.getByTestId("voicing-loop-source-group");
+  await source.locator("summary").click();
+  await source.getByRole("radio", { name, exact: true }).click();
+}
+
 test("P23-32 C3: 1024×768 and 768×640 keep everything in the window", async ({ page }) => {
   test.setTimeout(240_000);
   for (const [width, height] of [[1024, 768], [768, 640]] as const) {
@@ -344,11 +327,10 @@ test("C12i: a source switch keeps card 3, with a range and while playing", async
   await expect(page.getByTestId("voicing-loop-left-hand")).toBeVisible();
   const position = page.getByTestId("voicing-loop-position-metric");
   const cards = page.getByTestId("voicing-loop-event");
-  const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("radio", { name, exact: true });
   await cards.nth(2).click();
   await expect(position).toContainText("3 / 8");
   for (const name of ["自動生成", "元MIDI", "カスタム", "保存した音", "元MIDI"]) {
-    await source(name).click();
+    await changeSource(page, name);
     await expect(position, name).toContainText("3 / 8");
   }
 
@@ -356,7 +338,7 @@ test("C12i: a source switch keeps card 3, with a range and while playing", async
   await cards.nth(1).click({ button: "right" });
   await cards.nth(3).click({ button: "right" });
   await expect(page.getByTestId("voicing-loop-range-chip")).toContainText("2〜4");
-  await source("自動生成").click();
+  await changeSource(page, "自動生成");
   await expect(position).toContainText("3 / 8");
   await expect(page.getByTestId("voicing-loop-range-chip")).toContainText("2〜4");
   await page.getByTestId("voicing-loop-range-chip").click();
@@ -368,7 +350,7 @@ test("C12i: a source switch keeps card 3, with a range and while playing", async
   await expect(position).toContainText("3 / 8");
   await page.getByRole("button", { name: "開始", exact: true }).click();
   await expect(page.getByTestId("voicing-loop-transport")).toContainText("再生中");
-  await source("元MIDI").click();
+  await changeSource(page, "元MIDI");
   await expect(page.getByTestId("voicing-loop-transport")).toContainText("停止中");
   await expect(position).toContainText("3 / 8");
 });
@@ -556,9 +538,8 @@ for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
   test(`V6: the sources, the shapes and their parts move nothing at ${width}x${height}`, async ({ page }) => {
     test.setTimeout(90_000);
     await steadyOpenLoop(page, width, height);
-    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("radio", { name, exact: true });
     for (const name of ["元MIDI", "カスタム", "自動生成", "元MIDI", "自動生成"]) {
-      await steady(page, `V6 出どころ → ${name}`, V6_PARTS, ["top", "height"], () => press(source(name)));
+      await steady(page, `V6 出どころ → ${name}`, V6_PARTS, ["top", "height"], () => changeSource(page, name));
     }
     for (const shape of ["shell", "rootless", "triad", "quartal", "basic", "shell"]) {
       await steady(page, `V6 形 → ${shape}`, V6_PARTS, ["top", "height"], async () => {
@@ -588,23 +569,22 @@ for (const [width, height] of [[1440, 900], [1024, 768]] as const) {
     await openShapeMenu(page);
     for (const order of ["A", "B", "auto"]) {
       await steady(page, `V6 ルートレスの並び → ${order}`, menuParts, ["left", "top"],
-        () => press(shapeMenu(page).getByRole("group", { name: "ルートレスの並び" }).locator(`[data-order="${order}"]`)));
+        () => press(shapeMenu(page).getByRole("radiogroup", { name: "ルートレスの並び" }).locator(`[data-order="${order}"]`)));
       await expect(shapeMenu(page)).toHaveAttribute("data-presence", "shown");
     }
   });
 
   test(`V6: 保存した音 ⇄ 元MIDI ⇄ 自動生成 move nothing at ${width}x${height}`, async ({ page }) => {
     await steadyOpenLoop(page, width, height, "p527Status=p11-saved");
-    const source = (name: string) => page.getByTestId("voicing-loop-source-group").getByRole("radio", { name, exact: true });
     for (const name of ["元MIDI", "保存した音", "自動生成", "保存した音"]) {
-      await steady(page, `V6 出どころ → ${name}`, V6_PARTS, ["top", "height"], () => press(source(name)));
+      await steady(page, `V6 出どころ → ${name}`, V6_PARTS, ["top", "height"], () => changeSource(page, name));
     }
   });
 
   test(`V7: 覚える ⇄ 思い出す keeps the hands' place, the keyboard, the progression and the band at ${width}x${height}`, async ({ page }) => {
     await steadyOpenLoop(page, width, height);
-    const learn = page.getByRole("button", { name: "覚える（Voicing表示）" });
-    const recall = page.getByRole("button", { name: "思い出す（コード名のみ）" });
+    const learn = page.getByRole("radio", { name: "覚える（Voicing表示）" });
+    const recall = page.getByRole("radio", { name: "思い出す（コード名のみ）" });
     const parts = { ...V6_PARTS, "左右の欄": "[data-testid='voicing-loop-current-hands']" };
     for (let round = 0; round < 2; round += 1) {
       await steady(page, "V7 覚える → 思い出す", parts, ["top", "height"], () => press(recall));

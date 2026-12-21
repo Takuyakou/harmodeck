@@ -25,6 +25,14 @@ function guide(midiNotes: number[], referenceBassNote?: number): ProgressionPrac
 }
 
 describe("Voicing Loop's main guide keyboard window", () => {
+  it("zooms once for the sequence, including bass, without leaking a range in Recall", () => {
+    const events = [guide([37, 50]), guide([75], 21)];
+    expect(voicingLoopKeyboardWindow(true, [events[0]!], true).range).toEqual({ minMidiNote: 24, maxMidiNote: 72 });
+    expect(voicingLoopKeyboardWindow(true, events, true).range).toEqual({ minMidiNote: 12, maxMidiNote: 84 });
+    expect(voicingLoopKeyboardWindow(false, events, true)).toEqual(voicingLoopKeyboardWindow(false));
+    expect(voicingLoopKeyboardWindow(true, [guide([0, 127])], true).kind).toBe("expanded");
+  });
+
   it("uses the unchanged 9–96 window for normal notes and for Recall", () => {
     const standard = { kind: "standard", range: { minMidiNote: 9, maxMidiNote: 96 } };
     expect(voicingLoopKeyboardWindow(true)).toEqual(standard);

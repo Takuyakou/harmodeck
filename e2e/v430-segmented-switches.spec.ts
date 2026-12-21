@@ -150,6 +150,7 @@ test("V430-FIX1c §2: the voicing loop's 音の出どころ is the shared switch
   await page.locator('[data-nav="voicing-loop"]').click();
   await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
 
+  await page.getByTestId("voicing-loop-source-group").locator("summary").click();
   const group = page.getByTestId("voicing-loop-source-group").getByRole("radiogroup", { name: "音の出どころ", exact: true });
   await expect(group).toHaveClass(SWITCHED);
   await expect(group.locator(".lv-segment")).toHaveCount(4);
@@ -160,6 +161,7 @@ test("V430-FIX1c §2: the voicing loop's 音の出どころ is the shared switch
 
   // Switching keeps exactly one chosen, and the practice stays on the same screen.
   await group.getByRole("radio", { name: "元MIDI", exact: true }).click();
+  await page.getByTestId("voicing-loop-source-group").locator("summary").click();
   await expect(group.locator('[role="radio"][aria-checked="true"]')).toHaveCount(1);
   await expect(group.getByRole("radio", { name: "元MIDI", exact: true })).toHaveAttribute("aria-checked", "true");
 
@@ -167,6 +169,7 @@ test("V430-FIX1c §2: the voicing loop's 音の出どころ is the shared switch
   await page.goto("/?p527Status=p11-source-empty");
   await page.locator('[data-nav="voicing-loop"]').click();
   await expect(page.getByTestId("voicing-loop-workspace")).toBeVisible();
+  await page.getByTestId("voicing-loop-source-group").locator("summary").click();
   const empty = page.getByTestId("voicing-loop-source-group").getByRole("radiogroup", { name: "音の出どころ", exact: true });
   await expect(empty.locator('[role="radio"][aria-checked="true"]')).toHaveCount(1);
   for (const name of ["保存した音", "元MIDI", "カスタム"]) {
@@ -194,6 +197,7 @@ test("V430-FIX2 §4: the voicing loop's 判定 is the shared switch", async ({ p
   expect(Math.round(judgeBox.height), "判定: the compact box is 32px").toBe(32);
   const judgeButtons = await group.locator(".lv-segment").evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
   expect(judgeButtons, "判定: the compact buttons are 26px").toEqual([26, 26]);
+  await page.getByTestId("voicing-loop-source-group").locator("summary").click();
   await expect(page.getByTestId("voicing-loop-workspace").getByRole("radiogroup", { name: "音の出どころ" })).not.toHaveAttribute("data-size", "compact");
   await group.getByRole("radio", { name: "押さえ方どおり", exact: true }).click();
   await expect(group.getByRole("radio", { name: "押さえ方どおり", exact: true })).toHaveAttribute("aria-checked", "true");

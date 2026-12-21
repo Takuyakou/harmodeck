@@ -46,7 +46,7 @@ for (const { skin, width, height, reducedMotion } of [
       const duration = await marker.evaluate(element => Number.parseFloat(getComputedStyle(element).transitionDuration));
       expect(duration).toBeLessThan(.001);
     }
-    await expect(keys.locator("[data-midi-note]")).toHaveCount(88);
+    await expect(keys.locator("[data-midi-note]")).toHaveCount(49);
 
     // In compact mode the comparison panel can resize between Playwright calls.
     // Measure both edges in one frame so scrolling cannot look like a drifting underline.
@@ -64,6 +64,8 @@ for (const { skin, width, height, reducedMotion } of [
       expect(Math.abs(start.x - source.x)).toBeLessThanOrEqual(1);
       expect(start.height).toBe(3);
       expect(start.y).toBeGreaterThanOrEqual(source.y + source.height - 1);
+      // Arrows on a focused radio switch modes. Return focus to the keyboard.
+      await studio.getByTestId("voicing-loop-detail").getByRole("region").focus();
       await page.keyboard.press("ArrowRight");
       await expect(cards.nth(from + 1)).toHaveAttribute("aria-current", "step");
       await expect(studio.locator('[data-testid="voicing-loop-event"][aria-current="step"]')).toHaveCount(1);
@@ -81,10 +83,10 @@ for (const { skin, width, height, reducedMotion } of [
       });
     }
 
-    await studio.getByRole("button", { name: "覚える（Voicing表示）", exact: true }).click();
+    await studio.getByRole("radio", { name: "覚える（Voicing表示）", exact: true }).click();
     await page.mouse.move(0, 0);
     await advance(0, "Guide");
-    await studio.getByRole("button", { name: "思い出す（コード名のみ）", exact: true }).click();
+    await studio.getByRole("radio", { name: "思い出す（コード名のみ）", exact: true }).click();
     await page.mouse.move(0, 0);
     await expect(rolls).toHaveCount(0);
     await expect(guides).toHaveCount(0);

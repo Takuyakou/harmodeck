@@ -417,7 +417,7 @@ test("V25-8 Space starts and pauses wherever the focus is, and presses nothing",
   const places = [
     { name: "a button", focus: () => fingering.focus() },
     { name: "a card", focus: () => card.focus() },
-    { name: "a plain button", focus: () => page.getByRole("button", { name: "覚える（Voicing表示）" }).focus() },
+    { name: "a plain button", focus: () => page.getByRole("radio", { name: "覚える（Voicing表示）" }).focus() },
   ];
   for (const place of places) {
     await place.focus();
@@ -432,6 +432,7 @@ test("V25-8 Space starts and pauses wherever the focus is, and presses nothing",
     expect(await card.getAttribute("aria-pressed"), place.name).toBe(pressedBefore);
   }
   // Inside the 「形 ▼」 menu (it needs 自動生成).
+  await page.getByTestId("voicing-loop-source-group").locator("summary").click();
   await page.getByRole("radio", { name: "自動生成", exact: true }).click();
   await page.getByTestId("voicing-loop-shape-button").click();
   const menu = page.getByTestId("voicing-loop-shape-menu");

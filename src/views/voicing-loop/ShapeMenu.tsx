@@ -1,8 +1,5 @@
-/**
- * P25-08 L1: Voicing Loop's 「形 ▼」 — one button for 基本 and the four K shapes, their two parts and ②'s order
- * (the mock `Source.dc.html`). It replaces 「基本 ▼」 and 「詳しい設定」.
- */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { ChevronDown, Layers, Volume2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { parseExtendedTextChordLabel } from "../../domain/extendedTextProgression";
 import {
   buildShapeVoicing, pickShapeForm, placementNotes,
@@ -19,14 +16,14 @@ import { spellMidi } from "../../domain/chordDojo/targetSnapshot";
 import { resolveProgressionPracticeVoicings } from "../../domain/progressionVoicingPractice/voicingResolution";
 import { Presence } from "../../components/motion/Presence";
 import { HoverTip } from "../../components/ui/HoverTip";
-import { Switch } from "../../components/ui/controls";
+import { SegmentedControl, Switch } from "../../components/ui/controls";
 
 const ITEMS: readonly (readonly [VoicingLoopShapeChoice, string, string])[] = [
-  ["basic", "基本", "今までどおりの自動の音(形を決めない)"],
-  ["shell", "シェル", "ルートと 3・5・7。全部の土台"],
-  ["rootless", "ルートレス A/B", "左手 4 音。ルートはベースに任せる"],
-  ["triad", "シェル+上の三和音", "左手 2 音、右手は三和音 1 つ"],
-  ["quartal", "4 度積み", "右手を 4 度で積む。浮いた響き"],
+  ["basic", "基本", "コードに合わせて音を配置"],
+  ["shell", "シェル", "ルートと響きの骨格を押さえる"],
+  ["rootless", "ルートレス A/B", "ルートを省き、左手を中心に"],
+  ["triad", "シェル+上の三和音", "左手は2音、右手は三和音"],
+  ["quartal", "4 度積み", "右手を4度ずつ重ねる"],
   ["topline", TOPLINE_LABEL, TOPLINE_DESCRIPTION],
 ];
 const ORDERS: readonly (readonly [RootlessOrder, string])[] = [["auto", "自動"], ["A", "A"], ["B", "B"]];
@@ -105,44 +102,39 @@ function addedName(): string | undefined {
   return `+${degree.replace(/b/g, "♭").replace(/#/g, "♯")}(${pitch.step}${pitch.alter > 0 ? "♯".repeat(pitch.alter) : "♭".repeat(-pitch.alter)})`;
 }
 
-export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
+export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth, onOpen, onRestore, onPreview, chord }: {
   readonly value: VoicingLoopShapeOptions;
-  /** 自動生成 is chosen (otherwise the button is faded and cannot open). */
+  /** Only applying a shape switches a fixed recording to generated notes. */
   readonly enabled: boolean;
   readonly onChange: (next: VoicingLoopShapeOptions) => void;
-  /** P25-16 N7: 「なめらかにつなぐ」 lives at the bottom of this menu (L3: the same switch and the same memory). */
   readonly smooth: boolean;
   readonly onSmooth: (checked: boolean) => void;
+  readonly onOpen: () => void;
+  readonly onRestore?: () => void;
+  readonly onPreview?: () => void;
+  readonly chord: string;
 }) {
   const [open, setOpen] = useState(false);
-  /** TL-01: the menu never runs past the window's bottom (six choices at 1280×720); it scrolls inside instead. */
-  const [maxHeight, setMaxHeight] = useState<number>();
-  const wrap = useRef<HTMLSpanElement>(null);
+  const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    if (!open) return undefined;
-    const measure = () => {
-      const bottom = button.current?.getBoundingClientRect().bottom ?? 0;
-      setMaxHeight(Math.max(160, Math.floor(window.innerHeight - bottom - 6 - 12)));
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [open]);
-  useEffect(() => { if (!enabled) setOpen(false); }, [enabled]);
+  function close() {
+    setOpen(false);
+    button.current?.focus();
+  }
   useEffect(() => {
     if (!open) return undefined;
     const outside = (event: PointerEvent) => { if (event.target instanceof Node && !wrap.current?.contains(event.target)) setOpen(false); };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.isComposing) return;
       event.preventDefault(); event.stopPropagation();
-      setOpen(false); button.current?.focus();
+      close();
     };
     document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", escape, true);
     return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", escape, true); };
   }, [open]);
 
+  useEffect(() => { if (!enabled) setOpen(false); }, [enabled]);
   const shape = value.shape;
   const basic = shape === "basic";
   const topline = shape === "topline";
@@ -150,117 +142,88 @@ export function ShapeMenu({ value, enabled, onChange, smooth, onSmooth }: {
   const spreadOk = basic || shape === "shell" || shape === "rootless" || topline;
   const added = addedName();
   const items = useMemo(() => ITEMS.map(([id, label, desc]) => ({ id, label, desc, dots: exampleNotes(id, value, basicExampleNotes()) })), [value]);
-  const parts = [value.tension && tensionOk ? "テンション" : "", value.spread && spreadOk ? "広げる" : ""].filter(Boolean);
   const choose = (next: Partial<VoicingLoopShapeOptions>) => onChange({ ...value, ...next });
   const tensionTip = !tensionOk ? `${choiceLabel(shape)} は、はじめからテンションが入っています`
     : added === undefined ? "コード名にもうテンションがあるので、足す音はありません"
     : `9・11・13 のうち、そのコードに合う音を 1 つ足す(例:Cmaj7 なら ${added.slice(1)})`;
   const spreadTip = spreadOk ? "左手をルート+5 度に広げ、右手を上に離す" : "基本・シェル・ルートレス・トップラインの時だけ使えます";
 
+
   return (
-    <span ref={wrap} className={`relative inline-flex${enabled ? "" : " lv-tip-host"}`} data-testid="voicing-loop-shape">
-      <button ref={button} type="button" aria-haspopup="menu" aria-expanded={open} disabled={!enabled}
-        aria-label={`形: ${menuShapeName(value)}`} className={enabled ? "lv-tip-host" : undefined}
-        data-testid="voicing-loop-shape-button"
-        onClick={() => { if (enabled) setOpen((current) => !current); }}
-        style={{ height: 34, fontSize: 12, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", opacity: enabled ? 1 : 0.4,
-          cursor: enabled ? "pointer" : "not-allowed" }}>
-        <span style={{ fontSize: 11, color: "var(--lv-text-muted)" }}>{"形"}</span>
-        <span style={{ fontWeight: 700 }} data-testid="voicing-loop-shape-label">{choiceLabel(shape)}</span>
-        {parts.length > 0 ? <span style={{ color: "var(--lv-accent)" }}>{parts.map((part) => `+ ${part}`).join(" ")}</span> : null}
-        <span aria-hidden="true" className="lv-motion-chevron" style={{ fontSize: 9, color: "var(--lv-text-secondary)" }}>{"▼"}</span>
-        {enabled ? <HoverTip placement="top" start>自動生成で作る形</HoverTip> : null}
+    <div ref={wrap} data-testid="voicing-loop-shape">
+      <button ref={button} type="button" aria-expanded={open}
+        aria-label={enabled ? `ボイシング: ${menuShapeName(value)}` : "ボイシング"}
+        className="vl-shape-trigger lv-tip-host" data-testid="voicing-loop-shape-button"
+        onClick={() => { if (!open) onOpen(); setOpen(!open); }}>
+        <Layers size={16} aria-hidden="true" />
+        <span>ボイシング</span>
+        {enabled ? <b data-testid="voicing-loop-shape-label">{choiceLabel(shape)}</b> : null}
+        <ChevronDown size={16} aria-hidden="true" />
+        <HoverTip placement="bottom">{enabled ? menuShapeName(value) : "形を選ぶと自動生成に切り替わります"}</HoverTip>
       </button>
-      {/* V411-01 §4-1: a disabled button is no hover target, so its wrapper carries the chip. */}
-      {enabled ? null : <HoverTip placement="top" start>自動生成を選択すると設定できます</HoverTip>}
       <Presence show={open} exitMs={120}>{(presence) => (
-        <div role="group" aria-label="自動生成で作る形" data-testid="voicing-loop-shape-menu" className="lv-motion-pop lv-vl-shape-popup" data-presence={presence.state}
-          onTransitionEnd={presence.onTransitionEnd} style={{ position: "absolute", left: 0, top: 40, zIndex: 30, width: 340, transformOrigin: "top left",
-          ...(maxHeight === undefined ? {} : { maxHeight, overflowY: "auto" as const, overscrollBehavior: "contain" as const }),
-          maxWidth: "calc(100vw - 24px)", padding: 6, whiteSpace: "normal" }}>
-          <div className="lv-vl-shape-popup-head"><strong>自動生成で作る形</strong><button type="button" aria-label="形の選択を閉じる" onClick={() => { setOpen(false); button.current?.focus(); }}>×</button></div>
-          <div className="lv-vl-shape-options">
-          {items.map((item) => {
-            const on = item.id === shape;
-            return (
-              <button key={item.id} type="button" aria-pressed={on} data-shape={item.id} className="lv-vl-shape-item"
-                onClick={() => { choose({ shape: item.id }); setOpen(false); button.current?.focus(); }}
-                style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "8px 10px", border: 0, borderRadius: 8,
-                  background: on ? "var(--lv-accent-soft)" : "transparent", color: "var(--lv-text)", textAlign: "left" }}>
-                <span aria-hidden="true" style={{ width: 12, color: "var(--lv-accent)", fontSize: 12 }}>{on ? "✓" : ""}</span>
-                <span style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700 }}>{item.label}</span>
-                  <span style={{ fontSize: 11, color: "var(--lv-text-secondary)" }}>{item.desc}</span>
-                </span>
-                <span aria-hidden="true" className="lv-vl-shape-diagram" style={item.id === "basic"
-                  ? { position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, border: "1px dashed var(--lv-border-strong)", background: "var(--lv-bg-subtle)" }
-                  : { position: "relative", flex: "none", width: 74, height: 10, borderRadius: 5, background: "var(--lv-bg-subtle)" }}>
-                  {item.dots.map((note, index) => <span key={`${note}-${index}`} style={previewDotStyle(item.id, item.dots, index, note)} />)}
-                </span>
-              </button>
-            );
-          })}
+        <div role="group" aria-label="ボイシング" data-testid="voicing-loop-shape-menu"
+          className="lv-motion-pop vl-shape-sheet" data-presence={presence.state} onTransitionEnd={presence.onTransitionEnd}>
+          <div className="vl-row">
+            <strong className="lv-tip-host" tabIndex={0}>ボイシング
+              <HoverTip placement="bottom" start>この形で作れないコードは近い形で鳴らし、カードに「代わり」が付きます。</HoverTip>
+            </strong>
+            {!enabled ? <small>形を選ぶと自動生成に切り替わります</small> : null}
+            <button type="button" disabled={!onPreview} onClick={onPreview}><Volume2 size={16} />{chord} を試聴</button>
+            <button type="button" aria-label="形の選択を閉じる" onClick={close}><X size={16} /></button>
           </div>
-          <div className="lv-vl-shape-parts" style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 4, padding: "6px 4px 2px", borderTop: "1px solid var(--lv-border)" }}>
-            <PartCheck label="テンションを足す" sub={!tensionOk ? "入り済み" : added ?? "なし"} tip={tensionTip}
-              on={value.tension && tensionOk} disabled={!tensionOk || added === undefined} testId="voicing-loop-shape-tension"
-              onChange={(checked) => choose({ tension: checked })} />
-            <PartCheck label="広げる" sub="左 R・5" tip={spreadTip} on={value.spread && spreadOk} disabled={!spreadOk}
-              testId="voicing-loop-shape-spread" onChange={(checked) => choose({ spread: checked })} />
+          <div className="vl-recipes">
+            {items.map((item) => {
+              const on = enabled && item.id === shape;
+              return (
+                <button key={item.id} type="button" aria-pressed={on} data-shape={item.id} className="lv-vl-shape-item"
+                  onClick={() => choose({ shape: item.id })}>
+                  <span aria-hidden="true">{on ? "✓" : ""}</span>
+                  <span><b>{item.label}</b><small>{item.id === "topline" ? "最高音の流れをなめらかに" : item.desc}</small></span>
+                  <span aria-hidden="true" className="lv-vl-shape-diagram" style={item.id === "basic" ? { borderBottom: "1px dashed var(--lv-border)" } : undefined}>
+                    {item.dots.map((note, index) => <span key={index} style={previewDotStyle(item.id, item.dots, index, note)} />)}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          {shape === "rootless" ? (
-            <div role="group" aria-label="ルートレスの並び" style={{ display: "flex", alignItems: "center", gap: 6, margin: "4px 0 2px", padding: "8px 10px 4px",
-              borderTop: "1px solid var(--lv-border)" }}>
-              <span style={{ flex: 1, fontSize: 11, color: "var(--lv-text-secondary)" }}>{"ルートレスの並び"}</span>
-              {ORDERS.map(([order, label]) => {
-                const on = value.rootlessOrder === order;
-                return <button key={order} type="button" aria-pressed={on} data-order={order} className="lv-vl-shape-order" onClick={() => choose({ rootlessOrder: order })}
-                  style={{ height: 26, padding: "0 10px", border: `1px solid ${on ? "var(--lv-accent)" : "var(--lv-border-strong)"}`, borderRadius: 7,
-                    background: on ? "var(--lv-accent-soft)" : "transparent", color: on ? "var(--lv-accent)" : "var(--lv-text-secondary)", fontSize: 12 }}>{label}</button>;
-              })}
+          <div className="vl-parts">
+            <PartCheck label="テンションを足す" tip={tensionTip}
+              on={enabled && value.tension && tensionOk} disabled={!enabled || !tensionOk || added === undefined}
+              testId="voicing-loop-shape-tension" onChange={(checked) => choose({ tension: checked })} />
+            <PartCheck label="音域を広げる" tip={spreadTip} on={enabled && value.spread && spreadOk}
+              disabled={!enabled || !spreadOk} testId="voicing-loop-shape-spread" onChange={(checked) => choose({ spread: checked })} />
+            <div data-testid="voicing-loop-shape-smooth" data-locked={topline ? "true" : undefined}>
+              <label className="lv-tip-host">なめらかにつなぐ
+                <Switch checked={enabled && (topline || smooth)} label="進行に合わせてなめらかにつなぐ"
+                  disabled={!enabled || topline} onChange={onSmooth} />
+                {enabled && topline ? <span data-testid="voicing-loop-shape-smooth-auto">自動適用</span> : null}
+                <HoverTip placement="top" className="lv-tip-wrap">{topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます" : "進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます"}</HoverTip>
+              </label>
             </div>
-          ) : null}
-          {/* TL-01: トップライン always joins the whole loop by its top line, so the switch is shown ON and locked.
-              The remembered value (`smooth`) is neither read nor written here; another shape shows it again. */}
-          <div data-testid="voicing-loop-shape-smooth" data-locked={topline ? "true" : undefined}
-            style={{ margin: "4px 0 2px", padding: "8px 10px 4px", borderTop: "1px solid var(--lv-border)" }}>
-            <label className="lv-tip-host" style={{ display: "flex", alignItems: "center", gap: 10, padding: "4px 2px", cursor: topline ? "not-allowed" : "pointer", opacity: topline ? "var(--lv-shape-locked-label-opacity, 0.55)" : 1 }}>
-              <Switch checked={topline ? true : smooth} label={"進行に合わせてなめらかにつなぐ"} disabled={topline}
-                onChange={(checked) => { if (!topline) onSmooth(checked); }} />
-              <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: "var(--lv-text)" }}>{"なめらかにつなぐ"}
-                  {topline ? <span data-testid="voicing-loop-shape-smooth-auto" style={{ marginLeft: 8, fontSize: 11, fontWeight: 400, color: "var(--lv-accent)" }}>{"自動適用"}</span> : null}
-                </span>
-                <span style={{ fontSize: 11, color: "var(--lv-text-secondary)" }}>{topline ? "トップラインは、はじめから上の音の流れを滑らかにつなぎます"
-                  : "進行全体で、上の音と内側の音がなるべく動かない押さえ方を選びます"}</span>
-              </span>
-              {topline ? <HoverTip placement="top" start className="lv-tip-wrap">トップラインは、はじめから上の音の流れを滑らかにつなぎます</HoverTip> : null}
-            </label>
+            {enabled && shape === "rootless" ? (
+              <SegmentedControl label="ルートレスの並び" size="compact" value={value.rootlessOrder}
+                options={ORDERS.map(([order, label]) => ({ value: order, label, data: { "data-order": order } }))}
+                onChange={(rootlessOrder) => choose({ rootlessOrder })} />
+            ) : null}
+            {onRestore ? <button type="button" className="vl-restore" onClick={() => { onRestore(); close(); }}>元MIDIに戻す</button> : null}
           </div>
-          <p style={{ margin: "4px 10px 4px", fontSize: 11, lineHeight: 1.6, color: "var(--lv-text-muted)" }}>
-            {"この形で作れないコードは近い形で鳴らし、カードに「代わり」が付きます。"}
-          </p>
-          <button type="button" className="lv-vl-shape-close" onClick={() => { setOpen(false); button.current?.focus(); }}>閉じる</button>
         </div>
       )}</Presence>
-    </span>
+    </div>
   );
 }
 
-function PartCheck({ label, sub, tip, on, disabled, testId, onChange }: {
-  readonly label: string; readonly sub: string; readonly tip: string; readonly on: boolean; readonly disabled: boolean;
+function PartCheck({ label, tip, on, disabled, testId, onChange }: {
+  readonly label: string; readonly tip: string; readonly on: boolean; readonly disabled: boolean;
   readonly testId: string; readonly onChange: (checked: boolean) => void;
 }) {
   return (
-    <label style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 6px", borderRadius: 8, opacity: disabled ? 0.4 : 1,
-      cursor: disabled ? "not-allowed" : "pointer" }}>
+    <label className="lv-tip-host">
+      {label}
       <input type="checkbox" checked={on} disabled={disabled} data-testid={testId}
-        onChange={(event) => onChange(event.currentTarget.checked)}
-        style={{ width: 16, height: 16, accentColor: "var(--lv-accent)", margin: 0 }} />
-      <span style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--lv-text)" }}>{label}<span style={{ marginLeft: 8, fontWeight: 400, color: on ? "var(--lv-accent)" : "var(--lv-text-muted)" }}>{sub}</span></span>
-        <span style={{ fontSize: 11, color: "var(--lv-text-secondary)" }}>{tip}</span>
-      </span>
+        onChange={(event) => onChange(event.currentTarget.checked)} />
+      <HoverTip placement="top" className="lv-tip-wrap">{tip}</HoverTip>
     </label>
   );
 }

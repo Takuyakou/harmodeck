@@ -1,0 +1,206 @@
+/* The progression, keyboard and transport share the available height.
+   Both popovers are anchored to the single practice toolbar. */
+:root[data-app-skin] .vl-desk[data-testid="voicing-loop-workspace"] {
+  --vl-board: clamp(148px, 24vh, 228px);
+  --vl-seam: var(--lv-border);
+  --vl-gutter: clamp(9px, 2vw, 36px);
+  --vl-left: #f6b553;
+  --vl-right: #65d4e2;
+  gap: 0; overflow: auto; padding-inline: clamp(0px, 0.7vw, 14px);
+}
+:root[data-app-skin="paper"] .vl-desk[data-testid="voicing-loop-workspace"] {
+  --vl-left: #8e5007; --vl-right: #026576;
+}
+:root[data-app-skin] .vl-desk[data-testid="voicing-loop-workspace"] {
+  .vl-toolbar { position: relative; z-index: 45; flex: none; border-bottom: 1px solid var(--vl-seam); }
+  .vl-tools, .vl-track, .vl-display, .vl-row, .vl-parts, .vl-parts label, .vl-shape-trigger, summary,
+  .vl-shape-sheet .vl-row button { display:flex; align-items:center; gap: 10px; min-width:0; white-space:nowrap; }
+  .vl-toolbar { padding-block:clamp(3px,3.3vh - 19px,13px); }
+  .vl-tools { height:38px; font-size:12px; }
+  .vl-track { flex:1; }
+  .vl-track .lv-vl-head-title { font-size:16px; min-width:0; text-overflow:ellipsis; white-space:nowrap; overflow:hidden; }
+  .vl-track > :not(b) { flex:none; }
+  .vl-track .lv-vl-back { background:none; border:none; padding-inline:0 6px; }
+  .vl-track .lv-vl-head-facts, .vl-source summary > span, .vl-row small, .vl-recipes small { color:var(--lv-text-secondary); font-size:11px; }
+  summary, .vl-shape-trigger, .vl-shape-sheet button { cursor:pointer; color:var(--lv-text); }
+  summary { list-style:none; gap:6px; min-height:32px; }
+  summary svg { transform:rotate(90deg); transition:transform 160ms; }
+  details[open] summary svg { transform:rotate(-90deg); }
+  .vl-track .lv-vl-head-no-midi { font-size:10px; }
+  .vl-shape-trigger { height:34px; gap:6px; padding:0 10px; border-radius:6px; border:1px solid var(--lv-border-strong); font-weight:650; }
+  .vl-shape-trigger b, .vl-shape-trigger svg, summary:hover, .vl-parts .vl-restore { color:var(--lv-accent); }
+  .vl-shape-trigger:is(:hover,[aria-expanded=true]), .vl-display > button[aria-pressed=true] { border-color:var(--lv-accent); background:var(--lv-accent-soft); }
+  .vl-source { position:relative; }
+  .vl-source-pop, .vl-shape-sheet, .vl-movement-pop {
+    position:absolute; top:100%; z-index:10; background:var(--lv-surface-raised); color:var(--lv-text);
+    box-shadow:0 12px 26px #0003; border:1px solid var(--lv-border-strong); border-radius:10px;
+  }
+  .vl-source-pop { right:0; padding:10px; display:grid; gap:10px; }
+  .vl-shape-sheet { left:21%; right:0; height:var(--vl-board); display:grid; grid-template-rows:21% 56% 23%;
+    padding-inline:clamp(8px,1.3vw,22px); font-size:12px; transform-origin:75% top; }
+  .vl-row { font-size:13px; }
+  .vl-shape-sheet .vl-row button, .vl-parts .vl-restore { gap:6px; padding:4px 7px; border-radius:4px; font-size:12px; }
+  .vl-shape-sheet .vl-row button:first-of-type, .vl-parts .vl-restore { margin-left:auto; }
+  .vl-shape-sheet button:disabled { cursor:default; opacity:.55; }
+  .vl-recipes { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(2,minmax(0,1fr)); gap:2px 6px;
+    border-block:1px solid var(--vl-seam); padding:3px 0; }
+  .vl-recipes .lv-vl-shape-item { display:flex; text-align:left; align-items:center; border-radius:6px; padding:0 10px; gap:6px; line-height:1.32; }
+  .vl-recipes .lv-vl-shape-item > span:first-child { width:12px; }
+  .vl-recipes .lv-vl-shape-item[aria-pressed=true], .vl-shape-sheet button:enabled:hover { background:var(--lv-accent-soft); color:var(--lv-accent); }
+  .vl-recipes b { font-size:13px; }
+  .vl-recipes small { display:block; white-space:nowrap; }
+  .vl-recipes .lv-vl-shape-diagram { position:relative; margin-left:auto; margin-right:5px; width:26%; height:10px; background:linear-gradient(var(--lv-border-strong),var(--lv-border-strong)) center/100% 1px no-repeat; }
+  .vl-parts { gap:clamp(10px,2.1vw,42px); font-weight:600; }
+  .vl-parts label { cursor:pointer; }
+  .vl-parts label:has(input:disabled) { opacity:.62; cursor:default; }
+  .vl-parts input { appearance:none; width:30px; height:17px; padding:3px; border-radius:10px; background:var(--lv-border-strong); cursor:inherit; }
+  .vl-parts input::before { content:""; display:block; background:var(--lv-text); width:11px; height:11px; border-radius:50%; transition:transform .16s; }
+  .vl-parts input:checked { background:var(--lv-accent); }
+  .vl-parts input:checked::before { transform:translateX(13px); background:var(--lv-bg); }
+  .vl-toolbar > [role=status] { position:absolute; top:100%; right:0; font-size:10px; }
+  .vl-board { isolation:isolate; display:grid; grid-template-columns:68% 32%; padding-block:clamp(9px,2.1vh,22px);
+    height:var(--vl-board); flex:none; border-bottom:1px solid var(--vl-seam); }
+  .vl-current { display:grid; grid-template-columns:31% 69%; min-height:0; }
+  .vl-now, .vl-grip, .vl-upcoming { display:flex; flex-direction:column; min-width:0; min-height:0; }
+  .vl-grip,.vl-upcoming { padding-left:var(--vl-gutter); border-left:1px solid var(--vl-seam); }
+  .vl-now,.vl-grip { padding-right:var(--vl-gutter); }
+  .vl-now .vl-row { justify-content:space-between; color:var(--lv-accent); }
+  .vl-now .vl-row b::before { content:""; display:inline-block; width:7px; height:7px; border-radius:50%; background:currentColor; margin-right:8px; vertical-align:2px; }
+  .vl-name { flex:1; min-height:0; display:flex; align-items:baseline; flex-wrap:wrap; align-content:center; gap:2px 9px; }
+  .vl-now .lv-vl-current-chord, .vl-forecast .lv-vl-next-chord { font-family:var(--hd-chord); line-height:1.17; font-weight:400; }
+  .vl-now .lv-vl-current-chord { font-size:min(5.6vw,9vh); max-width:100%; }
+  .vl-grip .vl-row button { margin-left:auto; }
+  .vl-grip .lv-vl-hands-stack { margin:0; min-height:0; }
+  .vl-grip .lv-vl-hands-stack > .grid { grid-template-columns:1fr; grid-template-rows:repeat(2,minmax(0,1fr)); gap:0; }
+  .vl-grip .voicing-hand { --hand:var(--vl-left); display:grid; grid-template-columns:clamp(46px,5vw,72px) 1fr; align-items:center;
+    padding:0; background:none; border:none; border-radius:0; min-height:0; }
+  .vl-grip .voicing-hand-right { --hand:var(--vl-right); border-top:1px solid var(--vl-seam); }
+  .vl-grip .voicing-hand > div:first-child { flex-direction:column; align-items:start; gap:0; }
+  .vl-grip .voicing-hand-name { color:var(--hand); font-size:13px; }
+  .vl-grip .voicing-hand > div:first-child span { border:none; padding:0; font-size:10px; }
+  .vl-grip .voicing-hand-slots { display:grid; grid-template-columns:repeat(4,1fr); margin:0; }
+  .vl-grip [data-used="5"] .voicing-hand-slots { grid-template-columns:repeat(5,1fr); }
+  .vl-grip .voicing-hand .voicing-hand-slot { display:flex; flex-direction:row; align-items:center; justify-content:start; padding:0; min-height:0; gap:.55vw; border:none; background:none; }
+  .vl-grip .voicing-hand .voicing-hand-slot.is-unused, .vl-grip .voicing-hand-slot-finger:empty, .vl-grip .lv-vl-explanation:empty { display:none; }
+  .vl-grip .voicing-hand .voicing-hand-slot-finger { color:var(--hand); border:1px solid color-mix(in srgb,var(--hand) 55%,transparent); border-radius:50%; width:24px; height:24px; display:grid; place-items:center; font-size:11px; }
+  .vl-grip .voicing-hand .voicing-hand-slot-finger:empty { display:none; }
+  .vl-grip .voicing-hand .voicing-hand-slot-pitch { color:var(--lv-text); font-size:clamp(12px,1.32vw,22px); }
+  .vl-grip .voicing-hand-slot-degree { font-size:10px; opacity:.68; }
+  .vl-grip .voicing-hand > p { grid-column:1/-1; }
+  .vl-upcoming .lv-vl-then { margin:0 0 0 auto; padding:0; border:0; min-height:0; }
+  .vl-upcoming .lv-vl-then strong { font-size:14px; }
+  .vl-forecast { display:grid; flex:1; grid-template-columns:35% 65%; align-items:center; min-height:0; }
+  .vl-forecast .lv-vl-next-chord { font-size:min(3.4vw,6.5vh); }
+  .vl-forecast .lv-vl-next-shape { margin:0; padding:0; height:clamp(60px,10vh,100px); min-height:0; }
+  .vl-key-area[data-testid="voicing-loop-detail"] { position:relative; display:flex; flex-direction:column; padding:0 0 17px; min-height:110px; flex:1 1 0; border-block-end:1px solid var(--vl-seam); }
+  .vl-key-area [data-keyboard-event-index] { flex:1 1 0; min-height:0; max-height:none; height:auto; }
+  .vl-key-area .lv-vl-legend-row { display:flex; flex-wrap:nowrap; height:clamp(36px,6vh,56px); font-size:12px; }
+  .vl-key-area .lv-vl-legend-title { font-size:12px; }
+  .vl-key-area [data-testid="voicing-loop-keyboard-legend"] { position:relative; order:1; flex:none; flex-wrap:nowrap; }
+  .vl-key-area .lv-vl-legend-row > :not(h3,[data-testid]) { order:2; }
+  .vl-key-area .lv-vl-legend-row > .lv-button { margin-left:auto; }
+  .vl-key-area .vl-movements { order:1; font-size:12px; }
+  .vl-movement-pop { left:0; right:0; top:auto; bottom:100%; padding:12px; }
+
+  @media(max-width:1150px) {
+    .vl-shape-sheet { left:0; }
+    .vl-source summary > span, .vl-track .lv-vl-head-facts, .vl-track .lv-vl-head-no-midi, .vl-grip .voicing-hand-slot-degree { display:none; }
+    .vl-tools, .vl-display, .vl-parts label { gap:5px; }
+    .vl-track { gap:6px; }
+    .vl-track .lv-vl-head-title { font-size:13px; }
+    .vl-upcoming .lv-vl-then [data-testid*="degree"], .vl-upcoming .lv-vl-then [data-testid*="role"] { display:none; }
+  }
+  @media(max-width:940px) {
+    .vl-track > :not(b,button), .vl-shape-trigger svg:first-child, .vl-shape-trigger:has(b) > span:first-of-type { display:none; }
+    .vl-shape-trigger { padding-inline:6px; }
+    .vl-source-pop { left:50%; right:auto; transform:translateX(-50%); }
+    .vl-grip .voicing-hand .voicing-hand-slot-finger { width:17px; height:17px; font-size:9px; }
+    .vl-grip .voicing-hand .voicing-hand-slot { gap:2px; }
+    .vl-upcoming .lv-vl-then strong, .vl-row, .vl-recipes b { font-size:12px; }
+    .vl-upcoming .vl-row { gap:4px; }
+    .vl-recipes .lv-vl-shape-item { padding:0 3px; gap:3px; }
+    .vl-recipes small { font-size:10px; }
+    .vl-recipes .lv-vl-shape-diagram { width:19%; }
+    .vl-parts { gap:10px; font-size:11px; }
+    .vl-key-area .lv-vl-legend-row { gap:6px; }
+  }
+  @media(max-height:740px) {
+    .vl-board { padding-block:8px; }
+    .vl-key-area .lv-vl-legend-row { height:36px; }
+    .vl-recipes small { font-size:10px; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    summary svg, .vl-parts input::before { transition:none; }
+  }
+
+  .vl-key-area:has(.vl-letters) [data-midi-note] [data-c-label] { font-size:11px; }
+  .vl-key-area [data-studio-guide=left] > rect:nth-of-type(2) { fill:#f6b553; stroke:#efaf49; }
+  .vl-key-area [data-studio-guide=right] > rect:nth-of-type(2) { fill:#61d1df; stroke:#50bccb; }
+  .vl-key-area [data-key-kind=black] > rect:first-of-type { filter:drop-shadow(0 3px 1px #0004); }
+  .vl-key-area [data-keyboard-event-index] { position:relative; }
+  .vl-key-area [role=region] { border-radius:7px; }
+  .vl-letters { position:absolute; inset:5px; pointer-events:none; container-type:size; }
+  .vl-letters span { position:absolute; bottom:6%; transform:translateX(-50%); text-align:center; color:#19211d; font-size:clamp(10px,1cqw,16px); font-weight:750; line-height:1; }
+  .vl-letters [data-black=true] { bottom:41%; font-size:clamp(8px,.86cqw,14px); }
+  .vl-letters b { display:grid; place-items:center; margin:0 auto min(5cqh,9px); background:#1c2522; color:#fff; border-radius:50%; width:1.75em; height:1.75em; }
+  .vl-letters [data-black=true] b { margin-bottom:3cqh; }
+  .vl-key-area:has(.vl-letters) [data-finger-label], .vl-key-area:has(.vl-letters) [data-guide-hand] [data-c-label] { visibility:hidden; }
+  .vl-key-area:has(.vl-letters) [data-c-label] { transform-box:fill-box; transform-origin:center; transform:translateY(-1px) scaleX(.66); }
+  .vl-forecast .lv-vl-next-shape { border:none; }
+  .vl-forecast .lv-vl-next-shape > p:first-child { display:none; }
+  .vl-forecast .lv-vl-next-shape > div { height:100%; margin:0; }
+  .vl-forecast .lv-vl-next-shape svg { height:100%; max-height:none; }
+  .vl-key-area .lv-vl-legend-row > button { margin-left:auto; }
+  @media(max-width:1050px) {
+    .vl-key-area .lv-vl-legend-row { gap:6px; }
+    .vl-key-area .lv-vl-legend-row > button { padding-inline:4px; font-size:11px; }
+    .vl-letters [data-black=true] { font-size:8px; }
+  }
+
+  .vl-key-area [data-testid="slash-bass-reference"] { position:absolute; top:100%; margin:0; font-size:10px; line-height:16px; }
+  .vl-forecast .lv-vl-next-shape > div > div { height:100%; max-height:80px; }
+  .vl-display > button[aria-pressed=true]::before { content:"✓"; margin-right:3px; }
+  .vl-grip > .vl-row { height:32px; }
+  .vl-grip [data-testid="voicing-loop-current-learn"] { height:21px; }
+  .vl-grip .lv-vl-hands-stack { flex:1; }
+  .vl-grip .lv-vl-recall-box { min-height:0; }
+  .vl-grip .lv-vl-explanation { max-height:21px; }
+  .vl-key-area [data-keyboard-layout=wide-88] { min-width:0; }
+  .vl-key-area .vl-movements { margin-inline-start:6px; }
+  .vl-key-area [data-testid="voicing-loop-play-along-legend"][aria-hidden=true] { display:inline-flex; visibility:hidden; }
+  @media(max-width:1250px) {
+    .vl-key-area [data-testid="voicing-loop-keyboard-legend"] > span:nth-child(n+3):not(:last-child) { display:none; }
+  }
+
+  .vl-key-area [data-c-label] { transform:translateY(-4px); }
+  .vl-key-area [data-studio-guide] > rect:nth-of-type(2) { fill-opacity:1; }
+  .vl-display button[aria-pressed=true] { color:var(--lv-accent); }
+  .vl-source-pop, .vl-movement-pop { background:var(--lv-bg-subtle); }
+  .vl-shape-sheet .vl-row > strong { cursor:help; }
+  @media(max-width:720px) {
+    .vl-tools { width:max-content; min-width:100%; }
+    .vl-source-pop { left:50%; }
+    .vl-board,.vl-key-area,.vl-toolbar,.lv-vl-timeline-frame,.lv-vl-transport { min-width:680px; }
+  }
+
+  .vl-key-area [data-testid="voicing-loop-play-along-legend"] { position:absolute; left:calc(100% + 116px); top:50%; transform:translateY(-50%); }
+  @media(max-width:1040px) {
+    .vl-key-area [data-testid="voicing-loop-play-along-legend"] { left:calc(100% + 90px); gap:5px; }
+    .vl-key-area [data-testid="voicing-loop-play-along-legend"] > span { white-space:nowrap; }
+  }
+  @media(max-width:860px) {
+    .vl-key-area [data-testid="voicing-loop-play-along-legend"] [data-testid^="voicing-loop-legend-"] { font-size:0; gap:0; }
+    .vl-key-area [data-testid="voicing-loop-play-along-legend"] { left:calc(100% + 82px); }
+  }
+}
+
+/* Separate the catalogue mark from the accessible label of the title button. */
+@media (min-width:1180px) {
+  .lv-app-header-leading:has(.lv-app-header-home[data-mode="voicing-loop"])::after {
+    content:"HD–VL　/　PRACTICE";
+    color:var(--lv-text-muted);
+    font-size:10px;
+    letter-spacing:.08em;
+    white-space:nowrap;
+  }
+}

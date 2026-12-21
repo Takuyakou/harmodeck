@@ -24,8 +24,10 @@ async function openSavedScore(page: Page, input=score) {
   await page.getByTestId("voicing-loop-preview-practice").click();
   const view = page.getByTestId("voicing-loop-workspace");
   await expect(view.getByTestId("voicing-loop-current-panel")).toBeVisible();
+  await view.getByTestId("voicing-loop-source-group").locator("summary").click();
   await view.getByRole("radio", { name: "保存した音", exact: true }).click();
-  await view.getByRole("button", { name: "覚える（Voicing表示）", exact: true }).click();
+  await view.getByRole("radio", { name: "覚える（Voicing表示）", exact: true }).click();
+  await view.getByRole("radio", {name:"88鍵",exact:true}).click();
   return view;
 }
 
@@ -77,7 +79,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 768, height: 640 
     await expect(high).toHaveAttribute("data-visual-state", "guide");
     expect(await order()).toEqual(bounds);
 
-    await view.getByRole("button", { name: "思い出す（コード名のみ）", exact: true }).click();
+    await view.getByRole("radio", { name: "思い出す（コード名のみ）", exact: true }).click();
     await expect.poll(order).toEqual(Array.from({ length: 88 }, (_, i) => 9 + i));
     await expect(detail.getByRole("heading")).toHaveText("鍵盤 — 88鍵 / A0–C8");
     await expect(keys.locator("[data-guide-hand], [data-finger-label], [data-studio-guide]")).toHaveCount(0);
