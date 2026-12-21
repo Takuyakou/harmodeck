@@ -105,7 +105,7 @@ test("R6 vinyl pauses at its current position and lets users cue another chord w
   await card.getByRole("button", { name: "今日のループを再生" }).click();
   const position = () => head.evaluate(el => Number(/translateX\(([\d.]+)px\)/.exec((el as HTMLElement).style.transform)?.[1] ?? 0));
   await expect.poll(position, { timeout: 15_000 }).toBeGreaterThan(25);
-  await card.getByRole("button", { name: "一時停止", exact: true }).click();
+  await card.locator(".lv-home-loop-transport").getByRole("button", { name: "一時停止", exact: true }).click();
   await expect(active).toHaveCount(0);
   await expect(head).not.toHaveAttribute("hidden");
   const paused = await position();
@@ -125,18 +125,21 @@ test("R6 Home transpose is temporary and separate from normal Deck navigation", 
   await expect(card).toBeVisible({ timeout: 30_000 });
   const picker = card.getByRole("group", { name: "移調して聴く" });
   const notes = card.locator("[data-home-loop-chord]");
-  const first = await notes.first().getAttribute("aria-label");
+  const first = notes.first().locator(".lv-home-chip-name");
+  await expect(first).toHaveText("Cmaj7");
   const original = picker.locator("button[aria-pressed='true']");
   await expect(original).toHaveCount(1);
   const originalName = (await original.getAttribute("aria-label"))!;
   expect(originalName).not.toBe("Dメジャーに移調して聴く");
   await picker.getByRole("button", { name: "Dメジャーに移調して聴く", exact: true }).click();
-  await expect(notes.first()).not.toHaveAttribute("aria-label", first ?? "");
+  await expect(first).toHaveText("Dmaj7");
+  await expect(notes.first()).toHaveAccessibleDescription("試聴: Dmaj7");
   // 前へ戻す is gone from the shelf; pressing the loop's own key again brings it back.
   await expect(card.getByRole("button", { name: "前へ戻す" })).toHaveCount(0);
   // (Pressing a key plays the loop in it; the old 前へ戻す also restored the stopped 今日のループを再生 state.)
   await picker.getByRole("button", { name: originalName, exact: true }).click();
-  await expect(notes.first()).toHaveAttribute("aria-label", first ?? "");
+  await expect(first).toHaveText("Cmaj7");
+  await expect(notes.first()).toHaveAccessibleDescription("試聴: Cmaj7");
   await expect(picker.getByRole("button", { name: originalName, exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -231,30 +234,32 @@ test("R6 undo of Another Loop restores the old record, transposition and exact p
   await card.getByRole("button", { name: "Dメジャーに移調して聴く", exact: true }).click();
   await card.locator('[data-roll-chord="1"]').click();
   await expect(card.locator('[data-home-loop-chord="1"]')).toHaveAttribute("data-current","true");
-  await card.getByRole("button", { name: actions.pause, exact: true }).click();
+  await card.locator(".lv-home-loop-transport").getByRole("button", { name: actions.pause, exact: true }).click();
   await expect(head).not.toHaveAttribute("hidden");
   const parked = await cursor();
   expect(parked).toBeGreaterThan(50);
-  const label = await card.locator('[data-home-loop-chord="1"]').getAttribute("aria-label");
+  const chord = card.locator('[data-home-loop-chord="1"] .lv-home-chip-name');
+  const label = await chord.innerText();
+  expect(label.trim()).not.toBe("");
   await card.getByRole("button", { name: actions.swap }).click();
   await expect(card).not.toHaveAttribute("data-progression-id", original ?? "");
   await expect(card.getByRole("button", { name: "今日のループを再生", exact: true })).toBeVisible();
   await page.getByRole("button", { name: actions.undo, exact: true }).last().click();
   await expect(card).toHaveAttribute("data-progression-id", original ?? "");
   await expect(card.getByRole("button", { name: actions.resume, exact: true })).toBeVisible();
-  await expect(card.locator('[data-home-loop-chord="1"]')).toHaveAttribute("aria-label", label ?? "");
+  await expect(chord).toHaveText(label, { useInnerText: true });
   expect(await cursor()).toBeCloseTo(parked, 2);
 
   await card.getByRole("button", { name: actions.resume, exact: true }).click();
   await expect.poll(cursor).toBeGreaterThan(parked + 6);
   await card.getByRole("button", { name: actions.swap }).click();
   await expect(card).not.toHaveAttribute("data-progression-id", original ?? "");
-  await expect(card.getByRole("button", { name: actions.pause, exact: true })).toBeVisible();
+  await expect(card.locator(".lv-home-loop-transport").getByRole("button", { name: actions.pause, exact: true })).toBeVisible();
   await page.getByRole("button", { name: actions.undo, exact: true }).last().click();
   await expect(card).toHaveAttribute("data-progression-id", original ?? "");
-  await expect(card.getByRole("button", { name: actions.pause, exact: true })).toBeVisible();
+  await expect(card.locator(".lv-home-loop-transport").getByRole("button", { name: actions.pause, exact: true })).toBeVisible();
   await expect.poll(cursor).toBeGreaterThan(parked + 6);
-  await expect(card.locator('[data-home-loop-chord="1"]')).toHaveAttribute("aria-label", label ?? "");
+  await expect(chord).toHaveText(label, { useInnerText: true });
 });
 
 test("R6 Home keyboard shortcuts work from the page without taking over the BPM popover", async ({ page }) => {
@@ -264,7 +269,7 @@ test("R6 Home keyboard shortcuts work from the page without taking over the BPM 
   await expect(card).toBeVisible({ timeout: 30_000 });
   await main.focus();
   await page.keyboard.press("Space");
-  await expect(card.getByRole("button", { name: "一時停止", exact: true })).toBeVisible();
+  await expect(card.locator(".lv-home-loop-transport").getByRole("button", { name: "一時停止", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(card.locator('[data-home-loop-chord="1"]')).toHaveAttribute("data-current","true");
   const bpm = page.getByTestId("global-bpm-value");
@@ -273,7 +278,7 @@ test("R6 Home keyboard shortcuts work from the page without taking over the BPM 
   await expect(page.getByTestId("global-bpm-popover")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("global-bpm-popover")).toHaveCount(0);
-  await expect(card.getByRole("button", { name: "一時停止", exact: true })).toBeVisible();
+  await expect(card.locator(".lv-home-loop-transport").getByRole("button", { name: "一時停止", exact: true })).toBeVisible();
   await main.focus();
   await page.keyboard.press("Space");
   await expect(card.getByRole("button", { name: "今日のループを続けて再生" })).toBeVisible();
